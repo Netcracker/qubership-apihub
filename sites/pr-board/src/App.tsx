@@ -241,7 +241,9 @@ export const App: FC = () => {
   const selected = useMemo(() => selectedAuthors(view.authors, authors, viewer), [view.authors, authors, viewer])
 
   const parsedQuery = useMemo(() => parseQuery(view.q), [view.q])
-  const activeLabels = useMemo(() => activeLabelFilters(parsedQuery), [parsedQuery])
+  // The same labels keep the same Set, so typing in the search box does not render every memoized row again.
+  const activeLabelsKey = JSON.stringify([...activeLabelFilters(parsedQuery)].sort())
+  const activeLabels = useMemo(() => new Set<string>(JSON.parse(activeLabelsKey)), [activeLabelsKey])
 
   const base = useMemo(
     () =>

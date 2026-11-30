@@ -470,7 +470,8 @@
 }
 
 .pill.short.running {
-  animation: pulse 1.4s ease-in-out infinite;
+  /* Stop after three pulses to avoid idle animation work. */
+  animation: pulse 1.4s ease-in-out 3;
 }
 
 .c-state {
