@@ -90,7 +90,7 @@
   "devDependencies": {
     "@netcracker/qubership-apihub-ui-shared": "workspace:*",
     "@storybook/react-vite": "catalog:",
-    "@types/cors": "2.8.13",
+    "@types/cors": "2.8.19",
     "@types/express": "4.17.17",
     "@types/express-ws": "3.0.6",
     "@types/lodash": "^4.17.27",
@@ -103,7 +103,7 @@
     "@types/supertest": "7.2.0",
     "@vitejs/plugin-react": "catalog:",
     "buffer": "5.7.1",
-    "cors": "2.8.5",
+    "cors": "2.8.6",
     "cross-env": "7.0.3",
     "eslint": "8.57.1",
     "express": "5.2.1",
