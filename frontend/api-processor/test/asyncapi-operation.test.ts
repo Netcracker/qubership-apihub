@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, test } from '@jest/globals'
 import { v3 as AsyncAPIV3 } from '@asyncapi/parser/esm/spec-types'
 import { createOperationSpec, createOperationSpecEnrichedWithRefs } from '../src/apitypes/async/async.operation'
 import { calculateAsyncOperationId, removeComponents } from '../src/utils'
-import { buildPackageFromSpecYaml, cloneDocument, expectNotEmpty, loadYamlFile, LocalRegistry, operationOf, publishVersion } from './helpers'
+import { buildPackageFromContent, buildPackageFromSpecYaml, cloneDocument, expectNotEmpty, loadYamlFile, LocalRegistry, operationOf, publishVersion } from './helpers'
 import { extractProtocol, getRequiredDefaultContentType } from '../src/apitypes/async/async.utils'
 import { ASYNCAPI_API_TYPE, FIRST_REFERENCE_KEY_PROPERTY, INLINE_REFS_FLAG, MESSAGE_CATEGORY, MESSAGE_SEVERITY } from '../src/consts'
 import { ASYNC_EFFECTIVE_NORMALIZE_OPTIONS, BUILD_TYPE, VERSION_STATUS } from '../src'
@@ -632,6 +632,69 @@ describe('AsyncAPI 3.0 Operation Tests', () => {
       it('should propagate root x-* extensions', () => {
         expect(data['x-apihub-custom']).toEqual({ foo: 'bar' })
         expect(data['x-vendor-flag']).toBe(true)
+      })
+    })
+
+    describe('customTags', () => {
+      test('should merge x-* extensions from channel, operation, and message with message > operation > channel precedence and exclude root x-*', async () => {
+        const result = await buildPackageFromContent('asyncapi/custom-tags/merge-and-precedence', 'spec.yaml', `asyncapi: 3.0.0
+info:
+  title: Custom Tags Service
+  version: 1.0.0
+x-root-only: from-root
+channels:
+  userEvents:
+    address: users.events
+    x-channel-only: from-channel
+    x-op-overrides-ch: from-channel
+    x-msg-overrides-all: from-channel
+    messages:
+      UserSignedUp:
+        $ref: '#/components/messages/UserSignedUp'
+operations:
+  sendUserSignedUp:
+    action: send
+    channel:
+      $ref: '#/channels/userEvents'
+    messages:
+      - $ref: '#/channels/userEvents/messages/UserSignedUp'
+    traits:
+      - $ref: '#/components/operationTraits/commonOp'
+    x-operation-only:
+      nested: true
+    x-op-overrides-ch: from-operation
+    x-msg-overrides-all: from-operation
+components:
+  operationTraits:
+    commonOp:
+      x-op-trait: from-op-trait
+  messageTraits:
+    commonMsg:
+      x-msg-trait: from-msg-trait
+  messages:
+    UserSignedUp:
+      name: UserSignedUp
+      traits:
+        - $ref: '#/components/messageTraits/commonMsg'
+      x-message-only:
+        - item1
+        - item2
+      x-msg-overrides-all: from-message
+      payload:
+        type: string
+`)
+
+        const operation = operationOf(result, 'sendUserSignedUp-UserSignedUp', ASYNCAPI_API_TYPE) as VersionAsyncOperation
+        // cloned: parsed values carry symbol-keyed origin metadata
+        expect(cloneDocument(operation.metadata.customTags)).toEqual({
+          'x-channel-only': 'from-channel',
+          'x-op-trait': 'from-op-trait',
+          'x-operation-only': { nested: true },
+          'x-op-overrides-ch': 'from-operation',
+          'x-msg-trait': 'from-msg-trait',
+          'x-message-only': ['item1', 'item2'],
+          'x-msg-overrides-all': 'from-message',
+        })
       })
     })
 

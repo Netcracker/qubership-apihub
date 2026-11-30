@@ -1,4 +1,5 @@
 import {
+  buildChangelogFromContent,
   buildChangelogPackage,
   changedOperationMatcher,
   expectChangeCounts,
@@ -608,6 +609,145 @@ describe('AsyncAPI 3.0 Changelog tests', () => {
       expectChangesSummary(result, { [BREAKING_CHANGE_TYPE]: 1 }, ASYNCAPI_API_TYPE)
       expect(result).toEqual(operationChangesMatcher([
         changedOperationMatcher('operation1-message1', 'operation1-message1'),
+      ]))
+    })
+  })
+
+  describe('Root extension tests', () => {
+    const baseDocumentBody = `channels:
+  testChannel:
+    address: events.default
+    messages:
+      TestMessage:
+        $ref: '#/components/messages/TestMessage'
+operations:
+  sendOperation:
+    action: send
+    channel:
+      $ref: '#/channels/testChannel'
+    messages:
+      - $ref: '#/channels/testChannel/messages/TestMessage'
+components:
+  messages:
+    TestMessage:
+      name: TestMessage
+      payload:
+        type: object
+        properties:
+          id:
+            type: string
+`
+
+    test('should report added, removed, and replaced root primitive extensions across all operations', async () => {
+      const twoOperationsBody = `channels:
+  testChannel:
+    address: events.default
+    messages:
+      Message1:
+        $ref: '#/components/messages/Message1'
+      Message2:
+        $ref: '#/components/messages/Message2'
+operations:
+  operation1:
+    action: send
+    channel:
+      $ref: '#/channels/testChannel'
+    messages:
+      - $ref: '#/channels/testChannel/messages/Message1'
+  operation2:
+    action: receive
+    channel:
+      $ref: '#/channels/testChannel'
+    messages:
+      - $ref: '#/channels/testChannel/messages/Message2'
+components:
+  messages:
+    Message1:
+      name: Message1
+      payload:
+        type: string
+    Message2:
+      name: Message2
+      payload:
+        type: string
+`
+      const before = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-removed: old
+x-changed: v1
+${twoOperationsBody}`
+      const after = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-changed: v2
+x-added: new
+${twoOperationsBody}`
+
+      const result = await buildChangelogFromContent('asyncapi-changes/root/primitive-extensions', { before, after })
+
+      expectChangeCounts(result, {
+        changes: { [UNCLASSIFIED_CHANGE_TYPE]: 3 },
+        impacted: { [UNCLASSIFIED_CHANGE_TYPE]: 2 },
+      }, ASYNCAPI_API_TYPE)
+      expect(result).toEqual(operationChangesMatcher([
+        changedOperationMatcher('operation1-Message1', 'operation1-Message1'),
+        changedOperationMatcher('operation2-Message2', 'operation2-Message2'),
+      ]))
+    })
+
+    test('should report changed nested properties inside a root extension object', async () => {
+      const before = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-root-meta:
+  unchanged: keep
+  removed: bye
+  changed: 111
+${baseDocumentBody}`
+      const after = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-root-meta:
+  unchanged: keep
+  removed: null
+  changed: 222
+  newField: added
+${baseDocumentBody}`
+
+      const result = await buildChangelogFromContent('asyncapi-changes/root/nested-extension', { before, after })
+
+      expectChangesSummary(result, { [UNCLASSIFIED_CHANGE_TYPE]: 3 }, ASYNCAPI_API_TYPE)
+      expect(result).toEqual(operationChangesMatcher([
+        changedOperationMatcher('sendOperation-TestMessage', 'sendOperation-TestMessage'),
+      ]))
+    })
+
+    test('should report added and removed root extension objects without double counting', async () => {
+      const before = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-removed-obj:
+  a: 1
+${baseDocumentBody}`
+      const after = `asyncapi: 3.0.0
+info:
+  title: Root Extensions
+  version: 1.0.0
+x-added-obj:
+  b: 2
+${baseDocumentBody}`
+
+      const result = await buildChangelogFromContent('asyncapi-changes/root/add-remove-extension-objects', { before, after })
+
+      expectChangesSummary(result, { [UNCLASSIFIED_CHANGE_TYPE]: 2 }, ASYNCAPI_API_TYPE)
+      expect(result).toEqual(operationChangesMatcher([
+        changedOperationMatcher('sendOperation-TestMessage', 'sendOperation-TestMessage'),
       ]))
     })
   })

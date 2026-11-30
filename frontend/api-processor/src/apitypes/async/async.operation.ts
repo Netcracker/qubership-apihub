@@ -87,8 +87,12 @@ export const buildAsyncApiOperation = (
 
   const deprecatedOperationItem = deprecatedItems.find(isDeprecatedOperationItem)
 
-  // Extract custom tags
-  const customTags = getCustomTags(effectiveOperationObject)
+  // Merge x-* extensions from channel, operation, and message (more specific overrides broader)
+  const customTags = {
+    ...getCustomTags(channel),
+    ...getCustomTags(effectiveOperationObject),
+    ...getCustomTags(message),
+  }
 
   // Resolve API audience
   const apiAudience = resolveApiAudience(documentMetadata?.info)
