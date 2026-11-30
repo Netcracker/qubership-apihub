@@ -31,3 +31,11 @@ func searchVectorExpr(expr string) string {
 // searchQueryExpr is the tsquery expression matching searchVectorExpr. It binds the text-search
 // configuration and the caller's filter, in that order.
 var searchQueryExpr = fmt.Sprintf("plainto_tsquery(?, %s)", searchNormalize("?"))
+
+// qualifiedNameFilterExpr lowercases a qualified name and maps '$' to '.', so a UI filter typed with
+// source-style nesting (Outer.Inner) matches JVM binary names stored as Outer$Inner.
+const qualifiedNameFilterExpr = `replace(lower(%s), '$', '.')`
+
+func qualifiedNameFilterColumn(column string) string {
+	return fmt.Sprintf(qualifiedNameFilterExpr, column)
+}

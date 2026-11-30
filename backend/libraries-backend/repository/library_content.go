@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/db"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
@@ -237,7 +236,8 @@ func (l libraryContentRepositoryImpl) ListClasses(ctx context.Context, libraryId
 		Where("library_id = ?", libraryId).
 		Where("version = ?", version)
 	if req.TextFilter != "" {
-		query = query.Where("lower(qualified_name) like ?", "%"+utils.LikeEscaped(strings.ToLower(req.TextFilter))+"%")
+		query = query.Where(qualifiedNameFilterColumn("qualified_name")+" like ?",
+			utils.QualifiedNameLikePattern(req.TextFilter))
 	}
 	if len(req.Kind) > 0 {
 		kinds := make([]string, 0, len(req.Kind))

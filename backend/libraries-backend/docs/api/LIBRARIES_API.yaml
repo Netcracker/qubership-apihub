@@ -609,7 +609,9 @@ paths:
       parameters:
         - name: textFilter
           in: query
-          description: Case-insensitive substring of the qualified class name.
+          description: >-
+            Case-insensitive substring of the qualified class name. '.' and '$' match the same nested-class
+            separator.
           schema:
             type: string
           example: "StringUtils"
