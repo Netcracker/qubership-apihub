@@ -6,7 +6,7 @@
 | **Design Item Name** | Operations Migrations Tracking |
 | **Related Design Items** | TBD |
 | **Related API** | TBD. Query and mutation hooks use client-side deterministic stubs or MSW handlers until backend contracts are defined. |
-| **Revision History** | 18.11.2026: Initial version.<br>19.11.2026: Applied review decisions, clarified the read-only main dialog, and added the component diagram.<br>27.11.2026: Merged business design (`APIHUB-13621`), mapped entities and Portal UI surfaces, and applied review answers for OQ-2, OQ-6, OQ-7, OQ-9, OQ-12, OQ-13, and OQ-15. |
+| **Revision History** | 18.11.2026: Initial version.<br>19.11.2026: Applied review decisions, clarified the read-only main dialog, and added the component diagram.<br>27.11.2026: Merged business design (`APIHUB-13621`), mapped entities and Portal UI surfaces, and applied review answers for OQ-2, OQ-5, OQ-6, OQ-7, OQ-9, OQ-12, OQ-13, and OQ-15. |
 
 ---
 
@@ -51,10 +51,12 @@ auto-detecting moves or altering comparison severity, so a removed operation rem
   (selecting `Target Package`, `Target Version`, or searching does not), and the view stays dirty after `Add` if any
   remaining unchecked rows still hold edits. The header back arrow returns to `registry`, whereas the top-right close
   button (`×`), backdrop click, and `Escape` close `MigratedOperationsDialog` completely.
-- When `MigratedOperationsDialog` opens, `Migrated From` is active, `Filter by This Package Version` is pre-selected to
-  the current route `versionId`, other filters start at `All`, the filter sidebar is hidden with all accordions
-  expanded, and `Sort by` defaults to `Newest first`. Custom search and filter selections persist across tab switches
-  while the dialog stays open and reset when the dialog closes (directional filter mapping in OQ-5).
+- When `MigratedOperationsDialog` opens, `Migrated From` is active. Each tab (`Migrated From` and `Migrated To`) owns
+  completely independent view state — nothing is shared across tabs (`SearchBar` query, all `MigrationFilters` values,
+  `Sort by`, filter-panel visibility, and accordion expansion are all per-tab). Each tab initializes with
+  `Filter by This Package Version` set to the current route `versionId`, other filters set to `All`, the filter sidebar
+  hidden with all accordions expanded, and `Sort by` set to `Newest first`, preserves its own state across tab switches
+  while the dialog stays open, and resets when the dialog closes.
 - Date-range filtering and `Last Modified` display use the user's local timezone everywhere: `MigrationFilters` reuses
   `react-multi-date-picker` in range mode with `toISODateRange`, and `Last Modified` cells reuse the shared
   `FormattedDate` component (with `toTimezone`/`toDateFormat` in inline tooltips).
@@ -185,7 +187,7 @@ flowchart TB
 | `OperationMigrationIndicator` | Planned: `frontend/ui/packages/shared/src/components/Operations/OperationMigrationIndicator.tsx` | Shared icon button placed next to `DeprecatedBadge` in `OperationTitleWithMeta` (for `API Contracts`) and `OperationChangeCell` (for `API Changes`), rendering the 3-line tooltip and `_self` link to `API Contracts`. |
 | `OperationMigrationDto` and shared summary types | Planned: `frontend/ui/packages/shared/src/entities/operation-migrations.ts` and `packages/portal/src/entities/operation-migrations.ts` | Define wire `Dto` types, UI `OperationMigration`, `MigrationMatchStatus`, and `OperationMigrationSummary` used by shared cells and Portal views. |
 | `EventBusProvider` and `PopupDelegate` | Existing: `packages/portal/src/routes/EventBusProvider.tsx`, `packages/shared/src/components/PopupDelegate.tsx` | Transport `showMigratedOperationsDialog({ packageKey, versionKey })` and mount `MigratedOperationsDialog` only while open. |
-| `MigratedOperationsDialog` | Planned: `VersionPage/MigratedOperationsDialog/MigratedOperationsDialog.tsx` | Owns modal step state (`registry`, `add`, `edit`), session-scoped tab/filter state, and `CloseGuard` routing between `back` and `close`. |
+| `MigratedOperationsDialog` | Planned: `VersionPage/MigratedOperationsDialog/MigratedOperationsDialog.tsx` | Owns modal step state (`registry`, `add`, `edit`), independent per-tab registry view states, and `CloseGuard` routing between `back` and `close`. |
 | `MigrationToolbar` | Planned: `VersionPage/MigratedOperationsDialog/MigrationToolbar.tsx` | Renders `Migrated From` and `Migrated To` tabs with `InfoContextIcon` tooltips, `SearchBar`, `FilterButton`, and `Add Migration`. |
 | `MigrationFilters` | Planned: `VersionPage/MigratedOperationsDialog/MigrationFilters.tsx` | Renders tab-mirrored accordions (`Migrated From`, `Migrated To`, `General Filters`) and `Sort by` radio group with `All`-prefixed record options and 500ms debounced updates. |
 | `MigrationTable` | Planned: `VersionPage/MigratedOperationsDialog/MigrationTable.tsx` | Renders direction-specific seven-column TanStack Table (`Endpoints`, package/version columns, counterpart endpoint, `Comment`, `Last Modified`, `Manage`), skeletons, and tab/filter-aware `Placeholder` states. |
@@ -250,10 +252,10 @@ The toolbar and collapsible left filter panel narrow and sort the active tab's r
 | Description | UI (Mockup) | API / Logic |
 | --- | --- | --- |
 | Render `SearchBar` (placeholder `"Search by Endpoints or Comment"`), the filter toggle icon button (tooltip `"Show/Hide filter panel"`), and `Add Migration` on the right side of `MigrationToolbar`. | [API Contracts 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-430372&t=f7ZvXE9scygjDbSD-1), [API Changes 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7625-67834&t=f7ZvXE9scygjDbSD-1) | Debounce search input by 500ms (`DEFAULT_DEBOUNCE`). Availability of `Add Migration` on `Migrated To` is tracked in OQ-21. |
-| Match search queries case-insensitively by substring against both endpoint columns of the active tab (`title`, `method`/action, `path`/channel) and `Comment`, excluding package, version, status, and date. Preserve the search string when switching tabs. | [API Contracts 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-430372&t=f7ZvXE9scygjDbSD-1), [API Changes 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7625-67834&t=f7ZvXE9scygjDbSD-1) | Pass `textFilter` to `useMigratedOperations`; stubs/MSW implement this exact predicate now and `portal-backend` will enforce it server-side. |
-| Toggle the left filter panel inside the modal body, shrinking the table width when visible and keeping applied filter values active while hidden. | [API Changes 1.3](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7741-493463&t=f7ZvXE9scygjDbSD-1) | Reuse `FilterButton` / `LayoutWithSidebar` styling; toggling visibility never resets filter values. |
+| Match search queries case-insensitively by substring against both endpoint columns of the active tab (`title`, `method`/action, `path`/channel) and `Comment`, excluding package, version, status, and date. Keep an independent search string per tab. | [API Contracts 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-430372&t=f7ZvXE9scygjDbSD-1), [API Changes 1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7625-67834&t=f7ZvXE9scygjDbSD-1) | Bind `SearchBar` to the active tab's state slice and pass its `textFilter` to `useMigratedOperations`; nothing is shared across tabs. |
+| Toggle the left filter panel inside the modal body for the active tab, shrinking the table width when visible and keeping applied filter values active while hidden. | [API Changes 1.3](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7741-493463&t=f7ZvXE9scygjDbSD-1) | Reuse `FilterButton` / `LayoutWithSidebar` styling; panel visibility and accordion expansion are stored per tab and never reset filter values. |
 | Render four collapsible/grouped sections whose first two sections mirror the active tab: active-tab section first (`Filter by This Package Version`), opposite-tab section second, `General Filters` third, and `Sort by` fourth. Allow collapsing and expanding accordion headers via their caret. | [Filters Migrated From](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574737&t=f7ZvXE9scygjDbSD-1), [Filters Migrated To](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574868&t=f7ZvXE9scygjDbSD-1) | On `Migrated From`: 1) `Migrated From` (`Filter by This Package Version`), 2) `Migrated To` (`Filter by Target Package`, `Filter by Target Version`). On `Migrated To`: 1) `Migrated To` (`Filter by This Package Version`), 2) `Migrated From` (`Filter by Source Package`, `Filter by Source Version`). |
-| Populate every Package and Version dropdown in `MigrationFilters` with `All` as the first option, followed by the packages or versions present in the records of the active tab. Open `Filter by This Package Version` set to the entry `versionId` and counterpart package/version fields set to `All`. | [API Contracts 1.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-451044&t=f7ZvXE9scygjDbSD-1), [Filters Migrated From](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574737&t=f7ZvXE9scygjDbSD-1), [Filters Migrated To](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574868&t=f7ZvXE9scygjDbSD-1), [API Changes 1.3](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7741-493463&t=f7ZvXE9scygjDbSD-1) | Supply options via `useMigrationFilterOptions(packageId, direction)`. Preserve custom filter selections across tab switches during the open session and reset on modal close (OQ-5). |
+| Populate every Package and Version dropdown in `MigrationFilters` with `All` as the first option, followed by the packages or versions present in the records of the active tab. Open `Filter by This Package Version` set to the entry `versionId` and counterpart package/version fields set to `All` on each tab. | [API Contracts 1.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-451044&t=f7ZvXE9scygjDbSD-1), [Filters Migrated From](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574737&t=f7ZvXE9scygjDbSD-1), [Filters Migrated To](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574868&t=f7ZvXE9scygjDbSD-1), [API Changes 1.3](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7741-493463&t=f7ZvXE9scygjDbSD-1) | Supply options via `useMigrationFilterOptions(packageId, direction)`. Store all filter and sort selections independently per tab (preserved per tab across tab switches during the session and reset on modal close). |
 | Render `General Filters` identically on both tabs: `Filter by Last Modified` (`DatePicker` single date or range, default `All`) and `Filter by Deprecated` (`Select` with `All`, `Yes`, `No`, default `All`). | [Filters Migrated From](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574737&t=f7ZvXE9scygjDbSD-1), [Filters Migrated To](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574868&t=f7ZvXE9scygjDbSD-1) | Convert selected local calendar date(s) via `toISODateRange(start, end ?? start)` (`SearchFilters.tsx` pattern). Deprecated column target remains in OQ-8. |
 | Render `Sort by` with radio buttons `Newest first` (default) and `Oldest first`. Apply all filter, search, and sort criteria together (`AND`) after 500ms debounce, showing single-line `"No migrations"` when nothing matches. | [Filters Migrated From](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574737&t=f7ZvXE9scygjDbSD-1), [Filters Migrated To](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7962-574868&t=f7ZvXE9scygjDbSD-1), [API Contracts 1.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-451044&t=f7ZvXE9scygjDbSD-1) | Watch `react-hook-form` values with `useDebounce` (`SearchFilters.tsx` pattern); no pagination is applied for now. Truncate `Comment` cells with full hover tooltip. |
 
@@ -416,8 +418,9 @@ Client-side `OperationMigration` fields (UI model, mapped from future `*Dto` wir
   version page (`getVersionPath`), handle optional `targetOperation` as an empty cell, format `Last Modified` in the
   user's local timezone with `FormattedDate`, and restrict `Edit migration` to `Migrated From`.
 - Search (500ms debounce) matches active-tab endpoint columns and `Comment` case-insensitively; the filter panel mirrors
-  the active tab, lists `All` plus active-tab record values, filters dates in local time (`toISODateRange`), preserves
-  custom filters across tab switches, and resets on modal close.
+  the active tab, lists `All` plus active-tab record values, and filters dates in local time (`toISODateRange`). Search,
+  filter values, `Sort by`, sidebar visibility, and accordion expansion are all independent per tab (nothing shared),
+  preserved per tab across tab switches during the open session, and reset on modal close.
 - Registry and `Add Migration` tables render unpaginated rows, all five confirmed empty-state variants, and loading
   skeletons.
 - `API Contracts` and `API Changes` render `OperationMigrationIndicator` with the confirmed three-line tooltip and
@@ -498,10 +501,10 @@ Per-step frame links appear in the Use Case tables above. Repository component r
   be a backend responsibility. Loading and error display on the button remain in OQ-2 below.
 - **OQ-4: Calendar library.** Use `react-multi-date-picker` with MUI `TextField`, consistent with existing Portal
   filters.
-- **OQ-5 (partial): Session filter persistence and reset on close.** Custom search and filter selections are preserved
-  when switching between `Migrated From` and `Migrated To` while the modal is open, and reset to defaults
-  (`Migrated From` tab, `Filter by This Package Version` = entry version, other filters = `All`, `Newest first`) when
-  closed. Directional filter mapping across tabs remains in OQ-5 below.
+- **OQ-5: Fully independent per-tab view state.** Nothing is shared between `Migrated From` and `Migrated To`: search
+  query, all filter selections (`Filter by This Package Version`, counterpart package/version, `Last Modified`,
+  `Deprecated`), `Sort by`, filter-panel visibility, and accordion expansion are stored independently per tab, preserved
+  for each tab across tab switches while the modal is open, and reset to defaults when the modal closes.
 - **OQ-6 (partial): Direction, package/version links, and route target.** `Migrated From` lists outgoing records stored
   on this package's `sourceVersion`; `Migrated To` lists incoming records from other packages targeting this package,
   with columns reordered so this package's endpoint and version come first. Each `Migrated From` and `Migrated To` cell
@@ -564,49 +567,44 @@ Question IDs remain stable across reviews. Resolved items stay in the previous s
 3. **OQ-3: Exact modal dimensions and resizing.** What width, max-width, and height do the Figma frames specify for
    `Migrated Operations`, `Add Migration`, and `Edit Migration`? Should registry and `Add Migration` columns or the
    filter sidebar be user-resizable, and when does horizontal scrolling activate?
-4. **OQ-5: Preserving directional filters across tab switches.** `Search`, `Filter by This Package Version`,
-   `Filter by Last Modified`, `Filter by Deprecated`, and `Sort by` exist on both tabs, whereas the second accordion
-   switches between `Target Package`/`Target Version` (`Migrated From`) and `Source Package`/`Source Version`
-   (`Migrated To`). Should those counterpart package/version selections be stored independently per tab during the open
-   modal session while sharing the common filters?
-5. **OQ-6: Single-line vs. multi-line layout in `Migrated From` and `Migrated To` cells.** Each cell renders one
+4. **OQ-6: Single-line vs. multi-line layout in `Migrated From` and `Migrated To` cells.** Each cell renders one
    `<package-name> <package-version>` link to `/portal/packages/:packageId/:versionId/`; should `<package-name>` and
    `<package-version>` appear on a single line or on two lines inside that link?
-6. **OQ-7: Navigation fallbacks for removed source operations or empty target operations.** Endpoint titles and inline
+5. **OQ-7: Navigation fallbacks for removed source operations or empty target operations.** Endpoint titles and inline
    migration marks navigate to `OperationPage`
    (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`), but if a source operation was *removed*
    (not deprecated) in `sourceVersion`, it has no `OperationPage` in `sourceVersion` — should navigation open the prior
    version where it existed, `API Changes` of `sourceVersion`, or the package version `Overview` (or render unlinked
    text)? Likewise, in UC 6 on a removed operation whose migration has **no** `targetOperation`, should clicking
    `"Migrated To"` navigate to the target package version page (`getVersionPath`)?
-7. **OQ-8: `Filter by Deprecated` target column.** On `Migrated From` and `Migrated To`, does `Filter by Deprecated`
+6. **OQ-8: `Filter by Deprecated` target column.** On `Migrated From` and `Migrated To`, does `Filter by Deprecated`
    test the first `Endpoints` column of the active tab, `sourceOperation`, `targetOperation`, or either endpoint, and
    how are removed source operations or empty target operations treated under `Yes` and `No`?
-8. **OQ-10: Self-package target exclusion, `archived` versions, and dependent filter options.** Must `Target Package`
+7. **OQ-10: Self-package target exclusion, `archived` versions, and dependent filter options.** Must `Target Package`
    exclude the current source package (requiring migration to a *different* package)? Are `archived` versions excluded
    from `Target Version`? In `MigrationFilters`, when a specific counterpart package is chosen instead of `All`, should
    the companion Version dropdown narrow to versions of that package?
-9. **OQ-11: Default version filter vs. two-line empty state, `Add Migration` exhausted state, and query errors.**
+8. **OQ-11: Default version filter vs. two-line empty state, `Add Migration` exhausted state, and query errors.**
    Because `Filter by This Package Version` opens pre-set to the current `versionId`, if the current version has zero
    migrations while another version of the package has records, should the initial view show the two-line guidance
    (`"Use Add Migration..."` or `"Records appear here..."`) or the single-line filtered `"No migrations"`? In
    `Add Migration`, what empty state appears when `Target Package` and `Target Version` are selected, search is empty,
    and no unmigrated removed/deprecated endpoints exist (initially or after adding all rows in UC 10)? How should query
    errors render inside the modal?
-10. **OQ-19: Inline migration marks for deprecated operations, sub-views, and many-to-one targets (UC 5 & UC 6).**
-    Assumptions state that the migration mark appears on the version where the record is stored (removed *or
-    deprecated*), yet UC 5 only specifies `"Migrated From"` on target operations in `API Contracts` and UC 6 only covers
-    removed and added rows in `API Changes`. Should a *deprecated* source operation also show a `"Migrated To"` mark in
-    `API Contracts`, on the `Deprecated` version tab, and on newly-deprecated rows in `API Changes`? Should the mark
-    also appear in `OperationPreview` and `OperationPage` headers? Finally, since multiple source operations can map to
-    one target operation, how do the tooltip and click action behave when an operation has multiple incoming migrations?
-11. **OQ-20: Source candidate baseline, non-REST matching keys, and clearing in `Add Migration` (UC 7–9).** Which
+9. **OQ-19: Inline migration marks for deprecated operations, sub-views, and many-to-one targets (UC 5 & UC 6).**
+   Assumptions state that the migration mark appears on the version where the record is stored (removed *or
+   deprecated*), yet UC 5 only specifies `"Migrated From"` on target operations in `API Contracts` and UC 6 only covers
+   removed and added rows in `API Changes`. Should a *deprecated* source operation also show a `"Migrated To"` mark in
+   `API Contracts`, on the `Deprecated` version tab, and on newly-deprecated rows in `API Changes`? Should the mark also
+   appear in `OperationPreview` and `OperationPage` headers? Finally, since multiple source operations can map to one
+   target operation, how do the tooltip and click action behave when an operation has multiple incoming migrations?
+10. **OQ-20: Source candidate baseline, non-REST matching keys, and clearing in `Add Migration` (UC 7–9).** Which
     comparison baseline defines "removed endpoints of the source version" in `Add Migration` (the version's published
     `previousVersion` changelog, and what if `previousVersion` is unset)? How does auto-matching compare GraphQL
     (`operationType` and `method`) and AsyncAPI (`action` and `channel`) operations? Can a user clear a
     `Matched Automatically` or `Mapped Manually` cell back to empty in `Add Migration`, and what `Status Migration`
     label applies after manual clearing?
-12. **OQ-21: `Add Migration` on `Migrated To`, `Manage` icon order, button colors, and toast `{endpoint}` format.**
+11. **OQ-21: `Add Migration` on `Migrated To`, `Manage` icon order, button colors, and toast `{endpoint}` format.**
     Should `Add Migration` in the toolbar be hidden, disabled, or active when `Migrated To` is selected? In `Manage` on
     `Migrated From`, is `Cancel migration` rendered to the left of `Edit migration` (as written in UC 2 prose) or `Edit`
     before `Cancel` (as in `OperationGroupControls`)? Do `Cancel Migration` (UC 12) and `Leave` (UC 7/11) use `error`

@@ -226,11 +226,11 @@ refined under `## Open Questions` in `frontend/ui/docs/design/migrated-operation
 ### B-03: Preserving custom filters across tabs when the second filter section changes direction (UC 4)
 
 - UC 4 states *"Any custom filters selected by the user should be preserved when switching between these tabs, but reset
-  to the default settings when the tabs are closed."* However, the second section holds `Filter by Target Package` and
-  `Filter by Target Version` on `Migrated From`, and `Filter by Source Package` and `Filter by Source Version` on
-  `Migrated To`. Shared fields (`Search`, `This Package Version`, `Last Modified`, `Deprecated`, `Sort by`) transfer
-  directly, whereas the counterpart package/version pair must be stored per tab (or mapped) during the dialog session.
-  Tracked in `OQ-5`.
+  to the default settings when the tabs are closed"*, and *"the query is kept when the user switches tabs."* Meanwhile,
+  the second filter section switches between `Target Package` / `Target Version` (`Migrated From`) and `Source Package`
+  / `Source Version` (`Migrated To`).
+- **Review resolution (`OQ-5`):** Nothing is shared across tabs; search, filter selections, `Sort by`, filter-panel
+  visibility, and accordion expansion are all stored independently per tab during the dialog session and reset on close.
 
 ### B-04: Default version filter vs. two-line empty state on initial open (UC 1, UC 2, UC 3, UC 4)
 
