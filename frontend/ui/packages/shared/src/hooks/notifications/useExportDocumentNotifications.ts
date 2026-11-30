@@ -2,14 +2,15 @@ import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
 import { generatePath } from 'react-router-dom'
 
-import type { Key, PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
-import { API_V2 } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
-import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
+import type { Key, PackageKey, VersionKey } from '../../entities/keys'
+import type { IsLoading } from '../../utils/aliases'
+import { getPackageRedirectDetails } from '../../utils/redirects'
+import { API_V2, requestBlob } from '../../utils/requests'
+import { optionalSearchParams } from '../../utils/search-params'
 
-import { portalRequestBlob } from '@portal/utils/requests'
-import { useShowErrorNotification } from '../../../../BasePage/Notification'
+type ExportDocumentNotificationsActions = {
+  onError: (error: Error) => void
+}
 
 type ExportDocumentNotificationsFunction = (options: Options) => void
 
@@ -20,15 +21,13 @@ type Options = Readonly<{
   emptyDocumentId?: boolean
 }>
 
-export function useExportDocumentNotifications(): [ExportDocumentNotificationsFunction, IsLoading] {
-  const showErrorNotification = useShowErrorNotification()
-
+export function useExportDocumentNotifications(
+  { onError }: ExportDocumentNotificationsActions,
+): [ExportDocumentNotificationsFunction, IsLoading] {
   const { mutate, isLoading } = useMutation<void, Error, Options>({
     mutationFn: ({ packageKey, versionKey, documentId, emptyDocumentId }) =>
       exportDocumentNotifications(packageKey, versionKey, documentId, emptyDocumentId),
-    onError: (error) => {
-      showErrorNotification({ message: error?.message })
-    },
+    onError: onError,
   })
 
   return [mutate, isLoading]
@@ -51,7 +50,7 @@ async function exportDocumentNotifications(
 
   const pathPattern = '/packages/:packageId/versions/:versionId/export/notifications'
 
-  const response = await portalRequestBlob(
+  const response = await requestBlob(
     `${generatePath(pathPattern, { packageId, versionId })}?${queryParams}`,
     { method: 'GET' },
     {

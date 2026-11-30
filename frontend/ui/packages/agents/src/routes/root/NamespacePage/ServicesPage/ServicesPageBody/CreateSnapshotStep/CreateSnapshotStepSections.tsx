@@ -4,6 +4,7 @@ import type { PackageKey, ServiceKey } from '@netcracker/qubership-apihub-ui-sha
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import {
   COMPLETE_PUBLISH_STATUS,
+  ERROR_PUBLISH_STATUS,
   type PublishDetails,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
@@ -29,6 +30,7 @@ import {
   type ServiceTableLink,
 } from '../ServiceSections/ServiceTable'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
+import { ViewDocumentDetailsTableCell } from '../ViewDocumentDetailsTableCell'
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import type { BaselineVersionSplit } from './snapshotForm'
 import { getServicePublishDetails, getSnapshotPublishDetails } from './snapshotPublications'
@@ -57,6 +59,8 @@ type SnapshotServiceRow = Partial<{
   serviceConfig: ServiceConfig
   publishDetails: PublishDetails
   snapshotHasErrors: boolean
+  snapshotChangelogHasErrors: boolean
+  publicationFailed: boolean
   snapshotPackageKey: PackageKey
   snapshotVersionKey: VersionKey
 }>
@@ -89,19 +93,25 @@ const SNAPSHOT_SERVICE_COLUMNS_WITH_PUBLICATION_STATUS: ReadonlyArray<ServiceTab
   },
 ]
 
-// A service of the created snapshot links to the snapshot, and any other service to its baseline package
-const serviceLink: ServiceTableLink<SnapshotServiceRow> = row => (
-  row.original.serviceConfig
-    ? (
+// A document links to its notifications, a service of a snapshot to the snapshot or to the text of its failure, and
+// any other service to its baseline package
+const serviceLink: ServiceTableLink<SnapshotServiceRow> = row => {
+  const { spec, serviceConfig, publishDetails } = row.original
+  if (spec) {
+    return <ViewDocumentDetailsTableCell value={row} />
+  }
+  if (serviceConfig) {
+    return (
       <PublicationActionTableCell
-        serviceConfig={row.original.serviceConfig}
-        publishDetails={row.original.publishDetails ?? EMPTY_PUBLISH_DETAILS}
+        serviceConfig={serviceConfig}
+        publishDetails={publishDetails ?? EMPTY_PUBLISH_DETAILS}
         versionLinkLabel="View Snapshot"
         data-testid="ViewSnapshotButton"
       />
     )
-    : <ViewPackageTableCell value={row} />
-)
+  }
+  return <ViewPackageTableCell value={row} />
+}
 
 type CreateSnapshotStepSectionsProps = {
   services: ReadonlyArray<Service>
@@ -238,11 +248,14 @@ function getSnapshotSectionRows(
       return []
     }
     const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
+    const isPublished = publishDetails.status === COMPLETE_PUBLISH_STATUS
     return [{
       ...toServiceRowWithDocuments(service),
       serviceConfig: serviceConfig,
       publishDetails: publishDetails,
-      snapshotHasErrors: publishDetails.status === COMPLETE_PUBLISH_STATUS && (publishDetails.hasErrors ?? false),
+      snapshotHasErrors: isPublished && (publishDetails.hasErrors ?? false),
+      snapshotChangelogHasErrors: isPublished && (publishDetails.changelogHasErrors ?? false),
+      publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
       snapshotPackageKey: serviceConfig.packageId,
       snapshotVersionKey: name,
     }]

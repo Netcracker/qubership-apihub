@@ -4,7 +4,7 @@ import { DocumentErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/c
 import type { PackageKey, SpecKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { VersionKey } from '@agents/entities/keys'
-import { useDocumentErrorFileKeys } from './useDocumentErrorFileKeys'
+import { useSnapshotDocuments } from './useSnapshotDocuments'
 
 type SnapshotDocumentErrorIndicatorProps = {
   specKey: SpecKey
@@ -21,14 +21,14 @@ export const SnapshotDocumentErrorIndicator: FC<SnapshotDocumentErrorIndicatorPr
   snapshotPackageKey,
   snapshotVersionKey,
 }) => {
-  const documentErrorFileKeys = useDocumentErrorFileKeys({
+  const documents = useSnapshotDocuments({
     packageKey: snapshotPackageKey,
     versionKey: snapshotVersionKey,
   })
 
   return (
     <DocumentErrorIndicator
-      hasErrors={documentErrorFileKeys.has(specKey)}
+      hasErrors={documents.some(({ fileId, hasErrors }) => fileId === specKey && (hasErrors ?? false))}
       fontSize="extra-small"
     />
   )

@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import { DocumentsCard } from './DocumentsCard'
 import { DocumentsSidebar } from './DocumentsSidebar'
 import { CurrentDocumentsListProvider } from './CurrentDocumentsListProvider'
-import { DocumentNotificationsDialog } from './DocumentNotificationsDialog/DocumentNotificationsDialog'
+import { PortalDocumentNotificationsDialog } from './PortalDocumentNotificationsDialog'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import { PAGE_TITLES } from '@portal/routes/pageTitles'
 import { useVersionPageTitle } from '@portal/routes/useVersionPageTitle'
@@ -25,7 +25,7 @@ export const VersionDocumentsSubPage: FC = memo(() => {
         nestedPage
         data-testid="DocumentsTab"
       />
-      <DocumentNotificationsDialog/>
+      <PortalDocumentNotificationsDialog/>
     </CurrentDocumentsListProvider>
   )
 })

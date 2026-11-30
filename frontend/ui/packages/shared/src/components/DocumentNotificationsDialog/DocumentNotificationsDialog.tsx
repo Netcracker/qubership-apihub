@@ -1,44 +1,38 @@
 import { LoadingButton } from '@mui/lab'
 import { Box, Dialog, DialogContent, DialogTitle, Divider, IconButton, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import { NAVIGATION_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
-import type { PopupProps } from '@netcracker/qubership-apihub-ui-shared/components/PopupDelegate'
-import { PopupDelegate } from '@netcracker/qubership-apihub-ui-shared/components/PopupDelegate'
-import type {
-  VersionNotification,
-  VersionNotifications,
-} from '@netcracker/qubership-apihub-ui-shared/entities/version-notifications'
-import type {
-  FetchNextNotificationsPage,
-} from '@netcracker/qubership-apihub-ui-shared/hooks/notifications/notificationsQuery'
-import {
-  useInfiniteVersionNotifications,
-} from '@netcracker/qubership-apihub-ui-shared/hooks/notifications/useInfiniteVersionNotifications'
-import { CloseIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CloseIcon'
-import { ExportIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ExportIcon'
-import type { HasNextPage, IsFetchingNextPage } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import {
-  SHOW_DOCUMENT_NOTIFICATIONS_DIALOG,
-  type ShowDocumentNotificationsDetail,
-} from '@portal/routes/EventBusProvider'
 import { type FC, memo, useCallback, useMemo, useState } from 'react'
 
-import { useDocuments } from '../../useDocuments'
+import type { PackageKey, VersionKey } from '../../entities/keys'
+import {
+  type DocumentSelection,
+  EMPTY_DOCUMENT_OPTION,
+  type VersionNotification,
+  type VersionNotifications,
+} from '../../entities/version-notifications'
+import type { FetchNextNotificationsPage } from '../../hooks/notifications/notificationsQuery'
+import { useExportDocumentNotifications } from '../../hooks/notifications/useExportDocumentNotifications'
+import { useInfiniteVersionNotifications } from '../../hooks/notifications/useInfiniteVersionNotifications'
+import { CloseIcon } from '../../icons/CloseIcon'
+import { ExportIcon } from '../../icons/ExportIcon'
+import type { HasNextPage, IsFetchingNextPage } from '../../utils/aliases'
+import { NAVIGATION_PLACEHOLDER_AREA, Placeholder } from '../Placeholder'
 import { DocumentNotificationsTable } from './DocumentNotificationsTable'
-import type { DocumentSelection } from './DocumentSelector'
-import { DocumentSelector, EMPTY_DOCUMENT_OPTION } from './DocumentSelector'
-import { useExportDocumentNotifications } from './useExportDocumentNotifications'
+import { type DocumentNotificationsOption, DocumentSelector } from './DocumentSelector'
 
-export const DocumentNotificationsDialog: FC = memo(() => {
-  return (
-    <PopupDelegate
-      type={SHOW_DOCUMENT_NOTIFICATIONS_DIALOG}
-      render={props => <DocumentNotificationsPopup {...props} />}
-    />
-  )
-})
-
-DocumentNotificationsDialog.displayName = 'DocumentNotificationsDialog'
+type DocumentNotificationsDialogProps = {
+  open: boolean
+  onClose: () => void
+  packageKey: PackageKey
+  versionKey: VersionKey
+  /** The documents that the selector lists after "Empty". */
+  documents: ReadonlyArray<DocumentNotificationsOption>
+  /** The selection when the dialog opens. */
+  documentId: DocumentSelection
+  /** The title of the selected document while `documents` does not hold it yet. */
+  documentTitle: string
+  onExportError: (error: Error) => void
+}
 
 const DIALOG_PAPER_STYLE = {
   margin: 3,
@@ -48,16 +42,18 @@ const DIALOG_PAPER_STYLE = {
   maxHeight: 'calc(100% - 48px)',
 } as const
 
-const DocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen, detail }) => {
-  const {
-    packageKey,
-    versionKey,
-    documentId,
-    documentTitle,
-  } = detail as ShowDocumentNotificationsDetail
-
-  const onClose = useCallback(() => setOpen(false), [setOpen])
-
+export const DocumentNotificationsDialog: FC<DocumentNotificationsDialogProps> = memo<
+  DocumentNotificationsDialogProps
+>(({
+  open,
+  onClose,
+  packageKey,
+  versionKey,
+  documents,
+  documentId,
+  documentTitle,
+  onExportError,
+}) => {
   const [picked, setPicked] = useState<DocumentSelection>()
   const selected = picked ?? documentId
   const isEmptySelected = selected === EMPTY_DOCUMENT_OPTION
@@ -66,12 +62,6 @@ const DocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ open, set
     () => (isEmptySelected ? { emptyDocumentId: true } : { documentId: selected }),
     [isEmptySelected, selected],
   )
-
-  const { documents } = useDocuments({
-    packageKey: packageKey,
-    versionKey: versionKey,
-    enabled: true,
-  })
 
   const {
     notifications,
@@ -86,7 +76,7 @@ const DocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ open, set
     ...notificationsScope,
   })
 
-  const [exportDocumentNotifications, isExporting] = useExportDocumentNotifications()
+  const [exportDocumentNotifications, isExporting] = useExportDocumentNotifications({ onError: onExportError })
 
   const handleExport = useCallback(() => {
     exportDocumentNotifications({
@@ -153,7 +143,7 @@ const DocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ open, set
   )
 })
 
-DocumentNotificationsPopup.displayName = 'DocumentNotificationsPopup'
+DocumentNotificationsDialog.displayName = 'DocumentNotificationsDialog'
 
 type DocumentNotificationsContentProps = {
   notifications: VersionNotifications

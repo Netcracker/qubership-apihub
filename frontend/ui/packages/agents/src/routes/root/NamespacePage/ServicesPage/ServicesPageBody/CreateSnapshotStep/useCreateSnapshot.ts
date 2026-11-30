@@ -24,7 +24,7 @@ import type {
   CreateSnapshotPublicationOptions,
   SnapshotPublication,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { removeDocumentErrorFileKeys } from '../useDocumentErrorFileKeys'
+import { removeSnapshotDocuments } from '../useSnapshotDocuments'
 
 const CREATE_SNAPSHOT_MUTATION_KEY = 'create-snapshot-mutation-key'
 
@@ -99,7 +99,7 @@ function getCreateSnapshotMutationOptions(
       return { name: name, baseline: baseline, config: toPublishConfig(publishConfigDto, builderId) }
     },
     onSuccess: (_snapshotPublication, { name }) => {
-      removeDocumentErrorFileKeys(client, name)
+      removeSnapshotDocuments(client, name)
       invalidateSnapshots()
     },
   }

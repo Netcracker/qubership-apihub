@@ -1,6 +1,3 @@
-import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
-import { Button } from '@mui/material'
-import { styled } from '@mui/material/styles'
 import { type FC, memo } from 'react'
 
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
@@ -39,19 +36,14 @@ export const PublicationActionTableCell: FC<PublicationActionTableCellProps> = m
 
   if (status === ERROR_PUBLISH_STATUS && message) {
     return (
-      <ErrorDetailsButton
+      <HoverLink
+        label="View Details"
+        onClick={() => showPublicationErrorReportDialog({
+          downloadFilename: `${serviceConfig.serviceId}-publication-errors.txt`,
+          errors: message,
+        })}
         data-testid="ViewDetailsButton"
-        variant="text"
-        color="error"
-        startIcon={<ErrorOutlinedIcon color="error" />}
-        onClick={() =>
-          showPublicationErrorReportDialog({
-            downloadFilename: `${serviceConfig.serviceId}-publication-errors.txt`,
-            errors: message,
-          })}
-      >
-        Error Details
-      </ErrorDetailsButton>
+      />
     )
   }
 
@@ -59,9 +51,3 @@ export const PublicationActionTableCell: FC<PublicationActionTableCellProps> = m
 })
 
 PublicationActionTableCell.displayName = 'PublicationActionTableCell'
-
-const ErrorDetailsButton = styled(Button)({
-  padding: 0,
-  height: 10,
-  whiteSpace: 'nowrap',
-})

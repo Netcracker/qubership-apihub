@@ -5,6 +5,7 @@ import { ServicesPageHeader } from './ServicesPageHeader'
 import { ChangeViewDialog } from '../../../../widgets/ChangeViewDialog/ChangeViewDialog'
 import { AgentSpecificationDialog } from './AgentSpecificationDialog/AgentSpecificationDialog'
 import { AgentPublicationErrorReportDialog } from './AgentPublicationErrorReportDialog'
+import { AgentDocumentNotificationsDialog } from './AgentDocumentNotificationsDialog'
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { ServicesPageBody } from './ServicesPageBody/ServicesPageBody'
 import { STEP_CONTENT_SPACING } from './servicesPageLayout'
@@ -29,6 +30,7 @@ export const ServicesPage: FC = memo(() => {
       <AgentSpecificationDialog/>
       <ChangeViewDialog/>
       <AgentPublicationErrorReportDialog/>
+      <AgentDocumentNotificationsDialog/>
     </>
   )
 })

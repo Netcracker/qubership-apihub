@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { Row } from '@tanstack/react-table'
 import { Box, IconButton, Link, Tooltip, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
@@ -15,9 +15,13 @@ import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/componen
 import { LockIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LockIcon'
 import { SpecLogo } from '@netcracker/qubership-apihub-ui-shared/components/SpecLogo'
 import { DotIndicator } from '@netcracker/qubership-apihub-ui-shared/components/DotIndicator'
+import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
+import { PUBLICATION_ERROR_MESSAGES } from '@netcracker/qubership-apihub-ui-shared/utils/publicationErrorMessages'
 import type { PackageKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionKey } from '@agents/entities/keys'
 import { SnapshotDocumentErrorIndicator } from './SnapshotDocumentErrorIndicator'
+
+const PUBLICATION_FAILED_TOOLTIP = 'Publication failed. Click View Details to see details.'
 
 export type ServiceOrDocumentationTableCellProps = {
   value: Row<CellData>
@@ -30,6 +34,8 @@ type CellData = Partial<{
   service: Service
   spec: Spec
   snapshotHasErrors: boolean
+  snapshotChangelogHasErrors: boolean
+  publicationFailed: boolean
   snapshotPackageKey: PackageKey
   snapshotVersionKey: VersionKey
 }>
@@ -42,7 +48,7 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
       getToggleExpandedHandler,
       getIsExpanded,
       parentRow,
-      original: { service, spec, snapshotHasErrors },
+      original: { service, spec, snapshotHasErrors, snapshotChangelogHasErrors, publicationFailed },
     },
     isPromoteStep,
     promoteStatus,
@@ -90,9 +96,11 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
             </OverflowTooltip>
             {serviceNameAdornment}
           </ItemName>
-          {snapshotHasErrors && (
-            <ServiceDocumentErrorsDot color="error" data-testid="ServiceDocumentErrorsIndicator"/>
-          )}
+          <SnapshotServiceErrorIndicator
+            hasErrors={snapshotHasErrors ?? false}
+            changelogHasErrors={snapshotChangelogHasErrors ?? false}
+            publicationFailed={publicationFailed ?? false}
+          />
           {isPromoteStep && !promotable && (
             <Tooltip title="No grants to publish the service">
               <Box><LockIcon/></Box>
@@ -128,6 +136,29 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
     </Box>
   )
 }
+
+type SnapshotServiceErrorIndicatorProps = {
+  hasErrors: boolean
+  changelogHasErrors: boolean
+  publicationFailed: boolean
+}
+
+const SnapshotServiceErrorIndicator: FC<SnapshotServiceErrorIndicatorProps> = memo<
+  SnapshotServiceErrorIndicatorProps
+>(({ hasErrors, changelogHasErrors, publicationFailed }) => (
+  <>
+    {hasErrors && <ServiceDocumentErrorsDot color="error" data-testid="ServiceDocumentErrorsIndicator" />}
+    {/* Only a published service has a comparison, so a failed publication never has changelog errors */}
+    <ErrorIndicator
+      hasProblems={changelogHasErrors || publicationFailed}
+      tooltip={publicationFailed ? PUBLICATION_FAILED_TOOLTIP : PUBLICATION_ERROR_MESSAGES.packageVersion.changelog}
+      fontSize="extra-small"
+      data-testid="ServiceErrorIndicator"
+    />
+  </>
+))
+
+SnapshotServiceErrorIndicator.displayName = 'SnapshotServiceErrorIndicator'
 
 const ServiceDocumentErrorsDot = styled(DotIndicator)({
   alignSelf: 'flex-start',

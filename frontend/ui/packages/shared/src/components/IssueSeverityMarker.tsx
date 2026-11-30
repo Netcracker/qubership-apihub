@@ -3,11 +3,7 @@ import type { SvgIconProps } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import type { FC } from 'react'
 
-import {
-  ISSUE_SEVERITY_COLOR_MAP,
-  IssueSeverities,
-  type IssueSeverity,
-} from '@portal/entities/api-quality/issue-severities'
+import { ISSUE_SEVERITY_COLOR_MAP, IssueSeverities, type IssueSeverity } from '../entities/issue-severities'
 
 type IssueSeverityMarkerProps = Pick<SvgIconProps, 'titleAccess' | 'className'> & {
   severity: IssueSeverity

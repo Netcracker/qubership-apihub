@@ -76,7 +76,7 @@ the Portal, and in the baseline versions of the Agent. A name gets the flags of 
 | `errors-processor-mismatch` | Built by an outdated api-processor |
 | `errors-build-and-comparison` | Errors and changelog errors |
 | `errors-build` | Errors, no changelog errors |
-| `errors-comparison` | On a package version: changelog errors and `hasErrors: false`. On an Agent snapshot: changelog errors on every service, and `hasErrors` stays as the backend sent it |
+| `errors-comparison` | Changelog errors, `hasErrors: false` |
 | `errors-revisions` | Revisions 1 to 5 of the version get the five cases above, in this order |
 | `errors-deleted-reference` | In a dashboard version: the second top-level reference and the first child of the first top-level reference are deleted |
 | `errors-changes-summary` | In either version of a comparison: the comparison has errors, and the version flags stay as the backend sent them |
@@ -84,6 +84,10 @@ the Portal, and in the baseline versions of the Agent. A name gets the flags of 
 | `errors-agent-publish-failed` | In an Agent snapshot or promoted version: every publication of the run fails |
 | `errors-agent-first-publish-failed` | In an Agent snapshot or promoted version: the publication of the first service of the run fails |
 | `errors-agent-create-failed` | In an Agent snapshot or promoted version: the first create request with that name fails with status 500, and the same request sent again reaches the backend |
+
+In the name of an Agent snapshot or promoted version, the first five markers add their `hasErrors` and
+`changelogHasErrors` to every publication of the run that completes, and the flags that the backend sent stay.
+`errors-comparison` also sets `changelogHasErrors` on every service of the snapshot details of Promote Version.
 
 A version whose marker sets errors also gets one notification without a document, under **Empty** in the Document
 Notifications dialog; a current backend returns none there. The dialog opens only from a document with errors, so

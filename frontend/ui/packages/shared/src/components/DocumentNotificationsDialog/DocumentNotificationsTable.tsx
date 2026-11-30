@@ -1,22 +1,22 @@
 import { Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
+import type { ColumnDef } from '@tanstack/react-table'
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { type FC, memo, useMemo, useRef } from 'react'
+
+import { CustomTableHeadCell } from '../CustomTableHeadCell'
+import { IssueSeverityMarker } from '../IssueSeverityMarker'
+import { IssueSeverities, type IssueSeverity } from '../../entities/issue-severities'
 import {
   NOTIFICATION_SEVERITY,
   type NotificationSeverity,
   type VersionNotification,
   type VersionNotifications,
-} from '@netcracker/qubership-apihub-ui-shared/entities/version-notifications'
-import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
-import type { FetchNextNotificationsPage } from '@netcracker/qubership-apihub-ui-shared/hooks/notifications/notificationsQuery'
-import type { HasNextPage, IsFetchingNextPage } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { toFirstLine } from '@netcracker/qubership-apihub-ui-shared/utils/strings'
-import type { ColumnDef } from '@tanstack/react-table'
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { type FC, memo, useMemo, useRef } from 'react'
-
-import { IssueSeverityMarker } from '@portal/components/IssueSeverityMarker'
-import { IssueSeverities, type IssueSeverity } from '@portal/entities/api-quality/issue-severities'
+} from '../../entities/version-notifications'
+import { useIntersectionObserver } from '../../hooks/common/useIntersectionObserver'
+import type { FetchNextNotificationsPage } from '../../hooks/notifications/notificationsQuery'
+import type { HasNextPage, IsFetchingNextPage } from '../../utils/aliases'
+import { toFirstLine } from '../../utils/strings'
 
 const ISSUE_SEVERITY_BY_NOTIFICATION_SEVERITY: Record<NotificationSeverity, IssueSeverity> = {
   [NOTIFICATION_SEVERITY.ERROR]: IssueSeverities.ERROR,

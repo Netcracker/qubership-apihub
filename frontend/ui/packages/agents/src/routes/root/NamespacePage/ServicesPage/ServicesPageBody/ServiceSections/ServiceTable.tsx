@@ -63,7 +63,7 @@ const MIN_COLUMN_WIDTH: Pixel = 180
 // A service row is about 48 px high, as in the design; without label chips, it would shrink to one line of text.
 // The rows of its API documents keep the height of their content.
 const SERVICE_ROW_MIN_HEIGHT: Pixel = 48
-// The controls that a service row renders: the chevron, "View Package" and the other links, and "Error Details"
+// The controls that a row renders: the chevron, "View Package" and the other links, and "View Details"
 const ROW_CONTROL_SELECTOR = 'a, button'
 
 const SELECTION_COLUMN_MODEL: ColumnModel = { name: SELECTION_COLUMN_ID, fixedWidth: 32 }

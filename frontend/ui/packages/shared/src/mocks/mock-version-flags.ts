@@ -1,4 +1,4 @@
-type MockVersionFlags = {
+export type MockVersionFlags = {
   hasErrors?: boolean
   changelogHasErrors?: boolean
   apiProcessorVersion?: string

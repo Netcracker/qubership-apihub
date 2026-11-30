@@ -2,19 +2,23 @@ import DoNotDisturbAltOutlinedIcon from '@mui/icons-material/DoNotDisturbAltOutl
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import { Box, Button, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import { MenuButtonItems } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/MenuButton'
-import { DocumentErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/DocumentErrorIndicator'
-import { SpecLogo } from '@netcracker/qubership-apihub-ui-shared/components/SpecLogo'
-import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
-import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import { DEFAULT_TEXT_COLOR } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 import { type FC, memo, type MouseEvent, useCallback, useState } from 'react'
 
-import type { Documents } from '@portal/entities/documents'
+import type { Key } from '../../entities/keys'
+import { type DocumentSelection, EMPTY_DOCUMENT_OPTION } from '../../entities/version-notifications'
+import { DEFAULT_TEXT_COLOR } from '../../themes/colors'
+import type { SpecType } from '../../utils/specs'
+import { MenuButtonItems } from '../Buttons/MenuButton'
+import { DocumentErrorIndicator } from '../ErrorIndicators/DocumentErrorIndicator'
+import { SpecLogo } from '../SpecLogo'
+import { TextWithOverflowTooltip } from '../TextWithOverflowTooltip'
 
-export const EMPTY_DOCUMENT_OPTION = '#empty-document'
-
-export type DocumentSelection = Key | typeof EMPTY_DOCUMENT_OPTION
+export type DocumentNotificationsOption = Readonly<{
+  slug: Key
+  title: string
+  type: SpecType
+  hasErrors?: boolean
+}>
 
 const CAPTION_LABEL = 'Document:'
 
@@ -27,7 +31,7 @@ const EMPTY_ICON_STYLE = { width: 20, height: 20, color: DEFAULT_TEXT_COLOR } as
 const DOCUMENT_NAME_STYLE = { fontWeight: 600 } as const
 
 type DocumentSelectorProps = {
-  options: Documents
+  options: ReadonlyArray<DocumentNotificationsOption>
   selected: DocumentSelection
   fallbackTitle: string
   onSelect: (selected: DocumentSelection) => void

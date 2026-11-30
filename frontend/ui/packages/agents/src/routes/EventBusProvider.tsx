@@ -1,7 +1,11 @@
 import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useContext, useState } from 'react'
 import { createEventBus, slot } from 'ts-event-bus'
+import type {
+  DocumentNotificationsOption,
+} from '@netcracker/qubership-apihub-ui-shared/components/DocumentNotificationsDialog/DocumentSelector'
 import type { NotificationDetail } from '@netcracker/qubership-apihub-ui-shared/components/ExceptionSituationHandler'
+import type { Key, PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { ChangeViewDialogDetail } from '../widgets/ChangeViewDialog/ChangeViewDialog'
 import { SHOW_CHANGE_VIEW_DIALOG } from '../widgets/ChangeViewDialog/ChangeViewDialog'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
@@ -12,10 +16,19 @@ export const SHOW_ERROR_NOTIFICATION = 'show-error-notification'
 export const SHOW_SPECIFICATION_DIALOG = 'show-specification-dialog'
 export const RUN_ROUTING_REPORT_DIALOG = 'run-routing-report-dialog'
 export const SHOW_PUBLICATION_ERROR_REPORT_DIALOG = 'show-publication-error-report-dialog'
+export const SHOW_DOCUMENT_NOTIFICATIONS_DIALOG = 'show-document-notifications-dialog'
 
 export type ShowPublicationErrorReportDetail = {
   downloadFilename: string
   errors: string
+}
+
+export type ShowDocumentNotificationsDetail = {
+  packageKey: PackageKey
+  versionKey: VersionKey
+  documents: ReadonlyArray<DocumentNotificationsOption>
+  documentId: Key
+  documentTitle: string
 }
 
 type EventBus = {
@@ -25,6 +38,7 @@ type EventBus = {
   showChangeViewDialog: (detail: ChangeViewDialogDetail) => void
   showRunRoutingReportDialog: () => void
   showPublicationErrorReportDialog: (detail: ShowPublicationErrorReportDetail) => void
+  showDocumentNotificationsDialog: (detail: ShowDocumentNotificationsDetail) => void
 }
 
 function eventBusProvider(): EventBus {
@@ -36,6 +50,7 @@ function eventBusProvider(): EventBus {
       showChangeViewDialog: slot<ChangeViewDialogDetail>(),
       showRunRoutingReportDialog: slot(),
       showPublicationErrorReportDialog: slot<ShowPublicationErrorReportDetail>(),
+      showDocumentNotificationsDialog: slot<ShowDocumentNotificationsDetail>(),
     },
   })
 
@@ -61,6 +76,10 @@ function eventBusProvider(): EventBus {
 
   eventBus.showPublicationErrorReportDialog.on((detail: ShowPublicationErrorReportDetail) => {
     dispatchEvent(new CustomEvent(SHOW_PUBLICATION_ERROR_REPORT_DIALOG, { detail }))
+  })
+
+  eventBus.showDocumentNotificationsDialog.on((detail: ShowDocumentNotificationsDetail) => {
+    dispatchEvent(new CustomEvent(SHOW_DOCUMENT_NOTIFICATIONS_DIALOG, { detail }))
   })
 
   return eventBus as unknown as EventBus

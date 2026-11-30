@@ -112,7 +112,6 @@ export function usePublishPackageVersion(): [PublishPackageVersion, IsLoading, I
             message: PUBLICATION_ERROR_MESSAGES.snackbar.releasePublishRefused.body,
             button: {
               title: PUBLICATION_ERROR_MESSAGES.snackbar.releasePublishRefused.action,
-              // TODO: integrate build error report dialog from branch feature/document-errors-dialog-718
               onClick: () => showPublicationErrorReportDialog({
                 downloadFilename: `Error report for the package ${packageName}`,
                 errors: message ?? '',

@@ -1,7 +1,7 @@
 import { useValidationDetailsByDocument } from '@portal/api-hooks/ApiQuality/useValidationDetailsByDocument'
 import { IssueSeverityFilters } from '@portal/components/ApiQuality/IssueSeverityFilters'
 import { ValidationRulesetsDropdown } from '@portal/components/ApiQuality/ValidationRulesetsDropdown'
-import type { IssueSeverity } from '@portal/entities/api-quality/issue-severities'
+import type { IssueSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import type { Issue } from '@portal/entities/api-quality/issues'
 import type { DocumentValidationSummary } from '@portal/entities/api-quality/package-version-validation-summary'
 import type { RulesetMetadata } from '@portal/entities/api-quality/rulesets'

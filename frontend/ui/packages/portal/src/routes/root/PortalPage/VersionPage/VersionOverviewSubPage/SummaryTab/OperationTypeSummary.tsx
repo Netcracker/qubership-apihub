@@ -25,7 +25,7 @@ import {
 import { useManualRunApiQualityValidation } from '@portal/api-hooks/ApiQuality/useManualRunApiQualityValidation'
 import { ValidationRulesetLink } from '@portal/components/ApiQuality/ValidatationRulesetLink'
 import { ValidationIssuesTooltip } from '@portal/components/ApiQuality/ValidationIssuesTooltip'
-import { ISSUE_SEVERITIES_LIST, ISSUE_SEVERITY_COLOR_MAP } from '@portal/entities/api-quality/issue-severities'
+import { ISSUE_SEVERITIES_LIST, ISSUE_SEVERITY_COLOR_MAP } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import type { IssuesSummary } from '@portal/entities/api-quality/package-version-validation-summary'
 import type { RulesetMetadataDto } from '@portal/entities/api-quality/rulesets'
 import { RulesetStatuses } from '@portal/entities/api-quality/rulesets'

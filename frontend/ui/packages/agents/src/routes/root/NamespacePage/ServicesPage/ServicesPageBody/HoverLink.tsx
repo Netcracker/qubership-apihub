@@ -5,16 +5,34 @@ import type { FC } from 'react'
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 
 type HoverLinkProps = TestableProps & {
-  url: string | undefined
   label: string
-}
+} & (
+  | { url: string | undefined }
+  | { onClick: () => void }
+)
 
 /**
- * A link hidden until the pointer is over its table row: the theme shows the `hoverable` class of a hovered row.
- * Renders nothing without `url`.
+ * A link hidden until the pointer is over its table row: the theme shows the `hoverable` class of a hovered row. With
+ * `url` it opens the page in a new tab, and renders nothing while `url` is empty; with `onClick` it is a button
+ * without the arrow, since it leads to no page.
  */
-export const HoverLink: FC<HoverLinkProps> = ({ url, label, 'data-testid': dataTestId }) => {
-  if (!url) {
+export const HoverLink: FC<HoverLinkProps> = props => {
+  const { label, 'data-testid': dataTestId } = props
+
+  if ('onClick' in props) {
+    return (
+      <HoverLinkButton
+        data-testid={dataTestId}
+        className="hoverable"
+        variant="text"
+        onClick={props.onClick}
+      >
+        {label}
+      </HoverLinkButton>
+    )
+  }
+
+  if (!props.url) {
     return null
   }
 
@@ -24,7 +42,7 @@ export const HoverLink: FC<HoverLinkProps> = ({ url, label, 'data-testid': dataT
       className="hoverable"
       component="a"
       variant="text"
-      href={url}
+      href={props.url}
       target="_blank"
       startIcon={<ArrowOutwardRoundedIcon />}
     >

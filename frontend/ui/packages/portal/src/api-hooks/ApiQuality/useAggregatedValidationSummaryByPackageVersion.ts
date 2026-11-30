@@ -1,4 +1,4 @@
-import { IssueSeverities } from '@portal/entities/api-quality/issue-severities'
+import { IssueSeverities } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import type { IssuesSummary, ValidationSummary } from '@portal/entities/api-quality/package-version-validation-summary'
 import { useMemo } from 'react'
 
