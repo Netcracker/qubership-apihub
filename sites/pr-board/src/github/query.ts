@@ -2,36 +2,36 @@
 
 // GitHub stops a GraphQL query after about ten seconds, and PRs with long check lists make pages slow, so pages are
 // small, and a page that times out is asked again with fewer PRs, down to MIN_PAGE_SIZE.
-export const PAGE_SIZE = 20;
-export const MIN_PAGE_SIZE = 5;
-export const CHECKS_PAGE_SIZE = 100;
+export const PAGE_SIZE = 20
+export const MIN_PAGE_SIZE = 5
+export const CHECKS_PAGE_SIZE = 100
 
 // More than RECENT_COMMENTS, so empty and marker-only comments do not hide older real ones.
-export const COMMENTS_FETCHED = 5;
+export const COMMENTS_FETCHED = 5
 
-export const AVATAR_SIZE = 48;
+export const AVATAR_SIZE = 48
 
 // The GitHub Projects fields read from each linked issue, by name.
-export const PROJECT_FIELDS = { priority: 'Priority', estimate: 'Estimate', sprint: 'Sprint' };
-export const PROJECT_ITEMS = 3;
+export const PROJECT_FIELDS = { priority: 'Priority', estimate: 'Estimate', sprint: 'Sprint' }
+export const PROJECT_ITEMS = 3
 
 // The variables of OPEN_PULL_REQUESTS_QUERY. The GraphQL mock reads the same type, so the two cannot drift apart.
 export interface QueryVariables {
-  owner: string;
-  repo: string;
-  first: number;
-  after: string | null;
-  avatarSize: number;
-  checksPageSize: number;
-  commentsFetched: number;
-  withChecks: boolean;
-  withComments: boolean;
-  withProjectFields: boolean;
-  projectItems: number;
-  priorityField: string;
-  estimateField: string;
-  sprintField: string;
-  withViewer: boolean;
+  owner: string
+  repo: string
+  first: number
+  after: string | null
+  avatarSize: number
+  checksPageSize: number
+  commentsFetched: number
+  withChecks: boolean
+  withComments: boolean
+  withProjectFields: boolean
+  projectItems: number
+  priorityField: string
+  estimateField: string
+  sprintField: string
+  withViewer: boolean
 }
 
 export const OPEN_PULL_REQUESTS_QUERY = `
@@ -104,14 +104,14 @@ query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize
     }
   }
 }
-`;
+`
 
 // The heaviest parts of the query, which a viewer can skip when the column that shows them is hidden.
 export interface QueryParts {
   // Failed check details for the CI popover (up to CHECKS_PAGE_SIZE checks per PR).
-  checks: boolean;
+  checks: boolean
   // Comment and review bodies for the Last comment column.
-  comments: boolean;
+  comments: boolean
 }
 
-export const ALL_PARTS: QueryParts = { checks: true, comments: true };
+export const ALL_PARTS: QueryParts = { checks: true, comments: true }

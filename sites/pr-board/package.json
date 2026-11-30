@@ -10,9 +10,15 @@
         "inputs": [
           "production",
           "^production",
-          { "env": "PR_BOARD_REPO" },
-          { "env": "PR_BOARD_GROUPS" },
-          { "env": "PR_BOARD_BOTS" }
+          {
+            "env": "PR_BOARD_REPO"
+          },
+          {
+            "env": "PR_BOARD_GROUPS"
+          },
+          {
+            "env": "PR_BOARD_BOTS"
+          }
         ],
         "outputs": [
           "{projectRoot}/dist"
@@ -21,7 +27,7 @@
       "test": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "pnpm run typecheck && pnpm run test:coverage",
+          "command": "pnpm run typecheck && pnpm run lint && pnpm run test:coverage",
           "cwd": "sites/pr-board"
         }
       },
@@ -51,7 +57,9 @@
     "test:e2e": "playwright test --project=e2e",
     "screenshot-test": "node scripts/linuxChecks.ts --project=screenshots",
     "regenerate-screenshots": "node scripts/linuxChecks.ts --project=screenshots --update-snapshots",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=90"
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=90",
+    "lint": "eslint . --ext .ts,.tsx,.json --ignore-path .gitignore --max-warnings 0 --report-unused-disable-directives",
+    "lint:fix": "pnpm run lint --fix"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
@@ -67,7 +75,13 @@
     "@types/node": "^24.19.2",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
+    "@typescript-eslint/eslint-plugin": "5.52.0",
+    "@typescript-eslint/parser": "5.52.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "eslint": "8.57.1",
+    "eslint-plugin-filenames": "1.3.2",
+    "eslint-plugin-json": "3.1.0",
+    "eslint-plugin-react-hooks": "4.6.0",
     "jsdom": "31.0.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.4"

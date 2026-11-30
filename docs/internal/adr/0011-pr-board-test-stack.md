@@ -41,7 +41,7 @@ We will keep Linux screenshot baselines produced in the pinned Playwright contai
 The container tag will follow the exact `@playwright/test` version, as implemented in
 [linuxChecks.ts](../../../sites/pr-board/scripts/linuxChecks.ts).
 
-We will run type checks, unit coverage, and the build in CI.
+We will run type checks, lint, unit coverage, and the build in CI.
 Browser and screenshot tests will stay local and run before a pull request that changes the UI.
 
 ### Justification

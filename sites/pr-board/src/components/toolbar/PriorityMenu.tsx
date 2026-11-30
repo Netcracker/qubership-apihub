@@ -1,25 +1,29 @@
-import { NO_PRIORITY } from '../../board/view.ts';
-import { sameName } from '../../names.ts';
-import { MenuButton } from '../common/MenuButton.tsx';
+import type { FC } from 'react'
+import { NO_PRIORITY } from '../../board/view.ts'
+import { sameName } from '../../names.ts'
+import { MenuButton } from '../common/MenuButton.tsx'
 
-const MAX_SUMMARY_PRIORITIES = 2;
-const ALL_LABEL = 'All';
+const MAX_SUMMARY_PRIORITIES = 2
+const ALL_LABEL = 'All'
 
 // The Priority filter: the priorities of the linked issues, and No priority.
-export function PriorityMenu({ priorities, noneCount, selected, setPriority }: {
-  priorities: { name: string; count: number }[];
-  noneCount: number;
-  selected: string[];
-  setPriority: (value: string[]) => void;
-}) {
-  const isOn = (name: string) => selected.some((priority) => sameName(priority, name));
-  const toggle = (name: string) => setPriority(isOn(name) ? selected.filter((priority) => !sameName(priority, name)) : [...selected, name]);
-  const label = (name: string) => (name === NO_PRIORITY ? 'No priority' : name);
-  let summary = ALL_LABEL;
+interface PriorityMenuProps {
+  priorities: { name: string; count: number }[]
+  noneCount: number
+  selected: string[]
+  setPriority: (value: string[]) => void
+}
+
+export const PriorityMenu: FC<PriorityMenuProps> = ({ priorities, noneCount, selected, setPriority }) => {
+  const isOn = (name: string): boolean => selected.some((priority) => sameName(priority, name))
+  const toggle = (name: string): void =>
+    setPriority(isOn(name) ? selected.filter((priority) => !sameName(priority, name)) : [...selected, name])
+  const label = (name: string): string => (name === NO_PRIORITY ? 'No priority' : name)
+  let summary = ALL_LABEL
   if (selected.length) {
-    summary = selected.length <= MAX_SUMMARY_PRIORITIES ? selected.map(label).join(', ') : selected.length + ' selected';
+    summary = selected.length <= MAX_SUMMARY_PRIORITIES ? selected.map(label).join(', ') : `${selected.length} selected`
   }
-  const options = [...priorities, { name: NO_PRIORITY, count: noneCount }];
+  const options = [...priorities, { name: NO_PRIORITY, count: noneCount }]
 
   return (
     <MenuButton label="Priority" summary={summary}>
@@ -38,5 +42,5 @@ export function PriorityMenu({ priorities, noneCount, selected, setPriority }: {
         </>
       )}
     </MenuButton>
-  );
+  )
 }

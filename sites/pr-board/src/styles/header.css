@@ -46,9 +46,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
+  transition: border-color 0.12s, background 0.12s;
 }
 
 .tile:hover {

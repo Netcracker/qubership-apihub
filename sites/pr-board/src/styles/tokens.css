@@ -55,8 +55,7 @@
   --group-4: #efeafb;
   --group-5: #def2f2;
   --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono:
-    "IBM Plex Mono", ui-monospace, "Cascadia Mono", consolas, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {

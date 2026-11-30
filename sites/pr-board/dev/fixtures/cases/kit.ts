@@ -1,21 +1,21 @@
 // Shared by the corner case topics: the default PR and the clock.
 
-import type { RawPullRequest } from '../../../src/github/raw.ts';
-import { agoFrom, conn, type FixtureAgo, type FixtureEntry, ISSUES_URL, PULLS_URL, rollup, user } from '../builders.ts';
+import type { RawPullRequest } from '../../../src/github/raw.ts'
+import { agoFrom, conn, type FixtureAgo, type FixtureEntry, ISSUES_URL, PULLS_URL, rollup, user } from '../builders.ts'
 
-type CornerFields = Partial<RawPullRequest> & Pick<RawPullRequest, 'title' | 'createdAt' | 'updatedAt'>;
+type CornerFields = Partial<RawPullRequest> & Pick<RawPullRequest, 'title' | 'createdAt' | 'updatedAt'>
 
 interface CaseKit {
   // A corner case: the default PR overridden by the given fields, with a note the board shows under the title.
-  node: (note: string, fields: CornerFields) => FixtureEntry;
-  ago: FixtureAgo;
+  node: (note: string, fields: CornerFields) => FixtureEntry
+  ago: FixtureAgo
 }
 
 // Each topic numbers its cases from its own block, so adding a case never renumbers another topic.
 export function caseKit(now: number, firstNumber: number): CaseKit {
-  let number = firstNumber;
+  let number = firstNumber
   const node = (note: string, fields: CornerFields): FixtureEntry => ({
-    note,
+    note: note,
     node: {
       number: ++number,
       url: PULLS_URL,
@@ -32,6 +32,6 @@ export function caseKit(now: number, firstNumber: number): CaseKit {
       reviews: conn([]),
       ...fields,
     },
-  });
-  return { node, ago: agoFrom(now) };
+  })
+  return { node: node, ago: agoFrom(now) }
 }

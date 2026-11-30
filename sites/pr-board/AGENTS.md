@@ -4,9 +4,11 @@ Standalone React and Vite contributor tool, registered as the Nx project `pr-boa
 Read [the module README](README.md) before changing behavior.
 Follow the [test stack ADR](../../docs/internal/adr/0011-pr-board-test-stack.md).
 
+- Format with dprint and the root `.dprint.jsonc`; lint with ESLint and the ui-based `.eslintrc.json`
+  (`pnpm --dir sites/pr-board run lint:fix`). The `test` target also runs lint.
 - Run commands from the monorepo root: `pnpm exec nx run pr-board:<target>`.
 - Targets: `dev` (fictional fixtures), `dev:live` (personal-token GitHub access), `build`, `test`, and `test:e2e`.
-- `test` runs types and unit coverage; keep `node:test` tests as `*.test.ts` under `test/` (ADR 0011).
+- `test` runs types, lint, and unit coverage; keep `node:test` tests as `*.test.ts` under `test/` (ADR 0011).
   Browser specs use kebab-case in `e2e/`, Chromium, and a separate mock server.
 - Browser and screenshot tests are local tools; run them before a pull request that changes the UI.
 - Run `screenshot-test` or `regenerate-screenshots` in the pinned Linux container; inspect changed Linux baselines.

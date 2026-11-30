@@ -1,8 +1,14 @@
-const WIZARD_INVITE_TITLE_ID = 'wizard-invite-title';
+import type { FC } from 'react'
+const WIZARD_INVITE_TITLE_ID = 'wizard-invite-title'
 
 // A small card on the first visit that offers the setup wizard instead of opening it, so the board shows first.
 // Either button answers it for good in this browser.
-export function WizardInvite({ onStart, onDismiss }: { onStart: () => void; onDismiss: () => void }) {
+interface WizardInviteProps {
+  onStart: () => void
+  onDismiss: () => void
+}
+
+export const WizardInvite: FC<WizardInviteProps> = ({ onStart, onDismiss }) => {
   return (
     <aside className="wizard-invite" aria-labelledby={WIZARD_INVITE_TITLE_ID}>
       <strong id={WIZARD_INVITE_TITLE_ID}>New here?</strong>
@@ -12,5 +18,5 @@ export function WizardInvite({ onStart, onDismiss }: { onStart: () => void; onDi
         <button type="button" className="btn ghost" onClick={onDismiss}>Not now</button>
       </div>
     </aside>
-  );
+  )
 }
