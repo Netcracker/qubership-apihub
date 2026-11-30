@@ -51,7 +51,7 @@
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^",
     "fast-equals": "^6.0.2",
-    "flatted": "^3.2.9",
+    "flatted": "^3.4.4",
     "object-hash": "3.0.0"
   },
   "devDependencies": {
