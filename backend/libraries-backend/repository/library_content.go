@@ -37,6 +37,8 @@ type LibraryContentRepository interface {
 	GetClassData(ctx context.Context, dataHash string) ([]byte, error)
 	// ListMethodData returns the stored method bodies by data hash in one query.
 	ListMethodData(ctx context.Context, dataHashes []string) (map[string][]byte, error)
+	// ListClassIds returns every class id indexed for one library version, for resolving type links in signatures.
+	ListClassIds(ctx context.Context, libraryId, version string) (map[string]struct{}, error)
 }
 
 func NewLibraryContentRepository(cp db.ConnectionProvider) LibraryContentRepository {
@@ -253,6 +255,23 @@ func (l libraryContentRepositoryImpl) ListClasses(ctx context.Context, libraryId
 		return nil, err
 	}
 	return result, nil
+}
+
+func (l libraryContentRepositoryImpl) ListClassIds(ctx context.Context, libraryId, version string) (map[string]struct{}, error) {
+	rows := make([]entity.LibraryClassEntity, 0)
+	err := l.cp.GetConnection().ModelContext(ctx, &rows).
+		Column("class_id").
+		Where("library_id = ?", libraryId).
+		Where("version = ?", version).
+		Select()
+	if err != nil && err != pg.ErrNoRows {
+		return nil, err
+	}
+	inventory := make(map[string]struct{}, len(rows))
+	for _, ent := range rows {
+		inventory[ent.ClassId] = struct{}{}
+	}
+	return inventory, nil
 }
 
 func (l libraryContentRepositoryImpl) GetClass(ctx context.Context, libraryId, version, classId string) (*entity.LibraryClassEntity, error) {

@@ -178,6 +178,10 @@ func (singleClassRepository) GetClassData(_ context.Context, _ string) ([]byte, 
 	return []byte(`{"fields":[{"className":"a.B","elementType":"FIELD","member":"int count"}]}`), nil
 }
 
+func (singleClassRepository) ListClassIds(_ context.Context, _, _ string) (map[string]struct{}, error) {
+	return map[string]struct{}{}, nil
+}
+
 func TestContentServiceGetClass(t *testing.T) {
 	service := contentServiceImpl{
 		contentRepository: singleClassRepository{},

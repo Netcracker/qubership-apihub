@@ -1795,6 +1795,27 @@ components:
         fieldCount:
           description: Number of fields declared by the class.
           type: integer
+    SignatureTypeRef:
+      type: object
+      required:
+        - start
+        - end
+        - qualifiedName
+      properties:
+        start:
+          description: Start offset of this type token in the parent member `signature` (UTF-8 byte index).
+          type: integer
+        end:
+          description: End offset (exclusive) of this type token in the parent member `signature`.
+          type: integer
+        qualifiedName:
+          description: Fully-qualified Java type name as it appears in the japicmp signature.
+          type: string
+        classId:
+          description: >-
+            Present when the same fully-qualified name exists in this version's class inventory (`GET .../classes`);
+            the UI can link to `classes/{classId}`.
+          type: string
     LibraryMethod:
       type: object
       required:
@@ -1812,6 +1833,11 @@ components:
           type: string
         signature:
           type: string
+        typeRefs:
+          description: Java type tokens from the signature and whether each type can be linked in this version.
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureTypeRef"
         modifiers:
           type: array
           items:
@@ -1866,6 +1892,11 @@ components:
           type: string
         signature:
           type: string
+        typeRefs:
+          description: Java type tokens from the field signature and whether each type can be linked in this version.
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureTypeRef"
     SearchResultClass:
       type: object
       required:

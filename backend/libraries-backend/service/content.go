@@ -60,6 +60,11 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 		return nil, err
 	}
 
+	inventory, err := c.contentRepository.ListClassIds(ctx, libraryId, version)
+	if err != nil {
+		return nil, err
+	}
+
 	classEnt, err := c.contentRepository.GetClass(ctx, libraryId, version, classId)
 	if err != nil {
 		return nil, err
@@ -100,6 +105,7 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 			return nil, fmt.Errorf("failed to decode the body of %s#%s: %w", classId, methodEnt.MethodId, err)
 		}
 		methodView := entity.MakeLibraryMethodView(methodEnt)
+		methodView.TypeRefs = signatureTypeRefs(methodView.Signature, inventory)
 		if body.ElementType == view.ElementTypeConstructor {
 			result.Constructors = append(result.Constructors, methodView)
 		} else {
@@ -118,7 +124,11 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 		return nil, fmt.Errorf("failed to decode the body of class %s: %w", classId, err)
 	}
 	for _, field := range classBody.Fields {
-		result.Fields = append(result.Fields, view.LibraryField{ClassId: classId, Signature: field.Member})
+		result.Fields = append(result.Fields, view.LibraryField{
+			ClassId:   classId,
+			Signature: field.Member,
+			TypeRefs:  signatureTypeRefs(field.Member, inventory),
+		})
 	}
 
 	nestedEnts, err := c.contentRepository.ListNestedClasses(ctx, libraryId, version, classId)

@@ -36,21 +36,32 @@ type LibraryClass struct {
 	Data []byte `json:"-"`
 }
 
+// SignatureTypeRef is one Java type token from a japicmp member signature. ClassId is set when the same
+// fully-qualified name exists as a class in the library version inventory and the UI can link to it.
+type SignatureTypeRef struct {
+	Start         int    `json:"start"`
+	End           int    `json:"end"`
+	QualifiedName string `json:"qualifiedName"`
+	ClassId       string `json:"classId,omitempty"`
+}
+
 // LibraryMethod is one method or constructor of a class in a library version's inventory.
 type LibraryMethod struct {
-	ClassId    string   `json:"classId"`
-	MethodId   string   `json:"methodId"`
-	Name       string   `json:"name"`
-	Signature  string   `json:"signature"`
-	Modifiers  []string `json:"modifiers,omitempty"`
-	Deprecated bool     `json:"deprecated"`
-	Data       []byte   `json:"-"`
+	ClassId    string             `json:"classId"`
+	MethodId   string             `json:"methodId"`
+	Name       string             `json:"name"`
+	Signature  string             `json:"signature"`
+	TypeRefs   []SignatureTypeRef `json:"typeRefs,omitempty"`
+	Modifiers  []string           `json:"modifiers,omitempty"`
+	Deprecated bool               `json:"deprecated"`
+	Data       []byte             `json:"-"`
 }
 
 // LibraryField is one field of a class in a library version's inventory.
 type LibraryField struct {
-	ClassId   string `json:"classId"`
-	Signature string `json:"signature"`
+	ClassId   string             `json:"classId"`
+	Signature string             `json:"signature"`
+	TypeRefs  []SignatureTypeRef `json:"typeRefs,omitempty"`
 }
 
 // LibraryNestedClass identifies a class declared directly inside another class.
