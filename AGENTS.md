@@ -84,6 +84,7 @@ packages live next to the code they describe:
 | `frontend/<library>/agent-packages/` | `api-diff-*`, `api-doc-viewer-*`, `next-data-model-*`, `api-processor-*`, `api-unifier-*`, `ddlapi-*`, `json-crawl-*` |
 | `frontend/ui/agent-packages/` | `apihub-ui-authoring`, `apihub-typescript-coding`, `apihub-react-coding`, `apihub-mui-coding`, `apihub-unit-testing`, `apihub-frontend-gates`, `apihub-agents-claude`, `apihub-agents-cursor`, `apihub-agents-opencode` |
 | `tests/postman-collections/agent-packages/` | `postman-e2e-authoring`, `postman-e2e-followup` |
+| `tests/ui-tests/agent-packages/` | `ui-tests-authoring`, `ui-tests-testing` |
 
 Every module instruction has an `applyTo` glob that starts with its module path, so it does not apply to another
 module. The `*-using` packages are the exception by design: they name the consumer modules too.

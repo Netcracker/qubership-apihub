@@ -1,8 +1,8 @@
 # Repository-level agent packages
 
 APM packages that are not tied to one module of the **qubership-apihub** monorepo. Module-specific packages live
-next to their module, in `backend/<module>/agent-packages/` and `frontend/<module>/agent-packages/`, and
-`tests/postman-collections/agent-packages/`. Generic packages come from
+next to their module, in `backend/<module>/agent-packages/`, `frontend/<module>/agent-packages/`, and
+`tests/<module>/agent-packages/`. Generic packages come from
 [`qubership-apihub-ci/agent-packages`](https://github.com/Netcracker/qubership-apihub-ci/tree/main/agent-packages)
 and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-packages/tree/main/agent-packages).
 
