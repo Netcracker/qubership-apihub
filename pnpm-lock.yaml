@@ -1351,7 +1351,7 @@ importers:
         specifier: ^16.3.1
         version: 16.6.1
       form-data:
-        specifier: ^4.0.0
+        specifier: ^4.0.6
         version: 4.0.6
       jszip:
         specifier: ^3.10.1
