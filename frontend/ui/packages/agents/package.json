@@ -44,7 +44,7 @@
     "@tanstack/table-core": "8.8.0",
     "@types/lodash-es": "^4.17.12",
     "comlink": "4.4.1",
-    "dayjs": "^1.11.21",
+    "dayjs": "^1.11.23",
     "graphql": "^16.6.0",
     "js-file-download": "0.4.12",
     "lodash-es": "^4.18.1",

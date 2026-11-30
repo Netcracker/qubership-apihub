@@ -35,7 +35,7 @@
     "@types/har-format": "^1.2.16",
     "@types/httpsnippet": "^1.23.0",
     "@types/json-schema": "^7.0.15",
-    "@types/lodash": "^4.14.181",
+    "@types/lodash": "^4.17.27",
     "@types/node": "catalog:",
     "@types/prop-types": "^15.7.3",
     "@types/react": "^18.3.31",
