@@ -49,11 +49,12 @@ Or `go build ./...` and `go test ./...` from this directory.
   builds with `GOWORK=off`. Run `bash tools/ci/go-work-sync-check.sh` from the root after touching dependencies.
 - **`view/jdiff_report.go` mirrors a Java record.** When `jdiff-engine`'s `DiffReport`, `ArtifactReport`, or
   `ApiChange` changes, update it in the same change, or ingestion silently drops the new fields.
-- **The worker status path is `/api/v3/libraries/{libraryId}/...`**, renamed from `/api/v3/packages/{packageId}/...`.
-  Both sides of that rename, including the Pact file and `config.json`'s `libraryId` field, must move together.
-- **A comparison has no endpoint.** It is a side effect of a `java-api-diff` build, which `BuildService` queues
-  after a successful `java-api-report` when the version has a predecessor. The `changes` endpoints answer `404`
-  until then.
+- **Worker status is `POST /api/v1/java-builders/{builderId}/status`** (multipart `buildId`). Keep it in sync with
+  `java-task-consumer`'s `RegistryClient`, `config.json`, the Pact file, and `docs/backend-api.md`.
+- **A comparison has no endpoint.** The `import` build computes it together with the inventory when the version
+  has a predecessor, and `BuildRepository.PublishImport` writes the version, its content, and its comparison in one
+  transaction. A version with no predecessor has no comparison, and the `changes` endpoints respond with `404`
+  for it.
 - **Only Java has a worker.** `library.language` allows `go` and `js`, but importing a version of one is rejected
   with `LANGUAGE_NOT_SUPPORTED` rather than queueing a task nothing can run.
 - Registries are configuration, not data. `RegistryService.SyncFromConfig` runs before the server serves traffic;

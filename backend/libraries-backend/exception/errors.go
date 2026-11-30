@@ -91,14 +91,14 @@ const PreviousVersionNotFoundMsg = "Previous version $previousVersion of library
 const LibraryClassNotFound = "3106"
 const LibraryClassNotFoundMsg = "Class $classId is not found in version $version of library $libraryId"
 
+const ImportAlreadyRunning = "3107"
+const ImportAlreadyRunningMsg = "Version $version of library $libraryId is already being imported by build $buildId"
+
 const LibraryComparisonNotFound = "3200"
 const LibraryComparisonNotFoundMsg = "No comparison has been computed yet for this version pair"
 
-const JavaPublishNotFound = "3300"
-const JavaPublishNotFoundMsg = "No matching build for libraryId $libraryId and publishId $publishId"
-
 const BuildNotOwned = "3301"
-const BuildNotOwnedMsg = "Build $publishId is not assigned to builder $builderId"
+const BuildNotOwnedMsg = "Build $buildId is not assigned to builder $builderId"
 
 const InvalidBuildStatus = "3302"
 const InvalidBuildStatusMsg = "Value '$status' is not allowed for parameter status"
@@ -108,3 +108,6 @@ const BuildResultMissingMsg = "Part '$part' is required when status is '$status'
 
 const InvalidBuildResult = "3304"
 const InvalidBuildResultMsg = "Failed to read the build result: $details"
+
+const BuildNotFound = "3305"
+const BuildNotFoundMsg = "Build $buildId is not found"

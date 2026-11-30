@@ -24,8 +24,8 @@ contract.
 - Library content means the parsed build output: the list of classes and their nested methods, not a cached copy of
   the raw artifact (jar, npm tarball, Go module zip).
 - Search stays scoped to this service; it does not federate with `portal-backend`'s existing package search.
-- `build_id` doubles as the `publishId` the worker sees on
-  `POST /api/v3/libraries/{libraryId}/java-publish/{publishId}/status`, matching the existing
+- `build_id` is the `buildId` the worker receives in `config.json` and reports on
+  `POST /api/v1/java-builders/{builderId}/status`, matching the existing
   `build-task-consumer` pattern. The path was renamed from `packageId` when the service was implemented; see
   [backend-api.md](../../java-task-consumer/docs/backend-api.md).
 - Metrics are not implemented; see [Resolved questions](#resolved-questions).
@@ -245,7 +245,7 @@ CREATE TABLE IF NOT EXISTS build (
     details       character varying,
     library_id    character varying NOT NULL,
     version       character varying NOT NULL,
-    build_type    character varying NOT NULL, -- 'java-api-report' | 'java-api-diff' | 'java-upgrade-impact'
+    build_type    character varying NOT NULL, -- 'import' | 'java-upgrade-impact'
     created_at    timestamp without time zone DEFAULT now() NOT NULL,
     last_active   timestamp without time zone DEFAULT now() NOT NULL,
     created_by    character varying NOT NULL,
@@ -253,14 +253,14 @@ CREATE TABLE IF NOT EXISTS build (
     started_at    timestamp without time zone,
     builder_id    character varying,
     priority      integer DEFAULT 0 NOT NULL,
-    metadata      jsonb, -- config.json metadata: gav / oldVersion+newVersion / subject+upgrades
+    metadata      jsonb, -- config.json metadata: coordinates, version, previousVersion, labels / subject+upgrades
     CONSTRAINT pk_build PRIMARY KEY (build_id),
     CONSTRAINT fk_build_library FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS build_result (
     build_id character varying NOT NULL,
-    data     bytea NOT NULL, -- report.json from the result ZIP
+    data     bytea NOT NULL, -- the result ZIP of an import build, or report.json of an upgrade-impact build
     CONSTRAINT pk_build_result PRIMARY KEY (build_id),
     CONSTRAINT fk_build_result_build FOREIGN KEY (build_id) REFERENCES build(build_id)
         ON DELETE CASCADE ON UPDATE CASCADE

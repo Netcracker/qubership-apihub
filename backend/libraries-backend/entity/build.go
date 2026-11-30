@@ -2,6 +2,8 @@ package entity
 
 import (
 	"time"
+
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
 type BuildEntity struct {
@@ -28,4 +30,15 @@ type BuildResultEntity struct {
 
 	BuildId string `pg:"build_id,pk,type:varchar"`
 	Data    []byte `pg:"data,type:bytea,notnull"`
+}
+
+func MakeBuildStatusView(ent BuildEntity) view.BuildStatusResponse {
+	return view.BuildStatusResponse{
+		BuildId:   ent.BuildId,
+		BuildType: view.BuildType(ent.BuildType),
+		LibraryId: ent.LibraryId,
+		Version:   ent.Version,
+		Status:    view.BuildStatus(ent.Status),
+		Message:   ent.Details,
+	}
 }

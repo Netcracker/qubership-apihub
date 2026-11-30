@@ -3,7 +3,6 @@ package controller
 import (
 	"net/http"
 
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/service"
@@ -26,19 +25,8 @@ type registryControllerImpl struct {
 	responder       responder.Responder
 }
 
-// GetRegistries lists what the service is configured to track. It is administrative: the base URLs of the
-// internal registries are not something an ordinary library reader needs.
 func (c registryControllerImpl) GetRegistries(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	if !secctx.IsSysadm(ctx) {
-		c.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusForbidden,
-			Code:    exception.InsufficientPrivileges,
-			Message: exception.InsufficientPrivilegesMsg,
-		})
-		return
-	}
-
 	registries, err := c.registryService.ListRegistries(ctx)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the configured registries", err)
@@ -49,16 +37,8 @@ func (c registryControllerImpl) GetRegistries(w http.ResponseWriter, r *http.Req
 
 func (c registryControllerImpl) GetRepositories(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	if !secctx.IsSysadm(ctx) {
-		c.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusForbidden,
-			Code:    exception.InsufficientPrivileges,
-			Message: exception.InsufficientPrivilegesMsg,
-		})
-		return
-	}
-
-	repositories, err := c.registryService.ListRepositories(ctx, r.URL.Query().Get("registryId"))
+	registryId := getStringParam(r, "registryId")
+	repositories, err := c.registryService.ListRepositories(ctx, registryId)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the repositories", err)
 		return

@@ -11,20 +11,23 @@ import (
 
 type LibraryVersionController interface {
 	GetLibraryVersions(w http.ResponseWriter, r *http.Request)
-	PostLibraryVersion(w http.ResponseWriter, r *http.Request)
+	ImportLibraryVersion(w http.ResponseWriter, r *http.Request)
 	GetLibraryVersion(w http.ResponseWriter, r *http.Request)
 	DeleteLibraryVersion(w http.ResponseWriter, r *http.Request)
-	GetAvailableVersions(w http.ResponseWriter, r *http.Request)
+	GetAvailableRemoteVersions(w http.ResponseWriter, r *http.Request)
+	GetBuildStatus(w http.ResponseWriter, r *http.Request)
 }
 
 func NewLibraryVersionController(
 	libraryVersionService service.LibraryVersionService,
+	buildService service.BuildService,
 	libraryService service.LibraryService,
 	authorizationService service.AuthorizationService,
 	resp responder.Responder,
 ) LibraryVersionController {
 	return libraryVersionControllerImpl{
 		libraryVersionService: libraryVersionService,
+		buildService:          buildService,
 		libraryService:        libraryService,
 		authorizationService:  authorizationService,
 		responder:             resp,
@@ -33,6 +36,7 @@ func NewLibraryVersionController(
 
 type libraryVersionControllerImpl struct {
 	libraryVersionService service.LibraryVersionService
+	buildService          service.BuildService
 	libraryService        service.LibraryService
 	authorizationService  service.AuthorizationService
 	responder             responder.Responder
@@ -75,9 +79,9 @@ func (c libraryVersionControllerImpl) GetLibraryVersions(w http.ResponseWriter, 
 	c.responder.RespondWithJson(w, http.StatusOK, versions)
 }
 
-// PostLibraryVersion answers 202: the version row exists immediately, but the build that fills it with
-// content runs asynchronously through the Java worker loop.
-func (c libraryVersionControllerImpl) PostLibraryVersion(w http.ResponseWriter, r *http.Request) {
+// ImportLibraryVersion responds with 202 and the id of the import build. The version does not exist until the
+// build completes; poll GetBuildStatus to follow it.
+func (c libraryVersionControllerImpl) ImportLibraryVersion(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
@@ -143,9 +147,9 @@ func (c libraryVersionControllerImpl) DeleteLibraryVersion(w http.ResponseWriter
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// GetAvailableVersions requires the import permission, because its only purpose is to pick a version to
+// GetAvailableRemoteVersions requires the import permission, because its only purpose is to pick a version to
 // import, and it reads the registry with the credentials from the configuration.
-func (c libraryVersionControllerImpl) GetAvailableVersions(w http.ResponseWriter, r *http.Request) {
+func (c libraryVersionControllerImpl) GetAvailableRemoteVersions(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
 
@@ -175,4 +179,20 @@ func (c libraryVersionControllerImpl) GetAvailableVersions(w http.ResponseWriter
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, versions)
+}
+
+// GetBuildStatus requires read access to the library the build belongs to.
+func (c libraryVersionControllerImpl) GetBuildStatus(w http.ResponseWriter, r *http.Request) {
+	ctx := secctx.MakeUserContext(r)
+	buildId := getStringParam(r, "buildId")
+
+	status, err := c.buildService.GetStatus(ctx, buildId)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to get the build status", err)
+		return
+	}
+	if authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, status.LibraryId, view.ReadPermission) == nil {
+		return
+	}
+	c.responder.RespondWithJson(w, http.StatusOK, status)
 }

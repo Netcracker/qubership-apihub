@@ -12,9 +12,6 @@ import (
 )
 
 type ComparisonRepository interface {
-	// Replace stores a comparison and its changes, discarding whatever an earlier run of the same version
-	// pair produced.
-	Replace(ctx context.Context, comparison entity.LibraryVersionComparisonEntity, changes []entity.LibraryVersionChangeEntity) error
 	Get(ctx context.Context, key view.ComparisonKey) (*entity.LibraryVersionComparisonEntity, error)
 	ListChanges(ctx context.Context, comparisonId string, req view.ChangeListReq) ([]entity.LibraryVersionChangeEntity, error)
 	// ListNestedClassChanges summarises the changes of the classes declared directly inside classId.
@@ -29,29 +26,30 @@ type comparisonRepositoryImpl struct {
 	cp db.ConnectionProvider
 }
 
-func (c comparisonRepositoryImpl) Replace(ctx context.Context, comparison entity.LibraryVersionComparisonEntity, changes []entity.LibraryVersionChangeEntity) error {
-	return c.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		// The changes of a previous run hang off the old comparison_id, which the delete takes with it.
-		_, err := tx.ModelContext(ctx, (*entity.LibraryVersionComparisonEntity)(nil)).
-			Where("library_id = ?", comparison.LibraryId).
-			Where("version = ?", comparison.Version).
-			Where("previous_library_id = ?", comparison.PreviousLibraryId).
-			Where("previous_version = ?", comparison.PreviousVersion).
-			Delete()
-		if err != nil {
-			return fmt.Errorf("failed to clear the previous comparison: %w", err)
-		}
+// deleteComparisons removes every comparison of the version against any previous version, inside the
+// caller's transaction. The changes hang off comparison_id by a cascading foreign key.
+func deleteComparisons(ctx context.Context, tx *pg.Tx, libraryId, version string) error {
+	_, err := tx.ModelContext(ctx, (*entity.LibraryVersionComparisonEntity)(nil)).
+		Where("library_id = ?", libraryId).
+		Where("version = ?", version).
+		Delete()
+	if err != nil {
+		return fmt.Errorf("failed to clear the previous comparisons of %s %s: %w", libraryId, version, err)
+	}
+	return nil
+}
 
-		if _, err = tx.ModelContext(ctx, &comparison).Insert(); err != nil {
-			return fmt.Errorf("failed to store the comparison: %w", err)
+// insertComparison stores a comparison and its changes inside the caller's transaction.
+func insertComparison(ctx context.Context, tx *pg.Tx, comparison entity.LibraryVersionComparisonEntity, changes []entity.LibraryVersionChangeEntity) error {
+	if _, err := tx.ModelContext(ctx, &comparison).Insert(); err != nil {
+		return fmt.Errorf("failed to store the comparison: %w", err)
+	}
+	if len(changes) > 0 {
+		if _, err := tx.ModelContext(ctx, &changes).Insert(); err != nil {
+			return fmt.Errorf("failed to store the comparison changes: %w", err)
 		}
-		if len(changes) > 0 {
-			if _, err = tx.ModelContext(ctx, &changes).Insert(); err != nil {
-				return fmt.Errorf("failed to store the comparison changes: %w", err)
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func (c comparisonRepositoryImpl) Get(ctx context.Context, key view.ComparisonKey) (*entity.LibraryVersionComparisonEntity, error) {

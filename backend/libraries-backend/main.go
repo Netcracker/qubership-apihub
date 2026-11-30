@@ -145,9 +145,7 @@ func main() {
 		log.Fatalf("Failed to synchronise the configured registries: %v", err)
 	}
 
-	reportIngestService := service.NewReportIngestService(libraryContentRepository, libraryVersionRepository, comparisonRepository)
-	buildService := service.NewBuildService(buildRepository, libraryRepository, libraryVersionRepository,
-		reportIngestService, systemInfoService)
+	buildService := service.NewBuildService(buildRepository, systemInfoService)
 	authorizationService := service.NewAuthorizationService(apihubClient, memberRepository)
 	registryClient, err := client.NewRegistryClient()
 	if err != nil {
@@ -159,12 +157,12 @@ func main() {
 	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient)
 	searchService := service.NewSearchService(libraryContentRepository)
 	contentService := service.NewContentService(libraryContentRepository, libraryVersionRepository)
-	mcpService := service.NewMCPService(libraryService, libraryVersionService, contentService, searchService,
+	mcpService := service.NewMCPService(libraryService, libraryVersionService, buildService, contentService, searchService,
 		changesService, authorizationService)
 
 	registryController := controller.NewRegistryController(registryService, resp)
 	libraryController := controller.NewLibraryController(libraryService, authorizationService, resp)
-	libraryVersionController := controller.NewLibraryVersionController(libraryVersionService, libraryService, authorizationService, resp)
+	libraryVersionController := controller.NewLibraryVersionController(libraryVersionService, buildService, libraryService, authorizationService, resp)
 	changesController := controller.NewChangesController(changesService, libraryService, authorizationService, resp)
 	builderController := controller.NewBuilderController(buildService, resp)
 	memberController := controller.NewMemberController(memberService, libraryService, authorizationService, resp)
@@ -177,21 +175,22 @@ func main() {
 
 	// Registries and repositories
 	r.HandleFunc("/api/v1/registries", authenticator.Secure(registryController.GetRegistries)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/repositories", authenticator.Secure(registryController.GetRepositories)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/registries/{registryId}/repositories", authenticator.Secure(registryController.GetRepositories)).Methods(http.MethodGet)
 
 	// Libraries
 	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.GetLibraries)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.PostLibrary)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.CreateLibrary)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.GetLibrary)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.PatchLibrary)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.DeleteLibrary)).Methods(http.MethodDelete)
 
 	// Versions
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.GetLibraryVersions)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.PostLibraryVersion)).Methods(http.MethodPost)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/available-versions", authenticator.Secure(libraryVersionController.GetAvailableVersions)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.ImportLibraryVersion)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/available-versions", authenticator.Secure(libraryVersionController.GetAvailableRemoteVersions)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}", authenticator.Secure(libraryVersionController.GetLibraryVersion)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}", authenticator.Secure(libraryVersionController.DeleteLibraryVersion)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v1/builds/{buildId}/status", authenticator.Secure(libraryVersionController.GetBuildStatus)).Methods(http.MethodGet)
 
 	// Content
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/classes", authenticator.Secure(contentController.GetClasses)).Methods(http.MethodGet)
@@ -202,8 +201,8 @@ func main() {
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/changes", authenticator.Secure(changesController.GetChanges)).Methods(http.MethodGet)
 
 	// Java build worker loop
-	r.HandleFunc("/api/v2/java-builders/{builderId}/tasks", authenticator.Secure(builderController.PollTasks)).Methods(http.MethodPost)
-	r.HandleFunc("/api/v3/libraries/{libraryId}/java-publish/{publishId}/status", authenticator.Secure(builderController.PostStatus)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/java-builders/{builderId}/tasks", authenticator.Secure(builderController.FindFreeTask)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/java-builders/{builderId}/status", authenticator.Secure(builderController.PostStatus)).Methods(http.MethodPost)
 
 	// Favorites
 	r.HandleFunc("/api/v1/favorites/libraries", authenticator.Secure(libraryController.GetFavoriteLibraries)).Methods(http.MethodGet)

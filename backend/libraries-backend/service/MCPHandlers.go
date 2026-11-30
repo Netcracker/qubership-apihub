@@ -142,6 +142,21 @@ func (m *mcpService) executeImportLibraryVersion(ctx context.Context, req mcp.Ca
 	return mcpResult(ToolNameImportLibraryVersion, result, err)
 }
 
+func (m *mcpService) executeGetImportStatus(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	buildId, err := req.RequireString("buildId")
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	result, err := m.buildService.GetStatus(ctx, buildId)
+	if err != nil {
+		return mcpResult(ToolNameGetImportStatus, nil, err)
+	}
+	if _, errResult := m.authorizeLibrary(ctx, result.LibraryId, view.ReadPermission); errResult != nil {
+		return errResult, nil
+	}
+	return mcpResult(ToolNameGetImportStatus, result, nil)
+}
+
 func (m *mcpService) executeListLibraryClasses(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	libraryId, version, errResult := requireLibraryVersion(req)
 	if errResult != nil {

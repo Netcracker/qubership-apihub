@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -11,72 +10,77 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/utils"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
-
-	log "github.com/sirupsen/logrus"
 )
 
-// ReportIngestService turns a finished build's report.json into the rows the read APIs serve: an API
-// inventory for a java-api-report, a comparison for a java-api-diff.
-type ReportIngestService interface {
-	Ingest(ctx context.Context, build entity.BuildEntity, report view.DiffReport) error
-}
+// makeImportResult turns the reports of a finished import build into the rows PublishImport writes: the
+// version, its API inventory, and, when diff is not nil, its comparison with the previous version.
+func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *view.DiffReport, resultZip []byte) (*repository.ImportResult, error) {
+	previousVersion := metadataString(build.Metadata, view.BuildMetadataPreviousVersion)
 
-func NewReportIngestService(
-	contentRepository repository.LibraryContentRepository,
-	libraryVersionRepository repository.LibraryVersionRepository,
-	comparisonRepository repository.ComparisonRepository,
-) ReportIngestService {
-	return reportIngestServiceImpl{
-		contentRepository:        contentRepository,
-		libraryVersionRepository: libraryVersionRepository,
-		comparisonRepository:     comparisonRepository,
-	}
-}
-
-type reportIngestServiceImpl struct {
-	contentRepository        repository.LibraryContentRepository
-	libraryVersionRepository repository.LibraryVersionRepository
-	comparisonRepository     repository.ComparisonRepository
-}
-
-func (r reportIngestServiceImpl) Ingest(ctx context.Context, build entity.BuildEntity, report view.DiffReport) error {
-	switch view.BuildType(build.BuildType) {
-	case view.BuildTypeJavaApiReport:
-		return r.ingestInventory(ctx, build, report)
-	case view.BuildTypeJavaApiDiff:
-		return r.ingestComparison(ctx, build, report)
-	case view.BuildTypeJavaUpgradeImpact:
-		// An upgrade-impact report describes the libraries a subject depends on, not this library's own
-		// versions, so there is no version pair to key a comparison on. The raw report stays in
-		// build_result until a reader for it exists.
-		log.Infof("Build %s is an upgrade-impact report; it is stored but not indexed", build.BuildId)
-		return nil
-	}
-	return fmt.Errorf("build %s has unknown build type '%s'", build.BuildId, build.BuildType)
-}
-
-// ingestInventory writes the API inventory of one library version. A java-api-report compares the artifact
-// with itself, so every entry arrives as UNCHANGED and the entries together are the full inventory.
-func (r reportIngestServiceImpl) ingestInventory(ctx context.Context, build entity.BuildEntity, report view.DiffReport) error {
 	inventory := newInventoryBuilder(build.LibraryId, build.Version)
 	for _, artifact := range report.Artifacts {
 		for _, change := range artifact.Changes {
 			inventory.add(change)
 		}
 	}
-
 	content, err := inventory.build()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := r.contentRepository.Replace(ctx, build.LibraryId, build.Version, content); err != nil {
-		return err
+
+	statistics := classStatistics(content.Classes)
+	result := &repository.ImportResult{
+		Version: entity.LibraryVersionEntity{
+			LibraryId:       build.LibraryId,
+			Version:         build.Version,
+			PreviousVersion: previousVersion,
+			Status:          string(view.VersionStatusRelease),
+			Labels:          metadataStrings(build.Metadata, view.BuildMetadataLabels),
+			Metadata: map[string]interface{}{
+				view.VersionMetadataBuildId: build.BuildId,
+			},
+			CreatedAt:           time.Now(),
+			CreatedBy:           build.CreatedBy,
+			ClassCount:          statistics.ClassCount,
+			InterfaceCount:      statistics.InterfaceCount,
+			EnumCount:           statistics.EnumCount,
+			AnnotationTypeCount: statistics.AnnotationTypeCount,
+		},
+		Content:     content,
+		BuildResult: resultZip,
 	}
-	if err := r.libraryVersionRepository.SetStatistics(ctx, build.LibraryId, build.Version, classStatistics(content.Classes)); err != nil {
-		return err
+
+	if diff != nil {
+		comparison, changes, err := makeComparison(build, previousVersion, *diff)
+		if err != nil {
+			return nil, err
+		}
+		result.Comparison = comparison
+		result.Changes = changes
 	}
-	log.Infof("Indexed %d classes and %d methods for library %s version %s",
-		len(content.Classes), len(content.Methods), build.LibraryId, build.Version)
+	return result, nil
+}
+
+func metadataString(metadata map[string]interface{}, key string) string {
+	value, _ := metadata[key].(string)
+	return value
+}
+
+// metadataStrings reads a string list from build metadata. A list read back from jsonb arrives as
+// []interface{}, a list set in the same process as []string.
+func metadataStrings(metadata map[string]interface{}, key string) []string {
+	switch value := metadata[key].(type) {
+	case []string:
+		return value
+	case []interface{}:
+		result := make([]string, 0, len(value))
+		for _, item := range value {
+			if text, ok := item.(string); ok {
+				result = append(result, text)
+			}
+		}
+		return result
+	}
 	return nil
 }
 
@@ -99,26 +103,20 @@ func classStatistics(classes []entity.LibraryClassEntity) view.LibraryVersionSta
 	return statistics
 }
 
-// ingestComparison writes the change list of a java-api-diff. The pair it is keyed on comes from the build
-// row and the report: the build carries the new version, the report the old one.
-func (r reportIngestServiceImpl) ingestComparison(ctx context.Context, build entity.BuildEntity, report view.DiffReport) error {
-	previousVersion := previousVersionOf(build, report)
-	if previousVersion == "" {
-		return fmt.Errorf("build %s reports no previous version to key the comparison on", build.BuildId)
-	}
-
+// makeComparison builds the change list of the diff from previousVersion to the build's version.
+func makeComparison(build entity.BuildEntity, previousVersion string, diff view.DiffReport) (*entity.LibraryVersionComparisonEntity, []entity.LibraryVersionChangeEntity, error) {
 	comparisonId := newComparisonId()
 	changes := make([]entity.LibraryVersionChangeEntity, 0)
 	changeCounts := map[string]int{}
 
-	for _, artifact := range report.Artifacts {
+	for _, artifact := range diff.Artifacts {
 		for _, change := range artifact.Changes {
 			if !isReportableChange(change) {
 				continue
 			}
 			changeEntity, err := makeChangeEntity(comparisonId, change)
 			if err != nil {
-				return err
+				return nil, nil, err
 			}
 			changes = append(changes, *changeEntity)
 			changeCounts[changeEntity.ChangeType]++
@@ -126,7 +124,7 @@ func (r reportIngestServiceImpl) ingestComparison(ctx context.Context, build ent
 		}
 	}
 
-	comparison := entity.LibraryVersionComparisonEntity{
+	comparison := &entity.LibraryVersionComparisonEntity{
 		LibraryId:         build.LibraryId,
 		Version:           build.Version,
 		PreviousLibraryId: build.LibraryId,
@@ -138,27 +136,9 @@ func (r reportIngestServiceImpl) ingestComparison(ctx context.Context, build ent
 		OpenCount:      len(changes),
 		LastActive:     time.Now(),
 		NoContent:      len(changes) == 0,
-		BuilderVersion: report.ToolVersion,
+		BuilderVersion: diff.ToolVersion,
 	}
-
-	if err := r.comparisonRepository.Replace(ctx, comparison, changes); err != nil {
-		return err
-	}
-	log.Infof("Stored comparison %s with %d changes for library %s %s against %s",
-		comparisonId, len(changes), build.LibraryId, build.Version, previousVersion)
-	return nil
-}
-
-func previousVersionOf(build entity.BuildEntity, report view.DiffReport) string {
-	for _, artifact := range report.Artifacts {
-		if artifact.OldVersion != "" && artifact.OldVersion != build.Version {
-			return artifact.OldVersion
-		}
-	}
-	if oldVersion, ok := build.Metadata[view.BuildMetadataOldVersion].(string); ok {
-		return oldVersion
-	}
-	return ""
+	return comparison, changes, nil
 }
 
 // isReportableChange drops the entries a diff carries only for completeness: an element that did not change

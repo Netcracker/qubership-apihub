@@ -16,6 +16,7 @@ libraries-backend  <-- HTTP poll + status -->  java-task-consumer
 
 | Build type | Engine pipeline | Tools |
 |------------|-----------------|-------|
+| `import` | `ApiReportPipeline`, then `ApiDiffPipeline` when `previousVersion` is set | japicmp |
 | `java-api-report` | `ApiReportPipeline` | japicmp (same jar as old and new) |
 | `java-api-diff` | `ApiDiffPipeline` | japicmp |
 | `java-upgrade-impact` | `UpgradeImpactPipeline` | japicmp + jdeps |
@@ -143,10 +144,11 @@ The worker talks to the **libraries backend**, not to the main APIHUB backend. T
 
 | Operation | Method and path |
 |-----------|-----------------|
-| Take task | `POST /api/v2/java-builders/{builderId}/tasks`: `204` or a ZIP |
-| Status | `POST /api/v3/libraries/{libraryId}/java-publish/{publishId}/status` |
+| Take task | `POST /api/v1/java-builders/{builderId}/tasks`: `204` or a ZIP |
+| Status | `POST /api/v1/java-builders/{builderId}/status` |
 
-The task ZIP contains `config.json`. The result ZIP contains `report.json` (`DiffReport` from the proof of concept).
+The task ZIP contains `config.json`. The result ZIP contains `report.json` and, for an `import` build with a
+`previousVersion`, `diff.json` (each a `DiffReport`).
 Regenerate the Pact file with:
 
 ```bash

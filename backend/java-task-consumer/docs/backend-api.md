@@ -17,7 +17,7 @@ privileges (same as `POST /api/v2/builders/{builderId}/tasks` today).
 ### Poll for a task
 
 ```http
-POST /api/v2/java-builders/{builderId}/tasks
+POST /api/v1/java-builders/{builderId}/tasks
 ```
 
 | Response | Meaning |
@@ -30,18 +30,17 @@ POST /api/v2/java-builders/{builderId}/tasks
 ### Post build status
 
 ```http
-POST /api/v3/libraries/{libraryId}/java-publish/{publishId}/status
+POST /api/v1/java-builders/{builderId}/status
 Content-Type: multipart/form-data
 ```
 
-`libraryId` is libraries-backend's own `library.id`. It is deliberately not an APIHUB `packageId`: that
-concept does not exist in that service's database.
+`builderId` is the same worker identity as on the poll endpoint.
 
 | Field | Required | Values |
 |-------|----------|--------|
 | `status` | yes | `running`, `complete`, `error` |
-| `builderId` | yes | Worker identity from poll |
-| `data` | when `complete` | ZIP file (`package.zip`) containing `report.json` |
+| `buildId` | yes | Build id from the task's `config.json` |
+| `data` | when `complete` | ZIP file (`package.zip`); see [Result ZIP](#result-zip) |
 | `errors` | when `error` | Human-readable error text |
 
 Success response: `204 No Content`.
@@ -50,12 +49,32 @@ Success response: `204 No Content`.
 
 ```json
 {
-  "publishId": "string",
+  "buildId": "string",
   "libraryId": "string",
-  "buildType": "java-api-report | java-api-diff | java-upgrade-impact",
+  "buildType": "import | java-api-report | java-api-diff | java-upgrade-impact",
   "metadata": { }
 }
 ```
+
+libraries-backend queues only `import` builds. The other types remain for the debug harness and for callers
+that need one pipeline on its own.
+
+### `import`
+
+Imports one library version: the API report of `version` and, when `previousVersion` is set, the diff from
+`previousVersion` to `version`.
+
+```json
+{
+  "groupId": "com.example",
+  "artifactId": "lib",
+  "version": "2.0.0",
+  "previousVersion": "1.0.0"
+}
+```
+
+`previousVersion` is omitted for the first version of a library. The metadata may carry other fields, such as
+`labels`, that the worker does not read.
 
 ### `java-api-report`
 
@@ -116,8 +135,15 @@ runtime). Private registries: configure credentials in Docker config (`DOCKER_CO
 
 ## Result ZIP
 
-Single entry: `report.json` — canonical `DiffReport` JSON from jdiff-engine (see PoC
-`qubership-java-diff-service`).
+Each entry is canonical `DiffReport` JSON from jdiff-engine.
+
+| Entry | Present |
+|-------|---------|
+| `report.json` | Always. For `import` it is the API report of `version`; for the other types, their single report. |
+| `diff.json` | For `import` with `previousVersion` only: the diff from `previousVersion` to `version`. |
+
+libraries-backend rejects an `import` result that lacks `diff.json` while `previousVersion` is set, or carries it
+while `previousVersion` is not, and fails the build.
 
 ## Worker identity
 
@@ -133,5 +159,5 @@ surface is [`LIBRARIES_API.yaml`](../../libraries-backend/docs/api/LIBRARIES_API
 ## Suggested backend entities
 
 - Separate queue table or `build_type = java` discriminator on existing build tasks
-- Store `report.json` (or full ZIP) in object storage / build result table on `complete`
-- Expose publish status to UI analogous to existing package publish flow
+- Store the result ZIP in the build result table on `complete`
+- Expose the build status to callers, as `GET /api/v1/builds/{buildId}/status` does

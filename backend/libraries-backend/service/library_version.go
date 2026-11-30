@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
@@ -16,9 +15,9 @@ import (
 )
 
 type LibraryVersionService interface {
-	// Import registers the version and queues the build that populates it. The version comes back in draft
-	// with no content: the build runs asynchronously.
-	Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersion, error)
+	// Import queues the build that imports the version and returns its id. The version, its content, and
+	// its comparison are created together when the build completes.
+	Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error)
 	Get(ctx context.Context, libraryId, version string) (*view.LibraryVersion, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) (*view.LibraryVersions, error)
 	Delete(ctx context.Context, libraryId, version string) error
@@ -48,7 +47,7 @@ type libraryVersionServiceImpl struct {
 	registryClient           client.RegistryClient
 }
 
-func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersion, error) {
+func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error) {
 	if req.Version == "" {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -57,8 +56,7 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.Li
 			Params:  map[string]interface{}{"params": "version"},
 		}
 	}
-	// Only Java has a build worker. Queuing a task no worker can run would leave the version stuck in
-	// draft with no way for the caller to tell why.
+	// Only Java has a build worker. A task no worker can run would stay queued forever.
 	if view.Language(library.Language) != view.LanguageJava {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -81,35 +79,29 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.Li
 		}
 	}
 
+	activeBuild, err := l.buildService.FindActiveImport(ctx, library.Id, req.Version)
+	if err != nil {
+		return nil, err
+	}
+	if activeBuild != nil {
+		return nil, &exception.CustomError{
+			Status:  http.StatusConflict,
+			Code:    exception.ImportAlreadyRunning,
+			Message: exception.ImportAlreadyRunningMsg,
+			Params:  map[string]interface{}{"libraryId": library.Id, "version": req.Version, "buildId": activeBuild.BuildId},
+		}
+	}
+
 	previousVersion, err := l.resolvePreviousVersion(ctx, library.Id, req)
 	if err != nil {
 		return nil, err
 	}
 
-	buildId, err := l.buildService.EnqueueApiReport(ctx, library, req.Version)
+	buildId, err := l.buildService.EnqueueImport(ctx, library, req.Version, previousVersion, req.Labels)
 	if err != nil {
 		return nil, err
 	}
-
-	versionEntity := entity.LibraryVersionEntity{
-		LibraryId:       library.Id,
-		Version:         req.Version,
-		PreviousVersion: previousVersion,
-		Status:          string(view.VersionStatusDraft),
-		Labels:          req.Labels,
-		Metadata: map[string]interface{}{
-			view.VersionMetadataBuildId:     buildId,
-			view.VersionMetadataBuildStatus: string(view.StatusNotStarted),
-		},
-		CreatedAt: time.Now(),
-		CreatedBy: secctx.GetUserId(ctx),
-	}
-	if err := l.libraryVersionRepository.Upsert(ctx, versionEntity); err != nil {
-		return nil, err
-	}
-
-	result := entity.MakeLibraryVersionView(versionEntity)
-	return &result, nil
+	return &view.LibraryVersionImportResp{BuildId: buildId}, nil
 }
 
 // resolvePreviousVersion returns the version the comparison of the imported version is computed against: the

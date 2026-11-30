@@ -18,15 +18,13 @@ info:
       sub-resource under a version, mirroring `portal-backend`'s `GET /packages/{packageId}/versions/{version}/changes`
       and `.../changes/summary`. Unlike `portal-backend`, the comparison key also carries a `previousLibraryId`, so
       a comparison can cross libraries (an upgrade-impact style diff), not only compare a version against its own
-      predecessor. A comparison is **not** created by a direct POST — it is produced as a side effect of a
-      `java-api-diff` build (see [`Build` queue](../data-model.md#build-queue)); the `changes` endpoints are
-      read-only and return `404` until that build completes. The service queues that diff itself, after a
-      `java-api-report` build completes for a version that has a predecessor.
-    - **`POST /api/v3/packages/{packageId}/java-publish/{publishId}/status` was renamed** to
-      `POST /api/v3/libraries/{libraryId}/java-publish/{publishId}/status` — `packageId` does not exist as a
-      concept in this service's own database; the path parameter it resolves against is `library.id`. The rename
-      landed on both sides: `java-task-consumer`'s `RegistryClient`, its `config.json` field (now `libraryId`),
-      `docs/backend-api.md`, and the Pact file all use the new path.
+      predecessor. A comparison is **not** created by a direct POST. The `import` build of a version that has a
+      predecessor computes it together with the inventory (see [`Build` queue](../data-model.md#build-queue)),
+      and the service writes the version, its content, and its comparison in one transaction. The `changes`
+      endpoints are read-only and return `404` for a version without a predecessor.
+    - **Worker status** is `POST /api/v1/java-builders/{builderId}/status` (multipart `buildId`, `status`, and
+      `data` or `errors`), grouped with poll under `/api/v1/java-builders/…` instead of a library-scoped v3 path.
+      The task ZIP's `config.json` carries `buildId` (same value as `build.build_id`).
     - **Favorites and members use a resource style, not `portal-backend`'s action style.** `portal-backend` favors
       a package via `POST /packages/{packageId}/favor` / `.../disfavor` and surfaces the result as an `isFavorite`
       flag; the sketch for this service used a `favorites/libraries` collection with `PUT`/`DELETE` instead. Kept
@@ -35,10 +33,10 @@ info:
     - **Members use `PUT` for a single upsert**, not `portal-backend`'s `POST` (bulk create) + `PATCH`
       (add/remove one role) split. Simpler surface, sufficient for what the sketch asked for; revisit if bulk
       member management turns out to be needed.
-    - **Promoting a version from `draft` to `release` has no endpoint.** A version is created in `draft` and the
-      service moves it to `release` itself once its `java-api-report` build has delivered content, which is the
-      transition the import flow needs. A caller-driven transition has no endpoint yet; add a `PATCH` on the
-      version resource when that workflow is defined, rather than guessing its shape now.
+    - **An imported version is created in `release`, when its import build completes.** Until then the version
+      does not exist; the caller follows the import with `GET /api/v1/builds/{buildId}/status`, as
+      `portal-backend`'s publish status. A caller-driven `draft` workflow has no endpoint yet; add a `PATCH` on
+      the version resource when that workflow is defined, rather than guessing its shape now.
 
     - **Only `java` can import a version.** `language` accepts `java`, `go`, and `js` so a library can be tracked
       in any of them, but only Java has a build worker. Importing a version of a `go` or `js` library answers
@@ -129,22 +127,18 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/repositories":
+  "/api/v1/registries/{registryId}/repositories":
     get:
       tags:
         - Repositories
         - Admin
       summary: Get repositories
       description: |
-        List repositories known to this service. A repository groups libraries within one registry — a distinct
+        List repositories configured for one registry. A repository groups libraries within that registry — a distinct
         Maven repository, a Go module host path, or an npm registry scope.
       operationId: getRepositories
       parameters:
-        - name: registryId
-          in: query
-          description: Filter repositories belonging to a single registry.
-          schema:
-            type: string
+        - $ref: "#/components/parameters/registryId"
       responses:
         "200":
           description: Success
@@ -378,13 +372,14 @@ paths:
         - Versions
       summary: Import a library version
       description: |
-        Register a new version for an already-tracked library and enqueue a `java-api-report` build to populate it.
+        Queue an `import` build for a version of an already-tracked library and return its `buildId`.
         The library's existing `repository` and `coordinates` resolve the artifact to pull; this request supplies
         the version string to import and, optionally, the `previousVersion` the comparison is computed against.
-        The response is `202 Accepted` because population happens asynchronously
-        through the [java build worker loop](#tag/Builders) — poll `GET .../versions/{version}` until
-        `status` leaves `draft` with content, or build errors surface as `library_version.metadata`.
-      operationId: postLibraryVersion
+        The build runs asynchronously through the [java build worker loop](#tag/Builders). When it completes, the
+        service creates the version in `release` together with its classes, methods, and comparison, in one
+        transaction. Until then the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until
+        `status` is `complete` or `error`.
+      operationId: importLibraryVersion
       requestBody:
         required: true
         content:
@@ -393,11 +388,11 @@ paths:
               $ref: "#/components/schemas/LibraryVersionImport"
       responses:
         "202":
-          description: Accepted
+          description: Accepted. The import build is queued.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LibraryVersion"
+                $ref: "#/components/schemas/LibraryVersionImportResponse"
         "400":
           description: Bad request
           content:
@@ -433,6 +428,53 @@ paths:
                     status: 409
                     code: "LIBRARY_VERSION_ALREADY_EXISTS"
                     message: "This version is already imported for the library"
+                ImportAlreadyRunning:
+                  value:
+                    status: 409
+                    code: "3107"
+                    message: "Version 2.17.2 of library my-lib is already being imported by build 6f1c2a9e-0d7b-4c55-9e8e-3b1f2d4a7c10"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/builds/{buildId}/status":
+    parameters:
+      - name: buildId
+        in: path
+        required: true
+        description: Build id returned by the import request.
+        schema:
+          type: string
+    get:
+      tags:
+        - Versions
+      summary: Get the status of a build
+      description: |
+        Returns the status of a build, such as the `import` build that `POST .../versions` queued. Poll it until
+        `status` is `complete`, when the version exists with all its content, or `error`, when `message` holds the
+        build error and no version was created. Requires read access to the library of the build.
+      operationId: getBuildStatus
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The build is not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                BuildNotFound:
+                  value:
+                    status: 404
+                    code: "3305"
+                    message: "Build 6f1c2a9e-0d7b-4c55-9e8e-3b1f2d4a7c10 is not found"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/libraries/{libraryId}/available-versions":
@@ -729,7 +771,7 @@ paths:
           $ref: "#/components/responses/ComparisonNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v2/java-builders/{builderId}/tasks":
+  "/api/v1/java-builders/{builderId}/tasks":
     post:
       tags:
         - Builders
@@ -739,7 +781,7 @@ paths:
         `POST /api/v2/builders/{builderId}/tasks`. Task polling requires sysadmin privileges.
         See [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md) for the
         `config.json` schema inside the returned ZIP.
-      operationId: pollJavaBuilderTasks
+      operationId: findFreeJavaBuilderTask
       security:
         - api-key: []
       parameters:
@@ -758,22 +800,21 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v3/libraries/{libraryId}/java-publish/{publishId}/status":
+  "/api/v1/java-builders/{builderId}/status":
     post:
       tags:
         - Builders
       summary: Post Java build status
       description: |
-        Renamed from `POST /api/v3/packages/{packageId}/java-publish/{publishId}/status` in the original
-        `java-task-consumer` contract — `libraryId` is this service's own resource, not a `portal-backend`
-        `packageId`. See the [design notes](#description) at the top of this document; this rename must land
-        together with an update to `java-task-consumer/docs/backend-api.md` and its Pact file.
-      operationId: postJavaPublishStatus
+        Pull-worker status callback used by `java-task-consumer`. The worker identity is the path `builderId`
+        (same value as on `POST /api/v1/java-builders/{builderId}/tasks`). The build is identified by multipart
+        `buildId` from the task ZIP's `config.json`. See
+        [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md).
+      operationId: postJavaBuilderStatus
       security:
         - api-key: []
       parameters:
-        - $ref: "#/components/parameters/libraryId"
-        - $ref: "#/components/parameters/publishId"
+        - $ref: "#/components/parameters/builderId"
       requestBody:
         required: true
         content:
@@ -782,13 +823,13 @@ paths:
               type: object
               required:
                 - status
-                - builderId
+                - buildId
               properties:
                 status:
                   $ref: "#/components/schemas/BuildStatusEnum"
-                builderId:
+                buildId:
                   type: string
-                  description: Worker identity from the poll step.
+                  description: Identifier from the polled task's `config.json`; equals `build.build_id`.
                 data:
                   type: string
                   format: binary
@@ -803,18 +844,20 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
-          description: Not found
+          description: Build not found
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples:
-                PublishNotFound:
+                BuildNotFound:
                   value:
                     status: 404
-                    code: "JAVA_PUBLISH_NOT_FOUND"
-                    message: "No matching build for this libraryId/publishId"
+                    code: "3305"
+                    message: "Build pub-99 is not found"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/favorites/libraries":
@@ -1059,6 +1102,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 components:
   parameters:
+    registryId:
+      name: registryId
+      in: path
+      required: true
+      description: Registry unique identifier.
+      schema:
+        type: string
     libraryId:
       name: libraryId
       in: path
@@ -1103,13 +1153,6 @@ components:
       in: path
       required: true
       description: Worker identity, generated by `java-task-consumer` on startup (or read from `JAVA_BUILDER_ID`).
-      schema:
-        type: string
-    publishId:
-      name: publishId
-      in: path
-      required: true
-      description: Identifier the worker received from the queued task's `config.json`. Doubles as `build.build_id`.
       schema:
         type: string
     userId:
@@ -1249,15 +1292,16 @@ components:
         - release
     BuildStatusEnum:
       type: string
+      description: "`none` means the build is queued and no worker has taken it yet."
       enum:
+        - none
         - running
         - complete
         - error
     BuildTypeEnum:
       type: string
       enum:
-        - java-api-report
-        - java-api-diff
+        - import
         - java-upgrade-impact
     ChangeSeverityEnum:
       type: string
@@ -1442,6 +1486,37 @@ components:
             When omitted, the latest release of the library is used, and a library with no release gets no comparison.
           type: string
           example: "2.17.0"
+    LibraryVersionImportResponse:
+      type: object
+      required:
+        - buildId
+      properties:
+        buildId:
+          type: string
+          description: Id of the queued import build. Poll `GET /api/v1/builds/{buildId}/status` with it.
+    BuildStatus:
+      type: object
+      required:
+        - buildId
+        - buildType
+        - libraryId
+        - version
+        - status
+        - message
+      properties:
+        buildId:
+          type: string
+        buildType:
+          $ref: "#/components/schemas/BuildTypeEnum"
+        libraryId:
+          type: string
+        version:
+          type: string
+        status:
+          $ref: "#/components/schemas/BuildStatusEnum"
+        message:
+          type: string
+          description: The build error when `status` is `error`; empty otherwise.
     LibraryVersion:
       type: object
       required:
@@ -1464,6 +1539,7 @@ components:
             type: string
         metadata:
           type: object
+          description: Holds `buildId`, the id of the import build that created the version.
         createdAt:
           type: string
           format: date-time

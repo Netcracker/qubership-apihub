@@ -11,7 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record JavaBuildConfig(
-        String publishId,
+        String buildId,
         String libraryId,
         BuildType buildType,
         JsonNode metadata

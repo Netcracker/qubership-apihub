@@ -26,10 +26,6 @@ type LibraryContent struct {
 }
 
 type LibraryContentRepository interface {
-	// Replace makes the stored inventory of one library version equal to the given content. The previous
-	// inventory of that version is removed first, so a re-import does not leave classes behind that the
-	// new build no longer reports.
-	Replace(ctx context.Context, libraryId, version string, content LibraryContent) error
 	SearchClasses(ctx context.Context, req view.SearchClassesReq) ([]entity.ClassSearchResultEntity, error)
 	ListClasses(ctx context.Context, libraryId, version string, req view.LibraryClassListReq) ([]entity.LibraryClassEntity, error)
 	// GetClass returns nil when the version has no such class.
@@ -51,49 +47,50 @@ type libraryContentRepositoryImpl struct {
 	cp db.ConnectionProvider
 }
 
-func (l libraryContentRepositoryImpl) Replace(ctx context.Context, libraryId, version string, content LibraryContent) error {
-	return l.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		// Methods, and both search tables, hang off library_class by a cascading foreign key.
-		_, err := tx.ModelContext(ctx, (*entity.LibraryClassEntity)(nil)).
-			Where("library_id = ?", libraryId).
-			Where("version = ?", version).
-			Delete()
+// writeContent makes the stored inventory of one library version equal to the given content, inside the
+// caller's transaction. The previous inventory of that version is removed first, so re-importing a deleted
+// version does not leave classes behind that the new build no longer reports.
+func writeContent(ctx context.Context, tx *pg.Tx, libraryId, version string, content LibraryContent) error {
+	// Methods, and both search tables, hang off library_class by a cascading foreign key.
+	_, err := tx.ModelContext(ctx, (*entity.LibraryClassEntity)(nil)).
+		Where("library_id = ?", libraryId).
+		Where("version = ?", version).
+		Delete()
+	if err != nil {
+		return fmt.Errorf("failed to clear the previous inventory of %s %s: %w", libraryId, version, err)
+	}
+
+	if len(content.ClassData) > 0 {
+		_, err = tx.ModelContext(ctx, &content.ClassData).
+			OnConflict("(data_hash) DO NOTHING").
+			Insert()
 		if err != nil {
-			return fmt.Errorf("failed to clear the previous inventory of %s %s: %w", libraryId, version, err)
+			return fmt.Errorf("failed to store class data: %w", err)
 		}
+	}
+	if len(content.Classes) > 0 {
+		if _, err = tx.ModelContext(ctx, &content.Classes).Insert(); err != nil {
+			return fmt.Errorf("failed to store classes: %w", err)
+		}
+	}
+	if len(content.MethodData) > 0 {
+		_, err = tx.ModelContext(ctx, &content.MethodData).
+			OnConflict("(data_hash) DO NOTHING").
+			Insert()
+		if err != nil {
+			return fmt.Errorf("failed to store method data: %w", err)
+		}
+	}
+	if len(content.Methods) > 0 {
+		if _, err = tx.ModelContext(ctx, &content.Methods).Insert(); err != nil {
+			return fmt.Errorf("failed to store methods: %w", err)
+		}
+	}
 
-		if len(content.ClassData) > 0 {
-			_, err = tx.ModelContext(ctx, &content.ClassData).
-				OnConflict("(data_hash) DO NOTHING").
-				Insert()
-			if err != nil {
-				return fmt.Errorf("failed to store class data: %w", err)
-			}
-		}
-		if len(content.Classes) > 0 {
-			if _, err = tx.ModelContext(ctx, &content.Classes).Insert(); err != nil {
-				return fmt.Errorf("failed to store classes: %w", err)
-			}
-		}
-		if len(content.MethodData) > 0 {
-			_, err = tx.ModelContext(ctx, &content.MethodData).
-				OnConflict("(data_hash) DO NOTHING").
-				Insert()
-			if err != nil {
-				return fmt.Errorf("failed to store method data: %w", err)
-			}
-		}
-		if len(content.Methods) > 0 {
-			if _, err = tx.ModelContext(ctx, &content.Methods).Insert(); err != nil {
-				return fmt.Errorf("failed to store methods: %w", err)
-			}
-		}
-
-		if err = rebuildContentSearchVectors(ctx, tx, libraryId, version); err != nil {
-			return err
-		}
-		return deleteOrphanedContentData(ctx, tx)
-	})
+	if err = rebuildContentSearchVectors(ctx, tx, libraryId, version); err != nil {
+		return err
+	}
+	return deleteOrphanedContentData(ctx, tx)
 }
 
 // rebuildContentSearchVectors derives both content search tables from the rows just written, in one

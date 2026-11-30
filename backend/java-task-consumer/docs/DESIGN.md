@@ -43,16 +43,16 @@ Mirrors `build-task-consumer` with a **separate Java task queue**:
 
 | Call | Endpoint | Notes |
 |------|----------|-------|
-| Poll | `POST /api/v2/java-builders/{builderId}/tasks` | `api-key` header; sysadmin; `204` or ZIP |
-| Status | `POST /api/v3/libraries/{libraryId}/java-publish/{publishId}/status` | multipart: `status`, `builderId`, `data` or `errors` |
+| Poll | `POST /api/v1/java-builders/{builderId}/tasks` | `api-key` header; sysadmin; `204` or ZIP |
+| Status | `POST /api/v1/java-builders/{builderId}/status` | multipart: `status`, `buildId`, `data` or `errors` |
 
 ### `config.json`
 
 ```json
 {
-  "publishId": "uuid",
-  "packageId": "my-package",
-  "buildType": "java-api-report | java-api-diff | java-upgrade-impact",
+  "buildId": "uuid",
+  "libraryId": "my-library",
+  "buildType": "import | java-api-report | java-api-diff | java-upgrade-impact",
   "metadata": { }
 }
 ```
@@ -91,7 +91,8 @@ old and new JARs of the requested upgrades, not the subject's POM.
 
 ### Result
 
-ZIP with single file `report.json` — PoC `DiffReport` envelope.
+ZIP with `report.json` and, for an `import` build with a `previousVersion`, `diff.json`; each holds a `DiffReport`.
+See [backend-api.md](backend-api.md#result-zip).
 
 ## Deployment
 

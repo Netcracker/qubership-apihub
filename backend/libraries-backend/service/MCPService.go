@@ -15,6 +15,7 @@ type MCPService interface {
 func NewMCPService(
 	libraryService LibraryService,
 	libraryVersionService LibraryVersionService,
+	buildService BuildService,
 	contentService ContentService,
 	searchService SearchService,
 	changesService ChangesService,
@@ -23,6 +24,7 @@ func NewMCPService(
 	return &mcpService{
 		libraryService:        libraryService,
 		libraryVersionService: libraryVersionService,
+		buildService:          buildService,
 		contentService:        contentService,
 		searchService:         searchService,
 		changesService:        changesService,
@@ -33,6 +35,7 @@ func NewMCPService(
 type mcpService struct {
 	libraryService        LibraryService
 	libraryVersionService LibraryVersionService
+	buildService          BuildService
 	contentService        ContentService
 	searchService         SearchService
 	changesService        ChangesService
@@ -52,6 +55,7 @@ const (
 	ToolNameGetLibraryVersion     = "get_library_version"
 	ToolNameListAvailableVersions = "list_available_versions"
 	ToolNameImportLibraryVersion  = "import_library_version"
+	ToolNameGetImportStatus       = "get_import_status"
 	ToolNameListLibraryClasses    = "list_library_classes"
 	ToolNameGetLibraryClass       = "get_library_class"
 	ToolNameSearchClasses         = "search_classes"
@@ -143,6 +147,13 @@ func mcpToolDefinitions() []mcpToolDefinition {
 			Handler:     (*mcpService).executeImportLibraryVersion,
 		},
 		{
+			Name:        ToolNameGetImportStatus,
+			Description: toolDescriptionGetImportStatus,
+			Schema:      getImportStatusSchema,
+			ReadOnly:    true,
+			Handler:     (*mcpService).executeGetImportStatus,
+		},
+		{
 			Name:        ToolNameListLibraryClasses,
 			Description: toolDescriptionListLibraryClasses,
 			Schema:      listLibraryClassesSchema,
@@ -177,18 +188,18 @@ const mcpInstructionsLibraries = `The apihub-libraries-mcp server exposes the Ja
 
 DATA:
 - A library is one Maven artifact (groupId:artifactId) in a configured repository. libraryId identifies it in every other tool.
-- A version is imported from the repository and built asynchronously. Its content (classes and methods) and its comparison with the previous version appear only after the build finishes.
+- A version is imported from the repository by an asynchronous build. The version, its content (classes and methods), and its comparison with the previous version appear together when the build completes; until then the version does not exist.
 
 TYPICAL FLOWS:
 1. Find a library: list_libraries with textFilter, then get_library.
-2. Import a new version: list_available_versions, then import_library_version, then poll get_library_version until metadata.buildStatus is complete or failed.
+2. Import a new version: list_available_versions, then import_library_version, then poll get_import_status with the returned buildId until status is complete or error.
 3. Read the API: list_library_classes and get_library_class for one version, or search_classes across libraries.
 4. Review changes: list_changes for a version against its previous version (or an explicit previousVersion).
 5. Track a library that is not in APIHUB yet: create_library, then flow 2.
 
 RESPONSES:
 - All list tools are paged with limit (1-100, default 100) and page (0-based).
-- If a version has no classes or no comparison yet, its build is probably still running; check get_library_version.`
+- A version without a comparison has no previous version: it is the first imported version of its library.`
 
 const limitPageProperties = `
 		"limit": {
@@ -330,7 +341,7 @@ var listLibraryVersionsSchema = json.RawMessage(`{
 	"required": ["libraryId"]
 }`)
 
-const toolDescriptionGetLibraryVersion = `Returns one imported version of a library. metadata.buildStatus and metadata.buildError tell whether the import build is still running, finished, or failed; poll this tool after import_library_version.`
+const toolDescriptionGetLibraryVersion = `Returns one imported version of a library with its labels, previous version, and class statistics.`
 
 const toolDescriptionListAvailableVersions = `Lists the versions that the library's Maven repository has (maven-metadata.xml) and that are not imported yet, newest first. These are the values import_library_version accepts. Requires the right to import versions of the library.`
 
@@ -345,9 +356,22 @@ var listAvailableVersionsSchema = json.RawMessage(`{
 	"required": ["libraryId"]
 }`)
 
-const toolDescriptionImportLibraryVersion = `Imports a version of a java library from its repository. The version is created at once with no content, and a build runs asynchronously: it extracts the classes and methods and, when the version has a previous version, compares the two.
+const toolDescriptionImportLibraryVersion = `Imports a version of a java library from its repository. It starts an asynchronous build and returns its buildId. The build extracts the classes and methods and, when the version has a previous version, compares the two. The version appears, with all its content, only when the build completes.
 
-Poll get_library_version to follow the build. Requires the right to manage draft versions of the library.`
+Poll get_import_status with the buildId to follow the build. Requires the right to manage draft versions of the library.`
+
+const toolDescriptionGetImportStatus = `Returns the status of an import build started by import_library_version: none (queued), running, complete, or error. When the status is error, message holds the build error. Requires read access to the library.`
+
+var getImportStatusSchema = json.RawMessage(`{
+	"type": "object",
+	"properties": {
+		"buildId": {
+			"type": "string",
+			"description": "Build id returned by import_library_version"
+		}
+	},
+	"required": ["buildId"]
+}`)
 
 var importLibraryVersionSchema = json.RawMessage(`{
 	"type": "object",
@@ -368,7 +392,7 @@ var importLibraryVersionSchema = json.RawMessage(`{
 	"required": ["libraryId", "version"]
 }`)
 
-const toolDescriptionListLibraryClasses = `Lists the classes (and interfaces, enums, annotations, records) of one imported library version, ordered by qualified name. The list is empty while the version's build is running.`
+const toolDescriptionListLibraryClasses = `Lists the classes (and interfaces, enums, annotations, records) of one imported library version, ordered by qualified name.`
 
 var listLibraryClassesSchema = json.RawMessage(`{
 	"type": "object",

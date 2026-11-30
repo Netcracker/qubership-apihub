@@ -42,7 +42,7 @@ public final class RegistryClient {
 
     public Optional<BuildTask> findTask() {
         String url = config.backendBaseUrl()
-                + "/api/v2/java-builders/" + config.builderId() + "/tasks";
+                + "/api/v1/java-builders/" + config.builderId() + "/tasks";
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMinutes(2))
@@ -66,19 +66,16 @@ public final class RegistryClient {
     }
 
     public void postBuildStatus(
-            String libraryId,
-            String publishId,
+            String buildId,
             BuildStatus status,
             byte[] resultZip,
             String errorMessage
     ) throws IOException, InterruptedException {
         String url = config.backendBaseUrl()
-                + "/api/v3/libraries/" + encode(libraryId)
-                + "/java-publish/" + encode(publishId)
-                + "/status";
+                + "/api/v1/java-builders/" + encode(config.builderId()) + "/status";
         MultipartBody body = new MultipartBody()
                 .field("status", status.wireValue())
-                .field("builderId", config.builderId());
+                .field("buildId", buildId);
         if (status == BuildStatus.ERROR) {
             body.field("errors", errorMessage == null ? "unknown error" : errorMessage);
         } else if (status == BuildStatus.COMPLETE) {

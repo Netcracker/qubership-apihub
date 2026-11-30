@@ -85,10 +85,8 @@ func (r registryRepositoryImpl) ListRepositories(ctx context.Context, registryId
 	result := make([]entity.RepositoryEntity, 0)
 	query := r.cp.GetConnection().ModelContext(ctx, &result).
 		Join("inner join registry as reg on reg.id = repository.registry_id").
-		Where("reg.deleted_at is null")
-	if registryId != "" {
-		query = query.Where("repository.registry_id = ?", registryId)
-	}
+		Where("reg.deleted_at is null").
+		Where("repository.registry_id = ?", registryId)
 	err := query.Order("repository.repository").Select()
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err

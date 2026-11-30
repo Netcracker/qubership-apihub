@@ -35,18 +35,18 @@ Five interactions cover the worker loop. Example IDs are fixed so provider state
 
 - `builderId` = `builder-test-1`
 - `libraryId` = `demo-lib`
-- `publishId` = `pub-99`
+- `buildId` = `pub-99`
 - `api-key` header = `test-api-key`
 
 | Provider state | Request | Expected response |
 |----------------|---------|-------------------|
-| `no java build tasks are available` | `POST /api/v2/java-builders/builder-test-1/tasks` | `204` |
-| `a java-api-report task is queued for builder builder-test-1` | same poll | `200` + `Content-Type: application/zip` |
-| `java publish pub-99 exists for library demo-lib` | `POST /api/v3/libraries/demo-lib/java-publish/pub-99/status` with `status=running` | `204` |
+| `no java build tasks are available` | `POST /api/v1/java-builders/builder-test-1/tasks` | `204` |
+| `an import task is queued for builder builder-test-1` | same poll | `200` + `Content-Type: application/zip` |
+| `java build pub-99 exists for builder builder-test-1` | `POST /api/v1/java-builders/builder-test-1/status` with `status=running` | `204` |
 | same | status `complete` plus part `data` (`package.zip`) | `204` |
 | same | status `error` plus part `errors=engine failed` | `204` |
 
-Poll is an empty POST. Status is `multipart/form-data` with text parts `status` and `builderId`.
+Poll is an empty POST. Status is `multipart/form-data` with text parts `status` and `buildId`.
 `complete` adds file part `data`; `error` adds text part `errors`.
 
 ## Matching rules (what must match vs what is an example)
@@ -57,7 +57,7 @@ Poll is an empty POST. Status is `multipart/form-data` with text parts `status` 
 - **Status request body:** header `Content-Type` matches `multipart/form-data; boundary=...` (any
   boundary). The body matcher is only "present / non-empty"; it does not compare ZIP bytes. The pact
   still embeds an example body with boundary `----JavaTaskConsumerPactExample` so the verifier has a
-  parseable request to replay. Parse parts by name (`status`, `builderId`, `data`, `errors`).
+  parseable request to replay. Parse parts by name (`status`, `buildId`, `data`, `errors`).
 
 Do not assert that `report.json` inside the result ZIP equals the example. Engine output is out of
 scope for this pact.
@@ -72,8 +72,8 @@ Suggested mapping:
 | State | Setup |
 |-------|--------|
 | `no java build tasks are available` | Empty the Java build queue for `builder-test-1`. |
-| `a java-api-report task is queued for builder builder-test-1` | Enqueue one task whose ZIP contains `config.json` from the pact example (or any valid `java-api-report` config with the example ids). |
-| `java publish pub-99 exists for library demo-lib` | Accept status posts for that library/publish (create the row if your model requires it). |
+| `an import task is queued for builder builder-test-1` | Enqueue one task whose ZIP contains `config.json` from the pact example (or any valid `import` config with the example ids). |
+| `java build pub-99 exists for builder builder-test-1` | Ensure build `pub-99` is assigned to `builder-test-1` and accepts status posts. |
 
 Auth: accept `api-key: test-api-key` in the verification environment (or disable auth for the
 verifier). Production must still require a real system token.
@@ -132,12 +132,12 @@ func TestLibrariesBackendPact(t *testing.T) {
                 // drain queue
                 return nil, nil
             },
-            "a java-api-report task is queued for builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
+            "an import task is queued for builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
                 // enqueue task ZIP with config.json
                 return nil, nil
             },
-            "java publish pub-99 exists for library demo-lib": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
-                // ensure publish row exists
+            "java build pub-99 exists for builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
+                // ensure build row exists and is assigned to the builder
                 return nil, nil
             },
         },
@@ -157,14 +157,19 @@ Minimum `config.json` for the queued-task state:
 
 ```json
 {
-  "publishId": "pub-99",
+  "buildId": "pub-99",
   "libraryId": "demo-lib",
-  "buildType": "java-api-report",
-  "metadata": {"gav": "com.example:lib:1.0.0"}
+  "buildType": "import",
+  "metadata": {
+    "groupId": "com.example",
+    "artifactId": "lib",
+    "version": "2.0.0",
+    "previousVersion": "1.0.0"
+  }
 }
 ```
 
-`buildType` values JTC already implements: `java-api-report`, `java-api-diff`, `java-upgrade-impact`.
+`buildType` values JTC implements: `import`, `java-api-report`, `java-api-diff`, `java-upgrade-impact`.
 The pact records one successful poll; the other types share the same HTTP envelope. Metadata schemas
 are in [backend-api.md](backend-api.md).
 

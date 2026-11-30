@@ -199,7 +199,7 @@ CREATE TABLE IF NOT EXISTS public.build
     details varchar,
     library_id varchar NOT NULL,
     version varchar NOT NULL,
-    build_type varchar NOT NULL, -- 'java-api-report' | 'java-api-diff' | 'java-upgrade-impact'
+    build_type varchar NOT NULL, -- 'import' | 'java-upgrade-impact'
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     last_active timestamp without time zone DEFAULT now() NOT NULL,
     created_by varchar NOT NULL,
@@ -222,7 +222,7 @@ CREATE INDEX IF NOT EXISTS idx_build_library_version ON public.build (library_id
 CREATE TABLE IF NOT EXISTS public.build_result
 (
     build_id varchar NOT NULL,
-    data bytea NOT NULL, -- report.json from the result ZIP
+    data bytea NOT NULL, -- the result ZIP of an import build, or report.json of an upgrade-impact build
     CONSTRAINT pk_build_result PRIMARY KEY (build_id),
     CONSTRAINT fk_build_result_build FOREIGN KEY (build_id) REFERENCES public.build (build_id)
         ON DELETE CASCADE ON UPDATE CASCADE

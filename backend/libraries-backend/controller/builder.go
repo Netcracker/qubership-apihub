@@ -19,17 +19,17 @@ import (
 const maxStatusFormMemory = 32 << 20
 
 const (
-	statusPartStatus    = "status"
-	statusPartBuilderId = "builderId"
-	statusPartData      = "data"
-	statusPartErrors    = "errors"
+	statusPartStatus  = "status"
+	statusPartBuildId = "buildId"
+	statusPartData    = "data"
+	statusPartErrors  = "errors"
 )
 
 // BuilderController serves the pull-worker loop of java-task-consumer. Both endpoints are for workers, not
 // for users: they authenticate with a system access token and require system administrator privileges, the
 // same way portal-backend guards its own builder endpoints.
 type BuilderController interface {
-	PollTasks(w http.ResponseWriter, r *http.Request)
+	FindFreeTask(w http.ResponseWriter, r *http.Request)
 	PostStatus(w http.ResponseWriter, r *http.Request)
 }
 
@@ -45,7 +45,7 @@ type builderControllerImpl struct {
 	responder    responder.Responder
 }
 
-func (c builderControllerImpl) PollTasks(w http.ResponseWriter, r *http.Request) {
+func (c builderControllerImpl) FindFreeTask(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
 	if !secctx.IsSysadm(ctx) {
 		c.responder.RespondWithCustomError(w, &exception.CustomError{
@@ -86,8 +86,7 @@ func (c builderControllerImpl) PostStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	libraryId := getStringParam(r, "libraryId")
-	publishId := getStringParam(r, "publishId")
+	builderId := getStringParam(r, "builderId")
 
 	if err := r.ParseMultipartForm(maxStatusFormMemory); err != nil {
 		c.responder.RespondWithCustomError(w, &exception.CustomError{
@@ -117,13 +116,13 @@ func (c builderControllerImpl) PostStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	builderId := r.FormValue(statusPartBuilderId)
-	if builderId == "" {
+	buildId := r.FormValue(statusPartBuildId)
+	if buildId == "" {
 		c.responder.RespondWithCustomError(w, &exception.CustomError{
 			Status:  http.StatusBadRequest,
 			Code:    exception.RequiredParamsMissing,
 			Message: exception.RequiredParamsMissingMsg,
-			Params:  map[string]interface{}{"params": statusPartBuilderId},
+			Params:  map[string]interface{}{"params": statusPartBuildId},
 		})
 		return
 	}
@@ -163,7 +162,7 @@ func (c builderControllerImpl) PostStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	err := c.buildService.PostStatus(ctx, libraryId, publishId, builderId, status, resultZip, buildErrors)
+	err := c.buildService.PostStatus(ctx, buildId, builderId, status, resultZip, buildErrors)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to post the build status", err)
 		return

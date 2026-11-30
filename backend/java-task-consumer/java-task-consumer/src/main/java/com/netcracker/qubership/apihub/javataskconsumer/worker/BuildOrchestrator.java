@@ -31,7 +31,7 @@ public final class BuildOrchestrator {
     }
 
     public void run(BuildTask task) {
-        log.info("Starting build publishId={} type={}", task.publishId(), task.config().buildType());
+        log.info("Starting build buildId={} type={}", task.buildId(), task.config().buildType());
         ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "build-heartbeat");
             t.setDaemon(true);
@@ -40,11 +40,10 @@ public final class BuildOrchestrator {
         heartbeat.scheduleAtFixedRate(() -> sendStatus(task, BuildStatus.RUNNING, null, null),
                 0, config.statusIntervalMs(), TimeUnit.MILLISECONDS);
         try {
-            byte[] reportJson = buildRunner.execute(task);
-            byte[] resultZip = ResultPackager.zipReport(reportJson);
+            byte[] resultZip = ResultPackager.zip(buildRunner.execute(task));
             sendStatus(task, BuildStatus.COMPLETE, resultZip, null);
         } catch (Exception e) {
-            log.error("Build error publishId={}", task.publishId(), e);
+            log.error("Build error buildId={}", task.buildId(), e);
             sendStatus(task, BuildStatus.ERROR, null, e.getMessage());
         } finally {
             heartbeat.shutdownNow();
@@ -53,9 +52,9 @@ public final class BuildOrchestrator {
 
     private void sendStatus(BuildTask task, BuildStatus status, byte[] zip, String error) {
         try {
-            registry.postBuildStatus(task.libraryId(), task.publishId(), status, zip, error);
+            registry.postBuildStatus(task.buildId(), status, zip, error);
         } catch (Exception e) {
-            log.error("Failed to post status {} for publishId={}", status, task.publishId(), e);
+            log.error("Failed to post status {} for buildId={}", status, task.buildId(), e);
         }
     }
 }

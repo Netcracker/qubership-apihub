@@ -21,6 +21,13 @@ type BuildRepository interface {
 	Heartbeat(ctx context.Context, buildId string) error
 	StoreResult(ctx context.Context, buildId string, data []byte) error
 	GetResult(ctx context.Context, buildId string) ([]byte, error)
+	// FindActiveBuild returns the newest build of the given type for the library version that is queued or
+	// running, or nil when there is none.
+	FindActiveBuild(ctx context.Context, libraryId, version string, buildType view.BuildType) (*entity.BuildEntity, error)
+	// PublishImport writes the version, its inventory, its comparison, and the build result, and marks the
+	// build complete, all in one transaction. It fails with ErrBuildNotRunning when the build is not
+	// running and with ErrVersionAlreadyExists when the version exists.
+	PublishImport(ctx context.Context, buildId string, result ImportResult) error
 }
 
 func NewBuildRepository(cp db.ConnectionProvider) BuildRepository {

@@ -436,32 +436,76 @@ func TestInventoryBuilderDeduplicatesData(t *testing.T) {
 	}
 }
 
-func TestPreviousVersionOf(t *testing.T) {
-	build := buildEntityFor("2.0.0", map[string]interface{}{})
-	report := view.DiffReport{Artifacts: []view.ArtifactReport{{OldVersion: "1.0.0", NewVersion: "2.0.0"}}}
-	if got := previousVersionOf(build, report); got != "1.0.0" {
-		t.Errorf("got %q, want %q", got, "1.0.0")
+func TestMakeImportResult(t *testing.T) {
+	build := entity.BuildEntity{
+		BuildId:   "build-1",
+		LibraryId: "lib-1",
+		Version:   "2.0.0",
+		BuildType: string(view.BuildTypeImport),
+		CreatedBy: "user-1",
+		// Metadata read back from jsonb holds a list as []interface{}.
+		Metadata: map[string]interface{}{
+			view.BuildMetadataPreviousVersion: "1.0.0",
+			view.BuildMetadataLabels:          []interface{}{"lts"},
+		},
+	}
+	report := view.DiffReport{Artifacts: []view.ArtifactReport{{Changes: []view.ApiChange{
+		{ClassName: "com.example.Service", ElementType: view.ElementTypeInterface, Status: view.ChangeStatusUnchanged},
+		{ClassName: "com.example.Impl", ElementType: view.ElementTypeClass, Status: view.ChangeStatusUnchanged},
+	}}}}
+	diff := view.DiffReport{ToolVersion: "1.2.3", Artifacts: []view.ArtifactReport{{Changes: []view.ApiChange{
+		{ClassName: "com.example.Impl", ElementType: view.ElementTypeClass, Status: view.ChangeStatusNew},
+		{ClassName: "com.example.Service", ElementType: view.ElementTypeInterface, Status: view.ChangeStatusUnchanged},
+	}}}}
+
+	result, err := makeImportResult(build, report, &diff, []byte("zip"))
+	if err != nil {
+		t.Fatalf("makeImportResult failed: %v", err)
 	}
 
-	// An api-report compares an artifact with itself, so its old version is not a predecessor.
-	selfReport := view.DiffReport{Artifacts: []view.ArtifactReport{{OldVersion: "2.0.0", NewVersion: "2.0.0"}}}
-	fromMetadata := buildEntityFor("2.0.0", map[string]interface{}{view.BuildMetadataOldVersion: "1.5.0"})
-	if got := previousVersionOf(fromMetadata, selfReport); got != "1.5.0" {
-		t.Errorf("got %q, want the metadata fallback %q", got, "1.5.0")
+	version := result.Version
+	if version.Status != string(view.VersionStatusRelease) || version.PreviousVersion != "1.0.0" || version.CreatedBy != "user-1" {
+		t.Errorf("unexpected version: %+v", version)
 	}
-
-	if got := previousVersionOf(build, view.DiffReport{}); got != "" {
-		t.Errorf("got %q, want an empty result", got)
+	if len(version.Labels) != 1 || version.Labels[0] != "lts" {
+		t.Errorf("labels are %v, want [lts]", version.Labels)
+	}
+	if version.Metadata[view.VersionMetadataBuildId] != "build-1" {
+		t.Errorf("metadata is %v, want the build id", version.Metadata)
+	}
+	if version.ClassCount != 1 || version.InterfaceCount != 1 {
+		t.Errorf("statistics are %d classes and %d interfaces, want 1 and 1", version.ClassCount, version.InterfaceCount)
+	}
+	if len(result.Content.Classes) != 2 {
+		t.Errorf("got %d classes, want 2", len(result.Content.Classes))
+	}
+	if result.Comparison == nil {
+		t.Fatal("the comparison is missing")
+	}
+	if result.Comparison.PreviousVersion != "1.0.0" || result.Comparison.BuilderVersion != "1.2.3" {
+		t.Errorf("unexpected comparison: %+v", result.Comparison)
+	}
+	// The unchanged interface is not a reportable change.
+	if len(result.Changes) != 1 || result.Changes[0].ComparisonId != result.Comparison.ComparisonId {
+		t.Errorf("unexpected changes: %+v", result.Changes)
+	}
+	if string(result.BuildResult) != "zip" {
+		t.Errorf("the build result is %q, want the posted ZIP", result.BuildResult)
 	}
 }
 
-func buildEntityFor(version string, metadata map[string]interface{}) entity.BuildEntity {
-	return entity.BuildEntity{
-		BuildId:   "build-1",
-		LibraryId: "lib-1",
-		Version:   version,
-		BuildType: string(view.BuildTypeJavaApiDiff),
-		Metadata:  metadata,
+func TestMakeImportResultWithoutDiff(t *testing.T) {
+	build := entity.BuildEntity{BuildId: "build-1", LibraryId: "lib-1", Version: "1.0.0", BuildType: string(view.BuildTypeImport)}
+
+	result, err := makeImportResult(build, view.DiffReport{}, nil, nil)
+	if err != nil {
+		t.Fatalf("makeImportResult failed: %v", err)
+	}
+	if result.Comparison != nil || len(result.Changes) != 0 {
+		t.Errorf("a version without a previous version got a comparison: %+v", result.Comparison)
+	}
+	if result.Version.PreviousVersion != "" {
+		t.Errorf("previous version is %q, want empty", result.Version.PreviousVersion)
 	}
 }
 

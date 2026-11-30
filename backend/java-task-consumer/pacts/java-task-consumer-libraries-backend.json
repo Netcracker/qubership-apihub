@@ -4,10 +4,10 @@
   },
   "interactions": [
     {
-      "description": "a poll that takes a java-api-report task",
+      "description": "a poll that takes an import task",
       "providerStates": [
         {
-          "name": "a java-api-report task is queued for builder builder-test-1"
+          "name": "an import task is queued for builder builder-test-1"
         }
       ],
       "request": {
@@ -15,10 +15,10 @@
           "api-key": "test-api-key"
         },
         "method": "POST",
-        "path": "/api/v2/java-builders/builder-test-1/tasks"
+        "path": "/api/v1/java-builders/builder-test-1/tasks"
       },
       "response": {
-        "body": "UEsDBBQACAgIAHdpZF0AAAAAAAAAAAAAAAALAAAAY29uZmlnLmpzb24lzEEOwiAQheE9p2hmLaQuyw3ce4GHTBQDYYK0sWl6d0GW874/c6hpIlldDJ/XzZP9H3pZ6NIhBldQ9gGeU9ZtGeTWEP19F+70xgYNCbqw5FJHkbjCo6IFBz2x9fCRk+EvkkS27ZW9mtnMdKpT/QBQSwcIRCu20m8AAACJAAAAUEsBAhQAFAAICAgAd2lkXUQrttJvAAAAiQAAAAsAAAAAAAAAAAAAAAAAAAAAAGNvbmZpZy5qc29uUEsFBgAAAAABAAEAOQAAAKgAAAAAAA==",
+        "body": "UEsDBBQACAgIADmHfl0AAAAAAAAAAAAAAAALAAAAY29uZmlnLmpzb25FzMEOwiAMgOE7T0E4u2V6m2/g3XgvoxoSENLBsmXZu1sgi8f+X9tdSKl0ts48jLpLFbPuxlFdSnZWE9DWwKAPHZdG9eK5RSxkfQyUGnhMYCAB951nLh8KObYfU/A9ruCjw7rNCpTsG6bUFs7/DAvSbMO31Fs/9MPZI+FiQ55ff79WZz7EIX5QSwcIze/WdYcAAADRAAAAUEsBAhQAFAAICAgAOYd+Xc3v1nWHAAAA0QAAAAsAAAAAAAAAAAAAAAAAAAAAAGNvbmZpZy5qc29uUEsFBgAAAAABAAEAOQAAAMAAAAAAAA==",
         "headers": {
           "Content-Type": "application/zip"
         },
@@ -42,11 +42,11 @@
       "description": "a complete status with a result ZIP",
       "providerStates": [
         {
-          "name": "java publish pub-99 exists for library demo-lib"
+          "name": "java build pub-99 exists for builder builder-test-1"
         }
       ],
       "request": {
-        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpjb21wbGV0ZQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkZXJJZCINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpidWlsZGVyLXRlc3QtMQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImRhdGEiOyBmaWxlbmFtZT0icGFja2FnZS56aXAiDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL3ppcA0KDQpQSwMEFAAICAgAeGlkXQAAAAAAAAAAAAAAAAsAAAByZXBvcnQuanNvbqtWys1PSVWyUkosyNQtSi3ILypRqgUAUEsHCLt4m0wXAAAAFQAAAFBLAQIUABQACAgIAHhpZF27eJtMFwAAABUAAAALAAAAAAAAAAAAAAAAAAAAAAByZXBvcnQuanNvblBLBQYAAAAAAQABADkAAABQAAAAAAANCi0tLS0tLUphdmFUYXNrQ29uc3VtZXJQYWN0RXhhbXBsZS0tDQo=",
+        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpjb21wbGV0ZQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkSWQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0KcHViLTk5DQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZGF0YSI7IGZpbGVuYW1lPSJwYWNrYWdlLnppcCINCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vemlwDQoNClBLAwQUAAgICAA6h35dAAAAAAAAAAAAAAAACwAAAHJlcG9ydC5qc29uq1bKzU9JVbJSSizI1C1KLcgvKlGqBQBQSwcIu3ibTBcAAAAVAAAAUEsBAhQAFAAICAgAOod+Xbt4m0wXAAAAFQAAAAsAAAAAAAAAAAAAAAAAAAAAAHJlcG9ydC5qc29uUEsFBgAAAAABAAEAOQAAAFAAAAAAAA0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlLS0NCg==",
         "headers": {
           "Content-Type": "multipart/form-data; boundary=----JavaTaskConsumerPactExample",
           "api-key": "test-api-key"
@@ -75,21 +75,21 @@
           }
         },
         "method": "POST",
-        "path": "/api/v3/libraries/demo-lib/java-publish/pub-99/status"
+        "path": "/api/v1/java-builders/builder-test-1/status"
       },
       "response": {
         "status": 204
       }
     },
     {
-      "description": "a running heartbeat for a java publish",
+      "description": "a running heartbeat for a java build",
       "providerStates": [
         {
-          "name": "java publish pub-99 exists for library demo-lib"
+          "name": "java build pub-99 exists for builder builder-test-1"
         }
       ],
       "request": {
-        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpydW5uaW5nDQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iYnVpbGRlcklkIg0KQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluOyBjaGFyc2V0PVVURi04DQoNCmJ1aWxkZXItdGVzdC0xDQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUtLQ0K",
+        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpydW5uaW5nDQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iYnVpbGRJZCINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpwdWItOTkNCi0tLS0tLUphdmFUYXNrQ29uc3VtZXJQYWN0RXhhbXBsZS0tDQo=",
         "headers": {
           "Content-Type": "multipart/form-data; boundary=----JavaTaskConsumerPactExample",
           "api-key": "test-api-key"
@@ -118,7 +118,7 @@
           }
         },
         "method": "POST",
-        "path": "/api/v3/libraries/demo-lib/java-publish/pub-99/status"
+        "path": "/api/v1/java-builders/builder-test-1/status"
       },
       "response": {
         "status": 204
@@ -128,11 +128,11 @@
       "description": "an error status with a human-readable message",
       "providerStates": [
         {
-          "name": "java publish pub-99 exists for library demo-lib"
+          "name": "java build pub-99 exists for builder builder-test-1"
         }
       ],
       "request": {
-        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQplcnJvcg0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkZXJJZCINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpidWlsZGVyLXRlc3QtMQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImVycm9ycyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQplbmdpbmUgZmFpbGVkDQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUtLQ0K",
+        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQplcnJvcg0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkSWQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0KcHViLTk5DQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZXJyb3JzIg0KQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluOyBjaGFyc2V0PVVURi04DQoNCmVuZ2luZSBmYWlsZWQNCi0tLS0tLUphdmFUYXNrQ29uc3VtZXJQYWN0RXhhbXBsZS0tDQo=",
         "headers": {
           "Content-Type": "multipart/form-data; boundary=----JavaTaskConsumerPactExample",
           "api-key": "test-api-key"
@@ -161,7 +161,7 @@
           }
         },
         "method": "POST",
-        "path": "/api/v3/libraries/demo-lib/java-publish/pub-99/status"
+        "path": "/api/v1/java-builders/builder-test-1/status"
       },
       "response": {
         "status": 204
@@ -179,7 +179,7 @@
           "api-key": "test-api-key"
         },
         "method": "POST",
-        "path": "/api/v2/java-builders/builder-test-1/tasks"
+        "path": "/api/v1/java-builders/builder-test-1/tasks"
       },
       "response": {
         "status": 204

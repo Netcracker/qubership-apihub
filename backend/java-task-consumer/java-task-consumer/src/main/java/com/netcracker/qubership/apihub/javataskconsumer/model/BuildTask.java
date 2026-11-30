@@ -4,8 +4,8 @@ import java.nio.file.Path;
 
 public record BuildTask(JavaBuildConfig config, Path sourcesZip) {
 
-    public String publishId() {
-        return config.publishId();
+    public String buildId() {
+        return config.buildId();
     }
 
     public String libraryId() {

@@ -25,6 +25,12 @@ type LibraryVersionImportReq struct {
 	PreviousVersion string `json:"previousVersion,omitempty"`
 }
 
+// LibraryVersionImportResp is the answer to an import request. The version does not exist yet: poll the
+// build status until the build completes.
+type LibraryVersionImportResp struct {
+	BuildId string `json:"buildId"`
+}
+
 type LibraryVersion struct {
 	LibraryId       string                   `json:"libraryId"`
 	Version         string                   `json:"version"`
@@ -71,10 +77,6 @@ type AvailableVersionListReq struct {
 	Page       int
 }
 
-// Keys the service writes into LibraryVersion.Metadata so a caller polling a version can tell an
-// import that is still running from one that failed.
-const (
-	VersionMetadataBuildId     = "buildId"
-	VersionMetadataBuildStatus = "buildStatus"
-	VersionMetadataBuildError  = "buildError"
-)
+// VersionMetadataBuildId is the key of LibraryVersion.Metadata that holds the id of the import build that
+// created the version.
+const VersionMetadataBuildId = "buildId"

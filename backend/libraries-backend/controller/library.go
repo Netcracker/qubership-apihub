@@ -16,7 +16,7 @@ import (
 
 type LibraryController interface {
 	GetLibraries(w http.ResponseWriter, r *http.Request)
-	PostLibrary(w http.ResponseWriter, r *http.Request)
+	CreateLibrary(w http.ResponseWriter, r *http.Request)
 	GetLibrary(w http.ResponseWriter, r *http.Request)
 	PatchLibrary(w http.ResponseWriter, r *http.Request)
 	DeleteLibrary(w http.ResponseWriter, r *http.Request)
@@ -119,7 +119,7 @@ func (c libraryControllerImpl) GetLibraries(w http.ResponseWriter, r *http.Reque
 	c.responder.RespondWithJson(w, http.StatusOK, libraries)
 }
 
-func (c libraryControllerImpl) PostLibrary(w http.ResponseWriter, r *http.Request) {
+func (c libraryControllerImpl) CreateLibrary(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
 

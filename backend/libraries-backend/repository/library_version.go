@@ -13,10 +13,6 @@ import (
 )
 
 type LibraryVersionRepository interface {
-	// Upsert inserts the version, or revives it when a soft-deleted row of the same version is still
-	// there. The primary key is (library_id, version), so a deleted version has to be reused rather than
-	// inserted a second time.
-	Upsert(ctx context.Context, version entity.LibraryVersionEntity) error
 	Get(ctx context.Context, libraryId, version string) (*entity.LibraryVersionEntity, error)
 	Exists(ctx context.Context, libraryId, version string) (bool, error)
 	// ListVersionNames returns every version of the library that is not soft-deleted, whatever its status.
@@ -26,10 +22,6 @@ type LibraryVersionRepository interface {
 	// what a comparison falls back to when the caller names no previous version.
 	LatestRelease(ctx context.Context, libraryId, excludeVersion string) (*entity.LibraryVersionEntity, error)
 	SoftDelete(ctx context.Context, libraryId, version, userId string) error
-	SetMetadata(ctx context.Context, libraryId, version string, metadata map[string]interface{}) error
-	SetStatus(ctx context.Context, libraryId, version string, status view.VersionStatus) error
-	// SetStatistics overwrites the class totals of the version; an inventory import calls it.
-	SetStatistics(ctx context.Context, libraryId, version string, statistics view.LibraryVersionStatistics) error
 }
 
 func NewLibraryVersionRepository(cp db.ConnectionProvider) LibraryVersionRepository {
@@ -38,21 +30,6 @@ func NewLibraryVersionRepository(cp db.ConnectionProvider) LibraryVersionReposit
 
 type libraryVersionRepositoryImpl struct {
 	cp db.ConnectionProvider
-}
-
-func (l libraryVersionRepositoryImpl) Upsert(ctx context.Context, version entity.LibraryVersionEntity) error {
-	_, err := l.cp.GetConnection().ModelContext(ctx, &version).
-		OnConflict("(library_id, version) DO UPDATE").
-		Set("previous_version = EXCLUDED.previous_version").
-		Set("status = EXCLUDED.status").
-		Set("labels = EXCLUDED.labels").
-		Set("metadata = EXCLUDED.metadata").
-		Set("created_at = EXCLUDED.created_at").
-		Set("created_by = EXCLUDED.created_by").
-		Set("deleted_at = null").
-		Set("deleted_by = null").
-		Insert()
-	return err
 }
 
 func (l libraryVersionRepositoryImpl) Get(ctx context.Context, libraryId, version string) (*entity.LibraryVersionEntity, error) {
@@ -156,34 +133,4 @@ func (l libraryVersionRepositoryImpl) SoftDelete(ctx context.Context, libraryId,
 		return pg.ErrNoRows
 	}
 	return nil
-}
-
-func (l libraryVersionRepositoryImpl) SetMetadata(ctx context.Context, libraryId, version string, metadata map[string]interface{}) error {
-	_, err := l.cp.GetConnection().ModelContext(ctx, (*entity.LibraryVersionEntity)(nil)).
-		Set("metadata = ?", metadata).
-		Where("library_id = ?", libraryId).
-		Where("version = ?", version).
-		Update()
-	return err
-}
-
-func (l libraryVersionRepositoryImpl) SetStatistics(ctx context.Context, libraryId, version string, statistics view.LibraryVersionStatistics) error {
-	_, err := l.cp.GetConnection().ModelContext(ctx, (*entity.LibraryVersionEntity)(nil)).
-		Set("class_count = ?", statistics.ClassCount).
-		Set("interface_count = ?", statistics.InterfaceCount).
-		Set("enum_count = ?", statistics.EnumCount).
-		Set("annotation_type_count = ?", statistics.AnnotationTypeCount).
-		Where("library_id = ?", libraryId).
-		Where("version = ?", version).
-		Update()
-	return err
-}
-
-func (l libraryVersionRepositoryImpl) SetStatus(ctx context.Context, libraryId, version string, status view.VersionStatus) error {
-	_, err := l.cp.GetConnection().ModelContext(ctx, (*entity.LibraryVersionEntity)(nil)).
-		Set("status = ?", string(status)).
-		Where("library_id = ?", libraryId).
-		Where("version = ?", version).
-		Update()
-	return err
 }

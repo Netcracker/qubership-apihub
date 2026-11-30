@@ -42,7 +42,7 @@ class RegistryClientWireMockTest {
 
     @Test
     void findTaskReturnsEmptyOn204() {
-        stubFor(post(urlEqualTo("/api/v2/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(post(urlEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
                 .withHeader("api-key", equalTo("test-api-key"))
                 .willReturn(aResponse().withStatus(204)));
 
@@ -53,13 +53,13 @@ class RegistryClientWireMockTest {
     void findTaskParsesConfigFromZip() throws Exception {
         String configJson = """
                 {
-                  "publishId": "pub-42",
+                  "buildId": "pub-42",
                   "libraryId": "demo-lib",
                   "buildType": "java-api-report",
                   "metadata": {"gav": "com.example:lib:1.0.0"}
                 }
                 """;
-        stubFor(post(urlEqualTo("/api/v2/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(post(urlEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/zip")
@@ -67,7 +67,7 @@ class RegistryClientWireMockTest {
 
         Optional<BuildTask> task = client.findTask();
         assertThat(task).isPresent();
-        assertThat(task.get().publishId()).isEqualTo("pub-42");
+        assertThat(task.get().buildId()).isEqualTo("pub-42");
         assertThat(task.get().libraryId()).isEqualTo("demo-lib");
         assertThat(task.get().config().buildType()).isEqualTo(BuildType.JAVA_API_REPORT);
         assertThat(task.get().config().metadata().get("gav").asText()).isEqualTo("com.example:lib:1.0.0");
@@ -75,35 +75,31 @@ class RegistryClientWireMockTest {
 
     @Test
     void postBuildStatusSendsMultipartComplete() throws Exception {
-        String libraryId = "demo-lib";
-        String publishId = "pub-99";
-        stubFor(post(urlPathEqualTo("/api/v3/libraries/" + libraryId + "/java-publish/" + publishId + "/status"))
-                .willReturn(aResponse().withStatus(204)));
+        String buildId = "pub-99";
+        String statusPath = "/api/v1/java-builders/" + BUILDER_ID + "/status";
+        stubFor(post(urlPathEqualTo(statusPath)).willReturn(aResponse().withStatus(204)));
 
         byte[] zip = new byte[] {1, 2, 3};
-        client.postBuildStatus(libraryId, publishId, BuildStatus.COMPLETE, zip, null);
+        client.postBuildStatus(buildId, BuildStatus.COMPLETE, zip, null);
 
-        verify(postRequestedFor(urlPathEqualTo(
-                "/api/v3/libraries/" + libraryId + "/java-publish/" + publishId + "/status"))
+        verify(postRequestedFor(urlPathEqualTo(statusPath))
                 .withHeader("api-key", equalTo("test-api-key"))
                 .withRequestBody(containing("name=\"status\""))
                 .withRequestBody(containing("complete"))
-                .withRequestBody(containing("name=\"builderId\""))
-                .withRequestBody(containing(BUILDER_ID))
+                .withRequestBody(containing("name=\"buildId\""))
+                .withRequestBody(containing(buildId))
                 .withRequestBody(containing("name=\"data\"")));
     }
 
     @Test
     void postBuildStatusSendsErrorMessage() throws Exception {
-        String libraryId = "demo-lib";
-        String publishId = "pub-err";
-        stubFor(post(urlPathEqualTo("/api/v3/libraries/" + libraryId + "/java-publish/" + publishId + "/status"))
-                .willReturn(aResponse().withStatus(204)));
+        String buildId = "pub-err";
+        String statusPath = "/api/v1/java-builders/" + BUILDER_ID + "/status";
+        stubFor(post(urlPathEqualTo(statusPath)).willReturn(aResponse().withStatus(204)));
 
-        client.postBuildStatus(libraryId, publishId, BuildStatus.ERROR, null, "boom");
+        client.postBuildStatus(buildId, BuildStatus.ERROR, null, "boom");
 
-        verify(postRequestedFor(urlPathEqualTo(
-                "/api/v3/libraries/" + libraryId + "/java-publish/" + publishId + "/status"))
+        verify(postRequestedFor(urlPathEqualTo(statusPath))
                 .withRequestBody(containing("name=\"errors\""))
                 .withRequestBody(containing("boom")));
     }
