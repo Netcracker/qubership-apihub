@@ -25,12 +25,9 @@ type DocumentNotificationsDialogProps = {
   onClose: () => void
   packageKey: PackageKey
   versionKey: VersionKey
-  /** The documents that the selector lists after "Empty". */
   documents: ReadonlyArray<DocumentNotificationsOption>
-  /** The selection when the dialog opens. */
-  documentId: DocumentSelection
-  /** The title of the selected document while `documents` does not hold it yet. */
-  documentTitle: string
+  initialSelection: DocumentSelection
+  fallbackTitle: string
   onExportError: (error: Error) => void
 }
 
@@ -50,12 +47,12 @@ export const DocumentNotificationsDialog: FC<DocumentNotificationsDialogProps> =
   packageKey,
   versionKey,
   documents,
-  documentId,
-  documentTitle,
+  initialSelection,
+  fallbackTitle,
   onExportError,
 }) => {
   const [picked, setPicked] = useState<DocumentSelection>()
-  const selected = picked ?? documentId
+  const selected = picked ?? initialSelection
   const isEmptySelected = selected === EMPTY_DOCUMENT_OPTION
 
   const notificationsScope = useMemo(
@@ -111,7 +108,7 @@ export const DocumentNotificationsDialog: FC<DocumentNotificationsDialogProps> =
           <DocumentSelector
             options={documents}
             selected={selected}
-            fallbackTitle={documentTitle}
+            fallbackTitle={fallbackTitle}
             onSelect={setPicked}
           />
           <ExportButton

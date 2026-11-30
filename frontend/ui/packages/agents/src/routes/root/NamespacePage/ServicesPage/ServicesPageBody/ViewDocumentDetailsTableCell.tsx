@@ -7,7 +7,7 @@ import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs
 import type { VersionKey } from '@agents/entities/keys'
 import { useEventBus } from '../../../../EventBusProvider'
 import { HoverLink } from './HoverLink'
-import { useSnapshotDocuments } from './useSnapshotDocuments'
+import { getSnapshotDocument, useSnapshotDocuments } from './useSnapshotDocuments'
 
 type ViewDocumentDetailsTableCellProps = {
   value: Row<CellData>
@@ -48,7 +48,7 @@ const ViewDocumentDetailsLink: FC<ViewDocumentDetailsLinkProps> = memo<ViewDocum
   const documents = useSnapshotDocuments({ packageKey: packageKey, versionKey: versionKey })
   const { showDocumentNotificationsDialog } = useEventBus()
 
-  const snapshotDocument = documents.find(({ fileId }) => fileId === specKey)
+  const snapshotDocument = getSnapshotDocument(documents, specKey)
   if (!snapshotDocument?.hasErrors) {
     return null
   }

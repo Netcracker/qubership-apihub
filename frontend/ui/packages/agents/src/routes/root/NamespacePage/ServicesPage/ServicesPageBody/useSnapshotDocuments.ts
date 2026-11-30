@@ -1,7 +1,7 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query'
 
 import type { DocumentDto, DocumentsDto } from '@netcracker/qubership-apihub-ui-shared/entities/documents'
-import type { PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+import type { PackageKey, SpecKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { getAllResolvedVersionDocuments } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
 const SNAPSHOT_DOCUMENTS_QUERY_KEY = 'snapshot-documents-query-key'
@@ -42,4 +42,8 @@ export function useSnapshotDocuments({ packageKey, versionKey }: UseSnapshotDocu
  */
 export function removeSnapshotDocuments(client: QueryClient, versionKey: VersionKey): void {
   client.removeQueries({ queryKey: [SNAPSHOT_DOCUMENTS_QUERY_KEY, versionKey] })
+}
+
+export function getSnapshotDocument(documents: SnapshotDocuments, specKey: SpecKey): SnapshotDocument | undefined {
+  return documents.find(({ fileId }) => fileId === specKey)
 }

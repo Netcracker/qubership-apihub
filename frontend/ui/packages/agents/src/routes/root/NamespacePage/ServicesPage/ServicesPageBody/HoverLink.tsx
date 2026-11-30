@@ -4,12 +4,15 @@ import type { FC } from 'react'
 
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 
-type HoverLinkProps = TestableProps & {
-  label: string
-} & (
-  | { url: string | undefined }
-  | { onClick: () => void }
-)
+type HoverLinkProps =
+  & TestableProps
+  & {
+    label: string
+  }
+  & (
+    | { url: string | undefined }
+    | { onClick: () => void }
+  )
 
 /**
  * A link hidden until the pointer is over its table row: the theme shows the `hoverable` class of a hovered row. With

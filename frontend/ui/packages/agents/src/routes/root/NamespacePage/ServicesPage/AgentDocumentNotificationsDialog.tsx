@@ -28,8 +28,8 @@ const AgentDocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ open
       packageKey={packageKey}
       versionKey={versionKey}
       documents={documents}
-      documentId={documentId}
-      documentTitle={documentTitle}
+      initialSelection={documentId}
+      fallbackTitle={documentTitle}
       onExportError={error => showErrorNotification({ message: error?.message })}
     />
   )

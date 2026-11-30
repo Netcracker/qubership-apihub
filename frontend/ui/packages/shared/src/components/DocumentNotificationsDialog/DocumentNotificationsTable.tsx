@@ -4,8 +4,6 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { type FC, memo, useMemo, useRef } from 'react'
 
-import { CustomTableHeadCell } from '../CustomTableHeadCell'
-import { IssueSeverityMarker } from '../IssueSeverityMarker'
 import { IssueSeverities, type IssueSeverity } from '../../entities/issue-severities'
 import {
   NOTIFICATION_SEVERITY,
@@ -17,6 +15,8 @@ import { useIntersectionObserver } from '../../hooks/common/useIntersectionObser
 import type { FetchNextNotificationsPage } from '../../hooks/notifications/notificationsQuery'
 import type { HasNextPage, IsFetchingNextPage } from '../../utils/aliases'
 import { toFirstLine } from '../../utils/strings'
+import { CustomTableHeadCell } from '../CustomTableHeadCell'
+import { IssueSeverityMarker } from '../IssueSeverityMarker'
 
 const ISSUE_SEVERITY_BY_NOTIFICATION_SEVERITY: Record<NotificationSeverity, IssueSeverity> = {
   [NOTIFICATION_SEVERITY.ERROR]: IssueSeverities.ERROR,

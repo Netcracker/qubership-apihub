@@ -4,21 +4,15 @@ import { Box, Button, List, ListItem, ListItemButton, ListItemIcon, ListItemText
 import { styled } from '@mui/material/styles'
 import { type FC, memo, type MouseEvent, useCallback, useState } from 'react'
 
-import type { Key } from '../../entities/keys'
+import type { DocumentDto } from '../../entities/documents'
 import { type DocumentSelection, EMPTY_DOCUMENT_OPTION } from '../../entities/version-notifications'
 import { DEFAULT_TEXT_COLOR } from '../../themes/colors'
-import type { SpecType } from '../../utils/specs'
 import { MenuButtonItems } from '../Buttons/MenuButton'
 import { DocumentErrorIndicator } from '../ErrorIndicators/DocumentErrorIndicator'
 import { SpecLogo } from '../SpecLogo'
 import { TextWithOverflowTooltip } from '../TextWithOverflowTooltip'
 
-export type DocumentNotificationsOption = Readonly<{
-  slug: Key
-  title: string
-  type: SpecType
-  hasErrors?: boolean
-}>
+export type DocumentNotificationsOption = Pick<DocumentDto, 'slug' | 'title' | 'type' | 'hasErrors'>
 
 const CAPTION_LABEL = 'Document:'
 

@@ -38,8 +38,8 @@ const PortalDocumentNotificationsPopup: FC<PopupProps> = memo<PopupProps>(({ ope
       packageKey={packageKey}
       versionKey={versionKey}
       documents={documents}
-      documentId={documentId}
-      documentTitle={documentTitle}
+      initialSelection={documentId}
+      fallbackTitle={documentTitle}
       onExportError={error => showErrorNotification({ message: error?.message })}
     />
   )
