@@ -1009,8 +1009,8 @@ importers:
         specifier: ^7.0.15
         version: 7.0.15
       '@types/lodash':
-        specifier: ^4.14.181
-        version: 4.17.20
+        specifier: ^4.17.27
+        version: 4.17.28
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -1151,7 +1151,7 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       postcss:
         specifier: 8.5.31
@@ -1239,7 +1239,7 @@ importers:
         specifier: 1.6.3
         version: 1.6.3(@babel/core@7.29.7(supports-color@10.2.2))(@babel/template@7.29.7)(immer@9.0.21)(react-query@3.39.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       nanoid:
         specifier: ^3.1.32
@@ -1309,7 +1309,7 @@ importers:
         specifier: 1.6.3
         version: 1.6.3(@babel/core@7.29.7(supports-color@10.2.2))(@babel/template@7.29.7)(immer@9.0.21)(react-query@3.39.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       react:
         specifier: ^18.3.1
@@ -1729,7 +1729,7 @@ importers:
         specifier: ^1.3.1
         version: 1.3.1
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       lodash.isequalwith:
         specifier: 4.4.0
@@ -1760,8 +1760,8 @@ importers:
         specifier: 'catalog:'
         version: 30.0.0
       '@types/lodash':
-        specifier: 4.17.20
-        version: 4.17.20
+        specifier: 4.17.27
+        version: 4.17.27
       '@types/lodash.isequalwith':
         specifier: 4.4.9
         version: 4.4.9
@@ -2013,8 +2013,8 @@ importers:
         specifier: ^7.0.15
         version: 7.0.15
       '@types/lodash':
-        specifier: ^4.14.181
-        version: 4.17.20
+        specifier: ^4.17.27
+        version: 4.17.28
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -2109,7 +2109,7 @@ importers:
         specifier: 2.4.0
         version: 2.4.0
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       nanoid:
         specifier: 5.1.16
@@ -2822,7 +2822,7 @@ importers:
         specifier: 3.10.1
         version: 3.10.1
       lodash:
-        specifier: ^4.17.21
+        specifier: ^4.18.1
         version: 4.18.1
       lodash-es:
         specifier: ^4.18.1
@@ -2904,8 +2904,8 @@ importers:
         specifier: 3.0.6
         version: 3.0.6
       '@types/lodash':
-        specifier: ^4.17.20
-        version: 4.17.20
+        specifier: ^4.17.27
+        version: 4.17.28
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -9895,8 +9895,11 @@ packages:
   '@types/lodash.pickby@4.6.9':
     resolution: {integrity: sha512-SPI248FYnyd3jOxDeJq2vX2UKQnDzqacuqdeOVqwE1MPSk8gN8TA3FcHSMQWLlpBnuHgXvgKInvywbOFbidpJA==}
 
-  '@types/lodash@4.17.20':
-    resolution: {integrity: sha512-H3MHACvFUEiujabxhaI/ImO6gUrd8oOurg7LQtS7mbwIXA/cUqWrvBsaeJ23aZEPk1TAYkurjfMbSELfoCXlGA==}
+  '@types/lodash@4.17.27':
+    resolution: {integrity: sha512-VenMRv/eKNrspX9v3H4dbmjsrnCOYdYBG3kxXKk3dG6X+urBGcj2Prww3xw1U5K4FV/mE4h5GbWd0szEKf+9ew==}
+
+  '@types/lodash@4.17.28':
+    resolution: {integrity: sha512-2iP9dTMtHQOGZq086o7CyIVz5h3hCS7xqG1dZg3hfbxqcB5/ZaFD+vOp9ebR8YlbCQr84OQjBiv/qgITjHSrYA==}
 
   '@types/mdast@3.0.15':
     resolution: {integrity: sha512-LnwD+mUEfxWMa1QpDraczIn6k0Ee3SMicuYSSzS6ZYl2gKS09EClnJYGd8Du6rfc5r/GZEk5o1mRb8TaTj03sQ==}
@@ -33729,17 +33732,19 @@ snapshots:
 
   '@types/lodash-es@4.17.12':
     dependencies:
-      '@types/lodash': 4.17.20
+      '@types/lodash': 4.17.28
 
   '@types/lodash.isequalwith@4.4.9':
     dependencies:
-      '@types/lodash': 4.17.20
+      '@types/lodash': 4.17.27
 
   '@types/lodash.pickby@4.6.9':
     dependencies:
-      '@types/lodash': 4.17.20
+      '@types/lodash': 4.17.27
 
-  '@types/lodash@4.17.20': {}
+  '@types/lodash@4.17.27': {}
+
+  '@types/lodash@4.17.28': {}
 
   '@types/mdast@3.0.15':
     dependencies:
