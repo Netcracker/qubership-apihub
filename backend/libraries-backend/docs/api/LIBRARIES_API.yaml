@@ -813,7 +813,7 @@ paths:
         - name: version
           in: query
           required: true
-          description: `java-task-consumer` release version reported by the worker.
+          description: Release version of the java-task-consumer worker.
           schema:
             type: string
       responses:
