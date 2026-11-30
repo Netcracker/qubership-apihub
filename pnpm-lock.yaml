@@ -712,7 +712,7 @@ importers:
         specifier: 'catalog:'
         version: 30.0.0
       '@types/mime-types':
-        specifier: ^3.0.0
+        specifier: ^3.0.1
         version: 3.0.1
       '@types/node':
         specifier: 'catalog:'
@@ -754,7 +754,7 @@ importers:
         specifier: ^4.57.1
         version: 4.69.1
       mime-types:
-        specifier: ^3.0.1
+        specifier: ^3.0.2
         version: 3.0.2
       openapi-types:
         specifier: ^12.1.0
