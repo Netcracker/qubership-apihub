@@ -59,7 +59,7 @@
     "@tanstack/react-table": "8.8.0",
     "@tanstack/table-core": "8.8.0",
     "@types/lodash-es": "^4.17.12",
-    "comlink": "4.4.1",
+    "comlink": "4.4.2",
     "github-markdown-css": "5.1.0",
     "highlight.js": "11.11.1",
     "js-file-download": "0.4.12",
