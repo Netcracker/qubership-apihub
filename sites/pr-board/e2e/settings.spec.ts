@@ -1,12 +1,20 @@
-import type { Page } from '@playwright/test'
-import { ALL, expect, openBoard, openSettings, query, rows, test, tileCount, TOKEN_KEY } from './helpers.ts'
+import type { Settings } from '../src/settings.ts'
+import {
+  ALL,
+  expect,
+  openBoard,
+  openSettings,
+  query,
+  readStorage,
+  readStoredJson,
+  rows,
+  SETTINGS_KEY,
+  test,
+  tileCount,
+  TOKEN_KEY,
+} from './helpers.ts'
 
-const SETTINGS_KEY = 'apihub-pr-board.settings'
 const WIDTHS_KEY = 'apihub-pr-board.columns'
-
-function stored(page: Page, key: string): Promise<string | null> {
-  return page.evaluate((k) => localStorage.getItem(k), key)
-}
 
 test.describe('settings', () => {
   test('the gear opens one panel with every section, and it says where settings live', async ({ page }) => {
@@ -33,7 +41,7 @@ test.describe('settings', () => {
     await field.fill('0')
     await field.blur()
     await expect(field).toHaveValue('3')
-    expect(JSON.parse((await stored(page, SETTINGS_KEY))!).rules.staleDays).toBe(3)
+    expect((await readStoredJson<Settings>(page, SETTINGS_KEY)).rules.staleDays).toBe(3)
   })
 
   test('the title and issue rules can be turned off', async ({ page }) => {
@@ -58,7 +66,7 @@ test.describe('settings', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByText('No pull requests match this view')).toBeVisible()
     await expect(page).toHaveURL(/[?&]bots=ACME-release-bot(&|$)/)
-    expect(JSON.parse((await stored(page, SETTINGS_KEY))!).rules.extraBots).toEqual([])
+    expect((await readStoredJson<Settings>(page, SETTINGS_KEY)).rules.extraBots).toEqual([])
     await page.goto(`/?authors=bots&draft=all&bots=ACME-release-bot&q=${encodeURIComponent('bump version to')}`)
     await expect(rows(page).first().locator('.chip.bot')).toBeVisible()
   })
@@ -95,13 +103,13 @@ test.describe('settings', () => {
 
   test('Settings orders the reviewer groups with arrows, and the Reviewers list follows', async ({ page }) => {
     // Seeded once, so the reload below reads what Settings saved.
-    await page.addInitScript(() => {
+    await page.addInitScript((key) => {
       if (sessionStorage.getItem('seeded')) {
         return
       }
-      localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ reviewColumn: 'list' }))
+      localStorage.setItem(key, JSON.stringify({ reviewColumn: 'list' }))
       sessionStorage.setItem('seeded', '1')
-    })
+    }, SETTINGS_KEY)
     await openBoard(page, { report: 'mixed', query: `${ALL}&q=${encodeURIComponent('publish packages in batches')}` })
     const first = rows(page).first().getByRole('listitem').first()
     await expect(first.getByRole('img', { name: 'requested changes' })).toBeVisible()
@@ -165,7 +173,7 @@ test.describe('settings', () => {
     await expect(panel.locator('#token-input')).toHaveAttribute('autocomplete', 'off')
     await expect(panel.locator('#token-input')).toHaveAttribute('placeholder', 'Saved. Paste a new one to replace it')
     await panel.getByRole('button', { name: 'Forget token' }).click()
-    expect(await stored(page, TOKEN_KEY)).toBeNull()
+    expect(await readStorage(page, TOKEN_KEY)).toBeNull()
     await expect(panel.getByRole('button', { name: 'Forget token' })).toHaveCount(0)
   })
 
@@ -227,7 +235,7 @@ test.describe('settings', () => {
     await expect(panel.locator('#extra-bots')).toHaveValue('')
     await expect(page.locator('html')).not.toHaveAttribute('data-theme')
     await expect(page.locator('.board > thead > tr > th').filter({ hasText: 'CI' })).toHaveCount(1)
-    expect(await stored(page, TOKEN_KEY)).toBe('mock-token')
-    expect(await stored(page, WIDTHS_KEY)).toContain('230')
+    expect(await readStorage(page, TOKEN_KEY)).toBe('mock-token')
+    expect(await readStorage(page, WIDTHS_KEY)).toContain('230')
   })
 })

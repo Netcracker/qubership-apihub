@@ -1,6 +1,7 @@
 // Attention rules and who counts as a bot.
 
 import { SERVICE_ACCOUNT } from '../defaults.ts'
+import { sameName } from '../names.ts'
 import type { Actor, PullRequest } from '../types.ts'
 import { DEFAULT_AREA_CRITERIA } from './areas.ts'
 import type { AreaCriteriaMap } from './areas.ts'
@@ -32,8 +33,8 @@ export function isBot(actor: Actor | null, extraBots: string[] = DEFAULT_RULES.e
     return false
   }
   const login = actor.login.toLowerCase()
-  return actor.bot || login === SERVICE_ACCOUNT.toLowerCase() || login.endsWith('[bot]')
-    || extraBots.some((bot) => bot.toLowerCase() === login)
+  return actor.bot || sameName(login, SERVICE_ACCOUNT) || login.endsWith('[bot]')
+    || extraBots.some((bot) => sameName(bot, login))
 }
 
 // Mirrors the defaults of amannn/action-semantic-pull-request, the usual PR title lint.

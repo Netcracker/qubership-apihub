@@ -10,8 +10,8 @@ import {
   repositoriesSummary,
   repositoryLabel,
 } from '../../src/board/format.ts'
+import { NOW } from '../helpers.ts'
 
-const NOW = Date.parse('2026-10-28T12:00:00Z')
 const ago = (ms: number): string => new Date(NOW - ms).toISOString()
 const MINUTE = 60 * 1000
 

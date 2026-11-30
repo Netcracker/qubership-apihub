@@ -5,8 +5,8 @@ import { BOTS, PEOPLE } from '../dev/fixtures/people.ts'
 import { TYPICAL_SIZE, typicalNodes } from '../dev/fixtures/typical.ts'
 import { normalizePullRequest } from '../src/github/normalize.ts'
 import { derive } from '../src/model/derive.ts'
+import { NOW } from './helpers.ts'
 
-const NOW = Date.parse('2026-10-28T12:00:00Z')
 const prs = typicalNodes(NOW).map(({ node }) => derive(normalizePullRequest(node), NOW))
 
 test('the typical board is the same for the same moment', () => {

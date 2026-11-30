@@ -1,5 +1,6 @@
 // Text the board shows: counts, ages, relative times, logins, and label text colors.
 
+import { sameName } from '../names.ts'
 import type { Actor } from '../types.ts'
 
 // Relative luminance above which a label background needs dark text.
@@ -17,10 +18,8 @@ const nameOf = (repo: string): string => repo.slice(repo.indexOf('/') + 1)
 
 // The repository name alone, or owner/name when another repository on the board has the same name.
 export function repositoryLabel(repo: string, repos: string[]): string {
-  const name = nameOf(repo).toLowerCase()
-  const clash = repos.some((other) =>
-    other.toLowerCase() !== repo.toLowerCase() && nameOf(other).toLowerCase() === name
-  )
+  const name = nameOf(repo)
+  const clash = repos.some((other) => !sameName(other, repo) && sameName(nameOf(other), name))
   return clash ? repo : nameOf(repo)
 }
 

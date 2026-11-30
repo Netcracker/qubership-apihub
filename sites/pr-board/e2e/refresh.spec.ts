@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { ALL, expect, openBoard, test, withToken } from './helpers.ts'
+import { ALL, expect, openBoard, SETTINGS_KEY, test, withToken } from './helpers.ts'
 
 async function refresh(page: Page, scenario: string): Promise<void> {
   await withToken(page)
@@ -61,8 +61,9 @@ test.describe('Refresh', () => {
   }
 
   test('hidden CI and Last comment columns drop their parts of the query', async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ hiddenColumns: ['ci', 'comment'] }))
+    await page.addInitScript(
+      (key) => localStorage.setItem(key, JSON.stringify({ hiddenColumns: ['ci', 'comment'] })),
+      SETTINGS_KEY,
     )
     const sent: Record<string, unknown>[] = []
     page.on('request', (request) => {

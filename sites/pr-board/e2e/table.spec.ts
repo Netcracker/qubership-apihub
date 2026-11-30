@@ -1,12 +1,5 @@
 import type { Locator } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import { ALL, expect, openBoard, rows, test } from './helpers.ts'
-
-async function onlyCase(page: Page, title: string): Promise<Locator> {
-  await openBoard(page, { report: 'corner', query: `${ALL}&q=${encodeURIComponent(title)}` })
-  await expect(rows(page)).toHaveCount(1)
-  return rows(page).first()
-}
+import { ALL, expect, onlyCase, openBoard, rows, test } from './helpers.ts'
 
 const rgb = (hex: string): string => `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
 

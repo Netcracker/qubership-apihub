@@ -1,5 +1,6 @@
 import type { RepoGroup } from '../src/board/groups.ts'
-import { ALL, expect, openBoard, rows, test, withToken } from './helpers.ts'
+import type { Settings } from '../src/settings.ts'
+import { ALL, expect, openBoard, readStoredJson, rows, SETTINGS_KEY, test, withToken } from './helpers.ts'
 
 test.describe('several repositories', () => {
   test('equal numbers from two repositories are two rows', async ({ page, pageErrors }) => {
@@ -116,16 +117,16 @@ test.describe('several repositories', () => {
   })
 
   test('bots saved by an earlier version move into the address, and Reset to defaults removes both', async ({ page }) => {
-    await page.addInitScript(() => {
+    await page.addInitScript((key) => {
       if (sessionStorage.getItem('seeded')) {
         return
       }
-      localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ rules: { extraBots: ['acme-release-bot'] } }))
+      localStorage.setItem(key, JSON.stringify({ rules: { extraBots: ['acme-release-bot'] } }))
       sessionStorage.setItem('seeded', '1')
-    })
+    }, SETTINGS_KEY)
     await openBoard(page, { report: 'two-repos', query: 'repos=acme/widgets' })
     await expect(page).toHaveURL(/\?repos=acme\/widgets&bots=acme-release-bot$/)
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('apihub-pr-board.settings')!))
+    const saved = await readStoredJson<Settings>(page, SETTINGS_KEY)
     expect(saved.rules.extraBots).toEqual([])
     await page.reload()
     await expect(page).toHaveURL(/\?repos=acme\/widgets&bots=acme-release-bot$/)
@@ -206,7 +207,7 @@ test.describe('several repositories', () => {
     await expect(rows(page)).toHaveCount(4)
     expect(page.url()).not.toMatch(/[?&]groups=/)
     // The groups stay in this browser.
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('apihub-pr-board.settings')!).repoGroups)
+    const stored = (await readStoredJson<Settings>(page, SETTINGS_KEY)).repoGroups
     expect(stored).toEqual([{ name: 'Widgets', repos: ['acme/widgets'] }, {
       name: 'Gadgets & Co',
       repos: ['acme/gadgets'],
@@ -216,10 +217,13 @@ test.describe('several repositories', () => {
 
   test('repositories in no group are under Ungrouped, and a link checks the groups it names', async ({ page }) => {
     await page.addInitScript(
-      (groups) => localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ repoGroups: groups })),
-      [
-        { name: 'Gadgets', repos: ['acme/gadgets'] },
-      ],
+      ({ key, groups }) => localStorage.setItem(key, JSON.stringify({ repoGroups: groups })),
+      {
+        key: SETTINGS_KEY,
+        groups: [
+          { name: 'Gadgets', repos: ['acme/gadgets'] },
+        ],
+      },
     )
     await openBoard(page, { report: 'two-repos', query: `${ALL}&groups=ungrouped` })
     const button = page.getByRole('button', { name: /^Repositories:/ })
@@ -238,11 +242,14 @@ test.describe('several repositories', () => {
   test('without repos in the address, Refresh reads only the repositories of the checked groups', async ({ page }) => {
     await withToken(page)
     await page.addInitScript(
-      (groups) => localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ repoGroups: groups })),
-      [
-        { name: 'Widgets', repos: ['acme/widgets'] },
-        { name: 'Gadgets', repos: ['acme/gadgets'], isDefault: true },
-      ],
+      ({ key, groups }) => localStorage.setItem(key, JSON.stringify({ repoGroups: groups })),
+      {
+        key: SETTINGS_KEY,
+        groups: [
+          { name: 'Widgets', repos: ['acme/widgets'] },
+          { name: 'Gadgets', repos: ['acme/gadgets'], isDefault: true },
+        ],
+      },
     )
     await openBoard(page, { report: 'mixed', refresh: 'ok', query: ALL })
     const banner = page.locator('.banner.warn')
@@ -280,11 +287,14 @@ test.describe('several repositories', () => {
     await withToken(page)
     const many = (prefix: string): string[] => Array.from({ length: 21 }, (_, i) => `acme/${prefix}${i}`)
     await page.addInitScript(
-      (groups) => localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ repoGroups: groups })),
-      [
-        { name: 'Left', repos: many('l') },
-        { name: 'Right', repos: many('r') },
-      ],
+      ({ key, groups }) => localStorage.setItem(key, JSON.stringify({ repoGroups: groups })),
+      {
+        key: SETTINGS_KEY,
+        groups: [
+          { name: 'Left', repos: many('l') },
+          { name: 'Right', repos: many('r') },
+        ],
+      },
     )
     await openBoard(page, { report: 'two-repos', refresh: 'ok', query: ALL })
     await page.getByRole('button', { name: 'Refresh', exact: true }).click()
@@ -297,17 +307,17 @@ test.describe('several repositories', () => {
 
   test('a link with repository groups fills the menu without replacing the saved groups', async ({ page }) => {
     const savedGroups = (): Promise<RepoGroup[] | undefined> =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('apihub-pr-board.settings') || '{}').repoGroups)
-    await page.addInitScript(() => {
+      readStoredJson<Partial<Settings>>(page, SETTINGS_KEY, '{}').then((settings) => settings.repoGroups)
+    await page.addInitScript((key) => {
       if (sessionStorage.getItem('seeded')) {
         return
       }
       localStorage.setItem(
-        'apihub-pr-board.settings',
+        key,
         JSON.stringify({ repoGroups: [{ name: 'Mine', repos: ['acme/widgets'] }] }),
       )
       sessionStorage.setItem('seeded', '1')
-    })
+    }, SETTINGS_KEY)
     await openBoard(page, {
       report: 'two-repos',
       query: `${ALL}&repogroups=Widgets:acme/widgets;*Gadgets%20%26%20Co:acme/gadgets`,

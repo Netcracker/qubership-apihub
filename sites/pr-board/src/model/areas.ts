@@ -1,5 +1,6 @@
 // BE and FE areas: which labels, title scopes, tags, and paths put a PR in each.
 
+import { sameName } from '../names.ts'
 import type { AreaId, PullRequest } from '../types.ts'
 
 export interface Area {
@@ -169,7 +170,7 @@ export function areasOf(
     )
     return names.some((name) => labels.includes(name)) || scopes.some((name) => wantedScopes.includes(name))
       || texts.some((text) => tags.some((tag) => text.toLowerCase().includes(tag))) || pathMatches
-      || configured.repositories.some((repo) => repo.toLowerCase() === pr.repo?.toLowerCase())
+      || configured.repositories.some((repo) => pr.repo !== undefined && pr.repo !== null && sameName(repo, pr.repo))
   }).map((area) => area.id)
 }
 

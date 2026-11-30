@@ -1,6 +1,7 @@
 // What a live load is doing, repository by repository, in words for the loading status.
 
 import type { RepositoryProgress } from '../github/graphql.ts'
+import { sameName } from '../names.ts'
 import { MINUTE_MS, plural } from './format.ts'
 
 // How long the summary of a finished live load stays on screen.
@@ -34,11 +35,10 @@ export function startProgress(repos: string[]): RepoProgress[] {
 
 // Merges one event in. The repositories keep their order; an unknown one is ignored.
 export function applyProgress(progress: RepoProgress[], event: RepositoryProgress): RepoProgress[] {
-  const key = event.repo.toLowerCase()
-  if (!progress.some((p) => p.repo.toLowerCase() === key)) {
+  if (!progress.some((p) => sameName(p.repo, event.repo))) {
     return progress
   }
-  return progress.map((p) => (p.repo.toLowerCase() === key
+  return progress.map((p) => (sameName(p.repo, event.repo)
     ? { ...p, status: event.status, read: event.read, total: event.total, note: event.note ?? p.note }
     : p)
   )

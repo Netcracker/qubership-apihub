@@ -7,6 +7,7 @@ import { expect, type Page, test as base } from '@playwright/test'
 export const MOCK_NOW = '2026-10-28T12:00:00Z'
 export const E2E_PORT = 5174
 export const TOKEN_KEY = 'apihub-pr-board.token'
+export const SETTINGS_KEY = 'apihub-pr-board.settings'
 const WIZARD_KEY = 'apihub-pr-board.wizard'
 
 interface BoardOptions {
@@ -93,6 +94,22 @@ export const ALL = 'authors=all&draft=all'
 
 export function rows(page: Page): Locator {
   return page.locator('.board > tbody > tr')
+}
+
+// Opens the corner cases narrowed to the PR whose title holds the given words.
+export async function onlyCase(page: Page, title: string): Promise<Locator> {
+  await openBoard(page, { report: 'corner', query: `${ALL}&q=${encodeURIComponent(title)}` })
+  await expect(rows(page)).toHaveCount(1)
+  return rows(page).first()
+}
+
+export function readStorage(page: Page, key: string): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), key)
+}
+
+export async function readStoredJson<T>(page: Page, key: string, fallback?: string): Promise<T> {
+  const stored = await readStorage(page, key)
+  return JSON.parse((fallback === undefined ? stored : stored || fallback)!) as T
 }
 
 // PR numbers of the visible rows, top to bottom.

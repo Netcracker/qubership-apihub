@@ -1,4 +1,5 @@
-import { ALL, expect, firstVisit, openBoard, test } from './helpers.ts'
+import type { Settings } from '../src/settings.ts'
+import { ALL, expect, firstVisit, openBoard, readStoredJson, SETTINGS_KEY, test } from './helpers.ts'
 
 test.describe('setup wizard', () => {
   test('a first visit offers the wizard in a card, each choice applies at once with a picture, and Done closes it', async ({ page }) => {
@@ -78,7 +79,7 @@ test.describe('setup wizard', () => {
     await wizard.getByRole('button', { name: 'Done' }).click()
     await expect(wizard).toHaveCount(0)
 
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('apihub-pr-board.settings')!))
+    const saved = await readStoredJson<Settings>(page, SETTINGS_KEY)
     expect([saved.theme, saved.density, saved.reviewColumn, saved.reviewerOrder[0], saved.showLabels]).toEqual([
       'dark',
       'compact',

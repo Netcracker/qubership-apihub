@@ -40,13 +40,14 @@ export interface RepositorySettings {
   onChange: (repos: string[]) => void
 }
 
-interface SettingsPanelProps {
+export interface SettingsPanelProps {
   settings: Settings
   onChange: (settings: Settings) => void
   token: string
   setToken: (value: string) => void
   refreshing: boolean
   onRefresh: (token: string) => void
+  // The columns the board offers, shown or hidden.
   columns: Column[]
   repositories: RepositorySettings
   canResetWidths: boolean

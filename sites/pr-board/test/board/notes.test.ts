@@ -10,26 +10,9 @@ import {
   setNote,
   withUnsaved,
 } from '../../src/board/notes.ts'
+import { NOW, useStorage } from '../helpers.ts'
 
 const KEY = 'acme/widgets#7'
-const NOW = Date.parse('2026-10-28T12:00:00Z')
-
-// A Map-backed localStorage, or one that throws like a browser with storage blocked.
-function useStorage(blocked = false): Map<string, string> {
-  const entries = new Map<string, string>()
-  const fail = (): never => {
-    throw new Error('storage is blocked')
-  }
-  Object.assign(globalThis, {
-    localStorage: {
-      getItem: blocked ? fail : (key: string) => entries.get(key) ?? null,
-      setItem: blocked ? fail : (key: string, value: string) => {
-        entries.set(key, value)
-      },
-    },
-  })
-  return entries
-}
 
 afterEach(() => {
   delete (globalThis as { localStorage?: unknown }).localStorage

@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Notes } from '../src/board/notes.ts'
-import { ALL, expect, openBoard, rows, test } from './helpers.ts'
+import { ALL, expect, openBoard, readStoredJson, rows, test } from './helpers.ts'
 
 const NOTES_KEY = 'apihub-pr-board.notes'
 const PR_KEY = 'acme/widgets#206'
@@ -21,9 +21,6 @@ async function openPr206(page: Page): Promise<Locator> {
   await expect(rows(page)).toHaveCount(1)
   return rows(page).first()
 }
-
-const stored = (page: Page): Promise<Notes> =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), NOTES_KEY)
 
 test.describe('notes', () => {
   test('the icon shows on hover, the note is written in Markdown, previewed, and kept', async ({ page }) => {
@@ -49,7 +46,9 @@ test.describe('notes', () => {
     await page.getByRole('button', { name: 'Notes for PR #206' }).click()
     await expect(page.getByRole('dialog', { name: 'Notes for PR #206' }).getByRole('heading', { name: 'Promised' }))
       .toBeVisible()
-    expect((await stored(page))[PR_KEY].text).toBe('## Promised\n- [ ] fix the tests\n- [x] rebase')
+    expect((await readStoredJson<Notes>(page, NOTES_KEY, 'null'))[PR_KEY].text).toBe(
+      '## Promised\n- [ ] fix the tests\n- [x] rebase',
+    )
   })
 
   test('Escape saves the draft, and clearing the note removes it', async ({ page }) => {
@@ -59,14 +58,14 @@ test.describe('notes', () => {
     await page.getByRole('textbox', { name: 'Note in Markdown' }).fill('Waiting for review')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Notes for PR #206' })).toHaveCount(0)
-    expect((await stored(page))[PR_KEY].text).toBe('Waiting for review')
+    expect((await readStoredJson<Notes>(page, NOTES_KEY, 'null'))[PR_KEY].text).toBe('Waiting for review')
     await row.getByRole('button', { name: 'Notes for PR #206' }).click()
     const panel = page.getByRole('dialog', { name: 'Notes for PR #206' })
     await expect(panel.locator('.note-preview')).toHaveText('Waiting for review')
     await panel.getByRole('button', { name: 'Edit' }).click()
     await panel.getByRole('textbox', { name: 'Note in Markdown' }).fill('')
     await page.keyboard.press('Escape')
-    expect(await stored(page)).toEqual({})
+    expect(await readStoredJson<Notes>(page, NOTES_KEY, 'null')).toEqual({})
     await expect(row.getByRole('button', { name: 'Add a note for PR #206' })).toBeAttached()
   })
 
@@ -116,7 +115,7 @@ test.describe('notes', () => {
     await row.getByRole('button', { name: 'Add a note for PR #206' }).click()
     await page.getByRole('textbox', { name: 'Note in Markdown' }).fill('Written here')
     await page.keyboard.press('Escape')
-    const notes = await stored(page)
+    const notes = await readStoredJson<Notes>(page, NOTES_KEY, 'null')
     expect(Object.keys(notes).sort()).toEqual(['acme/widgets#203', 'acme/widgets#206'])
     // The other tab hears about this tab's note.
     await other.goto(`/?${ALL}&q=${encodeURIComponent('#206')}`)

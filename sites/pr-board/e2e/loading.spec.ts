@@ -1,5 +1,18 @@
 import { MINUTE_MS } from '../src/board/format.ts'
-import { ALL, expect, MOCK_NOW, openBoard, rows, test, TOKEN_KEY, withToken } from './helpers.ts'
+import type { Settings } from '../src/settings.ts'
+import {
+  ALL,
+  expect,
+  MOCK_NOW,
+  openBoard,
+  readStorage,
+  readStoredJson,
+  rows,
+  SETTINGS_KEY,
+  test,
+  TOKEN_KEY,
+  withToken,
+} from './helpers.ts'
 
 test.describe('loading prs.json', () => {
   test('the snapshot opens with a gray dot and its age', async ({ page }) => {
@@ -172,7 +185,7 @@ test.describe('loading prs.json', () => {
     // It opened by itself, so focus goes to the Settings button.
     await expect(page.getByRole('button', { name: /^Settings/ })).toBeFocused()
     await expect(rows(page)).toHaveCount(4)
-    expect(await page.evaluate((key) => localStorage.getItem(key), TOKEN_KEY)).toBe('mock-token')
+    expect(await readStorage(page, TOKEN_KEY)).toBe('mock-token')
     // The automatic load knows this load ran, so it does not read the same repositories again.
     await page.clock.runFor(2000)
     expect(loads).toBe(1)
@@ -272,9 +285,7 @@ test.describe('loading prs.json', () => {
       'It loads again only on Refresh; automatic loads are off in Settings.',
     )
     // The choice stays in this browser.
-    const saved = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('apihub-pr-board.settings')!).refreshMinutes
-    )
+    const saved = (await readStoredJson<Settings>(page, SETTINGS_KEY)).refreshMinutes
     expect(saved).toBe(0)
   })
 

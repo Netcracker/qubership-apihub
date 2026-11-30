@@ -2,21 +2,12 @@
 // Run them with `pnpm run screenshot-test`; after an intended change, `pnpm run regenerate-screenshots` and review
 // the new images before committing them.
 
-import type { Locator, Page } from '@playwright/test'
-import { ALL, expect, firstVisit, openBoard, rows, test, withToken } from './helpers.ts'
-
-const SETTINGS_KEY = 'apihub-pr-board.settings'
+import type { Page } from '@playwright/test'
+import { ALL, expect, firstVisit, onlyCase, openBoard, SETTINGS_KEY, test, withToken } from './helpers.ts'
 
 // Saved settings the page reads on load; fields left out keep their defaults.
 async function withSettings(page: Page, settings: Record<string, unknown>): Promise<void> {
   await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(settings)])
-}
-
-// Opens the corner cases narrowed to the PR whose title holds the given words.
-async function onlyCase(page: Page, title: string): Promise<Locator> {
-  await openBoard(page, { report: 'corner', query: `${ALL}&q=${encodeURIComponent(title)}` })
-  await expect(rows(page)).toHaveCount(1)
-  return rows(page).first()
 }
 
 // The fonts must be in before a picture is taken, or the text shifts between runs.

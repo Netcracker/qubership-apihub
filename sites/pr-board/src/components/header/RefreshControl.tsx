@@ -1,29 +1,16 @@
 import type { FC } from 'react'
 import { useState } from 'react'
-import type { Column } from '../../board/columns.ts'
 import { BUILD_DEFAULTS } from '../../config.ts'
 import { useDismiss } from '../../hooks/useDismiss.ts'
 import { rulesAreDefault } from '../../settings.ts'
-import type { Settings } from '../../settings.ts'
 import { SETTINGS_BUTTON_ID } from '../common/ids.ts'
 import { SettingsPanel } from '../settings/SettingsPanel.tsx'
-import type { RepositorySettings } from '../settings/SettingsPanel.tsx'
+import type { SettingsPanelProps } from '../settings/SettingsPanel.tsx'
 
-interface RefreshControlProps {
-  token: string
-  setToken: (value: string) => void
-  refreshing: boolean
-  onRefresh: (token: string) => void
+interface RefreshControlProps extends Omit<SettingsPanelProps, 'onChange'> {
   // Refresh without a token asks for one.
   onAskToken: () => void
-  settings: Settings
-  onSettingsChange: (settings: Settings) => void
-  // The columns the board offers, shown or hidden.
-  columns: Column[]
-  repositories: RepositorySettings
-  canResetWidths: boolean
-  onResetWidths: () => void
-  onOpenWizard: () => void
+  onSettingsChange: SettingsPanelProps['onChange']
 }
 
 export const RefreshControl: FC<RefreshControlProps> = ({

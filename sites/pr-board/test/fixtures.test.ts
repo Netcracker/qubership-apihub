@@ -5,8 +5,8 @@ import { AVATAR_PATH, avatarSvg } from '../dev/avatars.ts'
 import { cornerCaseNodes } from '../dev/fixtures/corner-cases.ts'
 import { BOTS, PEOPLE, TEAMS } from '../dev/fixtures/people.ts'
 import { SEARCH_QUALIFIERS } from '../src/model/search.ts'
+import { NOW } from './helpers.ts'
 
-const NOW = Date.parse('2026-10-28T12:00:00Z')
 const serializedCornerCases = JSON.stringify(cornerCaseNodes(NOW))
 
 function valuesOf(key: string): string[] {

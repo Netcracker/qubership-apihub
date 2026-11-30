@@ -1,12 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { ALL, expect, openBoard, rows, test } from './helpers.ts'
-
-// Opens the corner cases narrowed to the PR whose title holds the given words.
-async function onlyCase(page: Page, title: string): Promise<Locator> {
-  await openBoard(page, { report: 'corner', query: `${ALL}&q=${encodeURIComponent(title)}` })
-  await expect(rows(page)).toHaveCount(1)
-  return rows(page).first()
-}
+import { ALL, expect, onlyCase, openBoard, SETTINGS_KEY, test } from './helpers.ts'
 
 async function expectInsideWindow(page: Page, popover: Locator): Promise<void> {
   const box = (await popover.boundingBox())!
@@ -122,8 +115,9 @@ test.describe('popovers', () => {
     const popover = page.getByRole('dialog', { name: 'Board rules' })
     await expect(popover).toContainText('The PR is open for more than 10 days.')
     await expect(popover).not.toContainText('team defaults')
-    await page.addInitScript(() =>
-      localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ rules: { staleDays: 3, checkTitle: false } }))
+    await page.addInitScript(
+      (key) => localStorage.setItem(key, JSON.stringify({ rules: { staleDays: 3, checkTitle: false } })),
+      SETTINGS_KEY,
     )
     await page.reload()
     await page.getByRole('button', { name: 'Rules', exact: true }).click()

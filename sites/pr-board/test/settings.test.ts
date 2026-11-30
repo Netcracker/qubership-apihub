@@ -4,6 +4,7 @@ import { areasOf, parseAreaCriteria } from '../src/model/areas.ts'
 import { attentionReasons, DEFAULT_RULES, isBot } from '../src/model/rules.ts'
 import { DEFAULT_SETTINGS, loadSettings, parseSettings, rulesAreDefault, saveSettings } from '../src/settings.ts'
 import type { PullRequest } from '../src/types.ts'
+import { useStorage } from './helpers.ts'
 
 test('missing or invalid stored settings fall back to the defaults', () => {
   for (const stored of [null, 'text', 42, [], {}, { rules: 'x', theme: 'neon', density: 1, hiddenColumns: 'title' }]) {
@@ -89,23 +90,6 @@ test('area lists match plain labels, module: labels, and title scopes', () => {
   assert.deepEqual(areasOf(pr({ title: 'fix(ui): x' }), modules), ['fe'])
   assert.deepEqual(areasOf(pr({ labels: [{ name: 'module:agent' }] }), modules), [])
 })
-
-// A Map-backed localStorage, or one that throws like a browser with storage blocked.
-function useStorage(blocked = false): Map<string, string> {
-  const entries = new Map<string, string>()
-  const fail = (): never => {
-    throw new Error('storage is blocked')
-  }
-  Object.assign(globalThis, {
-    localStorage: {
-      getItem: blocked ? fail : (key: string) => entries.get(key) ?? null,
-      setItem: blocked ? fail : (key: string, value: string) => {
-        entries.set(key, value)
-      },
-    },
-  })
-  return entries
-}
 
 test('settings survive a reload through localStorage, and an unreadable entry gives the defaults', () => {
   const data = useStorage()

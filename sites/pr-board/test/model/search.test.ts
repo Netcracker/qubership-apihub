@@ -3,33 +3,7 @@ import { test } from 'node:test'
 import { derive } from '../../src/model/derive.ts'
 import { activeLabelFilters, matchesQuery, parseQuery, toggleLabelFilter } from '../../src/model/search.ts'
 import type { DerivedPullRequest, Issue } from '../../src/types.ts'
-import type { PullRequest } from '../../src/types.ts'
-
-const NOW = Date.parse('2026-10-28T12:00:00Z')
-const DAY_MS = 24 * 60 * 60 * 1000
-
-// Fixtures fill only the fields a rule reads, so they are cast rather than built in full.
-function pr(fields: Record<string, unknown> = {}): PullRequest {
-  return {
-    number: 1,
-    title: 'feat: t',
-    base: 'main',
-    ci: 'passing',
-    review: 'none',
-    mergeable: 'clean',
-    draft: false,
-    author: { login: 'a', bot: false },
-    assignees: [],
-    createdAt: new Date(NOW - DAY_MS).toISOString(),
-    issues: [{ title: 'i' }],
-    projects: [],
-    labels: [],
-    reviewers: [],
-    requestedReviewers: [],
-    comments: [],
-    ...fields,
-  } as unknown as PullRequest
-}
+import { NOW, pr } from '../helpers.ts'
 
 function search(query: string, fields: Record<string, unknown>): boolean {
   return matchesQuery(derive(pr(fields), NOW), parseQuery(query))

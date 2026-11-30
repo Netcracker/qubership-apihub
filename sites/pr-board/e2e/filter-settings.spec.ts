@@ -1,4 +1,4 @@
-import { ALL, expect, openBoard, query, rows, test } from './helpers.ts'
+import { ALL, expect, openBoard, query, rows, SETTINGS_KEY, test } from './helpers.ts'
 
 test('custom criteria survive sharing into a browser with different preferences', async ({ page, browser }) => {
   await openBoard(page, { report: 'typical', query: ALL })
@@ -21,16 +21,16 @@ test('custom criteria survive sharing into a browser with different preferences'
   const context = await browser.newContext()
   try {
     const recipient = await context.newPage()
-    await recipient.addInitScript(() => {
+    await recipient.addInitScript((key) => {
       localStorage.setItem('apihub-pr-board.wizard', 'done')
       localStorage.setItem(
-        'apihub-pr-board.settings',
+        key,
         JSON.stringify({
           rules: { areaCriteria: { be: { repositories: ['acme/other'], scopes: ['docs'] } } },
           theme: 'dark',
         }),
       )
-    })
+    }, SETTINGS_KEY)
     await recipient.goto(shared)
     await expect(rows(recipient)).toHaveCount(total)
     await recipient.getByRole('button', { name: /^Settings/ }).click()
@@ -82,18 +82,18 @@ test('author categories combine and survive a shared link', async ({ page }) => 
 })
 
 test('resetting shared default criteria also clears older browser overrides', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((key) => {
     if (sessionStorage.getItem('seeded-criteria')) {
       return
     }
     localStorage.setItem(
-      'apihub-pr-board.settings',
+      key,
       JSON.stringify({
         rules: { areaCriteria: { be: { labels: ['old custom label'] } } },
       }),
     )
     sessionStorage.setItem('seeded-criteria', '1')
-  })
+  }, SETTINGS_KEY)
   await openBoard(page, { report: 'typical', query: `${ALL}&criteria=%7B%7D` })
   await page.getByRole('button', { name: /^Settings/ }).click()
   await expect(page.getByLabel('BE labels', { exact: true })).not.toHaveValue('old custom label')
@@ -104,18 +104,18 @@ test('resetting shared default criteria also clears older browser overrides', as
 })
 
 test('resetting shared default groups replaces older browser groups', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((key) => {
     if (sessionStorage.getItem('seeded-groups')) {
       return
     }
     localStorage.setItem(
-      'apihub-pr-board.settings',
+      key,
       JSON.stringify({
         repoGroups: [{ name: 'Old custom group', repos: ['acme/gadgets'] }],
       }),
     )
     sessionStorage.setItem('seeded-groups', '1')
-  })
+  }, SETTINGS_KEY)
   await openBoard(page, { report: 'typical', query: `${ALL}&repogroups=` })
   await page.getByRole('button', { name: /^Settings/ }).click()
   await expect(page.getByLabel('Repository groups', { exact: true })).toHaveValue('')

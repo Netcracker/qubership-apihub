@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { ALL, expect, openBoard, rows, test } from './helpers.ts'
+import { ALL, expect, openBoard, rows, SETTINGS_KEY, test } from './helpers.ts'
 
 interface Border {
   width: string
@@ -67,9 +67,9 @@ async function expectTableBorders(page: Page): Promise<void> {
 for (const theme of ['light', 'dark']) {
   for (const density of ['comfortable', 'compact']) {
     test(`all table borders (${theme}, ${density})`, async ({ page }) => {
-      await page.addInitScript((settings) => {
-        localStorage.setItem('apihub-pr-board.settings', JSON.stringify(settings))
-      }, { theme, density })
+      await page.addInitScript(({ key, settings }) => {
+        localStorage.setItem(key, JSON.stringify(settings))
+      }, { key: SETTINGS_KEY, settings: { theme, density } })
       await openBoard(page, { report: 'corner', query: ALL })
       expect(await rows(page).count()).toBeGreaterThan(1)
       await expectTableBorders(page)

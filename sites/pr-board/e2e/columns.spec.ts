@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { ALL, expect, openBoard, openSettings, test } from './helpers.ts'
+import type { Settings } from '../src/settings.ts'
+import { ALL, expect, openBoard, openSettings, readStorage, readStoredJson, SETTINGS_KEY, test } from './helpers.ts'
 
 const WIDTHS_KEY = 'apihub-pr-board.columns'
 
@@ -29,7 +30,7 @@ test.describe('columns', () => {
     expect(await width(page, 'Author')).toBe(230)
     await page.reload()
     expect(await width(page, 'Author')).toBe(230)
-    expect(JSON.parse((await page.evaluate((key) => localStorage.getItem(key), WIDTHS_KEY))!)).toMatchObject({
+    expect(await readStoredJson<Record<string, number>>(page, WIDTHS_KEY)).toMatchObject({
       author: 230,
     })
   })
@@ -97,7 +98,7 @@ test.describe('columns', () => {
   test('a click on a column edge without a drag saves no width', async ({ page }) => {
     await openBoard(page, { report: 'typical', query: ALL })
     await dragEdge(page, 'Author', 0)
-    expect(await page.evaluate((key) => localStorage.getItem(key), WIDTHS_KEY)).toBeNull()
+    expect(await readStorage(page, WIDTHS_KEY)).toBeNull()
     const panel = await openSettings(page)
     await expect(panel.getByRole('button', { name: 'Reset column widths' })).toBeDisabled()
   })
@@ -133,7 +134,7 @@ test.describe('columns', () => {
     await openSettings(page)
     await panel.getByRole('button', { name: 'Reset column widths' }).click()
     expect(await width(page, 'Author')).toBe(170)
-    expect(await page.evaluate((key) => localStorage.getItem(key), WIDTHS_KEY)).toBeNull()
+    expect(await readStorage(page, WIDTHS_KEY)).toBeNull()
   })
 
   test('hidden columns stay in this browser, and legacy links remain supported', async ({ page }) => {
@@ -149,7 +150,7 @@ test.describe('columns', () => {
     await page.goto(`/?${ALL}&hide=assignee`)
     await expect(th(page, 'Assignee')).toHaveCount(0)
     await expect(th(page, 'CI')).toHaveCount(1)
-    const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('apihub-pr-board.settings')!))
+    const settings = await readStoredJson<Settings>(page, SETTINGS_KEY)
     expect(settings.hiddenColumns).toEqual(['assignee'])
 
     await (await openSettings(page)).getByRole('button', { name: 'Reset to defaults' }).click()
