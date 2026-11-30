@@ -6,6 +6,7 @@ import { MAX_GROUPS } from './groups.ts';
 import { matchesQuery } from '../model/search.ts';
 import type { ParsedQuery } from '../model/search.ts';
 import type { AreaId, DerivedPullRequest } from '../types.ts';
+import { AUTHOR_GROUP_IDS, AuthorGroup, type AuthorPreset, type AuthorsFilter, isAuthorPreset } from './authors.ts';
 import { CI, MERGE, REVIEW } from './states.ts';
 
 interface QuickFilter {
@@ -51,11 +52,6 @@ type DraftFilter = 'all' | 'ready' | 'draft';
 export const AREA_OPTIONS: [AreaFilter, string][] = [['all', 'All'], ...AREAS.map((a): [AreaFilter, string] => [a.id, a.label]), ['other', 'Other']];
 export const DRAFT_OPTIONS: [DraftFilter, string][] = [['all', 'All'], ['ready', 'Ready for review'], ['draft', 'Drafts']];
 
-// Authors: null shows people, presets select a category or the viewer, and a list names individual logins.
-export type AuthorGroupId = 'humans' | 'service' | 'dependabot' | 'renovate' | 'other-bots';
-export const AUTHOR_GROUP_IDS: AuthorGroupId[] = ['humans', 'service', 'dependabot', 'renovate', 'other-bots'];
-export type AuthorsFilter = null | 'all' | 'bots' | 'me' | string[] | { groups: AuthorGroupId[] };
-
 export interface View {
   q: string;
   authors: AuthorsFilter;
@@ -74,13 +70,12 @@ export const NO_PRIORITY = 'none';
 const MAX_PRIORITIES = 20;
 // The groups and the Ungrouped entry.
 const MAX_GROUP_ENTRIES = MAX_GROUPS + 1;
-const AUTHOR_PRESETS = ['all', 'bots', 'me'];
 
 // A list of one login spelled like a preset keeps a trailing comma, so a person called "bots" reads back as a person.
-function authorsValue(authors: 'all' | 'bots' | 'me' | string[]): string {
+function authorsValue(authors: AuthorPreset | string[]): string {
   if (typeof authors === 'string') return authors;
   const value = authors.join(',');
-  return authors.length === 1 && AUTHOR_PRESETS.includes(value.toLowerCase()) ? value + ',' : value;
+  return authors.length === 1 && isAuthorPreset(value.toLowerCase()) ? value + ',' : value;
 }
 
 export const DEFAULT_VIEW: View = { q: '', authors: null, draft: 'ready', area: 'all', quick: [], priority: [], groups: null, sort: 'attention', dir: 'desc' };
@@ -92,7 +87,7 @@ export function parseView(search: string): View {
   const q = params.get('q');
   if (q !== null) view.q = q;
   const authors = params.get('authors');
-  if (authors !== null) view.authors = AUTHOR_PRESETS.includes(authors) ? authors as 'all' | 'bots' | 'me' : commaList(authors);
+  if (authors !== null) view.authors = isAuthorPreset(authors) ? authors : commaList(authors);
   const authorGroups = params.get('authorgroups');
   if (authorGroups !== null) {
     const selected = commaList(authorGroups);
@@ -122,7 +117,7 @@ export function viewQuery(view: View): string {
   if (view.authors && typeof view.authors === 'object' && !Array.isArray(view.authors)) {
     const selected = view.authors.groups;
     const groups = AUTHOR_GROUP_IDS.filter((id) => selected.includes(id));
-    if (groups.length !== 1 || groups[0] !== 'humans') params.set('authorgroups', groups.join(','));
+    if (groups.length !== 1 || groups[0] !== AuthorGroup.Humans) params.set('authorgroups', groups.join(','));
   } else if (view.authors) params.set('authors', authorsValue(view.authors));
   if (view.draft !== DEFAULT_VIEW.draft) params.set('draft', view.draft);
   if (view.area !== DEFAULT_VIEW.area) params.set('area', view.area);
