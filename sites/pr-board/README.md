@@ -18,7 +18,8 @@ The **Me** author shortcut and **Review requested** tile become available after 
 - Click CI or review status to see checks and reviewers. Click the last comment to read the conversation.
 - Use the note icon beside a title to keep a Markdown note in this browser.
 - Adjust themes, columns, density, attention rules, and refresh intervals in Settings.
-- Use Settings → Filter settings to configure BE and UI classification by labels, title patterns, and repository names.
+- Use Settings → Filter settings to configure BE and UI classification by labels, title patterns, and repository
+  names.
 
 Shared links carry the selected repositories, groups, filters, and classification criteria.
 Tokens, notes, appearance, and attention preferences stay in your browser. Shared settings override saved settings
@@ -26,7 +27,9 @@ without replacing them. Reset to defaults restores the active build's repository
 
 ## Build configuration
 
-Official repository groups live in `src/defaults.ts`; classification defaults live in `src/model/areas.ts`.
+Official repository groups live in [src/defaults.ts](src/defaults.ts).
+To add a repository, append its name to the right group and keep alphabetical order.
+Classification defaults live in `src/model/areas.ts`.
 For another team, set these public build variables:
 
 | Variable | Format | Default |

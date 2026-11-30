@@ -2,17 +2,15 @@
 
 ## Status
 
-Accepted
+Proposed
 
 <!-- markdownlint-disable MD001 -->
 
 #### Date
 
-2026-11-24
-
 #### Owner
 
-The repository owner
+@alagishev
 
 #### Participants and approvers
 
@@ -26,35 +24,48 @@ APIHUB maintainers
 
 ## Context
 
-The PR board is an internal developer tool: a static React page bundled by Vite. Its pure TypeScript logic runs
-directly under Node.js 24. Components and hooks need a browser to test layout, sticky headers, and popovers.
-Fictional GitHub fixtures and a fixed clock make browser tests repeatable.
+The PR board is an internal contributor tool: a static React page bundled by Vite that displays GitHub pull requests.
+Testing covers pure classification, parsing, and URL logic; React components and hooks; layout; and screenshots.
+Node.js 24 runs erasable `.ts` sources directly but cannot load `.tsx` components.
+Browser tests use fictional GitHub fixtures and a fixed mock clock.
 
 ## Decision
 
-We will use Node's built-in test runner for unit tests, with jsdom for Markdown sanitizing tests. Playwright with
-Chromium will cover browser flows and screenshots against the mock Vite server.
+We will use Node's built-in test runner for pure TypeScript logic, with type checks for browser and Node code.
+The coverage gate in [package.json](../../../sites/pr-board/package.json) requires combined coverage of at least
+95% of lines, 90% of branches, and 90% of functions in the `src/**/*.ts` modules loaded by unit tests.
+We will use jsdom for unit tests that need DOM APIs but no layout: Markdown sanitizing and the Escape-key stack.
 
-Screenshot tests will use Linux baselines produced in the pinned Playwright container, following the other
-screenshot suites in the repository. The container image tag follows the exact `@playwright/test` version.
+We will use Playwright with Chromium for browser flows and screenshots against a separate mock Vite server.
+We will keep Linux screenshot baselines produced in the pinned Playwright container.
+The container tag will follow the exact `@playwright/test` version, as implemented in
+[linux-checks.ts](../../../sites/pr-board/scripts/linux-checks.ts).
 
-CI will run type checks, unit coverage, and the build. Browser and screenshot tests remain local tools, run before
-a pull request that changes the UI.
+We will run type checks, unit coverage, and the build in CI.
+Browser and screenshot tests will stay local and run before a pull request that changes the UI.
 
 ### Justification
 
-- Node's test runner loads the TypeScript sources without a transform or another module pipeline. Using the Jest
-  catalog from the other modules, or adding Vitest, would add setup and dependencies for this small tool.
-- jsdom supports sanitizing tests, but has no layout. Playwright tests real browser behavior and provides screenshot
-  comparisons. Cypress would require a separate screenshot plugin.
-- Linux baselines in one container avoid platform differences in fonts and anti-aliasing. Separate Windows
-  baselines would add another set of images to review.
+- Jest is available in the workspace catalog and used by `api-diff` and `api-unifier` with `ts-jest`.
+  Using it here would add runner and transform configuration for `.ts` tests that Node.js 24 already executes.
+- Vitest would add another test runner and a Vite transformation pipeline for pure logic tests.
+  Node's runner executes those sources directly.
+- React Testing Library with jsdom would require transforming `.tsx` and would not test browser layout.
+  Playwright covers component and hook behavior together with sticky headers, popovers, and screenshots.
+- Cypress would add a separate browser testing stack.
+  Playwright already provides the browser flows, screenshot assertions, and pinned container used by this module.
+- Per-platform screenshot baselines would add image sets to regenerate and review for font and rendering differences.
+  One Linux container keeps the browser and rendering environment consistent across contributor machines.
+- Running browser tests in CI would slow down every pull request that touches this internal tool.
+  The suite runs serially against a global mock scenario, and screenshots need a container with a temporary
+  dependency install.
 
 ## Consequences
 
-- Unit tests stay fast and use few dependencies. Node cannot load `.tsx`, so components and hooks use browser tests
-  and do not count toward the unit coverage gate.
-- Visual changes require reviewing updated Linux baselines. Screenshot tests need Docker or Podman and the
-  matching Playwright container.
-- Browser tests run one at a time because the mock server stores the selected scenario globally. Contributors
-  changing the UI must run them locally; CI does not verify browser flows or screenshots.
+- Pure logic tests run directly under Node, and CI enforces their coverage thresholds without a TypeScript transform.
+- React components and hook behavior are outside the coverage gate and depend on local browser tests.
+- CI does not catch a UI regression in browser flows or screenshots; contributors must run these checks locally.
+- Visual changes require regenerating and reviewing Linux baselines.
+  Screenshot tests need Docker or Podman, the matching Playwright container, and dependencies in a temporary workspace.
+- Browser tests run one at a time because the mock server stores the selected scenario globally.
+  This limits parallel execution and requires contributors to wait for the local suite before requesting review.

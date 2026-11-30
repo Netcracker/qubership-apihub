@@ -305,7 +305,7 @@ function main(argv) {
     fs.mkdirSync(path.join(site, 'pr-board'), { recursive: true })
     fs.writeFileSync(path.join(site, 'pr-board', 'index.html'), page({
       title: 'Pull request board', depth: 1,
-      body: '<p>The board is unavailable at this site ref. Open the <a href="https://netcracker.github.io/qubership-apihub-ci/report_prs_latest.html">legacy report</a>.</p>',
+      body: '<p>The PR board is not included in the build of this site ref.</p>',
     }))
   }
   const erd = erdSection({ site, ref: opts.ref, commit: opts.commit, script: erdScript })

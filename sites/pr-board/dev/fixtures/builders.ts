@@ -1,14 +1,14 @@
 // Small builders for raw GraphQL nodes, shared by the corner cases and the generated board.
 
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../src/board/format.ts';
 import type {
   RawActor, RawCheckRun, RawLabel, RawPullRequest, RawReview, RawReviewRequest, RawRollup, RawStatusContext,
 } from '../../src/github/raw.ts';
 import { avatarUrl } from '../avatars.ts';
 import { REPO_URL } from './people.ts';
 
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
-export const DAY_MS = 24 * HOUR_MS;
+export type FixtureActor = RawActor & { avatarUrl: string };
+
 // A mock PR and the note the board shows under its title.
 export interface FixtureEntry {
   node: RawPullRequest;
@@ -20,11 +20,11 @@ export const PULLS_URL = REPO_URL + '/pulls';
 export const ISSUES_URL = REPO_URL + '/issues';
 const ACTIONS_URL = REPO_URL + '/actions';
 
-export function user(login: string): RawActor & { avatarUrl: string } {
+export function user(login: string): FixtureActor {
   return { __typename: 'User', login, avatarUrl: avatarUrl(login) };
 }
 
-export function bot(login: string): RawActor & { avatarUrl: string } {
+export function bot(login: string): FixtureActor {
   return { __typename: 'Bot', login, avatarUrl: avatarUrl(login) };
 }
 
@@ -63,7 +63,7 @@ export function team(name: string): RawReviewRequest {
   return { requestedReviewer: { __typename: 'Team', name, avatarUrl: null } };
 }
 
-// An ISO time the given amount before now.
+// Converts days, hours, and minutes before the mock clock to an ISO time.
 export function agoFrom(now: number) {
   return (days: number, hours = 0, minutes = 0) =>
     new Date(now - days * DAY_MS - hours * HOUR_MS - minutes * MINUTE_MS).toISOString();

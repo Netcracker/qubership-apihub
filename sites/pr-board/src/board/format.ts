@@ -7,6 +7,8 @@ const LIGHT_LABEL_LUMINANCE = 0.45;
 
 // Also the unit of the live load interval.
 export const MINUTE_MS = 60 * 1000;
+export const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
 
 // The header names up to this many repositories, then "+N more".
 export const HEADER_REPOSITORIES = 2;

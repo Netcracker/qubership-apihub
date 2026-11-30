@@ -1,6 +1,5 @@
+import { MINUTE_MS } from '../src/board/format.ts';
 import { ALL, expect, MOCK_NOW, openBoard, rows, test } from './helpers.ts';
-
-const MINUTE_MS = 60 * 1000;
 
 test.describe('quality', () => {
   test('buttons that show only an icon or a code say what they do', async ({ page }) => {

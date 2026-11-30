@@ -1,7 +1,7 @@
+import { MINUTE_MS } from '../src/board/format.ts';
 import { ALL, expect, MOCK_NOW, openBoard, rows, test } from './helpers.ts';
 
 const TOKEN_KEY = 'apihub-pr-board.token';
-const MINUTE_MS = 60 * 1000;
 
 test.describe('loading prs.json', () => {
   test('the snapshot opens with a gray dot and its age', async ({ page }) => {

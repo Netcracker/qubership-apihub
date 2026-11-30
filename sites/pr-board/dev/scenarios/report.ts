@@ -1,9 +1,9 @@
 // What /prs.json returns on page load.
 
+import { DAY_MS } from '../../src/board/format.ts';
 import { normalizePullRequest } from '../../src/github/normalize.ts';
 import type { Report } from '../../src/types.ts';
 import { cornerCaseNodes } from '../fixtures/corner-cases.ts';
-import { DAY_MS } from '../fixtures/builders.ts';
 import type { FixtureEntry } from '../fixtures/builders.ts';
 import { gadgetsEntries } from '../fixtures/gadgets.ts';
 import { DEV_REPOSITORY, GADGETS_REPOSITORY } from '../fixtures/people.ts';

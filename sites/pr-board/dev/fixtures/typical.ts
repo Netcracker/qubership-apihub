@@ -1,9 +1,10 @@
 // A typical board of ordinary PRs, generated instead of copied from a real repository. States rotate by index, so
 // every CI, review, conflict, and area state appears; a seeded generator only varies texts, people, and ages.
 
+import { DAY_MS } from '../../src/board/format.ts';
 import type { RawPullRequest } from '../../src/github/raw.ts';
 import {
-  agoFrom, bot, checks, conn, DAY_MS, ISSUES_URL, label, PULLS_URL, requested, review, rollup, run, user,
+  agoFrom, bot, checks, conn, ISSUES_URL, label, PULLS_URL, requested, review, rollup, run, user,
 } from './builders.ts';
 import type { FixtureEntry } from './builders.ts';
 import { PEOPLE } from './people.ts';

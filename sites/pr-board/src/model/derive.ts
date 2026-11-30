@@ -1,5 +1,6 @@
 // Adds the fields the board computes for each PR: age, areas, attention, bot authorship, and the search text.
 
+import { DAY_MS } from '../board/format.ts';
 import { sameName } from '../names.ts';
 import { GHOST_LOGIN } from '../types.ts';
 import type { DerivedPullRequest, PullRequest, Sprint } from '../types.ts';
@@ -7,8 +8,6 @@ import { areasOf } from './areas.ts';
 import { cleanCommentText } from './comments.ts';
 import { attentionReasons, DEFAULT_RULES, isBot } from './rules.ts';
 import type { Rules } from './rules.ts';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function daysBetween(fromIso: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(fromIso)) / DAY_MS));
