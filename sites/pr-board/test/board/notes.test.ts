@@ -7,15 +7,15 @@ const NOW = Date.parse('2026-10-28T12:00:00Z');
 
 // A Map-backed localStorage, or one that throws like a browser with storage blocked.
 function useStorage(blocked = false) {
-  const data = new Map<string, string>();
+  const entries = new Map<string, string>();
   const fail = () => { throw new Error('storage is blocked'); };
   Object.assign(globalThis, {
     localStorage: {
-      getItem: blocked ? fail : (key: string) => data.get(key) ?? null,
-      setItem: blocked ? fail : (key: string, value: string) => { data.set(key, value); },
+      getItem: blocked ? fail : (key: string) => entries.get(key) ?? null,
+      setItem: blocked ? fail : (key: string, value: string) => { entries.set(key, value); },
     },
   });
-  return data;
+  return entries;
 }
 
 afterEach(() => { delete (globalThis as { localStorage?: unknown }).localStorage; });

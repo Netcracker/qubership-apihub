@@ -2,7 +2,7 @@
 // every CI, review, conflict, and area state appears; a seeded generator only varies texts, people, and ages.
 
 import { DAY_MS } from '../../src/board/format.ts';
-import type { RawPullRequest } from '../../src/github/raw.ts';
+import type { RawIssue, RawPullRequest } from '../../src/github/raw.ts';
 import {
   agoFrom, bot, checks, conn, ISSUES_URL, label, PULLS_URL, requested, review, rollup, run, user,
 } from './builders.ts';
@@ -32,12 +32,19 @@ const PRIORITIES = [{ name: 'High', color: 'RED' }, { name: 'Medium', color: 'YE
 const ESTIMATES = [1, 2, 3, 5, 8, null];
 const SPRINT_DAYS = 14;
 
-function projectItem(i: number, now: number) {
+function sprintFor(index: number, now: number) {
   const day = (offset: number) => new Date(now - offset * DAY_MS).toISOString().slice(0, 10);
-  const sprint = i % 3 === 0 ? { title: 'Sprint 42', startDate: day(3), duration: SPRINT_DAYS }
-    : i % 3 === 1 ? { title: 'Sprint 41', startDate: day(3 + SPRINT_DAYS), duration: SPRINT_DAYS } : null;
-  const estimate = ESTIMATES[i % ESTIMATES.length];
-  return { priority: PRIORITIES[i % PRIORITIES.length], estimate: estimate === null ? null : { number: estimate }, sprint };
+  switch (index % 3) {
+    case 0: return { title: 'Sprint 42', startDate: day(3), duration: SPRINT_DAYS };
+    case 1: return { title: 'Sprint 41', startDate: day(3 + SPRINT_DAYS), duration: SPRINT_DAYS };
+    default: return null;
+  }
+}
+
+function projectItem(index: number, now: number) {
+  const sprint = sprintFor(index, now);
+  const estimate = ESTIMATES[index % ESTIMATES.length];
+  return { priority: PRIORITIES[index % PRIORITIES.length], estimate: estimate === null ? null : { number: estimate }, sprint };
 }
 
 // The issue types of the linked issues, rotating; null stands for an organization without issue types.
@@ -65,10 +72,10 @@ function seeded(seed: number) {
   let state = seed >>> 0;
   const next = () => {
     state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let mixedState = state;
+    mixedState = Math.imul(mixedState ^ (mixedState >>> 15), mixedState | 1);
+    mixedState ^= mixedState + Math.imul(mixedState ^ (mixedState >>> 7), mixedState | 61);
+    return ((mixedState ^ (mixedState >>> 14)) >>> 0) / 4294967296;
   };
   return { next, pick: <T>(list: T[]): T => list[Math.floor(next() * list.length)] };
 }
@@ -90,9 +97,14 @@ export function typicalNodes(now: number): FixtureEntry[] {
     const dependabot = i % 9 === 4;
     const author = dependabot ? 'dependabot' : random.pick(AUTHORS);
     const scope = random.pick(area.scopes);
-    const title = dependabot
-      ? 'chore(deps): bump vite from 8.1.' + i + ' to 8.2.0 in /' + (area.tag === '[BE]' ? 'backend' : 'frontend')
-      : i % 10 === 7 ? 'Add ' + random.pick(SUBJECTS) : random.pick(TYPES) + '(' + scope + '): ' + random.pick(SUBJECTS);
+    let title: string;
+    if (dependabot) {
+      title = 'chore(deps): bump vite from 8.1.' + i + ' to 8.2.0 in /' + (area.tag === '[BE]' ? 'backend' : 'frontend');
+    } else if (i % 10 === 7) {
+      title = 'Add ' + random.pick(SUBJECTS);
+    } else {
+      title = random.pick(TYPES) + '(' + scope + '): ' + random.pick(SUBJECTS);
+    }
     const createdAt = ago(Math.floor(random.next() * MAX_AGE_DAYS), Math.floor(random.next() * 23));
     // Activity happens between the opening and now, and the PR's last update is its latest activity.
     const openedMs = Date.parse(createdAt);
@@ -104,6 +116,17 @@ export function typicalNodes(now: number): FixtureEntry[] {
     const failed = [run('unit (' + scope + ')', 'FAILURE', 'CI'), ...(i % 4 === 1 ? [run('lint', 'TIMED_OUT', 'Lint')] : [])];
     const issueKind = i % 6;
     const labels = [...(area.module && i % 2 === 0 ? [label(area.module, '1d76db')] : []), ...(i % 3 === 0 ? [random.pick(LABELS)] : [])];
+    const assignees = dependabot ? [] : [user(author)];
+    if (!dependabot && i % 5 === 0) assignees.push(user(random.pick(AUTHORS)));
+    const closingIssues: RawIssue[] = [];
+    if (issueKind < 4 && !dependabot) {
+      closingIssues.push({
+        number: FIRST_ISSUE + i, title: (area.tag ? area.tag + ' ' : '') + 'Users ask to ' + random.pick(SUBJECTS), url: ISSUES_URL,
+        issueType: ISSUE_TYPES[i % ISSUE_TYPES.length],
+        labels: conn(i % 4 === 0 ? [label('customer', 'd93f0b')] : []),
+        projectItems: conn([projectItem(i, now)]),
+      });
+    }
     const node: RawPullRequest = {
       number: FIRST_NUMBER + i * NUMBER_STEP,
       title,
@@ -114,16 +137,9 @@ export function typicalNodes(now: number): FixtureEntry[] {
       baseRefName: i % 11 === 6 ? 'develop' : 'main',
       mergeable: MERGE_STATES[i % MERGE_STATES.length],
       author: dependabot ? bot(author) : user(author),
-      assignees: conn(dependabot ? [] : [user(author), ...(i % 5 === 0 ? [user(random.pick(AUTHORS))] : [])]),
+      assignees: conn(assignees),
       labels: conn(labels),
-      closingIssuesReferences: conn(issueKind < 4 && !dependabot
-        ? [{
-          number: FIRST_ISSUE + i, title: (area.tag ? area.tag + ' ' : '') + 'Users ask to ' + random.pick(SUBJECTS), url: ISSUES_URL,
-          issueType: ISSUE_TYPES[i % ISSUE_TYPES.length],
-          labels: conn(i % 4 === 0 ? [label('customer', 'd93f0b')] : []),
-          projectItems: conn([projectItem(i, now)]),
-        }]
-        : []),
+      closingIssuesReferences: conn(closingIssues),
       projectsV2: conn(issueKind === 4 ? [{ title: 'Widgets sprint' }] : []),
       commits: rollup(ci, ci === 'FAILURE' ? checks([...failed, run('build', 'SUCCESS', 'CI')]) : undefined),
       comments: conn(commentTimes.map((at) => ({

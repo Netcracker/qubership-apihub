@@ -26,24 +26,25 @@ function ReviewCode({ pr, now }: { pr: DerivedPullRequest; now: number }) {
   const state = REVIEW[pr.review];
   const waiting = pr.requestedReviewers;
   const approvers = pr.reviewers.filter((r) => r.state === 'APPROVED').map(displayLogin);
+  const approvedBy = 'Approved by ' + approvers.join(', ');
   const decided = pr.reviewers.filter((r) => r.state === DECISION_BY_REVIEW[pr.review]).length;
   const accessibleName = state.label + (decided > 1 ? ' by ' + decided + ' reviewers' : '')
     + (waiting.length ? ', ' + plural(waiting.length, 'pending reviewer') : '') + ' on ' + prName + '. Show reviewers';
   // The decision first, then who approved: changes requested by one reviewer and approved by another
   // still reads as changes requested.
   const tooltip = [
-    pr.review === 'approved' ? 'Approved by ' + approvers.join(', ') : state.label,
-    pr.review !== 'approved' && approvers.length ? 'Approved by ' + approvers.join(', ') : '',
+    pr.review === 'approved' ? approvedBy : state.label,
+    pr.review !== 'approved' && approvers.length ? approvedBy : '',
     waiting.length ? 'Waiting for ' + waiting.map((r) => (r.team ? '@' + r.login : displayLogin(r))).join(', ') : '',
   ].filter(Boolean).join('. ');
   // The index keeps keys unique for two deleted accounts (ghost) or a team and a user with the same name.
-  const reviewer = (r: Reviewer | RequestedReviewer, index: number) => {
-    const team = 'team' in r && r.team;
-    const at = 'at' in r ? r.at : null;
+  const renderReviewer = (reviewer: Reviewer | RequestedReviewer, index: number) => {
+    const team = 'team' in reviewer && reviewer.team;
+    const at = 'at' in reviewer ? reviewer.at : null;
     return (
-      <li key={index + ':' + r.login}>
-        <Avatar actor={r} small />
-        <span className="who">{team ? '@' + r.login : displayLogin(r)}</span>
+      <li key={index + ':' + reviewer.login}>
+        <Avatar actor={reviewer} small />
+        <span className="who">{team ? '@' + reviewer.login : displayLogin(reviewer)}</span>
         {team ? <span className="chip">team</span> : null}
         {at ? <span className="when" title={new Date(at).toUTCString()}>{formatAgo(at, now)}</span> : null}
       </li>
@@ -63,11 +64,11 @@ function ReviewCode({ pr, now }: { pr: DerivedPullRequest; now: number }) {
       ) : null}
       {open ? (
         <div className="popover review-popover" role="dialog" aria-label={'Reviewers of ' + prName} style={position}>
-          {REVIEW_SECTIONS.map(({ state: s, title }) => {
-            const list = pr.reviewers.filter((r) => r.state === s);
-            return list.length ? <section key={s}><strong className="popover-title">{title}</strong><ul className="people">{list.map(reviewer)}</ul></section> : null;
+          {REVIEW_SECTIONS.map(({ state: reviewState, title }) => {
+            const reviewers = pr.reviewers.filter((reviewer) => reviewer.state === reviewState);
+            return reviewers.length ? <section key={reviewState}><strong className="popover-title">{title}</strong><ul className="people">{reviewers.map(renderReviewer)}</ul></section> : null;
           })}
-          {waiting.length ? <section><strong className="popover-title">Waiting for review from</strong><ul className="people">{waiting.map(reviewer)}</ul></section> : null}
+          {waiting.length ? <section><strong className="popover-title">Waiting for review from</strong><ul className="people">{waiting.map(renderReviewer)}</ul></section> : null}
           {!pr.reviewers.length && !waiting.length ? <p className="muted">No reviews yet, and nobody is requested as a reviewer.</p> : null}
           <a className="popover-footer" href={pr.url} target="_blank" rel="noopener">Open the PR on GitHub</a>
         </div>

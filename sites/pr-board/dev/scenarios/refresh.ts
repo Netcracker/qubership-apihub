@@ -30,7 +30,7 @@ function asQueried(node: FixtureEntry['node'], variables: GraphqlVariables): Fix
     if (next.reviews) next.reviews = { nodes: (next.reviews.nodes || []).slice(-REVIEWS_FETCHED) };
   }
   if (variables.withChecks === false && next.commits) {
-    next.commits = { nodes: (next.commits.nodes || []).map((commit) => (commit && commit.commit && commit.commit.statusCheckRollup
+    next.commits = { nodes: (next.commits.nodes || []).map((commit) => (commit?.commit?.statusCheckRollup
       ? { commit: { statusCheckRollup: { ...commit.commit.statusCheckRollup, contexts: undefined } } } : commit)) };
   }
   return next;
@@ -39,28 +39,29 @@ function asQueried(node: FixtureEntry['node'], variables: GraphqlVariables): Fix
 function graphqlPage(entries: FixtureEntry[], variables: GraphqlVariables,
   { pageSize = variables.first, totalExtra = 0, projectsError = false, fieldsRefusedAfterFirstPage = false } = {}): MockResponse {
   const offset = variables.after ? Number(variables.after) : 0;
-  const slice = entries.slice(offset, offset + pageSize)
+  const pageNodes = entries.slice(offset, offset + pageSize)
     .map(({ node }) => asQueried(projectsError ? { ...node, projectsV2: null } : node, variables));
-  const next = offset + slice.length;
+  const nextOffset = offset + pageNodes.length;
+  const hasNextPage = nextOffset < entries.length;
   const body: RawResponse = {
     data: {
       ...(variables.withViewer === false ? {} : { viewer: { login: DEV_VIEWER, avatarUrl: null } }),
       repository: {
         pullRequests: {
           totalCount: entries.length + totalExtra,
-          pageInfo: { hasNextPage: next < entries.length, endCursor: next < entries.length ? String(next) : null },
-          nodes: slice,
+          pageInfo: { hasNextPage, endCursor: hasNextPage ? String(nextOffset) : null },
+          nodes: pageNodes,
         },
       },
     },
   };
   // GitHub refuses the project fields of an issue in a project the token cannot read, and nulls that issue.
-  if (fieldsRefusedAfterFirstPage && offset > 0 && variables.withProjectFields !== false && slice.length) {
+  if (fieldsRefusedAfterFirstPage && offset > 0 && variables.withProjectFields !== false && pageNodes.length) {
     body.errors = [{ type: 'FORBIDDEN', path: ['repository', 'pullRequests', 'nodes', 0, 'closingIssuesReferences', 'nodes', 0, 'projectItems'],
       message: 'Resource not accessible by integration' }];
   }
-  if (projectsError && slice.length) {
-    body.errors = slice.map((_, i) => ({
+  if (projectsError && pageNodes.length) {
+    body.errors = pageNodes.map((_, i) => ({
       type: 'FORBIDDEN',
       path: ['repository', 'pullRequests', 'nodes', i, 'projectsV2'],
       message: 'Resource not accessible by integration',
@@ -95,9 +96,12 @@ function forbidden(): MockResponse {
 function board(widgets: (now: number) => FixtureEntry[], options: Parameters<typeof graphqlPage>[2] = {}) {
   return (variables: GraphqlVariables, now: number): MockResponse => {
     const name = (variables.owner + '/' + variables.repo).toLowerCase();
-    if (name === DEV_REPOSITORY) return graphqlPage(widgets(now), variables, options);
-    if (name === GADGETS_REPOSITORY) return graphqlPage(gadgetsEntries(now), variables, options);
-    return name === FORBIDDEN_REPOSITORY ? forbidden() : notFound(variables);
+    switch (name) {
+      case DEV_REPOSITORY: return graphqlPage(widgets(now), variables, options);
+      case GADGETS_REPOSITORY: return graphqlPage(gadgetsEntries(now), variables, options);
+      case FORBIDDEN_REPOSITORY: return forbidden();
+      default: return notFound(variables);
+    }
   };
 }
 
@@ -111,9 +115,9 @@ export const REFRESH_SCENARIOS: RefreshScenario[] = [
   { id: 'fields-error', label: 'Partial error: project fields forbidden', respond: board(mixedEntries, { pageSize: SMALL_PAGE, fieldsRefusedAfterFirstPage: true }) },
   { id: 'count-mismatch', label: 'Fewer PRs than totalCount', respond: board(typicalNodes, { totalExtra: MISSING_PRS }) },
   // Only the first page waits, so the delay stays 4 s however many pages the board takes.
-  { id: 'slow', label: 'Slow response (4 s)', respond: (v, now) => ({ ...ok(v, now), delayMs: v.after ? 0 : SLOW_REFRESH_MS }) },
+  { id: 'slow', label: 'Slow response (4 s)', respond: (variables, now) => ({ ...ok(variables, now), delayMs: variables.after ? 0 : SLOW_REFRESH_MS }) },
   // Every page waits, so the loading status walks through the pages of each repository.
-  { id: 'paced', label: 'Pages one by one (0.5 s each)', respond: (v, now) => ({ ...ok(v, now), delayMs: PACED_PAGE_MS }) },
+  { id: 'paced', label: 'Pages one by one (0.5 s each)', respond: (variables, now) => ({ ...ok(variables, now), delayMs: PACED_PAGE_MS }) },
   { id: 'unauthorized', label: '401 Bad credentials', respond: () => ({ status: 401, body: JSON.stringify({ message: 'Bad credentials' }) }) },
   { id: 'server-error', label: '502 from GitHub', respond: () => ({ status: 502, body: 'Server Error' }) },
   { id: 'repo-not-found', label: 'Repository not found', respond: notFound },

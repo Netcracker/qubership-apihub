@@ -1,7 +1,5 @@
 import { MINUTE_MS } from '../src/board/format.ts';
-import { ALL, expect, MOCK_NOW, openBoard, rows, test } from './helpers.ts';
-
-const TOKEN_KEY = 'apihub-pr-board.token';
+import { ALL, expect, MOCK_NOW, openBoard, rows, test, TOKEN_KEY, withToken } from './helpers.ts';
 
 test.describe('loading prs.json', () => {
   test('the snapshot opens with a gray dot and its age', async ({ page }) => {
@@ -79,7 +77,7 @@ test.describe('loading prs.json', () => {
   test('without prs.json, a saved token and a link load the board by themselves, and new repositories load too', async ({ page }) => {
     let graphqlCalls = 0;
     page.on('request', (request) => { if (request.url().endsWith('/__dev/graphql')) graphqlCalls += 1; });
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'missing', refresh: 'ok', query: ALL + '&repos=acme/gadgets' });
     await expect(page.locator('.source-button')).toHaveText('live, just now');
     await expect(rows(page)).toHaveCount(4);
@@ -98,7 +96,7 @@ test.describe('loading prs.json', () => {
   test('a repository that cannot be read is loaded once, not again and again', async ({ page }) => {
     let graphqlCalls = 0;
     page.on('request', (request) => { if (request.url().endsWith('/__dev/graphql')) graphqlCalls += 1; });
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'missing', refresh: 'ok', query: 'repos=acme/nowhere' });
     await expect(page.locator('.banner.bad')).toContainText('Refresh failed.');
     await page.waitForTimeout(1000);
@@ -161,7 +159,7 @@ test.describe('loading prs.json', () => {
   });
 
   test('forgetting the token in Settings does not open the token dialog', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'missing', refresh: 'ok', query: ALL + '&repos=acme/gadgets' });
     await expect(rows(page)).toHaveCount(4);
     await page.getByRole('button', { name: /^Settings/ }).click();
@@ -171,7 +169,7 @@ test.describe('loading prs.json', () => {
   });
 
   test('an empty table shows the spinner while a load without a snapshot runs, still with reduced motion', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await page.request.post('/__dev/state', { data: { report: 'missing', refresh: 'slow' } });
     await page.goto('/?repos=acme/gadgets');
     const spinner = page.locator('.board .spinner');
@@ -185,7 +183,7 @@ test.describe('loading prs.json', () => {
   test('live data loads again every 5 minutes while the tab is visible, and a hidden tab waits', async ({ page }) => {
     let loads = 0;
     page.on('request', (request) => { if (request.url().endsWith('/__dev/graphql')) loads += 1; });
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'missing', refresh: 'ok', query: 'repos=acme/gadgets' });
     await expect(page.locator('.source-button')).toHaveText('live, just now');
     expect(loads).toBe(1);
@@ -215,7 +213,7 @@ test.describe('loading prs.json', () => {
   test('Settings sets how often live data loads again, or turns it off', async ({ page }) => {
     let loads = 0;
     page.on('request', (request) => { if (request.url().endsWith('/__dev/graphql')) loads += 1; });
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'missing', refresh: 'ok', query: 'repos=acme/gadgets' });
     await expect(page.locator('.source-button')).toHaveText('live, just now');
     expect(loads).toBe(1);
@@ -246,7 +244,7 @@ test.describe('loading prs.json', () => {
   test('a snapshot is not replaced on its own', async ({ page }) => {
     let loads = 0;
     page.on('request', (request) => { if (request.url().endsWith('/__dev/graphql')) loads += 1; });
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'typical' });
     await page.clock.runFor(11 * MINUTE_MS);
     expect(loads).toBe(0);
@@ -254,7 +252,7 @@ test.describe('loading prs.json', () => {
   });
 
   test('a live load says what it reads and how long it takes, then sums up and goes', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await page.request.post('/__dev/state', { data: { report: 'missing', refresh: 'paced' } });
     await page.goto('/?' + ALL + '&repos=acme/widgets,acme/gadgets');
     // In the empty table: the spinner, the step, each repository being read, and the clock.
@@ -275,7 +273,7 @@ test.describe('loading prs.json', () => {
   });
 
   test('Refresh over a full table shows its status in a corner and leaves the rows in place', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'typical', refresh: 'paced', query: ALL });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     const corner = page.locator('.load-status.floating');

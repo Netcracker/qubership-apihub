@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ALL, expect, openBoard, test } from './helpers.ts';
+import { ALL, expect, openBoard, openSettings, test } from './helpers.ts';
 
 const WIDTHS_KEY = 'apihub-pr-board.columns';
 
@@ -11,18 +11,13 @@ async function width(page: Page, label: string) {
   return Math.round((await th(page, label).boundingBox())!.width);
 }
 
-async function dragEdge(page: Page, label: string, dx: number) {
+async function dragEdge(page: Page, label: string, deltaX: number) {
   const box = (await th(page, label).locator('.col-resizer').boundingBox())!;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width / 2, y);
+  const centerY = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, centerY);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + dx, y, { steps: 5 });
+  await page.mouse.move(box.x + box.width / 2 + deltaX, centerY, { steps: 5 });
   await page.mouse.up();
-}
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: /^Settings/ }).click();
-  return page.getByRole('dialog', { name: 'Settings' });
 }
 
 test.describe('columns', () => {

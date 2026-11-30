@@ -1,6 +1,6 @@
 import { labelTextColor } from '../../board/format.ts';
 import { isCurrentSprint, sprintDays } from '../../model/derive.ts';
-import type { Issue, PullRequest, Sprint } from '../../types.ts';
+import type { Issue, NamedColor, PullRequest, Sprint } from '../../types.ts';
 
 const VISIBLE_ISSUE_LABELS = 3;
 
@@ -28,7 +28,7 @@ function ProjectFields({ issue, now }: { issue: Issue; now: number }) {
     <div className="issue-fields">
       {issue.priority ? (
         <span className="field-chip" title={'Priority: ' + issue.priority.name}>
-          <span className="issue-type-dot" aria-hidden="true" style={{ background: 'var(--issue-type-' + (issue.priority.color || 'gray') + ')' }}></span>
+          <IssueTypeDot color={issue.priority.color} />
           {issue.priority.name}
         </span>
       ) : null}
@@ -51,8 +51,7 @@ function IssueItem({ issue, now, showLabels }: { issue: Issue; now: number; show
         title={'Closes ' + issue.title + (issue.number ? ' (#' + issue.number + ')' : '')}>
         {issue.type ? (
           <span className="issue-type" title={'Issue type: ' + issue.type.name}>
-            <span className="issue-type-dot" aria-hidden="true"
-              style={{ background: 'var(--issue-type-' + (issue.type.color || 'gray') + ')' }}></span>
+            <IssueTypeDot color={issue.type.color} />
             {issue.type.name}
           </span>
         ) : null}
@@ -71,4 +70,8 @@ function IssueItem({ issue, now, showLabels }: { issue: Issue; now: number; show
       ) : null}
     </div>
   );
+}
+
+function IssueTypeDot({ color }: { color: NamedColor | null }) {
+  return <span className="issue-type-dot" aria-hidden="true" style={{ background: 'var(--issue-type-' + (color || 'gray') + ')' }}></span>;
 }

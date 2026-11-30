@@ -51,15 +51,18 @@ export function FilterSettings({ criteria, onChange }: {
       {AREAS.map(({ id, label }) => (
         <fieldset key={id} className="area-criteria">
           <legend>{label}</legend>
-          {CRITERIA_FIELDS.map((field) => (
-            <div className="area-field" key={field}>
-              <label className="stacked-field" htmlFor={'filter-' + id + '-' + field}>{label} {FIELD_LABELS[field].toLowerCase()}</label>
-              <textarea id={'filter-' + id + '-' + field} className="text-field" rows={2}
-                value={drafts[id][field]} onChange={(event) => setDrafts({ ...drafts,
-                  [id]: { ...drafts[id], [field]: event.target.value } })}
-                onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
-            </div>
-          ))}
+          {CRITERIA_FIELDS.map((field) => {
+            const fieldId = 'filter-' + id + '-' + field;
+            return (
+              <div className="area-field" key={field}>
+                <label className="stacked-field" htmlFor={fieldId}>{label} {FIELD_LABELS[field].toLowerCase()}</label>
+                <textarea id={fieldId} className="text-field" rows={2}
+                  value={drafts[id][field]} onChange={(event) => setDrafts({ ...drafts,
+                    [id]: { ...drafts[id], [field]: event.target.value } })}
+                  onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
+              </div>
+            );
+          })}
         </fieldset>
       ))}
       <p className="hint">Labels also accept module: names. Tags match bracketed text in PR or linked issue titles.

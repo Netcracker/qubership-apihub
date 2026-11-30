@@ -7,6 +7,7 @@ import type { Repository } from '../src/repository.ts';
 import type { DevConfig } from '../src/types.ts';
 import { AVATAR_PATH, avatarSvg } from './avatars.ts';
 import { mockClock } from './clock.ts';
+import { DEV_GRAPHQL_PATH, DEV_REST_PREFIX, DEV_STATE_PATH, type DevState } from './config.ts';
 import { JSON_TYPE, readBody, respondMock, send } from './http.ts';
 import { REFRESH_SCENARIOS } from './scenarios/refresh.ts';
 import { REPORT_SCENARIOS } from './scenarios/report.ts';
@@ -14,8 +15,6 @@ import { restComments } from './scenarios/rest.ts';
 import type { GraphqlVariables } from './scenarios/types.ts';
 
 export const LIVE_MODE = 'live';
-
-const REST_PREFIX = '/__dev/rest';
 
 // The two REST lists the comments panel reads, as GitHub names them.
 const REST_ROUTE = /^\/repos\/([^/]+\/[^/]+)\/(?:issues\/(\d+)\/comments|pulls\/(\d+)\/reviews)$/;
@@ -42,11 +41,11 @@ export function devMocks({ live }: { repositories: Repository[]; live: boolean }
   }
 
   function serveRest(res: ServerResponse, pathname: string) {
-    const match = REST_ROUTE.exec(pathname.slice(REST_PREFIX.length));
-    const comments = !!match && match[2] !== undefined;
-    const found = match ? restComments(match[1], Number(comments ? match[2] : match[3]), now()) : null;
-    if (!match || !found) return send(res, 404, JSON.stringify({ message: 'Not Found' }), JSON_TYPE);
-    return send(res, 200, JSON.stringify(comments ? found.comments : found.reviews), JSON_TYPE);
+    const match = REST_ROUTE.exec(pathname.slice(DEV_REST_PREFIX.length));
+    const isCommentsRoute = !!match && match[2] !== undefined;
+    const thread = match && restComments(match[1], Number(isCommentsRoute ? match[2] : match[3]), now());
+    if (!thread) return send(res, 404, JSON.stringify({ message: 'Not Found' }), JSON_TYPE);
+    return send(res, 200, JSON.stringify(isCommentsRoute ? thread.comments : thread.reviews), JSON_TYPE);
   }
 
   // Generated avatars for the fictional cast; anything under missing/ is a broken image on purpose.
@@ -57,29 +56,32 @@ export function devMocks({ live }: { repositories: Repository[]; live: boolean }
   }
 
   function devState() {
-    return JSON.stringify({
+    const current: DevState = {
       live,
       report: state.report,
       refresh: state.refresh,
       reportScenarios: REPORT_SCENARIOS.map(({ id, label }) => ({ id, label })),
       refreshScenarios: REFRESH_SCENARIOS.map(({ id, label }) => ({ id, label })),
-    });
+    };
+    return JSON.stringify(current);
+  }
+
+  async function updateState(req: IncomingMessage, res: ServerResponse) {
+    const update: { report?: string; refresh?: string } = JSON.parse(await readBody(req));
+    if (update.report !== undefined && REPORT_SCENARIOS.some((scenario) => scenario.id === update.report)) state.report = update.report;
+    if (update.refresh !== undefined && REFRESH_SCENARIOS.some((scenario) => scenario.id === update.refresh)) state.refresh = update.refresh;
+    console.log('Scenario: report=' + state.report + ', refresh=' + state.refresh);
+    return send(res, 200, devState(), JSON_TYPE);
   }
 
   async function route(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const { pathname } = new URL(req.url || '/', 'http://localhost');
     if (pathname === '/prs.json') return serveReport(res);
-    if (pathname === '/__dev/graphql' && req.method === 'POST') return serveGraphql(req, res);
-    if (pathname.startsWith(REST_PREFIX + '/') && req.method === 'GET') return serveRest(res, pathname);
+    if (pathname === DEV_GRAPHQL_PATH && req.method === 'POST') return serveGraphql(req, res);
+    if (pathname.startsWith(DEV_REST_PREFIX + '/') && req.method === 'GET') return serveRest(res, pathname);
     if (pathname.startsWith(AVATAR_PATH)) return serveAvatar(res, pathname);
-    if (pathname === '/__dev/state' && req.method === 'GET') return send(res, 200, devState(), JSON_TYPE);
-    if (pathname === '/__dev/state' && req.method === 'POST') {
-      const update: { report?: string; refresh?: string } = JSON.parse(await readBody(req));
-      if (REPORT_SCENARIOS.some((s) => s.id === update.report)) state.report = update.report!;
-      if (REFRESH_SCENARIOS.some((s) => s.id === update.refresh)) state.refresh = update.refresh!;
-      console.log('Scenario: report=' + state.report + ', refresh=' + state.refresh);
-      return send(res, 200, devState(), JSON_TYPE);
-    }
+    if (pathname === DEV_STATE_PATH && req.method === 'GET') return send(res, 200, devState(), JSON_TYPE);
+    if (pathname === DEV_STATE_PATH && req.method === 'POST') return updateState(req, res);
     return next();
   }
 
@@ -99,7 +101,7 @@ export function devMocks({ live }: { repositories: Repository[]; live: boolean }
     },
     transformIndexHtml() {
       if (live) return [];
-      const config: DevConfig = { graphqlUrl: '/__dev/graphql', restUrl: REST_PREFIX };
+      const config: DevConfig = { graphqlUrl: DEV_GRAPHQL_PATH, restUrl: DEV_REST_PREFIX };
       return [
         { tag: 'script', children: 'window.PR_BOARD_DEV = ' + JSON.stringify(config) + ';', injectTo: 'head' as const },
         { tag: 'script', attrs: { type: 'module', src: '/dev/panel.ts' }, injectTo: 'body' as const },

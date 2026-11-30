@@ -1,5 +1,4 @@
-// Repository names. The repositories are configuration, not code: they come from the link, Settings, repository
-// groups, or PR_BOARD_REPO, so nothing in git names the organization that owns them.
+// Repository names come from the link, Settings, repository groups, or PR_BOARD_REPO.
 
 import { splitList, uniqueNames } from './names.ts';
 

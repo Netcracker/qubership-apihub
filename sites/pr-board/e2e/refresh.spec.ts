@@ -1,12 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ALL, expect, openBoard, test } from './helpers.ts';
-
-const TOKEN_KEY = 'apihub-pr-board.token';
-
-// Puts a token into the browser before the page loads; the mock accepts any token.
-async function withToken(page: Page) {
-  await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
-}
+import { ALL, expect, openBoard, test, withToken } from './helpers.ts';
 
 async function refresh(page: Page, scenario: string) {
   await withToken(page);

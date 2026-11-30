@@ -1,12 +1,8 @@
 import type { Page } from '@playwright/test';
-import { ALL, expect, openBoard, query, rows, test } from './helpers.ts';
+import { ALL, expect, openBoard, query, rows, test, tileCount, withToken } from './helpers.ts';
 
 function tile(page: Page, label: string) {
   return page.locator('.tile').filter({ hasText: label });
-}
-
-async function tileCount(page: Page, label: string) {
-  return Number(await tile(page, label).locator('.count').textContent());
 }
 
 function authorsButton(page: Page) {
@@ -48,7 +44,7 @@ test.describe('quick filters', () => {
 
 test.describe('toolbar', () => {
   test('Me selects the token owner and becomes unavailable when the token is forgotten', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('apihub-pr-board.token', 'mock-token'));
+    await withToken(page);
     await openBoard(page, { report: 'typical', query: ALL });
     await authorsButton(page).click();
     const me = page.getByRole('group', { name: 'Authors', exact: true }).getByRole('button', { name: 'Me', exact: true });
@@ -76,7 +72,7 @@ test.describe('toolbar', () => {
   });
 
   test('a shared Me link resolves to the recipient rather than the sender', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('apihub-pr-board.token', 'mock-token'));
+    await withToken(page);
     await page.route('**/__dev/graphql', async (route) => {
       const response = await route.fetch();
       const body = await response.json() as { data?: { viewer?: { login: string } } };
@@ -128,7 +124,7 @@ test.describe('toolbar', () => {
   });
 
   test('the author list follows a Refresh, and a chosen author without PRs stays in the URL', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('apihub-pr-board.token', 'mock-token'));
+    await withToken(page);
     await openBoard(page, { report: 'typical', refresh: 'ok', query: 'draft=all&authors=anna-dev,new-contributor-42' });
     await expect(authorsButton(page)).toContainText('anna-dev');
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();

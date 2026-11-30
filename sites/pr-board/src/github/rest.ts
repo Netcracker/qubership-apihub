@@ -1,10 +1,8 @@
 // Reads every comment and review of one pull request through the REST API, for the comments panel.
 
-import { repositoryName } from '../repository.ts';
-import type { Repository } from '../repository.ts';
+import { repositoryName, type Repository } from '../repository.ts';
 import type { Comment } from '../types.ts';
-import { GitHubError } from './http.ts';
-import type { Fetch } from './http.ts';
+import { GitHubError, type Fetch } from './http.ts';
 import { mergeComments } from './normalize.ts';
 import { AVATAR_SIZE } from './query.ts';
 import type { RawActor, RestComment, RestReview, RestUser } from './raw.ts';
@@ -22,7 +20,7 @@ export interface AllComments {
   complete: boolean;
 }
 
-export interface AllCommentsOptions {
+interface AllCommentsOptions {
   number: number;
   repository: Repository;
   // Optional: without it GitHub allows 60 requests an hour per IP address.
@@ -33,7 +31,11 @@ export interface AllCommentsOptions {
 
 function restActor(user: RestUser | null | undefined): RawActor | null {
   if (!user) return null;
-  const avatar = user.avatar_url ? user.avatar_url + (user.avatar_url.includes('?') ? '&' : '?') + 's=' + AVATAR_SIZE : null;
+  let avatar: string | null = null;
+  if (user.avatar_url) {
+    const separator = user.avatar_url.includes('?') ? '&' : '?';
+    avatar = user.avatar_url + separator + 's=' + AVATAR_SIZE;
+  }
   return { __typename: user.type === 'Bot' ? 'Bot' : 'User', login: user.login, avatarUrl: avatar };
 }
 
@@ -80,8 +82,8 @@ export async function fetchAllComments({ number, repository, token = '', fetchIm
     getAllPages<RestReview>(fetchImpl, restUrl, base + '/pulls/' + number + '/reviews', token),
   ]);
   const merged = mergeComments(
-    comments.items.map((c) => ({ createdAt: c.created_at, body: c.body || '', url: c.html_url, author: restActor(c.user) })),
-    reviews.items.map((r) => ({ submittedAt: r.submitted_at, body: r.body || '', url: r.html_url, author: restActor(r.user) })),
+    comments.items.map((comment) => ({ createdAt: comment.created_at, body: comment.body || '', url: comment.html_url, author: restActor(comment.user) })),
+    reviews.items.map((review) => ({ submittedAt: review.submitted_at, body: review.body || '', url: review.html_url, author: restActor(review.user) })),
   );
-  return { comments: merged.map((c) => ({ ...c, truncated: false })), complete: comments.complete && reviews.complete };
+  return { comments: merged.map((comment) => ({ ...comment, truncated: false })), complete: comments.complete && reviews.complete };
 }

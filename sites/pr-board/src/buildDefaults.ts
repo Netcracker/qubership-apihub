@@ -3,7 +3,7 @@ import { parseGroupLines } from './board/groups.ts';
 import type { RepoGroup } from './board/groups.ts';
 import { OFFICIAL_REPO_GROUPS } from './defaults.ts';
 
-export const GROUPS_VARIABLE = 'PR_BOARD_GROUPS';
+const GROUPS_VARIABLE = 'PR_BOARD_GROUPS';
 
 export interface BuildDefaults {
   groups: RepoGroup[];

@@ -14,6 +14,11 @@ import type { Settings } from '../../settings.ts';
 import { TOKEN_HELP_URL } from '../common/ids.ts';
 import { BUILD_DEFAULTS } from '../../config.ts';
 
+const FIELD_IDS = {
+  repositories: 'repos-input', repositoriesError: 'repos-error', groups: 'groups-input', groupsError: 'groups-error',
+  bots: 'extra-bots', reviewerOrder: 'reviewer-order-label', token: 'token-input',
+};
+
 // The repositories in the address, the ones the data has, and how to change the address.
 export interface RepositorySettings {
   requested: string[];
@@ -49,17 +54,17 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
   useEffect(() => setGroupsDraft(groupsToText(settings.repoGroups)), [settings.repoGroups]);
 
   const setRules = (changes: Partial<Rules>) => onChange({ ...settings, rules: { ...rules, ...changes } });
+  const repositoriesChanged = (repos: string[]) => repos.join(',').toLowerCase() !== repositories.requested.join(',').toLowerCase();
   // The settings the list fields would give, or null while a field holds a mistake; unchanged fields keep their value.
   const fromDrafts = (): Settings | null => {
     const groups = parseGroupLines(groupsDraft);
     if ('error' in groups) return null;
     const bots = parseList(botsDraft);
-    const same = (a: string[], b: string[]) => a.join(',') === b.join(',');
     return {
       ...settings,
       rules: {
         ...rules,
-        extraBots: same(bots, rules.extraBots) ? rules.extraBots : bots,
+        extraBots: bots.join(',') === rules.extraBots.join(',') ? rules.extraBots : bots,
       },
       repoGroups: groupsToText(groups.groups) === groupsToText(settings.repoGroups) ? settings.repoGroups : groups.groups,
     };
@@ -72,7 +77,7 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
     const next = fromDrafts();
     if (next && changed(next)) onChange(next);
     const repos = checkRepositoryList(reposDraft);
-    if ('repos' in repos && repos.repos.join(',').toLowerCase() !== repositories.requested.join(',').toLowerCase()) {
+    if ('repos' in repos && repositoriesChanged(repos.repos)) {
       repositories.onChange(repos.repos);
     }
   };
@@ -92,7 +97,7 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
     setReposError(null);
     setReposDraft(result.repos.join(', '));
     // Applying the same list again would rebuild the whole board for nothing.
-    if (result.repos.join(',').toLowerCase() !== repositories.requested.join(',').toLowerCase()) repositories.onChange(result.repos);
+    if (repositoriesChanged(result.repos)) repositories.onChange(result.repos);
   };
   // Groups span lines, so Enter adds a line; they apply on blur or Ctrl+Enter, and a wrong line changes nothing.
   const commitGroups = () => {
@@ -138,21 +143,21 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
       <section>
         <h2>Repositories</h2>
         <p className="hint">As <code>owner/name</code>, separated by commas or spaces. Empty shows every repository of the data.</p>
-        <label className="sr-only" htmlFor="repos-input">Repositories</label>
-        <textarea id="repos-input" className="text-field" rows={2} value={reposDraft} autoComplete="off"
+        <label className="sr-only" htmlFor={FIELD_IDS.repositories}>Repositories</label>
+        <textarea id={FIELD_IDS.repositories} className="text-field" rows={2} value={reposDraft} autoComplete="off"
           placeholder={repositories.available.join(', ')} aria-invalid={!!reposError}
-          aria-describedby={reposError ? 'repos-error' : undefined}
+          aria-describedby={reposError ? FIELD_IDS.repositoriesError : undefined}
           onChange={(e) => setReposDraft(e.target.value)} onBlur={commitRepos}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRepos(); } }} />
-        {reposError ? <p id="repos-error" className="field-error" role="alert">{reposError}</p> : null}
-        <label className="stacked-field" htmlFor="groups-input">Repository groups</label>
+        {reposError ? <p id={FIELD_IDS.repositoriesError} className="field-error" role="alert">{reposError}</p> : null}
+        <label className="stacked-field" htmlFor={FIELD_IDS.groups}>Repository groups</label>
         <p className="hint">One per line: <code>Name: owner/name, owner/name</code>. A leading <code>*</code> checks the group when the board opens. They fill the Repositories menu on the board, stay in this browser, and travel in the page address.</p>
-        <textarea id="groups-input" className="text-field" rows={3} value={groupsDraft} autoComplete="off"
+        <textarea id={FIELD_IDS.groups} className="text-field" rows={3} value={groupsDraft} autoComplete="off"
           placeholder="Backend: acme/widgets, acme/gadgets" aria-invalid={!!groupsError}
-          aria-describedby={groupsError ? 'groups-error' : undefined}
+          aria-describedby={groupsError ? FIELD_IDS.groupsError : undefined}
           onChange={(e) => setGroupsDraft(e.target.value)} onBlur={commitGroups}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commitGroups(); }} />
-        {groupsError ? <p id="groups-error" className="field-error" role="alert">{groupsError}</p> : null}
+        {groupsError ? <p id={FIELD_IDS.groupsError} className="field-error" role="alert">{groupsError}</p> : null}
       </section>
       <section>
         <h2>Attention rules</h2>
@@ -170,8 +175,8 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
           <input type="checkbox" checked={rules.requireIssue} onChange={() => setRules({ requireIssue: !rules.requireIssue })} />
           Linked issue or GitHub Project
         </label>
-        <label className="stacked-field" htmlFor="extra-bots">Extra bot logins</label>
-        <input id="extra-bots" className="text-field" value={botsDraft} placeholder="login, login" autoComplete="off"
+        <label className="stacked-field" htmlFor={FIELD_IDS.bots}>Extra bot logins</label>
+        <input id={FIELD_IDS.bots} className="text-field" value={botsDraft} placeholder="login, login" autoComplete="off"
           onChange={(e) => setBotsDraft(e.target.value)} onBlur={commitBots}
           onKeyDown={(e) => { if (e.key === 'Enter') commitBots(); }} />
       </section>
@@ -181,41 +186,13 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
           <h2>View</h2>
           <button type="button" className="btn ghost" onClick={onOpenWizard}>Setup wizard</button>
         </div>
-        <div className="setting-row">
-          <span>Theme</span>
-          <div className="segmented" role="group" aria-label="Theme">
-            {THEMES.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={settings.theme === value} onClick={() => onChange({ ...settings, theme: value })}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="setting-row">
-          <span>Density</span>
-          <div className="segmented" role="group" aria-label="Density">
-            {DENSITIES.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={settings.density === value} onClick={() => onChange({ ...settings, density: value })}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="setting-row">
-          <span>Labels</span>
-          <div className="segmented" role="group" aria-label="Labels">
-            {LABEL_CHOICES.map(([value, label]) => (
-              <button key={label} type="button" aria-pressed={settings.showLabels === value} onClick={() => onChange({ ...settings, showLabels: value })}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="setting-row">
-          <span>Review column</span>
-          <div className="segmented" role="group" aria-label="Review column">
-            {REVIEW_COLUMNS.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={settings.reviewColumn === value} onClick={() => onChange({ ...settings, reviewColumn: value })}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <span className="stacked-field" id="reviewer-order-label">Reviewers order</span>
+        <SettingChoices label="Theme" choices={THEMES} value={settings.theme} onChange={(theme) => onChange({ ...settings, theme })} />
+        <SettingChoices label="Density" choices={DENSITIES} value={settings.density} onChange={(density) => onChange({ ...settings, density })} />
+        <SettingChoices label="Labels" choices={LABEL_CHOICES} value={settings.showLabels} onChange={(showLabels) => onChange({ ...settings, showLabels })} />
+        <SettingChoices label="Review column" choices={REVIEW_COLUMNS} value={settings.reviewColumn} onChange={(reviewColumn) => onChange({ ...settings, reviewColumn })} />
+        <span className="stacked-field" id={FIELD_IDS.reviewerOrder}>Reviewers order</span>
         <p className="hint">When the Review column lists reviewers, these groups come in this order. Move them with the arrows.</p>
-        <ol className="column-options" aria-labelledby="reviewer-order-label">
+        <ol className="column-options" aria-labelledby={FIELD_IDS.reviewerOrder}>
           {settings.reviewerOrder.map((group, index) => {
             const label = REVIEWER_GROUPS.find(([id]) => id === group)![1];
             return (
@@ -252,21 +229,14 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
       </section>
       <section>
         <h2>GitHub token</h2>
-        <div className="setting-row">
-          <span>Load live data again</span>
-          <div className="segmented" role="group" aria-label="Load live data again">
-            {REFRESH_INTERVALS.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={settings.refreshMinutes === value}
-                onClick={() => onChange({ ...settings, refreshMinutes: value })}>{label}</button>
-            ))}
-          </div>
-        </div>
+        <SettingChoices label="Load live data again" choices={REFRESH_INTERVALS} value={settings.refreshMinutes}
+          onChange={(refreshMinutes) => onChange({ ...settings, refreshMinutes })} />
         {/* No <form>: browsers then offer to save the token as a password and sync it outside this browser. */}
         <div className="token-form">
           <p>Refresh queries GitHub directly with your personal token. It stays in this browser and is sent only to api.github.com.</p>
           <p><a href={TOKEN_HELP_URL} target="_blank" rel="noopener">Create a fine-grained token</a> with public repository read access. No extra permissions are needed.</p>
-          <label htmlFor="token-input">Token</label>
-          <input id="token-input" type="password" autoComplete="off"
+          <label htmlFor={FIELD_IDS.token}>Token</label>
+          <input id={FIELD_IDS.token} type="password" autoComplete="off"
             placeholder={token ? 'Saved. Paste a new one to replace it' : 'github_pat_…'}
             value={tokenDraft} onChange={(e) => setTokenDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') saveToken(); }} />
@@ -279,6 +249,24 @@ export function SettingsPanel({ settings, onChange, token, setToken, refreshing,
       <div className="settings-foot">
         <span className="muted">Saved in this browser. The page address carries repository choices, author filters, and customized detection criteria.</span>
         <button type="button" className="btn" onClick={resetAll}>Reset to defaults</button>
+      </div>
+    </div>
+  );
+}
+
+function SettingChoices<Value extends string | number | boolean>({ label, choices, value, onChange }: {
+  label: string;
+  choices: [Value, string][];
+  value: Value;
+  onChange: (value: Value) => void;
+}) {
+  return (
+    <div className="setting-row">
+      <span>{label}</span>
+      <div className="segmented" role="group" aria-label={label}>
+        {choices.map(([choice, label]) => (
+          <button key={label} type="button" aria-pressed={value === choice} onClick={() => onChange(choice)}>{label}</button>
+        ))}
       </div>
     </div>
   );

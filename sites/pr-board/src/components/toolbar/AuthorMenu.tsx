@@ -15,6 +15,7 @@ export function AuthorMenu({ authors, selected, mode, setAuthors, viewer }: {
   viewer: string;
 }) {
   const summary = authorsSummary(mode, selected);
+  const chosenGroups = chosenAuthorGroups(mode);
   const toggle = (login: string) => setAuthors(toggleAuthor(login, selected, authors, mode));
   const group = (title: string, list: AuthorEntry[]) => list.length ? (
     <>
@@ -46,9 +47,8 @@ export function AuthorMenu({ authors, selected, mode, setAuthors, viewer }: {
           <div role="group" aria-label="Author categories">
             {AUTHOR_GROUPS.map(([id, label]) => (
               <label key={id}>
-                <input type="checkbox" checked={chosenAuthorGroups(mode).includes(id)} onChange={() => {
-                  const chosen = chosenAuthorGroups(mode);
-                  setAuthors({ groups: chosen.includes(id) ? chosen.filter((group) => group !== id) : [...chosen, id] });
+                <input type="checkbox" checked={chosenGroups.includes(id)} onChange={() => {
+                  setAuthors({ groups: chosenGroups.includes(id) ? chosenGroups.filter((group) => group !== id) : [...chosenGroups, id] });
                 }} />
                 {label}
               </label>

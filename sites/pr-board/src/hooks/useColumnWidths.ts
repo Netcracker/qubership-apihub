@@ -20,16 +20,16 @@ export function useColumnWidths(columns: Column[], defaults: Widths = DEFAULT_WI
 
   const resizingId = dragWidths ? Object.keys(dragWidths)[0] : null;
   const widths = fitToWidth({ ...defaults, ...savedWidths, ...dragWidths }, availableWidth, resizingId, columns);
-  const tableWidth = columns.reduce((sum, c) => sum + widths[c.id], 0);
+  const tableWidth = columns.reduce((sum, column) => sum + widths[column.id], 0);
   const commitWidths = (next: Widths) => {
     setSavedWidths(next);
     setDragWidths(null);
     writeColumnWidths(next);
   };
   const resize: ResizeHandlers = {
-    onResize: (id, w) => setDragWidths({ [id]: w }),
-    onCommit: (id, w) => {
-      const next = { ...savedWidths, [id]: w };
+    onResize: (id, width) => setDragWidths({ [id]: width }),
+    onCommit: (id, width) => {
+      const next = { ...savedWidths, [id]: width };
       // Keep what the other flexible column showed during the drag, so nothing jumps on release.
       if (FLEX_COLUMNS.includes(id)) {
         const fitted = fitToWidth({ ...defaults, ...next }, availableWidth, id, columns);

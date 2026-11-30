@@ -1,4 +1,4 @@
-// Turns raw GraphQL nodes into the PullRequest shape of prs.json.
+// Turns raw GraphQL nodes into the board's PullRequest shape.
 
 import { stripHtmlComments } from '../model/comments.ts';
 import { parseNamedColor, parseSprint } from '../model/fields.ts';
@@ -10,9 +10,9 @@ import type {
   Connection, RawActor, RawComment, RawIssue, RawLabel, RawProjectItem, RawPullRequest, RawReview, RawReviewRequest, RawRollup,
 } from './raw.ts';
 
-export const RECENT_COMMENTS = 2;
+const RECENT_COMMENTS = 2;
 
-// Long bot reports are cut so prs.json stays small; the popover links to the full comment.
+// Long bot reports are cut for the board preview; the popover links to the full comment.
 export const COMMENT_BODY_LIMIT = 4000;
 
 const CI_BY_ROLLUP: Record<string, CiState> = {
@@ -46,8 +46,8 @@ function person(actor: RawActor | null | undefined): Actor | null {
 
 // latestOpinionatedReviews already drops comment-only reviews, so a later comment never cancels an approval.
 export function reviewState(reviews: RawReview[]): ReviewState {
-  if (reviews.some((r) => r.state === 'CHANGES_REQUESTED')) return 'changes_requested';
-  return reviews.some((r) => r.state === 'APPROVED') ? 'approved' : 'none';
+  if (reviews.some((review) => review.state === 'CHANGES_REQUESTED')) return 'changes_requested';
+  return reviews.some((review) => review.state === 'APPROVED') ? 'approved' : 'none';
 }
 
 // The cut never splits a character made of two UTF-16 units, and never leaves an HTML comment open, which would hide
@@ -71,15 +71,18 @@ function httpsUrl(url: string | null | undefined): string | null {
 // Newest first: issue comments and review summaries together, skipping bodies that are empty or only HTML comments.
 export function mergeComments(comments: RawComment[], reviews: RawReview[]): Omit<Comment, 'truncated'>[] {
   const candidates = [
-    ...comments.map((c) => ({ at: c.createdAt, body: c.body, url: c.url || null, author: person(c.author) })),
-    ...reviews.map((r) => ({ at: r.submittedAt, body: r.body, url: r.url || null, author: person(r.author) })),
-  ].filter((c): c is Omit<Comment, 'truncated'> => !!c.at && !!stripHtmlComments(c.body));
-  candidates.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    ...comments.map((comment) => ({ at: comment.createdAt, body: comment.body, url: comment.url || null, author: person(comment.author) })),
+    ...reviews.map((review) => ({ at: review.submittedAt, body: review.body, url: review.url || null, author: person(review.author) })),
+  ].filter((comment): comment is Omit<Comment, 'truncated'> => !!comment.at && !!stripHtmlComments(comment.body));
+  candidates.sort((a, b) => {
+    if (a.at < b.at) return 1;
+    return a.at > b.at ? -1 : 0;
+  });
   return candidates;
 }
 
 export function recentComments(comments: RawComment[], reviews: RawReview[], limit = RECENT_COMMENTS): Comment[] {
-  return mergeComments(comments, reviews).slice(0, limit).map((c) => ({ ...c, ...clip(c.body) }));
+  return mergeComments(comments, reviews).slice(0, limit).map((comment) => ({ ...comment, ...clip(comment.body) }));
 }
 
 export function normalizeLabel(label: RawLabel): Label {
@@ -92,16 +95,16 @@ export function normalizeLabel(label: RawLabel): Label {
 
 // The first project that sets a field gives its value.
 function projectFields(items: RawProjectItem[]): Pick<Issue, 'priority' | 'estimate' | 'sprint'> {
-  const estimate = items.map((item) => item.estimate).find((value) => value && typeof value.number === 'number');
+  const estimate = items.map((item) => item.estimate?.number).find((value) => typeof value === 'number');
   return {
     priority: items.map((item) => parseNamedColor(item.priority)).find((value) => value !== null) || null,
-    estimate: estimate ? estimate.number! : null,
+    estimate: estimate ?? null,
     sprint: items.map((item) => parseSprint(item.sprint)).find((value) => value !== null) || null,
   };
 }
 
 // An unknown type color becomes null, and the type shows in neutral colors.
-export function normalizeIssue(issue: RawIssue): Issue {
+function normalizeIssue(issue: RawIssue): Issue {
   const type = issue.issueType;
   return {
     number: issue.number || null,
@@ -128,18 +131,25 @@ export function failedChecks(rollup: RawRollup | null | undefined): Checks | nul
   const contexts = rollup && rollup.contexts;
   if (!contexts) return null;
   const failed: FailedCheck[] = [];
-  for (const c of nodes(contexts)) {
-    if (c.__typename === 'CheckRun' && c.conclusion && FAILED_CHECK_CONCLUSIONS.has(c.conclusion)) {
-      const run = c.checkSuite && c.checkSuite.workflowRun;
-      failed.push({
-        name: c.name,
-        workflow: (run && run.workflow && run.workflow.name) || null,
-        conclusion: c.conclusion.toLowerCase(),
-        url: httpsUrl(c.detailsUrl),
-        description: '',
-      });
-    } else if (c.__typename === 'StatusContext' && FAILED_STATUS_STATES.has(c.state)) {
-      failed.push({ name: c.context, workflow: null, conclusion: c.state.toLowerCase(), url: httpsUrl(c.targetUrl), description: c.description || '' });
+  for (const context of nodes(contexts)) {
+    switch (context.__typename) {
+      case 'CheckRun': {
+        if (!context.conclusion || !FAILED_CHECK_CONCLUSIONS.has(context.conclusion)) break;
+        const run = context.checkSuite && context.checkSuite.workflowRun;
+        failed.push({
+          name: context.name,
+          workflow: (run && run.workflow && run.workflow.name) || null,
+          conclusion: context.conclusion.toLowerCase(),
+          url: httpsUrl(context.detailsUrl),
+          description: '',
+        });
+        break;
+      }
+      case 'StatusContext':
+        if (FAILED_STATUS_STATES.has(context.state)) {
+          failed.push({ name: context.context, workflow: null, conclusion: context.state.toLowerCase(), url: httpsUrl(context.targetUrl), description: context.description || '' });
+        }
+        break;
     }
   }
   return { failed, total: contexts.totalCount, complete: !(contexts.pageInfo && contexts.pageInfo.hasNextPage) };
@@ -159,22 +169,22 @@ export function normalizePullRequest(node: RawPullRequest, { repo = '', projects
     draft: node.isDraft,
     base: node.baseRefName,
     author: person(node.author),
-    assignees: nodes(node.assignees).map((a) => person(a)!),
+    assignees: nodes(node.assignees).map((assignee) => person(assignee)!),
     createdAt: node.createdAt,
     updatedAt: node.updatedAt,
     ci,
     checks: ci === 'failing' ? failedChecks(rollup) : null,
     review,
-    reviewers: reviews.map((r) => ({
-      ...(person(r.author) || { login: GHOST_LOGIN, avatarUrl: null, bot: false }),
-      state: r.state || '',
-      at: r.submittedAt || null,
+    reviewers: reviews.map((review) => ({
+      ...(person(review.author) || { login: GHOST_LOGIN, avatarUrl: null, bot: false }),
+      state: review.state || '',
+      at: review.submittedAt || null,
     })),
-    requestedReviewers: nodes(node.reviewRequests).map(requestedReviewer).filter((r) => r !== null),
+    requestedReviewers: nodes(node.reviewRequests).map(requestedReviewer).filter((reviewer) => reviewer !== null),
     labels: nodes(node.labels).map(normalizeLabel),
     mergeable: (node.mergeable && MERGEABLE_BY_STATE[node.mergeable]) || 'unknown',
     issues: nodes(node.closingIssuesReferences).map(normalizeIssue),
-    projects: projectsAvailable ? nodes(node.projectsV2).map((p) => p.title) : null,
+    projects: projectsAvailable ? nodes(node.projectsV2).map((project) => project.title) : null,
     comments: recentComments(nodes(node.comments), nodes(node.reviews)),
   };
 }

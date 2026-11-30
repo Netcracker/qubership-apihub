@@ -7,10 +7,10 @@ import { BOTS, PEOPLE, TEAMS } from '../dev/fixtures/people.ts';
 import { SEARCH_QUALIFIERS } from '../src/model/search.ts';
 
 const NOW = Date.parse('2026-10-28T12:00:00Z');
-const json = JSON.stringify(cornerCaseNodes(NOW));
+const serializedCornerCases = JSON.stringify(cornerCaseNodes(NOW));
 
 function valuesOf(key: string): string[] {
-  return Array.from(json.matchAll(new RegExp('"' + key + '":"([^"]*)"', 'g')), (m) => m[1]);
+  return Array.from(serializedCornerCases.matchAll(new RegExp('"' + key + '":"([^"]*)"', 'g')), (match) => match[1]);
 }
 
 test('corner cases use only the fictional cast', () => {

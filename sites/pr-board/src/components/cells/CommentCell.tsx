@@ -16,13 +16,15 @@ export function CommentCell({ pr, now }: { pr: DerivedPullRequest; now: number }
   const prName = useContext(PrNameContext);
   const latest = pr.latestComment;
   const { open, ref, toggle } = usePopover(COMMENTS_PANEL_PX, !!latest);
-  const all = useAllComments(pr, open);
+  const allComments = useAllComments(pr, open);
   // A comment that is only an image has no text to preview, but it is still a comment.
   if (!latest) return <span className="dash">No comments</span>;
-  // The latest comments from prs.json show at once; the full list replaces them when it arrives.
-  const full = all.status === 'ready' && all.comments.length ? all.comments : null;
+  // The comments loaded with the PR show until the full list arrives.
+  const full = allComments.status === 'ready' && allComments.comments.length ? allComments.comments : null;
   const shown = full || pr.comments;
-  const title = full ? plural(full.length, 'comment') : pr.comments.length > 1 ? 'Last ' + pr.comments.length + ' comments' : 'Last comment';
+  let title = 'Last comment';
+  if (full) title = plural(full.length, 'comment');
+  else if (pr.comments.length > 1) title = 'Last ' + pr.comments.length + ' comments';
   return (
     <div className="comment-wrap" ref={ref}>
       {/* The name starts with what it opens and goes on with what the cell shows, so nothing visible is hidden
@@ -42,21 +44,21 @@ export function CommentCell({ pr, now }: { pr: DerivedPullRequest; now: number }
             <strong className="popover-title">{title} · {prName}</strong>
             <button type="button" className="btn icon-only" aria-label="Close" onClick={toggle}>×</button>
           </div>
-          {all.status === 'loading' ? <p className="muted" role="status">Loading all comments…</p> : null}
-          {all.status === 'error' ? <p className="muted" role="status">Showing the latest only. Cannot load the rest: {all.error}</p> : null}
-          {shown.map((c, i) => (
-            <article key={(c.url || 'comment') + ':' + i} className="comment-full">
+          {allComments.status === 'loading' ? <p className="muted" role="status">Loading all comments…</p> : null}
+          {allComments.status === 'error' ? <p className="muted" role="status">Showing the latest only. Cannot load the rest: {allComments.error}</p> : null}
+          {shown.map((comment, index) => (
+            <article key={(comment.url || 'comment') + ':' + index} className="comment-full">
               <header>
-                {c.author ? <><Avatar actor={c.author} small /><span className="who">{displayLogin(c.author)}</span></> : <span className="who">Unknown author</span>}
-                <span className="when" title={new Date(c.at).toUTCString()}>{formatAgo(c.at, now)}</span>
-                {c.url ? <a href={c.url} target="_blank" rel="noopener">Open on GitHub</a> : null}
+                {comment.author ? <><Avatar actor={comment.author} small /><span className="who">{displayLogin(comment.author)}</span></> : <span className="who">Unknown author</span>}
+                <span className="when" title={new Date(comment.at).toUTCString()}>{formatAgo(comment.at, now)}</span>
+                {comment.url ? <a href={comment.url} target="_blank" rel="noopener">Open on GitHub</a> : null}
               </header>
               {/* Sanitized by DOMPurify in renderMarkdown. */}
-              <div className="comment-text markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(c.body) }} />
-              {c.truncated ? <div className="comment-cut">The comment is longer; open it on GitHub to read the rest.</div> : null}
+              <div className="comment-text markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(comment.body) }} />
+              {comment.truncated ? <div className="comment-cut">The comment is longer; open it on GitHub to read the rest.</div> : null}
             </article>
           ))}
-          {all.status === 'ready' && !all.complete ? <p className="muted">The list is longer than the board loads. Open the PR on GitHub for the rest.</p> : null}
+          {allComments.status === 'ready' && !allComments.complete ? <p className="muted">The list is longer than the board loads. Open the PR on GitHub for the rest.</p> : null}
           <a className="popover-footer" href={pr.url} target="_blank" rel="noopener">Open the conversation on GitHub</a>
         </div>
       ) : null}

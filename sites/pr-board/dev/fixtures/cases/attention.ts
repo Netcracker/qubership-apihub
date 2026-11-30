@@ -18,7 +18,7 @@ export function attentionCases(now: number): FixtureEntry[] {
         run('go (portal-backend)', 'FAILURE', 'Backend'),
         run('ci-ok', 'FAILURE', 'CI'),
         run('build', 'SUCCESS', 'CI'),
-        { __typename: 'StatusContext' as const, context: 'SonarCloud Code Analysis', state: 'ERROR', targetUrl: 'https://sonarcloud.io', description: 'Quality gate failed: 3 new bugs' },
+        { __typename: 'StatusContext', context: 'SonarCloud Code Analysis', state: 'ERROR', targetUrl: 'https://sonarcloud.io', description: 'Quality gate failed: 3 new bugs' },
       ])),
       latestOpinionatedReviews: conn([review('CHANGES_REQUESTED', 'chen-li', ago(0, 6))]),
       closingIssuesReferences: conn([]),

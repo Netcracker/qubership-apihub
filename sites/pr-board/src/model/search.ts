@@ -1,9 +1,11 @@
 // GitHub-style search over derived PRs, and toggling label filters in the query.
 
-import type { AreaId, DerivedPullRequest } from '../types.ts';
+import type { DerivedPullRequest } from '../types.ts';
 
 // GitHub-style search: free words plus qualifiers such as label:bug, author:anna-dev, -is:draft, label:"good first issue".
 const QUERY_TOKEN = /(-?)(?:([a-z]+):)?(?:"([^"]*)"?|(\S+))/gi;
+const LABEL_FILTER_KEY = 'label';
+const NO_VALUE = 'none';
 
 // Values arrive lowercased. People match part of a login; labels, repositories, and priorities match the whole name,
 // as on GitHub, so label:bug never matches "debug".
@@ -22,33 +24,32 @@ export const SEARCH_QUALIFIERS: Record<string, SearchQualifier> = {
   author: { hint: 'author:anna-dev', test: (pr, v) => includes(pr.authorKey, v) },
   assignee: {
     hint: 'assignee:boris-k',
-    test: (pr, v) => (v === 'none' ? !pr.assignees.length : anyIncludes(pr.assignees.map((a) => a.login), v)),
+    test: (pr, v) => (v === NO_VALUE ? !pr.assignees.length : anyIncludes(pr.assignees.map((a) => a.login), v)),
   },
   reviewer: {
     hint: 'reviewer:chen-li (reviewed or requested)',
     test: (pr, v) => anyIncludes([...pr.reviewers, ...pr.requestedReviewers].map((r) => r.login), v),
   },
-  label: {
+  [LABEL_FILTER_KEY]: {
     hint: 'label:bug, label:"module:ui"',
-    test: (pr, v) => (v === 'none' ? !pr.labels.length : pr.labels.some((l) => equals(l.name, v))),
+    test: (pr, v) => (v === NO_VALUE ? !pr.labels.length : pr.labels.some((l) => equals(l.name, v))),
   },
   base: { hint: 'base:develop', test: (pr, v) => includes(pr.base, v) },
   repo: { hint: 'repo:widgets, repo:acme/widgets', test: (pr, v) => equals(pr.repo, v) || equals(pr.repo.slice(pr.repo.indexOf('/') + 1), v) },
   priority: {
     hint: 'priority:high, priority:none (from GitHub Projects)',
-    test: (pr, v) => (v === 'none' ? !pr.issues.some((i) => i.priority) : pr.issues.some((i) => !!i.priority && equals(i.priority.name, v))),
+    test: (pr, v) => (v === NO_VALUE ? !pr.issues.some((i) => i.priority) : pr.issues.some((i) => !!i.priority && equals(i.priority.name, v))),
   },
   sprint: {
     hint: 'sprint:current, sprint:42, sprint:none',
-    test: (pr, v) => (v === 'current' ? pr.inCurrentSprint : v === 'none' ? !pr.issues.some((i) => i.sprint)
-      : pr.issues.some((i) => !!i.sprint && hasWord(i.sprint.title, v))),
+    test: matchesSprint,
   },
   note: { hint: 'note:tests (your notes)', test: (pr, v) => !!pr.noteText && pr.noteText.includes(v) },
-  area: { hint: 'area:be, area:ui, area:other', test: (pr, v) => (v === 'other' ? !pr.areas.length : pr.areas.includes((v === 'ui' ? 'fe' : v) as AreaId)) },
+  area: { hint: 'area:be, area:ui, area:other', test: matchesArea },
   ci: { hint: 'ci:failing, ci:running, ci:passing, ci:none', test: (pr, v) => pr.ci.startsWith(v) },
   review: {
     hint: 'review:approved, review:changes, review:none, review:requested (you), review:again',
-    test: (pr, v) => (v === 'requested' ? pr.myReview !== null : v === 'again' ? pr.myReview === 'again' : pr.review.startsWith(v)),
+    test: matchesReview,
   },
   is: {
     hint: 'is:draft, is:ready, is:bot, is:conflict, is:stale, is:attention',
@@ -94,7 +95,7 @@ export function parseQuery(query: string): ParsedQuery {
   const words: QueryWord[] = [];
   for (const match of query.matchAll(QUERY_TOKEN)) {
     const [, minus, rawKey, quoted, bare] = match;
-    const value = (quoted !== undefined ? quoted : bare || '').toLowerCase();
+    const value = queryTokenValue(quoted, bare);
     const key = rawKey ? rawKey.toLowerCase() : null;
     const negate = minus === '-';
     if (key && SEARCH_QUALIFIERS[key]) {
@@ -126,16 +127,44 @@ export function toggleLabelFilter(query: string, name: string): string {
   let removed = false;
   for (const match of query.matchAll(QUERY_TOKEN)) {
     const [token, minus, key, quoted, bare] = match;
-    const value = (quoted !== undefined ? quoted : bare || '').toLowerCase();
-    if (minus !== '-' && key && key.toLowerCase() === 'label' && value === target) removed = true;
+    const value = queryTokenValue(quoted, bare);
+    if (minus !== '-' && key && key.toLowerCase() === LABEL_FILTER_KEY && value === target) removed = true;
     else kept.push(token);
   }
   if (removed) return kept.join(' ');
-  const token = /[\s"]/.test(name) ? 'label:"' + name.replace(/"/g, '') + '"' : 'label:' + name;
+  const token = LABEL_FILTER_KEY + ':' + (/[\s"]/.test(name) ? '"' + name.replace(/"/g, '') + '"' : name);
   return (query.trim() + ' ' + token).trim();
 }
 
 // Labels the query asks for (label:<name> without a minus), lowercased, so chips of those labels show as active.
 export function activeLabelFilters(query: ParsedQuery): Set<string> {
-  return new Set(query.filters.filter((f) => f.key === 'label' && !f.negate).map((f) => f.value));
+  return new Set(query.filters.filter((filter) => filter.key === LABEL_FILTER_KEY && !filter.negate).map((filter) => filter.value));
+}
+
+function matchesSprint(pr: DerivedPullRequest, value: string): boolean {
+  switch (value) {
+    case 'current': return pr.inCurrentSprint;
+    case NO_VALUE: return !pr.issues.some((issue) => issue.sprint);
+    default: return pr.issues.some((issue) => !!issue.sprint && hasWord(issue.sprint.title, value));
+  }
+}
+
+function matchesArea(pr: DerivedPullRequest, value: string): boolean {
+  switch (value) {
+    case 'other': return !pr.areas.length;
+    case 'ui': return pr.areas.includes('fe');
+    default: return pr.areas.some((area) => area === value);
+  }
+}
+
+function matchesReview(pr: DerivedPullRequest, value: string): boolean {
+  switch (value) {
+    case 'requested': return pr.myReview !== null;
+    case 'again': return pr.myReview === 'again';
+    default: return pr.review.startsWith(value);
+  }
+}
+
+function queryTokenValue(quoted: string | undefined, bare: string | undefined): string {
+  return (quoted !== undefined ? quoted : bare || '').toLowerCase();
 }

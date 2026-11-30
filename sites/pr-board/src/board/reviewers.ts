@@ -43,7 +43,7 @@ const ALL_GROUPS = REVIEWER_GROUPS.map(([group]) => group);
 // Every group once: the known ones in the order given, then the rest in the default order, so an old or edited value
 // still gives a whole order.
 export function completeReviewerOrder(order: unknown[]): ReviewerGroup[] {
-  const known = [...new Set(order.filter((group): group is ReviewerGroup => ALL_GROUPS.includes(group as ReviewerGroup)))];
+  const known = [...new Set(order.filter((group): group is ReviewerGroup => ALL_GROUPS.some((candidate) => candidate === group)))];
   return [...known, ...DEFAULT_REVIEWER_ORDER.filter((group) => !known.includes(group))];
 }
 
@@ -68,14 +68,14 @@ export function reviewerRanks(order: ReviewerGroup[]): Record<ReviewerStatus, nu
 export function reviewerEntries(pr: PullRequest, viewer = '', order: ReviewerGroup[] = DEFAULT_REVIEWER_ORDER): ReviewerEntry[] {
   const rank = reviewerRanks(order);
   const isViewer = (actor: Actor, team: boolean) => !!viewer && !team && sameName(actor.login, viewer);
-  const requested = pr.requestedReviewers.map((r): ReviewerEntry => {
-    const earlier = !r.team && pr.reviewers.find((done) => sameName(done.login, r.login));
+  const requested = pr.requestedReviewers.map((reviewer): ReviewerEntry => {
+    const earlier = !reviewer.team && pr.reviewers.find((done) => sameName(done.login, reviewer.login));
     return earlier ? { actor: earlier, team: false, status: 'again', mine: isViewer(earlier, false) }
-      : { actor: r, team: r.team, status: 'pending', mine: isViewer(r, r.team) };
+      : { actor: reviewer, team: reviewer.team, status: 'pending', mine: isViewer(reviewer, reviewer.team) };
   });
   const done = pr.reviewers
-    .filter((r) => !requested.some((e) => !e.team && sameName(e.actor.login, r.login)))
-    .map((r): ReviewerEntry => ({ actor: r, team: false, status: BY_STATE[r.state] || 'commented', mine: isViewer(r, false) }));
+    .filter((reviewer) => !requested.some((entry) => !entry.team && sameName(entry.actor.login, reviewer.login)))
+    .map((reviewer): ReviewerEntry => ({ actor: reviewer, team: false, status: BY_STATE[reviewer.state] || 'commented', mine: isViewer(reviewer, false) }));
   return [...requested.filter((e) => e.mine), ...requested.filter((e) => !e.mine), ...done]
     .sort((a, b) => rank[a.status] - rank[b.status]);
 }

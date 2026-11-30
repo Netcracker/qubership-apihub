@@ -14,18 +14,18 @@ export function Tiles({ base, active, setQuick, viewer }: {
         <span className="count">{base.length}</span>
         <span className="label">Open PRs</span>
       </button>
-      {QUICK.filter((q) => q.id !== 'mine' || viewer).map((q) => {
-        const count = base.filter(q.test).length;
-        const again = q.id === 'mine' ? base.filter((pr) => pr.myReview === 'again').length : 0;
-        const pressed = active.includes(q.id);
+      {QUICK.filter((filter) => filter.id !== 'mine' || viewer).map((filter) => {
+        const count = base.filter(filter.test).length;
+        const again = filter.id === 'mine' ? base.filter((pr) => pr.myReview === 'again').length : 0;
+        const pressed = active.includes(filter.id);
         return (
-          <button key={q.id} type="button"
-            className={'tile tone-' + q.tone + (count === 0 ? ' zero' : '')}
+          <button key={filter.id} type="button"
+            className={'tile tone-' + filter.tone + (count === 0 ? ' zero' : '')}
             aria-pressed={pressed}
             title={pressed ? 'Click to remove this filter' : 'Click to show only these'}
-            onClick={() => setQuick(pressed ? active.filter((id) => id !== q.id) : active.concat(q.id))}>
+            onClick={() => setQuick(pressed ? active.filter((id) => id !== filter.id) : active.concat(filter.id))}>
             <span className="count">{count}</span>
-            <span className="label">{q.label}</span>
+            <span className="label">{filter.label}</span>
             {again ? <span className="label again" title="Re-requested: you reviewed these before">· {again} again</span> : null}
           </button>
         );

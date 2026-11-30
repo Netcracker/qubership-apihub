@@ -13,21 +13,23 @@ export function send(res: ServerResponse, status: number, body: string, type = T
 
 export function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (chunk) => { data += chunk; });
-    req.on('end', () => resolve(data));
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => resolve(body));
     req.on('error', reject);
   });
 }
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export async function respondMock(res: ServerResponse, result: MockResponse) {
-  if (result.delayMs) await delay(result.delayMs);
-  if (result.destroy) {
+export async function respondMock(res: ServerResponse, response: MockResponse) {
+  if (response.delayMs) await delay(response.delayMs);
+  if (response.destroy) {
     res.socket?.destroy();
     return;
   }
   // GitHub answers errors in JSON too, such as 401 Bad credentials; plain text stays plain text.
-  send(res, result.status, result.body, /^\s*[[{]/.test(result.body) ? JSON_TYPE : TEXT_TYPE);
+  send(res, response.status, response.body, /^\s*[[{]/.test(response.body) ? JSON_TYPE : TEXT_TYPE);
+}
+
+function delay(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }

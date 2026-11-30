@@ -26,8 +26,12 @@ export function ColumnResizer({ col, width, onResize, onCommit, onReset }: { col
     handle.addEventListener('pointercancel', up);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
-    const step = event.key === 'ArrowLeft' ? -RESIZE_STEP_PX : event.key === 'ArrowRight' ? RESIZE_STEP_PX : 0;
-    if (!step) return;
+    let step: number;
+    switch (event.key) {
+      case 'ArrowLeft': step = -RESIZE_STEP_PX; break;
+      case 'ArrowRight': step = RESIZE_STEP_PX; break;
+      default: return;
+    }
     event.preventDefault();
     onCommit(col.id, Math.max(MIN_COLUMN_PX, width + step));
   };

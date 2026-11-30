@@ -8,8 +8,8 @@ async function search(page: Page, text: string, report = 'typical') {
 // Every visible row matches, and the search narrowed the board without emptying it.
 async function expectAll(page: Page, check: (row: Element) => boolean) {
   const results = await rows(page).evaluateAll((trs, source) => {
-    const fn = new Function('return ' + source)() as (row: Element) => boolean;
-    return trs.map((tr) => fn(tr));
+    const matchesRow = new Function('return ' + source)() as (row: Element) => boolean;
+    return trs.map((tr) => matchesRow(tr));
   }, check.toString());
   expect(results.length).toBeGreaterThan(0);
   expect(results.every(Boolean)).toBe(true);

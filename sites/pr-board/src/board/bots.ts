@@ -12,8 +12,8 @@ export function cleanBots(logins: string[]): string[] {
 
 export function parseBuildBots(text: string): string[] {
   const logins = parseList(text);
-  const wrong = logins.find((login) => !LOGIN.test(login));
-  if (wrong !== undefined) throw new Error(BOTS_VARIABLE + ': "' + wrong + '" is not a GitHub login.');
+  const invalidLogin = logins.find((login) => !LOGIN.test(login));
+  if (invalidLogin !== undefined) throw new Error(BOTS_VARIABLE + ': "' + invalidLogin + '" is not a GitHub login.');
   if (logins.length > MAX_BOTS) throw new Error(BOTS_VARIABLE + ': at most ' + MAX_BOTS + ' extra bot logins are allowed.');
   return logins;
 }

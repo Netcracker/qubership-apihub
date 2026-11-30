@@ -56,7 +56,7 @@ export interface RawComment {
 }
 
 // GitHub also answers Mannequin, a placeholder of an imported repository, with none of the fields the query asks for.
-export type RawRequestedReviewer =
+type RawRequestedReviewer =
   | { __typename: 'User' | 'Bot' | 'Mannequin'; login?: string; avatarUrl?: string | null }
   | { __typename: 'Team'; name: string; avatarUrl?: string | null };
 

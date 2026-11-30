@@ -25,7 +25,7 @@ export function labelCases(now: number): FixtureEntry[] {
       title: 'refactor: move shared OpenAPI helpers into commons',
       author: user('dara-ops'), createdAt: ago(3), updatedAt: ago(2),
       labels: conn(['ui', 'api-diff', 'api-doc-viewer', 'api-processor', 'api-unifier', 'portal-backend', 'agent',
-        'commons-go', 'graphapi', 'http-spec'].map((m) => label('module:' + m, '1d76db'))),
+        'commons-go', 'graphapi', 'http-spec'].map((module) => label('module:' + module, '1d76db'))),
     }),
     node('Area from tags: [BE] in the title and [FE] in the linked issue make this both BE and FE.', {
       title: 'fix: [BE] return 404 for a missing package version',

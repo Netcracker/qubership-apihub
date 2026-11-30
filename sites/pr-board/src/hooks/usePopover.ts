@@ -3,7 +3,7 @@ import type { CSSProperties, MouseEvent } from 'react';
 import { useDismiss } from './useDismiss.ts';
 
 const POPOVER_GAP_PX = 6;
-export const POPOVER_EDGE_PX = 16;
+const POPOVER_EDGE_PX = 16;
 
 // A panel along the right edge of the window, full height, this wide or the window's width when narrower.
 // It ignores the trigger's position.

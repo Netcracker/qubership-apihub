@@ -1,8 +1,8 @@
 // Lists of names typed by people or read from the address: logins, repositories, labels, and group or priority names.
 // GitHub compares logins and repository names without regard to case, so the helpers do too.
 
-export function sameName(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
+export function sameName(first: string, second: string): boolean {
+  return first.toLowerCase() === second.toLowerCase();
 }
 
 // Keeps the first of names that differ only in case.

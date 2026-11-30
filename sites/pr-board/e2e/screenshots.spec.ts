@@ -3,7 +3,7 @@
 // the new images before committing them.
 
 import type { Locator, Page } from '@playwright/test';
-import { ALL, expect, firstVisit, openBoard, rows, test } from './helpers.ts';
+import { ALL, expect, firstVisit, openBoard, rows, test, withToken } from './helpers.ts';
 
 const SETTINGS_KEY = 'apihub-pr-board.settings';
 
@@ -45,7 +45,7 @@ test.describe('screenshots', () => {
 
   test('the Review column as a list of reviewers, with the viewer at the top right', async ({ page }) => {
     await withSettings(page, { reviewColumn: 'list' });
-    await page.addInitScript(() => localStorage.setItem('apihub-pr-board.token', 'mock-token'));
+    await withToken(page);
     await openBoard(page, { report: 'corner', refresh: 'ok', query: ALL });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(page.locator('.viewer-badge')).toBeVisible();

@@ -15,6 +15,13 @@ interface Choice {
   preview: ReactNode;
 }
 
+const WIZARD_TITLE_ID = 'wizard-title';
+const REVIEWER_CHOICES: [ReviewerPreset, string, string][] = [
+  ['changes', 'Changes first', 'Requested changes, then reviews not given yet; approvals last.'],
+  ['waiting', 'Waiting first', 'Who still owes a review, then requested changes; approvals last.'],
+  ['approved', 'Approvals first', 'How close the PR is to merging: approvals, then requested changes.'],
+];
+
 // Walks through the look of the board with a picture for every choice. Each choice applies at once, so the
 // board behind the dialog changes with it.
 export function SetupWizard({ settings, onChange, onClose }: { settings: Settings; onChange: (settings: Settings) => void; onClose: () => void }) {
@@ -67,17 +74,11 @@ export function SetupWizard({ settings, onChange, onClose }: { settings: Setting
     {
       title: 'Reviewers order',
       text: 'Pick who leads the list of reviewers, when the Review column lists them. Settings can order every group.',
-      choices: [
-        ...([
-          ['changes', 'Changes first', 'Requested changes, then reviews not given yet; approvals last.'],
-          ['waiting', 'Waiting first', 'Who still owes a review, then requested changes; approvals last.'],
-          ['approved', 'Approvals first', 'How close the PR is to merging: approvals, then requested changes.'],
-        ] as [ReviewerPreset, string, string][]).map(([preset, label, hint]) => ({
-          label, hint, picked: reviewerOrder.join(',') === REVIEWER_PRESETS[preset].join(','),
-          pick: () => set({ reviewerOrder: REVIEWER_PRESETS[preset] }),
-          preview: <ReviewerOrderPreview theme={shown} order={REVIEWER_PRESETS[preset]} />,
-        })),
-      ],
+      choices: REVIEWER_CHOICES.map(([preset, label, hint]) => ({
+        label, hint, picked: reviewerOrder.join(',') === REVIEWER_PRESETS[preset].join(','),
+        pick: () => set({ reviewerOrder: REVIEWER_PRESETS[preset] }),
+        preview: <ReviewerOrderPreview theme={shown} order={REVIEWER_PRESETS[preset]} />,
+      })),
     },
     {
       title: 'Labels',
@@ -96,9 +97,9 @@ export function SetupWizard({ settings, onChange, onClose }: { settings: Setting
   return (
     // A click outside does not close it: a stray click would end the first-visit wizard for good.
     <div className="dialog-backdrop">
-      <div className="setup-wizard" role="dialog" aria-modal="true" aria-labelledby="wizard-title" ref={dialog} onKeyDown={onKeyDown}>
+      <div className="setup-wizard" role="dialog" aria-modal="true" aria-labelledby={WIZARD_TITLE_ID} ref={dialog} onKeyDown={onKeyDown}>
         <div className="wizard-top">
-          <h2 id="wizard-title">Set up your board</h2>
+          <h2 id={WIZARD_TITLE_ID}>Set up your board</h2>
           <span className="muted">Step {step + 1} of {steps.length}</span>
         </div>
         <h3>{current.title}</h3>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { reviewerRanks } from '../../board/reviewers.ts';
 import type { ReviewerGroup, ReviewerStatus } from '../../board/reviewers.ts';
 import type { Density, ReviewColumn } from '../../settings.ts';
@@ -5,6 +6,7 @@ import { Octicon } from '../common/Octicon.tsx';
 import type { OcticonName } from '../common/Octicon.tsx';
 
 type Tone = 'good' | 'bad' | 'idle' | 'warn';
+type PreviewTheme = 'light' | 'dark' | 'split';
 
 interface PreviewRow {
   ci: { code: string; tone: Tone };
@@ -98,18 +100,18 @@ function ReviewCells({ theme, review }: { theme: 'light' | 'dark'; review: Revie
 
 // One PR's reviewers for the Reviewers order step: two approvals, requested changes, and two reviews not given
 // yet, one of them the made-up viewer's.
-const ORDER_REVIEWERS: { login: string; status: ReviewerStatus; mine?: boolean }[] = [
+const ORDER_REVIEWERS: { login: string; status: keyof typeof STATUS_ICON; mine?: boolean }[] = [
   { login: 'anna-dev', status: 'approved' },
   { login: 'hana-docs', status: 'pending' },
   { login: 'dara-ops', status: 'changes' },
   { login: 'boris-k', status: 'pending', mine: true },
   { login: 'chen-li', status: 'approved' },
 ];
-const STATUS_ICON: Partial<Record<ReviewerStatus, { icon: OcticonName; tone: Tone }>> = {
+const STATUS_ICON = {
   approved: { icon: 'check', tone: 'good' },
   changes: { icon: 'fileDiff', tone: 'bad' },
   pending: { icon: 'dot', tone: 'warn' },
-};
+} satisfies Partial<Record<ReviewerStatus, { icon: OcticonName; tone: Tone }>>;
 
 function OrderedCell({ theme, order }: { theme: 'light' | 'dark'; order: ReviewerGroup[] }) {
   const rank = reviewerRanks(order);
@@ -120,11 +122,11 @@ function OrderedCell({ theme, order }: { theme: 'light' | 'dark'; order: Reviewe
       <div className="vp-cell-head">Review</div>
       <div className="vp-cell">
         <span className="vp-people">
-          {sorted.map((r) => (
-            <span key={r.login} className={'vp-person' + (r.mine ? ' mine' : '')}>
+          {sorted.map((reviewer) => (
+            <span key={reviewer.login} className={'vp-person' + (reviewer.mine ? ' mine' : '')}>
               <span className="vp-mini-avatar big" />
-              <span className="vp-login">{r.login}</span>
-              <span className={'vp-icon ' + STATUS_ICON[r.status]!.tone}><Octicon name={STATUS_ICON[r.status]!.icon} size={11} /></span>
+              <span className="vp-login">{reviewer.login}</span>
+              <span className={'vp-icon ' + STATUS_ICON[reviewer.status].tone}><Octicon name={STATUS_ICON[reviewer.status].icon} size={11} /></span>
             </span>
           ))}
         </span>
@@ -134,40 +136,32 @@ function OrderedCell({ theme, order }: { theme: 'light' | 'dark'; order: Reviewe
 }
 
 // One PR's Reviewers list in a given order; "split" draws it in light and dark side by side.
-export function ReviewerOrderPreview({ theme, order }: { theme: 'light' | 'dark' | 'split'; order: ReviewerGroup[] }) {
-  if (theme !== 'split') return <div className="preview-frame" aria-hidden="true"><OrderedCell theme={theme} order={order} /></div>;
-  return (
-    <div className="preview-frame vp-split" aria-hidden="true">
-      <OrderedCell theme="light" order={order} />
-      <OrderedCell theme="dark" order={order} />
-    </div>
-  );
+export function ReviewerOrderPreview({ theme, order }: { theme: PreviewTheme; order: ReviewerGroup[] }) {
+  return <PreviewFrame theme={theme}>{(side) => <OrderedCell theme={side} order={order} />}</PreviewFrame>;
 }
 
 // The Review cells in a given look; "split" draws them in light and dark side by side.
-export function ReviewCellPreview({ theme, review }: { theme: 'light' | 'dark' | 'split'; review: ReviewColumn }) {
-  if (theme !== 'split') return <div className="preview-frame" aria-hidden="true"><ReviewCells theme={theme} review={review} /></div>;
-  return (
-    <div className="preview-frame vp-split" aria-hidden="true">
-      <ReviewCells theme="light" review={review} />
-      <ReviewCells theme="dark" review={review} />
-    </div>
-  );
+export function ReviewCellPreview({ theme, review }: { theme: PreviewTheme; review: ReviewColumn }) {
+  return <PreviewFrame theme={theme}>{(side) => <ReviewCells theme={side} review={review} />}</PreviewFrame>;
 }
 
 // A small picture of the board in a given look, for the setup wizard. It is decoration: the card's label says
 // what it shows. "split" is the System theme: the light and the dark board side by side.
 export function ViewPreview({ theme, density, review, labels }: {
-  theme: 'light' | 'dark' | 'split';
+  theme: PreviewTheme;
   density: Density;
   review: ReviewColumn;
   labels: boolean;
 }) {
-  if (theme !== 'split') return <div className="preview-frame" aria-hidden="true"><Board theme={theme} density={density} review={review} labels={labels} /></div>;
+  return <PreviewFrame theme={theme}>{(side) => <Board theme={side} density={density} review={review} labels={labels} />}</PreviewFrame>;
+}
+
+function PreviewFrame({ theme, children }: { theme: PreviewTheme; children: (theme: 'light' | 'dark') => ReactNode }) {
+  if (theme !== 'split') return <div className="preview-frame" aria-hidden="true">{children(theme)}</div>;
   return (
     <div className="preview-frame vp-split" aria-hidden="true">
-      <Board theme="light" density={density} review={review} labels={labels} />
-      <Board theme="dark" density={density} review={review} labels={labels} />
+      {children('light')}
+      {children('dark')}
     </div>
   );
 }

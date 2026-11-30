@@ -3,7 +3,7 @@
 import { isRepositoryName, MAX_REPOSITORIES } from '../repository.ts';
 import { parseList, splitList, uniqueNames } from '../names.ts';
 import { cleanBots } from './bots.ts';
-import { COLUMNS, orderToKeep } from './columns.ts';
+import { isColumnId, orderToKeep } from './columns.ts';
 import { groupsToText, parseGroupLines } from './groups.ts';
 import type { RepoGroup } from './groups.ts';
 import type { Settings } from '../settings.ts';
@@ -13,6 +13,11 @@ import type { AreaCriteriaMap } from '../model/areas.ts';
 import { OFFICIAL_REPO_GROUPS } from '../defaults.ts';
 
 export { cleanBots, MAX_BOTS } from './bots.ts';
+
+export const LINK_PARAMS = {
+  repos: 'repos', bots: 'bots', hidden: 'hide', order: 'cols', groups: 'repogroups', criteria: 'criteria',
+} as const;
+const MAX_CRITERIA_QUERY_CHARS = 30000;
 
 export interface LinkSettings {
   // owner/name; empty shows every repository of the data.
@@ -27,40 +32,17 @@ export interface LinkSettings {
   criteria?: AreaCriteriaMap;
 }
 
-// Groups in the address: "*Name:owner/name,owner/name;Name:owner/name". Group names hold no ; or ,.
-function parseLinkGroups(value: string): RepoGroup[] | undefined {
-  const parsed = parseGroupLines(value.split(';').join('\n'));
-  return 'groups' in parsed ? parsed.groups : undefined;
-}
-
-function linkGroupsValue(groups: RepoGroup[]): string {
-  const keep = (text: string) => encodeURIComponent(text).replace(/%2F/g, '/').replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%2A/g, '*');
-  return groups.map((group) => keep((group.isDefault ? '*' : '') + group.name + ':' + group.repos.join(','))).join(';');
-}
-
 export function parseLinkSettings(search: string): LinkSettings {
   const params = new URLSearchParams(search);
-  const repos = uniqueNames(splitList(params.get('repos') || '').filter(isRepositoryName)).slice(0, MAX_REPOSITORIES);
-  const hide = params.get('hide');
-  const hiddenIds = hide === null ? [] : splitList(hide);
-  const known = uniqueNames(hiddenIds.filter((id) => COLUMNS.some((column) => column.id === id)));
-  // An empty hide= shows every column; a list of only unknown ids, such as one from a newer version, names nothing.
-  const hidden = hide === null || (hiddenIds.length && !known.length) ? undefined : known;
-  const groupsValue = params.get('repogroups');
-  // An explicit empty list clears groups; an absent parameter keeps browser or build defaults.
-  const groups = groupsValue === '' ? [] : groupsValue ? parseLinkGroups(groupsValue) : undefined;
-  let criteria: AreaCriteriaMap | undefined;
-  const encodedCriteria = params.get('criteria');
-  if (encodedCriteria !== null && encodedCriteria.length <= 30000) {
-    try {
-      const value: unknown = JSON.parse(encodedCriteria);
-      if (value && typeof value === 'object' && !Array.isArray(value)) criteria = parseAreaCriteria(value);
-    } catch { /* A malformed link keeps the saved criteria. */ }
-  }
-  const cols = params.get('cols');
+  const repos = uniqueNames(splitList(params.get(LINK_PARAMS.repos) || '').filter(isRepositoryName)).slice(0, MAX_REPOSITORIES);
+  const hidden = parseHiddenColumns(params.get(LINK_PARAMS.hidden));
+  const groups = parseLinkGroups(params.get(LINK_PARAMS.groups));
+  const criteria = parseLinkCriteria(params.get(LINK_PARAMS.criteria));
+  const cols = params.get(LINK_PARAMS.order);
+  const columnIds = splitList(cols || '');
   // A list without a known id, such as one from a newer version, names no order.
-  const order = cols && splitList(cols).some((id) => COLUMNS.some((column) => column.id === id)) ? orderToKeep(splitList(cols)) : undefined;
-  return { repos, bots: cleanBots(params.has('bots') ? parseList(params.get('bots') || '') : DEFAULT_RULES.extraBots),
+  const order = cols && columnIds.some(isColumnId) ? orderToKeep(columnIds) : undefined;
+  return { repos, bots: cleanBots(params.has(LINK_PARAMS.bots) ? parseList(params.get(LINK_PARAMS.bots) || '') : DEFAULT_RULES.extraBots),
     hidden, ...(order ? { order } : {}), ...(groups ? { groups } : {}), ...(criteria ? { criteria } : {}) };
 }
 
@@ -68,17 +50,17 @@ export function parseLinkSettings(search: string): LinkSettings {
 export function linkSettingsQuery(link: LinkSettings, defaults: RepoGroup[] = OFFICIAL_REPO_GROUPS,
   defaultBots: string[] = DEFAULT_RULES.extraBots): string {
   const parts: string[] = [];
-  if (link.repos.length) parts.push('repos=' + link.repos.join(','));
+  if (link.repos.length) parts.push(LINK_PARAMS.repos + '=' + link.repos.join(','));
   const botKey = (bots: string[]) => bots.map((login) => login.toLowerCase()).sort().join(',');
   if (botKey(link.bots) !== botKey(defaultBots)) {
-    parts.push('bots=' + link.bots.map(encodeURIComponent).join(','));
+    parts.push(LINK_PARAMS.bots + '=' + link.bots.map(encodeURIComponent).join(','));
   }
   if (link.groups && groupsToText(link.groups) !== groupsToText(defaults)) {
-    parts.push('repogroups=' + linkGroupsValue(link.groups));
+    parts.push(LINK_PARAMS.groups + '=' + linkGroupsValue(link.groups));
   }
   if (link.criteria) {
     const overrides = areaCriteriaQuery(link.criteria);
-    if (overrides) parts.push('criteria=' + encodeURIComponent(overrides));
+    if (overrides) parts.push(LINK_PARAMS.criteria + '=' + encodeURIComponent(overrides));
   }
   return parts.join('&');
 }
@@ -125,4 +107,33 @@ export function groupsToSave(next: RepoGroup[], shown: RepoGroup[], saved: RepoG
 export function applyLinkOrder(settings: Settings, link: LinkSettings): { settings: Settings; link: LinkSettings; changed: boolean } {
   if (link.order === undefined) return { settings, link: { ...link, order: settings.columnOrder }, changed: false };
   return { settings: { ...settings, columnOrder: link.order }, link, changed: true };
+}
+
+function parseHiddenColumns(value: string | null): string[] | undefined {
+  const ids = value === null ? [] : splitList(value);
+  const known = uniqueNames(ids.filter(isColumnId));
+  // An empty hide= shows every column; a list of only unknown ids names nothing.
+  return value === null || (ids.length && !known.length) ? undefined : known;
+}
+
+// Groups in the address: "*Name:owner/name,owner/name;Name:owner/name". Group names hold no ; or ,.
+function parseLinkGroups(value: string | null): RepoGroup[] | undefined {
+  if (value === null) return undefined;
+  if (value === '') return [];
+  const parsed = parseGroupLines(value.split(';').join('\n'));
+  return 'groups' in parsed ? parsed.groups : undefined;
+}
+
+function parseLinkCriteria(encoded: string | null): AreaCriteriaMap | undefined {
+  if (encoded === null || encoded.length > MAX_CRITERIA_QUERY_CHARS) return undefined;
+  try {
+    const value: unknown = JSON.parse(encoded);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return parseAreaCriteria(value);
+  } catch { /* A malformed link keeps the saved criteria. */ }
+  return undefined;
+}
+
+function linkGroupsValue(groups: RepoGroup[]): string {
+  const keep = (text: string) => encodeURIComponent(text).replace(/%2F/g, '/').replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%2A/g, '*');
+  return groups.map((group) => keep((group.isDefault ? '*' : '') + group.name + ':' + group.repos.join(','))).join(';');
 }

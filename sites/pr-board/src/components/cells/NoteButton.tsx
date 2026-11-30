@@ -22,15 +22,14 @@ export function NoteButton({ pr }: { pr: DerivedPullRequest }) {
       <button type="button" className={'note-icon' + (note ? ' has-note' : '')} aria-expanded={open}
         aria-label={(note ? 'Notes' : 'Add a note') + ' for ' + prName} title={note ? 'Your notes' : 'Add a note'}
         onClick={toggle}>✎</button>
-      {open ? <NotePanel pr={pr} prKey={key} text={note ? note.text : ''} onClose={toggle} /> : null}
+      {open ? <NotePanel prKey={key} text={note ? note.text : ''} onClose={toggle} /> : null}
     </span>
   );
 }
 
 // One Markdown document: Preview renders it like a comment, Edit changes it. The text is saved on blur, on
 // Ctrl+Enter, on switching to Preview, and when the panel closes.
-function NotePanel({ pr, prKey, text, onClose }: {
-  pr: DerivedPullRequest;
+function NotePanel({ prKey, text, onClose }: {
   prKey: string;
   text: string;
   onClose: (event: MouseEvent<HTMLElement>) => void;
@@ -67,12 +66,15 @@ function NotePanel({ pr, prKey, text, onClose }: {
           placeholder={'What was done or promised. Markdown works: ## headings, - [ ] tasks, links.'}
           onChange={(event) => setDraft(event.target.value)} onBlur={commit}
           onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) commit(); }} />
-      ) : draft.trim() ? (
-        // Sanitized by DOMPurify in renderMarkdown, like comments.
-        <div className="note-preview markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft) }} />
-      ) : <p className="muted">No note yet. Switch to Edit to write one.</p>}
+      ) : <NotePreview text={draft} />}
       {saveFailed ? <p className="note-foot note-error" role="alert">Not saved: this browser's storage is full or blocked.</p>
         : <p className="muted note-foot">Kept in this browser only.</p>}
     </div>
   );
+}
+
+function NotePreview({ text }: { text: string }) {
+  if (!text.trim()) return <p className="muted">No note yet. Switch to Edit to write one.</p>;
+  // Sanitized by DOMPurify in renderMarkdown, like comments.
+  return <div className="note-preview markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} />;
 }

@@ -11,6 +11,7 @@ import { REFRESH_SCENARIOS } from '../dev/scenarios/refresh.ts';
 const repository = { owner: 'acme', name: 'widgets' };
 const gadgets = { owner: 'acme', name: 'gadgets' };
 const missing = { owner: 'acme', name: 'missing' };
+const MOCK_NOW = Date.parse('2026-10-28T12:00:00Z');
 
 const baseNode: RawPullRequest = {
   number: 1,
@@ -97,7 +98,7 @@ function mockFetch(scenarioId: string) {
   let calls = 0;
   const fetchImpl = async (_url: string, init: RequestInit) => {
     calls += 1;
-    const result = scenario.respond(JSON.parse(String(init.body)).variables, Date.parse('2026-10-28T12:00:00Z'));
+    const result = scenario.respond(JSON.parse(String(init.body)).variables, MOCK_NOW);
     if (result.destroy) throw new TypeError('Failed to fetch');
     return new Response(result.body, { status: result.status });
   };
@@ -308,7 +309,7 @@ test('a page GitHub cannot answer in time is asked again with fewer PRs, down to
       if (sizes.length % 2) throw new TypeError('Failed to fetch');
       return new Response('Gateway Timeout', { status: 504 });
     }
-    const result = scenario.respond(variables, Date.parse('2026-10-28T12:00:00Z'));
+    const result = scenario.respond(variables, MOCK_NOW);
     return new Response((result as { body: string }).body, { status: 200 });
   };
   const notes: string[] = [];
@@ -364,7 +365,7 @@ test('project fields the token cannot read are a warning, the page is asked agai
   const fetchImpl = async (_url: string, init: RequestInit) => {
     const variables = JSON.parse(String(init.body)).variables;
     asked.push(variables.withProjectFields);
-    const result = scenario.respond(variables, Date.parse('2026-10-28T12:00:00Z'));
+    const result = scenario.respond(variables, MOCK_NOW);
     const body = JSON.parse((result as { body: string }).body);
     if (variables.withProjectFields) {
       // projectItems is non-null, so GitHub nulls the issue that holds the refused field.
@@ -397,7 +398,7 @@ test('repositories are read four at a time, and the report keeps their order', a
     const index = missing.findIndex((m) => m.name === variables.repo);
     await new Promise((resolve) => setTimeout(resolve, index < 0 ? 1 : (missing.length - index) * 4));
     inFlight -= 1;
-    const result = scenario.respond(variables, Date.parse('2026-10-28T12:00:00Z'));
+    const result = scenario.respond(variables, MOCK_NOW);
     return new Response((result as { body: string }).body, { status: 200 });
   };
   const report = await fetchOpenPullRequests({ token: 't', repositories: [...missing, gadgets, repository], fetchImpl });
@@ -460,7 +461,7 @@ test('a repository being read stops at its next page once another one fails', as
     await new Promise((resolve) => setTimeout(resolve, 5));
     inFlight -= 1;
     if (variables.repo === 'broken') return new Response(JSON.stringify({ errors: [{ message: 'Something went wrong', path: ['repository', 'pullRequests'] }], data: { repository: null } }), { status: 200 });
-    const result = scenario.respond(variables, Date.parse('2026-10-28T12:00:00Z'));
+    const result = scenario.respond(variables, MOCK_NOW);
     return new Response((result as { body: string }).body, { status: 200 });
   };
   const widgets: { read: number; total: number | null }[] = [];

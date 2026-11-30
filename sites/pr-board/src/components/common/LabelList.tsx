@@ -17,6 +17,7 @@ export function LabelList({ labels, activeLabels, onToggle }: { labels: Label[];
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? labels : labels.slice(0, VISIBLE_LABELS);
   const hidden = labels.length - shown.length;
+  const hiddenLabel = hidden === 1 ? 'label' : 'labels';
   return (
     <>
       {shown.map((l) => <LabelChip key={l.name} label={l} active={activeLabels.has(l.name.toLowerCase())} onToggle={onToggle} />)}
@@ -24,7 +25,7 @@ export function LabelList({ labels, activeLabels, onToggle }: { labels: Label[];
         <button type="button" className="label-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           title={expanded ? undefined : labels.slice(VISIBLE_LABELS).map((l) => l.name).join(', ')}>
           {expanded ? 'less' : '+' + hidden}
-          <span className="sr-only">{expanded ? ' labels' : ' more ' + (hidden === 1 ? 'label' : 'labels')}</span>
+          <span className="sr-only">{expanded ? ' labels' : ' more ' + hiddenLabel}</span>
         </button>
       ) : null}
     </>

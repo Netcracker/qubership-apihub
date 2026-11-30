@@ -1,15 +1,14 @@
 // Shared by the corner case topics: the default PR and the clock.
 
 import type { RawPullRequest } from '../../../src/github/raw.ts';
-import { agoFrom, conn, ISSUES_URL, PULLS_URL, rollup, user } from '../builders.ts';
-import type { FixtureEntry } from '../builders.ts';
+import { agoFrom, conn, type FixtureAgo, type FixtureEntry, ISSUES_URL, PULLS_URL, rollup, user } from '../builders.ts';
 
 type CornerFields = Partial<RawPullRequest> & Pick<RawPullRequest, 'title' | 'createdAt' | 'updatedAt'>;
 
 interface CaseKit {
   // A corner case: the default PR overridden by the given fields, with a note the board shows under the title.
   node: (note: string, fields: CornerFields) => FixtureEntry;
-  ago: (days: number, hours?: number, minutes?: number) => string;
+  ago: FixtureAgo;
 }
 
 // Each topic numbers its cases from its own block, so adding a case never renumbers another topic.

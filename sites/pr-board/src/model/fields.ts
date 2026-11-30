@@ -11,7 +11,7 @@ const MAX_SPRINT_DAYS = 366;
 // GitHub's color names, any case; an unknown one becomes null and shows as a neutral dot.
 export function knownColor(color: unknown): NamedColor | null {
   const lower = typeof color === 'string' ? color.toLowerCase() : '';
-  return (NAMED_COLORS as readonly string[]).includes(lower) ? lower as NamedColor : null;
+  return NAMED_COLORS.find((name) => name === lower) ?? null;
 }
 
 export function parseNamedColor(value: unknown): { name: string; color: NamedColor | null } | null {
@@ -22,6 +22,7 @@ export function parseNamedColor(value: unknown): { name: string; color: NamedCol
 export function parseSprint(value: unknown): Sprint | null {
   const entry = value as Partial<Sprint> | null;
   if (!entry || typeof entry !== 'object' || typeof entry.title !== 'string' || !DAY.test(entry.startDate || '')) return null;
-  if (!Number.isInteger(entry.duration) || entry.duration! < 1 || entry.duration! > MAX_SPRINT_DAYS) return null;
-  return { title: entry.title, startDate: entry.startDate!, duration: entry.duration! };
+  const duration = entry.duration;
+  if (typeof duration !== 'number' || !Number.isInteger(duration) || duration < 1 || duration > MAX_SPRINT_DAYS) return null;
+  return { title: entry.title, startDate: entry.startDate!, duration };
 }

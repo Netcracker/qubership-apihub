@@ -26,8 +26,8 @@ test('CI runs build and unit checks; browser and screenshot checks stay local', 
   assert.match(ci, /nx affected -t build test/);
   assert.doesNotMatch(ci, /pr-board:test:e2e|pr-board-browser-reports/);
   assert.match(pkg.scripts['test:e2e'], /--project=e2e$/);
-  assert.equal(pkg.scripts['screenshot-test'], 'node scripts/linux-checks.ts --project=screenshots');
-  assert.equal(pkg.scripts['regenerate-screenshots'], 'node scripts/linux-checks.ts --project=screenshots --update-snapshots');
+  assert.equal(pkg.scripts['screenshot-test'], 'node scripts/linuxChecks.ts --project=screenshots');
+  assert.equal(pkg.scripts['regenerate-screenshots'], 'node scripts/linuxChecks.ts --project=screenshots --update-snapshots');
   assert.equal(playwright.projects?.some((project) => project.name === 'screenshots'), process.platform === 'linux');
   assert.ok(readdirSync('e2e/__screenshots__').every((file) => file.endsWith('-linux.png')));
 });

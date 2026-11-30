@@ -1,7 +1,7 @@
 // Browser preferences combined with shared repository, bot, and detection configuration.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { applyLinkColumns, applyLinkOrder, cleanBots, groupsToSave, linkWithGroups, moveStoredBots, readLinkSettings, withDefaultBots } from '../board/link.ts';
+import { applyLinkColumns, applyLinkOrder, cleanBots, groupsToSave, LINK_PARAMS, linkWithGroups, moveStoredBots, readLinkSettings, withDefaultBots } from '../board/link.ts';
 import { groupsToText } from '../board/groups.ts';
 import { loadSettings, saveSettings } from '../settings.ts';
 import type { Settings } from '../settings.ts';
@@ -10,7 +10,7 @@ import { areaCriteriaQuery } from '../model/areas.ts';
 
 export function useBoardSettings() {
   const [start] = useState(() => {
-    const botsSpecified = new URLSearchParams(window.location.search).has('bots');
+    const botsSpecified = new URLSearchParams(window.location.search).has(LINK_PARAMS.bots);
     const bots = moveStoredBots(loadSettings(BUILD_DEFAULTS.groups), readLinkSettings(), botsSpecified);
     const link = withDefaultBots(bots.link, BUILD_DEFAULTS.bots, botsSpecified || bots.moved);
     const columns = applyLinkColumns(bots.settings, link);

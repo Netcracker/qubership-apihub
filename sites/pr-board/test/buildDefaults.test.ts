@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBuildGroups, resolveBuildDefaults } from '../src/build-defaults.ts';
+import { parseBuildGroups, resolveBuildDefaults } from '../src/buildDefaults.ts';
 import { MAX_BOTS, parseBuildBots } from '../src/board/bots.ts';
 import { OFFICIAL_REPO_GROUPS } from '../src/defaults.ts';
 

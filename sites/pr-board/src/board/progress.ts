@@ -40,9 +40,9 @@ export function applyProgress(progress: RepoProgress[], event: RepositoryProgres
     ? { ...p, status: event.status, read: event.read, total: event.total, note: event.note ?? p.note } : p));
 }
 
-function repoLine(p: RepoProgress): string {
-  const count = p.total === null ? 'starting' : p.read + ' of ' + plural(p.total, 'pull request');
-  return p.repo + ': ' + count + (p.note ? '. ' + p.note : '');
+function repoLine(progress: RepoProgress): string {
+  const count = progress.total === null ? 'starting' : progress.read + ' of ' + plural(progress.total, 'pull request');
+  return progress.repo + ': ' + count + (progress.note ? '. ' + progress.note : '');
 }
 
 export function describeProgress(progress: RepoProgress[]): { headline: string; lines: { repo: string; text: string }[] } {

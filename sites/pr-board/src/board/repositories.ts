@@ -48,6 +48,9 @@ export function planRepositories({ dataRepos, linkRepos, groups, viewGroups, not
   const checked = checkedGroups(viewGroups, groups, groupNames);
   const groupRepos = groups.length ? checkedRepositories(groups, checked, shown) : [];
   const wanted = linkRepos.length ? linkRepos : groupRepos;
+  let headerRepos = dataRepos;
+  if (linkRepos.length) headerRepos = linkRepos;
+  else if (notLoaded) headerRepos = wanted;
   return {
     shown,
     groupNames,
@@ -55,14 +58,16 @@ export function planRepositories({ dataRepos, linkRepos, groups, viewGroups, not
     wanted,
     nothingChecked: !linkRepos.length && groups.length > 0 && !groupRepos.length,
     pending: notLoaded ? wanted : boardRepos(dataRepos, wanted).missing,
-    headerRepos: linkRepos.length ? linkRepos : notLoaded ? wanted : dataRepos,
+    headerRepos,
   };
 }
 
 // What Refresh reads: the wanted repositories, or else those of the data, or else the build's; or why it cannot start.
 export function loadTargets(plan: RepositoryPlan, reportRepos: string[], buildRepos: string[]): { names: string[] } | { problem: string } {
   if (plan.nothingChecked) return { problem: 'Check a repository group in the Repositories menu first.' };
-  const names = plan.wanted.length ? plan.wanted : reportRepos.length ? reportRepos : buildRepos;
+  let names = plan.wanted;
+  if (!names.length) names = reportRepos;
+  if (!names.length) names = buildRepos;
   if (!names.length) return { problem: 'Choose the repositories to show in Settings first.' };
   if (names.length > MAX_REPOSITORIES) {
     return { problem: 'The checked groups name ' + names.length + ' repositories; the board reads at most ' + MAX_REPOSITORIES
@@ -91,6 +96,9 @@ export function emptyTableKind({ loading, notLoaded, failed, plan }: {
   plan: Pick<RepositoryPlan, 'wanted' | 'nothingChecked'>;
 }): TableMessageKind {
   if (loading) return 'loading';
-  if (notLoaded) return plan.wanted.length ? 'not-loaded' : plan.nothingChecked ? 'no-groups' : 'no-repos';
+  if (notLoaded) {
+    if (plan.wanted.length) return 'not-loaded';
+    return plan.nothingChecked ? 'no-groups' : 'no-repos';
+  }
   return failed ? 'not-loaded' : 'no-match';
 }

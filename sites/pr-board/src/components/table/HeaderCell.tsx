@@ -22,12 +22,13 @@ export function HeaderCell({ col, index, view, onSort, width, resize }: {
     return <th className={col.cls} scope="col" title={col.hint || ''} style={style}><span>{col.label}</span>{resizer}</th>;
   }
   const active = view.sort === sort;
-  const ariaSort = active ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+  const direction = view.dir === 'asc' ? 'ascending' : 'descending';
+  const arrow = view.dir === 'asc' ? '▲' : '▼';
   return (
-    <th className={col.cls} scope="col" aria-sort={ariaSort} title={col.hint || ''} style={style}>
+    <th className={col.cls} scope="col" aria-sort={active ? direction : 'none'} title={col.hint || ''} style={style}>
       <button type="button" onClick={() => onSort(sort)}>
         {col.label}
-        <span className="arrow" aria-hidden="true">{active ? (view.dir === 'asc' ? '▲' : '▼') : ''}</span>
+        <span className="arrow" aria-hidden="true">{active ? arrow : ''}</span>
       </button>
       {resizer}
     </th>

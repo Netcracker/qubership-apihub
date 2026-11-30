@@ -21,9 +21,9 @@ interface CheckGroup extends FailedCheck {
 // The same job can report from several workflows or events; show it once with a count.
 export function groupChecks(failed: FailedCheck[]): CheckGroup[] {
   const groups = new Map<string, CheckGroup>();
-  for (const c of failed) {
-    const key = [c.name, c.workflow, c.conclusion, c.description].join('|');
-    const group = groups.get(key) || { ...c, count: 0, summary: SUMMARY_CHECKS.has(c.name) };
+  for (const check of failed) {
+    const key = [check.name, check.workflow, check.conclusion, check.description].join('|');
+    const group = groups.get(key) || { ...check, count: 0, summary: SUMMARY_CHECKS.has(check.name) };
     group.count += 1;
     groups.set(key, group);
   }

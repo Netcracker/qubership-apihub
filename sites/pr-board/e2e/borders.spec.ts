@@ -4,8 +4,8 @@ import { ALL, expect, openBoard, rows, test } from './helpers.ts';
 async function expectTableBorders(page: Page) {
   const actual = await page.locator('.table-wrap').evaluate((wrap) => {
     const sides = ['top', 'right', 'bottom', 'left'];
-    const borders = (el: Element) => {
-      const style = getComputedStyle(el);
+    const borders = (element: Element) => {
+      const style = getComputedStyle(element);
       return Object.fromEntries(sides.map((side) => [side, {
         width: style.getPropertyValue(`border-${side}-width`),
         style: style.getPropertyValue(`border-${side}-style`),

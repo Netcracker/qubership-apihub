@@ -28,8 +28,8 @@ export function repositoriesSummary(repos: string[]): string {
   return repos[0] + ' +' + (repos.length - 1) + ' more';
 }
 
-export function plural(n: number, word: string): string {
-  return n + ' ' + word + (n === 1 ? '' : 's');
+export function plural(count: number, word: string): string {
+  return count + ' ' + word + (count === 1 ? '' : 's');
 }
 export function formatAge(days: number): string {
   return days === 0 ? 'today' : plural(days, 'day');
@@ -43,18 +43,22 @@ export function formatAgo(iso: string, now: number): string {
   return days === 1 ? 'yesterday' : days + ' days ago';
 }
 export function displayLogin(actor: Actor): string {
-  return actor.login.replace(/\[bot\]$/, '');
+  return withoutBotSuffix(actor.login);
 }
 export function initials(login: string): string {
-  const name = login.replace(/\[bot\]$/, '');
+  const name = withoutBotSuffix(login);
   const parts = name.split(/[-_.\s]+/).filter(Boolean);
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
 }
 
 export function labelTextColor(hex: string): string {
-  const [r, g, b] = [0, 2, 4].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const [red, green, blue] = [0, 2, 4].map((offset) => {
+    const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > LIGHT_LABEL_LUMINANCE ? 'var(--label-ink-dark)' : 'var(--label-ink-light)';
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > LIGHT_LABEL_LUMINANCE ? 'var(--label-ink-dark)' : 'var(--label-ink-light)';
+}
+
+function withoutBotSuffix(login: string): string {
+  return login.replace(/\[bot\]$/, '');
 }

@@ -6,6 +6,7 @@ import type { FixtureEntry } from '../builders.ts';
 import { caseKit } from './kit.ts';
 
 const FIRST_NUMBER = 9500;
+const DISCUSSION_AUTHORS = ['anna-dev', 'gleb-be', 'chen-li'];
 
 export function commentCases(now: number): FixtureEntry[] {
   const { node, ago } = caseKit(now, FIRST_NUMBER);
@@ -76,7 +77,7 @@ export function commentCases(now: number): FixtureEntry[] {
       title: 'feat(portal-backend): import packages from an OpenAPI registry',
       author: user('gleb-be'), createdAt: ago(9), updatedAt: ago(0, 1),
       comments: conn(Array.from({ length: 14 }, (_, i) => ({
-        createdAt: ago(8 - Math.floor(i / 2), (i % 2) * 5), author: user(i % 3 === 0 ? 'anna-dev' : i % 3 === 1 ? 'gleb-be' : 'chen-li'),
+        createdAt: ago(8 - Math.floor(i / 2), (i % 2) * 5), author: user(DISCUSSION_AUTHORS[i % DISCUSSION_AUTHORS.length]),
         url: PULLS_URL,
         body: 'Discussion comment ' + (i + 1) + (i % 4 === 0 ? ':\n\n- [ ] check the **registry** timeout\n- [x] add `retry`' : '.'),
       }))),

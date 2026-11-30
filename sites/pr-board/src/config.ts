@@ -1,7 +1,7 @@
 // Vite validates and injects repository and team defaults. No credential enters this configuration.
 
 import { parseRepositories } from './repository.ts';
-import type { BuildDefaults } from './build-defaults.ts';
+import type { BuildDefaults } from './buildDefaults.ts';
 
 declare const __PR_BOARD_REPO__: string;
 declare const __PR_BOARD_DEFAULTS__: BuildDefaults;

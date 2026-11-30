@@ -84,12 +84,12 @@ test('area lists match plain labels, module: labels, and title scopes', () => {
 
 // A Map-backed localStorage, or one that throws like a browser with storage blocked.
 function useStorage(blocked = false) {
-  const data = new Map<string, string>();
+  const entries = new Map<string, string>();
   const fail = () => { throw new Error('storage is blocked'); };
   Object.assign(globalThis, {
-    localStorage: { getItem: blocked ? fail : (key: string) => data.get(key) ?? null, setItem: blocked ? fail : (key: string, value: string) => { data.set(key, value); } },
+    localStorage: { getItem: blocked ? fail : (key: string) => entries.get(key) ?? null, setItem: blocked ? fail : (key: string, value: string) => { entries.set(key, value); } },
   });
-  return data;
+  return entries;
 }
 
 test('settings survive a reload through localStorage, and an unreadable entry gives the defaults', () => {

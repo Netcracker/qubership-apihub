@@ -21,6 +21,7 @@ interface DayNote {
 export const MAX_NOTE_CHARS = 20000;
 export const NOTES_KEY = 'apihub-pr-board.notes';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const UNKNOWN_NOTE_UPDATED_AT = new Date(0).toISOString();
 
 // Typing a note and clearing it: an empty document is removed.
 export function setNote(notes: Notes, key: string, text: string, now: number): Notes {
@@ -46,9 +47,9 @@ export function withUnsaved(stored: Notes, unsaved: UnsavedNotes): Notes {
 }
 
 function isDayNote(value: unknown): value is DayNote {
-  const entry = value as Partial<DayNote> | null;
-  return !!entry && typeof entry === 'object' && typeof entry.date === 'string' && DAY.test(entry.date)
-    && typeof entry.asked === 'boolean' && typeof entry.text === 'string';
+  if (!value || typeof value !== 'object') return false;
+  return 'date' in value && typeof value.date === 'string' && DAY.test(value.date)
+    && 'asked' in value && typeof value.asked === 'boolean' && 'text' in value && typeof value.text === 'string';
 }
 
 // One paragraph per day, newest first: "**2026-10-28** ✓ Fixed the tests".
@@ -66,9 +67,9 @@ export function parseNotes(value: unknown): { notes: Notes; migrated: boolean } 
     if (Array.isArray(entry)) {
       migrated = true;
       const text = dayNotesToText(entry);
-      if (text) notes[key] = { text, updatedAt: new Date(0).toISOString() };
+      if (text) notes[key] = { text, updatedAt: UNKNOWN_NOTE_UPDATED_AT };
     } else if (entry && typeof entry === 'object' && typeof entry.text === 'string' && entry.text.trim()) {
-      const updatedAt = typeof entry.updatedAt === 'string' ? entry.updatedAt : new Date(0).toISOString();
+      const updatedAt = typeof entry.updatedAt === 'string' ? entry.updatedAt : UNKNOWN_NOTE_UPDATED_AT;
       notes[key] = { text: entry.text.slice(0, MAX_NOTE_CHARS), updatedAt };
     }
   }

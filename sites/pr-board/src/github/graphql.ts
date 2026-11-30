@@ -1,11 +1,9 @@
 // Reads every open pull request through the GraphQL API, page by page.
 
-import { repositoryName } from '../repository.ts';
+import { repositoryName, type Repository } from '../repository.ts';
 import { sameName } from '../names.ts';
-import type { Repository } from '../repository.ts';
 import type { Actor, PullRequest, Report } from '../types.ts';
-import { GitHubError } from './http.ts';
-import type { Fetch } from './http.ts';
+import { GitHubError, type Fetch } from './http.ts';
 import { nodes, normalizePullRequest } from './normalize.ts';
 import {
   ALL_PARTS, AVATAR_SIZE, CHECKS_PAGE_SIZE, COMMENTS_FETCHED, MIN_PAGE_SIZE, OPEN_PULL_REQUESTS_QUERY, PAGE_SIZE, PROJECT_FIELDS,
@@ -14,7 +12,8 @@ import {
 import type { QueryParts, QueryVariables } from './query.ts';
 import type { RawPullRequest, RawResponse } from './raw.ts';
 
-export const GRAPHQL_URL = 'https://api.github.com/graphql';
+const GRAPHQL_URL = 'https://api.github.com/graphql';
+const ERROR_BODY_LIMIT = 300;
 
 // What one repository's read is doing, for the loading status.
 export interface RepositoryProgress {
@@ -57,7 +56,7 @@ async function postQuery(fetchImpl: Fetch, endpoint: string, token: string, vari
   }
   if (!response.ok) {
     const text = await response.text();
-    throw new GitHubError('GitHub API returned HTTP ' + response.status + ': ' + text.slice(0, 300), response.status);
+    throw new GitHubError('GitHub API returned HTTP ' + response.status + ': ' + text.slice(0, ERROR_BODY_LIMIT), response.status);
   }
   try {
     return await response.json();
@@ -92,14 +91,17 @@ const PARALLEL_READS = 4;
 function unreadableRepository(body: RawResponse, repo: string): string | null {
   if (body.data && body.data.repository) return null;
   const errors = body.errors || [];
-  if (!errors.length) return 'Repository ' + repo + ' was not found, or the token cannot read it.';
-  if (!errors.every((error) => (error.path || []).join('.') === 'repository')) return null;
-  if (errors.every((error) => error.type === 'NOT_FOUND')) return 'Repository ' + repo + ' was not found, or the token cannot read it.';
+  if (!errors.every((error) => graphqlErrorPath(error) === 'repository')) return null;
+  if (!errors.length || errors.every((error) => error.type === 'NOT_FOUND')) return 'Repository ' + repo + ' was not found, or the token cannot read it.';
   return 'Repository ' + repo + ' cannot be read with this token: ' + errors[0].message;
 }
 
+function graphqlErrorPath(error: NonNullable<RawResponse['errors']>[number]): string {
+  return (error.path || []).join('.');
+}
+
 function graphqlError(error: NonNullable<RawResponse['errors']>[number]): GitHubError {
-  const path = (error.path || []).join('.');
+  const path = graphqlErrorPath(error);
   return new GitHubError('GitHub GraphQL error' + (path ? ' at ' + path : '') + ': ' + error.message, 200);
 }
 
@@ -149,10 +151,10 @@ async function readRepository(repository: Repository, several: boolean, options:
     // GitHub's spelling of the name, so the same repository typed in another case keeps the same PR keys.
     const canonical = body.data && body.data.repository && body.data.repository.nameWithOwner;
     if (typeof canonical === 'string' && sameName(canonical, repo)) repo = canonical;
-    const who = body.data && body.data.viewer;
-    if (who && typeof who.login === 'string') viewer = { login: who.login, avatarUrl: typeof who.avatarUrl === 'string' ? who.avatarUrl : null, bot: false };
+    const rawViewer = body.data && body.data.viewer;
+    if (rawViewer && typeof rawViewer.login === 'string') viewer = { login: rawViewer.login, avatarUrl: typeof rawViewer.avatarUrl === 'string' ? rawViewer.avatarUrl : null, bot: false };
     const connection = body.data && body.data.repository && body.data.repository.pullRequests;
-    const fieldsRefused = (body.errors || []).find((error) => (error.path || []).join('.').includes('projectItems'));
+    const fieldsRefused = (body.errors || []).find((error) => graphqlErrorPath(error).includes('projectItems'));
     if (connection && fieldsRefused && withProjectFields) {
       // The repository starts over, so no PR keeps fields that later ones lack.
       withProjectFields = false;
@@ -163,7 +165,7 @@ async function readRepository(repository: Repository, several: boolean, options:
       continue;
     }
     for (const error of body.errors || []) {
-      const path = (error.path || []).join('.');
+      const path = graphqlErrorPath(error);
       if (!connection || !path.includes('projectsV2')) throw graphqlError(error);
       projectsAvailable = false;
       warnings.add('Project membership is unavailable for this token: ' + error.message);
@@ -213,7 +215,10 @@ export async function fetchOpenPullRequests({
   if (!read.length) throw new GitHubError('None of the repositories ' + repositories.map(repositoryName).join(', ') + ' was found.', 404);
   for (const result of read) for (const warning of result.warnings) warnings.add(warning);
   const prs = read.flatMap((result) => result.prs);
-  prs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  prs.sort((a, b) => {
+    if (a.createdAt < b.createdAt) return 1;
+    return a.createdAt > b.createdAt ? -1 : 0;
+  });
   const viewer = read.map((result) => result.viewer).find(Boolean);
   return {
     ...(viewer ? { viewer } : {}),

@@ -7,7 +7,7 @@ import { completeReviewerOrder, DEFAULT_REVIEWER_ORDER } from './board/reviewers
 import type { ReviewerGroup } from './board/reviewers.ts';
 import { AREAS, parseAreaCriteria } from './model/areas.ts';
 import { OFFICIAL_REPO_GROUPS } from './defaults.ts';
-import { COLUMNS, orderToKeep } from './board/columns.ts';
+import { isColumnId, orderToKeep } from './board/columns.ts';
 import { isRepositoryName, MAX_REPOSITORIES } from './repository.ts';
 import { parseList, uniqueNames } from './names.ts';
 import { DEFAULT_RULES } from './model/rules.ts';
@@ -19,7 +19,7 @@ export type Density = 'comfortable' | 'compact';
 export type ReviewColumn = 'code' | 'list';
 
 // Minutes between live loads; 0 turns them off.
-export type RefreshMinutes = 0 | 2 | 5 | 10 | 30;
+type RefreshMinutes = 0 | 2 | 5 | 10 | 30;
 
 export interface Settings {
   rules: Rules;
@@ -52,17 +52,16 @@ export const REFRESH_INTERVALS: [RefreshMinutes, string][] = [[0, 'Off'], [2, '2
 const SETTINGS_KEY = 'apihub-pr-board.settings';
 
 export function isValidStaleDays(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= MIN_STALE_DAYS && (value as number) <= MAX_STALE_DAYS;
+  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_STALE_DAYS && value <= MAX_STALE_DAYS;
 }
 
-// Splits a comma- or space-separated list of logins or labels.
 function pick<T extends string | number>(value: unknown, options: [T, string][], fallback: T): T {
   const option = options.find(([id]) => id === value);
   return option ? option[0] : fallback;
 }
 
 function migrateAreaModules(value: unknown) {
-  const stored = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const stored = toStoredObject(value);
   const areas: Record<string, unknown> = {};
   for (const area of AREAS) {
     const list = stored[area.id];
@@ -76,8 +75,8 @@ function parseGroups(value: unknown): RepoGroup[] {
   if (!Array.isArray(value)) return [];
   const names = new Set<string>();
   return value.flatMap((entry): RepoGroup[] => {
-    const group = entry as Partial<RepoGroup> | null;
-    if (!group || typeof group !== 'object' || typeof group.name !== 'string' || !group.name.trim() || !Array.isArray(group.repos)) return [];
+    const group = toStoredObject(entry);
+    if (typeof group.name !== 'string' || !group.name.trim() || !Array.isArray(group.repos)) return [];
     const name = group.name.trim();
     const repos = uniqueNames(group.repos.filter(isRepositoryName)).slice(0, MAX_REPOSITORIES);
     if (!repos.length || names.has(name.toLowerCase()) || groupNameError(name)) return [];
@@ -87,14 +86,14 @@ function parseGroups(value: unknown): RepoGroup[] {
 }
 
 export function parseSettings(value: unknown, defaultGroups: RepoGroup[] = OFFICIAL_REPO_GROUPS): Settings {
-  const stored = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  const rules = (stored.rules && typeof stored.rules === 'object' ? stored.rules : {}) as Record<string, unknown>;
+  const stored = toStoredObject(value);
+  const rules = toStoredObject(stored.rules);
   return {
     rules: {
       staleDays: isValidStaleDays(rules.staleDays) ? rules.staleDays : DEFAULT_RULES.staleDays,
       checkTitle: typeof rules.checkTitle === 'boolean' ? rules.checkTitle : DEFAULT_RULES.checkTitle,
       requireIssue: typeof rules.requireIssue === 'boolean' ? rules.requireIssue : DEFAULT_RULES.requireIssue,
-      extraBots: Array.isArray(rules.extraBots) ? parseList(rules.extraBots.filter((l) => typeof l === 'string').join(' ')) : DEFAULT_RULES.extraBots,
+      extraBots: Array.isArray(rules.extraBots) ? parseList(rules.extraBots.filter((login) => typeof login === 'string').join(' ')) : DEFAULT_RULES.extraBots,
       areaCriteria: parseAreaCriteria(rules.areaCriteria ?? migrateAreaModules(rules.areaModules)),
     },
     theme: pick(stored.theme, THEMES, DEFAULT_SETTINGS.theme),
@@ -105,7 +104,7 @@ export function parseSettings(value: unknown, defaultGroups: RepoGroup[] = OFFIC
     showLabels: typeof stored.showLabels === 'boolean' ? stored.showLabels : DEFAULT_SETTINGS.showLabels,
     // An id no column has any more, such as one from an older version, is dropped.
     hiddenColumns: Array.isArray(stored.hiddenColumns)
-      ? [...new Set(stored.hiddenColumns.filter((id): id is string => typeof id === 'string' && COLUMNS.some((column) => column.id === id)))]
+      ? [...new Set(stored.hiddenColumns.filter((id): id is string => typeof id === 'string' && isColumnId(id)))]
       : [],
     columnOrder: Array.isArray(stored.columnOrder) ? orderToKeep(stored.columnOrder.filter((id): id is string => typeof id === 'string')) : [],
     repoGroups: Array.isArray(stored.repoGroups) ? parseGroups(stored.repoGroups) : defaultGroups,
@@ -132,4 +131,8 @@ export function saveSettings(settings: Settings) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch { /* storage is blocked; settings live only for this page load */ }
+}
+
+function toStoredObject(value: unknown): Record<string, unknown> {
+  return (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 }

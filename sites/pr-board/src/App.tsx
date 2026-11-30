@@ -39,7 +39,7 @@ import { useColumnWidths } from './hooks/useColumnWidths.ts';
 import { useLiveLoad } from './hooks/useLiveLoad.ts';
 import { useNotes } from './hooks/useNotes.ts';
 import { useNoteText } from './hooks/useNoteText.ts';
-import { useReportData } from './hooks/useReportData.ts';
+import { useReportData, type ReportData } from './hooks/useReportData.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { derive } from './model/derive.ts';
 import { pullRequestKey } from './model/report.ts';
@@ -199,6 +199,7 @@ export function App() {
   const reviewView = useMemo(() => ({ list: settings.reviewColumn === 'list', viewer, order: settings.reviewerOrder }),
     [settings.reviewColumn, viewer, settings.reviewerOrder]);
   const headerRepos = plan.headerRepos;
+  const missingReposSource = missingReposSourceOf(notLoaded, data.source);
 
   return (
     <ApiContext.Provider value={api}><RulesContext.Provider value={rules}><NotesContext.Provider value={notesApi}><ReviewViewContext.Provider value={reviewView}>
@@ -210,29 +211,29 @@ export function App() {
         <div className="masthead-side">
           <Tiles base={base} active={activeQuick} viewer={viewer}
             setQuick={(quick) => patch({ quick: !viewer && view.quick.includes('mine') ? [...quick, 'mine'] : quick })} />
-          {report ? <UpdateInfo report={report} live={data.source === 'live'} now={now} refreshMinutes={settings.refreshMinutes} /> : null}
+          {report && <UpdateInfo report={report} live={data.source === 'live'} now={now} refreshMinutes={settings.refreshMinutes} />}
           <RefreshControl token={token} setToken={setToken} refreshing={refreshing} onRefresh={refresh} onAskToken={() => setAskingToken(true)}
             settings={settings} onSettingsChange={changeSettings} columns={offeredColumns}
             repositories={{ requested: link.repos, available: dataRepos, onChange: setRepos }}
             canResetWidths={canResetWidths} onResetWidths={resetWidths} onOpenWizard={() => setWizardOpen(true)} />
-          {viewerActor ? <ViewerBadge viewer={viewerActor} /> : null}
+          {viewerActor && <ViewerBadge viewer={viewerActor} />}
         </div>
       </header>
 
-      {refreshError ? <div className="banner bad" role="alert">Refresh failed. {refreshError}</div> : null}
-      {showProblem && problem ? <div className="banner warn" role="alert">{problem}</div> : null}
-      {data.status === 'error' ? (
+      {refreshError && <div className="banner bad" role="alert">Refresh failed. {refreshError}</div>}
+      {showProblem && problem && <div className="banner warn" role="alert">{problem}</div>}
+      {data.status === 'error' && (
         <div className="banner bad" role="alert">
           {data.error} Use Refresh with a token to load live data.
         </div>
-      ) : null}
+      )}
       {pending.length && (report || data.noSnapshot) && !refreshing ? (
         <div className="banner warn">
-          {missingReposMessage(pending, !!token, notLoaded ? 'none' : data.source === 'live' ? 'live' : 'snapshot')}
+          {missingReposMessage(pending, !!token, missingReposSource)}
           {token ? null : <button type="button" className="btn banner-action" onClick={() => setAskingToken(true)}>Add token</button>}
         </div>
       ) : null}
-      {report && report.warnings.length ? <div className="banner warn">{report.warnings.map((w) => <div key={w}>{w}</div>)}</div> : null}
+      {report && report.warnings.length ? <div className="banner warn">{report.warnings.map((warning) => <div key={warning}>{warning}</div>)}</div> : null}
 
       <div className="toolbar">
         <label className="sr-only" htmlFor="pr-search">Search pull requests</label>
@@ -278,12 +279,17 @@ export function App() {
       {load && (rows.length || load.finished) ? <LoadStatus load={load} floating /> : null}
       <LoadAnnouncer load={load} />
       <LegendBar />
-      {wizardOpen ? <SetupWizard settings={settings} onChange={changeSettings} onClose={closeWizard} /> : null}
-      {inviting && !askingToken ? <WizardInvite onStart={startTour} onDismiss={dismissInvite} /> : null}
-      {askingToken ? (
+      {wizardOpen && <SetupWizard settings={settings} onChange={changeSettings} onClose={closeWizard} />}
+      {inviting && !askingToken && <WizardInvite onStart={startTour} onDismiss={dismissInvite} />}
+      {askingToken && (
         <TokenDialog onClose={closeTokenDialog}
           onSave={(value) => { setToken(value); setAskingToken(false); refresh(value); }} />
-      ) : null}
+      )}
     </ReviewViewContext.Provider></NotesContext.Provider></RulesContext.Provider></ApiContext.Provider>
   );
+}
+
+function missingReposSourceOf(notLoaded: boolean, source: ReportData['source']): Parameters<typeof missingReposMessage>[2] {
+  if (notLoaded) return 'none';
+  return source === 'live' ? 'live' : 'snapshot';
 }

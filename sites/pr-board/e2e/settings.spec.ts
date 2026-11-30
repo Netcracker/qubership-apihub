@@ -1,18 +1,8 @@
 import type { Page } from '@playwright/test';
-import { ALL, expect, openBoard, query, rows, test } from './helpers.ts';
+import { ALL, expect, openBoard, openSettings, query, rows, test, tileCount, TOKEN_KEY } from './helpers.ts';
 
 const SETTINGS_KEY = 'apihub-pr-board.settings';
-const TOKEN_KEY = 'apihub-pr-board.token';
 const WIDTHS_KEY = 'apihub-pr-board.columns';
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: /^Settings/ }).click();
-  return page.getByRole('dialog', { name: 'Settings' });
-}
-
-async function tileCount(page: Page, label: string) {
-  return Number(await page.locator('.tile').filter({ hasText: label }).locator('.count').textContent());
-}
 
 function stored(page: Page, key: string) {
   return page.evaluate((k) => localStorage.getItem(k), key);

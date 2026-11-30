@@ -18,9 +18,9 @@ function reportRepos(report: { repos?: unknown; repo?: unknown }): string[] {
 }
 
 // The number reaches REST paths, so an entry without a positive whole number is not a PR.
-function isPullRequest(value: unknown): value is PullRequest {
+function hasPullRequestNumber(value: unknown): value is Entry & { number: number } {
   const number = value && typeof value === 'object' ? (value as { number?: unknown }).number : null;
-  return Number.isInteger(number) && (number as number) > 0;
+  return typeof number === 'number' && Number.isInteger(number) && number > 0;
 }
 
 type Entry = Record<string, unknown>;
@@ -28,7 +28,7 @@ type Entry = Record<string, unknown>;
 const isObject = (value: unknown): value is Entry => !!value && typeof value === 'object';
 const text = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
-  (allowed as readonly unknown[]).includes(value) ? value as T : fallback;
+  allowed.find((candidate) => candidate === value) ?? fallback;
 // A list keeps only the entries a check accepts; anything that is not a list is empty.
 const listOf = <T>(value: unknown, keep: (entry: Entry) => boolean): T[] =>
   (Array.isArray(value) ? value.filter((entry) => isObject(entry) && keep(entry)) : []) as T[];
@@ -37,7 +37,7 @@ const date = (value: unknown, fallback: string) => (typeof value === 'string' &&
 
 // Every field a row reads, checked and given a default, so one broken entry cannot blank the page. Fields from
 // before types, labels, or project fields were collected get none.
-function readPullRequest(pr: Entry, repo: string, generatedAt: string): PullRequest {
+function readPullRequest(pr: Entry & { number: number }, repo: string, generatedAt: string): PullRequest {
   const author = isObject(pr.author) && hasLogin(pr.author) ? pr.author as unknown as PullRequest['author'] : null;
   const createdAt = date(pr.createdAt, generatedAt);
   const issues = listOf<Entry>(pr.issues, (issue) => typeof issue.title === 'string' && typeof issue.url === 'string')
@@ -54,7 +54,7 @@ function readPullRequest(pr: Entry, repo: string, generatedAt: string): PullRequ
   return {
     ...(pr as unknown as PullRequest),
     repo,
-    number: pr.number as number,
+    number: pr.number,
     title: text(pr.title),
     url: text(pr.url),
     draft: pr.draft === true,
@@ -99,7 +99,7 @@ export function parseReport(value: unknown): Report {
     generatedAt,
     runUrl: typeof report.runUrl === 'string' ? report.runUrl : null,
     warnings: Array.isArray(report.warnings) ? report.warnings.filter((w) => typeof w === 'string') : [],
-    prs: (report.prs as unknown[]).filter(isPullRequest)
-      .map((pr) => readPullRequest(pr as unknown as Entry, known(pr.repo) ? pr.repo : fallback, generatedAt)),
+    prs: (report.prs as unknown[]).filter(hasPullRequestNumber)
+      .map((pr) => readPullRequest(pr, known(pr.repo) ? pr.repo : fallback, generatedAt)),
   };
 }

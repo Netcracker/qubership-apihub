@@ -31,6 +31,7 @@ export const Row = memo(function Row({ pr, now, columns, repos, showLabels, grou
   const cls = ['ci-' + pr.ci, pr.example ? 'example' : ''].join(' ').trim();
   const prName = 'PR ' + (repos.length > 1 ? repositoryLabel(pr.repo, repos) : '') + '#' + pr.number;
   const merge = MERGE[pr.mergeable];
+  const showBaseBranch = pr.base !== 'main';
   const link = (content: ReactNode) => <a href={pr.url} target="_blank" rel="noopener">{content}</a>;
   const cells: Record<string, ReactNode> = {
     repo: (
@@ -45,11 +46,11 @@ export const Row = memo(function Row({ pr, now, columns, repos, showLabels, grou
     title: (
       <td key="title" className="c-title">
         <div className="pr-title">{link(pr.title)}<NoteButton pr={pr} /></div>
-        {(pr.draft || pr.base !== 'main' || pr.example || (showLabels && pr.labels.length)) ? (
+        {(pr.draft || showBaseBranch || pr.example || (showLabels && pr.labels.length)) ? (
           <div className="sub">
             {pr.example ? <span className="chip example">example</span> : null}
             {pr.draft ? <span className="chip draft">Draft</span> : null}
-            {pr.base !== 'main' ? <span className="chip branch" title="Target branch">→ {pr.base}</span> : null}
+            {showBaseBranch ? <span className="chip branch" title="Target branch">→ {pr.base}</span> : null}
             {showLabels ? <LabelList labels={pr.labels} activeLabels={activeLabels} onToggle={onToggleLabel} /> : null}
           </div>
         ) : null}

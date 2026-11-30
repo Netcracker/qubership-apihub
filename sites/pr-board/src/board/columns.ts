@@ -34,7 +34,7 @@ export const COLUMNS: Column[] = [
   { id: 'comment', sort: null, label: 'Last comment', cls: 'c-comment', width: 270 },
   { id: 'attention', sort: 'attention', label: 'Attention', cls: 'c-attn', width: 104, hint: 'Click an icon to see why the PR needs attention' },
 ];
-export const DEFAULT_WIDTHS: Widths = Object.fromEntries(COLUMNS.map((c) => [c.id, c.width]));
+export const DEFAULT_WIDTHS: Widths = Object.fromEntries(COLUMNS.map((column) => [column.id, column.width]));
 // The Review column as a list of reviewers starts wide enough for an avatar, a login, and an icon.
 const REVIEWERS_LIST_PX = 180;
 export const REVIEWERS_LIST_WIDTHS: Widths = { ...DEFAULT_WIDTHS, review: REVIEWERS_LIST_PX };
@@ -43,7 +43,7 @@ export const REVIEWERS_LIST_WIDTHS: Widths = { ...DEFAULT_WIDTHS, review: REVIEW
 export const FLEX_COLUMNS = ['title', 'comment'];
 
 const DEFAULT_ORDER = COLUMNS.map((column) => column.id);
-const isColumnId = (id: string) => DEFAULT_ORDER.includes(id);
+export const isColumnId = (id: string) => DEFAULT_ORDER.includes(id);
 
 // Every column id once: the known ones of the order given, then the rest in the default order. An id from a
 // newer version is dropped, and a column added later goes where it is by default.
@@ -65,9 +65,9 @@ export function moveColumn(order: string[], id: string, step: -1 | 1, offered: s
   const visible = full.filter((columnId) => offered.includes(columnId));
   const neighbor = visible[visible.indexOf(id) + step];
   if (!neighbor || !visible.includes(id)) return full;
-  const a = full.indexOf(id);
-  const b = full.indexOf(neighbor);
-  [full[a], full[b]] = [full[b], full[a]];
+  const index = full.indexOf(id);
+  const neighborIndex = full.indexOf(neighbor);
+  [full[index], full[neighborIndex]] = [full[neighborIndex], full[index]];
   return full;
 }
 
@@ -86,9 +86,9 @@ export function isColumnShown(column: Column, hiddenColumns: string[]): boolean 
 // column takes the spare width only while Pull request is being resized and Last comment is hidden; the last column
 // is never Pull request, so the one being resized still stays as dragged.
 export function fitToWidth(base: Widths, available: number, resizingId: string | null, columns: Column[]): Widths {
-  const total = columns.reduce((sum, c) => sum + base[c.id], 0);
+  const total = columns.reduce((sum, column) => sum + base[column.id], 0);
   if (!available || total >= available) return base;
-  let flex = FLEX_COLUMNS.filter((id) => id !== resizingId && columns.some((c) => c.id === id));
+  let flex = FLEX_COLUMNS.filter((id) => id !== resizingId && columns.some((column) => column.id === id));
   if (!flex.length) flex = [columns[columns.length - 1].id];
   const extra = available - total;
   const share = Math.floor(extra / flex.length);

@@ -1,5 +1,6 @@
 // Corner cases. CI: running checks, every kind of failure, and missing or partial check details.
 
+import { CHECKS_PAGE_SIZE } from '../../../src/github/query.ts';
 import { checks, conn, rollup, run, user } from '../builders.ts';
 import type { FixtureEntry } from '../builders.ts';
 import { caseKit } from './kit.ts';
@@ -35,7 +36,7 @@ export function checkCases(now: number): FixtureEntry[] {
     node('CI is failing, but no failed check is in the first 100 of 140 that were read.', {
       title: 'chore(ci): split the e2e matrix by module',
       author: user('anna-dev'), createdAt: ago(1), updatedAt: ago(0, 4),
-      commits: rollup('FAILURE', checks(Array.from({ length: 100 }, (_, i) => run('matrix-' + (i + 1), 'SUCCESS')), { totalCount: 140, hasNextPage: true })),
+      commits: rollup('FAILURE', checks(Array.from({ length: CHECKS_PAGE_SIZE }, (_, i) => run('matrix-' + (i + 1), 'SUCCESS')), { totalCount: 140, hasNextPage: true })),
     }),
     node('CI is failing, but check details were not collected (older prs.json or a token without access).', {
       title: 'fix(agent): handle empty namespace list',

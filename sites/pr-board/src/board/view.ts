@@ -9,6 +9,11 @@ import type { AreaId, DerivedPullRequest } from '../types.ts';
 import { AUTHOR_GROUP_IDS, AuthorGroup, type AuthorPreset, type AuthorsFilter, isAuthorPreset } from './authors.ts';
 import { CI, MERGE, REVIEW } from './states.ts';
 
+const VIEW_PARAMS = {
+  query: 'q', authors: 'authors', authorGroups: 'authorgroups', draft: 'draft', area: 'area', quick: 'quick',
+  priority: 'priority', groups: 'groups', sort: 'sort', direction: 'dir',
+} as const;
+
 interface QuickFilter {
   id: string;
   label: string;
@@ -84,49 +89,50 @@ export const DEFAULT_VIEW: View = { q: '', authors: null, draft: 'ready', area: 
 export function parseView(search: string): View {
   const view = { ...DEFAULT_VIEW };
   const params = new URLSearchParams(search);
-  const q = params.get('q');
+  const q = params.get(VIEW_PARAMS.query);
   if (q !== null) view.q = q;
-  const authors = params.get('authors');
+  const authors = params.get(VIEW_PARAMS.authors);
   if (authors !== null) view.authors = isAuthorPreset(authors) ? authors : commaList(authors);
-  const authorGroups = params.get('authorgroups');
+  const authorGroups = params.get(VIEW_PARAMS.authorGroups);
   if (authorGroups !== null) {
     const selected = commaList(authorGroups);
     const groups = AUTHOR_GROUP_IDS.filter((id) => selected.includes(id));
     if (groups.length || !selected.length) view.authors = { groups };
   }
-  const draft = DRAFT_OPTIONS.find(([id]) => id === params.get('draft'));
+  const draft = DRAFT_OPTIONS.find(([id]) => id === params.get(VIEW_PARAMS.draft));
   if (draft) view.draft = draft[0];
-  const area = AREA_OPTIONS.find(([id]) => id === (params.get('area') === 'ui' ? 'fe' : params.get('area')));
+  const areaValue = params.get(VIEW_PARAMS.area);
+  const area = AREA_OPTIONS.find(([id]) => id === (areaValue === 'ui' ? 'fe' : areaValue));
   if (area) view.area = area[0];
-  const quick = params.get('quick');
+  const quick = params.get(VIEW_PARAMS.quick);
   if (quick !== null) view.quick = [...new Set(quick.split(','))].filter((id) => QUICK.some((f) => f.id === id));
-  const priority = params.get('priority');
+  const priority = params.get(VIEW_PARAMS.priority);
   if (priority !== null) view.priority = commaList(priority).slice(0, MAX_PRIORITIES);
-  const groups = params.get('groups');
+  const groups = params.get(VIEW_PARAMS.groups);
   if (groups !== null) view.groups = commaList(groups).slice(0, MAX_GROUP_ENTRIES);
-  const sort = params.get('sort');
+  const sort = params.get(VIEW_PARAMS.sort);
   if (isSortKey(sort)) view.sort = sort;
-  const dir = params.get('dir');
+  const dir = params.get(VIEW_PARAMS.direction);
   if (dir === 'asc' || dir === 'desc') view.dir = dir;
   return view;
 }
 // The URL query for a view, without the defaults, so the default view has a clean address.
 export function viewQuery(view: View): string {
   const params = new URLSearchParams();
-  if (view.q) params.set('q', view.q);
+  if (view.q) params.set(VIEW_PARAMS.query, view.q);
   if (view.authors && typeof view.authors === 'object' && !Array.isArray(view.authors)) {
     const selected = view.authors.groups;
     const groups = AUTHOR_GROUP_IDS.filter((id) => selected.includes(id));
-    if (groups.length !== 1 || groups[0] !== AuthorGroup.Humans) params.set('authorgroups', groups.join(','));
-  } else if (view.authors) params.set('authors', authorsValue(view.authors));
-  if (view.draft !== DEFAULT_VIEW.draft) params.set('draft', view.draft);
-  if (view.area !== DEFAULT_VIEW.area) params.set('area', view.area);
-  if (view.quick.length) params.set('quick', view.quick.join(','));
-  if (view.priority.length) params.set('priority', view.priority.join(','));
-  if (view.groups) params.set('groups', view.groups.join(','));
+    if (groups.length !== 1 || groups[0] !== AuthorGroup.Humans) params.set(VIEW_PARAMS.authorGroups, groups.join(','));
+  } else if (view.authors) params.set(VIEW_PARAMS.authors, authorsValue(view.authors));
+  if (view.draft !== DEFAULT_VIEW.draft) params.set(VIEW_PARAMS.draft, view.draft);
+  if (view.area !== DEFAULT_VIEW.area) params.set(VIEW_PARAMS.area, view.area);
+  if (view.quick.length) params.set(VIEW_PARAMS.quick, view.quick.join(','));
+  if (view.priority.length) params.set(VIEW_PARAMS.priority, view.priority.join(','));
+  if (view.groups) params.set(VIEW_PARAMS.groups, view.groups.join(','));
   if (view.sort !== DEFAULT_VIEW.sort || view.dir !== DEFAULT_VIEW.dir) {
-    params.set('sort', view.sort);
-    params.set('dir', view.dir);
+    params.set(VIEW_PARAMS.sort, view.sort);
+    params.set(VIEW_PARAMS.direction, view.dir);
   }
   return params.toString();
 }
@@ -149,7 +155,7 @@ export function writeView(view: View, extraQuery = '') {
 
 // The priorities of a PR's linked issues, lowercased.
 function prioritiesOf(pr: DerivedPullRequest): string[] {
-  return pr.issues.filter((issue) => issue.priority).map((issue) => issue.priority!.name.toLowerCase());
+  return priorityNames(pr).map((name) => name.toLowerCase());
 }
 
 export function matchesPriority(pr: DerivedPullRequest, selected: string[]): boolean {
@@ -168,7 +174,7 @@ export function countWithoutPriority(prs: DerivedPullRequest[]): number {
 export function collectPriorities(prs: DerivedPullRequest[]): { name: string; count: number }[] {
   const counts = new Map<string, { name: string; count: number }>();
   for (const pr of prs) {
-    for (const name of new Set(pr.issues.filter((issue) => issue.priority).map((issue) => issue.priority!.name))) {
+    for (const name of new Set(priorityNames(pr))) {
       const entry = counts.get(name.toLowerCase()) || { name, count: 0 };
       entry.count += 1;
       counts.set(name.toLowerCase(), entry);
@@ -203,4 +209,8 @@ export function visibleRows(prs: DerivedPullRequest[], view: Pick<View, 'quick' 
     const order = typeof ka === 'string' ? ka.localeCompare(kb as string, 'en', { sensitivity: 'base' }) : ka - (kb as number);
     return sign * Math.sign(order) || b.number - a.number || a.repo.localeCompare(b.repo);
   });
+}
+
+function priorityNames(pr: DerivedPullRequest): string[] {
+  return pr.issues.flatMap((issue) => issue.priority ? [issue.priority.name] : []);
 }

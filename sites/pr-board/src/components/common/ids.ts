@@ -1,5 +1,4 @@
-// Values several components share. They live apart from the components, so no component imports another one only
-// for a constant, which made the header and the settings dialogs import each other in a circle.
+// Shared constants live outside components to avoid circular imports between the header and settings dialogs.
 
 // Focus goes back to the Settings button when a dialog closes and what opened it is gone.
 export const SETTINGS_BUTTON_ID = 'settings-button';

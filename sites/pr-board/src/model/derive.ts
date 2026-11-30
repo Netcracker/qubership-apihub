@@ -3,7 +3,7 @@
 import { DAY_MS } from '../board/format.ts';
 import { sameName } from '../names.ts';
 import { GHOST_LOGIN } from '../types.ts';
-import type { DerivedPullRequest, PullRequest, Sprint } from '../types.ts';
+import type { AreaId, DerivedPullRequest, PullRequest, Sprint } from '../types.ts';
 import { areasOf } from './areas.ts';
 import { cleanCommentText } from './comments.ts';
 import { attentionReasons, DEFAULT_RULES, isBot } from './rules.ts';
@@ -13,7 +13,7 @@ export function daysBetween(fromIso: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(fromIso)) / DAY_MS));
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = (part: number) => String(part).padStart(2, '0');
 
 // The viewer's local calendar day as YYYY-MM-DD.
 function localDay(time: number): string {
@@ -27,13 +27,12 @@ function addDays(day: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
-// Iteration dates have no time zone, so a sprint is current while the viewer's local day is between its start date
-// and its last day.
 // The first and last day of a sprint as YYYY-MM-DD.
 export function sprintDays(sprint: Sprint): { first: string; last: string } {
   return { first: sprint.startDate, last: addDays(sprint.startDate, sprint.duration - 1) };
 }
 
+// Iteration dates have no time zone, so use the viewer's local day for both boundaries.
 export function isCurrentSprint(sprint: Sprint | null, now: number): boolean {
   if (!sprint) return false;
   const today = localDay(now);
@@ -41,7 +40,7 @@ export function isCurrentSprint(sprint: Sprint | null, now: number): boolean {
   return today >= first && today <= last;
 }
 
-// on a PR the viewer did not open, a personal review request is new, or again after an earlier review.
+// On a PR the viewer did not open, a personal review request is new, or again after an earlier review.
 export function myReview(pr: PullRequest, viewer: string): DerivedPullRequest['myReview'] {
   if (!viewer || (pr.author && sameName(pr.author.login, viewer))) return null;
   if (!pr.requestedReviewers.some((r) => !r.team && sameName(r.login, viewer))) return null;
@@ -50,8 +49,7 @@ export function myReview(pr: PullRequest, viewer: string): DerivedPullRequest['m
 
 export function derive(pr: PullRequest, now: number, rules: Rules = DEFAULT_RULES, viewer = ''): DerivedPullRequest {
   const ageDays = daysBetween(pr.createdAt, now);
-  const { comments, labels, reviewers, requestedReviewers } = pr;
-  const latestComment = comments[0] || null;
+  const latestComment = pr.comments[0] || null;
   const commentText = latestComment ? cleanCommentText(latestComment.body) : '';
   const authorKey = pr.author ? pr.author.login : GHOST_LOGIN;
   const attention = attentionReasons(pr, ageDays, rules);
@@ -68,27 +66,31 @@ export function derive(pr: PullRequest, now: number, rules: Rules = DEFAULT_RULE
     myReview: myReview(pr, viewer),
     attention,
     commentText,
-    searchText: [
-      '#' + pr.number,
-      pr.repo,
-      pr.title,
-      authorKey,
-      pr.base,
-      pr.ci,
-      pr.review.replace('_', ' '),
-      pr.mergeable === 'conflicts' ? 'conflicts' : '',
-      pr.draft ? 'draft' : '',
-      areas.join(' '),
-      pr.assignees.map((a) => a.login).join(' '),
-      reviewers.map((r) => r.login).join(' '),
-      requestedReviewers.map((r) => r.login).join(' '),
-      labels.map((l) => l.name).join(' '),
-      pr.checks ? pr.checks.failed.map((c) => c.name + ' ' + (c.workflow || '')).join(' ') : '',
-      pr.issues.map((i) => [i.number ? '#' + i.number : '', i.title, i.type ? i.type.name : '', ...(i.labels || []).map((l) => l.name),
-        i.priority ? i.priority.name : '', i.sprint ? i.sprint.title : ''].join(' ')).join(' '),
-      (pr.projects || []).join(' '),
-      comments.map((c) => (c.author ? c.author.login : '') + ' ' + cleanCommentText(c.body)).join(' '),
-      attention.join(' '),
-    ].join(' ').toLowerCase(),
+    searchText: buildSearchText(pr, authorKey, areas, attention),
   };
+}
+
+function buildSearchText(pr: PullRequest, authorKey: string, areas: AreaId[], attention: string[]): string {
+  return [
+    '#' + pr.number,
+    pr.repo,
+    pr.title,
+    authorKey,
+    pr.base,
+    pr.ci,
+    pr.review.replace('_', ' '),
+    pr.mergeable === 'conflicts' ? 'conflicts' : '',
+    pr.draft ? 'draft' : '',
+    areas.join(' '),
+    pr.assignees.map((assignee) => assignee.login).join(' '),
+    pr.reviewers.map((reviewer) => reviewer.login).join(' '),
+    pr.requestedReviewers.map((reviewer) => reviewer.login).join(' '),
+    pr.labels.map((label) => label.name).join(' '),
+    pr.checks ? pr.checks.failed.map((check) => check.name + ' ' + (check.workflow || '')).join(' ') : '',
+    pr.issues.map((issue) => [issue.number ? '#' + issue.number : '', issue.title, issue.type ? issue.type.name : '', ...(issue.labels || []).map((label) => label.name),
+      issue.priority ? issue.priority.name : '', issue.sprint ? issue.sprint.title : ''].join(' ')).join(' '),
+    (pr.projects || []).join(' '),
+    pr.comments.map((comment) => (comment.author ? comment.author.login : '') + ' ' + cleanCommentText(comment.body)).join(' '),
+    attention.join(' '),
+  ].join(' ').toLowerCase();
 }

@@ -39,7 +39,7 @@ We will use jsdom for unit tests that need DOM APIs but no layout: Markdown sani
 We will use Playwright with Chromium for browser flows and screenshots against a separate mock Vite server.
 We will keep Linux screenshot baselines produced in the pinned Playwright container.
 The container tag will follow the exact `@playwright/test` version, as implemented in
-[linux-checks.ts](../../../sites/pr-board/scripts/linux-checks.ts).
+[linuxChecks.ts](../../../sites/pr-board/scripts/linuxChecks.ts).
 
 We will run type checks, unit coverage, and the build in CI.
 Browser and screenshot tests will stay local and run before a pull request that changes the UI.

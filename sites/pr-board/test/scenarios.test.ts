@@ -51,7 +51,7 @@ test('the two-repository scenario repeats PR numbers, and the REST mock answers 
 });
 
 test('the copies of the 300-PR scenario answer comments, as the PRs they copy do', () => {
-  const at = Date.parse('2026-10-28T12:00:00Z');
+  const at = Date.parse(FIXED);
   // Before, the copies were unknown to the REST mock, which answered 404.
   const copies = Array.from({ length: 20 }, (_, i) => restComments('acme/widgets', 20000 + i, at));
   assert.ok(copies.every((copy) => copy !== null));
@@ -60,7 +60,7 @@ test('the copies of the 300-PR scenario answer comments, as the PRs they copy do
 
 test('the GraphQL mock leaves out what the query switches off and keeps the last comments it asks for', () => {
   const ok = REFRESH_SCENARIOS.find((s) => s.id === 'ok')!;
-  const at = Date.parse('2026-10-28T12:00:00Z');
+  const at = Date.parse(FIXED);
   const page = (variables: Record<string, unknown>) => {
     const result = ok.respond({ owner: 'acme', repo: 'widgets', first: 100, after: null, ...variables }, at) as { body: string };
     return JSON.parse(result.body).data.repository.pullRequests.nodes as { comments?: { nodes: unknown[] }; reviews?: unknown }[];

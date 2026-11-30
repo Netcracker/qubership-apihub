@@ -26,22 +26,22 @@ export function useLiveLoad() {
     setError(null);
     const startedAt = Date.now();
     const id = ++loadId.current;
-    const current = () => loadId.current === id;
+    const isCurrentLoad = () => loadId.current === id;
     setLoad({ id, startedAt, repos: startProgress(options.repositories.map(repositoryName)) });
-    const ours = (change: (prev: LoadState) => LoadState | null) => setLoad((prev) => (prev && prev.id === id ? change(prev) : prev));
-    fetchOpenPullRequests({ ...options, signal: abort.signal, onProgress: (event) => ours((prev) => ({ ...prev, repos: applyProgress(prev.repos, event) })) })
+    const updateLoad = (change: (prev: LoadState) => LoadState | null) => setLoad((prev) => (prev && prev.id === id ? change(prev) : prev));
+    fetchOpenPullRequests({ ...options, signal: abort.signal, onProgress: (event) => updateLoad((prev) => ({ ...prev, repos: applyProgress(prev.repos, event) })) })
       .then((report) => {
-        if (!current()) return;
+        if (!isCurrentLoad()) return;
         onLoaded(report);
-        ours((prev) => ({ ...prev, finished: { at: Date.now(), prs: report.prs.length, repos: report.repos.length } }));
+        updateLoad((prev) => ({ ...prev, finished: { at: Date.now(), prs: report.prs.length, repos: report.repos.length } }));
       })
       .catch((failure: Error) => {
-        if (!current() || failure instanceof LoadAborted) return;
+        if (!isCurrentLoad() || failure instanceof LoadAborted) return;
         setError(failure.message);
-        ours(() => null);
+        updateLoad(() => null);
       })
       .finally(() => {
-        if (!current()) return;
+        if (!isCurrentLoad()) return;
         setRefreshing(false);
         setLastAttempt(Date.now());
       });

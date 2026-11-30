@@ -18,13 +18,14 @@ export function storeToken(token: string) {
 // The setup wizard opens by itself until it has been closed once in this browser.
 // Blocked storage counts as done, so the wizard never opens on every visit; a refused write counts until a reload.
 const WIZARD_KEY = 'apihub-pr-board.wizard';
+const WIZARD_DONE = 'done';
 let wizardDoneHere = false;
 export function readWizardDone(): boolean {
   if (wizardDoneHere) return true;
-  try { return localStorage.getItem(WIZARD_KEY) === 'done'; } catch { return true; }
+  try { return localStorage.getItem(WIZARD_KEY) === WIZARD_DONE; } catch { return true; }
 }
 export function storeWizardDone() {
-  try { localStorage.setItem(WIZARD_KEY, 'done'); } catch { wizardDoneHere = true; }
+  try { localStorage.setItem(WIZARD_KEY, WIZARD_DONE); } catch { wizardDoneHere = true; }
 }
 
 // Column widths are kept in this browser under their own key, apart from the other settings.
@@ -32,8 +33,8 @@ export function readColumnWidths(): Widths {
   try {
     const saved: Record<string, unknown> = JSON.parse(localStorage.getItem(COLUMNS_KEY) || '{}');
     return Object.fromEntries(Object.entries(saved).filter((pair): pair is [string, number] => {
-      const [id, w] = pair;
-      return Object.hasOwn(DEFAULT_WIDTHS, id) && typeof w === 'number' && Number.isFinite(w) && w >= MIN_COLUMN_PX;
+      const [id, width] = pair;
+      return Object.hasOwn(DEFAULT_WIDTHS, id) && typeof width === 'number' && Number.isFinite(width) && width >= MIN_COLUMN_PX;
     }));
   } catch {
     return {};

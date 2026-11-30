@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ALL, expect, openBoard, rows, test } from './helpers.ts';
+import { ALL, expect, openBoard, rows, test, withToken } from './helpers.ts';
 
 const REST = '**/__dev/rest/**';
 
@@ -60,7 +60,7 @@ test.describe('comments panel', () => {
   });
 
   test('the token goes with the request when there is one', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('apihub-pr-board.token', 'mock-token'));
+    await withToken(page);
     const auth: (string | undefined)[] = [];
     page.on('request', (request) => { if (request.url().includes('/__dev/rest/')) auth.push(request.headers().authorization); });
     const panel = await openComments(page, 'import packages from an OpenAPI registry');

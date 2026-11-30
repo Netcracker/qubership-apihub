@@ -2,7 +2,7 @@
 // groups to show only the rows of their repositories; the data itself does not change.
 
 import { checkRepositoryList } from '../repository.ts';
-import { uniqueNames } from '../names.ts';
+import { sameName, uniqueNames } from '../names.ts';
 
 export interface RepoGroup {
   name: string;
@@ -12,6 +12,7 @@ export interface RepoGroup {
 }
 
 export const MAX_GROUPS = 20;
+const MAX_SUMMARY_NAMES = 2;
 
 // The menu entry for repositories of the data that are in no group. No group may take its name.
 export const UNGROUPED = 'Ungrouped';
@@ -21,7 +22,7 @@ export function groupNameError(name: string): string | null {
   // A colon ends the name in a Settings line and in the address, and control characters would break a line.
   if (/[,;:\p{Cc}]/u.test(name)) return 'the group name "' + name + '" has a comma, a semicolon, or a colon.';
   if (name.startsWith('*')) return 'the group name "' + name + '" starts with *; one * before the name marks a default group.';
-  if (name.toLowerCase() === UNGROUPED.toLowerCase()) return '"' + UNGROUPED + '" names the repositories in no group; choose another name.';
+  if (sameName(name, UNGROUPED)) return '"' + UNGROUPED + '" names the repositories in no group; choose another name.';
   return null;
 }
 
@@ -41,7 +42,7 @@ export function parseGroupLines(text: string): { groups: RepoGroup[] } | { error
     if (!name) return { error: where + 'start with the group name and a colon, such as "Backend: acme/widgets".' };
     const nameError = groupNameError(name);
     if (nameError) return { error: where + nameError };
-    if (groups.some((group) => group.name.toLowerCase() === name.toLowerCase())) return { error: where + 'the group "' + name + '" is already defined.' };
+    if (groups.some((group) => sameName(group.name, name))) return { error: where + 'the group "' + name + '" is already defined.' };
     const list = checkRepositoryList(line.slice(colon + 1));
     if ('error' in list) return { error: where + list.error };
     if (!list.repos.length) return { error: where + 'the group "' + name + '" lists no repositories.' };
@@ -68,8 +69,6 @@ export function checkedRepositories(groups: RepoGroup[], checked: string[], data
   const ungrouped = checked.includes(UNGROUPED) ? dataRepos.filter((repo) => !grouped.has(repo.toLowerCase())) : [];
   return uniqueNames([...groupRepositories(groups.filter((group) => checked.includes(group.name))), ...ungrouped]);
 }
-
-const inAnyGroup = (groups: RepoGroup[]) => new Set(groups.flatMap((group) => group.repos.map((repo) => repo.toLowerCase())));
 
 // The menu entries: every group, then Ungrouped when some repository of the data is in no group.
 export function groupOptions(groups: RepoGroup[], dataRepos: string[]): string[] {
@@ -117,7 +116,7 @@ export function groupCounts(groups: RepoGroup[], options: string[], dataRepos: s
   const loaded = new Set(dataRepos.map((repo) => repo.toLowerCase()));
   const counts = new Map<string, number>();
   for (const name of options) {
-    const group = groups.find((g) => g.name === name);
+    const group = groups.find((candidate) => candidate.name === name);
     if (group && !group.repos.some((repo) => loaded.has(repo.toLowerCase()))) continue;
     const test = groupFilter(groups, [name]);
     counts.set(name, prRepos.filter(test).length);
@@ -148,5 +147,9 @@ export function repositoryColors(groups: RepoGroup[]): Map<string, number> {
 export function groupsSummary(checked: string[], options: string[]): string {
   if (checked.length === options.length) return 'All';
   if (!checked.length) return 'None';
-  return checked.length <= 2 ? checked.join(', ') : checked.length + ' selected';
+  return checked.length <= MAX_SUMMARY_NAMES ? checked.join(', ') : checked.length + ' selected';
+}
+
+function inAnyGroup(groups: RepoGroup[]): Set<string> {
+  return new Set(groups.flatMap((group) => group.repos.map((repo) => repo.toLowerCase())));
 }

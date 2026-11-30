@@ -64,7 +64,6 @@ test('text columns sort A to Z first, the others highest first', () => {
 test('authors, draft status, area, and the search narrow the rows', () => {
   const prs = [pr(1), pr(2, { draft: true }), pr(3, { areas: ['be'] }), pr(4, { authorKey: 'boris-k' }), pr(5, { areas: ['be', 'fe'] })];
   const everyone = new Set(['anna-dev', 'boris-k']);
-  const ids = (list: DerivedPullRequest[]) => list.map((p) => p.number);
   const query = parseQuery('');
   assert.deepEqual(ids(filterPullRequests(prs, { draft: 'all', area: 'all', priority: [] }, everyone, query)), [1, 2, 3, 4, 5]);
   assert.deepEqual(ids(filterPullRequests(prs, { draft: 'ready', area: 'all', priority: [] }, everyone, query)), [1, 3, 4, 5]);
@@ -80,7 +79,6 @@ test('quick filters combine with AND, then rows sort with ties newest first', ()
     pr(1, { ci: 'failing', attention: ['a'] }), pr(2, { ci: 'failing', review: 'approved' }), pr(3, { attention: ['a', 'b'] }),
     pr(4, { ci: 'running', attention: ['a'] }),
   ];
-  const ids = (list: DerivedPullRequest[]) => list.map((p) => p.number);
   assert.deepEqual(ids(visibleRows(prs, { quick: [], sort: 'attention', dir: 'desc' })), [3, 4, 1, 2]);
   assert.deepEqual(ids(visibleRows(prs, { quick: ['ci'], sort: 'number', dir: 'asc' })), [1, 2]);
   assert.deepEqual(ids(visibleRows(prs, { quick: ['ci', 'review'], sort: 'number', dir: 'asc' })), [1]);
@@ -174,3 +172,7 @@ test('text columns sort as the Authors menu does, so accented names sort among t
   const rows = ['Zed', 'Älva', 'anna'].map((title, i) => ({ number: i + 1, repo: 'acme/widgets', title, authorKey: 'a' }) as DerivedPullRequest);
   assert.deepEqual(visibleRows(rows, { quick: [], sort: 'title', dir: 'asc' }).map((pr) => pr.title), ['Älva', 'anna', 'Zed']);
 });
+
+function ids(list: DerivedPullRequest[]) {
+  return list.map((pr) => pr.number);
+}

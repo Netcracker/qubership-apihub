@@ -16,7 +16,6 @@ export function useModal(onClose: () => void, fallbackId: string) {
   // Read while rendering, before an autoFocus inside the dialog takes focus.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const before = opener;
     const dialog = ref.current;
     return () => {
       // Only once the dialog has left the page (React's development double run also calls this, with it still there),
@@ -24,7 +23,7 @@ export function useModal(onClose: () => void, fallbackId: string) {
       window.setTimeout(() => {
         if (dialog && dialog.isConnected) return;
         if (document.activeElement && document.activeElement !== document.body) return;
-        const target = before && before.isConnected && before !== document.body ? before : document.getElementById(fallbackId);
+        const target = opener && opener.isConnected && opener !== document.body ? opener : document.getElementById(fallbackId);
         if (target) target.focus();
       });
     };
@@ -32,10 +31,10 @@ export function useModal(onClose: () => void, fallbackId: string) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Tab' || !ref.current) return;
     // Only what can take focus: an element that is hidden, or inside a closed <details>, has no boxes.
-    const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => item.getClientRects().length > 0);
-    if (!items.length) return;
-    const first = items[0];
-    const last = items[items.length - 1];
+    const focusableElements = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.getClientRects().length > 0);
+    if (!focusableElements.length) return;
+    const first = focusableElements[0];
+    const last = focusableElements[focusableElements.length - 1];
     if (event.shiftKey && document.activeElement === first) { last.focus(); event.preventDefault(); }
     else if (!event.shiftKey && document.activeElement === last) { first.focus(); event.preventDefault(); }
   };

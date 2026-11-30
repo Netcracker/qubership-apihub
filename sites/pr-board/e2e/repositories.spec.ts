@@ -1,6 +1,4 @@
-import { ALL, expect, openBoard, rows, test } from './helpers.ts';
-
-const TOKEN_KEY = 'apihub-pr-board.token';
+import { ALL, expect, openBoard, rows, test, withToken } from './helpers.ts';
 
 test.describe('several repositories', () => {
   test('equal numbers from two repositories are two rows', async ({ page, pageErrors }) => {
@@ -25,7 +23,7 @@ test.describe('several repositories', () => {
   });
 
   test('Refresh reads every repository on the page', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'two-repos', refresh: 'ok', query: ALL });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(page.locator('.source-button')).toHaveText('live, just now');
@@ -140,7 +138,7 @@ test.describe('several repositories', () => {
   });
 
   test('Refresh reads the repositories set in Settings, and live data names what it lacks', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'mixed', refresh: 'ok', query: ALL });
     await page.getByRole('button', { name: /^Settings/ }).click();
     const field = page.getByRole('dialog', { name: 'Settings' }).getByRole('textbox', { name: 'Repositories' });
@@ -217,7 +215,7 @@ test.describe('several repositories', () => {
   });
 
   test('without repos in the address, Refresh reads only the repositories of the checked groups', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await page.addInitScript((groups) => localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ repoGroups: groups })), [
       { name: 'Widgets', repos: ['acme/widgets'] },
       { name: 'Gadgets', repos: ['acme/gadgets'], isDefault: true },
@@ -233,7 +231,7 @@ test.describe('several repositories', () => {
   });
 
   test('a reason Refresh cannot start shows on Refresh and goes once the reason does', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'two-repos', refresh: 'ok', query: ALL + '&groups=&repogroups=Gadgets:acme/gadgets;Widgets:acme/widgets' });
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -251,7 +249,7 @@ test.describe('several repositories', () => {
   });
 
   test('groups with more than 40 repositories stop Refresh with the reason', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     const many = (prefix: string) => Array.from({ length: 21 }, (_, i) => 'acme/' + prefix + i);
     await page.addInitScript((groups) => localStorage.setItem('apihub-pr-board.settings', JSON.stringify({ repoGroups: groups })), [
       { name: 'Left', repos: many('l') },
@@ -306,7 +304,7 @@ test.describe('several repositories', () => {
   });
 
   test('Refresh with Ungrouped checked reads the repositories in no group too', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     await openBoard(page, { report: 'two-repos', refresh: 'ok', query: ALL + '&repogroups=Gadgets:acme/gadgets' });
     const button = page.getByRole('button', { name: /^Repositories:/ });
     await expect(button).toHaveText(/Repositories:\s*All/);
@@ -319,7 +317,7 @@ test.describe('several repositories', () => {
   });
 
   test('with no group checked nothing loads, and unchecking a group loads nothing new', async ({ page }) => {
-    await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+    await withToken(page);
     const loads: string[] = [];
     page.on('request', (request) => { if (request.url().includes('/__dev/graphql')) loads.push(request.url()); });
     await openBoard(page, { report: 'missing', refresh: 'ok', query: ALL + '&groups=&repogroups=Widgets:acme/widgets;Gadgets:acme/gadgets' });

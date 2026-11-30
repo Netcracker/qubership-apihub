@@ -7,7 +7,9 @@ import type {
 import { avatarUrl } from '../avatars.ts';
 import { REPO_URL } from './people.ts';
 
-export type FixtureActor = RawActor & { avatarUrl: string };
+type FixtureActor = RawActor & { avatarUrl: string };
+
+export type FixtureAgo = (days: number, hours?: number, minutes?: number) => string;
 
 // A mock PR and the note the board shows under its title.
 export interface FixtureEntry {
@@ -37,7 +39,9 @@ export function label(name: string, color: string, description = ''): RawLabel {
 }
 
 export function rollup(state: string | null, contexts?: RawRollup['contexts']) {
-  return conn([{ commit: { statusCheckRollup: state ? { state, ...(contexts ? { contexts } : {}) } : null } }]);
+  const statusCheckRollup: RawRollup | null = state ? { state } : null;
+  if (statusCheckRollup && contexts) statusCheckRollup.contexts = contexts;
+  return conn([{ commit: { statusCheckRollup } }]);
 }
 
 export function run(name: string, conclusion: string, workflow: string | null = 'CI'): RawCheckRun {
@@ -64,7 +68,7 @@ export function team(name: string): RawReviewRequest {
 }
 
 // Converts days, hours, and minutes before the mock clock to an ISO time.
-export function agoFrom(now: number) {
+export function agoFrom(now: number): FixtureAgo {
   return (days: number, hours = 0, minutes = 0) =>
     new Date(now - days * DAY_MS - hours * HOUR_MS - minutes * MINUTE_MS).toISOString();
 }

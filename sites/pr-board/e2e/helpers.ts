@@ -1,11 +1,12 @@
 // Shared setup for the browser tests: a pinned clock, a clean mock server state, and the board opened on a scenario.
 
-import { test as base, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 // The same moment for the mock server (PR_BOARD_MOCK_NOW) and the page clock, so ages never drift.
 export const MOCK_NOW = '2026-10-28T12:00:00Z';
 export const E2E_PORT = 5174;
+export const TOKEN_KEY = 'apihub-pr-board.token';
+const WIZARD_KEY = 'apihub-pr-board.wizard';
 
 interface BoardOptions {
   // A prs.json scenario id from the DEV panel; "mixed" (typical board and corner cases) by default.
@@ -52,7 +53,19 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 export { expect };
 
-const WIZARD_KEY = 'apihub-pr-board.wizard';
+// The mock accepts any token, so browser tests use one fixed value.
+export async function withToken(page: Page) {
+  await page.addInitScript((key) => localStorage.setItem(key, 'mock-token'), TOKEN_KEY);
+}
+
+export async function openSettings(page: Page) {
+  await page.getByRole('button', { name: /^Settings/ }).click();
+  return page.getByRole('dialog', { name: 'Settings' });
+}
+
+export async function tileCount(page: Page, label: string) {
+  return Number(await page.locator('.tile').filter({ hasText: label }).locator('.count').textContent());
+}
 
 // Takes back the "wizard done" the shared setup writes, for the first load only, as on a first visit.
 export async function firstVisit(page: Page) {
