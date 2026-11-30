@@ -17,8 +17,12 @@ privileges (same as `POST /api/v2/builders/{builderId}/tasks` today).
 ### Poll for a task
 
 ```http
-POST /api/v1/java-builders/{builderId}/tasks
+GET /api/v1/java-builders/{builderId}/tasks?version={workerVersion}
 ```
+
+| Query | Required | Meaning |
+|-------|----------|---------|
+| `version` | yes | `java-task-consumer` release version (JAR `Implementation-Version`) |
 
 | Response | Meaning |
 |----------|---------|

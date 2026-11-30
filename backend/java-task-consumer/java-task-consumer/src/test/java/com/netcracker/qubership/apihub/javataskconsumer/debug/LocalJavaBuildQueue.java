@@ -70,10 +70,7 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
 
     private void handleApi(HttpExchange exchange) throws IOException {
         try {
-            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-                send(exchange, 405, new byte[0], null);
-                return;
-            }
+            String method = exchange.getRequestMethod();
             String key = exchange.getRequestHeaders().getFirst("api-key");
             if (!apiKey.equals(key)) {
                 send(exchange, 401, new byte[0], null);
@@ -82,11 +79,26 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
             String path = exchange.getRequestURI().getPath();
             Matcher poll = POLL.matcher(path);
             if (poll.matches()) {
+                if (!"GET".equalsIgnoreCase(method)) {
+                    send(exchange, 405, new byte[0], null);
+                    return;
+                }
+                String version = exchange.getRequestURI().getQuery() == null
+                        ? null
+                        : parseQuery(exchange.getRequestURI().getQuery()).get("version");
+                if (version == null || version.isBlank()) {
+                    send(exchange, 400, new byte[0], null);
+                    return;
+                }
                 handlePoll(exchange, poll.group(1));
                 return;
             }
             Matcher status = STATUS.matcher(path);
             if (status.matches()) {
+                if (!"POST".equalsIgnoreCase(method)) {
+                    send(exchange, 405, new byte[0], null);
+                    return;
+                }
                 handleStatus(exchange, status.group(1));
                 return;
             }
@@ -149,5 +161,16 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
         public boolean complete() {
             return "complete".equals(status);
         }
+    }
+
+    private static Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new java.util.HashMap<>();
+        for (String part : query.split("&")) {
+            int eq = part.indexOf('=');
+            if (eq > 0) {
+                params.put(part.substring(0, eq), part.substring(eq + 1));
+            }
+        }
+        return params;
     }
 }

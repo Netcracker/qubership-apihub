@@ -3,8 +3,10 @@ package com.netcracker.qubership.apihub.javataskconsumer.registry;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.netcracker.qubership.apihub.javataskconsumer.support.TestSupport.TEST_WORKER_VERSION;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -42,7 +44,7 @@ class RegistryClientWireMockTest {
 
     @Test
     void findTaskReturnsEmptyOn204() {
-        stubFor(post(urlEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(get(urlEqualTo(pollUrl()))
                 .withHeader("api-key", equalTo("test-api-key"))
                 .willReturn(aResponse().withStatus(204)));
 
@@ -59,7 +61,7 @@ class RegistryClientWireMockTest {
                   "metadata": {"gav": "com.example:lib:1.0.0"}
                 }
                 """;
-        stubFor(post(urlEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(get(urlEqualTo(pollUrl()))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/zip")
@@ -102,5 +104,9 @@ class RegistryClientWireMockTest {
         verify(postRequestedFor(urlPathEqualTo(statusPath))
                 .withRequestBody(containing("name=\"errors\""))
                 .withRequestBody(containing("boom")));
+    }
+
+    private static String pollUrl() {
+        return "/api/v1/java-builders/" + BUILDER_ID + "/tasks?version=" + TEST_WORKER_VERSION;
     }
 }

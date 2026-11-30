@@ -33,16 +33,24 @@ type BuilderController interface {
 	PostStatus(w http.ResponseWriter, r *http.Request)
 }
 
-func NewBuilderController(buildService service.BuildService, resp responder.Responder) BuilderController {
+const javaTaskConsumerVersionQueryParam = "version"
+
+func NewBuilderController(
+	buildService service.BuildService,
+	javaBuilderVersions service.JavaTaskConsumerVersionService,
+	resp responder.Responder,
+) BuilderController {
 	return builderControllerImpl{
-		buildService: buildService,
-		responder:    resp,
+		buildService:        buildService,
+		javaBuilderVersions: javaBuilderVersions,
+		responder:           resp,
 	}
 }
 
 type builderControllerImpl struct {
-	buildService service.BuildService
-	responder    responder.Responder
+	buildService        service.BuildService
+	javaBuilderVersions service.JavaTaskConsumerVersionService
+	responder           responder.Responder
 }
 
 func (c builderControllerImpl) FindFreeTask(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +65,18 @@ func (c builderControllerImpl) FindFreeTask(w http.ResponseWriter, r *http.Reque
 	}
 
 	builderId := getStringParam(r, "builderId")
+	workerVersion := r.URL.Query().Get(javaTaskConsumerVersionQueryParam)
+	if workerVersion == "" {
+		c.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RequiredParamsMissing,
+			Message: exception.RequiredParamsMissingMsg,
+			Params:  map[string]interface{}{"params": javaTaskConsumerVersionQueryParam},
+		})
+		return
+	}
+	c.javaBuilderVersions.Record(builderId, workerVersion)
+
 	taskZip, err := c.buildService.GetFreeBuild(ctx, builderId)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get a free build", err)

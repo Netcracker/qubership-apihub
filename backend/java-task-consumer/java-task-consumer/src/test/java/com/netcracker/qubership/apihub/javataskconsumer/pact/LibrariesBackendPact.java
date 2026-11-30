@@ -34,6 +34,7 @@ public final class LibrariesBackendPact {
             }
             """;
 
+    public static final String WORKER_VERSION = "0.1.0-SNAPSHOT";
     public static final String POLL_PATH = "/api/v1/java-builders/" + BUILDER_ID + "/tasks";
     public static final String STATUS_PATH = "/api/v1/java-builders/" + BUILDER_ID + "/status";
 

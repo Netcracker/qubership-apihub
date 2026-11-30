@@ -98,6 +98,8 @@ tags:
     description: Search across libraries, classes, and methods.
   - name: Admin
     description: APIs for technical administration.
+  - name: System
+    description: Service metadata endpoints.
 paths:
   "/api/v1/registries":
     get:
@@ -771,22 +773,52 @@ paths:
           $ref: "#/components/responses/ComparisonNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  "/api/v1/system/info":
+    get:
+      tags:
+        - System
+      summary: Libraries service system information
+      description: |
+        Runtime facts about this service: `backendVersion` and the most recent `java-task-consumer` version seen on
+        poll (omitted until a worker has polled at least once).
+      operationId: getLibrariesSystemInfo
+      security:
+        - api-key: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibrariesSystemInfo"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   "/api/v1/java-builders/{builderId}/tasks":
-    post:
+    get:
       tags:
         - Builders
       summary: Poll for a Java build task
       description: |
-        Pull-worker poll used by `java-task-consumer`. Mirrors `portal-backend`'s
-        `POST /api/v2/builders/{builderId}/tasks`. Task polling requires sysadmin privileges.
-        See [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md) for the
-        `config.json` schema inside the returned ZIP.
+        Pull-worker poll used by `java-task-consumer`. The `version` query parameter identifies the worker
+        release; libraries-backend records it in memory for `GET /api/v1/system/info`. Task polling requires
+        sysadmin privileges. See [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md)
+        for the `config.json` schema inside the returned ZIP.
       operationId: findFreeJavaBuilderTask
       security:
         - api-key: []
       parameters:
         - $ref: "#/components/parameters/builderId"
+        - name: version
+          in: query
+          required: true
+          description: `java-task-consumer` release version reported by the worker.
+          schema:
+            type: string
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "200":
           description: Task assigned.
           content:
@@ -807,7 +839,7 @@ paths:
       summary: Post Java build status
       description: |
         Pull-worker status callback used by `java-task-consumer`. The worker identity is the path `builderId`
-        (same value as on `POST /api/v1/java-builders/{builderId}/tasks`). The build is identified by multipart
+        (same value as on `GET /api/v1/java-builders/{builderId}/tasks`). The build is identified by multipart
         `buildId` from the task ZIP's `config.json`. See
         [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md).
       operationId: postJavaBuilderStatus
@@ -1257,6 +1289,19 @@ components:
       in: header
       name: X-Personal-Access-Token
   schemas:
+    LibrariesSystemInfo:
+      type: object
+      required:
+        - backendVersion
+      properties:
+        backendVersion:
+          type: string
+          description: Libraries-backend image version (`branch.commit.time` from CI).
+        javaTaskConsumerVersion:
+          type: string
+          description: |
+            Most recent `java-task-consumer` version seen on `GET /api/v1/java-builders/{builderId}/tasks`.
+            Omitted until a worker has polled at least once.
     ErrorResponse:
       type: object
       required:

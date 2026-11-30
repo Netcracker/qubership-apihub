@@ -21,7 +21,8 @@ The full contract is [`docs/api/LIBRARIES_API.yaml`](docs/api/LIBRARIES_API.yaml
 | Content | `GET .../versions/{version}/classes`, `GET .../versions/{version}/classes/{classId}` |
 | Changes | `GET .../versions/{version}/changes`, `.../changes/summary` |
 | MCP | `/api/v1/mcp/` — Streamable HTTP MCP server for AI agents, see below |
-| Build worker | `POST /api/v1/java-builders/{builderId}/tasks`, `POST /api/v1/java-builders/{builderId}/status` |
+| System | `GET /api/v1/system/info` — backend and last-seen `java-task-consumer` version |
+| Build worker | `GET /api/v1/java-builders/{builderId}/tasks?version=…`, `POST /api/v1/java-builders/{builderId}/status` |
 | Favorites | `GET /api/v1/favorites/libraries`, `PUT`/`DELETE /api/v1/favorites/libraries/{libraryId}` |
 | Members | `GET /api/v1/libraries/{libraryId}/members`, `PUT`/`DELETE .../members/{userId}` |
 | Search | `GET /api/v1/search/libraries`, `GET /api/v1/search/classes` |
@@ -55,7 +56,7 @@ permission checks as the matching REST endpoint. Tools are defined in `service/M
    none, the latest release of the library.
 2. The caller polls `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or `error`; on `error`,
    `message` holds the build error.
-3. `java-task-consumer` polls `POST /api/v1/java-builders/{builderId}/tasks` and receives a ZIP holding
+3. `java-task-consumer` polls `GET /api/v1/java-builders/{builderId}/tasks?version=…` and receives a ZIP holding
    `config.json`.
 4. The worker posts `running` heartbeats, then `complete` with a result ZIP (or `error` with a message) to
    `POST /api/v1/java-builders/{builderId}/status`.

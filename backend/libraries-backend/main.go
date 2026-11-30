@@ -145,6 +145,7 @@ func main() {
 		log.Fatalf("Failed to synchronise the configured registries: %v", err)
 	}
 
+	javaTaskConsumerVersionService := service.NewJavaTaskConsumerVersionService()
 	buildService := service.NewBuildService(buildRepository, systemInfoService)
 	authorizationService := service.NewAuthorizationService(apihubClient, memberRepository)
 	registryClient, err := client.NewRegistryClient()
@@ -164,13 +165,14 @@ func main() {
 	libraryController := controller.NewLibraryController(libraryService, authorizationService, resp)
 	libraryVersionController := controller.NewLibraryVersionController(libraryVersionService, buildService, libraryService, authorizationService, resp)
 	changesController := controller.NewChangesController(changesService, libraryService, authorizationService, resp)
-	builderController := controller.NewBuilderController(buildService, resp)
+	builderController := controller.NewBuilderController(buildService, javaTaskConsumerVersionService, resp)
 	memberController := controller.NewMemberController(memberService, libraryService, authorizationService, resp)
 	searchController := controller.NewSearchController(searchService, resp)
 	contentController := controller.NewContentController(contentService, libraryService, authorizationService, resp)
 	mcpController := controller.NewMCPController(mcpService)
 	healthController := controller.NewHealthController(readyChan)
-	versionController := controller.NewVersionController(service.BackendVersionFromEnv(), resp)
+	backendVersion := service.BackendVersionFromEnv()
+	systemInfoController := controller.NewSystemInfoController(backendVersion, javaTaskConsumerVersionService, resp)
 	logsController := controller.NewLogsController(resp)
 
 	// Registries and repositories
@@ -201,7 +203,7 @@ func main() {
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/changes", authenticator.Secure(changesController.GetChanges)).Methods(http.MethodGet)
 
 	// Java build worker loop
-	r.HandleFunc("/api/v1/java-builders/{builderId}/tasks", authenticator.Secure(builderController.FindFreeTask)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/java-builders/{builderId}/tasks", authenticator.Secure(builderController.FindFreeTask)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/java-builders/{builderId}/status", authenticator.Secure(builderController.PostStatus)).Methods(http.MethodPost)
 
 	// Favorites
@@ -225,7 +227,7 @@ func main() {
 	r.PathPrefix(middleware.MCPPathPrefix).Handler(authenticator.SecureMCP(mcpController.MakeMCPServer()))
 
 	// Service endpoints
-	r.HandleFunc("/api/v1/system/version", authenticator.Secure(versionController.GetVersion)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/system/info", authenticator.Secure(systemInfoController.GetSystemInfo)).Methods(http.MethodGet)
 	r.HandleFunc("/live", healthController.HandleLiveRequest).Methods(http.MethodGet)
 	r.HandleFunc("/ready", healthController.HandleReadyRequest).Methods(http.MethodGet)
 	r.PathPrefix("/debug/").Handler(http.DefaultServeMux)

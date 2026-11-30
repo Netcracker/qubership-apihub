@@ -13,6 +13,7 @@ import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBac
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_TASK_QUEUED;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATUS_PATH;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.TASK_CONFIG_JSON;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.WORKER_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -47,7 +48,8 @@ class RegistryClientPactTest {
                 .given(STATE_NO_TASKS)
                 .uponReceiving("a poll when the java build queue is empty")
                 .path(POLL_PATH)
-                .method("POST")
+                .query("version=" + WORKER_VERSION)
+                .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
                 .status(204)
@@ -60,7 +62,8 @@ class RegistryClientPactTest {
                 .given(STATE_TASK_QUEUED)
                 .uponReceiving("a poll that takes an import task")
                 .path(POLL_PATH)
-                .method("POST")
+                .query("version=" + WORKER_VERSION)
+                .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
                 .status(200)

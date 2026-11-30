@@ -3,9 +3,12 @@ package com.netcracker.qubership.apihub.javataskconsumer.worker;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.netcracker.qubership.apihub.javataskconsumer.support.TestSupport.TEST_WORKER_VERSION;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,7 +58,7 @@ class BuildFlowWireMockTest {
                 }
                 """.formatted(BUILD_ID, LIBRARY_ID);
 
-        stubFor(post(urlPathEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(get(urlEqualTo(pollUrl()))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/zip")
@@ -88,7 +91,7 @@ class BuildFlowWireMockTest {
                 }
                 """.formatted(BUILD_ID, LIBRARY_ID);
 
-        stubFor(post(urlPathEqualTo("/api/v1/java-builders/" + BUILDER_ID + "/tasks"))
+        stubFor(get(urlEqualTo(pollUrl()))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withBody(TestSupport.taskZip(configJson))));
@@ -106,5 +109,9 @@ class BuildFlowWireMockTest {
                 .withRequestBody(containing("name=\"status\""))
                 .withRequestBody(containing("error"))
                 .withRequestBody(containing("engine failed")));
+    }
+
+    private static String pollUrl() {
+        return "/api/v1/java-builders/" + BUILDER_ID + "/tasks?version=" + TEST_WORKER_VERSION;
     }
 }

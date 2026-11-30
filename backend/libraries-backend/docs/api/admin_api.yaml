@@ -3,10 +3,10 @@ info:
   title: APIHUB Libraries Backend Admin API
   version: "1.0"
   description: >
-    Administrative operations of `libraries-backend`: reading the running image version and inspecting or
-    adjusting the runtime log level. The log-level operations require the system administrator role. The
-    business API is in [LIBRARIES_API.yaml](LIBRARIES_API.yaml); the registry and repository endpoints there
-    are administrative as well and stay in that document, next to the resources they describe.
+    Administrative operations of `libraries-backend`: service metadata and inspecting or adjusting the runtime
+    log level. The log-level operations require the system administrator role. The business API is in
+    [LIBRARIES_API.yaml](LIBRARIES_API.yaml); the registry and repository endpoints there are administrative as
+    well and stay in that document, next to the resources they describe.
   contact:
     name: Netcracker Opensource Group
     email: opensourcegroup@netcracker.com
@@ -25,29 +25,23 @@ tags:
   - name: Debug
     description: Debugging and log management.
 paths:
-  /api/v1/system/version:
+  /api/v1/system/info:
     get:
       tags:
         - Service
-      summary: Get the backend version
+      summary: Libraries service system information
       description: >
-        Returns the version of the running image, as `<branch>.<commit>.<commit time>`, or `unknown` when the
-        image carries no build metadata. The values come from the thin layer CI adds to a branch tag, not from
-        the image itself.
-      operationId: getSystemVersion
+        Returns `backendVersion` (`<branch>.<commit>.<commit time>`, or `unknown` when the image carries no build
+        metadata), and the most recent `javaTaskConsumerVersion` seen on poll when a worker has contacted this
+        service.
+      operationId: getLibrariesSystemInfo
       responses:
         "200":
           description: Success
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - version
-                properties:
-                  version:
-                    type: string
-                    example: "main.a1b2c3d.1730700000"
+                $ref: "#/components/schemas/LibrariesSystemInfo"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -148,6 +142,19 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
   schemas:
+    LibrariesSystemInfo:
+      type: object
+      required:
+        - backendVersion
+      properties:
+        backendVersion:
+          type: string
+          description: Libraries-backend image version (`branch.commit.time` from CI).
+          example: "main.a1b2c3d.1730700000"
+        javaTaskConsumerVersion:
+          type: string
+          description: |
+            Most recent `java-task-consumer` version seen on poll. Omitted until a worker has polled at least once.
     ErrorResponse:
       description: >
         The error payload every failed request returns. Use `code` for programmatic handling. When `params`
