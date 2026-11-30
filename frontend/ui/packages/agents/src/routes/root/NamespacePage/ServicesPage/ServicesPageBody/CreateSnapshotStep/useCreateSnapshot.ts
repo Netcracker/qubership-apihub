@@ -12,6 +12,9 @@ import { v4 as uuidv4 } from 'uuid'
 import {
   useGetAgentPrefix,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
+import {
+  removeVersionNotifications,
+} from '@netcracker/qubership-apihub-ui-shared/hooks/notifications/useInfiniteVersionNotifications'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import type { InvalidateQuery } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -98,8 +101,9 @@ function getCreateSnapshotMutationOptions(
       )
       return { name: name, baseline: baseline, config: toPublishConfig(publishConfigDto, builderId) }
     },
-    onSuccess: (_snapshotPublication, { name }) => {
+    onSuccess: ({ config: { serviceConfigs } }, { name }) => {
       removeSnapshotDocuments(client, name)
+      serviceConfigs.forEach(({ packageId }) => removeVersionNotifications(client, packageId, name))
       invalidateSnapshots()
     },
   }

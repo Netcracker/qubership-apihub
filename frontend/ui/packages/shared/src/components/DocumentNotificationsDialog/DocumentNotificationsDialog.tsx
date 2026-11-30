@@ -70,6 +70,7 @@ export const DocumentNotificationsDialog: FC<DocumentNotificationsDialogProps> =
   } = useInfiniteVersionNotifications({
     packageKey: packageKey,
     versionKey: versionKey,
+    enabled: open,
     ...notificationsScope,
   })
 

@@ -1,5 +1,6 @@
-import type { IssuePath } from './issue-paths'
 import type { IssueSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
+
+import type { IssuePath } from './issue-paths'
 import type { Linter } from './linters'
 
 export type IssueDto = {

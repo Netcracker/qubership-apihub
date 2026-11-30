@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import type { PackageKey, VersionKey } from '../../entities/keys'
 import { type VersionNotificationsDto, type VersionNotificationsQuery } from '../../entities/version-notifications'
 import { toNotificationFiltersQueryKey, toVersionNotificationsSearchParams } from './notificationQueryParams'
@@ -54,6 +56,19 @@ export function useInfiniteVersionNotifications(
     versionKey,
     enabled,
   })
+}
+
+/**
+ * Removes the cached notifications of the package version for every document and filter. When `versionKey` has no
+ * revision, call it after a new publication of the version, or the next query returns the notifications of the
+ * previous revision from the cache.
+ */
+export function removeVersionNotifications(
+  client: QueryClient,
+  packageKey: PackageKey,
+  versionKey: VersionKey,
+): void {
+  client.removeQueries({ queryKey: [VERSION_NOTIFICATIONS_QUERY_KEY, packageKey, versionKey] })
 }
 
 async function getVersionNotifications(

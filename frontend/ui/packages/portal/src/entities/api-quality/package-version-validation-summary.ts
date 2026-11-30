@@ -1,4 +1,5 @@
 import type { IssueSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
+
 import type { RulesetMetadataDto } from './rulesets'
 import type { LinterApiType } from './linter-api-types'
 import type { ValidationStatus } from './validation-statuses'

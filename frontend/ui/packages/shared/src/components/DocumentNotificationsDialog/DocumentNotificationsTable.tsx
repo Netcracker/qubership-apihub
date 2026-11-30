@@ -1,7 +1,6 @@
 import { Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import type { ColumnDef } from '@tanstack/react-table'
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { type FC, memo, useMemo, useRef } from 'react'
 
 import { IssueSeverities, type IssueSeverity } from '../../entities/issue-severities'

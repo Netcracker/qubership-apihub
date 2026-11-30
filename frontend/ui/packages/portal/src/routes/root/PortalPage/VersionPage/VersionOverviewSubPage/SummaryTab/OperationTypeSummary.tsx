@@ -13,6 +13,10 @@ import type { ChangesSummary } from '@netcracker/qubership-apihub-ui-shared/enti
 import {
   DEFAULT_CHANGE_SEVERITY_MAP,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
+import {
+  ISSUE_SEVERITIES_LIST,
+  ISSUE_SEVERITY_COLOR_MAP,
+} from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
 import { DefaultWarningIcon, RedWarningIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningIcon'
 import type { FC, ReactNode } from 'react'
@@ -25,7 +29,6 @@ import {
 import { useManualRunApiQualityValidation } from '@portal/api-hooks/ApiQuality/useManualRunApiQualityValidation'
 import { ValidationRulesetLink } from '@portal/components/ApiQuality/ValidatationRulesetLink'
 import { ValidationIssuesTooltip } from '@portal/components/ApiQuality/ValidationIssuesTooltip'
-import { ISSUE_SEVERITIES_LIST, ISSUE_SEVERITY_COLOR_MAP } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import type { IssuesSummary } from '@portal/entities/api-quality/package-version-validation-summary'
 import type { RulesetMetadataDto } from '@portal/entities/api-quality/rulesets'
 import { RulesetStatuses } from '@portal/entities/api-quality/rulesets'
