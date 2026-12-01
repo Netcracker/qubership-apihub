@@ -111,7 +111,7 @@ const COMMENTS = [
 ]
 const CI_STATES = ['SUCCESS', 'FAILURE', 'PENDING', null, 'SUCCESS', 'SUCCESS']
 const MERGE_STATES = ['MERGEABLE', 'MERGEABLE', 'CONFLICTING', 'MERGEABLE', 'UNKNOWN', 'MERGEABLE', 'MERGEABLE']
-// Rotating additions/deletions spanning all nine HoMM3 size tiers (XXS through XXXXL).
+// Rotating additions and deletions spanning all nine PR size tiers (XXS through XXXXL).
 const TYPICAL_LINES: [number, number][] = [
   [4, 2],
   [24, 13],

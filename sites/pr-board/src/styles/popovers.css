@@ -101,7 +101,7 @@
   flex: none;
   border-radius: 4px;
   border: 1px solid var(--line-strong);
-  image-rendering: pixelated;
+  image-rendering: auto;
   display: block;
 }
 

@@ -43,7 +43,7 @@ export const COLUMNS: Column[] = [
     label: 'PR size',
     cls: 'c-size',
     width: 132,
-    hint: 'Lines changed (excluding lockfiles), T-shirt size, and HoMM3 creature threat level',
+    hint: 'Lines changed (excluding lockfiles), T-shirt size, and HoMM3-inspired creature threat level',
   },
   { id: 'age', sort: 'age', label: 'Age · activity', cls: 'c-age', width: 124 },
   { id: 'assignee', sort: null, label: 'Assignee', cls: 'c-person', width: 150 },

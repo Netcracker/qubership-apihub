@@ -3,17 +3,17 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   computeLineCounts,
+  creatureEvents,
   derivePrSize,
   formatSizeTooltip,
   formatTierLabel,
-  hommAchievements,
   isExcludedSizeFile,
   SIZE_TIERS,
   sizeTier,
   TSHIRT_SIZES,
 } from '../../src/model/size.ts'
 
-test('every T-shirt size tier maps its exact LoC boundaries and four distinct HoMM3 units', () => {
+test('every T-shirt size tier maps its exact LoC boundaries and four distinct creature units', () => {
   assert.deepEqual(SIZE_TIERS.map((t) => t.size), [...TSHIRT_SIZES])
   const cases: [number, string, string][] = [
     [0, 'XXS', '1'],
@@ -48,16 +48,16 @@ test('every T-shirt size tier maps its exact LoC boundaries and four distinct Ho
   assert.ok(allUnits.every((u) => u.tooltip.length > 10))
 })
 
-test('every HoMM3 unit has a valid 58x64 local PNG portrait sprite', () => {
+test('every creature unit has a valid 116x128 local custom PNG portrait', () => {
   const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   for (const tier of SIZE_TIERS) {
     for (const unit of tier.units) {
-      const path = new URL(`../../src/assets/homm3/${unit.id}.png`, import.meta.url)
+      const path = new URL(`../../src/assets/creatures/${unit.id}.png`, import.meta.url)
       assert.equal(existsSync(path), true, `missing ${unit.id}.png`)
       const bytes = readFileSync(path)
       assert.deepEqual(bytes.subarray(0, 8), pngSignature, `${unit.id}.png header`)
-      assert.equal(bytes.readUInt32BE(16), 58, `${unit.id}.png width`)
-      assert.equal(bytes.readUInt32BE(20), 64, `${unit.id}.png height`)
+      assert.equal(bytes.readUInt32BE(16), 116, `${unit.id}.png width`)
+      assert.equal(bytes.readUInt32BE(20), 128, `${unit.id}.png height`)
     }
   }
 })
@@ -92,7 +92,7 @@ test('lockfiles, snapshots, and minified/generated files are excluded from clean
   })
 })
 
-test('derivePrSize chooses a deterministic unit by PR number % 4 and formats tooltips and HoMM3 events', () => {
+test('derivePrSize chooses a deterministic unit by PR number % 4 and formats tooltips and creature events', () => {
   const base = {
     title: 'revert(ui): restore previous header',
     additions: 3,
@@ -143,7 +143,7 @@ test('derivePrSize chooses a deterministic unit by PR number % 4 and formats too
   ])
   assert.doesNotMatch(formatSizeTooltip(legendary), /with lockfiles/)
   assert.deepEqual(
-    hommAchievements({
+    creatureEvents({
       title: 'fix: x',
       ci: 'passing',
       review: 'changes_requested',

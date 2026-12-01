@@ -23,6 +23,6 @@ export default defineConfig(({ command, mode }) => {
       __PR_BOARD_DEFAULTS__: JSON.stringify(defaults),
     },
     server: { port: 5173 },
-    build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 8192 },
+    build: { outDir: 'dist', emptyOutDir: true },
   }
 })

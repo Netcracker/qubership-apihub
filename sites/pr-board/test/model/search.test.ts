@@ -169,7 +169,7 @@ test('label:, repo:, and priority: match the whole name, and sprint: a whole wor
   assert.ok(search('sprint:"sprint 42"', issue('Low', 'Sprint 42')))
 })
 
-test('size: and is:mergeable filter by HoMM3 T-shirt tier and merge readiness, and creature names match plain words', () => {
+test('size: and is:mergeable filter by T-shirt tier and merge readiness, and creature names match plain words', () => {
   const readyDragon = {
     number: 1423,
     review: 'approved',

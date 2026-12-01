@@ -150,7 +150,7 @@ test.describe('popovers', () => {
     await expect(page.getByRole('dialog', { name: /All reviewers of PR/ }).locator('.reviewer')).toHaveCount(10)
   })
 
-  test('PR size shows clean LoC, HoMM3 unit tooltip, and opens a creature details card', async ({ page }) => {
+  test('PR size shows clean LoC, creature tooltip, and opens a creature details card', async ({ page }) => {
     const row = await onlyCase(page, 'preserve the requested revision when comparing')
     const button = row.locator('td.c-size .size-btn')
     await expect(button.locator('.pill')).toHaveText('XXS')

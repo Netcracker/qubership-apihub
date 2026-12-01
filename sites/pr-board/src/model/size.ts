@@ -1,4 +1,4 @@
-// HoMM3 PR Threat Level sizing: clean LoC (without lockfiles), T-shirt tiers, deterministic creature units, and lore.
+// HoMM3-inspired PR size tiers: clean LoC (without lockfiles), custom creature portraits, and lore.
 
 import type { CiState, MergeState, RequestedReviewer, ReviewState } from '../types.ts'
 
@@ -6,7 +6,7 @@ export const TSHIRT_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'X
 export type TShirtSize = typeof TSHIRT_SIZES[number]
 export type SizeTone = 'good' | 'warn' | 'bad'
 
-export interface HommUnit {
+export interface CreatureUnit {
   id: string
   name: string
   tooltip: string
@@ -17,7 +17,7 @@ export interface SizeTier {
   maxLoc: number
   level: string
   tone: SizeTone
-  units: readonly [HommUnit, HommUnit, HommUnit, HommUnit]
+  units: readonly [CreatureUnit, CreatureUnit, CreatureUnit, CreatureUnit]
 }
 
 export interface PrSizeInfo {
@@ -31,7 +31,7 @@ export interface PrSizeInfo {
   totalAdditions: number
   totalDeletions: number
   excludedLoc: number
-  unit: HommUnit
+  unit: CreatureUnit
   achievements: string[]
 }
 
@@ -236,7 +236,7 @@ export function sizeTier(loc: number): SizeTier {
   return SIZE_TIERS.find((tier) => clean <= tier.maxLoc) || SIZE_TIERS[SIZE_TIERS.length - 1]
 }
 
-export function hommAchievements(
+export function creatureEvents(
   pr: {
     title: string
     ci: CiState
@@ -309,7 +309,7 @@ export function derivePrSize(
     totalDeletions: totalDeletions,
     excludedLoc: totalLoc - loc,
     unit: tier.units[index],
-    achievements: hommAchievements(pr, ageDays),
+    achievements: creatureEvents(pr, ageDays),
   }
 }
 

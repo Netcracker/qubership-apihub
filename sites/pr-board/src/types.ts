@@ -143,7 +143,7 @@ export interface DerivedPullRequest extends PullRequest {
   stale: boolean
   // Approved without requested changes, CI passing, clean mergeability, and not a draft.
   readyForMerge: boolean
-  // HoMM3 PR Threat Level size tier, creature unit, and active event lines.
+  // HoMM3-inspired PR size tier, creature unit, and active event lines.
   size: PrSizeInfo
   // A linked issue is in the sprint that runs now.
   inCurrentSprint: boolean
