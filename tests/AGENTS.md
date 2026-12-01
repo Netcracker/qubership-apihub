@@ -19,6 +19,6 @@ Group of the end-to-end suites that run against a deployed stack. They hold no p
 
 ## Agent packages
 
-Local packages are in `postman-collections/agent-packages/`; the module file lists them. Store packages that apply
-everywhere: `development-conventions`, `github-ticket-implementation-planner`, `english-developer-style`,
-`markdown-line-length-120`.
+Local packages are in `postman-collections/agent-packages/` and `ui-tests/agent-packages/`; each module file lists
+its own. Store packages that apply everywhere: `development-conventions`, `github-ticket-implementation-planner`,
+`english-developer-style`, `markdown-line-length-120`.

@@ -68,30 +68,20 @@ pnpm exec playwright test --project=Agent
 
 ### Engineering guidelines
 
-- [docs/CODING_GUIDELINES.md](docs/CODING_GUIDELINES.md) — canonical conventions (test structure, assertions, TDM,
-  POM, locator strategy)
-- [docs/pom-in-practice.md](docs/pom-in-practice.md) — real POM patterns + examples
 - [docs/localhost-run.md](docs/localhost-run.md) — localhost/proxy specifics
 - [docs/custom-reporter.md](docs/custom-reporter.md) — custom Playwright reporter (summary HTML, GitHub Step
   Summary, CI status)
 
 The project uses **ESLint** for code quality and style.
 
-### AI Agents
+### Regression cases
 
-- [AGENTS.md](AGENTS.md) — mandatory workflow for AI agents
-- [docs/ai-instructions/](docs/ai-instructions/) — task playbooks and guides
+[docs/regression/](docs/regression/) holds the test cases of each feature, manual and automated, one file per feature.
+A file starts with the test data the cases need, and each case has an ID, a priority, an **Automation** status
+(`automated`, `skipped` with the reason, or `manual`), prerequisites, steps, and expected results. An automated case has
+the same ID as its test. Change a case in the same change as its test.
 
-### Suite artifacts colocated with tests
-
-Keep suite artifacts (feature overview / POM instructions / test plan) next to the tests.
-
-- If a suite has a single spec file, keep artifacts in the same folder as the spec.
-- If a suite has multiple spec files, group them in a dedicated folder and keep artifacts in that folder too.
-
-Example (API Quality suite folder):
-
-- [src/tests/portal/00-serial/15-api-quality/](src/tests/portal/00-serial/15-api-quality/)
+Example: [docs/regression/api-quality-tab.md](docs/regression/api-quality-tab.md).
 
 ## Environment variables
 
