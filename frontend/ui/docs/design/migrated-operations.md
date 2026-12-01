@@ -6,7 +6,7 @@
 | **Design Item Name** | Operations Migrations Tracking |
 | **Related Design Items** | TBD |
 | **Related API** | TBD. Query and mutation hooks use client-side deterministic stubs or MSW handlers until backend contracts are defined. |
-| **Revision History** | 18.11.2026: Initial version.<br>19.11.2026: Applied review decisions, clarified the read-only main dialog, and added the component diagram.<br>27.11.2026: Merged business design (`APIHUB-13621`), mapped entities and Portal UI surfaces across the registry, Add/Edit/Cancel flows, and API Contracts/API Changes marks, resolved answered questions, and added open questions.<br>30.11.2026: Consolidated review decisions for OQ-1 (backend note), OQ-2, OQ-3, OQ-5, OQ-6, OQ-7, OQ-12 (superseding UTC in OQ-9), OQ-13, and OQ-15. |
+| **Revision History** | 18.11.2026: Initial version.<br>19.11.2026: Applied review decisions, clarified the read-only main dialog, and added the component diagram.<br>27.11.2026: Merged business design (`APIHUB-13621`), mapped entities and Portal UI surfaces across the registry, Add/Edit/Cancel flows, and API Contracts/API Changes marks, resolved answered questions, and added open questions.<br>30.11.2026: Consolidated review decisions for OQ-1 (backend note), OQ-2, OQ-3, OQ-5, OQ-6, OQ-7, OQ-12 (superseding UTC in OQ-9), OQ-13, and OQ-15.<br>01.12.2026: Recorded navigation fallback to the target package version page when an outgoing migration has no target endpoint (OQ-7). |
 
 ---
 
@@ -85,7 +85,7 @@ auto-detecting moves or altering comparison severity, so a removed operation rem
 | Outgoing migration (`Migrated From` tab) | `MigrationDirection = 'from'` (`MIGRATED_FROM_TAB`) | Record created in the current package. Shown on `Migrated From`, where both `Edit migration` and `Cancel migration` are available. |
 | Incoming migration (`Migrated To` tab) | `MigrationDirection = 'to'` (`MIGRATED_TO_TAB`) | Record created in another package that targets the current package. Shown on `Migrated To`, where `Cancel migration` is available and `Edit migration` is omitted. |
 | Migrations counter | `useMigratedOperationsCount` (`number`) | Total migration records (`Migrated From` plus `Migrated To`) associated with the currently selected package version in `VersionPageToolbar`; renders `0` when no migrations exist, while loading, or on query failure. |
-| Inline migration mark | `OperationMigrationSummary` / `OperationMigrationIndicator` | Migration icon rendered after the operation title (and after `DeprecatedBadge` when present) in `API Contracts` and `API Changes`, with a rich tooltip and `_self` click navigation to `API Contracts`. |
+| Inline migration mark | `OperationMigrationSummary` / `OperationMigrationIndicator` | Migration icon rendered after the operation title (and after `DeprecatedBadge` when present) in `API Contracts` and `API Changes`, with a rich tooltip and `_self` click navigation to the counterpart `OperationPage` in `API Contracts` (falling back to the target package version page via `getVersionPath` when an outgoing migration has no `targetOperation`). |
 | `All` / `Yes` / `No` deprecated filter | `DeprecatedFilterValue = 'all' \| 'yes' \| 'no'` | `General Filters` select option in `MigrationFilters`; defaults to `'all'`. Target operation column scope is tracked in OQ-8. |
 | `Newest first` / `Oldest first` | `MigrationSortOrder = 'desc' \| 'asc'` | Sorts registry rows by `lastModifiedAt` descending (default) or ascending. |
 | Dirty migration view | `isDirty` in `AddMigrationView` or `EditMigrationView` | Unsaved row checks, target-endpoint overrides, or comments in `AddMigrationView` (including remaining edited unchecked rows after `Add`), or modified fields in `EditMigrationView`, that arm `LeaveMigrationDialog`. |
@@ -125,7 +125,7 @@ flowchart TB
 
   MB -->|"showMigratedOperationsDialog(packageKey, versionKey)"| EB
   EB --> PD
-  OMI -->|"navigateToOperations (_self)"| NP
+  OMI -->|"navigate to operation or target version (_self)"| NP
 
   subgraph DialogHost["Portal migration modal"]
     MOD["MigratedOperationsDialog (Planned: full-screen step host and per-tab state)"]
@@ -187,7 +187,7 @@ flowchart TB
 | `VersionPageToolbar` | Existing: `frontend/ui/packages/portal/src/routes/root/PortalPage/VersionPage/VersionPageToolbar.tsx` | Hosts `MigrationsButton` immediately before `CopyPackageVersionButton` for `PACKAGE_KIND` versions. |
 | `MigrationsButton` | Planned: `VersionPage/MigrationsButton.tsx` | Renders `MigrationIcon`, combined version count (`count ?? 0`, falling back to `0` when empty, loading, or failed), `"Migrated Operations"` tooltip, and dispatches `showMigratedOperationsDialog`. |
 | `MigrationIcon` and `CancelMigrationIcon` | Planned: `frontend/ui/packages/shared/src/icons/` | Render the migration indicator and cancel-migration SVG assets; reuse existing `EditIcon`, `InfoContextIcon`, `FilterIcon`, `CloseIcon`, and `ArrowBackIcon`. |
-| `OperationMigrationIndicator` | Planned: `frontend/ui/packages/shared/src/components/Operations/OperationMigrationIndicator.tsx` | Shared icon button placed next to `DeprecatedBadge` in `OperationTitleWithMeta` (for `API Contracts`) and `OperationChangeCell` (for `API Changes`), rendering the 3-line tooltip and `_self` link to `API Contracts`. |
+| `OperationMigrationIndicator` | Planned: `frontend/ui/packages/shared/src/components/Operations/OperationMigrationIndicator.tsx` | Shared icon button placed next to `DeprecatedBadge` in `OperationTitleWithMeta` (for `API Contracts`) and `OperationChangeCell` (for `API Changes`), rendering the 3-line tooltip and `_self` link to `OperationPage` in `API Contracts`, or to the target package version page (`getVersionPath`) when an outgoing migration has no `targetOperation`. |
 | `OperationMigrationDto` and shared summary types | Planned: `frontend/ui/packages/shared/src/entities/operation-migrations.ts` and `packages/portal/src/entities/operation-migrations.ts` | Define wire `Dto` types, UI `OperationMigration`, `MigrationMatchStatus`, and `OperationMigrationSummary` used by shared cells and Portal views. |
 | `EventBusProvider` and `PopupDelegate` | Existing: `packages/portal/src/routes/EventBusProvider.tsx`, `packages/shared/src/components/PopupDelegate.tsx` | Transport `showMigratedOperationsDialog({ packageKey, versionKey })` and mount `MigratedOperationsDialog` only while open. |
 | `MigratedOperationsDialog` | Planned: `VersionPage/MigratedOperationsDialog/MigratedOperationsDialog.tsx` | Full-width, full-height `Dialog` host (`fullWidth`, `maxWidth={false}`, `100vh` content height) that owns modal step state (`registry`, `add`, `edit`), independent per-tab registry view states, and `CloseGuard` routing between `back` and `close`. |
@@ -271,7 +271,7 @@ indicator next to the operation title.
 | --- | --- | --- |
 | Render `OperationMigrationIndicator` (`MigrationIcon`) to the right of the operation title and after `DeprecatedBadge` in `API Contracts` when the operation has migration metadata on this version. | [API Contracts 1.0](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-430350&t=f7ZvXE9scygjDbSD-1) | Extend `OperationTitleWithMeta` (and `AsyncApiTableCell`) with optional `migration?: OperationMigrationSummary` so `OperationTable` and `OperationListWithPreview` render the indicator consistently. Scope across preview/doc views and deprecated outgoing operations is tracked in OQ-19. |
 | Show a three-line tooltip on hover: `"Migrated From: {package} - {version}"`, `"Last Modified: {date} - {author}"`, and `"Comment: {comment}"`. | [API Contracts 1.0](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-430350&t=f7ZvXE9scygjDbSD-1) | Format `{date}` in the user's local timezone (`toDateFormat(toTimezone(lastModifiedAt))`, matching `FormattedDate`) and stop click propagation so row selection does not swallow icon clicks. |
-| Navigate in the current browser tab (`_self`) to the counterpart operation's `OperationPage` doc view in `API Contracts` when the user clicks the migration icon. | — | Build link via `getOperationsPath({ packageKey, versionKey, apiType, operationKey })` (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`). Fallback when the source operation was removed in `sourceVersion` is tracked in OQ-7 and OQ-19. |
+| Navigate in the current browser tab (`_self`) to the counterpart operation's `OperationPage` doc view in `API Contracts` when the user clicks the migration icon, or to the target package version page when an outgoing (`Migrated To`) migration has no `targetOperation`. | — | Build link via `getOperationsPath({ packageKey, versionKey, apiType, operationKey })` (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`), or `getVersionPath({ packageKey, versionKey })` (`/portal/packages/:packageId/:versionId/`, redirected by `VersionIndexRedirect` to `/overview/summary`) when `direction === 'to'` and `targetOperation` is absent. Fallback when `sourceOperation` was removed in `sourceVersion` remains in OQ-7, and outgoing deprecated marks in `API Contracts` remain in OQ-19. |
 
 #### Use Case 6: View and follow the migration mark in API Changes
 
@@ -282,7 +282,7 @@ row without changing the diff severity.
 | --- | --- | --- |
 | Render `OperationMigrationIndicator` after the operation title in `OperationChangeCell` (`ChangesViewWidget`) when the compared operation carries a migration record. Keep breaking/non-breaking severity unchanged. | [API Changes 1.0](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-452660&t=f7ZvXE9scygjDbSD-1) | Pass `migration` summary from changelog items into `OperationTitleWithMeta` inside `OperationChangeCell.tsx`. |
 | Show a three-line hover tooltip reading `"Migrated To: {package} - {version}"` for an operation removed in this version and `"Migrated From: {package} - {version}"` for an operation added in this version, followed by `"Last Modified: {date} - {author}"` and `"Comment: {comment}"`. | [API Changes 1.0](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7706-452660&t=f7ZvXE9scygjDbSD-1) | Derive label prefix from migration direction (`'to'` on removed source operation, `'from'` on added target operation). Newly deprecated operations and multi-source targets remain in OQ-19. |
-| Navigate in the current browser tab (`_self`) to the counterpart endpoint in `API Contracts` of the package and version named in the tooltip (`targetOperation` for removed rows, `sourceOperation` for added rows). | — | Call `getOperationsPath` for the counterpart operation; fallback when `targetOperation` is empty or `sourceOperation` was removed is tracked in OQ-7. |
+| Navigate in the current browser tab (`_self`) to the counterpart endpoint in `API Contracts` of the package and version named in the tooltip (`targetOperation` for removed rows, `sourceOperation` for added rows). When an outgoing (`Migrated To`) migration has no `targetOperation`, navigate to the target package version page instead. | — | Call `getOperationsPath` when the counterpart operation is present; when `direction === 'to'` and `targetOperation` is undefined, fall back to `getVersionPath({ packageKey: targetPackage.packageKey, versionKey: targetPackage.versionKey })` (`/portal/packages/:packageId/:versionId/`, redirected by `VersionIndexRedirect` to `/overview/summary`). Fallback when `sourceOperation` was removed in `sourceVersion` remains in OQ-7. |
 
 ### Step 2: Adding migrations
 
@@ -431,7 +431,8 @@ Client-side `OperationMigration` fields (UI model, mapped from future `*Dto` wir
 - Registry and `Add Migration` tables render unpaginated rows, all five confirmed empty-state variants, and loading
   skeletons.
 - `API Contracts` and `API Changes` render `OperationMigrationIndicator` with the confirmed three-line tooltip and
-  `_self` navigation to `OperationPage` without changing diff severity.
+  `_self` navigation to `OperationPage` (or to the target package version page via `getVersionPath` when an outgoing
+  migration has no `targetOperation`), without changing diff severity.
 - `Add Migration` enforces progressive enablement (`Target Package` -> `Target Version` -> candidate list and search ->
   checked rows with mandatory per-row `Comment` -> `Add`), displays `Matched Automatically`, `Mapped Manually`, or
   `No Matching Operation`, removes added rows from the list, and triggers the `"Migration added"` toast.
@@ -487,7 +488,7 @@ Per-step frame links appear in the Use Case tables above. Repository component r
 | [Endpoint table cell](../../packages/portal/src/routes/root/PortalPage/VersionPage/OpenApiViewer/EndpointTableCell.tsx), [AsyncAPI table cell](../../packages/portal/src/routes/root/PortalPage/VersionPage/OpenApiViewer/AsyncApiTableCell.tsx), and [Clickable operation list](../../packages/shared/src/components/Operations/OperationWithMetaClickableList.tsx) | `API Contracts` operation title rows that host `OperationMigrationIndicator` (UC 5). |
 | [Operation change cell](../../packages/shared/src/widgets/ChangesViewWidget/components/OperationChangeCell.tsx) | `API Changes` row cell that hosts `OperationMigrationIndicator` without altering severity (UC 6). |
 | [Operation title with meta](../../packages/shared/src/components/Operations/OperationTitleWithMeta.tsx) | Shared operation title (`NavLink` only on operation name, not method or path), `DeprecatedBadge`, method/action chip, and path/channel subtitle. |
-| [Router](../../packages/portal/src/routes/Router.tsx), [Routes](../../packages/portal/src/routes.ts), [Navigation provider](../../packages/portal/src/routes/NavigationProvider.tsx), and [Contract detail page](../../packages/portal/src/routes/root/PortalPage/VersionPage/ContractDetailPage.tsx) | `getVersionPath` (`/portal/packages/:packageId/:versionId/` -> `VersionIndexRedirect` -> `/overview/summary`) for `<package-name> <package-version>` links and `getOperationsPath` (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId` -> `OperationPage`) for endpoint links. |
+| [Router](../../packages/portal/src/routes/Router.tsx), [Routes](../../packages/portal/src/routes.ts), [Navigation provider](../../packages/portal/src/routes/NavigationProvider.tsx), and [Contract detail page](../../packages/portal/src/routes/root/PortalPage/VersionPage/ContractDetailPage.tsx) | `getVersionPath` (`/portal/packages/:packageId/:versionId/` -> `VersionIndexRedirect` -> `/overview/summary`) for `<package-name> <package-version>` links and empty-target `Migrated To` icon navigation, and `getOperationsPath` (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId` -> `OperationPage`) for endpoint links. |
 | [Edit operation group content popup](../../packages/portal/src/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/EditOperationGroupContentDialog/internal/components/Popup.tsx) and [Operation list](../../packages/portal/src/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/EditOperationGroupContentDialog/internal/components/OperationList.tsx) | Full-width, full-height dialog sizing (`fullWidth`, `maxWidth={false}`, `100vh` content height) for all migration modal views, and select-all / indeterminate `Checkbox` patterns for `Add Migration`. |
 | [Confirmation dialog](../../packages/shared/src/components/ConfirmationDialog/ConfirmationDialog.tsx) and [Dialog form](../../packages/shared/src/components/DialogForm.tsx) | Modal frame and `"Cancel Migration?"` / `"Leave without saving?"` confirmation layout. |
 | [Global search results](../../packages/portal/src/routes/root/BasePage/GlobalSearchPanel/SearchResults.tsx) and [Global search filters](../../packages/portal/src/routes/root/BasePage/GlobalSearchPanel/SearchFilters.tsx) | MUI `TabContext`, `OptionItem` (`name` + `key`), `VersionStatusChip`, `DatePicker` with `toISODateRange`, and 500ms `useDebounce` watchers. |
@@ -524,13 +525,16 @@ Per-step frame links appear in the Use Case tables above. Repository component r
   `getVersionPath({ packageKey, versionKey })` (`/portal/packages/:packageId/:versionId/`, redirected by
   `VersionIndexRedirect` to `/overview/summary`), closing the modal on click. Single-line vs. multi-line text layout
   inside that link will be decided later (OQ-6 below).
-- **OQ-7 (partial): Endpoint cardinality and `OperationPage` links.** Each migration record has one mandatory source
-  endpoint and **zero or one** optional target endpoint. In endpoint columns (like `API Contracts` and `API Changes`
-  tables), only the operation name (`title`) is clickable — not method or path — via `OperationTitleWithMeta`,
-  navigating in `_self` to `OperationPage` (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`
-  via `getOperationsPath`) using the corresponding source or target `packageKey` and `versionKey`. Inline migration
-  icons in `API Contracts` and `API Changes` navigate to the same `OperationPage` route. Fallback navigation for removed
-  sources or empty targets remains in OQ-7 below.
+- **OQ-7 (partial): Endpoint cardinality, `OperationPage` links, and empty-target fallback.** Each migration record
+  has one mandatory source endpoint and **zero or one** optional target endpoint. In endpoint columns (as in
+  `API Contracts` and `API Changes` tables), `OperationTitleWithMeta` links only the operation name (`title`), not
+  method or path, in `_self` to `OperationPage`
+  (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId` via `getOperationsPath`) for the
+  corresponding package and version. Inline migration icons in `API Contracts` and `API Changes` open that
+  `OperationPage` route when the counterpart operation exists. When an outgoing (`Migrated To`) record has no
+  `targetOperation`, clicking the inline icon navigates in `_self` to the target package version page via
+  `getVersionPath` (`/portal/packages/:packageId/:versionId/`, redirected by `VersionIndexRedirect` to
+  `/overview/summary`). Fallback navigation for a removed `sourceOperation` remains in OQ-7 below.
 - **OQ-9 (revised by OQ-12): Last-modified formatting.** Render `Last Modified` in the user's local timezone via shared
   `FormattedDate` (and `toTimezone` / `toDateFormat` in inline tooltips, superseding the earlier UTC decision), falling
   back to `-` when timestamp or modifier name is absent.
@@ -579,13 +583,12 @@ Question IDs remain stable across reviews. Resolved items stay in the previous s
 2. **OQ-6: Single-line vs. multi-line layout in `Migrated From` and `Migrated To` cells (deferred).** Each cell renders
    one `<package-name> <package-version>` link to `/portal/packages/:packageId/:versionId/`; whether `<package-name>`
    and `<package-version>` render on one line or two lines inside that link will be decided later.
-3. **OQ-7: Navigation fallbacks for removed source operations or empty target operations.** Endpoint titles and inline
+3. **OQ-7: Navigation fallback for removed source operations.** Endpoint titles and incoming (`Migrated From`) inline
    migration marks navigate to `OperationPage`
-   (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`), but if a source operation was *removed*
-   (not deprecated) in `sourceVersion`, it has no `OperationPage` in `sourceVersion` — should navigation open the prior
-   version where it existed, `API Changes` of `sourceVersion`, or the package version `Overview` (or render unlinked
-   text)? Likewise, in UC 6 on a removed operation whose migration has **no** `targetOperation`, should clicking
-   `"Migrated To"` navigate to the target package version page (`getVersionPath`)?
+   (`/portal/packages/:packageId/:versionId/operations/:apiType/:operationId`). When `sourceOperation` was *removed*
+   rather than deprecated in `sourceVersion`, it has no `OperationPage` in `sourceVersion`: should navigation open the
+   `previousVersion` where the contract last existed, the operation comparison view (`/compare`) of `sourceVersion`, or
+   the package version `Overview` (or render unlinked text in registry tables)?
 4. **OQ-8: `Filter by Deprecated` target column.** On `Migrated From` and `Migrated To`, does `Filter by Deprecated`
    test the first `Endpoints` column of the active tab, `sourceOperation`, `targetOperation`, or either endpoint, and
    how are removed source operations or empty target operations treated under `Yes` and `No`?
