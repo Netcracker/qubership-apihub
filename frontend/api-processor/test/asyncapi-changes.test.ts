@@ -616,10 +616,8 @@ describe('AsyncAPI 3.0 Changelog tests', () => {
   describe('Root extension tests', () => {
     const baseDocumentBody = `channels:
   testChannel:
-    address: events.default
     messages:
-      TestMessage:
-        $ref: '#/components/messages/TestMessage'
+      TestMessage: {}
 operations:
   sendOperation:
     action: send
@@ -627,26 +625,14 @@ operations:
       $ref: '#/channels/testChannel'
     messages:
       - $ref: '#/channels/testChannel/messages/TestMessage'
-components:
-  messages:
-    TestMessage:
-      name: TestMessage
-      payload:
-        type: object
-        properties:
-          id:
-            type: string
 `
 
     test('should report added, removed, and replaced root primitive extensions across all operations', async () => {
       const twoOperationsBody = `channels:
   testChannel:
-    address: events.default
     messages:
-      Message1:
-        $ref: '#/components/messages/Message1'
-      Message2:
-        $ref: '#/components/messages/Message2'
+      Message1: {}
+      Message2: {}
 operations:
   operation1:
     action: send
@@ -660,16 +646,6 @@ operations:
       $ref: '#/channels/testChannel'
     messages:
       - $ref: '#/channels/testChannel/messages/Message2'
-components:
-  messages:
-    Message1:
-      name: Message1
-      payload:
-        type: string
-    Message2:
-      name: Message2
-      payload:
-        type: string
 `
       const before = `asyncapi: 3.0.0
 info:
