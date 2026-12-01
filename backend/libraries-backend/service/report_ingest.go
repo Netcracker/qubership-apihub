@@ -141,10 +141,17 @@ func makeComparison(build entity.BuildEntity, previousVersion string, diff view.
 	return comparison, changes, nil
 }
 
-// isReportableChange drops the entries a diff carries only for completeness: an element that did not change
-// and has no compatibility note attached to it.
+// isReportableChange drops a diff entry that carries no API delta. japicmp marks a class MODIFIED when a
+// nested type or an attribute changed, and that entry has neither a compatibility code nor an extracted
+// detail. An added or removed element is a change even without a code. An unchanged element is a change
+// only when a code is attached, such as an annotation on an otherwise unchanged member.
 func isReportableChange(change view.ApiChange) bool {
-	return change.Status != view.ChangeStatusUnchanged || len(change.ChangeTypes) > 0
+	switch change.Status {
+	case view.ChangeStatusNew, view.ChangeStatusRemoved:
+		return true
+	default:
+		return len(change.ChangeTypes) > 0 || change.Details != ""
+	}
 }
 
 func makeChangeEntity(comparisonId string, change view.ApiChange) (*entity.LibraryVersionChangeEntity, error) {

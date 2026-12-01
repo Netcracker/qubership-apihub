@@ -185,19 +185,113 @@ func TestChangeTypeOf(t *testing.T) {
 }
 
 func TestIsReportableChange(t *testing.T) {
-	unchanged := view.ApiChange{Status: view.ChangeStatusUnchanged}
-	if isReportableChange(unchanged) {
-		t.Error("an unchanged element with no codes should not be reported")
+	tests := []struct {
+		name   string
+		change view.ApiChange
+		want   bool
+	}{
+		{
+			name:   "an unchanged element with no codes is not a change",
+			change: view.ApiChange{Status: view.ChangeStatusUnchanged},
+			want:   false,
+		},
+		{
+			name: "an unchanged element that gained an annotation is a change",
+			change: view.ApiChange{
+				Status:      view.ChangeStatusUnchanged,
+				ChangeTypes: []string{"ANNOTATION_ADDED"},
+			},
+			want: true,
+		},
+		{
+			name:   "a modified class with no code and no detail is not a change",
+			change: view.ApiChange{Status: view.ChangeStatusModified},
+			want:   false,
+		},
+		{
+			name: "a modified class with a compatibility code is a change",
+			change: view.ApiChange{
+				Status:      view.ChangeStatusModified,
+				ChangeTypes: []string{"METHOD_ADDED_TO_PUBLIC_CLASS"},
+			},
+			want: true,
+		},
+		{
+			name: "a modified class with only an extracted detail is a change",
+			change: view.ApiChange{
+				Status:  view.ChangeStatusModified,
+				Details: "Class file format version: 61.0 (Java 17) -> 65.0 (Java 21)",
+			},
+			want: true,
+		},
+		{
+			name:   "an added class is a change even without a code",
+			change: view.ApiChange{Status: view.ChangeStatusNew},
+			want:   true,
+		},
+		{
+			name:   "a removed class is a change even without a code",
+			change: view.ApiChange{Status: view.ChangeStatusRemoved},
+			want:   true,
+		},
 	}
 
-	annotated := view.ApiChange{Status: view.ChangeStatusUnchanged, ChangeTypes: []string{"ANNOTATION_ADDED"}}
-	if !isReportableChange(annotated) {
-		t.Error("an unchanged element that gained an annotation should be reported")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := isReportableChange(test.change); got != test.want {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestMakeComparisonDropsModifiedClassWithNoDelta(t *testing.T) {
+	build := entity.BuildEntity{LibraryId: "lib-1", Version: "2.18.2"}
+	diff := view.DiffReport{Artifacts: []view.ArtifactReport{{Changes: []view.ApiChange{
+		{
+			ClassName:   "com.example.Outer",
+			ElementType: view.ElementTypeMethod,
+			ClassKind:   view.ElementTypeClass,
+			Member:      "void filterOutAll()",
+			Status:      view.ChangeStatusNew,
+			ChangeTypes: []string{"METHOD_ADDED_TO_PUBLIC_CLASS"},
+		},
+		{
+			ClassName:   "com.example.Outer$FilterExceptFilter",
+			ElementType: view.ElementTypeClass,
+			ClassKind:   view.ElementTypeClass,
+			Status:      view.ChangeStatusModified,
+		},
+		{
+			ClassName:   "com.example.Retargeted",
+			ElementType: view.ElementTypeClass,
+			ClassKind:   view.ElementTypeClass,
+			Status:      view.ChangeStatusModified,
+			Details:     "Class file format version: 61.0 (Java 17) -> 65.0 (Java 21)",
+		},
+	}}}}
+
+	comparison, changes, err := makeComparison(build, "2.18.1", diff)
+	if err != nil {
+		t.Fatalf("makeComparison failed: %v", err)
 	}
 
-	modified := view.ApiChange{Status: view.ChangeStatusModified}
-	if !isReportableChange(modified) {
-		t.Error("a modified element should be reported")
+	for _, change := range changes {
+		if change.ClassId == "com.example.Outer$FilterExceptFilter" {
+			t.Errorf("the empty nested-class change was stored: %+v", change)
+		}
+	}
+	if len(changes) != 2 {
+		t.Fatalf("got %d changes, want the method and the class-file change", len(changes))
+	}
+	if comparison.OpenCount != 2 {
+		t.Errorf("openCount is %d, want 2", comparison.OpenCount)
+	}
+	if comparison.ChangeCounts["added"] != 1 || comparison.ChangeCounts["changed"] != 1 || comparison.ChangeCounts["non-breaking"] != 2 {
+		t.Errorf("changeCounts are %v, want added 1, changed 1, non-breaking 2", comparison.ChangeCounts)
+	}
+	if comparison.NoContent {
+		t.Error("a comparison that kept real changes is marked as having no content")
 	}
 }
 
