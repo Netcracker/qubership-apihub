@@ -52,7 +52,7 @@
     "@types/lodash-es": "4.17.12",
     "comlink": "4.4.1",
     "compare-versions": "^6.1.1",
-    "dayjs": "1.11.21",
+    "dayjs": "1.11.23",
     "fast-equals": "6.0.2",
     "github-markdown-css": "5.1.0",
     "graphiql": "3.1.1",
@@ -156,5 +156,5 @@
   "nx": {
     "name": "ui-root"
   },
-  "version": "3.12.0"
+  "version": "4.0.0"
 }

@@ -41,8 +41,9 @@ guesses.
 | `frontend/api-unifier/**` | `api-unifier-authoring`, `api-unifier-testing` | |
 | `frontend/ddlapi/**` | `ddlapi-authoring`, `ddlapi-testing` | |
 | `frontend/json-crawl/**` | `json-crawl-authoring`, `json-crawl-testing` | |
-| `frontend/ui/**` | the rule `apihub-ui-authoring` and `frontend/ui/docs/dev/CODING_GUIDELINES.md` | |
+| `frontend/ui/**` | `apihub-ui-authoring`, `apihub-react-coding` | a renamed or removed `data-testid`, or changed visible behavior, without the matching change in `tests/ui-tests` |
 | `tests/postman-collections/**` | `postman-e2e-authoring` | |
+| `tests/ui-tests/**` | `ui-tests-authoring`, and `ui-tests-testing` for the framework code outside `src/tests/` | test data that a retry cannot create twice, expected texts not taken from the UI code, legacy page object patterns, a test whose case in `docs/regression/` did not change with it |
 | `deploy/**`, `docs/configuration-reference.md` | `apihub-deployment-authoring` | values, templates, Compose, and the reference agree |
 | `sites/landing/**` | `apihub-landing-refresh` | |
 | any Markdown or English text | `english-developer-style`, `markdown-line-length-120` | only real problems: wrong facts, broken links, unreadable text |

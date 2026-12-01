@@ -1,0 +1,4 @@
+name: ui-tests-testing
+version: 1.0.0
+description: Conventions for the unit and component tests that check the UI test framework of tests/ui-tests.
+author: Qubership APIHUB
