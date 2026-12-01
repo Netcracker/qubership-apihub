@@ -125,14 +125,10 @@ function unreadableRepository(body: RawResponse, repo: string): Unreadable | nul
     return { warning: `Repository ${repo} was not found, or the token cannot read it.`, missing: true, refusal: null }
   }
   const refused = errors.find((error) => error.type !== 'NOT_FOUND') || errors[0]
-  return refusedRepository(repo, refused.message, refused.type === 'FORBIDDEN')
-}
-
-function refusedRepository(repo: string, message: string, forbidden: boolean): Unreadable {
   return {
-    warning: `Repository ${repo} cannot be read with this token: ${message}`,
+    warning: `Repository ${repo} cannot be read with this token: ${refused.message}`,
     missing: false,
-    refusal: forbidden ? message : null,
+    refusal: refused.type === 'FORBIDDEN' ? refused.message : null,
   }
 }
 
@@ -334,28 +330,11 @@ export async function fetchOpenPullRequests({
   let next = 0
   // After one read fails the whole load fails, so the other workers stop instead of reading the rest for nothing.
   let failed = false
-  // A refusal comes from a policy of the owner (SAML, a token lifetime limit), so the owner's other repositories are
-  // not asked: they would be refused the same way. Other owners are still read.
-  const refusedOwners = new Map<string, string>()
   await Promise.all(Array.from({ length: Math.min(PARALLEL_READS, repositories.length) }, async () => {
     while (!failed && next < repositories.length) {
       const index = next++
-      const repository = repositories[index]
-      const ownerRefusal = refusedOwners.get(repository.owner.toLowerCase())
-      if (ownerRefusal) {
-        const unreadable = refusedRepository(repositoryName(repository), ownerRefusal, true)
-        onProgress({
-          repo: repositoryName(repository),
-          status: 'unreadable',
-          read: 0,
-          total: null,
-          note: unreadable.warning,
-        })
-        results[index] = { unreadable }
-        continue
-      }
       try {
-        const result = await readRepository(repository, several, {
+        results[index] = await readRepository(repositories[index], several, {
           token,
           parts,
           fetchImpl,
@@ -364,10 +343,6 @@ export async function fetchOpenPullRequests({
           withViewer,
           signal,
         }, () => failed)
-        if ('unreadable' in result && result.unreadable.refusal) {
-          refusedOwners.set(repository.owner.toLowerCase(), result.unreadable.refusal)
-        }
-        results[index] = result
       } catch (error) {
         failed = true
         throw error

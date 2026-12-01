@@ -488,28 +488,20 @@ test('a refusal of the token for every repository fails once, in the words GitHu
   )
 })
 
-test('a refusal stops the reads of the same owner, and other owners are still read', async () => {
-  const asked: string[] = []
-  const fetchImpl = async (_url: string, init: RequestInit): Promise<Response> => {
-    const { variables } = JSON.parse(String(init.body))
-    asked.push(`${variables.owner}/${variables.repo}`)
-    await new Promise((resolve) => setTimeout(resolve, 1))
-    const scenario = variables.owner === 'acme' ? 'token-lifetime' : 'ok'
-    const result = REFRESH_SCENARIOS.find((s) => s.id === scenario)!.respond(
-      { ...variables, owner: 'acme', repo: 'widgets' },
-      MOCK_NOW,
-    )
-    return new Response((result as { body: string }).body, { status: 200 })
-  }
-  const acme = Array.from({ length: 8 }, (_, i) => ({ owner: 'acme', name: `repo-${i}` }))
+test('a refused repository does not keep the other repositories of its owner from being read', async () => {
+  const { fetchImpl, calls } = mockFetch('ok')
   const report = await fetchOpenPullRequests({
     token: 't',
-    repositories: [...acme, { owner: 'other', name: 'widgets' }],
+    repositories: [
+      { owner: 'acme', name: 'private' },
+      ...Array.from({ length: 3 }, (_, i) => ({ owner: 'acme', name: `missing-${i}` })),
+      gadgets,
+      repository,
+    ],
     fetchImpl: fetchImpl,
   })
-  assert.equal(report.repos.length, 1, 'the other owner loads')
-  assert.ok(asked.filter((name) => name.startsWith('acme/')).length <= 4, `only the reads already started: ${asked}`)
-  assert.equal(report.warnings.filter((w) => w.includes(TOKEN_LIFETIME_MESSAGE)).length, acme.length)
+  assert.deepEqual(report.repos, ['acme/gadgets', 'acme/widgets'])
+  assert.ok(calls() >= 6, `every repository is asked; got ${calls()} queries`)
 })
 
 test('when no repository can be read for different reasons, each one is named', async () => {
