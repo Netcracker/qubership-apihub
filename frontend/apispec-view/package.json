@@ -50,7 +50,7 @@
     "cssnano": "5.0.6",
     "json-schema": "^0.4.0",
     "mark.js": "^8.11.1",
-    "postcss": "8.5.31",
+    "postcss": "8.5.34",
     "postcss-cli": "8.3.1",
     "postcss-import": "14.0.2",
     "postcss-loader": "6.1.1",
