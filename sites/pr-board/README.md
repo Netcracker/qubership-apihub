@@ -120,3 +120,5 @@ under another static hosting path. Serve `sites/pr-board/dist/` as static files.
 
 The published board queries GitHub directly from each viewer's browser. Personal tokens go only to GitHub
 and never enter a build or shared link.
+Use a fine-grained token with an expiry of 366 days or less. Some enterprises, Netcracker among them, refuse
+fine-grained tokens with a longer lifetime, and the board then shows the reason GitHub gives.

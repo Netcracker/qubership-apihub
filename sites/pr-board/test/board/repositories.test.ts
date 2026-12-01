@@ -103,5 +103,9 @@ test('the empty table says what is missing', () => {
   assert.equal(emptyTableKind({ loading: false, notLoaded: true, failed: false, plan: plan([], true) }), 'no-groups')
   assert.equal(emptyTableKind({ loading: false, notLoaded: true, failed: false, plan: plan([]) }), 'no-repos')
   assert.equal(emptyTableKind({ loading: false, notLoaded: false, failed: true, plan: plan([]) }), 'not-loaded')
+  assert.equal(
+    emptyTableKind({ loading: false, notLoaded: true, failed: false, liveFailed: true, plan: plan(['acme/widgets']) }),
+    'load-failed',
+  )
   assert.equal(emptyTableKind({ loading: false, notLoaded: false, failed: false, plan: plan([]) }), 'no-match')
 })
