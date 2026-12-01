@@ -145,7 +145,7 @@
     "unplugin-fonts": "2.0.0",
     "vite": "catalog:",
     "vite-plugin-monaco-editor": "1.1.0",
-    "ws": "8.21.3"
+    "ws": "8.23.0"
   },
   "eslintConfig": {
     "extends": ".eslintrc.json"

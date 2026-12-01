@@ -2581,8 +2581,8 @@ importers:
         specifier: 1.1.0
         version: 1.1.0(monaco-editor@0.52.2)
       ws:
-        specifier: 8.21.3
-        version: 8.21.3
+        specifier: 8.23.0
+        version: 8.23.0
 
   frontend/ui/packages/agents:
     dependencies:
@@ -23076,6 +23076,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   wsl-utils@0.1.0:
     resolution: {integrity: sha512-h3Fbisa2nKGPxCpm89Hk33lBLsnaGBvctQopaBSOW/uIs6FTe1ATyAnKFJrzVs9vpGdsTe73WF3V4lIsk4Gacw==}
     engines: {node: '>=18'}
@@ -32641,7 +32653,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.5
       util: 0.12.5
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       prettier: 3.9.6
     transitivePeerDependencies:
@@ -32662,7 +32674,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.5
       util: 0.12.5
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       prettier: 3.9.6
     transitivePeerDependencies:
@@ -43773,7 +43785,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.3
+      ws: 8.23.0
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -48169,7 +48181,7 @@ snapshots:
       devtools-protocol: 0.0.1595872
       typed-query-selector: 2.12.2
       webdriver-bidi-protocol: 0.4.1
-      ws: 8.21.3
+      ws: 8.23.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -50413,7 +50425,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.5
       use-sync-external-store: 1.6.0(react@18.3.1)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       '@types/react': 18.3.31
       prettier: 3.9.6
@@ -50482,7 +50494,7 @@ snapshots:
       esbuild-register: 3.6.0(esbuild@0.25.12)(supports-color@8.1.1)
       recast: 0.23.21
       semver: 7.8.5
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       prettier: 2.8.8
     transitivePeerDependencies:
@@ -52869,7 +52881,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@10.2.2)
       webpack-dev-middleware: 7.4.6(webpack@5.76.0)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.76.0(clean-css@5.3.3)(csso@4.2.0)(esbuild@0.28.2)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3)(webpack-cli@4.7.2)
       webpack-cli: 4.7.2(webpack-dev-server@5.2.6)(webpack@5.76.0)
@@ -52908,7 +52920,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@10.2.2)
       webpack-dev-middleware: 7.4.6(webpack@5.106.2)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.106.2(clean-css@5.3.3)(cssnano@5.0.6(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.33)(uglify-js@3.19.3)(webpack-cli@6.0.1)
       webpack-cli: 6.0.1(webpack-dev-server@5.2.6)(webpack@5.106.2)
@@ -52948,7 +52960,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@10.2.2)
       webpack-dev-middleware: 7.4.6(webpack@5.97.1)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.97.1(clean-css@5.3.3)(cssnano@5.0.6(postcss@8.5.33))(csso@4.2.0)(esbuild@0.28.2)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.33)(uglify-js@3.19.3)(webpack-cli@6.0.1)
       webpack-cli: 6.0.1(webpack-dev-server@5.2.6)(webpack@5.97.1)
@@ -52988,7 +53000,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@5.5.0)
       webpack-dev-middleware: 7.4.6(webpack@5.76.0)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.76.0(clean-css@5.3.3)(cssnano@5.0.6(postcss@8.5.31))(csso@4.2.0)(esbuild@0.25.12)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3)(webpack-cli@4.7.2)
       webpack-cli: 4.7.2(webpack-dev-server@5.2.6)(webpack@5.76.0)
@@ -53028,7 +53040,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@5.5.0)
       webpack-dev-middleware: 7.4.6(webpack@5.106.2)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.106.2(clean-css@5.3.3)(cssnano@5.0.6(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.33)(uglify-js@3.19.3)(webpack-cli@6.0.1)
       webpack-cli: 6.0.1(webpack-dev-server@5.2.6)(webpack@5.106.2)
@@ -53067,7 +53079,7 @@ snapshots:
       sockjs: 0.3.24
       spdy: 4.0.2(supports-color@8.1.1)
       webpack-dev-middleware: 7.4.6(webpack@5.101.3)
-      ws: 8.21.3
+      ws: 8.23.0
     optionalDependencies:
       webpack: 5.101.3(clean-css@5.3.3)(cssnano@5.0.6(postcss@8.5.31))(csso@4.2.0)(esbuild@0.25.12)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3)(webpack-cli@6.0.1)
       webpack-cli: 6.0.1(webpack-dev-server@5.2.6)(webpack@5.101.3)
@@ -53600,6 +53612,8 @@ snapshots:
       signal-exit: 4.1.0
 
   ws@8.21.3: {}
+
+  ws@8.23.0: {}
 
   wsl-utils@0.1.0:
     dependencies:
