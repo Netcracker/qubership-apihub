@@ -2,9 +2,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/agents-backend/view"
@@ -140,5 +142,96 @@ func TestGetPackagesTransportError(t *testing.T) {
 	_, err := c.GetPackages(context.Background(), view.PackagesSearchReq{})
 	if err == nil {
 		t.Fatal("err = nil, want a transport error")
+	}
+}
+
+func TestCreatePackage(t *testing.T) {
+	const packagesPath = "/api/v2/packages"
+	const packageID = "target.source.group"
+	const packageBody = `{"packageId":"` + packageID + `"}`
+	const serverError = "status code 500"
+	const authError = "No access to Apihub"
+	pkg := view.PackageCreateRequest{
+		ParentId: "target.source",
+		Alias:    "group",
+		Kind:     string(view.KindGroup),
+		Name:     "Copied group",
+	}
+	cases := []struct {
+		name         string
+		createStatus int
+		lookupStatus int
+		lookupBody   string
+		wantErr      string
+	}{
+		{name: "created", createStatus: http.StatusCreated},
+		{name: "conflict returns existing package", createStatus: http.StatusConflict, lookupStatus: http.StatusOK, lookupBody: packageBody},
+		{name: "conflict with missing package", createStatus: http.StatusConflict, lookupStatus: http.StatusNotFound, wantErr: "not found"},
+		{name: "conflict with lookup failure", createStatus: http.StatusConflict, lookupStatus: http.StatusInternalServerError, wantErr: serverError},
+		{name: "conflict with unauthorized lookup", createStatus: http.StatusConflict, lookupStatus: http.StatusUnauthorized, wantErr: authError},
+		{name: "conflict with invalid lookup response", createStatus: http.StatusConflict, lookupStatus: http.StatusOK, lookupBody: `{`, wantErr: "unexpected end of JSON input"},
+		{name: "bad request remains an error", createStatus: http.StatusBadRequest, wantErr: "status code 400"},
+		{name: "server failure remains an error", createStatus: http.StatusInternalServerError, wantErr: serverError},
+		{name: "unauthorized remains an error", createStatus: http.StatusUnauthorized, wantErr: authError},
+		{name: "forbidden remains an error", createStatus: http.StatusForbidden, wantErr: authError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var posted, fetched bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method {
+				case http.MethodPost:
+					if r.URL.Path != packagesPath || posted || fetched {
+						t.Errorf("unexpected creation request: %s %s", r.Method, r.URL.Path)
+					}
+					posted = true
+					var body view.PackageCreateRequest
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode creation request: %v", err)
+					} else if body != pkg {
+						t.Errorf("creation request = %+v, want %+v", body, pkg)
+					}
+					w.WriteHeader(tc.createStatus)
+					fmt.Fprint(w, packageBody)
+				case http.MethodGet:
+					if r.URL.Path != packagesPath+"/"+packageID || !posted || fetched || tc.lookupStatus == 0 {
+						t.Errorf("unexpected lookup request: %s %s", r.Method, r.URL.Path)
+						w.WriteHeader(http.StatusInternalServerError)
+						return
+					}
+					fetched = true
+					w.WriteHeader(tc.lookupStatus)
+					fmt.Fprint(w, tc.lookupBody)
+				default:
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+					w.WriteHeader(http.StatusMethodNotAllowed)
+				}
+			}))
+			defer srv.Close()
+			c := apihubClientImpl{apihubUrl: srv.URL, client: resty.New()}
+
+			id, err := c.CreatePackage(context.Background(), pkg)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want an error containing %q", err, tc.wantErr)
+				}
+				if id != "" {
+					t.Errorf("id = %q, want empty on failure", id)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("err = %v, want nil", err)
+				}
+				if id != packageID {
+					t.Errorf("id = %q, want %q", id, packageID)
+				}
+			}
+			if !posted {
+				t.Error("creation request was not sent")
+			}
+			if wantLookup := tc.lookupStatus != 0; fetched != wantLookup {
+				t.Errorf("lookup sent = %t, want %t", fetched, wantLookup)
+			}
+		})
 	}
 }

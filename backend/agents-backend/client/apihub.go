@@ -206,6 +206,20 @@ func (a apihubClientImpl) CreatePackage(ctx context.Context, pkg view.PackageCre
 	if err != nil {
 		return "", err
 	}
+	if resp.StatusCode() == http.StatusConflict {
+		packageId := pkg.Alias
+		if pkg.ParentId != "" {
+			packageId = pkg.ParentId + "." + pkg.Alias
+		}
+		existingPackage, err := a.GetPackageById(ctx, packageId)
+		if err != nil {
+			return "", fmt.Errorf("failed to get existing package %s after creation conflict: %w", packageId, err)
+		}
+		if existingPackage == nil {
+			return "", fmt.Errorf("package %s not found after creation conflict", packageId)
+		}
+		return existingPackage.Id, nil
+	}
 	if resp.StatusCode() != http.StatusCreated {
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return "", authErr
