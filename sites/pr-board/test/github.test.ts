@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { REFRESH_SCENARIOS } from '../dev/scenarios/refresh.ts'
+import { REFRESH_SCENARIOS, TOKEN_LIFETIME_MESSAGE } from '../dev/scenarios/refresh.ts'
 import { fetchOpenPullRequests } from '../src/github/graphql.ts'
 import {
   COMMENT_BODY_LIMIT,
@@ -467,6 +467,117 @@ test('a repository the organization blocks is a warning with the reason GitHub g
     fetchImpl: mockFetch('ok').fetchImpl,
   })
   assert.ok(upper.prs.length > 0, 'names compare without case, as on GitHub')
+})
+
+test('a refusal of the token for every repository fails once, in the words GitHub uses, as a token problem', async () => {
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [repository, gadgets, missing],
+      fetchImpl: mockFetch('token-lifetime').fetchImpl,
+    }),
+    { message: `GitHub refused the token for every repository: ${TOKEN_LIFETIME_MESSAGE}`, tokenRefused: true },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: mockFetch('token-lifetime').fetchImpl }),
+    { tokenRefused: true },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: mockFetch('unauthorized').fetchImpl }),
+    { tokenRefused: true },
+  )
+})
+
+test('a refusal stops the reads of the same owner, and other owners are still read', async () => {
+  const asked: string[] = []
+  const fetchImpl = async (_url: string, init: RequestInit): Promise<Response> => {
+    const { variables } = JSON.parse(String(init.body))
+    asked.push(`${variables.owner}/${variables.repo}`)
+    await new Promise((resolve) => setTimeout(resolve, 1))
+    const scenario = variables.owner === 'acme' ? 'token-lifetime' : 'ok'
+    const result = REFRESH_SCENARIOS.find((s) => s.id === scenario)!.respond(
+      { ...variables, owner: 'acme', repo: 'widgets' },
+      MOCK_NOW,
+    )
+    return new Response((result as { body: string }).body, { status: 200 })
+  }
+  const acme = Array.from({ length: 8 }, (_, i) => ({ owner: 'acme', name: `repo-${i}` }))
+  const report = await fetchOpenPullRequests({
+    token: 't',
+    repositories: [...acme, { owner: 'other', name: 'widgets' }],
+    fetchImpl: fetchImpl,
+  })
+  assert.equal(report.repos.length, 1, 'the other owner loads')
+  assert.ok(asked.filter((name) => name.startsWith('acme/')).length <= 4, `only the reads already started: ${asked}`)
+  assert.equal(report.warnings.filter((w) => w.includes(TOKEN_LIFETIME_MESSAGE)).length, acme.length)
+})
+
+test('when no repository can be read for different reasons, each one is named', async () => {
+  const blocked = { owner: 'acme', name: 'private' }
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [missing, blocked], fetchImpl: mockFetch('ok').fetchImpl }),
+    {
+      message: 'None of the repositories could be read. Repository acme/missing was not found, or the token cannot '
+        + 'read it. Repository acme/private cannot be read with this token: Resource protected by organization SAML '
+        + 'enforcement.',
+      tokenRefused: true,
+    },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [missing, { owner: 'acme', name: 'gone' }],
+      fetchImpl: mockFetch('ok').fetchImpl,
+    }),
+    { message: 'None of the repositories acme/missing, acme/gone was found.', tokenRefused: false },
+  )
+  // A refusal listed first, and two refusals that differ, are not one refusal of the token.
+  const refusing = (messages: Record<string, string | null>) => async (_url: string, init: RequestInit) => {
+    const { variables } = JSON.parse(String(init.body))
+    const message = messages[variables.owner]
+    return new Response(
+      JSON.stringify({
+        data: { repository: null },
+        errors: [
+          message
+            ? { type: 'FORBIDDEN', path: ['repository'], message: message }
+            : { type: 'NOT_FOUND', path: ['repository'], message: 'missing' },
+        ],
+      }),
+      { status: 200 },
+    )
+  }
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [{ owner: 'blocked', name: 'a' }, { owner: 'gone', name: 'b' }],
+      fetchImpl: refusing({ blocked: 'SAML', gone: null }),
+    }),
+    /None of the repositories could be read\. Repository blocked\/a cannot be read with this token: SAML/,
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [{ owner: 'first', name: 'a' }, { owner: 'second', name: 'b' }],
+      fetchImpl: refusing({ first: 'SAML', second: 'Token lifetime' }),
+    }),
+    /None of the repositories could be read\./,
+  )
+})
+
+test('a refusal deeper than the repository is a failure, not a token problem', async () => {
+  const fetchImpl = async (): Promise<Response> =>
+    new Response(
+      JSON.stringify({
+        data: { repository: null },
+        errors: [{ type: 'FORBIDDEN', path: ['repository', 'pullRequests'], message: 'Refused' }],
+      }),
+      { status: 200 },
+    )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: fetchImpl }),
+    { message: 'GitHub GraphQL error at repository.pullRequests: Refused', tokenRefused: false },
+  )
 })
 
 test('with several repositories, a short page names its repository', async () => {

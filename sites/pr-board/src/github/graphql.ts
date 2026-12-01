@@ -67,7 +67,7 @@ async function postQuery(
     throw new GitHubError(`Cannot reach api.github.com: ${(error as Error).message}`, 0)
   }
   if (response.status === 401) {
-    throw new GitHubError('GitHub rejected the token. Create a new token and try again.', 401)
+    throw new GitHubError('GitHub rejected the token. Create a new token and try again.', 401, true)
   }
   if (!response.ok) {
     const text = await response.text()
@@ -104,9 +104,16 @@ const TIMEOUT_STATUSES = new Set([0, 502, 503, 504])
 const PARALLEL_READS = 4
 
 // GitHub answers a repository it cannot give with null and errors at "repository": NOT_FOUND when it does not exist or
-// the token cannot see it, FORBIDDEN when the organization blocks the token (SAML, for one). A null repository without
-// errors is unreadable too. Returns the warning.
-function unreadableRepository(body: RawResponse, repo: string): string | null {
+// the token cannot see it, FORBIDDEN when the organization blocks the token (SAML, or an enterprise limit on the token
+// lifetime). A null repository without errors is unreadable too. Returns the warning, and for a refusal GitHub's
+// reason, which names the token and not the repository.
+interface Unreadable {
+  warning: string
+  missing: boolean
+  refusal: string | null
+}
+
+function unreadableRepository(body: RawResponse, repo: string): Unreadable | null {
   if (body.data && body.data.repository) {
     return null
   }
@@ -115,9 +122,18 @@ function unreadableRepository(body: RawResponse, repo: string): string | null {
     return null
   }
   if (!errors.length || errors.every((error) => error.type === 'NOT_FOUND')) {
-    return `Repository ${repo} was not found, or the token cannot read it.`
+    return { warning: `Repository ${repo} was not found, or the token cannot read it.`, missing: true, refusal: null }
   }
-  return `Repository ${repo} cannot be read with this token: ${errors[0].message}`
+  const refused = errors.find((error) => error.type !== 'NOT_FOUND') || errors[0]
+  return refusedRepository(repo, refused.message, refused.type === 'FORBIDDEN')
+}
+
+function refusedRepository(repo: string, message: string, forbidden: boolean): Unreadable {
+  return {
+    warning: `Repository ${repo} cannot be read with this token: ${message}`,
+    missing: false,
+    refusal: forbidden ? message : null,
+  }
 }
 
 function graphqlErrorPath(error: NonNullable<RawResponse['errors']>[number]): string {
@@ -126,7 +142,11 @@ function graphqlErrorPath(error: NonNullable<RawResponse['errors']>[number]): st
 
 function graphqlError(error: NonNullable<RawResponse['errors']>[number]): GitHubError {
   const path = graphqlErrorPath(error)
-  return new GitHubError(`GitHub GraphQL error${path ? ` at ${path}` : ''}: ${error.message}`, 200)
+  return new GitHubError(
+    `GitHub GraphQL error${path ? ` at ${path}` : ''}: ${error.message}`,
+    200,
+    error.type === 'FORBIDDEN' && path === 'repository',
+  )
 }
 
 // Partial GraphQL errors on optional fields (projects need extra token scopes) become warnings, not a failed report.
@@ -137,7 +157,7 @@ async function readRepository(
   several: boolean,
   options: ReadOptions,
   stopped: () => boolean,
-): Promise<RepositoryPullRequests | { unreadable: string }> {
+): Promise<RepositoryPullRequests | { unreadable: Unreadable }> {
   const { token, parts, fetchImpl, endpoint, onProgress, withViewer, signal } = options
   let repo = repositoryName(repository)
   const rawNodes: RawPullRequest[] = []
@@ -198,11 +218,11 @@ async function readRepository(
     }
     const unreadable = after ? null : unreadableRepository(body, repo)
     if (unreadable) {
-      onProgress({ repo: repo, status: 'unreadable', read: 0, total: null, note: unreadable })
+      onProgress({ repo: repo, status: 'unreadable', read: 0, total: null, note: unreadable.warning })
       if (several) {
         return { unreadable }
       }
-      throw body.errors && body.errors.length ? graphqlError(body.errors[0]) : new GitHubError(unreadable, 404)
+      throw body.errors && body.errors.length ? graphqlError(body.errors[0]) : new GitHubError(unreadable.warning, 404)
     }
     // GitHub's spelling of the name, so the same repository typed in another case keeps the same PR keys.
     const canonical = body.data && body.data.repository && body.data.repository.nameWithOwner
@@ -270,6 +290,23 @@ async function readRepository(
   }
 }
 
+// Why a load that read no repository failed. One refusal for every repository is about the token, so it is said once;
+// otherwise each repository's own reason is listed.
+function noRepositoryRead(repositories: Repository[], unreadable: Unreadable[]): GitHubError {
+  const refusals = new Set(unreadable.map((u) => u.refusal))
+  if (refusals.size === 1 && unreadable[0].refusal) {
+    return new GitHubError(`GitHub refused the token for every repository: ${unreadable[0].refusal}`, 200, true)
+  }
+  if (unreadable.every((u) => u.missing)) {
+    return new GitHubError(`None of the repositories ${repositories.map(repositoryName).join(', ')} was found.`, 404)
+  }
+  return new GitHubError(
+    `None of the repositories could be read. ${unreadable.map((u) => u.warning).join(' ')}`,
+    200,
+    unreadable.some((u) => u.refusal),
+  )
+}
+
 // A missing repository only costs a warning, and four reads at a time keep GitHub from seeing a burst.
 export async function fetchOpenPullRequests({
   token,
@@ -297,11 +334,28 @@ export async function fetchOpenPullRequests({
   let next = 0
   // After one read fails the whole load fails, so the other workers stop instead of reading the rest for nothing.
   let failed = false
+  // A refusal comes from a policy of the owner (SAML, a token lifetime limit), so the owner's other repositories are
+  // not asked: they would be refused the same way. Other owners are still read.
+  const refusedOwners = new Map<string, string>()
   await Promise.all(Array.from({ length: Math.min(PARALLEL_READS, repositories.length) }, async () => {
     while (!failed && next < repositories.length) {
       const index = next++
+      const repository = repositories[index]
+      const ownerRefusal = refusedOwners.get(repository.owner.toLowerCase())
+      if (ownerRefusal) {
+        const unreadable = refusedRepository(repositoryName(repository), ownerRefusal, true)
+        onProgress({
+          repo: repositoryName(repository),
+          status: 'unreadable',
+          read: 0,
+          total: null,
+          note: unreadable.warning,
+        })
+        results[index] = { unreadable }
+        continue
+      }
       try {
-        results[index] = await readRepository(repositories[index], several, {
+        const result = await readRepository(repository, several, {
           token,
           parts,
           fetchImpl,
@@ -310,24 +364,27 @@ export async function fetchOpenPullRequests({
           withViewer,
           signal,
         }, () => failed)
+        if ('unreadable' in result && result.unreadable.refusal) {
+          refusedOwners.set(repository.owner.toLowerCase(), result.unreadable.refusal)
+        }
+        results[index] = result
       } catch (error) {
         failed = true
         throw error
       }
     }
   }))
+  const unreadable: Unreadable[] = []
   for (const result of results) {
     if ('unreadable' in result) {
-      warnings.add(result.unreadable)
+      unreadable.push(result.unreadable)
+      warnings.add(result.unreadable.warning)
     } else {
       read.push(result)
     }
   }
   if (!read.length) {
-    throw new GitHubError(
-      `None of the repositories ${repositories.map(repositoryName).join(', ')} was found.`,
-      404,
-    )
+    throw noRepositoryRead(repositories, unreadable)
   }
   for (const result of read) {
     for (const warning of result.warnings) {

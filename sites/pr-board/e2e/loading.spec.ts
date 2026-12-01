@@ -130,6 +130,18 @@ test.describe('loading prs.json', () => {
     expect(graphqlCalls).toBe(1)
   })
 
+  test('a token the enterprise refuses says why and offers to change the token', async ({ page }) => {
+    await withToken(page)
+    await openBoard(page, { report: 'missing', refresh: 'token-lifetime', query: 'repos=acme/gadgets,acme/widgets' })
+    const banner = page.locator('.banner.bad')
+    await expect(banner).toContainText(
+      'Refresh failed. GitHub refused the token for every repository: The \'Acme Corp.\' enterprise forbids access',
+    )
+    await expect(page.getByText('Pull requests could not be loaded')).toBeVisible()
+    await banner.getByRole('button', { name: 'Change token' }).click()
+    await expect(page.getByRole('dialog', { name: 'Add a GitHub token' })).toContainText('366 days or less')
+  })
+
   test('without a token, a dialog explains how to create one; Not now and Escape close it until a reload', async ({ page }) => {
     await openBoard(page, { report: 'missing', query: 'repos=acme/gadgets' })
     const dialog = page.getByRole('dialog', { name: 'Add a GitHub token' })
