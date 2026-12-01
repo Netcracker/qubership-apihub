@@ -24,6 +24,8 @@ test.describe('table', () => {
         'CI',
         'Review',
         'Conflicts',
+        'Ready for merge',
+        'PR size',
         'Age · activity',
         'Assignee',
         'Last comment',
@@ -94,7 +96,7 @@ test.describe('table', () => {
   test('people show avatars or initials, ghost for deleted accounts, and long logins move below', async ({ page }) => {
     let row = await onlyCase(page, 'author:new-contributor-42')
     await expect(row.locator('td:nth-child(4) .avatar')).toHaveText('NC')
-    const assignee = row.locator('td:nth-child(9) .person')
+    const assignee = row.locator('td:nth-child(11) .person')
     const avatar = (await assignee.locator('.avatar').boundingBox())!
     const login = (await assignee.locator('.login').boundingBox())!
     expect(login.y).toBeGreaterThanOrEqual(avatar.y + avatar.height)
@@ -158,7 +160,7 @@ test.describe('table', () => {
   test('the legend explains codes, pending reviewers, and stripes, and ends with Rules', async ({ page }) => {
     await openBoard(page, { report: 'typical' })
     const legend = page.locator('.legend-bar')
-    await expect(legend.locator('.legend-name')).toHaveText(['CI', 'Review', 'Conflicts', 'Row'])
+    await expect(legend.locator('.legend-name')).toHaveText(['CI', 'Review', 'Conflicts', 'Ready for merge', 'Row'])
     await expect(legend).toContainText('pending reviewers')
     await expect(legend.locator('.stripe')).toHaveCount(3)
     await expect(legend.locator('.legend-rules > *').last()).toHaveText('Rules')

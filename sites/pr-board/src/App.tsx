@@ -155,7 +155,11 @@ export const App: FC = () => {
       return
     }
     // Skip the heavy parts of the query that only hidden columns would show.
-    const parts = { checks: columns.some((c) => c.id === 'ci'), comments: columns.some((c) => c.id === 'comment') }
+    const parts = {
+      checks: columns.some((c) => c.id === 'ci'),
+      comments: columns.some((c) => c.id === 'comment'),
+      files: columns.some((c) => c.id === 'size'),
+    }
     const options = { token: withToken, repositories: targets.names.map(parseRepository), parts: parts }
     autoLoaded.current = { key: loadKey(targets.names, withToken), token: withToken }
     start(DEV ? { ...options, endpoint: DEV.graphqlUrl } : options, (loaded) => {

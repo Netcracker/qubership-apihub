@@ -16,8 +16,8 @@ import type { GraphqlVariables } from './scenarios/types.ts'
 
 export const LIVE_MODE = 'live'
 
-// The two REST lists the comments panel reads, as GitHub names them.
-const REST_ROUTE = /^\/repos\/([^/]+\/[^/]+)\/(?:issues\/(\d+)\/comments|pulls\/(\d+)\/reviews)$/
+// The three REST lists the comments panel reads, as GitHub names them.
+const REST_ROUTE = /^\/repos\/([^/]+\/[^/]+)\/(?:issues\/(\d+)\/comments|pulls\/(\d+)\/reviews|pulls\/(\d+)\/comments)$/
 
 // live comes from the same mode check as the repositories in vite.config.ts, so the two never disagree.
 export function devMocks({ live }: { repositories: Repository[]; live: boolean }): Plugin {
@@ -42,12 +42,18 @@ export function devMocks({ live }: { repositories: Repository[]; live: boolean }
 
   function serveRest(res: ServerResponse, pathname: string): void {
     const match = REST_ROUTE.exec(pathname.slice(DEV_REST_PREFIX.length))
-    const isCommentsRoute = !!match && match[2] !== undefined
-    const thread = match && restComments(match[1], Number(isCommentsRoute ? match[2] : match[3]), now())
+    const number = match ? Number(match[2] || match[3] || match[4]) : 0
+    const thread = match && restComments(match[1], number, now())
     if (!thread) {
       return send(res, 404, JSON.stringify({ message: 'Not Found' }), JSON_TYPE)
     }
-    return send(res, 200, JSON.stringify(isCommentsRoute ? thread.comments : thread.reviews), JSON_TYPE)
+    if (match[2] !== undefined) {
+      return send(res, 200, JSON.stringify(thread.comments), JSON_TYPE)
+    }
+    if (match[3] !== undefined) {
+      return send(res, 200, JSON.stringify(thread.reviews), JSON_TYPE)
+    }
+    return send(res, 200, JSON.stringify(thread.reviewComments), JSON_TYPE)
   }
 
   // Generated avatars for the fictional cast; anything under missing/ is a broken image on purpose.

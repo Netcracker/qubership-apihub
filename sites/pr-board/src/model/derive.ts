@@ -8,6 +8,8 @@ import { areasOf } from './areas.ts'
 import { cleanCommentText } from './comments.ts'
 import { attentionReasons, DEFAULT_RULES, isBot } from './rules.ts'
 import type { Rules } from './rules.ts'
+import { derivePrSize } from './size.ts'
+import type { PrSizeInfo } from './size.ts'
 
 export function daysBetween(fromIso: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(fromIso)) / DAY_MS))
@@ -53,6 +55,10 @@ export function myReview(pr: PullRequest, viewer: string): DerivedPullRequest['m
   return pr.reviewers.some((r) => sameName(r.login, viewer)) ? 'again' : 'requested'
 }
 
+export function isReadyForMerge(pr: Pick<PullRequest, 'draft' | 'ci' | 'review' | 'mergeable'>): boolean {
+  return !pr.draft && pr.review === 'approved' && pr.ci === 'passing' && pr.mergeable === 'clean'
+}
+
 export function derive(pr: PullRequest, now: number, rules: Rules = DEFAULT_RULES, viewer = ''): DerivedPullRequest {
   const ageDays = daysBetween(pr.createdAt, now)
   const latestComment = pr.comments[0] || null
@@ -60,6 +66,8 @@ export function derive(pr: PullRequest, now: number, rules: Rules = DEFAULT_RULE
   const authorKey = pr.author ? pr.author.login : GHOST_LOGIN
   const attention = attentionReasons(pr, ageDays, rules)
   const areas = areasOf(pr, rules.areaCriteria)
+  const readyForMerge = isReadyForMerge(pr)
+  const size = derivePrSize(pr, ageDays)
   return {
     ...pr,
     latestComment: latestComment,
@@ -68,15 +76,24 @@ export function derive(pr: PullRequest, now: number, rules: Rules = DEFAULT_RULE
     bot: isBot(pr.author, rules.extraBots),
     ageDays: ageDays,
     stale: ageDays > rules.staleDays,
+    readyForMerge: readyForMerge,
+    size: size,
     inCurrentSprint: pr.issues.some((issue) => isCurrentSprint(issue.sprint, now)),
     myReview: myReview(pr, viewer),
     attention: attention,
     commentText: commentText,
-    searchText: buildSearchText(pr, authorKey, areas, attention),
+    searchText: buildSearchText(pr, authorKey, areas, attention, readyForMerge, size),
   }
 }
 
-function buildSearchText(pr: PullRequest, authorKey: string, areas: AreaId[], attention: string[]): string {
+function buildSearchText(
+  pr: PullRequest,
+  authorKey: string,
+  areas: AreaId[],
+  attention: string[],
+  readyForMerge: boolean,
+  size: PrSizeInfo,
+): string {
   return [
     `#${pr.number}`,
     pr.repo,
@@ -87,6 +104,9 @@ function buildSearchText(pr: PullRequest, authorKey: string, areas: AreaId[], at
     pr.review.replace('_', ' '),
     pr.mergeable === 'conflicts' ? 'conflicts' : '',
     pr.draft ? 'draft' : '',
+    readyForMerge ? 'ready for merge' : '',
+    size.size,
+    size.unit.name,
     areas.join(' '),
     pr.assignees.map((assignee) => assignee.login).join(' '),
     pr.reviewers.map((reviewer) => reviewer.login).join(' '),
@@ -104,7 +124,9 @@ function buildSearchText(pr: PullRequest, authorKey: string, areas: AreaId[], at
       ].join(' ')
     ).join(' '),
     (pr.projects || []).join(' '),
-    pr.comments.map((comment) => `${comment.author ? comment.author.login : ''} ${cleanCommentText(comment.body)}`)
+    pr.comments.map((comment) =>
+      `${comment.author ? comment.author.login : ''} ${comment.path || ''} ${cleanCommentText(comment.body)}`
+    )
       .join(' '),
     attention.join(' '),
   ].join(' ').toLowerCase()
