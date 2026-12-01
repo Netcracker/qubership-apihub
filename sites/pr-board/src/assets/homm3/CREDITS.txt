@@ -1,0 +1,3 @@
+﻿Original game artwork: New World Computing / rights holders. Sprite sheet ripped by Cyrus Annihilator (Sprite Database).
+Source: https://spritedatabase.net/file/14560
+Native portrait resolution: 58 x 64. No redraw or resampling.

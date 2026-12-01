@@ -134,4 +134,31 @@ test.describe('popovers', () => {
     await expect(popover).toContainText('Published with the page just now, at ')
     await expect(popover).toContainText('Refresh loads live data from GitHub.')
   })
+
+  test('Reviewers list shows up to six reviewers directly and folds only when there are more than six', async ({ page }) => {
+    await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ reviewColumn: 'list' })), SETTINGS_KEY)
+    let row = await onlyCase(page, 'split the version service')
+    // 5 requested reviewers: <= 6, so all 5 show without a "+N more" button.
+    await expect(row.locator('td:nth-child(6) .reviewer')).toHaveCount(5)
+    await expect(row.locator('td:nth-child(6) button.more')).toHaveCount(0)
+
+    row = await onlyCase(page, 'publish packages in batches')
+    // 10 reviewers: > 6, so 6 show directly and "+4 more" opens the full list.
+    await expect(row.locator('td:nth-child(6) .reviewer')).toHaveCount(6)
+    await expect(row.locator('td:nth-child(6) button.more')).toContainText('+4 more')
+    await row.locator('td:nth-child(6) button.more').click()
+    await expect(page.getByRole('dialog', { name: /All reviewers of PR/ }).locator('.reviewer')).toHaveCount(10)
+  })
+
+  test('PR size shows clean LoC, HoMM3 unit tooltip, and opens a creature details card', async ({ page }) => {
+    const row = await onlyCase(page, 'preserve the requested revision when comparing')
+    const button = row.locator('td.c-size .size-btn')
+    await expect(button.locator('.pill')).toHaveText('XXS')
+    await expect(button.locator('.size-loc')).toHaveText('4')
+    await expect(button).toHaveAttribute('title', /3504 total with lockfiles/)
+    await button.click()
+    const popover = page.getByRole('dialog', { name: /PR size of PR/ })
+    await expect(popover).toContainText('3,504 total LoC')
+    await expect(popover).toContainText('A wandering creature appears!')
+  })
 })

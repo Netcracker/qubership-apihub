@@ -111,6 +111,18 @@ const COMMENTS = [
 ]
 const CI_STATES = ['SUCCESS', 'FAILURE', 'PENDING', null, 'SUCCESS', 'SUCCESS']
 const MERGE_STATES = ['MERGEABLE', 'MERGEABLE', 'CONFLICTING', 'MERGEABLE', 'UNKNOWN', 'MERGEABLE', 'MERGEABLE']
+// Rotating additions/deletions spanning all nine HoMM3 size tiers (XXS through XXXXL).
+const TYPICAL_LINES: [number, number][] = [
+  [4, 2],
+  [24, 13],
+  [58, 26],
+  [142, 71],
+  [310, 166],
+  [540, 316],
+  [1180, 667],
+  [2940, 1442],
+  [4120, 1890],
+]
 
 // mulberry32: a tiny seeded generator, enough for varied but repeatable fixtures.
 function seeded(seed: number): SeededRandom {
@@ -191,6 +203,11 @@ export function typicalNodes(now: number): FixtureEntry[] {
         projectItems: conn([projectItem(i, now)]),
       })
     }
+    const [baseAdditions, baseDeletions] = TYPICAL_LINES[(i + Math.floor(i / 9)) % TYPICAL_LINES.length]
+    const lockAdditions = dependabot ? 640 : 0
+    const lockDeletions = dependabot ? 610 : 0
+    const additions = (dependabot ? 3 : baseAdditions) + lockAdditions
+    const deletions = (dependabot ? 3 : baseDeletions) + lockDeletions
     const node: RawPullRequest = {
       number: FIRST_NUMBER + i * NUMBER_STEP,
       title: title,
@@ -198,6 +215,20 @@ export function typicalNodes(now: number): FixtureEntry[] {
       isDraft: i % 8 === 5,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      additions: additions,
+      deletions: deletions,
+      files: dependabot
+        ? {
+          pageInfo: { hasNextPage: false },
+          nodes: [
+            { path: 'package.json', additions: 3, deletions: 3 },
+            { path: 'pnpm-lock.yaml', additions: lockAdditions, deletions: lockDeletions },
+          ],
+        }
+        : {
+          pageInfo: { hasNextPage: false },
+          nodes: [{ path: `src/${scope}/handler.ts`, additions: baseAdditions, deletions: baseDeletions }],
+        },
       baseRefName: i % 11 === 6 ? 'develop' : 'main',
       mergeable: MERGE_STATES[i % MERGE_STATES.length],
       author: dependabot ? bot(author) : user(author),

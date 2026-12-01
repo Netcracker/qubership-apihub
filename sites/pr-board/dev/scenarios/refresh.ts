@@ -34,8 +34,17 @@ function asQueried(node: FixtureEntry['node'], variables: GraphqlVariables): Fix
       next.comments = { nodes: (next.comments.nodes || []).slice(-variables.commentsFetched) }
     }
     if (next.reviews) {
-      next.reviews = { nodes: (next.reviews.nodes || []).slice(-REVIEWS_FETCHED) }
+      next.reviews = {
+        nodes: (next.reviews.nodes || []).slice(-REVIEWS_FETCHED).map((review) => (
+          review && review.comments && variables.commentsFetched
+            ? { ...review, comments: { nodes: (review.comments.nodes || []).slice(-variables.commentsFetched) } }
+            : review
+        )),
+      }
     }
+  }
+  if (variables.withFiles === false) {
+    delete next.files
   }
   if (variables.withChecks === false && next.commits) {
     next.commits = {

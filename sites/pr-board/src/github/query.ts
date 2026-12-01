@@ -5,6 +5,7 @@
 export const PAGE_SIZE = 20
 export const MIN_PAGE_SIZE = 5
 export const CHECKS_PAGE_SIZE = 100
+export const FILES_PAGE_SIZE = 100
 
 // More than RECENT_COMMENTS, so empty and marker-only comments do not hide older real ones.
 export const COMMENTS_FETCHED = 5
@@ -23,9 +24,11 @@ export interface QueryVariables {
   after: string | null
   avatarSize: number
   checksPageSize: number
+  filesPageSize: number
   commentsFetched: number
   withChecks: boolean
   withComments: boolean
+  withFiles: boolean
   withProjectFields: boolean
   projectItems: number
   priorityField: string
@@ -35,9 +38,9 @@ export interface QueryVariables {
 }
 
 export const OPEN_PULL_REQUESTS_QUERY = `
-query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize: Int!, $checksPageSize: Int!, $commentsFetched: Int!,
-  $withChecks: Boolean!, $withComments: Boolean!, $withProjectFields: Boolean!, $projectItems: Int!, $priorityField: String!,
-  $estimateField: String!, $sprintField: String!, $withViewer: Boolean!) {
+query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize: Int!, $checksPageSize: Int!, $filesPageSize: Int!,
+  $commentsFetched: Int!, $withChecks: Boolean!, $withComments: Boolean!, $withFiles: Boolean!, $withProjectFields: Boolean!,
+  $projectItems: Int!, $priorityField: String!, $estimateField: String!, $sprintField: String!, $withViewer: Boolean!) {
   viewer @include(if: $withViewer) { login avatarUrl(size: $avatarSize) }
   repository(owner: $owner, name: $repo) {
     nameWithOwner
@@ -51,8 +54,14 @@ query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize
         isDraft
         createdAt
         updatedAt
+        additions
+        deletions
         baseRefName
         mergeable
+        files(first: $filesPageSize) @include(if: $withFiles) {
+          pageInfo { hasNextPage }
+          nodes { path additions deletions }
+        }
         author { __typename login avatarUrl(size: $avatarSize) }
         assignees(first: 10) { nodes { login avatarUrl(size: $avatarSize) } }
         labels(first: 30) { nodes { name color description } }
@@ -99,7 +108,25 @@ query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize
           }
         }
         comments(last: $commentsFetched) @include(if: $withComments) { nodes { createdAt body url author { __typename login avatarUrl(size: $avatarSize) } } }
-        reviews(last: 10) @include(if: $withComments) { nodes { submittedAt body url author { __typename login avatarUrl(size: $avatarSize) } } }
+        reviews(last: 10) @include(if: $withComments) {
+          nodes {
+            state
+            submittedAt
+            body
+            url
+            author { __typename login avatarUrl(size: $avatarSize) }
+            comments(last: $commentsFetched) {
+              nodes {
+                createdAt
+                publishedAt
+                body
+                url
+                path
+                author { __typename login avatarUrl(size: $avatarSize) }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -110,8 +137,10 @@ query($owner: String!, $repo: String!, $first: Int!, $after: String, $avatarSize
 export interface QueryParts {
   // Failed check details for the CI popover (up to CHECKS_PAGE_SIZE checks per PR).
   checks: boolean
-  // Comment and review bodies for the Last comment column.
+  // Comment, review summary, and inline review comment bodies for the Last comment column.
   comments: boolean
+  // Per-file line counts so lockfiles and generated files do not inflate PR size.
+  files?: boolean
 }
 
-export const ALL_PARTS: QueryParts = { checks: true, comments: true }
+export const ALL_PARTS: QueryParts = { checks: true, comments: true, files: true }

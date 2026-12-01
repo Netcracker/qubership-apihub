@@ -1,6 +1,6 @@
-// How the board shows CI, review, and conflict states: short codes, labels, tones, and sort ranks.
+// How the board shows CI, review, conflict, and merge-readiness states: short codes, labels, tones, and sort ranks.
 
-import type { CiState, MergeState, ReviewState } from '../types.ts'
+import type { CiState, MergeState, PullRequest, ReviewState } from '../types.ts'
 
 // The reviewer state that stands behind each review code; the pill counts these reviewers.
 export const DECISION_BY_REVIEW: Record<ReviewState, string | null> = {
@@ -39,4 +39,45 @@ export const MERGE: Record<MergeState, StateInfo> = {
   unknown: { short: '?', label: 'Checking', tone: 'idle', rank: 1, hint: 'GitHub has not computed mergeability yet' },
   clean: { short: 'OK', label: 'No conflicts', tone: 'good', rank: 2, hint: 'Merges cleanly into the target branch' },
 }
-export const LEGEND: [string, Record<string, StateInfo>][] = [['CI', CI], ['Review', REVIEW], ['Conflicts', MERGE]]
+export const READY_FOR_MERGE: Record<'no' | 'yes', StateInfo> = {
+  no: { short: 'No', label: 'Not ready', tone: 'idle', rank: 0, hint: 'Needs approval, passing CI, and no conflicts' },
+  yes: {
+    short: 'Yes',
+    label: 'Ready for merge',
+    tone: 'good',
+    rank: 1,
+    hint: 'Approved, CI passing, and no conflicts',
+  },
+}
+export const LEGEND: [string, Record<string, StateInfo>][] = [
+  ['CI', CI],
+  ['Review', REVIEW],
+  ['Conflicts', MERGE],
+  ['Ready for merge', READY_FOR_MERGE],
+]
+
+export function readyForMergeState(
+  pr: Pick<PullRequest, 'draft' | 'ci' | 'review' | 'mergeable'> & { readyForMerge: boolean },
+): StateInfo {
+  if (pr.readyForMerge) {
+    return READY_FOR_MERGE.yes
+  }
+  const blockers: string[] = []
+  if (pr.draft) {
+    blockers.push('draft')
+  }
+  if (pr.review === 'changes_requested') {
+    blockers.push('changes requested')
+  } else if (pr.review !== 'approved') {
+    blockers.push('no approval')
+  }
+  if (pr.ci !== 'passing') {
+    blockers.push(`CI ${CI[pr.ci].label.toLowerCase()}`)
+  }
+  if (pr.mergeable === 'conflicts') {
+    blockers.push('merge conflicts')
+  } else if (pr.mergeable !== 'clean') {
+    blockers.push('mergeability pending')
+  }
+  return { ...READY_FOR_MERGE.no, hint: blockers.join(', ') }
+}

@@ -1,5 +1,7 @@
 // The shape of prs.json and of the rows the board derives from it.
 
+import type { PrSizeInfo } from './model/size.ts'
+
 // The login GitHub shows for a deleted account.
 export const GHOST_LOGIN = 'ghost'
 
@@ -81,6 +83,8 @@ export interface Comment {
   url: string | null
   author: Actor | null
   truncated: boolean
+  // File path for inline pull request review comments; omitted for global PR comments and review summaries.
+  path?: string | null
 }
 
 export interface PullRequest {
@@ -95,6 +99,10 @@ export interface PullRequest {
   assignees: Actor[]
   createdAt: string
   updatedAt: string
+  additions: number
+  deletions: number
+  totalAdditions: number
+  totalDeletions: number
   ci: CiState
   // Null unless CI is failing, or when the rollup had no check details.
   checks: Checks | null
@@ -133,6 +141,10 @@ export interface DerivedPullRequest extends PullRequest {
   ageDays: number
   // Open longer than the stale limit in the viewer's rules.
   stale: boolean
+  // Approved without requested changes, CI passing, clean mergeability, and not a draft.
+  readyForMerge: boolean
+  // HoMM3 PR Threat Level size tier, creature unit, and active event lines.
+  size: PrSizeInfo
   // A linked issue is in the sprint that runs now.
   inCurrentSprint: boolean
   // The viewer's review is requested, or requested again after an earlier one.

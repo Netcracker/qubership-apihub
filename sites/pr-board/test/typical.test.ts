@@ -14,11 +14,13 @@ test('the typical board is the same for the same moment', () => {
   assert.equal(prs.length, TYPICAL_SIZE)
 })
 
-test('the typical board covers every CI, review, and conflict state, and both areas', () => {
+test('the typical board covers every CI, review, conflict, merge-readiness, and T-shirt size state, and both areas', () => {
   const seen = (pick: (pr: (typeof prs)[number]) => string): Set<string> => new Set(prs.map(pick))
   assert.deepEqual([...seen((pr) => pr.ci)].sort(), ['failing', 'none', 'passing', 'running'])
   assert.deepEqual([...seen((pr) => pr.review)].sort(), ['approved', 'changes_requested', 'none'])
   assert.deepEqual([...seen((pr) => pr.mergeable)].sort(), ['clean', 'conflicts', 'unknown'])
+  assert.deepEqual([...seen((pr) => String(pr.readyForMerge))].sort(), ['false', 'true'])
+  assert.equal(seen((pr) => pr.size.size).size, 9)
   assert.ok(prs.some((pr) => pr.areas.includes('be')) && prs.some((pr) => pr.areas.includes('fe')))
   assert.ok(prs.some((pr) => pr.areas.length === 0))
 })

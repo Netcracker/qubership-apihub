@@ -168,3 +168,22 @@ test('label:, repo:, and priority: match the whole name, and sprint: a whole wor
   assert.ok(search('sprint:42', issue('Low', 'Sprint 42')))
   assert.ok(search('sprint:"sprint 42"', issue('Low', 'Sprint 42')))
 })
+
+test('size: and is:mergeable filter by HoMM3 T-shirt tier and merge readiness, and creature names match plain words', () => {
+  const readyDragon = {
+    number: 1423,
+    review: 'approved',
+    ci: 'passing',
+    mergeable: 'clean',
+    draft: false,
+    additions: 4000,
+    deletions: 2000,
+    totalAdditions: 4000,
+    totalDeletions: 2000,
+  }
+  assert.ok(search('size:xxxxl', readyDragon))
+  assert.ok(!search('size:xl', readyDragon))
+  assert.ok(search('is:mergeable', readyDragon))
+  assert.ok(!search('is:mergeable', { ...readyDragon, draft: true }))
+  assert.ok(search('azure dragon', readyDragon))
+})
