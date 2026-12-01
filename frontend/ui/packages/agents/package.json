@@ -72,8 +72,7 @@
     "rollup-plugin-visualizer": "5.9.0",
     "typescript": "catalog:",
     "unplugin-fonts": "^2.0.0",
-    "vite": "catalog:",
-    "vite-plugin-monaco-editor": "1.1.0"
+    "vite": "catalog:"
   },
   "nx": {
     "name": "ui-agents"

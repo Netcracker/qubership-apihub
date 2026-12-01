@@ -20,6 +20,7 @@ needed a meeting to settle, record it. ADRs are written for maintainers who were
 | [0010](./0010-renovate-for-dependency-updates.md) | Renovate for dependency updates | Accepted |
 | [0011](./0011-pr-board-test-stack.md) | PR board test stack | Proposed |
 | [0012](./0012-pr-board-replaces-pr-report.md) | PR board replaces the CI repository's PR report | Proposed |
+| [0013](./0013-monaco-workers-from-vite-worker-imports.md) | Monaco workers from the Vite worker imports | Accepted |
 
 ## Add an ADR
 

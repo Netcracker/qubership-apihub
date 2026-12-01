@@ -1,3 +1,4 @@
+import { configureMonacoEnvironment } from './monacoEnvironment'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import 'monaco-editor/esm/vs/language/json/monaco.contribution'
 import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution'
@@ -11,6 +12,8 @@ import type { SpecType } from '../../utils/specs'
 import type { SpecItemUri } from '../../utils/specifications'
 import type { LanguageType } from '../../types/languages'
 import type { editor as Editor } from 'monaco-editor'
+
+configureMonacoEnvironment()
 
 export type MonacoEditorElementProps = {
   value: string
