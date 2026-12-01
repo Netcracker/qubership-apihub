@@ -17,9 +17,22 @@ func (s VersionStatus) Valid() bool {
 	return false
 }
 
+// ManagePermission is the permission required to create a version in this status.
+func (s VersionStatus) ManagePermission() (RolePermission, bool) {
+	switch s {
+	case VersionStatusDraft:
+		return ManageDraftVersionPermission, true
+	case VersionStatusRelease:
+		return ManageReleaseVersionPermission, true
+	default:
+		return "", false
+	}
+}
+
 type LibraryVersionImportReq struct {
-	Version string   `json:"version"`
-	Labels  []string `json:"labels,omitempty"`
+	Version string        `json:"version"`
+	Status  VersionStatus `json:"status"`
+	Labels  []string      `json:"labels,omitempty"`
 	// PreviousVersion is the version the comparison is computed against. Empty means the latest release of
 	// the library.
 	PreviousVersion string `json:"previousVersion,omitempty"`

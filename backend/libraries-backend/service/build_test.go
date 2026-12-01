@@ -87,6 +87,12 @@ func TestReadImportResultRejectsANonZip(t *testing.T) {
 }
 
 func importBuild(metadata map[string]interface{}) entity.BuildEntity {
+	if metadata == nil {
+		metadata = map[string]interface{}{}
+	}
+	if _, ok := metadata[view.BuildMetadataVersionStatus]; !ok {
+		metadata[view.BuildMetadataVersionStatus] = string(view.VersionStatusRelease)
+	}
 	return entity.BuildEntity{
 		BuildId:   "build-1",
 		LibraryId: "lib-1",

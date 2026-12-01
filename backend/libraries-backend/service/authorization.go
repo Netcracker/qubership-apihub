@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
@@ -20,10 +19,10 @@ import (
 const roleCatalogueTTL = 5 * time.Minute
 
 // AuthorizationService answers what the caller may do with a library. This service defines no roles of its
-// own: the catalogue and a caller's roles on the parent package come from portal-backend, and only the
-// library-local assignment lives here.
+// own: the catalogue and the roles a caller inherits from the parent package come from portal-backend, and
+// only a direct assignment on the library lives here.
 type AuthorizationService interface {
-	HasLibraryPermission(ctx context.Context, library entity.LibraryEntity, permission view.RolePermission) (bool, error)
+	HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error)
 	// CanCreateLibrary is checked against the parent package, because the library does not exist yet.
 	// It returns an error with status 400 when parentPackageId is empty or names no package in portal-backend.
 	CanCreateLibrary(ctx context.Context, parentPackageId string) (bool, error)
@@ -49,7 +48,7 @@ type authorizationServiceImpl struct {
 	catalogueFetched time.Time
 }
 
-func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, library entity.LibraryEntity, permission view.RolePermission) (bool, error) {
+func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error) {
 	if secctx.IsSysadm(ctx) {
 		return true, nil
 	}
@@ -58,34 +57,26 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 		return false, nil
 	}
 
-	// Roles assigned on the library itself, plus the library's default role, which every authenticated
-	// caller holds the same way a portal package grants its default role.
-	roleIds := []string{library.DefaultRole}
-	member, err := a.memberRepository.Get(ctx, library.Id, userId)
+	// Direct assignments on this library. Every authenticated caller also holds the roles of the parent
+	// package: assignments on that package and its ancestors, plus each of those packages' default role.
+	member, err := a.memberRepository.Get(ctx, library.LibraryId, userId)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.Id, err)
+		return false, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
 	}
-	if member != nil {
-		roleIds = append(roleIds, member.Roles...)
-	}
-
-	permissions, err := a.RolePermissions(ctx, roleIds)
-	if err != nil {
-		return false, err
-	}
-	for _, rolePermissions := range permissions {
-		if containsPermission(rolePermissions, permission) {
-			return true, nil
-		}
-	}
-
-	// Anything the caller holds on the parent package also applies to the library whose docs surface there.
-	if library.ParentPackageId != "" {
-		inherited, err := a.hasPackagePermission(ctx, library.ParentPackageId, permission)
+	if member != nil && len(member.Roles) > 0 {
+		permissions, err := a.RolePermissions(ctx, member.Roles)
 		if err != nil {
 			return false, err
 		}
-		return inherited, nil
+		for _, rolePermissions := range permissions {
+			if containsPermission(rolePermissions, permission) {
+				return true, nil
+			}
+		}
+	}
+
+	if library.ParentPackageId != "" {
+		return a.hasPackagePermission(ctx, library.ParentPackageId, permission)
 	}
 	return false, nil
 }
@@ -121,15 +112,18 @@ func (a *authorizationServiceImpl) CanCreateLibrary(ctx context.Context, parentP
 }
 
 func (a *authorizationServiceImpl) hasPackagePermission(ctx context.Context, packageId string, permission view.RolePermission) (bool, error) {
-	roles, err := a.apihubClient.GetAvailableRoles(ctx, packageId)
+	// Read as the caller. portal-backend fills permissions from the roles the caller holds on the package
+	// and its ancestors, including each package's default role. A caller who cannot read the package gets
+	// 404, which the client reports as a nil package.
+	parentPackage, err := a.apihubClient.GetPackageById(ctx, packageId)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the roles of the caller on package %s: %w", packageId, err)
+		return false, fmt.Errorf("failed to read the permissions of the caller on package %s: %w", packageId, err)
 	}
-	if roles == nil {
+	if parentPackage == nil {
 		return false, nil
 	}
-	for _, role := range roles.Roles {
-		if containsPermission(role.Permissions, permission) {
+	for _, held := range parentPackage.UserPermissions {
+		if view.RolePermission(held) == permission {
 			return true, nil
 		}
 	}

@@ -23,8 +23,7 @@ func (l Language) Valid() bool {
 	return false
 }
 
-// DefaultLibraryRole is the role a caller gets on a library that does not name one, mirroring
-// portal-backend's default package role.
+// DefaultLibraryRole is the role stored when a library is created without one.
 const DefaultLibraryRole = "Viewer"
 
 // LibraryCoordinates addresses a library inside its repository. Which fields carry meaning depends on

@@ -79,20 +79,29 @@ func (c libraryVersionControllerImpl) GetLibraryVersions(w http.ResponseWriter, 
 	c.responder.RespondWithJson(w, http.StatusOK, versions)
 }
 
-// ImportLibraryVersion responds with 202 and the id of the import build. The version does not exist until the
-// build completes; poll GetBuildStatus to follow it.
+// ImportLibraryVersion responds with 202 and the id of the import build. The request names the status the
+// version is created with. The version does not exist until the build completes; poll GetBuildStatus to follow it.
 func (c libraryVersionControllerImpl) ImportLibraryVersion(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.ManageDraftVersionPermission)
-	if library == nil {
+	library, err := c.libraryService.Get(ctx, libraryId)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to get the library", err)
 		return
 	}
 
 	var req view.LibraryVersionImportReq
 	if !decodeBody(w, r, c.responder, &req) {
+		return
+	}
+	if statusErr := service.VersionStatusError(req.Status); statusErr != nil {
+		c.responder.RespondWithCustomError(w, statusErr)
+		return
+	}
+	permission, _ := req.Status.ManagePermission()
+	if !permit(ctx, w, c.responder, c.authorizationService, *library, permission) {
 		return
 	}
 
@@ -147,13 +156,14 @@ func (c libraryVersionControllerImpl) DeleteLibraryVersion(w http.ResponseWriter
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// GetAvailableRemoteVersions requires the import permission, because its only purpose is to pick a version to
-// import, and it reads the registry with the credentials from the configuration.
+// GetAvailableRemoteVersions requires manage_draft_version or manage_release_version. Its only purpose is to
+// pick a version to import, and it reads the registry with the credentials from the configuration.
 func (c libraryVersionControllerImpl) GetAvailableRemoteVersions(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.ManageDraftVersionPermission)
+	library := authorizeAny(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId,
+		view.ManageDraftVersionPermission, view.ManageReleaseVersionPermission)
 	if library == nil {
 		return
 	}

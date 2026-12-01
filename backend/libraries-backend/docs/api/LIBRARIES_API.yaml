@@ -33,10 +33,10 @@ info:
     - **Members use `PUT` for a single upsert**, not `portal-backend`'s `POST` (bulk create) + `PATCH`
       (add/remove one role) split. Simpler surface, sufficient for what the sketch asked for; revisit if bulk
       member management turns out to be needed.
-    - **An imported version is created in `release`, when its import build completes.** Until then the version
-      does not exist; the caller follows the import with `GET /api/v1/builds/{buildId}/status`, as
-      `portal-backend`'s publish status. A caller-driven `draft` workflow has no endpoint yet; add a `PATCH` on
-      the version resource when that workflow is defined, rather than guessing its shape now.
+    - **The import request names the version status, `draft` or `release`.** The version is created with that
+      status when its import build completes. Until then the version does not exist; the caller follows the
+      import with `GET /api/v1/builds/{buildId}/status`. `draft` requires `manage_draft_version`, and `release`
+      requires `manage_release_version`.
 
     - **Only `java` can import a version.** `language` accepts `java`, `go`, and `js` so a library can be tracked
       in any of them, but only Java has a build worker. Importing a version of a `go` or `js` library answers
@@ -375,12 +375,13 @@ paths:
       summary: Import a library version
       description: |
         Queue an `import` build for a version of an already-tracked library and return its `buildId`.
-        The library's existing `repository` and `coordinates` resolve the artifact to pull; this request supplies
-        the version string to import and, optionally, the `previousVersion` the comparison is computed against.
+        The library's existing `repository` and `coordinates` resolve the artifact to pull. This request supplies
+        the version string, the `status` the version is created with (`draft` or `release`), and, optionally, the
+        `previousVersion` the comparison is computed against.
         The build runs asynchronously through the [java build worker loop](#tag/Builders). When it completes, the
-        service creates the version in `release` together with its classes, methods, and comparison, in one
-        transaction. Until then the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until
-        `status` is `complete` or `error`.
+        service creates the version, its classes, its methods, and its comparison, in one transaction. Until then
+        the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or
+        `error`.
       operationId: importLibraryVersion
       requestBody:
         required: true
@@ -407,6 +408,11 @@ paths:
                     status: 400
                     code: "3105"
                     message: "Previous version 2.17.0 of library my-lib is not found"
+                InvalidStatus:
+                  value:
+                    status: 400
+                    code: "9"
+                    message: "Value 'archived' is not allowed for parameter status"
                 LanguageNotSupported:
                   value:
                     status: 400
@@ -490,7 +496,7 @@ paths:
         List the versions of the library that its registry has and that are not imported yet, newest first.
         The service reads `maven-metadata.xml` of the library's coordinates from the configured registry on
         every call. A version that is imported and not deleted is left out; a deleted version is listed again,
-        because it can be imported again. Requires the permission that importing a version requires.
+        because it can be imported again. Requires `manage_draft_version` or `manage_release_version`.
       operationId: getAvailableLibraryVersions
       parameters:
         - name: textFilter
@@ -1518,10 +1524,17 @@ components:
       type: object
       required:
         - version
+        - status
       properties:
         version:
           type: string
           example: "2.17.1"
+        status:
+          description: |
+            Status the version is created with when the import build completes. `draft` requires
+            `manage_draft_version`; `release` requires `manage_release_version`.
+          allOf:
+            - $ref: "#/components/schemas/VersionStatusEnum"
         labels:
           type: array
           items:

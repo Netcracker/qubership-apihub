@@ -78,7 +78,8 @@ Imports one library version: the API report of `version` and, when `previousVers
 ```
 
 `previousVersion` is omitted for the first version of a library. The metadata may carry other fields, such as
-`labels`, that the worker does not read.
+`labels` and `status`, that the worker does not read. `status` is `draft` or `release`. libraries-backend stores
+it on the version when the build completes.
 
 ### `java-api-report`
 

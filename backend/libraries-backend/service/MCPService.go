@@ -343,7 +343,7 @@ var listLibraryVersionsSchema = json.RawMessage(`{
 
 const toolDescriptionGetLibraryVersion = `Returns one imported version of a library with its labels, previous version, and class statistics.`
 
-const toolDescriptionListAvailableVersions = `Lists the versions that the library's Maven repository has (maven-metadata.xml) and that are not imported yet, newest first. These are the values import_library_version accepts. Requires the right to import versions of the library.`
+const toolDescriptionListAvailableVersions = `Lists the versions that the library's Maven repository has (maven-metadata.xml) and that are not imported yet, newest first. These are the values import_library_version accepts. Requires the right to manage draft versions or release versions of the library.`
 
 var listAvailableVersionsSchema = json.RawMessage(`{
 	"type": "object",
@@ -356,9 +356,9 @@ var listAvailableVersionsSchema = json.RawMessage(`{
 	"required": ["libraryId"]
 }`)
 
-const toolDescriptionImportLibraryVersion = `Imports a version of a java library from its repository. It starts an asynchronous build and returns its buildId. The build extracts the classes and methods and, when the version has a previous version, compares the two. The version appears, with all its content, only when the build completes.
+const toolDescriptionImportLibraryVersion = `Imports a version of a java library from its repository. It starts an asynchronous build and returns its buildId. The build extracts the classes and methods and, when the version has a previous version, compares the two. The version appears, with the status from this request and with all its content, only when the build completes.
 
-Poll get_import_status with the buildId to follow the build. Requires the right to manage draft versions of the library.`
+Poll get_import_status with the buildId to follow the build. status is draft or release. draft requires the right to manage draft versions of the library; release requires the right to manage release versions.`
 
 const toolDescriptionGetImportStatus = `Returns the status of an import build started by import_library_version: none (queued), running, complete, or error. When the status is error, message holds the build error. Requires read access to the library.`
 
@@ -380,6 +380,11 @@ var importLibraryVersionSchema = json.RawMessage(`{
 			"type": "string",
 			"description": "Version to import, as returned by list_available_versions"
 		},
+		"status": {
+			"type": "string",
+			"enum": ["draft", "release"],
+			"description": "Status the version is created with when the build completes. draft requires manage draft versions; release requires manage release versions."
+		},
 		"labels": {
 			"type": "array",
 			"items": {"type": "string"}
@@ -389,7 +394,7 @@ var importLibraryVersionSchema = json.RawMessage(`{
 			"description": "Imported version to compare with. When omitted, the latest imported release version is used."
 		}
 	},
-	"required": ["libraryId", "version"]
+	"required": ["libraryId", "version", "status"]
 }`)
 
 const toolDescriptionListLibraryClasses = `Lists the classes (and interfaces, enums, annotations, records) of one imported library version, ordered by qualified name.`

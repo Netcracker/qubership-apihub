@@ -17,13 +17,13 @@ import (
 type LibraryVersionService interface {
 	// Import queues the build that imports the version and returns its id. The version, its content, and
 	// its comparison are created together when the build completes.
-	Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error)
+	Import(ctx context.Context, library view.Library, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error)
 	Get(ctx context.Context, libraryId, version string) (*view.LibraryVersion, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) (*view.LibraryVersions, error)
 	Delete(ctx context.Context, libraryId, version string) error
 	// ListAvailable returns the versions of the library that its registry has and that are not imported
 	// yet, newest first, so a caller can pick one to import.
-	ListAvailable(ctx context.Context, library entity.LibraryEntity, req view.AvailableVersionListReq) (*view.AvailableVersions, error)
+	ListAvailable(ctx context.Context, library view.Library, req view.AvailableVersionListReq) (*view.AvailableVersions, error)
 }
 
 func NewLibraryVersionService(
@@ -47,7 +47,7 @@ type libraryVersionServiceImpl struct {
 	registryClient           client.RegistryClient
 }
 
-func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.LibraryEntity, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error) {
+func (l libraryVersionServiceImpl) Import(ctx context.Context, library view.Library, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error) {
 	if req.Version == "" {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -56,8 +56,11 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.Li
 			Params:  map[string]interface{}{"params": "version"},
 		}
 	}
+	if err := VersionStatusError(req.Status); err != nil {
+		return nil, err
+	}
 	// Only Java has a build worker. A task no worker can run would stay queued forever.
-	if view.Language(library.Language) != view.LanguageJava {
+	if library.Language != view.LanguageJava {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
 			Code:    exception.LanguageNotSupported,
@@ -66,7 +69,7 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.Li
 		}
 	}
 
-	exists, err := l.libraryVersionRepository.Exists(ctx, library.Id, req.Version)
+	exists, err := l.libraryVersionRepository.Exists(ctx, library.LibraryId, req.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -75,29 +78,29 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library entity.Li
 			Status:  http.StatusConflict,
 			Code:    exception.LibraryVersionAlreadyExists,
 			Message: exception.LibraryVersionAlreadyExistsMsg,
-			Params:  map[string]interface{}{"libraryId": library.Id, "version": req.Version},
+			Params:  map[string]interface{}{"libraryId": library.LibraryId, "version": req.Version},
 		}
 	}
 
-	activeBuild, err := l.buildService.FindActiveImport(ctx, library.Id, req.Version)
+	activeBuildId, err := l.buildService.FindActiveImport(ctx, library.LibraryId, req.Version)
 	if err != nil {
 		return nil, err
 	}
-	if activeBuild != nil {
+	if activeBuildId != "" {
 		return nil, &exception.CustomError{
 			Status:  http.StatusConflict,
 			Code:    exception.ImportAlreadyRunning,
 			Message: exception.ImportAlreadyRunningMsg,
-			Params:  map[string]interface{}{"libraryId": library.Id, "version": req.Version, "buildId": activeBuild.BuildId},
+			Params:  map[string]interface{}{"libraryId": library.LibraryId, "version": req.Version, "buildId": activeBuildId},
 		}
 	}
 
-	previousVersion, err := l.resolvePreviousVersion(ctx, library.Id, req)
+	previousVersion, err := l.resolvePreviousVersion(ctx, library.LibraryId, req)
 	if err != nil {
 		return nil, err
 	}
 
-	buildId, err := l.buildService.EnqueueImport(ctx, library, req.Version, previousVersion, req.Labels)
+	buildId, err := l.buildService.EnqueueImport(ctx, library, req.Version, req.Status, previousVersion, req.Labels)
 	if err != nil {
 		return nil, err
 	}
@@ -184,10 +187,10 @@ func (l libraryVersionServiceImpl) Delete(ctx context.Context, libraryId, versio
 	return err
 }
 
-func (l libraryVersionServiceImpl) ListAvailable(ctx context.Context, library entity.LibraryEntity, req view.AvailableVersionListReq) (*view.AvailableVersions, error) {
+func (l libraryVersionServiceImpl) ListAvailable(ctx context.Context, library view.Library, req view.AvailableVersionListReq) (*view.AvailableVersions, error) {
 	// Only Java can be imported, and only Maven metadata is read, so other languages are rejected the same
 	// way Import rejects them.
-	if view.Language(library.Language) != view.LanguageJava {
+	if library.Language != view.LanguageJava {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
 			Code:    exception.LanguageNotSupported,
@@ -209,12 +212,11 @@ func (l libraryVersionServiceImpl) ListAvailable(ctx context.Context, library en
 		}
 	}
 
-	coordinates := entity.MakeLibraryView(library, false).Coordinates
-	registryVersions, err := l.registryClient.ListMavenVersions(ctx, *registry, library.Repository, coordinates.GroupId, coordinates.ArtifactId)
+	registryVersions, err := l.registryClient.ListMavenVersions(ctx, *registry, library.Repository, library.Coordinates.GroupId, library.Coordinates.ArtifactId)
 	if err != nil {
 		return nil, err
 	}
-	importedVersions, err := l.libraryVersionRepository.ListVersionNames(ctx, library.Id)
+	importedVersions, err := l.libraryVersionRepository.ListVersionNames(ctx, library.LibraryId)
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +267,27 @@ func paginate(items []string, limit, page int) []string {
 		end = len(items)
 	}
 	return items[start:end]
+}
+
+// VersionStatusError reports a missing or unknown version status. A valid status returns nil.
+func VersionStatusError(status view.VersionStatus) *exception.CustomError {
+	if status == "" {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RequiredParamsMissing,
+			Message: exception.RequiredParamsMissingMsg,
+			Params:  map[string]interface{}{"params": "status"},
+		}
+	}
+	if !status.Valid() {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": status, "param": "status"},
+		}
+	}
+	return nil
 }
 
 func libraryVersionNotFound(libraryId, version string) error {

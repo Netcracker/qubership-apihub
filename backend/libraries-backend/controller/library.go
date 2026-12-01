@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
@@ -47,8 +46,8 @@ type libraryControllerImpl struct {
 }
 
 // authorize loads the library and checks one permission on it in a single step, because the check needs the
-// library's parent package and default role. It writes the response itself when the caller may not proceed,
-// and then returns nil.
+// library id and its parent package. It writes the response itself when the caller may not proceed, and
+// then returns nil.
 func authorize(
 	ctx context.Context,
 	w http.ResponseWriter,
@@ -57,8 +56,8 @@ func authorize(
 	authorizationService service.AuthorizationService,
 	libraryId string,
 	permission view.RolePermission,
-) *entity.LibraryEntity {
-	library, err := libraryService.GetEntity(ctx, libraryId)
+) *view.Library {
+	library, err := libraryService.Get(ctx, libraryId)
 	if err != nil {
 		resp.RespondWithError(w, "Failed to get the library", err)
 		return nil
@@ -80,7 +79,65 @@ func authorize(
 	return library
 }
 
-func (c libraryControllerImpl) authorize(ctx context.Context, w http.ResponseWriter, libraryId string, permission view.RolePermission) *entity.LibraryEntity {
+// permit writes the response when the caller lacks the permission, and reports whether the caller may proceed.
+func permit(
+	ctx context.Context,
+	w http.ResponseWriter,
+	resp responder.Responder,
+	authorizationService service.AuthorizationService,
+	library view.Library,
+	permission view.RolePermission,
+) bool {
+	sufficientPrivileges, err := authorizationService.HasLibraryPermission(ctx, library, permission)
+	if err != nil {
+		resp.RespondWithError(w, "Failed to check user privileges", err)
+		return false
+	}
+	if !sufficientPrivileges {
+		resp.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusForbidden,
+			Code:    exception.InsufficientPrivileges,
+			Message: exception.InsufficientPrivilegesMsg,
+		})
+		return false
+	}
+	return true
+}
+
+// authorizeAny loads the library and accepts the caller who holds any one of the permissions.
+func authorizeAny(
+	ctx context.Context,
+	w http.ResponseWriter,
+	resp responder.Responder,
+	libraryService service.LibraryService,
+	authorizationService service.AuthorizationService,
+	libraryId string,
+	permissions ...view.RolePermission,
+) *view.Library {
+	library, err := libraryService.Get(ctx, libraryId)
+	if err != nil {
+		resp.RespondWithError(w, "Failed to get the library", err)
+		return nil
+	}
+	for _, permission := range permissions {
+		sufficientPrivileges, err := authorizationService.HasLibraryPermission(ctx, *library, permission)
+		if err != nil {
+			resp.RespondWithError(w, "Failed to check user privileges", err)
+			return nil
+		}
+		if sufficientPrivileges {
+			return library
+		}
+	}
+	resp.RespondWithCustomError(w, &exception.CustomError{
+		Status:  http.StatusForbidden,
+		Code:    exception.InsufficientPrivileges,
+		Message: exception.InsufficientPrivilegesMsg,
+	})
+	return nil
+}
+
+func (c libraryControllerImpl) authorize(ctx context.Context, w http.ResponseWriter, libraryId string, permission view.RolePermission) *view.Library {
 	return authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, permission)
 }
 

@@ -253,7 +253,7 @@ CREATE TABLE IF NOT EXISTS build (
     started_at    timestamp without time zone,
     builder_id    character varying,
     priority      integer DEFAULT 0 NOT NULL,
-    metadata      jsonb, -- config.json metadata: coordinates, version, previousVersion, labels / subject+upgrades
+    metadata      jsonb, -- task metadata: coordinates, version, status, previousVersion, labels / subject+upgrades
     CONSTRAINT pk_build PRIMARY KEY (build_id),
     CONSTRAINT fk_build_library FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE CASCADE
 );

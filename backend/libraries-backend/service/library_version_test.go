@@ -135,6 +135,34 @@ func TestResolvePreviousVersion(t *testing.T) {
 	}
 }
 
+func TestImportRejectsVersionStatus(t *testing.T) {
+	service := libraryVersionServiceImpl{}
+	library := view.Library{LibraryId: "lib", Language: view.LanguageJava}
+	tests := []struct {
+		name     string
+		status   view.VersionStatus
+		wantCode string
+	}{
+		{name: "missing", wantCode: exception.RequiredParamsMissing},
+		{name: "unknown", status: "archived", wantCode: exception.InvalidParameterValue},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := service.Import(context.Background(), library, view.LibraryVersionImportReq{
+				Version: "1.0.0",
+				Status:  tt.status,
+			})
+			var customErr *exception.CustomError
+			if !errors.As(err, &customErr) {
+				t.Fatalf("got %v, want a CustomError with code %s", err, tt.wantCode)
+			}
+			if customErr.Code != tt.wantCode || customErr.Status != http.StatusBadRequest {
+				t.Errorf("got code %s status %d, want code %s status %d", customErr.Code, customErr.Status, tt.wantCode, http.StatusBadRequest)
+			}
+		})
+	}
+}
+
 func TestResolvePreviousVersionWithoutAnyRelease(t *testing.T) {
 	service := libraryVersionServiceImpl{libraryVersionRepository: previousVersionRepository{}}
 	got, err := service.resolvePreviousVersion(context.Background(), "lib", view.LibraryVersionImportReq{Version: "1.0.0"})

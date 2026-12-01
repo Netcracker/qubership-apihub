@@ -16,6 +16,11 @@ import (
 // version, its API inventory, and, when diff is not nil, its comparison with the previous version.
 func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *view.DiffReport, resultZip []byte) (*repository.ImportResult, error) {
 	previousVersion := metadataString(build.Metadata, view.BuildMetadataPreviousVersion)
+	status := view.VersionStatus(metadataString(build.Metadata, view.BuildMetadataVersionStatus))
+	if !status.Valid() {
+		return nil, fmt.Errorf("build %s metadata status is %q; allowed values are draft and release",
+			build.BuildId, status)
+	}
 
 	inventory := newInventoryBuilder(build.LibraryId, build.Version)
 	for _, artifact := range report.Artifacts {
@@ -34,7 +39,7 @@ func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *vi
 			LibraryId:       build.LibraryId,
 			Version:         build.Version,
 			PreviousVersion: previousVersion,
-			Status:          string(view.VersionStatusRelease),
+			Status:          string(status),
 			Labels:          metadataStrings(build.Metadata, view.BuildMetadataLabels),
 			Metadata: map[string]interface{}{
 				view.VersionMetadataBuildId: build.BuildId,

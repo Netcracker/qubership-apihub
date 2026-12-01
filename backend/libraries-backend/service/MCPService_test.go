@@ -78,14 +78,14 @@ func TestMCPPaging(t *testing.T) {
 	}
 }
 
-// entityOnlyLibraryService answers GetEntity and fails every other call, so a test notices when a handler
+// entityOnlyLibraryService answers Get and fails every other call, so a test notices when a handler
 // reaches the service past a denied permission check.
 type entityOnlyLibraryService struct {
 	LibraryService
 }
 
-func (entityOnlyLibraryService) GetEntity(_ context.Context, libraryId string) (*entity.LibraryEntity, error) {
-	return &entity.LibraryEntity{Id: libraryId}, nil
+func (entityOnlyLibraryService) Get(_ context.Context, libraryId string) (*view.Library, error) {
+	return &view.Library{LibraryId: libraryId}, nil
 }
 
 type fixedAuthorizationService struct {
@@ -93,7 +93,7 @@ type fixedAuthorizationService struct {
 	allowed bool
 }
 
-func (a fixedAuthorizationService) HasLibraryPermission(context.Context, entity.LibraryEntity, view.RolePermission) (bool, error) {
+func (a fixedAuthorizationService) HasLibraryPermission(context.Context, view.Library, view.RolePermission) (bool, error) {
 	return a.allowed, nil
 }
 

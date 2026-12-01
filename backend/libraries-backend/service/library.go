@@ -20,9 +20,6 @@ import (
 type LibraryService interface {
 	Create(ctx context.Context, req view.LibraryCreateReq) (*view.Library, error)
 	Get(ctx context.Context, libraryId string) (*view.Library, error)
-	// GetEntity returns the stored row for callers that need it before a permission check, which cannot
-	// run without knowing the library's parent package and default role.
-	GetEntity(ctx context.Context, libraryId string) (*entity.LibraryEntity, error)
 	Update(ctx context.Context, libraryId string, req view.LibraryUpdateReq) (*view.Library, error)
 	Delete(ctx context.Context, libraryId string) error
 	List(ctx context.Context, req view.LibraryListReq) (*view.Libraries, error)
@@ -204,7 +201,7 @@ func (l libraryServiceImpl) Create(ctx context.Context, req view.LibraryCreateRe
 	return &result, nil
 }
 
-func (l libraryServiceImpl) GetEntity(ctx context.Context, libraryId string) (*entity.LibraryEntity, error) {
+func (l libraryServiceImpl) getEntity(ctx context.Context, libraryId string) (*entity.LibraryEntity, error) {
 	library, err := l.libraryRepository.GetById(ctx, libraryId)
 	if err != nil {
 		return nil, err
@@ -216,7 +213,7 @@ func (l libraryServiceImpl) GetEntity(ctx context.Context, libraryId string) (*e
 }
 
 func (l libraryServiceImpl) Get(ctx context.Context, libraryId string) (*view.Library, error) {
-	library, err := l.GetEntity(ctx, libraryId)
+	library, err := l.getEntity(ctx, libraryId)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +226,7 @@ func (l libraryServiceImpl) Get(ctx context.Context, libraryId string) (*view.Li
 }
 
 func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req view.LibraryUpdateReq) (*view.Library, error) {
-	library, err := l.GetEntity(ctx, libraryId)
+	library, err := l.getEntity(ctx, libraryId)
 	if err != nil {
 		return nil, err
 	}
@@ -301,14 +298,14 @@ func (l libraryServiceImpl) ListFavorites(ctx context.Context, limit, page int) 
 }
 
 func (l libraryServiceImpl) Favor(ctx context.Context, libraryId string) error {
-	if _, err := l.GetEntity(ctx, libraryId); err != nil {
+	if _, err := l.getEntity(ctx, libraryId); err != nil {
 		return err
 	}
 	return l.memberRepository.AddFavorite(ctx, secctx.GetUserId(ctx), libraryId)
 }
 
 func (l libraryServiceImpl) Disfavor(ctx context.Context, libraryId string) error {
-	if _, err := l.GetEntity(ctx, libraryId); err != nil {
+	if _, err := l.getEntity(ctx, libraryId); err != nil {
 		return err
 	}
 	return l.memberRepository.RemoveFavorite(ctx, secctx.GetUserId(ctx), libraryId)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -102,8 +101,9 @@ func (m *mcpService) executeGetLibraryVersion(ctx context.Context, req mcp.CallT
 	return mcpResult(ToolNameGetLibraryVersion, result, err)
 }
 
-// executeListAvailableVersions requires the import permission, like the REST endpoint: the list exists to
-// pick a version to import, and it reads the registry with the credentials from the configuration.
+// executeListAvailableVersions requires manage_draft_version or manage_release_version, like the REST
+// endpoint: the list exists to pick a version to import, and it reads the registry with the credentials from
+// the configuration.
 func (m *mcpService) executeListAvailableVersions(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	libraryId, err := req.RequireString("libraryId")
 	if err != nil {
@@ -113,7 +113,8 @@ func (m *mcpService) executeListAvailableVersions(ctx context.Context, req mcp.C
 	if errResult != nil {
 		return errResult, nil
 	}
-	library, errResult := m.authorizeLibrary(ctx, libraryId, view.ManageDraftVersionPermission)
+	library, errResult := m.authorizeLibraryAny(ctx, libraryId,
+		view.ManageDraftVersionPermission, view.ManageReleaseVersionPermission)
 	if errResult != nil {
 		return errResult, nil
 	}
@@ -130,12 +131,18 @@ func (m *mcpService) executeImportLibraryVersion(ctx context.Context, req mcp.Ca
 	if errResult != nil {
 		return errResult, nil
 	}
-	library, errResult := m.authorizeLibrary(ctx, libraryId, view.ManageDraftVersionPermission)
+	status := view.VersionStatus(req.GetString("status", ""))
+	if statusErr := VersionStatusError(status); statusErr != nil {
+		return mcp.NewToolResultError(statusErr.Error()), nil
+	}
+	permission, _ := status.ManagePermission()
+	library, errResult := m.authorizeLibrary(ctx, libraryId, permission)
 	if errResult != nil {
 		return errResult, nil
 	}
 	result, err := m.libraryVersionService.Import(ctx, *library, view.LibraryVersionImportReq{
 		Version:         version,
+		Status:          status,
 		Labels:          req.GetStringSlice("labels", nil),
 		PreviousVersion: req.GetString("previousVersion", ""),
 	})
@@ -267,21 +274,28 @@ func (m *mcpService) executeListChanges(ctx context.Context, req mcp.CallToolReq
 
 // authorizeLibrary loads the library and checks one permission on it. A nil library comes back with the
 // tool result to return instead.
-func (m *mcpService) authorizeLibrary(ctx context.Context, libraryId string, permission view.RolePermission) (*entity.LibraryEntity, *mcp.CallToolResult) {
-	library, err := m.libraryService.GetEntity(ctx, libraryId)
+func (m *mcpService) authorizeLibrary(ctx context.Context, libraryId string, permission view.RolePermission) (*view.Library, *mcp.CallToolResult) {
+	return m.authorizeLibraryAny(ctx, libraryId, permission)
+}
+
+// authorizeLibraryAny loads the library and accepts the caller who holds any one of the permissions.
+func (m *mcpService) authorizeLibraryAny(ctx context.Context, libraryId string, permissions ...view.RolePermission) (*view.Library, *mcp.CallToolResult) {
+	library, err := m.libraryService.Get(ctx, libraryId)
 	if err != nil {
 		result, _ := mcpResult("authorize", nil, err)
 		return nil, result
 	}
-	allowed, err := m.authorizationService.HasLibraryPermission(ctx, *library, permission)
-	if err != nil {
-		result, _ := mcpResult("authorize", nil, err)
-		return nil, result
+	for _, permission := range permissions {
+		allowed, err := m.authorizationService.HasLibraryPermission(ctx, *library, permission)
+		if err != nil {
+			result, _ := mcpResult("authorize", nil, err)
+			return nil, result
+		}
+		if allowed {
+			return library, nil
+		}
 	}
-	if !allowed {
-		return nil, mcp.NewToolResultError(fmt.Sprintf(mcpInsufficientPrivilegesMsg, libraryId))
-	}
-	return library, nil
+	return nil, mcp.NewToolResultError(fmt.Sprintf(mcpInsufficientPrivilegesMsg, libraryId))
 }
 
 // mcpResult turns a service result into a tool result. A client-facing CustomError is reported as is; any

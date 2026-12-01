@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
@@ -539,6 +540,7 @@ func TestMakeImportResult(t *testing.T) {
 		CreatedBy: "user-1",
 		// Metadata read back from jsonb holds a list as []interface{}.
 		Metadata: map[string]interface{}{
+			view.BuildMetadataVersionStatus:   string(view.VersionStatusDraft),
 			view.BuildMetadataPreviousVersion: "1.0.0",
 			view.BuildMetadataLabels:          []interface{}{"lts"},
 		},
@@ -558,7 +560,7 @@ func TestMakeImportResult(t *testing.T) {
 	}
 
 	version := result.Version
-	if version.Status != string(view.VersionStatusRelease) || version.PreviousVersion != "1.0.0" || version.CreatedBy != "user-1" {
+	if version.Status != string(view.VersionStatusDraft) || version.PreviousVersion != "1.0.0" || version.CreatedBy != "user-1" {
 		t.Errorf("unexpected version: %+v", version)
 	}
 	if len(version.Labels) != 1 || version.Labels[0] != "lts" {
@@ -589,7 +591,15 @@ func TestMakeImportResult(t *testing.T) {
 }
 
 func TestMakeImportResultWithoutDiff(t *testing.T) {
-	build := entity.BuildEntity{BuildId: "build-1", LibraryId: "lib-1", Version: "1.0.0", BuildType: string(view.BuildTypeImport)}
+	build := entity.BuildEntity{
+		BuildId:   "build-1",
+		LibraryId: "lib-1",
+		Version:   "1.0.0",
+		BuildType: string(view.BuildTypeImport),
+		Metadata: map[string]interface{}{
+			view.BuildMetadataVersionStatus: string(view.VersionStatusRelease),
+		},
+	}
 
 	result, err := makeImportResult(build, view.DiffReport{}, nil, nil)
 	if err != nil {
@@ -600,6 +610,17 @@ func TestMakeImportResultWithoutDiff(t *testing.T) {
 	}
 	if result.Version.PreviousVersion != "" {
 		t.Errorf("previous version is %q, want empty", result.Version.PreviousVersion)
+	}
+	if result.Version.Status != string(view.VersionStatusRelease) {
+		t.Errorf("status is %q, want release", result.Version.Status)
+	}
+}
+
+func TestMakeImportResultRejectsVersionStatus(t *testing.T) {
+	build := entity.BuildEntity{BuildId: "build-1", LibraryId: "lib-1", Version: "1.0.0"}
+	_, err := makeImportResult(build, view.DiffReport{}, nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "metadata status") {
+		t.Fatalf("got error %v, want a metadata status error", err)
 	}
 }
 

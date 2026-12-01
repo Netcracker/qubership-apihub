@@ -28,12 +28,11 @@ const taskConfigEntry = "config.json"
 const maxResultEntrySize = 256 << 20
 
 type BuildService interface {
-	// EnqueueImport queues the build that imports one library version and returns its build id. The id
-	// The version and its content are created only
-	// when the build completes.
-	EnqueueImport(ctx context.Context, library entity.LibraryEntity, version, previousVersion string, labels []string) (string, error)
-	// FindActiveImport returns the import build of the version that is queued or running, or nil.
-	FindActiveImport(ctx context.Context, libraryId, version string) (*entity.BuildEntity, error)
+	// EnqueueImport queues the build that imports one library version and returns its build id. The version
+	// and its content are created, with the given status, only when the build completes.
+	EnqueueImport(ctx context.Context, library view.Library, version string, status view.VersionStatus, previousVersion string, labels []string) (string, error)
+	// FindActiveImport returns the id of the import build that is queued or running for the version, or empty.
+	FindActiveImport(ctx context.Context, libraryId, version string) (string, error)
 	// GetStatus returns the status of a build, or a BuildNotFound error.
 	GetStatus(ctx context.Context, buildId string) (*view.BuildStatusResponse, error)
 	// GetFreeBuild claims a queued build for a worker and renders it as a task ZIP. It returns nil when
@@ -55,16 +54,17 @@ type buildServiceImpl struct {
 	systemInfoService SystemInfoService
 }
 
-func (b buildServiceImpl) EnqueueImport(ctx context.Context, library entity.LibraryEntity, version, previousVersion string, labels []string) (string, error) {
+func (b buildServiceImpl) EnqueueImport(ctx context.Context, library view.Library, version string, status view.VersionStatus, previousVersion string, labels []string) (string, error) {
 	coordinates, err := coordinatesOf(library)
 	if err != nil {
 		return "", err
 	}
 
 	metadata := map[string]interface{}{
-		view.BuildMetadataGroupId:    coordinates.GroupId,
-		view.BuildMetadataArtifactId: coordinates.ArtifactId,
-		view.BuildMetadataVersion:    version,
+		view.BuildMetadataGroupId:       coordinates.GroupId,
+		view.BuildMetadataArtifactId:    coordinates.ArtifactId,
+		view.BuildMetadataVersion:       version,
+		view.BuildMetadataVersionStatus: string(status),
 	}
 	if previousVersion != "" {
 		metadata[view.BuildMetadataPreviousVersion] = previousVersion
@@ -77,7 +77,7 @@ func (b buildServiceImpl) EnqueueImport(ctx context.Context, library entity.Libr
 	build := entity.BuildEntity{
 		BuildId:    newBuildId(),
 		Status:     string(view.StatusNotStarted),
-		LibraryId:  library.Id,
+		LibraryId:  library.LibraryId,
 		Version:    version,
 		BuildType:  string(view.BuildTypeImport),
 		CreatedAt:  now,
@@ -86,15 +86,19 @@ func (b buildServiceImpl) EnqueueImport(ctx context.Context, library entity.Libr
 		Metadata:   metadata,
 	}
 	if err := b.buildRepository.Create(ctx, build); err != nil {
-		return "", fmt.Errorf("failed to queue the import build for %s %s: %w", library.Id, version, err)
+		return "", fmt.Errorf("failed to queue the import build for %s %s: %w", library.LibraryId, version, err)
 	}
-	log.Infof("Queued build %s (%s) for library %s version %s, previous version '%s'",
-		build.BuildId, build.BuildType, library.Id, version, previousVersion)
+	log.Infof("Queued build %s (%s) for library %s version %s (%s), previous version '%s'",
+		build.BuildId, build.BuildType, library.LibraryId, version, status, previousVersion)
 	return build.BuildId, nil
 }
 
-func (b buildServiceImpl) FindActiveImport(ctx context.Context, libraryId, version string) (*entity.BuildEntity, error) {
-	return b.buildRepository.FindActiveBuild(ctx, libraryId, version, view.BuildTypeImport)
+func (b buildServiceImpl) FindActiveImport(ctx context.Context, libraryId, version string) (string, error) {
+	build, err := b.buildRepository.FindActiveBuild(ctx, libraryId, version, view.BuildTypeImport)
+	if err != nil || build == nil {
+		return "", err
+	}
+	return build.BuildId, nil
 }
 
 func (b buildServiceImpl) GetStatus(ctx context.Context, buildId string) (*view.BuildStatusResponse, error) {
@@ -125,7 +129,7 @@ func (b buildServiceImpl) GetFreeBuild(ctx context.Context, builderId string) ([
 	}
 
 	taskConfig := view.JavaBuildConfig{
-		BuildId: build.BuildId,
+		BuildId:   build.BuildId,
 		LibraryId: build.LibraryId,
 		BuildType: view.BuildType(build.BuildType),
 		Metadata:  build.Metadata,
@@ -351,11 +355,10 @@ func readZipEntry(file *zip.File) ([]byte, error) {
 	return content, nil
 }
 
-func coordinatesOf(library entity.LibraryEntity) (view.LibraryCoordinates, error) {
-	libraryView := entity.MakeLibraryView(library, false)
-	if _, err := libraryView.Coordinates.CoordinatesKey(libraryView.Language); err != nil {
+func coordinatesOf(library view.Library) (view.LibraryCoordinates, error) {
+	if _, err := library.Coordinates.CoordinatesKey(library.Language); err != nil {
 		return view.LibraryCoordinates{}, fmt.Errorf("library %s has coordinates that are not valid for %s: %w",
-			library.Id, library.Language, err)
+			library.LibraryId, library.Language, err)
 	}
-	return libraryView.Coordinates, nil
+	return library.Coordinates, nil
 }

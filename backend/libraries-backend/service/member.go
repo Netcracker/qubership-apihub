@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
@@ -16,9 +15,9 @@ import (
 )
 
 type MemberService interface {
-	List(ctx context.Context, library entity.LibraryEntity) (*view.Members, error)
-	SetRoles(ctx context.Context, library entity.LibraryEntity, userId string, roleIds []string) error
-	Delete(ctx context.Context, library entity.LibraryEntity, userId string) error
+	List(ctx context.Context, library view.Library) (*view.Members, error)
+	SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error
+	Delete(ctx context.Context, library view.Library, userId string) error
 }
 
 func NewMemberService(
@@ -39,8 +38,8 @@ type memberServiceImpl struct {
 	apihubClient         client.ApihubClient
 }
 
-func (m memberServiceImpl) List(ctx context.Context, library entity.LibraryEntity) (*view.Members, error) {
-	memberEnts, err := m.memberRepository.List(ctx, library.Id)
+func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*view.Members, error) {
+	memberEnts, err := m.memberRepository.List(ctx, library.LibraryId)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +77,7 @@ func (m memberServiceImpl) userName(ctx context.Context, userId string) string {
 	return user.Name
 }
 
-func (m memberServiceImpl) SetRoles(ctx context.Context, library entity.LibraryEntity, userId string, roleIds []string) error {
+func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error {
 	catalogue, err := m.authorizationService.KnownRoles(ctx)
 	if err != nil {
 		return err
@@ -107,9 +106,9 @@ func (m memberServiceImpl) SetRoles(ctx context.Context, library entity.LibraryE
 		}
 	}
 
-	return m.memberRepository.SetRoles(ctx, library.Id, userId, roleIds, secctx.GetUserId(ctx))
+	return m.memberRepository.SetRoles(ctx, library.LibraryId, userId, roleIds, secctx.GetUserId(ctx))
 }
 
-func (m memberServiceImpl) Delete(ctx context.Context, library entity.LibraryEntity, userId string) error {
-	return m.memberRepository.Delete(ctx, library.Id, userId)
+func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, userId string) error {
+	return m.memberRepository.Delete(ctx, library.LibraryId, userId)
 }

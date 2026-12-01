@@ -51,9 +51,10 @@ permission checks as the matching REST endpoint. Tools are defined in `service/M
 ## How a version gets its content
 
 1. `POST /api/v1/libraries/{libraryId}/versions` responds with `202` and `{"buildId": "..."}`, and queues an
-   `import` build. No version is created yet. The build names the version and its predecessor: the
-   `previousVersion` of the request, which must be an imported version of the library, or, when the request names
-   none, the latest release of the library.
+   `import` build. No version is created yet. The request names the version, its `status` (`draft` or `release`),
+   and its predecessor: the `previousVersion` of the request, which must be an imported version of the library, or,
+   when the request names none, the latest release of the library. `draft` requires `manage_draft_version`, and
+   `release` requires `manage_release_version`.
 2. The caller polls `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or `error`; on `error`,
    `message` holds the build error.
 3. `java-task-consumer` polls `GET /api/v1/java-builders/{builderId}/tasks?version=…` and receives a ZIP holding
@@ -61,9 +62,10 @@ permission checks as the matching REST endpoint. Tools are defined in `service/M
 4. The worker posts `running` heartbeats, then `complete` with a result ZIP (or `error` with a message) to
    `POST /api/v1/java-builders/{builderId}/status`.
 5. On `complete` the service parses `report.json` into `library_class` and `library_method` and `diff.json` into
-   the comparison the `changes` endpoints serve. In one transaction it creates the version in `release`, writes the
-   content, the comparison, and the search vectors, and marks the build `complete`. A result that cannot be read or
-   stored fails the build, and no version is left behind. There is no endpoint that starts a comparison directly.
+   the comparison the `changes` endpoints serve. In one transaction it creates the version with the requested
+   status, writes the content, the comparison, and the search vectors, and marks the build `complete`. A result that
+   cannot be read or stored fails the build, and no version is left behind. There is no endpoint that starts a
+   comparison directly.
 
 A build that goes silent longer than `build.keepaliveTimeoutSeconds` returns to the queue, up to
 `build.restartLimit` times, then fails. A second import of a version whose build is queued or running is rejected
