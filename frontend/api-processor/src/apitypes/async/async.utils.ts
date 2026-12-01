@@ -27,7 +27,6 @@ import {
   ApihubApiCompatibilityKind,
   FIRST_REFERENCE_KEY_PROPERTY,
   INLINE_REFS_FLAG,
-  SPECIFICATION_EXTENSION_PREFIX,
 } from '../../consts'
 import { WithAggregatedDiffs, WithDiffMetaRecord } from '../../types'
 import { Diff, DIFF_META_KEY, DIFFS_AGGREGATED_META_KEY } from '@netcracker/qubership-apihub-api-diff'
@@ -396,16 +395,7 @@ export function extractOwnPropertyDiff(obj: object, property: string): Diff[] {
  */
 export function extractOwnExtensionDiffs(obj: object): Diff[] {
   const meta = (obj as unknown as WithDiffMetaRecord<object>)[DIFF_META_KEY]
-  if (!meta) {
-    return []
-  }
-  const diffs: Diff[] = []
-  for (const [key, diff] of Object.entries(meta)) {
-    if (key.startsWith(SPECIFICATION_EXTENSION_PREFIX)) {
-      diffs.push(diff)
-    }
-  }
-  return diffs
+  return meta ? Object.values(getCustomTags(meta)) as Diff[] : []
 }
 
 /**
@@ -414,14 +404,7 @@ export function extractOwnExtensionDiffs(obj: object): Diff[] {
  * and surface via {@link extractOwnDiffs}; this collects changes inside extension values.
  */
 export function extractExtensionDiffs(obj: object): Diff[] {
-  const diffs: Diff[] = []
-  for (const [key, value] of Object.entries(obj)) {
-    if (!key.startsWith(SPECIFICATION_EXTENSION_PREFIX)) {
-      continue
-    }
-    diffs.push(...extractAggregatedDiffs(value))
-  }
-  return diffs
+  return Object.values(getCustomTags(obj)).flatMap(extractAggregatedDiffs)
 }
 
 export function extractInfoDiffs(doc: AsyncAPIV3.AsyncAPIObject): Diff[] {
