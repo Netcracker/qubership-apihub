@@ -74,3 +74,6 @@ dependencies:
     # tests/postman-collections
     - ./tests/postman-collections/agent-packages/postman-e2e-authoring
     - ./tests/postman-collections/agent-packages/postman-e2e-followup
+    # tests/ui-tests
+    - ./tests/ui-tests/agent-packages/ui-tests-authoring
+    - ./tests/ui-tests/agent-packages/ui-tests-testing

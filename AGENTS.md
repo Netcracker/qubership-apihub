@@ -13,7 +13,7 @@ of this repository now.
 | Go services | `backend/` | `portal-backend` (API Registry), `api-linter-service`, `agents-backend`, `agent`, `test-service`, shared `commons-go`; one `go.work` and one `backend/.go-version` |
 | Java | `backend/java-task-consumer`, `backend/libraries-backend` | Maven build under Nx |
 | TypeScript | `frontend/` | `ui` (Portal and Agents SPAs), `build-task-consumer` (NestJS builder), and the libraries `api-processor`, `api-diff`, `api-unifier`, `api-doc-viewer`, `ddlapi`, `json-crawl`, and others; one pnpm workspace |
-| Sites | `sites/landing/` | Astro product landing, published at `/qubership-apihub/landing/`; see its `README.md` |
+| Sites | `sites/` | Product landing, docs, navigation, and the contributor PR board; see each module's `README.md` |
 | Tests | `tests/` | `postman-collections` (Newman E2E), `ui-tests` (Playwright) |
 | Deployment | `deploy/helm-templates/`, `deploy/docker-compose/` | Helm chart, local Kubernetes quickstart, Compose stacks |
 | Documentation | `docs/` | Installation, admin, configuration map, release process |
@@ -55,6 +55,11 @@ mounted files, update the deployment assets and `docs/configuration-reference.md
 - For bug reports, find the root cause first; do not swallow errors or add silent fallbacks.
 - State assumptions explicitly when greenfield and upgrade paths differ.
 
+## Code language
+
+- Use **English** for identifiers, comments, UI strings, log and error messages, test names, examples, and fixtures.
+- Do not introduce Russian text in source code, scripts, configuration, or test data.
+
 ## Cross-platform development
 
 - Scripts and docs are used on Linux and Windows (WSL, Git Bash, or PowerShell). Provide both `.sh` and `.ps1`
@@ -84,6 +89,7 @@ packages live next to the code they describe:
 | `frontend/<library>/agent-packages/` | `api-diff-*`, `api-doc-viewer-*`, `next-data-model-*`, `api-processor-*`, `api-unifier-*`, `ddlapi-*`, `json-crawl-*` |
 | `frontend/ui/agent-packages/` | `apihub-ui-authoring`, `apihub-typescript-coding`, `apihub-react-coding`, `apihub-mui-coding`, `apihub-unit-testing`, `apihub-frontend-gates`, `apihub-agents-claude`, `apihub-agents-cursor`, `apihub-agents-opencode` |
 | `tests/postman-collections/agent-packages/` | `postman-e2e-authoring`, `postman-e2e-followup` |
+| `tests/ui-tests/agent-packages/` | `ui-tests-authoring`, `ui-tests-testing` |
 
 Every module instruction has an `applyTo` glob that starts with its module path, so it does not apply to another
 module. The `*-using` packages are the exception by design: they name the consumer modules too.

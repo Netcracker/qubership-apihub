@@ -9,7 +9,7 @@ Each TypeScript module has its own ESLint config and style. Decide in this order
 
 1. The module's ESLint config and the code around the change.
 2. The module's own skill: `apihub-ui-authoring` in `frontend/ui`, the `*-authoring` skills of the libraries,
-   `tests/ui-tests/docs/CODING_GUIDELINES.md` in the UI tests.
+   `ui-tests-authoring` in the UI tests.
 3. This skill, for whatever the first two leave open.
 
 ## Workspace traps
@@ -77,7 +77,7 @@ Each TypeScript module has its own ESLint config and style. Decide in this order
   | `api-diff`, `api-processor`, `api-unifier`, `api-visitor`, `json-crawl`, `class-view`, `compatibility-suites` | kebab-case, with dotted qualifiers where the folder has them (`asyncapi3.compare.rules.ts`) |
   | `ddlapi`, `graphapi`, `http-spec` | camelCase |
   | `build-task-consumer` | NestJS names (`builder.module.ts`, `builder.service.ts`) |
-  | `tests/ui-tests` | see `tests/ui-tests/docs/CODING_GUIDELINES.md` |
+  | `tests/ui-tests` | see `ui-tests-authoring` |
 
 ## Functions
 
