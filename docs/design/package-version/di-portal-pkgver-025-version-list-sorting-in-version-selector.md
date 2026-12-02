@@ -47,8 +47,8 @@ user’s sort choice **per package** in **browser local storage**, and loads row
    | ------------------- | -------- | ----------- |
    | Publication Date (Newest) | `firstPublishedAt` | `desc` |
    | Publication Date (Oldest) | `firstPublishedAt` | `asc` |
-   | Last revision date (Newest) | `createdAt` | `desc` |
-   | Last revision date (Oldest) | `createdAt` | `asc` |
+   | Last Revision Date (Newest) | `createdAt` | `desc` |
+   | Last Revision Date (Oldest) | `createdAt` | `asc` |
    | Version Name (A–Z) | `version` | `asc` |
    | Version Name (Z–A) | `version` | `desc` |
 

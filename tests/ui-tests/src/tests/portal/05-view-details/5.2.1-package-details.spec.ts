@@ -24,7 +24,7 @@ test.describe('5.2.1 Package details', () => {
   const DEFAULT_VERSION_SORT = 'Publication Date (Newest)'
   const FIRST_PUBLICATION_DATE_COLUMN = 'First Publication Date'
   const LAST_REVISION_DATE_COLUMN = 'Last Revision Date'
-  const LAST_REVISION_DATE_NEWEST_SORT = 'Last revision date (Newest)'
+  const LAST_REVISION_DATE_NEWEST_SORT = 'Last Revision Date (Newest)'
   const VERSION_NAME_ASC = 'Version Name (A-Z)'
   const VERSION_NAME_DESC = 'Version Name (Z-A)'
 
