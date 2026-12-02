@@ -166,4 +166,15 @@ type LibraryListReq struct {
 	OnlyFavorite    bool
 	Limit           int
 	Page            int
+	ReadScope       LibraryReadScope
+}
+
+// LibraryReadScope limits a library list to libraries the caller may read.
+// Unrestricted skips the filter. Otherwise a library matches when its parent is a root or a
+// descendant of one, or the caller holds a direct role listed in ReadRoleIds.
+type LibraryReadScope struct {
+	Unrestricted bool
+	Roots        []string
+	UserId       string
+	ReadRoleIds  []string
 }

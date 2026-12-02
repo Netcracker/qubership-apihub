@@ -1,0 +1,130 @@
+package service
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
+)
+
+type availableRoleAuth struct {
+	AuthorizationService
+	roles map[string]view.PackageRole
+}
+
+func (a availableRoleAuth) KnownRoles(context.Context) (map[string]view.PackageRole, error) {
+	return a.roles, nil
+}
+
+type availableRoleMembers struct {
+	repository.MemberRepository
+	member *entity.LibraryMemberRoleEntity
+	reads  int
+}
+
+func (m *availableRoleMembers) Get(context.Context, string, string) (*entity.LibraryMemberRoleEntity, error) {
+	m.reads++
+	return m.member, nil
+}
+
+type availableRoleClient struct {
+	client.ApihubClient
+	roles *view.PackageRoles
+	reads int
+}
+
+func (c *availableRoleClient) GetAvailableRoles(context.Context, string) (*view.PackageRoles, error) {
+	c.reads++
+	return c.roles, nil
+}
+
+func roleCatalogue() map[string]view.PackageRole {
+	return map[string]view.PackageRole{
+		view.NoneRoleId: {RoleId: view.NoneRoleId, RoleName: "None", Rank: 0},
+		"viewer":        {RoleId: "viewer", RoleName: "Viewer", Rank: 1, Permissions: []view.RolePermission{view.ReadPermission}},
+		"editor":        {RoleId: "editor", RoleName: "Editor", Rank: 2},
+		"admin":         {RoleId: "admin", RoleName: "Admin", Rank: 1000},
+	}
+}
+
+func roleIds(roles []view.PackageRole) []string {
+	ids := make([]string, len(roles))
+	for i, role := range roles {
+		ids[i] = role.RoleId
+	}
+	return ids
+}
+
+func TestAvailableRolesUsesTheParentPackageCeiling(t *testing.T) {
+	apihub := &availableRoleClient{roles: &view.PackageRoles{Roles: []view.PackageRole{
+		{RoleId: "viewer", Rank: 1},
+	}}}
+	members := &availableRoleMembers{}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "admin"}
+
+	got, err := service.AvailableRoles(callerContext("alice"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"viewer"}) {
+		t.Fatalf("roles = %v, want viewer", roleIds(got.Roles))
+	}
+}
+
+func TestAvailableRolesRaisesTheCeilingForADirectRole(t *testing.T) {
+	apihub := &availableRoleClient{roles: &view.PackageRoles{Roles: []view.PackageRole{
+		{RoleId: "viewer", Rank: 1},
+	}}}
+	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}}}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "viewer"}
+
+	got, err := service.AvailableRoles(callerContext("alice"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"admin", "editor", "viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+}
+
+func TestAvailableRolesForASystemAdministrator(t *testing.T) {
+	apihub := &availableRoleClient{}
+	members := &availableRoleMembers{}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "viewer"}
+
+	got, err := service.AvailableRoles(sysadminContext(), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"admin", "editor", "viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+	if apihub.reads != 0 || members.reads != 0 {
+		t.Fatalf("system administrator looked up roles: parent reads %d, member reads %d", apihub.reads, members.reads)
+	}
+}
+
+func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
+	apihub := &availableRoleClient{}
+	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"editor"}}}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "lib", DefaultRole: "admin"}
+
+	got, err := service.AvailableRoles(callerContext("alice"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"editor", "viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+	if apihub.reads != 0 {
+		t.Fatal("looked up a parent package the library does not have")
+	}
+}

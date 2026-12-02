@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 	"github.com/go-pg/pg/v10"
 )
 
@@ -16,4 +17,24 @@ func ParentVisibilityClause(parentColumn string, roots []string) (string, []inte
 		  AND ` + parentColumn + ` ~<~ (vis.parent || '/')
 	)`
 	return "(" + clause + ")", []interface{}{pg.In(roots), pg.Array(roots)}
+}
+
+// ReadableLibraryClause matches libraries the caller may read. An unrestricted caller has no clause.
+// An empty root list matches no parent. A direct role that grants read still matches on its own.
+func ReadableLibraryClause(scope view.LibraryReadScope) (string, []interface{}) {
+	if scope.Unrestricted {
+		return "", nil
+	}
+	parent, args := ParentVisibilityClause("library.parent_package_id", scope.Roots)
+	roleIds := scope.ReadRoleIds
+	if roleIds == nil {
+		roleIds = []string{}
+	}
+	clause := "(" + parent + ` OR library.id IN (
+		SELECT member.library_id
+		FROM library_member_role AS member
+		WHERE member.user_id = ?
+		  AND member.roles && ?::varchar[]
+	))`
+	return clause, append(args, scope.UserId, pg.Array(roleIds))
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
 type visibilityFixtures struct {
@@ -14,6 +15,11 @@ type visibilityFixtures struct {
 	roots    []string
 	rootsErr error
 	gotWs    string
+	caller   view.CallerPackageVisibility
+}
+
+func (f *visibilityFixtures) GetCallerPackageVisibilityRoots(context.Context) (view.CallerPackageVisibility, error) {
+	return f.caller, f.rootsErr
 }
 
 func (f *visibilityFixtures) GetWorkspacePackageVisibilityRoots(_ context.Context, workspaceId string) ([]string, error) {
@@ -59,6 +65,31 @@ func TestResolveSearchVisibility(t *testing.T) {
 		_, err := NewSearchVisibilityService(fixtures).Resolve(callerContext("alice"), "ws")
 		if err == nil {
 			t.Fatal("portal failure was ignored")
+		}
+	})
+}
+
+func TestResolveCallerVisibility(t *testing.T) {
+	t.Run("portal roots are kept", func(t *testing.T) {
+		fixtures := &visibilityFixtures{caller: view.CallerPackageVisibility{Roots: []string{"ws", "other"}}}
+		visibility, err := NewSearchVisibilityService(fixtures).ResolveCaller(callerContext("alice"))
+		if err != nil || visibility.Unrestricted || len(visibility.Roots) != 2 {
+			t.Fatalf("roots: %+v err=%v", visibility, err)
+		}
+	})
+
+	t.Run("unrestricted stays unrestricted", func(t *testing.T) {
+		fixtures := &visibilityFixtures{caller: view.CallerPackageVisibility{Unrestricted: true}}
+		visibility, err := NewSearchVisibilityService(fixtures).ResolveCaller(callerContext("alice"))
+		if err != nil || !visibility.Unrestricted || visibility.Roots == nil {
+			t.Fatalf("unrestricted: %+v err=%v", visibility, err)
+		}
+	})
+
+	t.Run("nil roots become empty", func(t *testing.T) {
+		visibility, err := NewSearchVisibilityService(&visibilityFixtures{}).ResolveCaller(callerContext("alice"))
+		if err != nil || visibility.Roots == nil || len(visibility.Roots) != 0 {
+			t.Fatalf("empty roots: %+v err=%v", visibility, err)
 		}
 	})
 }

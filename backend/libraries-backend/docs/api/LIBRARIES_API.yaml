@@ -166,7 +166,9 @@ paths:
       summary: Get libraries list
       description: |
         Retrieve the libraries list. Only libraries the caller may read are returned, and paging is applied after
-        that filter, matching `portal-backend`'s `GET /packages` behavior.
+        that filter, matching `portal-backend`'s `GET /packages` behavior. Read includes a direct library role
+        and read on the parent package, including ancestors and default roles. A system administrator receives
+        every matching library.
       operationId: getLibraries
       parameters:
         - name: repository

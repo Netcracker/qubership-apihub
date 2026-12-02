@@ -29,6 +29,7 @@ type RoleController interface {
 	GetAvailableUserPackagePromoteStatuses(w http.ResponseWriter, r *http.Request)
 	TestSetUserSystemRole(w http.ResponseWriter, r *http.Request)
 	GetWorkspacePackageVisibilityRoots(w http.ResponseWriter, r *http.Request)
+	GetCallerPackageVisibilityRoots(w http.ResponseWriter, r *http.Request)
 }
 
 func NewRoleController(roleService service.RoleService, responder responder.Responder) RoleController {
@@ -558,4 +559,17 @@ func (c roleControllerImpl) GetWorkspacePackageVisibilityRoots(w http.ResponseWr
 		roots = []string{}
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, view.PackageVisibilityRoots{Roots: roots})
+}
+
+func (c roleControllerImpl) GetCallerPackageVisibilityRoots(w http.ResponseWriter, r *http.Request) {
+	ctx := secctx.MakeUserContext(r)
+	visibility, err := c.roleService.GetCallerPackageVisibilityRoots(ctx)
+	if err != nil {
+		c.responder.RespondWithError(w, r, "Failed to resolve package visibility", err)
+		return
+	}
+	if visibility.Roots == nil {
+		visibility.Roots = []string{}
+	}
+	c.responder.RespondWithJson(w, http.StatusOK, visibility)
 }

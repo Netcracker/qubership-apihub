@@ -176,6 +176,9 @@ func (l libraryRepositoryImpl) List(ctx context.Context, userId string, req view
 	if req.OnlyFavorite {
 		query = query.Where("fav.user_id is not null")
 	}
+	if clause, args := ReadableLibraryClause(req.ReadScope); clause != "" {
+		query = query.Where(clause, args...)
+	}
 
 	err := query.Order("library.name", "library.id").
 		Limit(req.Limit).

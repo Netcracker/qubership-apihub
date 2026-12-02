@@ -240,7 +240,7 @@ var libraryVersionSchema = json.RawMessage(`{
 	"required": ["libraryId", "version"]
 }`)
 
-const toolDescriptionListLibraries = `Lists the libraries tracked in APIHUB, ordered by name.
+const toolDescriptionListLibraries = `Lists the libraries the caller may read, ordered by name.
 
 Use it to find the libraryId of a library by name, alias, or Maven coordinates (textFilter), or to browse the libraries of a repository or a parent package.`
 

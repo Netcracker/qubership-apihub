@@ -34,6 +34,7 @@ and admin roles hold both.
 | Operation | Permission | Allowed | Denied |
 |---|---|---|---|
 | Read library, versions, classes, changes, build status | read | Viewer and everyone above | No role |
+| List libraries | read | Viewer, a direct role with read, system administrator | No role |
 | List available roles | read | Viewer and everyone above | No role |
 | Favorite or unfavorite | read | Viewer | No role |
 | Patch a library | create and update | Owner, package admin, system administrator | Viewer, editor |
@@ -57,6 +58,14 @@ A direct library role is added to the parent role. A viewer who is also given ow
 Clearing that direct role leaves the parent viewer role, and patch is forbidden again. An empty role list removes
 only the direct roles.
 
+## List
+
+`GET /api/v1/libraries` returns the libraries the caller may read, and paging runs after that filter.
+A system administrator, and an API key that can read every package, receive every matching library.
+Any other caller receives a library when its parent package is readable, including through an ancestor
+or a default role, or when a direct library role grants read. A caller who can read no package and holds
+no such role receives an empty page. The library's own default role still grants nothing.
+
 ## Search
 
 Library search and class search take one workspace, the same way portal search does. `workspace` is the
@@ -73,7 +82,6 @@ same answer as a viewer.
 
 | Operation | What comes back |
 |---|---|
-| List libraries | Every matching library, including ones the caller cannot open |
 | List one's own favorites | Only that caller's rows. Writing a favorite still requires read |
 | List registries | The configured registries |
 | Service info | The service version |

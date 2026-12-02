@@ -34,6 +34,7 @@ type ApihubClient interface {
 	GetExistingRoles(ctx context.Context) (*view.PackageRoles, error)
 	GetUserById(ctx context.Context, userId string) (*view.User, error)
 	GetWorkspacePackageVisibilityRoots(ctx context.Context, workspaceId string) ([]string, error)
+	GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error)
 }
 
 func NewApihubClient(apihubUrl, accessToken string) (ApihubClient, error) {
@@ -290,6 +291,32 @@ func (a apihubClientImpl) GetWorkspacePackageVisibilityRoots(ctx context.Context
 		return []string{}, nil
 	}
 	return visibility.Roots, nil
+}
+
+func (a apihubClientImpl) GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error) {
+	req := a.makeRequest(ctx)
+	resp, err := req.Get(fmt.Sprintf("%s/api/internal/packages/visibilityRoots", a.apihubUrl))
+	if err != nil {
+		return view.CallerPackageVisibility{}, fmt.Errorf("failed to read package visibility: %w", err)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		if authErr := checkUnauthorized(resp); authErr != nil {
+			return view.CallerPackageVisibility{}, authErr
+		}
+		var portalErr exception.CustomError
+		if json.Unmarshal(resp.Body(), &portalErr) == nil && portalErr.Status != 0 {
+			return view.CallerPackageVisibility{}, &portalErr
+		}
+		return view.CallerPackageVisibility{}, fmt.Errorf("failed to read package visibility: status code %d", resp.StatusCode())
+	}
+	var visibility view.CallerPackageVisibility
+	if err := json.Unmarshal(resp.Body(), &visibility); err != nil {
+		return view.CallerPackageVisibility{}, err
+	}
+	if visibility.Roots == nil {
+		visibility.Roots = []string{}
+	}
+	return visibility, nil
 }
 
 func checkUnauthorized(resp *resty.Response) error {

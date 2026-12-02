@@ -14,6 +14,7 @@ import (
 // from portal-backend's GetWorkspacePackageVisibilityRoots, the same call portal search makes.
 type SearchVisibilityService interface {
 	Resolve(ctx context.Context, workspaceId string) (view.SearchVisibility, error)
+	ResolveCaller(ctx context.Context) (view.CallerPackageVisibility, error)
 }
 
 func NewSearchVisibilityService(apihubClient client.ApihubClient) SearchVisibilityService {
@@ -49,4 +50,15 @@ func (s searchVisibilityServiceImpl) Resolve(ctx context.Context, workspaceId st
 		roots = []string{}
 	}
 	return view.SearchVisibility{Roots: roots}, nil
+}
+
+func (s searchVisibilityServiceImpl) ResolveCaller(ctx context.Context) (view.CallerPackageVisibility, error) {
+	visibility, err := s.apihubClient.GetCallerPackageVisibilityRoots(ctx)
+	if err != nil {
+		return view.CallerPackageVisibility{}, err
+	}
+	if visibility.Roots == nil {
+		visibility.Roots = []string{}
+	}
+	return visibility, nil
 }

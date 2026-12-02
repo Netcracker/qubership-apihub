@@ -39,6 +39,13 @@ type PackageVisibilityRoots struct {
 	Roots []string `json:"roots"`
 }
 
+// CallerPackageVisibility is the portal-backend answer for every package the caller may read.
+// Unrestricted is a system administrator, or an API key that can read every package.
+type CallerPackageVisibility struct {
+	Unrestricted bool     `json:"unrestricted"`
+	Roots        []string `json:"roots"`
+}
+
 type SearchLibrariesReq struct {
 	Workspace  string
 	TextFilter string

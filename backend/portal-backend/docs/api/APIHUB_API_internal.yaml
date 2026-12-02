@@ -117,6 +117,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  "/api/internal/packages/visibilityRoots":
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Roles
+      summary: Packages the caller may read
+      description: |
+        Returns the compressed roots of every package the caller may read. A readable parent stands for
+        its descendants. `unrestricted` is true for a system administrator and for an API key that can
+        read every package; `roots` is then empty and the caller is not limited by package. An empty
+        `roots` list with `unrestricted` false matches no package. libraries-backend uses this to filter
+        `GET /api/v1/libraries`.
+      operationId: getCallerPackageVisibilityRoots
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - unrestricted
+                  - roots
+                properties:
+                  unrestricted:
+                    type: boolean
+                  roots:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   "/api/v1/login/sso/{idpId}":
     get:
       x-nc-api-audience: noBWC

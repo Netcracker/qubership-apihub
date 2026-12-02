@@ -295,3 +295,6 @@ CREATE TABLE IF NOT EXISTS public.library_method_search
 
 CREATE INDEX IF NOT EXISTS idx_library_method_search_vector
     ON public.library_method_search USING gin (search_vector);
+
+-- Listing readable libraries looks up direct roles by user_id. The primary key leads with library_id.
+CREATE INDEX IF NOT EXISTS idx_library_member_role_user ON public.library_member_role (user_id);

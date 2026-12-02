@@ -544,6 +544,7 @@ func main() {
 	r.HandleFunc("/api/v2/permissions", authenticator.Secure(roleController.GetExistingPermissions)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/roles", authenticator.Secure(roleController.CreateRole)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/roles", authenticator.Secure(roleController.GetExistingRoles)).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/packages/visibilityRoots", authenticator.Secure(roleController.GetCallerPackageVisibilityRoots)).Methods(http.MethodGet)
 	r.HandleFunc("/api/internal/packages/{workspaceId}/visibilityRoots", authenticator.Secure(roleController.GetWorkspacePackageVisibilityRoots)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/roles/{roleId}", authenticator.Secure(roleController.UpdateRole)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v2/roles/{roleId}", authenticator.Secure(roleController.DeleteRole)).Methods(http.MethodDelete)

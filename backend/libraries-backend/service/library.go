@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -36,22 +37,25 @@ func NewLibraryService(
 	registryService RegistryService,
 	registryClient client.RegistryClient,
 	searchVisibility SearchVisibilityService,
+	authorizationService AuthorizationService,
 ) LibraryService {
 	return libraryServiceImpl{
-		libraryRepository: libraryRepository,
-		memberRepository:  memberRepository,
-		registryService:   registryService,
-		registryClient:    registryClient,
-		searchVisibility:  searchVisibility,
+		libraryRepository:    libraryRepository,
+		memberRepository:     memberRepository,
+		registryService:      registryService,
+		registryClient:       registryClient,
+		searchVisibility:     searchVisibility,
+		authorizationService: authorizationService,
 	}
 }
 
 type libraryServiceImpl struct {
-	libraryRepository repository.LibraryRepository
-	memberRepository  repository.MemberRepository
-	registryService   RegistryService
-	registryClient    client.RegistryClient
-	searchVisibility  SearchVisibilityService
+	libraryRepository    repository.LibraryRepository
+	memberRepository     repository.MemberRepository
+	registryService      RegistryService
+	registryClient       client.RegistryClient
+	searchVisibility     SearchVisibilityService
+	authorizationService AuthorizationService
 }
 
 const (
@@ -275,6 +279,15 @@ func (l libraryServiceImpl) List(ctx context.Context, req view.LibraryListReq) (
 		}
 	}
 
+	scope, empty, err := l.libraryReadScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if empty {
+		return &view.Libraries{Libraries: make([]view.Library, 0)}, nil
+	}
+	req.ReadScope = scope
+
 	ents, err := l.libraryRepository.List(ctx, secctx.GetUserId(ctx), req)
 	if err != nil {
 		return nil, err
@@ -336,6 +349,48 @@ func (l libraryServiceImpl) Search(ctx context.Context, req view.SearchLibraries
 		result.Libraries = append(result.Libraries, entity.MakeLibrarySearchResultView(ent))
 	}
 	return &result, nil
+}
+
+// libraryReadScope resolves who the list may contain. empty is an authenticated caller with no user id:
+// that caller holds no library permission.
+func (l libraryServiceImpl) libraryReadScope(ctx context.Context) (view.LibraryReadScope, bool, error) {
+	if secctx.IsSysadm(ctx) {
+		return view.LibraryReadScope{Unrestricted: true}, false, nil
+	}
+	if secctx.GetUserId(ctx) == "" {
+		return view.LibraryReadScope{}, true, nil
+	}
+	visibility, err := l.searchVisibility.ResolveCaller(ctx)
+	if err != nil {
+		return view.LibraryReadScope{}, false, err
+	}
+	if visibility.Unrestricted {
+		return view.LibraryReadScope{Unrestricted: true}, false, nil
+	}
+	roleIds, err := readRoleIds(ctx, l.authorizationService)
+	if err != nil {
+		return view.LibraryReadScope{}, false, err
+	}
+	return view.LibraryReadScope{
+		Roots:       visibility.Roots,
+		UserId:      secctx.GetUserId(ctx),
+		ReadRoleIds: roleIds,
+	}, false, nil
+}
+
+func readRoleIds(ctx context.Context, authorization AuthorizationService) ([]string, error) {
+	catalogue, err := authorization.KnownRoles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0)
+	for roleId, role := range catalogue {
+		if containsPermission(role.Permissions, view.ReadPermission) {
+			ids = append(ids, roleId)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func libraryNotFound(libraryId string) error {
