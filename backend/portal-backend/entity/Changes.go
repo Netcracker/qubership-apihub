@@ -2,6 +2,7 @@ package entity
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 )
 
@@ -332,8 +333,15 @@ func (s VersionComparisonEntity) GetChanges(t VersionComparisonEntity) map[strin
 			"new": t.Metadata.GetHasErrors(),
 		}
 	}
-	if (len(s.Refs) != 0 || len(t.Refs) != 0) &&
-		!reflect.DeepEqual(s.Refs, t.Refs) {
+	sRefs := make(map[string]struct{}, len(s.Refs))
+	for _, ref := range s.Refs {
+		sRefs[ref] = struct{}{}
+	}
+	tRefs := make(map[string]struct{}, len(t.Refs))
+	for _, ref := range t.Refs {
+		tRefs[ref] = struct{}{}
+	}
+	if !maps.Equal(sRefs, tRefs) {
 		changes["Refs"] = map[string]interface{}{
 			"old": s.Refs,
 			"new": t.Refs,
