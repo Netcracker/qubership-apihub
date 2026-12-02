@@ -75,8 +75,9 @@ with `409` and error code `3107`.
 
 This service keeps no users and no roles. Callers are authenticated against `portal-backend` (JWT, API key, cookie,
 or personal access token) and the role catalogue is read from there, so a role means the same thing in both systems.
-A caller's permissions on a library are the union of the roles assigned on the library, its `defaultRole`, and
-whatever the caller holds on the library's `parentPackageId` package group. A system administrator may do anything.
+A caller's permissions on a library are the permissions of that caller's direct roles on the library together
+with the permissions `portal-backend` reports for the parent package. `GET /api/v1/libraries/{libraryId}`
+returns that list as `permissions`. A system administrator holds every permission.
 
 Creating a library requires `parentPackageId`. The package must exist in `portal-backend`, and the caller needs the
 right to create packages in it. A system administrator skips the rights check but not the existence check.

@@ -220,6 +220,12 @@ func (c libraryControllerImpl) GetLibrary(w http.ResponseWriter, r *http.Request
 		c.responder.RespondWithError(w, "Failed to get the library", err)
 		return
 	}
+	permissions, err := c.authorizationService.LibraryPermissions(ctx, *library)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to get the library", err)
+		return
+	}
+	library.Permissions = permissions
 	c.responder.RespondWithJson(w, http.StatusOK, library)
 }
 

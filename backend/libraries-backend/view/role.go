@@ -12,6 +12,19 @@ const (
 	AccessTokenManagementPermission  RolePermission = "access_token_management"
 )
 
+// AllRolePermissions is every permission this service checks, in a stable order.
+func AllRolePermissions() []RolePermission {
+	return []RolePermission{
+		ReadPermission,
+		CreateAndUpdatePackagePermission,
+		DeletePackagePermission,
+		ManageDraftVersionPermission,
+		ManageReleaseVersionPermission,
+		UserAccessManagementPermission,
+		AccessTokenManagementPermission,
+	}
+}
+
 type PackageRole struct {
 	RoleId      string           `json:"roleId"`
 	RoleName    string           `json:"role"`

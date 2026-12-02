@@ -271,7 +271,7 @@ var listLibrariesSchema = json.RawMessage(`{
 	}
 }`)
 
-const toolDescriptionGetLibrary = `Returns one library: name, alias, language, repository, Maven coordinates, parent package, and default role.`
+const toolDescriptionGetLibrary = `Returns one library: name, alias, language, repository, Maven coordinates, parent package, default role, and the caller's permissions.`
 
 const toolDescriptionCreateLibrary = `Starts tracking a library from a configured repository. parentPackageId is required: the package must exist, and the caller needs the right to create packages in it (or the system administrator role).
 

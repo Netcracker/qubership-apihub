@@ -45,7 +45,15 @@ func (m *mcpService) executeGetLibrary(ctx context.Context, req mcp.CallToolRequ
 		return errResult, nil
 	}
 	result, err := m.libraryService.Get(ctx, libraryId)
-	return mcpResult(ToolNameGetLibrary, result, err)
+	if err != nil {
+		return mcpResult(ToolNameGetLibrary, result, err)
+	}
+	permissions, err := m.authorizationService.LibraryPermissions(ctx, *result)
+	if err != nil {
+		return mcpResult(ToolNameGetLibrary, nil, err)
+	}
+	result.Permissions = permissions
+	return mcpResult(ToolNameGetLibrary, result, nil)
 }
 
 func (m *mcpService) executeCreateLibrary(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

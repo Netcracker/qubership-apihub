@@ -97,6 +97,10 @@ func (a fixedAuthorizationService) HasLibraryPermission(context.Context, view.Li
 	return a.allowed, nil
 }
 
+func (a fixedAuthorizationService) LibraryPermissions(context.Context, view.Library) ([]string, error) {
+	return []string{string(view.ReadPermission)}, nil
+}
+
 func TestMCPDeniedLibraryAccess(t *testing.T) {
 	m := &mcpService{
 		libraryService:       entityOnlyLibraryService{},

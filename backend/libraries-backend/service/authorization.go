@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 	"sync"
 	"time"
 
@@ -23,6 +24,10 @@ const roleCatalogueTTL = 5 * time.Minute
 // only a direct assignment on the library lives here.
 type AuthorizationService interface {
 	HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error)
+	// LibraryPermissions returns the permissions the caller holds on the library: the caller's direct
+	// roles on the library, together with the permissions of the parent package. A system administrator
+	// holds every permission.
+	LibraryPermissions(ctx context.Context, library view.Library) ([]string, error)
 	// CanCreateLibrary is checked against the parent package, because the library does not exist yet.
 	// It returns an error with status 400 when parentPackageId is empty or names no package in portal-backend.
 	CanCreateLibrary(ctx context.Context, parentPackageId string) (bool, error)
@@ -81,6 +86,43 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 	return false, nil
 }
 
+func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, library view.Library) ([]string, error) {
+	if secctx.IsSysadm(ctx) {
+		return permissionIDs(view.AllRolePermissions()), nil
+	}
+	userId := secctx.GetUserId(ctx)
+	if userId == "" {
+		return []string{}, nil
+	}
+
+	held := map[string]struct{}{}
+	member, err := a.memberRepository.Get(ctx, library.LibraryId, userId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
+	}
+	if member != nil && len(member.Roles) > 0 {
+		byRole, err := a.RolePermissions(ctx, member.Roles)
+		if err != nil {
+			return nil, err
+		}
+		for _, rolePermissions := range byRole {
+			for _, permission := range rolePermissions {
+				held[string(permission)] = struct{}{}
+			}
+		}
+	}
+	if library.ParentPackageId != "" {
+		parentPermissions, err := a.callerPackagePermissions(ctx, library.ParentPackageId)
+		if err != nil {
+			return nil, err
+		}
+		for _, permission := range parentPermissions {
+			held[permission] = struct{}{}
+		}
+	}
+	return orderedPermissions(held), nil
+}
+
 func (a *authorizationServiceImpl) CanCreateLibrary(ctx context.Context, parentPackageId string) (bool, error) {
 	if parentPackageId == "" {
 		return false, &exception.CustomError{
@@ -112,22 +154,30 @@ func (a *authorizationServiceImpl) CanCreateLibrary(ctx context.Context, parentP
 }
 
 func (a *authorizationServiceImpl) hasPackagePermission(ctx context.Context, packageId string, permission view.RolePermission) (bool, error) {
-	// Read as the caller. portal-backend fills permissions from the roles the caller holds on the package
-	// and its ancestors, including each package's default role. A caller who cannot read the package gets
-	// 404, which the client reports as a nil package.
-	parentPackage, err := a.apihubClient.GetPackageById(ctx, packageId)
+	held, err := a.callerPackagePermissions(ctx, packageId)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the permissions of the caller on package %s: %w", packageId, err)
+		return false, err
 	}
-	if parentPackage == nil {
-		return false, nil
-	}
-	for _, held := range parentPackage.UserPermissions {
-		if view.RolePermission(held) == permission {
+	for _, permissionId := range held {
+		if view.RolePermission(permissionId) == permission {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// callerPackagePermissions reads the parent package as the caller. portal-backend fills permissions from the
+// roles the caller holds on the package and its ancestors, including each package's default role. A caller
+// who cannot read the package gets 404, which the client reports as a nil package.
+func (a *authorizationServiceImpl) callerPackagePermissions(ctx context.Context, packageId string) ([]string, error) {
+	parentPackage, err := a.apihubClient.GetPackageById(ctx, packageId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the permissions of the caller on package %s: %w", packageId, err)
+	}
+	if parentPackage == nil {
+		return nil, nil
+	}
+	return parentPackage.UserPermissions, nil
 }
 
 func (a *authorizationServiceImpl) RolePermissions(ctx context.Context, roleIds []string) (map[string][]view.RolePermission, error) {
@@ -172,6 +222,35 @@ func (a *authorizationServiceImpl) KnownRoles(ctx context.Context) (map[string]v
 	a.catalogue = catalogue
 	a.catalogueFetched = time.Now()
 	return catalogue, nil
+}
+
+func permissionIDs(permissions []view.RolePermission) []string {
+	ids := make([]string, len(permissions))
+	for i, permission := range permissions {
+		ids[i] = string(permission)
+	}
+	return ids
+}
+
+// orderedPermissions lists known permissions in declaration order, then any other id alphabetically.
+func orderedPermissions(held map[string]struct{}) []string {
+	result := make([]string, 0, len(held))
+	for _, permission := range view.AllRolePermissions() {
+		id := string(permission)
+		if _, ok := held[id]; ok {
+			result = append(result, id)
+			delete(held, id)
+		}
+	}
+	if len(held) == 0 {
+		return result
+	}
+	extras := make([]string, 0, len(held))
+	for id := range held {
+		extras = append(extras, id)
+	}
+	sort.Strings(extras)
+	return append(result, extras...)
 }
 
 func containsPermission(permissions []view.RolePermission, wanted view.RolePermission) bool {

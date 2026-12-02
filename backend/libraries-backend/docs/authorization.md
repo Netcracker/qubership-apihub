@@ -2,7 +2,8 @@
 
 A library call is allowed when the caller is a system administrator, holds the permission on a direct library role,
 or holds it on the parent package. The parent check includes roles on ancestor packages and each package's default
-role. The library's own default role grants nothing.
+role. The library's own default role grants nothing. `GET /api/v1/libraries/{libraryId}` returns that set as
+`permissions`.
 
 A missing permission is **403**, code `1900`. A missing or unknown import status is **400** and is checked before
 the permission. A missing library is **404**, code `3000`, for any authenticated caller.

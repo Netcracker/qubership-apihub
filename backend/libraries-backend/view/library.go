@@ -150,6 +150,8 @@ type Library struct {
 	IsFavorite      bool               `json:"isFavorite"`
 	CreatedAt       time.Time          `json:"createdAt"`
 	CreatedBy       string             `json:"createdBy"`
+	// Permissions is what the caller may do with this library. An empty list is omitted.
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 type Libraries struct {

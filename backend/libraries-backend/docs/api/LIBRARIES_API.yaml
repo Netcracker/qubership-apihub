@@ -1540,6 +1540,15 @@ components:
             isFavorite:
               type: boolean
               default: false
+            permissions:
+              type: array
+              description: |
+                Permissions the caller holds on this library. `GET /libraries/{libraryId}` returns the list:
+                the caller's direct roles on the library, plus the permissions of the parent package. A system
+                administrator receives every permission. Other operations that return this schema omit the field.
+              items:
+                type: string
+              example: ["read", "manage_draft_version", "manage_release_version"]
             createdAt:
               type: string
               format: date-time
