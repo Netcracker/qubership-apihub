@@ -994,7 +994,7 @@ importers:
         specifier: ^8.6.14
         version: 8.6.14(storybook@8.6.19(prettier@3.9.6)(supports-color@5.5.0))
       '@types/classnames':
-        specifier: ^2.2.10
+        specifier: ^2.3.4
         version: 2.3.4
       '@types/file-saver':
         specifier: ^2.0.7
@@ -1145,7 +1145,7 @@ importers:
         specifier: 2.0.25
         version: 2.0.25
       classnames:
-        specifier: ^2.2.6
+        specifier: ^2.5.1
         version: 2.5.1
       file-saver:
         specifier: ^2.0.5
@@ -1230,7 +1230,7 @@ importers:
         specifier: ^7.0.15
         version: 7.0.15
       classnames:
-        specifier: ^2.2.6
+        specifier: ^2.5.1
         version: 2.5.1
       httpsnippet:
         specifier: ^1.24.0
@@ -1303,7 +1303,7 @@ importers:
         specifier: ^7.0.15
         version: 7.0.15
       classnames:
-        specifier: ^2.2.6
+        specifier: ^2.5.1
         version: 2.5.1
       jotai:
         specifier: 1.6.3
@@ -1998,7 +1998,7 @@ importers:
         specifier: 14.6.13
         version: 14.6.13(@testing-library/dom@10.4.2)
       '@types/classnames':
-        specifier: ^2.2.10
+        specifier: ^2.3.4
         version: 2.3.4
       '@types/har-format':
         specifier: ^1.2.16
@@ -2055,7 +2055,7 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@babel/core@7.29.7(supports-color@8.1.1))(webpack@5.101.3)
       classnames:
-        specifier: ^2.2.6
+        specifier: ^2.5.1
         version: 2.5.1
       concurrently:
         specifier: 6.1.0
