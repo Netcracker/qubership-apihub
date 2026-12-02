@@ -12,6 +12,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
 import type { PublishConfigDto } from '@agents/entities/publish-config'
+import type { ServicePublishInfoDto } from '@agents/entities/service-publish-info'
 import type { SnapshotPublicationInfoDto } from '@agents/entities/snapshot-publication-info'
 import type { PublishSnapshotRequestDto } from '@agents/entities/snapshots'
 
@@ -27,6 +28,8 @@ const MOCK_FIRST_PUBLISH_FAILED_MARKER = 'errors-agent-first-publish-failed'
 // the backend.
 const MOCK_CREATE_FAILED_MARKER = 'errors-agent-create-failed'
 const MOCK_CREATE_FAILED_MESSAGE = 'Mock failure of the create request.'
+// A snapshot whose name contains the marker gets one breaking change more in the comparison of its first service.
+const MOCK_BREAKING_CHANGE_MARKER = 'changes-breaking'
 
 // The publications of the runs started with a publication failure marker. The statuses poll carries only publish ids.
 const failedPublishIds = new Set<string>()
@@ -38,12 +41,19 @@ export const snapshotHandlers = [
   http.get(
     '*/api/v2/agents/:agentId/namespaces/:namespaceId/workspaces/:workspaceKey/snapshots/:snapshotKey',
     ({ request, params }) => {
-      if (!String(params.snapshotKey).includes(MOCK_COMPARISON_ERRORS_MARKER)) {
+      const snapshotKey = String(params.snapshotKey)
+      const hasComparisonErrors = snapshotKey.includes(MOCK_COMPARISON_ERRORS_MARKER)
+      const hasBreakingChange = snapshotKey.includes(MOCK_BREAKING_CHANGE_MARKER)
+      if (!hasComparisonErrors && !hasBreakingChange) {
         return passthrough()
       }
       return patchJsonResponse<SnapshotPublicationInfoDto>(request, snapshot => ({
         ...snapshot,
-        services: snapshot.services.map(service => ({ ...service, changelogHasErrors: true })),
+        services: snapshot.services.map((service, index) => ({
+          ...service,
+          changelogHasErrors: hasComparisonErrors || service.changelogHasErrors,
+          changes: hasBreakingChange && index === 0 ? withBreakingChange(service.changes) : service.changes,
+        })),
       }))
     },
   ),
@@ -116,4 +126,8 @@ function toMockPublishDetails(details: PublishDetailsDto): PublishDetailsDto {
     hasErrors: (details.hasErrors ?? false) || (flags.hasErrors ?? false),
     changelogHasErrors: (details.changelogHasErrors ?? false) || (flags.changelogHasErrors ?? false),
   }
+}
+
+function withBreakingChange(changes: ServicePublishInfoDto['changes']): ServicePublishInfoDto['changes'] {
+  return changes && { ...changes, breaking: changes.breaking + 1 }
 }

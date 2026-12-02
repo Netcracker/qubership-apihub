@@ -180,7 +180,7 @@ function createService(key: string, hasBaseline = false): Service {
     key: key,
     specs: [],
     baseline: hasBaseline
-      ? { packageKey: `${key}-package`, name: key, versions: [], url: '' }
+      ? { packageKey: `${key}-package`, name: key, versions: [], url: '', releaseVersionPattern: '.*' }
       : undefined,
   }
 }

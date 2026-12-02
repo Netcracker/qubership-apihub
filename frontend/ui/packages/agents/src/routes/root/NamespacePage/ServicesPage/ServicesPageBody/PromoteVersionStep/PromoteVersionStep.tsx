@@ -1,16 +1,22 @@
 import { type FC, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Autocomplete, Box, Button, Checkbox, FormControlLabel, MenuItem, styled, Typography } from '@mui/material'
-import { useServices } from '../../../useServices'
 import type { Control, FieldErrors } from 'react-hook-form'
 import { Controller, useForm } from 'react-hook-form'
 
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
+import { BwcStatusFilter } from './BwcStatusFilter'
+import {
+  type BwcStatus,
+  filterByBwcStatus,
+  getBwcStatusCounts,
+  type ServiceToPromote,
+} from './servicesToPromote'
+import { useServicesToPromote } from './useServicesToPromote'
 import type { PromoteVersion } from './usePromoteVersion'
 import { usePromoteVersion } from './usePromoteVersion'
 import type { Service } from '@agents/entities/services'
-import type { ServicePublishInfo } from '@agents/entities/service-publish-info'
 import { usePromoteVersionStepStatus } from './usePromoteVersionStepStatus'
 import type { BaselineOptions } from '../../../baselineOptions'
 import { useBaselineOptions } from '../../../useBaselineOptions'
@@ -47,10 +53,10 @@ import {
   RUNNING_STEP_STATUS,
 } from '../../ServicesPageProvider/servicesSteps'
 import { useSetStepStatus } from '../../ServicesPageProvider/ServicesStepsProvider'
-import { useSnapshotPublicationInfo } from '../../../useSnapshotPublicationInfo'
 
 export const PromoteVersionStep: FC = memo(() => {
   const [promoteVersion, isPromoting] = usePromoteVersion()
+  const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
   const [
     control,
     nameOptions,
@@ -63,7 +69,7 @@ export const PromoteVersionStep: FC = memo(() => {
     previousVersion,
     formErrors,
     isReleaseRefused,
-  ] = useToolbarData(promoteVersion, isPromoting)
+  ] = useToolbarData(promoteVersion, isPromoting, servicesToPromote)
 
   const previousVersionFlags = baselineOptions.flagsByVersionKey.get(previousVersion)
   const previousVersionProblem = useVersionProblemDetails({
@@ -76,10 +82,15 @@ export const PromoteVersionStep: FC = memo(() => {
   })
 
   const areControlsDisabled = isPromotionRunning
-  const [{ services }, isServicesLoading] = useServices({ onlyWithSpecs: true })
 
   const [searchValue, setSearchValue] = useState('')
+  const [bwcStatusFilter, setBwcStatusFilter] = useState<BwcStatus>()
   const [showOnlyPromotable, setShowOnlyPromotable] = useState(false)
+  // The sections are memoized and build their rows again only when this array changes
+  const shownServicesToPromote = useMemo(
+    () => filterByBwcStatus(servicesToPromote, bwcStatusFilter),
+    [bwcStatusFilter, servicesToPromote],
+  )
 
   const promotableFilter = useCallback(
     (service: Service): boolean => (showOnlyPromotable ? !!service.availablePromoteStatuses?.includes(status) : true),
@@ -200,12 +211,14 @@ export const PromoteVersionStep: FC = memo(() => {
           </Button>
         </Box>
 
-        <Box sx={{ alignSelf: 'center', ml: 'auto' }}>
-          <SearchBar
-            value={searchValue}
-            onValueChange={setSearchValue}
+        <SearchAndFilter>
+          <BwcStatusFilter
+            counts={getBwcStatusCounts(servicesToPromote)}
+            value={bwcStatusFilter}
+            onChange={setBwcStatusFilter}
           />
-        </Box>
+          <SearchBar value={searchValue} onValueChange={setSearchValue} />
+        </SearchAndFilter>
       </Box>
 
       <Box display="flex" flexDirection="column" flex={1} minHeight={0}>
@@ -238,11 +251,11 @@ export const PromoteVersionStep: FC = memo(() => {
               selectable={!areControlsDisabled}
               selected={value}
               onSelect={onChange}
-              services={services}
+              servicesToPromote={shownServicesToPromote}
               promoteStatus={status}
               searchValue={searchValue}
               filter={promotableFilter}
-              isServicesLoading={isServicesLoading}
+              isLoading={areServicesToPromoteLoading}
             />
           )}
         />
@@ -290,9 +303,18 @@ const StatusValue = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
 }))
 
+const SearchAndFilter = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  alignSelf: 'center',
+  gap: theme.spacing(1),
+  marginLeft: 'auto',
+}))
+
 function useToolbarData(
   promoteVersion: PromoteVersion,
   isPromoting: IsLoading,
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
 ): [
   Control<FormData>,
   VersionOptions,
@@ -359,12 +381,10 @@ function useToolbarData(
   // normally shows no problem. The check stays as a safeguard.
   const previousVersionOptions = useBaselineOptions({ selectedServiceKeys: serviceKeysForm })
 
-  const { snapshotPublicationInfo } = useSnapshotPublicationInfo({ promote: true })
-
   const isPromoteVersionAvailable = !!previousVersionForm && !!versionForm && !!statusForm && isNotEmpty(serviceKeysForm)
 
   const isReleaseRefused = statusForm === RELEASE_VERSION_STATUS &&
-    hasUnsoundSnapshotVersion(snapshotPublicationInfo.services, serviceKeysForm)
+    hasUnsoundSnapshotVersion(servicesToPromote, serviceKeysForm)
 
   return [
     control,
@@ -382,10 +402,10 @@ function useToolbarData(
 }
 
 function hasUnsoundSnapshotVersion(
-  services: ReadonlyArray<ServicePublishInfo>,
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
   selectedServiceKeys: ReadonlyArray<ServiceKey>,
 ): boolean {
-  return services.some(({ key, hasErrors, changelogHasErrors }) =>
-    (hasErrors || changelogHasErrors) && selectedServiceKeys.includes(key),
+  return servicesToPromote.some(({ service, snapshotHasErrors, snapshotChangelogHasErrors }) =>
+    (snapshotHasErrors || snapshotChangelogHasErrors) && selectedServiceKeys.includes(service.key),
   )
 }

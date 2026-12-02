@@ -109,7 +109,13 @@ function createService(key: string, packageKey?: string, versionKeys: ReadonlyAr
     specs: [],
     baseline: packageKey === undefined
       ? undefined
-      : { packageKey: packageKey, name: packageKey, versions: createVersions(versionKeys), url: '' },
+      : {
+        packageKey: packageKey,
+        name: packageKey,
+        versions: createVersions(versionKeys),
+        url: '',
+        releaseVersionPattern: '.*',
+      },
   }
 }
 

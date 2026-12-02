@@ -31,6 +31,8 @@ type Baseline = Readonly<{
   name: string
   versions: ReadonlyArray<BaselineVersion>
   url: string
+  /** A regular expression; never empty. */
+  releaseVersionPattern: string
 }>
 
 export type BaselineVersion = Readonly<{
@@ -54,6 +56,8 @@ type BaselineDto = Readonly<{
   name: string
   versions: ReadonlyArray<BaselineVersionDto>
   url: string
+  // Absent when the pattern of the package is empty or the agent predates the field
+  releaseVersionPattern?: string
 }>
 
 // The agents-backend sends a plain version key until it passes the error flags from the agent.
@@ -98,6 +102,9 @@ export type FoundBaselineVersions = Readonly<{
   versions: ReadonlyArray<BaselineVersion>
 }>
 
+// The pattern that APIHUB gives a package without one
+const DEFAULT_RELEASE_VERSION_PATTERN = '.*'
+
 /** Formats a label of a service as `key: value`, the form the table shows and the search matches. */
 export function getFormattedLabel(key: string, value: string): string {
   return `${key}: ${value}`
@@ -118,6 +125,7 @@ export function toServices(value: ServicesDto): Services {
         name: service.baseline.name,
         versions: service.baseline.versions.map(toBaselineVersion),
         url: service.baseline.url,
+        releaseVersionPattern: service.baseline.releaseVersionPattern || DEFAULT_RELEASE_VERSION_PATTERN,
       },
       labels: service.serviceLabels,
       availablePromoteStatuses: service.availablePromoteStatuses,
