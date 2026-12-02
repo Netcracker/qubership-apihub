@@ -20,7 +20,7 @@ catalog:
   '@types/jest': 30.0.0
   '@types/node': 24.19.2
   '@vitejs/plugin-react': 6.1.1
-  eslint-plugin-storybook: 10.6.3
+  eslint-plugin-storybook: 10.6.9
   jest: 30.4.2
   jest-util: 30.4.1
   storybook: 10.6.3
