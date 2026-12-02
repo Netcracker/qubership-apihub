@@ -33,8 +33,8 @@ type LibraryVersionImportReq struct {
 	Version string        `json:"version"`
 	Status  VersionStatus `json:"status"`
 	Labels  []string      `json:"labels,omitempty"`
-	// PreviousVersion is the version the comparison is computed against. Empty means the latest release of
-	// the library.
+	// PreviousVersion is the version the comparison is computed against. Empty imports the version with no
+	// comparison.
 	PreviousVersion string `json:"previousVersion,omitempty"`
 }
 

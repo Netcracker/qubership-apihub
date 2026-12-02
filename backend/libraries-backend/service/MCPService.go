@@ -199,7 +199,7 @@ TYPICAL FLOWS:
 
 RESPONSES:
 - All list tools are paged with limit (1-100, default 100) and page (0-based).
-- A version without a comparison has no previous version: it is the first imported version of its library.`
+- A version imported with an empty previousVersion has no comparison.`
 
 const limitPageProperties = `
 		"limit": {
@@ -317,7 +317,7 @@ var createLibrarySchema = json.RawMessage(`{
 		},
 		"defaultRole": {
 			"type": "string",
-			"description": "Role every authenticated user has on the library. Default Viewer."
+			"description": "Lowercase portal role id every authenticated user has on the library. Default viewer."
 		}
 	},
 	"required": ["alias", "name", "language", "repository", "parentPackageId", "coordinates"]
@@ -358,7 +358,7 @@ var listAvailableVersionsSchema = json.RawMessage(`{
 
 const toolDescriptionImportLibraryVersion = `Imports a version of a java library from its repository. It starts an asynchronous build and returns its buildId. The build extracts the classes and methods and, when the version has a previous version, compares the two. The version appears, with the status from this request and with all its content, only when the build completes.
 
-Poll get_import_status with the buildId to follow the build. status is draft or release. draft requires the right to manage draft versions of the library; release requires the right to manage release versions.`
+Poll get_import_status with the buildId to follow the build. status is draft or release. draft requires the right to manage draft versions of the library; release requires the right to manage release versions. An empty previousVersion imports the version with no comparison.`
 
 const toolDescriptionGetImportStatus = `Returns the status of an import build started by import_library_version: none (queued), running, complete, or error. When the status is error, message holds the build error. Requires read access to the library.`
 
@@ -391,7 +391,7 @@ var importLibraryVersionSchema = json.RawMessage(`{
 		},
 		"previousVersion": {
 			"type": "string",
-			"description": "Imported version to compare with. When omitted, the latest imported release version is used."
+			"description": "Imported version to compare with. An empty value imports the version with no comparison."
 		}
 	},
 	"required": ["libraryId", "version", "status"]

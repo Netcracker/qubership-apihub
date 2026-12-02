@@ -18,9 +18,6 @@ type LibraryVersionRepository interface {
 	// ListVersionNames returns every version of the library that is not soft-deleted, whatever its status.
 	ListVersionNames(ctx context.Context, libraryId string) ([]string, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error)
-	// LatestRelease returns the newest release version of the library other than the one given, which is
-	// what a comparison falls back to when the caller names no previous version.
-	LatestRelease(ctx context.Context, libraryId, excludeVersion string) (*entity.LibraryVersionEntity, error)
 	SoftDelete(ctx context.Context, libraryId, version, userId string) error
 }
 
@@ -95,24 +92,6 @@ func (l libraryVersionRepositoryImpl) List(ctx context.Context, libraryId string
 		Offset(req.Limit * req.Page).
 		Select()
 	if err != nil && err != pg.ErrNoRows {
-		return nil, err
-	}
-	return result, nil
-}
-
-func (l libraryVersionRepositoryImpl) LatestRelease(ctx context.Context, libraryId, excludeVersion string) (*entity.LibraryVersionEntity, error) {
-	result := new(entity.LibraryVersionEntity)
-	err := l.cp.GetConnection().ModelContext(ctx, result).
-		Where("library_id = ?", libraryId).
-		Where("version != ?", excludeVersion).
-		Where("status = ?", string(view.VersionStatusRelease)).
-		Where("deleted_at is null").
-		Order("created_at desc").
-		First()
-	if err != nil {
-		if err == pg.ErrNoRows {
-			return nil, nil
-		}
 		return nil, err
 	}
 	return result, nil

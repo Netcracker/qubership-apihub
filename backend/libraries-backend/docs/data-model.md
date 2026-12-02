@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS library (
     parent_package_id  character varying, -- portal-backend package_group.id, cross-service
     coordinates        jsonb NOT NULL,
     coordinates_key    character varying NOT NULL, -- app-computed, for lookup/uniqueness
-    default_role       character varying DEFAULT 'Viewer' NOT NULL,
+    default_role       character varying DEFAULT 'viewer' NOT NULL,
     created_at         timestamp without time zone NOT NULL,
     created_by         character varying NOT NULL,
     deleted_at         timestamp without time zone,
@@ -282,10 +282,12 @@ CREATE TABLE IF NOT EXISTS favorite_libraries (
 
 ## Roles and permissions
 
-`libraries-backend` has no local `role` table. It reuses `portal-backend`'s role catalogue (`Viewer` / `Editor` /
-`Admin` and their permissions) instead of duplicating it, so the two systems stay consistent for a given user by
-construction rather than by syncing two copies. `library_member_role` mirrors `package_member_role`: roles live in
-an array column rather than one row per role, storing the role IDs `portal-backend` defines.
+`libraries-backend` has no local `role` table. It reuses `portal-backend`'s role catalogue instead of duplicating
+it, so the two systems stay consistent for a given user by construction rather than by syncing two copies. Role ids
+are the lowercase slugs that catalogue defines (`viewer`, `editor`, `admin`, and any custom role). `default_role`
+stores one of those ids, and a library created without a role gets `viewer`. `library_member_role` mirrors
+`package_member_role`: roles live in an array column rather than one row per role, storing the role ids
+`portal-backend` defines.
 
 ```sql
 CREATE TABLE IF NOT EXISTS library_member_role (

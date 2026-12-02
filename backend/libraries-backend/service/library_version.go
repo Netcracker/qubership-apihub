@@ -107,19 +107,12 @@ func (l libraryVersionServiceImpl) Import(ctx context.Context, library view.Libr
 	return &view.LibraryVersionImportResp{BuildId: buildId}, nil
 }
 
-// resolvePreviousVersion returns the version the comparison of the imported version is computed against: the
-// one the request names, which must be an imported version of the library other than the imported one, or the
-// latest release of the library. An empty result means the library has nothing to compare against yet.
+// resolvePreviousVersion returns the version the comparison of the imported version is computed against.
+// An empty PreviousVersion imports the version with no comparison. A named version must already be imported
+// and must differ from the version being imported.
 func (l libraryVersionServiceImpl) resolvePreviousVersion(ctx context.Context, libraryId string, req view.LibraryVersionImportReq) (string, error) {
 	if req.PreviousVersion == "" {
-		previousRelease, err := l.libraryVersionRepository.LatestRelease(ctx, libraryId, req.Version)
-		if err != nil {
-			return "", err
-		}
-		if previousRelease == nil {
-			return "", nil
-		}
-		return previousRelease.Version, nil
+		return "", nil
 	}
 	if req.PreviousVersion == req.Version {
 		return "", &exception.CustomError{

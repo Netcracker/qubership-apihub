@@ -376,8 +376,9 @@ paths:
       description: |
         Queue an `import` build for a version of an already-tracked library and return its `buildId`.
         The library's existing `repository` and `coordinates` resolve the artifact to pull. This request supplies
-        the version string, the `status` the version is created with (`draft` or `release`), and, optionally, the
-        `previousVersion` the comparison is computed against.
+        the version string, the `status` the version is created with (`draft` or `release`), and the
+        `previousVersion` the comparison is computed against. An empty `previousVersion` imports the version
+        with no comparison.
         The build runs asynchronously through the [java build worker loop](#tag/Builders). When it completes, the
         service creates the version, its classes, its methods, and its comparison, in one transaction. Until then
         the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or
@@ -1502,8 +1503,11 @@ components:
         coordinates:
           $ref: "#/components/schemas/LibraryCoordinates"
         defaultRole:
+          description: |
+            Role id from the portal-backend catalogue, stored in lowercase the same way a package stores it
+            (`viewer`, `editor`, `admin`, `none`, or a custom role id). Omitted means `viewer`.
           type: string
-          default: "Viewer"
+          default: "viewer"
     LibraryUpdate:
       type: object
       description: The alias and the parent package are immutable because they form the library id.
@@ -1513,6 +1517,7 @@ components:
         description:
           type: string
         defaultRole:
+          description: Role id from the portal-backend catalogue, stored in lowercase.
           type: string
     Library:
       allOf:
@@ -1561,9 +1566,9 @@ components:
             type: string
         previousVersion:
           description: |
-            Version of this library the comparison is computed against. It must be an imported version other than
-            `version`; its status does not matter, because the diff build resolves both artifacts from the registry.
-            When omitted, the latest release of the library is used, and a library with no release gets no comparison.
+            Version of this library the comparison is computed against. An empty value imports the version with no
+            comparison. A non-empty value must be an imported version other than `version`; its status does not
+            matter, because the diff build resolves both artifacts from the registry.
           type: string
           example: "2.17.0"
     LibraryVersionImportResponse:

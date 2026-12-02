@@ -52,9 +52,9 @@ permission checks as the matching REST endpoint. Tools are defined in `service/M
 
 1. `POST /api/v1/libraries/{libraryId}/versions` responds with `202` and `{"buildId": "..."}`, and queues an
    `import` build. No version is created yet. The request names the version, its `status` (`draft` or `release`),
-   and its predecessor: the `previousVersion` of the request, which must be an imported version of the library, or,
-   when the request names none, the latest release of the library. `draft` requires `manage_draft_version`, and
-   `release` requires `manage_release_version`.
+   and its predecessor. An empty `previousVersion` imports the version with no comparison. A non-empty
+   `previousVersion` must be an imported version of the library.
+   `draft` requires `manage_draft_version`, and `release` requires `manage_release_version`.
 2. The caller polls `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or `error`; on `error`,
    `message` holds the build error.
 3. `java-task-consumer` polls `GET /api/v1/java-builders/{builderId}/tasks?version=…` and receives a ZIP holding

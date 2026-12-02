@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
@@ -175,10 +176,7 @@ func (l libraryServiceImpl) Create(ctx context.Context, req view.LibraryCreateRe
 		return nil, fmt.Errorf("failed to encode the coordinates: %w", err)
 	}
 
-	defaultRole := req.DefaultRole
-	if defaultRole == "" {
-		defaultRole = view.DefaultLibraryRole
-	}
+	defaultRole := view.NormalizeDefaultRole(req.DefaultRole)
 
 	// The id is derived from the parent package id and the alias, so alias is immutable after creation.
 	library := entity.LibraryEntity{
@@ -241,7 +239,7 @@ func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req vi
 		library.Description = *req.Description
 	}
 	if req.DefaultRole != nil {
-		library.DefaultRole = *req.DefaultRole
+		library.DefaultRole = strings.ToLower(*req.DefaultRole)
 	}
 
 	if err := l.libraryRepository.Update(ctx, *library); err != nil {

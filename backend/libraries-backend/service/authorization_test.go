@@ -45,8 +45,8 @@ func (f *permissionFixtures) GetPackageById(ctx context.Context, id string) (*vi
 
 func (f *permissionFixtures) GetExistingRoles(context.Context) (*view.PackageRoles, error) {
 	return &view.PackageRoles{Roles: []view.PackageRole{
-		{RoleId: "Viewer", Permissions: []view.RolePermission{view.ReadPermission}},
-		{RoleId: "Admin", Permissions: []view.RolePermission{view.ReadPermission, view.UserAccessManagementPermission}},
+		{RoleId: "viewer", Permissions: []view.RolePermission{view.ReadPermission}},
+		{RoleId: "admin", Permissions: []view.RolePermission{view.ReadPermission, view.UserAccessManagementPermission}},
 	}}, nil
 }
 
@@ -61,7 +61,7 @@ func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
 	library := view.Library{
 		LibraryId:       "group.lib",
 		ParentPackageId: "group",
-		DefaultRole:     "Admin",
+		DefaultRole:     "admin",
 	}
 	ctx := callerContext("alice")
 
@@ -80,11 +80,11 @@ func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
 
 func TestHasLibraryPermissionKeepsDirectLibraryRoles(t *testing.T) {
 	fixtures := &permissionFixtures{
-		member:        &entity.LibraryMemberRoleEntity{Roles: []string{"Admin"}},
+		member:        &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}},
 		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.ReadPermission)}},
 	}
 	authz := NewAuthorizationService(fixtures, fixtures)
-	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "Viewer"}
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "viewer"}
 
 	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.UserAccessManagementPermission)
 	if err != nil || !allowed {
@@ -95,7 +95,7 @@ func TestHasLibraryPermissionKeepsDirectLibraryRoles(t *testing.T) {
 func TestHasLibraryPermissionWithoutParentGrantsNoDefaultRole(t *testing.T) {
 	fixtures := &permissionFixtures{}
 	authz := NewAuthorizationService(fixtures, fixtures)
-	library := view.Library{LibraryId: "lib", DefaultRole: "Viewer"}
+	library := view.Library{LibraryId: "lib", DefaultRole: "viewer"}
 
 	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.ReadPermission)
 	if err != nil || allowed {
@@ -111,7 +111,7 @@ func TestHasLibraryPermissionRequiresACaller(t *testing.T) {
 		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.ReadPermission)}},
 	}
 	authz := NewAuthorizationService(fixtures, fixtures)
-	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "Admin"}
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "admin"}
 
 	allowed, err := authz.HasLibraryPermission(context.Background(), library, view.ReadPermission)
 	if err != nil || allowed {

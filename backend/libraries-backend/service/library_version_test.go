@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -57,11 +58,10 @@ func TestPaginate(t *testing.T) {
 	}
 }
 
-// previousVersionRepository answers Get and LatestRelease from fixed versions and fails every other call.
+// previousVersionRepository answers Get from fixed versions and fails every other call.
 type previousVersionRepository struct {
 	repository.LibraryVersionRepository
-	versions      map[string]entity.LibraryVersionEntity
-	latestRelease *entity.LibraryVersionEntity
+	versions map[string]entity.LibraryVersionEntity
 }
 
 func (r previousVersionRepository) Get(_ context.Context, _, version string) (*entity.LibraryVersionEntity, error) {
@@ -71,17 +71,12 @@ func (r previousVersionRepository) Get(_ context.Context, _, version string) (*e
 	return nil, nil
 }
 
-func (r previousVersionRepository) LatestRelease(_ context.Context, _, _ string) (*entity.LibraryVersionEntity, error) {
-	return r.latestRelease, nil
-}
-
 func TestResolvePreviousVersion(t *testing.T) {
 	repo := previousVersionRepository{
 		versions: map[string]entity.LibraryVersionEntity{
 			"1.0.0": {Version: "1.0.0", Status: string(view.VersionStatusRelease)},
 			"1.1.0": {Version: "1.1.0", Status: string(view.VersionStatusDraft)},
 		},
-		latestRelease: &entity.LibraryVersionEntity{Version: "1.0.0"},
 	}
 	service := libraryVersionServiceImpl{libraryVersionRepository: repo}
 
@@ -92,9 +87,9 @@ func TestResolvePreviousVersion(t *testing.T) {
 		wantCode string
 	}{
 		{
-			name: "latest release when the request names no previous version",
+			name: "an empty previous version skips the comparison",
 			req:  view.LibraryVersionImportReq{Version: "2.0.0"},
-			want: "1.0.0",
+			want: "",
 		},
 		{
 			name: "the named version, whatever its status",
@@ -163,10 +158,27 @@ func TestImportRejectsVersionStatus(t *testing.T) {
 	}
 }
 
-func TestResolvePreviousVersionWithoutAnyRelease(t *testing.T) {
+func TestResolvePreviousVersionFromJSON(t *testing.T) {
 	service := libraryVersionServiceImpl{libraryVersionRepository: previousVersionRepository{}}
-	got, err := service.resolvePreviousVersion(context.Background(), "lib", view.LibraryVersionImportReq{Version: "1.0.0"})
-	if err != nil || got != "" {
-		t.Errorf("got %q, %v; want an empty version and no error", got, err)
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{name: "omitted", body: `{"version":"2.0.0"}`, want: ""},
+		{name: "null", body: `{"version":"2.0.0","previousVersion":null}`, want: ""},
+		{name: "empty", body: `{"version":"2.0.0","previousVersion":""}`, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var req view.LibraryVersionImportReq
+			if err := json.Unmarshal([]byte(tt.body), &req); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			got, err := service.resolvePreviousVersion(context.Background(), "lib", req)
+			if err != nil || got != tt.want {
+				t.Errorf("got %q, %v; want %q", got, err, tt.want)
+			}
+		})
 	}
 }

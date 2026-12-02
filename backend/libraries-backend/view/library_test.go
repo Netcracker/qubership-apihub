@@ -109,6 +109,27 @@ func TestGav(t *testing.T) {
 	}
 }
 
+func TestNormalizeDefaultRole(t *testing.T) {
+	tests := []struct {
+		name string
+		role string
+		want string
+	}{
+		{name: "empty is the package default", role: "", want: "viewer"},
+		{name: "title case becomes the slug", role: "Viewer", want: "viewer"},
+		{name: "any role id is lowercased", role: "ADMIN", want: "admin"},
+		{name: "an already lowercase id is unchanged", role: "editor", want: "editor"},
+		{name: "a hyphenated id stays hyphenated", role: "Release-Manager", want: "release-manager"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := NormalizeDefaultRole(test.role); got != test.want {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestLanguageValid(t *testing.T) {
 	for _, language := range []Language{LanguageJava, LanguageGo, LanguageJs} {
 		if !language.Valid() {

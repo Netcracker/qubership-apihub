@@ -23,8 +23,19 @@ func (l Language) Valid() bool {
 	return false
 }
 
-// DefaultLibraryRole is the role stored when a library is created without one.
-const DefaultLibraryRole = "Viewer"
+// DefaultLibraryRole is the role id stored when a library is created without one.
+// It is the same slug portal-backend stores on a package.
+const DefaultLibraryRole = "viewer"
+
+// NormalizeDefaultRole returns the role id to persist. An empty role is DefaultLibraryRole.
+// Any other role is lowercased to the slug portal-backend stores.
+func NormalizeDefaultRole(role string) string {
+	role = strings.ToLower(role)
+	if role == "" {
+		return DefaultLibraryRole
+	}
+	return role
+}
 
 // LibraryCoordinates addresses a library inside its repository. Which fields carry meaning depends on
 // the library's Language: Maven group/artifact for java, a module path for go, a package name and
