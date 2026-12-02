@@ -54,7 +54,7 @@
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^",
     "lodash-es": "^4.18.1",
-    "postcss": "8.5.31",
+    "postcss": "8.5.34",
     "react-markdown": "8.0.7",
     "react-use": "^17.6.0",
     "remark-gfm": "3.0.1",
