@@ -351,11 +351,24 @@ func (l libraryServiceImpl) Search(ctx context.Context, req view.SearchLibraries
 	return &result, nil
 }
 
-// libraryReadScope resolves who the list may contain. empty is an authenticated caller with no user id:
-// that caller holds no library permission.
+// libraryReadScope resolves who the list may contain. empty is a caller who holds no read permission:
+// an authenticated caller with no user id, or an API key whose roles do not include read.
 func (l libraryServiceImpl) libraryReadScope(ctx context.Context) (view.LibraryReadScope, bool, error) {
 	if secctx.IsSysadm(ctx) {
 		return view.LibraryReadScope{Unrestricted: true}, false, nil
+	}
+	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
+		permissions, err := l.authorizationService.RolePermissions(ctx, secctx.GetApiKeyRoles(ctx))
+		if err != nil {
+			return view.LibraryReadScope{}, false, err
+		}
+		if !roleSetHas(permissions, view.ReadPermission) {
+			return view.LibraryReadScope{}, true, nil
+		}
+		if scope == view.AllPackagesApikeyScope {
+			return view.LibraryReadScope{Unrestricted: true}, false, nil
+		}
+		return view.LibraryReadScope{Roots: []string{scope}}, false, nil
 	}
 	if secctx.GetUserId(ctx) == "" {
 		return view.LibraryReadScope{}, true, nil
@@ -376,6 +389,15 @@ func (l libraryServiceImpl) libraryReadScope(ctx context.Context) (view.LibraryR
 		UserId:      secctx.GetUserId(ctx),
 		ReadRoleIds: roleIds,
 	}, false, nil
+}
+
+func roleSetHas(byRole map[string][]view.RolePermission, wanted view.RolePermission) bool {
+	for _, permissions := range byRole {
+		if containsPermission(permissions, wanted) {
+			return true
+		}
+	}
+	return false
 }
 
 func readRoleIds(ctx context.Context, authorization AuthorizationService) ([]string, error) {

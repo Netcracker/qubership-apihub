@@ -20,7 +20,8 @@ type MemberService interface {
 	List(ctx context.Context, library view.Library) (*view.Members, error)
 	// AvailableRoles lists the roles the caller may assign on the library. The ceiling is the highest
 	// rank among the caller's direct roles on the library and the roles available on the parent package.
-	// A system administrator receives every role except none.
+	// An API key's ceiling is the highest rank among its own roles, and only when the library is inside
+	// its package scope. A system administrator receives every role except none.
 	AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error)
 	SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error
 	Delete(ctx context.Context, library view.Library, userId string) error
@@ -90,6 +91,18 @@ func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Libr
 	}
 	if secctx.IsSysadm(ctx) {
 		return &view.PackageRoles{Roles: rolesAtOrBelow(catalogue, math.MaxInt)}, nil
+	}
+	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
+		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
+			return &view.PackageRoles{Roles: []view.PackageRole{}}, nil
+		}
+		maxRank := -1
+		for _, roleId := range secctx.GetApiKeyRoles(ctx) {
+			if role, known := catalogue[roleId]; known && role.Rank > maxRank {
+				maxRank = role.Rank
+			}
+		}
+		return &view.PackageRoles{Roles: rolesAtOrBelow(catalogue, maxRank)}, nil
 	}
 
 	maxRank := -1

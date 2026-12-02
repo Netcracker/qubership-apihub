@@ -2,18 +2,27 @@ package secctx
 
 import (
 	"context"
-	"github.com/shaj13/go-guardian/v2/auth"
 	"net/http"
 	"strings"
+
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
+	"github.com/shaj13/go-guardian/v2/auth"
 )
 
-const SystemRoleExt = "systemRole"
+const (
+	SystemRoleExt = "systemRole"
+	// ApikeyRoleExt is one package role id held by an API key.
+	ApikeyRoleExt = "apikeyRole"
+	// ApikeyPackageIdExt is the package scope of an API key. The value "*" covers every package.
+	ApikeyPackageIdExt = "apikeyPackageId"
+)
 
 func MakeUserContext(r *http.Request) context.Context {
 	user := auth.User(r)
 	userId := user.GetID()
 
 	sysRoles := user.GetExtensions().Values(SystemRoleExt)
+	apiKeyRoles := append([]string(nil), user.GetExtensions().Values(ApikeyRoleExt)...)
 
 	token := getAuthorizationToken(r)
 	apiKey := getApihubApiKey(r)
@@ -23,6 +32,8 @@ func MakeUserContext(r *http.Request) context.Context {
 		userId:              userId,
 		token:               token,
 		apiKey:              apiKey,
+		apiKeyPackageId:     user.GetExtensions().Get(ApikeyPackageIdExt),
+		apiKeyRoles:         apiKeyRoles,
 		personalAccessToken: pat,
 		isSystem:            false,
 		systemRoles:         sysRoles,
@@ -37,6 +48,8 @@ type securityContextImpl struct {
 	userId              string
 	token               string
 	apiKey              string
+	apiKeyPackageId     string
+	apiKeyRoles         []string
 	personalAccessToken string
 	isSystem            bool     // TODO: bad naming
 	systemRoles         []string // TODO: bad naming
@@ -82,13 +95,21 @@ func IsSystem(ctx context.Context) bool {
 	return val.(securityContextImpl).isSystem
 }
 
+// IsSysadm reports whether the caller is a system administrator. That is a user who holds the system role,
+// or an API key whose roles include it. Package scope does not narrow an API key that holds the role.
 func IsSysadm(ctx context.Context) bool {
 	val := ctx.Value("secCtx")
 	if val == nil {
 		return false
 	}
-	for _, role := range val.(securityContextImpl).systemRoles {
-		if role == "System administrator" {
+	sec := val.(securityContextImpl)
+	for _, role := range sec.systemRoles {
+		if role == view.SysadmRole {
+			return true
+		}
+	}
+	for _, role := range sec.apiKeyRoles {
+		if role == view.SysadmRole {
 			return true
 		}
 	}
@@ -117,6 +138,28 @@ func GetApiKey(ctx context.Context) string {
 		return ""
 	}
 	return val.(securityContextImpl).apiKey
+}
+
+// GetApiKeyPackageId returns the package scope of an API key caller. It is empty for any other caller.
+func GetApiKeyPackageId(ctx context.Context) string {
+	val := ctx.Value("secCtx")
+	if val == nil {
+		return ""
+	}
+	return val.(securityContextImpl).apiKeyPackageId
+}
+
+// GetApiKeyRoles returns the package role ids of an API key caller. It is empty for any other caller.
+func GetApiKeyRoles(ctx context.Context) []string {
+	val := ctx.Value("secCtx")
+	if val == nil {
+		return []string{}
+	}
+	roles := val.(securityContextImpl).apiKeyRoles
+	if roles == nil {
+		return []string{}
+	}
+	return roles
 }
 
 func GetPersonalAccessToken(ctx context.Context) string {

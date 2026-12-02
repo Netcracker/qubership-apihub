@@ -48,7 +48,7 @@ and admin roles hold both.
 | List versions available to import | manage draft or manage release | Lib draft, Lib release, editor and above | Viewer |
 | Delete a version | manage draft | Lib draft, editor and above | Viewer, Lib release |
 | List, set, or remove members | manage members | Package admin, system administrator | Owner, viewer |
-| Poll the build worker, read the log level | system administrator | System API key | Viewer, package admin |
+| Poll the build worker, read the log level | system administrator | System administrator, including an API key with that role | Viewer, package admin |
 
 An omitted import status is **400**, code `15`. A status other than `draft` or `release` is **400**, code `9`. An
 empty parent package id is **400**, code `15`. An unknown parent package is **400**, code `3005`. A version patch
@@ -66,10 +66,28 @@ A direct library role is added to the parent role. A viewer who is also given ow
 Clearing that direct role leaves the parent viewer role, and patch is forbidden again. An empty role list removes
 only the direct roles.
 
+## API keys
+
+An API key is a principal `portal-backend` issues for one package, or for every package when its package id
+is `*`. The roles on the key are package roles. Inside its scope the key holds the permissions of those roles
+on each library whose parent package is the scope package or a descendant. A key scoped to `*` covers every
+library, including a library with no parent. The key holds no direct library role, and neither the library's
+default role nor a package default role adds permissions.
+
+A key whose roles include `System administrator` is a system administrator. Package scope does not narrow
+that role, so the key can poll the worker and read the log level. The system access token is such a key.
+
+A key with no read permission receives an empty library list and **403** on a library operation.
+
+Search still asks `portal-backend` for the workspace roots, and that call applies the same scope.
+
 ## List
 
 `GET /api/v1/libraries` returns the libraries the caller may read, and paging runs after that filter.
-A system administrator, and an API key that can read every package, receive every matching library.
+A system administrator receives every matching library. So does an API key whose scope is `*` and whose
+roles include read. Any other API key receives libraries whose parent is its package or a descendant of
+that package, and only when its roles include read. A key with no read permission receives an empty page.
+
 Any other caller receives a library when its parent package is readable, including through an ancestor
 or a default role, or when a direct library role grants read. A caller who can read no package and holds
 no such role receives an empty page. The library's own default role still grants nothing.

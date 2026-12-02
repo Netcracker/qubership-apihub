@@ -32,8 +32,9 @@ func (a apihubApiKeyStrategyImpl) Authenticate(ctx context.Context, r *http.Requ
 		return nil, fmt.Errorf("authentication failed: %v is not valid", "api-key")
 	}
 	userExtensions := auth.Extensions{}
-	for _, sysRole := range apiKey.Roles {
-		userExtensions.Add(secctx.SystemRoleExt, sysRole)
+	userExtensions.Set(secctx.ApikeyPackageIdExt, apiKey.PackageId)
+	for _, role := range apiKey.Roles {
+		userExtensions.Add(secctx.ApikeyRoleExt, role)
 	}
 
 	return auth.NewDefaultUser(apiKey.Name, apiKey.Id, []string{}, userExtensions), nil

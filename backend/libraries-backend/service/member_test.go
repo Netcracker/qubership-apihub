@@ -111,6 +111,59 @@ func TestAvailableRolesForASystemAdministrator(t *testing.T) {
 	}
 }
 
+func TestAvailableRolesForAnApiKey(t *testing.T) {
+	apihub := &availableRoleClient{roles: &view.PackageRoles{Roles: []view.PackageRole{
+		{RoleId: "admin", Rank: 1000},
+	}}}
+	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}}}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "QS.PKG.lib", ParentPackageId: "QS.PKG", DefaultRole: "admin"}
+
+	got, err := service.AvailableRoles(apiKeyContext("QS", "viewer"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+	if apihub.reads != 0 || members.reads != 0 {
+		t.Fatalf("api key looked up user roles: parent reads %d, member reads %d", apihub.reads, members.reads)
+	}
+}
+
+func TestAvailableRolesForAnApiKeyOutsideItsScope(t *testing.T) {
+	apihub := &availableRoleClient{}
+	members := &availableRoleMembers{}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "OTHER.lib", ParentPackageId: "OTHER"}
+
+	got, err := service.AvailableRoles(apiKeyContext("QS", "admin"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Roles) != 0 {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+}
+
+func TestAvailableRolesForAnApiKeySystemAdministrator(t *testing.T) {
+	apihub := &availableRoleClient{}
+	members := &availableRoleMembers{}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	library := view.Library{LibraryId: "OTHER.lib", ParentPackageId: "OTHER"}
+
+	got, err := service.AvailableRoles(apiKeyContext("QS", view.SysadmRole), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"admin", "editor", "viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
+	}
+	if apihub.reads != 0 || members.reads != 0 {
+		t.Fatal("system administrator key looked up roles")
+	}
+}
+
 func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"editor"}}}

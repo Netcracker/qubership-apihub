@@ -58,7 +58,20 @@ func (f *permissionFixtures) GetExistingRoles(context.Context) (*view.PackageRol
 	return &view.PackageRoles{Roles: []view.PackageRole{
 		{RoleId: "viewer", Permissions: []view.RolePermission{view.ReadPermission}},
 		{RoleId: "admin", Permissions: []view.RolePermission{view.ReadPermission, view.UserAccessManagementPermission}},
+		{RoleId: "owner", Permissions: []view.RolePermission{view.ReadPermission, view.CreateAndUpdatePackagePermission}},
 	}}, nil
+}
+
+func apiKeyContext(packageId string, roles ...string) context.Context {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("api-key", "secret")
+	extensions := auth.Extensions{}
+	extensions.Set(secctx.ApikeyPackageIdExt, packageId)
+	for _, role := range roles {
+		extensions.Add(secctx.ApikeyRoleExt, role)
+	}
+	req = auth.RequestWithUser(auth.NewUserInfo("ci", "api-key_1", nil, extensions), req)
+	return secctx.MakeUserContext(req)
 }
 
 func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
@@ -222,6 +235,106 @@ func TestLibraryPermissionsForASystemAdministrator(t *testing.T) {
 	}
 	if fixtures.callerReads != 0 || fixtures.memberReads != 0 {
 		t.Fatalf("system administrator looked up roles: package reads %d, member reads %d", fixtures.callerReads, fixtures.memberReads)
+	}
+}
+
+func TestApiKeyPermissionFollowsItsRolesInsideTheScope(t *testing.T) {
+	fixtures := &permissionFixtures{
+		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.UserAccessManagementPermission)}},
+		member:        &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "QS.PKG.lib", ParentPackageId: "QS.PKG.G", DefaultRole: "admin"}
+	ctx := apiKeyContext("QS.PKG", "viewer")
+
+	allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
+	if err != nil || !allowed {
+		t.Fatalf("read inside the scope: allowed=%v err=%v", allowed, err)
+	}
+	allowed, err = authz.HasLibraryPermission(ctx, library, view.UserAccessManagementPermission)
+	if err != nil || allowed {
+		t.Fatalf("viewer key must not manage members: allowed=%v err=%v", allowed, err)
+	}
+	permissions, err := authz.LibraryPermissions(ctx, library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(permissions, []string{string(view.ReadPermission)}) {
+		t.Fatalf("permissions = %v", permissions)
+	}
+	if fixtures.callerReads != 0 || fixtures.memberReads != 0 {
+		t.Fatalf("api key looked up user roles: package reads %d, member reads %d", fixtures.callerReads, fixtures.memberReads)
+	}
+}
+
+func TestApiKeyPermissionStopsOutsideTheScope(t *testing.T) {
+	fixtures := &permissionFixtures{
+		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.ReadPermission)}},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	ctx := apiKeyContext("QS.PKG", "admin")
+
+	for _, parent := range []string{"QS", "QS.PKG2", "OTHER", ""} {
+		library := view.Library{LibraryId: parent + ".lib", ParentPackageId: parent}
+		allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
+		if err != nil || allowed {
+			t.Fatalf("parent %q: allowed=%v err=%v", parent, allowed, err)
+		}
+	}
+	if fixtures.callerReads != 0 || fixtures.memberReads != 0 {
+		t.Fatal("out-of-scope api key looked up user roles")
+	}
+}
+
+func TestApiKeyWithEveryPackageCoversALibraryWithNoParent(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "lib"}
+	ctx := apiKeyContext(view.AllPackagesApikeyScope, "viewer")
+
+	allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
+	if err != nil || !allowed {
+		t.Fatalf("read: allowed=%v err=%v", allowed, err)
+	}
+	allowed, err = authz.HasLibraryPermission(ctx, library, view.DeletePackagePermission)
+	if err != nil || allowed {
+		t.Fatalf("delete: allowed=%v err=%v", allowed, err)
+	}
+}
+
+func TestApiKeySystemAdministratorIgnoresScope(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "other.lib", ParentPackageId: "OTHER"}
+	ctx := apiKeyContext("QS.PKG", view.SysadmRole)
+
+	allowed, err := authz.HasLibraryPermission(ctx, library, view.DeletePackagePermission)
+	if err != nil || !allowed {
+		t.Fatalf("system administrator key: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads != 0 || fixtures.memberReads != 0 {
+		t.Fatal("system administrator key looked up user roles")
+	}
+}
+
+func TestCanCreateLibraryForAnApiKey(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+
+	allowed, err := authz.CanCreateLibrary(apiKeyContext("QS", "viewer"), "QS.G")
+	if err != nil || allowed {
+		t.Fatalf("viewer key: allowed=%v err=%v", allowed, err)
+	}
+	allowed, err = authz.CanCreateLibrary(apiKeyContext("QS", "owner"), "QS.G")
+	if err != nil || !allowed {
+		t.Fatalf("owner key: allowed=%v err=%v", allowed, err)
+	}
+	allowed, err = authz.CanCreateLibrary(apiKeyContext("QS.G", "owner"), "QS")
+	if err != nil || allowed {
+		t.Fatalf("key scoped under the parent: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads != 0 {
+		t.Fatal("api key read the parent package as itself")
 	}
 }
 

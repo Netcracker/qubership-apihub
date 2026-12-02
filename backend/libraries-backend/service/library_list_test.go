@@ -79,6 +79,42 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 		}
 	})
 
+	t.Run("an api key is limited to its package", func(t *testing.T) {
+		fixtures := &listFixtures{visErr: context.Canceled}
+		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", "viewer"), view.LibraryListReq{})
+		scope := fixtures.got.ReadScope
+		if err != nil || !fixtures.called || scope.Unrestricted || scope.UserId != "" || len(scope.Roots) != 1 || scope.Roots[0] != "QS.PKG" {
+			t.Fatalf("scoped key: called %v scope %+v err=%v", fixtures.called, scope, err)
+		}
+		if len(scope.ReadRoleIds) != 0 {
+			t.Fatalf("api key must not use direct roles: %v", scope.ReadRoleIds)
+		}
+	})
+
+	t.Run("an api key that can read every package skips the filter", func(t *testing.T) {
+		fixtures := &listFixtures{visErr: context.Canceled}
+		_, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "viewer"), view.LibraryListReq{})
+		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
+			t.Fatalf("unrestricted key: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
+		}
+	})
+
+	t.Run("an api key with the system administrator role sees every library", func(t *testing.T) {
+		fixtures := &listFixtures{visErr: context.Canceled}
+		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", view.SysadmRole), view.LibraryListReq{})
+		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
+			t.Fatalf("sysadmin key: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
+		}
+	})
+
+	t.Run("an api key without read receives an empty page", func(t *testing.T) {
+		fixtures := &listFixtures{visErr: context.Canceled}
+		result, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "none"), view.LibraryListReq{})
+		if err != nil || fixtures.called || result == nil || len(result.Libraries) != 0 {
+			t.Fatalf("key without read: called %v result %+v err=%v", fixtures.called, result, err)
+		}
+	})
+
 	t.Run("a portal failure is returned", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
 		_, err := newListService(fixtures).List(callerContext("alice"), view.LibraryListReq{})

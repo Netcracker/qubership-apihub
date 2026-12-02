@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,9 +25,10 @@ const roleCatalogueTTL = 5 * time.Minute
 // only a direct assignment on the library lives here.
 type AuthorizationService interface {
 	HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error)
-	// LibraryPermissions returns the permissions the caller holds on the library: the caller's direct
-	// roles on the library, together with the permissions of the parent package. A system administrator
-	// holds every permission.
+	// LibraryPermissions returns the permissions the caller holds on the library. A user holds the
+	// permissions of direct roles on the library together with the permissions of the parent package.
+	// An API key holds the permissions of its roles when the library is inside its package scope.
+	// A system administrator holds every permission.
 	LibraryPermissions(ctx context.Context, library view.Library) ([]string, error)
 	// CanCreateLibrary is checked against the parent package, because the library does not exist yet.
 	// It returns an error with status 400 when parentPackageId is empty or names no package in portal-backend.
@@ -56,6 +58,12 @@ type authorizationServiceImpl struct {
 func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error) {
 	if secctx.IsSysadm(ctx) {
 		return true, nil
+	}
+	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
+		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
+			return false, nil
+		}
+		return a.apiKeyHolds(ctx, permission)
 	}
 	userId := secctx.GetUserId(ctx)
 	if userId == "" {
@@ -89,6 +97,12 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, library view.Library) ([]string, error) {
 	if secctx.IsSysadm(ctx) {
 		return permissionIDs(view.AllRolePermissions()), nil
+	}
+	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
+		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
+			return []string{}, nil
+		}
+		return a.apiKeyPermissionIDs(ctx)
 	}
 	userId := secctx.GetUserId(ctx)
 	if userId == "" {
@@ -150,7 +164,55 @@ func (a *authorizationServiceImpl) CanCreateLibrary(ctx context.Context, parentP
 	if secctx.IsSysadm(ctx) {
 		return true, nil
 	}
+	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
+		if !apiKeyCoversPackage(scope, parentPackageId) {
+			return false, nil
+		}
+		return a.apiKeyHolds(ctx, view.CreateAndUpdatePackagePermission)
+	}
 	return a.hasPackagePermission(ctx, parentPackageId, view.CreateAndUpdatePackagePermission)
+}
+
+// apiKeyCoversPackage reports whether scope includes packageId.
+// "*" includes every package id, including an empty one. Any other scope includes that package and its descendants.
+func apiKeyCoversPackage(scope, packageId string) bool {
+	if scope == view.AllPackagesApikeyScope {
+		return true
+	}
+	if packageId == "" || scope == "" {
+		return false
+	}
+	if packageId == scope {
+		return true
+	}
+	return strings.HasPrefix(packageId, scope+".")
+}
+
+func (a *authorizationServiceImpl) apiKeyHolds(ctx context.Context, permission view.RolePermission) (bool, error) {
+	held, err := a.apiKeyPermissionIDs(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, permissionId := range held {
+		if permissionId == string(permission) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (a *authorizationServiceImpl) apiKeyPermissionIDs(ctx context.Context) ([]string, error) {
+	byRole, err := a.RolePermissions(ctx, secctx.GetApiKeyRoles(ctx))
+	if err != nil {
+		return nil, err
+	}
+	held := map[string]struct{}{}
+	for _, rolePermissions := range byRole {
+		for _, permission := range rolePermissions {
+			held[string(permission)] = struct{}{}
+		}
+	}
+	return orderedPermissions(held), nil
 }
 
 func (a *authorizationServiceImpl) hasPackagePermission(ctx context.Context, packageId string, permission view.RolePermission) (bool, error) {
