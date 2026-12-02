@@ -86,7 +86,6 @@ export const PromoteVersionStep: FC = memo(() => {
   const [searchValue, setSearchValue] = useState('')
   const [bwcStatusFilter, setBwcStatusFilter] = useState<BwcStatus>()
   const [showOnlyPromotable, setShowOnlyPromotable] = useState(false)
-  // The sections are memoized and build their rows again only when this array changes
   const shownServicesToPromote = useMemo(
     () => filterByBwcStatus(servicesToPromote, bwcStatusFilter),
     [bwcStatusFilter, servicesToPromote],

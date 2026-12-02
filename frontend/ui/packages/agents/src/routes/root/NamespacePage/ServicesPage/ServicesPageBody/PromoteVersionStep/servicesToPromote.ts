@@ -26,22 +26,32 @@ export const BACKWARD_INCOMPATIBLE_BWC_STATUS = 'backward-incompatible'
 
 export type BwcStatus = typeof BACKWARD_COMPATIBLE_BWC_STATUS | typeof BACKWARD_INCOMPATIBLE_BWC_STATUS
 
-/** The statuses in the order of their counters. */
 export const BWC_STATUSES: ReadonlyArray<BwcStatus> = [
   BACKWARD_INCOMPATIBLE_BWC_STATUS,
   BACKWARD_COMPATIBLE_BWC_STATUS,
 ]
 
+const YEAR_QUARTER_VERSION_PATTERN_NAME = 'YYYY.Q'
+const SEMANTIC_VERSION_PATTERN_NAME = 'X.Y.Z'
+
+const VERSION_PATTERN_NAMES: ReadonlyMap<string, string> = new Map([
+  [String.raw`^[0-9]{4}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
+  [String.raw`^\d{4}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
+  [String.raw`^[1-9][0-9]{3}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
+  [String.raw`^[1-9]\d{3}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
+  [String.raw`^[0-9]+\.[0-9]+\.[0-9]+$`, SEMANTIC_VERSION_PATTERN_NAME],
+  [String.raw`^\d+\.\d+\.\d+$`, SEMANTIC_VERSION_PATTERN_NAME],
+  [String.raw`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`, SEMANTIC_VERSION_PATTERN_NAME],
+  [String.raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`, SEMANTIC_VERSION_PATTERN_NAME],
+])
+
 export type BwcStatusCounts = Readonly<Record<BwcStatus, number>>
 
-/** A service that a snapshot of the workflow published and that has a baseline package. */
 export type ServiceToPromote = Readonly<{
   service: Service
-  /** The baseline version of the snapshot of the service; empty for "No previous version". */
+  /** Empty for "No previous version". */
   baselineVersion: VersionKey
-  /** Undefined without a baseline version and while the details of the snapshot are unknown. */
   changeSummary: ChangesSummary | undefined
-  /** Backward compatible without a baseline version; undefined while the details of the snapshot are unknown. */
   bwcStatus: BwcStatus | undefined
   snapshotHasErrors: boolean
   snapshotChangelogHasErrors: boolean
@@ -61,25 +71,6 @@ type SnapshotService = Readonly<{
   serviceConfig: ServiceConfig
 }>
 
-const YEAR_QUARTER_VERSION_PATTERN_NAME = 'YYYY.Q'
-const SEMANTIC_VERSION_PATTERN_NAME = 'X.Y.Z'
-
-// A package owner writes any pattern, so only these exact strings get a name
-const VERSION_PATTERN_NAMES: ReadonlyMap<string, string> = new Map([
-  [String.raw`^[0-9]{4}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
-  [String.raw`^\d{4}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
-  [String.raw`^[1-9][0-9]{3}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
-  [String.raw`^[1-9]\d{3}\.[1-4]$`, YEAR_QUARTER_VERSION_PATTERN_NAME],
-  [String.raw`^[0-9]+\.[0-9]+\.[0-9]+$`, SEMANTIC_VERSION_PATTERN_NAME],
-  [String.raw`^\d+\.\d+\.\d+$`, SEMANTIC_VERSION_PATTERN_NAME],
-  [String.raw`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`, SEMANTIC_VERSION_PATTERN_NAME],
-  [String.raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`, SEMANTIC_VERSION_PATTERN_NAME],
-])
-
-/**
- * Returns the snapshots whose services Promote Version lists: those whose publications all ended, the snapshot itself
- * included, and that published a service.
- */
 export function getSnapshotsToPromote(
   snapshotPublications: ReadonlyArray<SnapshotPublication>,
   allPublishDetails: ReadonlyArray<PublishDetails>,
@@ -90,11 +81,6 @@ export function getSnapshotsToPromote(
   )
 }
 
-/**
- * Returns, in the order of discovery, each service with a baseline package that one of the snapshots of
- * `getSnapshotsToPromote` published. The changes and the BWC status come from the details of its snapshot. With "No
- * previous version" the service has no changes and is backward compatible.
- */
 export function getServicesToPromote({
   services,
   snapshotPublications,
@@ -139,7 +125,6 @@ export function getServicesToPromote({
   })
 }
 
-/** Returns the services of a BWC status, or every service while no status is selected. */
 export function filterByBwcStatus(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   bwcStatus: BwcStatus | undefined,
@@ -157,7 +142,6 @@ export function getBwcStatusCounts(servicesToPromote: ReadonlyArray<ServiceToPro
   }
 }
 
-/** Returns "YYYY.Q" or "X.Y.Z" for the patterns of that form, and any other pattern as it is. */
 export function getVersionPatternName(releaseVersionPattern: string): string {
   return VERSION_PATTERN_NAMES.get(releaseVersionPattern) ?? releaseVersionPattern
 }

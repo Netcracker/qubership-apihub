@@ -46,7 +46,6 @@ type PromotionServiceRow = Partial<
   & {
     spec: Spec
     children: PromotionServiceRow[]
-    /** The service in the current promotion; undefined before a promotion starts. */
     serviceConfig: ServiceConfig
     publishDetails: PublishDetails
     builderId: string
@@ -147,7 +146,6 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
       VERSION_PATTERN_COLUMN,
       BWC_STATUS_COLUMN,
     ]
-    // As in the design, Publish Status appears once a promotion starts
     return config ? [...serviceColumns, PUBLISH_STATUS_COLUMN] : serviceColumns
   }, [config, promoteStatus])
 

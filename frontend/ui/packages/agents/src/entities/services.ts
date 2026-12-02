@@ -31,7 +31,6 @@ type Baseline = Readonly<{
   name: string
   versions: ReadonlyArray<BaselineVersion>
   url: string
-  /** A regular expression; never empty. */
   releaseVersionPattern: string
 }>
 
@@ -56,7 +55,6 @@ type BaselineDto = Readonly<{
   name: string
   versions: ReadonlyArray<BaselineVersionDto>
   url: string
-  // Absent when the pattern of the package is empty or the agent predates the field
   releaseVersionPattern?: string
 }>
 
@@ -102,7 +100,6 @@ export type FoundBaselineVersions = Readonly<{
   versions: ReadonlyArray<BaselineVersion>
 }>
 
-// The pattern that APIHUB gives a package without one
 const DEFAULT_RELEASE_VERSION_PATTERN = '.*'
 
 /** Formats a label of a service as `key: value`, the form the table shows and the search matches. */

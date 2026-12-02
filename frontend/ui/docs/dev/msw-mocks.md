@@ -89,10 +89,6 @@ In the name of an Agent snapshot or promoted version, the first five markers add
 `changelogHasErrors` to every publication of the run that completes, and the flags that the backend sent stay.
 `errors-comparison` also sets `changelogHasErrors` on every service of the snapshot details of the Snapshots page.
 
-`changes-breaking` in the name of an Agent snapshot adds one breaking change to the first service of its snapshot
-details, so that Promote Version shows "Backward incompatible": the services of a stand rarely change against their
-baseline version.
-
 A version whose marker sets errors also gets one notification without a document, under **Empty** in the Document
 Notifications dialog; a current backend returns none there. The dialog opens only from a document with errors, so
 publish documents that have errors. Documents with errors, API types with errors, and the notifications of documents

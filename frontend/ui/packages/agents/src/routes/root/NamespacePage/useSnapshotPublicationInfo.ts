@@ -40,7 +40,6 @@ type SnapshotPublicationInfoQueryOptions = UseQueryOptions<
 type GetSnapshotPublicationInfoQueryOptions = (snapshotKey: SnapshotKey) => SnapshotPublicationInfoQueryOptions
 
 type SnapshotPublicationInfosQueryState = Readonly<{
-  /** The details of the snapshots that have arrived. */
   snapshotPublicationInfos: ReadonlyMap<SnapshotKey, SnapshotPublicationInfo>
   isInitialLoading: IsInitialLoading
 }>
@@ -66,16 +65,16 @@ export function useSnapshotPublicationInfo(options: {
   }
 }
 
-/** Reads the details of several snapshots of the open workspace, one request per snapshot. */
 export function useSnapshotPublicationInfos(
   snapshotKeys: ReadonlyArray<SnapshotKey>,
 ): SnapshotPublicationInfosQueryState {
   const getQueryOptions = useSnapshotPublicationInfoQueryOptions()
   const results = useQueries({ queries: snapshotKeys.map(snapshotKey => getQueryOptions(snapshotKey)) })
 
-  // useQueries returns a new array on every render, so the map is built again only when a snapshot or its details
-  // change; a version name holds no comma
-  const snapshotKeysKey = snapshotKeys.join()
+  // useQueries of TanStack Query 4 returns a new array on every render, so the map changes only with the snapshots
+  // and the times their details arrived
+  // TODO(ui): build the map in the combine option of useQueries once TanStack Query is 5.29 or later
+  const snapshotKeysKey = JSON.stringify(snapshotKeys)
   const detailsUpdatedAt = results.map(({ dataUpdatedAt }) => dataUpdatedAt).join()
   const snapshotPublicationInfos = useMemo(
     () => {
@@ -116,8 +115,7 @@ function useSnapshotPublicationInfoQueryOptions(): GetSnapshotPublicationInfoQue
 
   return snapshotKey => ({
     queryKey: [SNAPSHOT_PUBLICATION_INFO_QUERY_KEY, namespaceKey, snapshotKey, agentId, workspaceKey],
-    // The backend reads no promote flag on this request
-    queryFn: () => getSnapshotPublicationInfo(agentId!, namespaceKey!, workspaceKey!, snapshotKey, false, prefix),
+    queryFn: () => getSnapshotPublicationInfo(agentId!, namespaceKey!, workspaceKey!, snapshotKey, prefix),
     enabled: !!agentId && !!namespaceKey && !!workspaceKey && !!snapshotKey,
     select: toSnapshotPublicationInfo,
   })

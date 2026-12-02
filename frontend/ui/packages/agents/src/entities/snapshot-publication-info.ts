@@ -30,10 +30,9 @@ export async function getSnapshotPublicationInfo(
   namespaceKey: NamespaceKey,
   workspaceKey: WorkspaceKey,
   snapshotKey: SnapshotKey,
-  promote = false,
   prefix: string,
 ): Promise<SnapshotPublicationInfoDto> {
-  return await requestJson<SnapshotPublicationInfoDto>(`/agents/${agentId}/namespaces/${namespaceKey}/workspaces/${workspaceKey}/snapshots/${encodeURIComponent(snapshotKey)}?promote=${promote}`, {
+  return await requestJson<SnapshotPublicationInfoDto>(`/agents/${agentId}/namespaces/${namespaceKey}/workspaces/${workspaceKey}/snapshots/${encodeURIComponent(snapshotKey)}`, {
       method: 'get',
     },
     {
