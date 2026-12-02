@@ -22,8 +22,9 @@ before the fix and passes after it, and nothing else.
    broke. Do not change unrelated tests to make them pass.
 5. **Follow-ups in the same change.** A changed REST contract updates the OpenAPI file under the module's `docs/api/`
    and the Postman collections (`postman-e2e-followup`); a changed configuration key, environment variable, or port
-   updates Helm, Compose, and `docs/configuration-reference.md` (`apihub-deployment-followup`); a new SQL migration
-   follows the module's migration rule.
+   updates Helm, Compose, and `docs/configuration-reference.md` (`apihub-deployment-followup`); a renamed or removed
+   `data-testid`, or changed visible behavior, in `frontend/ui` updates the specs and page objects in `tests/ui-tests`
+   (`ui-tests-authoring`); a new SQL migration follows the module's migration rule.
 
 ## Out of bounds
 

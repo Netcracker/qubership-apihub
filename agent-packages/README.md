@@ -1,8 +1,8 @@
 # Repository-level agent packages
 
 APM packages that are not tied to one module of the **qubership-apihub** monorepo. Module-specific packages live
-next to their module, in `backend/<module>/agent-packages/` and `frontend/<module>/agent-packages/`, and
-`tests/postman-collections/agent-packages/`. Generic packages come from
+next to their module, in `backend/<module>/agent-packages/`, `frontend/<module>/agent-packages/`, and
+`tests/<module>/agent-packages/`. Generic packages come from
 [`qubership-apihub-ci/agent-packages`](https://github.com/Netcracker/qubership-apihub-ci/tree/main/agent-packages)
 and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-packages/tree/main/agent-packages).
 
@@ -14,6 +14,7 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `apihub-deployment-followup` | `apihub-deployment-followup/` | Reminder to update Helm or Compose when a backend change needs it |
 | `apihub-add-go-service` | `apihub-add-go-service/` | Checklist for adding a Go service under `backend/` |
 | `apihub-landing-refresh` | `apihub-landing-refresh/` | Refresh versions, release cards, and links of the landing in `sites/landing/` |
+| `apihub-release-announce` | `apihub-release-announce/` | Announce a published product release: landing on `develop`, Mattermost post, poster |
 | `apihub-adr` | `apihub-adr/` | When a change needs an architecture decision record in `docs/internal/adr/` |
 | `analyze-migration` | `analyze-migration/` | Analyse an APIHub operations migration and investigate build errors |
 | `apihub-design-authoring` | `apihub-design-authoring/` | T1/T2/T3 FD, Figma mockups, mockup sync, API trace |
