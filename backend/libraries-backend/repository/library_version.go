@@ -18,6 +18,8 @@ type LibraryVersionRepository interface {
 	// ListVersionNames returns every version of the library that is not soft-deleted, whatever its status.
 	ListVersionNames(ctx context.Context, libraryId string) ([]string, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error)
+	// Patch updates status, labels, or both. A nil argument leaves that column unchanged.
+	Patch(ctx context.Context, libraryId, version string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error)
 	SoftDelete(ctx context.Context, libraryId, version, userId string) error
 }
 
@@ -95,6 +97,42 @@ func (l libraryVersionRepositoryImpl) List(ctx context.Context, libraryId string
 		return nil, err
 	}
 	return result, nil
+}
+
+func (l libraryVersionRepositoryImpl) Patch(ctx context.Context, libraryId, version string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error) {
+	ent, err := l.Get(ctx, libraryId, version)
+	if err != nil {
+		return nil, err
+	}
+	if ent == nil {
+		return nil, pg.ErrNoRows
+	}
+
+	columns := make([]string, 0, 2)
+	if status != nil {
+		ent.Status = string(*status)
+		columns = append(columns, "status")
+	}
+	if labels != nil {
+		ent.Labels = *labels
+		columns = append(columns, "labels")
+	}
+	if len(columns) == 0 {
+		return ent, nil
+	}
+
+	result, err := l.cp.GetConnection().ModelContext(ctx, ent).
+		Column(columns...).
+		WherePK().
+		Where("deleted_at is null").
+		Update()
+	if err != nil {
+		return nil, err
+	}
+	if result.RowsAffected() == 0 {
+		return nil, pg.ErrNoRows
+	}
+	return ent, nil
 }
 
 func (l libraryVersionRepositoryImpl) SoftDelete(ctx context.Context, libraryId, version, userId string) error {

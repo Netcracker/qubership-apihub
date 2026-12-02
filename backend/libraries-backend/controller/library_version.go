@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/service"
@@ -13,6 +14,7 @@ type LibraryVersionController interface {
 	GetLibraryVersions(w http.ResponseWriter, r *http.Request)
 	ImportLibraryVersion(w http.ResponseWriter, r *http.Request)
 	GetLibraryVersion(w http.ResponseWriter, r *http.Request)
+	PatchLibraryVersion(w http.ResponseWriter, r *http.Request)
 	DeleteLibraryVersion(w http.ResponseWriter, r *http.Request)
 	GetAvailableRemoteVersions(w http.ResponseWriter, r *http.Request)
 	GetBuildStatus(w http.ResponseWriter, r *http.Request)
@@ -130,6 +132,82 @@ func (c libraryVersionControllerImpl) GetLibraryVersion(w http.ResponseWriter, r
 	version, err := c.libraryVersionService.Get(ctx, libraryId, versionName)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the library version", err)
+		return
+	}
+	c.responder.RespondWithJson(w, http.StatusOK, version)
+}
+
+// PatchLibraryVersion changes the version's status, its labels, or both. A status change requires the
+// manage permission of the new status. A label change requires the manage permission of the current status.
+// A request that changes both requires both permissions. An omitted field stays unchanged.
+func (c libraryVersionControllerImpl) PatchLibraryVersion(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	ctx := secctx.MakeUserContext(r)
+	libraryId := getStringParam(r, "libraryId")
+
+	versionName, customError := unescapeVersion(r)
+	if customError != nil {
+		c.responder.RespondWithCustomError(w, customError)
+		return
+	}
+
+	var req view.LibraryVersionPatchReq
+	if !decodeBody(w, r, c.responder, &req) {
+		return
+	}
+	if req.Status == nil && req.Labels == nil {
+		c.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.BadRequestBody,
+			Message: exception.EmptyPatchMsg,
+		})
+		return
+	}
+	if req.Status != nil && !req.Status.Valid() {
+		c.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": *req.Status, "param": "status"},
+		})
+		return
+	}
+
+	library, err := c.libraryService.Get(ctx, libraryId)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to get the library", err)
+		return
+	}
+
+	current := view.VersionStatus("")
+	if req.Labels != nil {
+		version, err := c.libraryVersionService.Get(ctx, libraryId, versionName)
+		if err != nil {
+			c.responder.RespondWithError(w, "Failed to get the library version", err)
+			return
+		}
+		current = version.Status
+	}
+
+	permissions, ok := view.RequiredPatchPermissions(current, req)
+	if !ok {
+		c.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": current, "param": "status"},
+		})
+		return
+	}
+	for _, permission := range permissions {
+		if !permit(ctx, w, c.responder, c.authorizationService, *library, permission) {
+			return
+		}
+	}
+
+	version, err := c.libraryVersionService.Patch(ctx, libraryId, versionName, req)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to patch the library version", err)
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, version)

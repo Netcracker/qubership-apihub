@@ -42,14 +42,22 @@ and admin roles hold both.
 | Delete a library | delete library | Owner, package admin, system administrator | Editor |
 | Import with status `draft` | manage draft | Lib draft, editor, owner, package admin, system administrator | Viewer, Lib release |
 | Import with status `release` | manage release | Lib release, editor, owner, package admin, system administrator | Viewer, Lib draft |
+| Patch a version's status to `draft` | manage draft | Lib draft, editor, owner, package admin, system administrator | Viewer, Lib release |
+| Patch a version's status to `release` | manage release | Lib release, editor, owner, package admin, system administrator | Viewer, Lib draft |
+| Patch a version's labels | manage permission of the current status | Lib draft on a draft version; Lib release on a release version; editor and above on either | Viewer; Lib release on a draft version; Lib draft on a release version |
 | List versions available to import | manage draft or manage release | Lib draft, Lib release, editor and above | Viewer |
 | Delete a version | manage draft | Lib draft, editor and above | Viewer, Lib release |
 | List, set, or remove members | manage members | Package admin, system administrator | Owner, viewer |
 | Poll the build worker, read the log level | system administrator | System API key | Viewer, package admin |
 
 An omitted import status is **400**, code `15`. A status other than `draft` or `release` is **400**, code `9`. An
-empty parent package id is **400**, code `15`. An unknown parent package is **400**, code `3005`. These answers do
-not depend on the caller's role.
+empty parent package id is **400**, code `15`. An unknown parent package is **400**, code `3005`. A version patch
+that sets neither status nor labels is **400**, code `10`. These answers do not depend on the caller's role.
+
+A status change is checked against the new status only, the same way portal-backend checks a version patch.
+Changing a draft version to release requires manage release and does not require manage draft. A request that
+changes status and labels requires both permissions. Changing labels of a missing version is **404** before the
+permission check, because the current status is what the check uses.
 
 A comparison that names a different previous library also requires read on that library. Read on the current
 library is not enough.

@@ -192,6 +192,7 @@ func main() {
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.ImportLibraryVersion)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/available-versions", authenticator.Secure(libraryVersionController.GetAvailableRemoteVersions)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}", authenticator.Secure(libraryVersionController.GetLibraryVersion)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}", authenticator.Secure(libraryVersionController.PatchLibraryVersion)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}", authenticator.Secure(libraryVersionController.DeleteLibraryVersion)).Methods(http.MethodDelete)
 	r.HandleFunc("/api/v1/builds/{buildId}/status", authenticator.Secure(libraryVersionController.GetBuildStatus)).Methods(http.MethodGet)
 

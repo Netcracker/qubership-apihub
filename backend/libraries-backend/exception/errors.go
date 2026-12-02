@@ -37,6 +37,7 @@ const InvalidLimitMsg = "Value '$value' is not allowed for parameter limit. Allo
 
 const BadRequestBody = "10"
 const BadRequestBodyMsg = "Failed to decode body"
+const EmptyPatchMsg = "At least one of status and labels is required"
 
 const RequiredParamsMissing = "15"
 const RequiredParamsMissingMsg = "Required parameters are missing: $params"

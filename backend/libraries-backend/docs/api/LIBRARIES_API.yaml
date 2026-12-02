@@ -37,6 +37,10 @@ info:
       status when its import build completes. Until then the version does not exist; the caller follows the
       import with `GET /api/v1/builds/{buildId}/status`. `draft` requires `manage_draft_version`, and `release`
       requires `manage_release_version`.
+    - **Version metadata is patched in place.** `PATCH /api/v1/libraries/{libraryId}/versions/{version}` changes
+      `status` and `labels`. A field that is omitted stays unchanged. An empty `labels` array clears the labels.
+      A status change requires the manage permission of the new status. A label change requires the manage
+      permission of the version's current status. A request that changes both requires both permissions.
 
     - **Only `java` can import a version.** `language` accepts `java`, `go`, and `js` so a library can be tracked
       in any of them, but only Java has a build worker. Importing a version of a `go` or `js` library answers
@@ -579,6 +583,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LibraryVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryVersionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Versions
+      summary: Update library version
+      description: |
+        Update the status and the labels of an imported version.
+        A field that is omitted stays unchanged. An empty `labels` array replaces the labels with none.
+        The array is replaced as a whole.
+
+        Changing `status` requires the manage permission of the new status: `manage_draft_version` for
+        `draft`, and `manage_release_version` for `release`. Changing `labels` requires the manage permission
+        of the version's current status. A request that changes both requires both permissions.
+      operationId: patchLibraryVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryVersionPatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryVersion"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                EmptyPatch:
+                  value:
+                    status: 400
+                    code: "10"
+                    message: "At least one of status and labels is required"
+                InvalidStatus:
+                  value:
+                    status: 400
+                    code: "9"
+                    message: "Value 'archived' is not allowed for parameter status"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1610,6 +1665,25 @@ components:
             matter, because the diff build resolves both artifacts from the registry.
           type: string
           example: "2.17.0"
+    LibraryVersionPatch:
+      type: object
+      description: |
+        At least one of `status` and `labels` is required. An omitted field stays unchanged.
+      properties:
+        status:
+          description: |
+            New status. `draft` requires `manage_draft_version`. `release` requires `manage_release_version`.
+            The check uses this status, not the version's current status.
+          allOf:
+            - $ref: "#/components/schemas/VersionStatusEnum"
+        labels:
+          description: |
+            Replaces the version's labels. An empty array clears them. Omitted leaves the labels unchanged.
+            Requires the manage permission of the version's current status.
+          type: array
+          items:
+            type: string
+          example: ["lts"]
     LibraryVersionImportResponse:
       type: object
       required:

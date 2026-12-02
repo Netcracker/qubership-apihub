@@ -12,6 +12,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
+	"github.com/go-pg/pg/v10"
 )
 
 func TestFilterAvailableVersions(t *testing.T) {
@@ -156,6 +157,106 @@ func TestImportRejectsVersionStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+type patchVersionRepository struct {
+	repository.LibraryVersionRepository
+	ent    *entity.LibraryVersionEntity
+	status *view.VersionStatus
+	labels *[]string
+}
+
+func (r *patchVersionRepository) Patch(_ context.Context, _, _ string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error) {
+	if r.ent == nil {
+		return nil, pg.ErrNoRows
+	}
+	r.status = status
+	r.labels = labels
+	updated := *r.ent
+	if status != nil {
+		updated.Status = string(*status)
+	}
+	if labels != nil {
+		updated.Labels = *labels
+	}
+	return &updated, nil
+}
+
+func TestPatchVersion(t *testing.T) {
+	release := view.VersionStatusRelease
+	labels := []string{"lts"}
+	repo := &patchVersionRepository{
+		ent: &entity.LibraryVersionEntity{
+			LibraryId: "lib",
+			Version:   "1.0.0",
+			Status:    string(view.VersionStatusDraft),
+			Labels:    []string{"old"},
+		},
+	}
+	svc := libraryVersionServiceImpl{libraryVersionRepository: repo}
+
+	got, err := svc.Patch(context.Background(), "lib", "1.0.0", view.LibraryVersionPatchReq{
+		Status: &release,
+		Labels: &labels,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.Status != release || !reflect.DeepEqual(got.Labels, labels) {
+		t.Errorf("got status %s labels %v, want %s %v", got.Status, got.Labels, release, labels)
+	}
+	if repo.status == nil || *repo.status != release || !reflect.DeepEqual(*repo.labels, labels) {
+		t.Errorf("repository received status %v labels %v", repo.status, repo.labels)
+	}
+}
+
+func TestPatchVersionRejects(t *testing.T) {
+	archived := view.VersionStatus("archived")
+	tests := []struct {
+		name     string
+		repo     *patchVersionRepository
+		req      view.LibraryVersionPatchReq
+		wantCode string
+		wantHTTP int
+	}{
+		{
+			name:     "neither field",
+			repo:     &patchVersionRepository{ent: &entity.LibraryVersionEntity{}},
+			wantCode: exception.BadRequestBody,
+			wantHTTP: http.StatusBadRequest,
+		},
+		{
+			name:     "unknown status",
+			repo:     &patchVersionRepository{ent: &entity.LibraryVersionEntity{}},
+			req:      view.LibraryVersionPatchReq{Status: &archived},
+			wantCode: exception.InvalidParameterValue,
+			wantHTTP: http.StatusBadRequest,
+		},
+		{
+			name:     "missing version",
+			repo:     &patchVersionRepository{},
+			req:      view.LibraryVersionPatchReq{Status: statusPtr(view.VersionStatusRelease)},
+			wantCode: exception.LibraryVersionNotFound,
+			wantHTTP: http.StatusNotFound,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := libraryVersionServiceImpl{libraryVersionRepository: tt.repo}
+			_, err := svc.Patch(context.Background(), "lib", "1.0.0", tt.req)
+			var customErr *exception.CustomError
+			if !errors.As(err, &customErr) {
+				t.Fatalf("got %v, want a CustomError with code %s", err, tt.wantCode)
+			}
+			if customErr.Code != tt.wantCode || customErr.Status != tt.wantHTTP {
+				t.Errorf("got code %s status %d, want code %s status %d", customErr.Code, customErr.Status, tt.wantCode, tt.wantHTTP)
+			}
+		})
+	}
+}
+
+func statusPtr(status view.VersionStatus) *view.VersionStatus {
+	return &status
 }
 
 func TestResolvePreviousVersionFromJSON(t *testing.T) {

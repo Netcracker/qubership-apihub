@@ -17,7 +17,7 @@ The full contract is [`docs/api/LIBRARIES_API.yaml`](docs/api/LIBRARIES_API.yaml
 |------|-----------|
 | Registries, repositories | `GET /api/v1/registries`, `GET /api/v1/registries/{registryId}/repositories` — read-only, from the configuration |
 | Libraries | `GET`/`POST /api/v1/libraries`, `GET`/`PATCH`/`DELETE /api/v1/libraries/{libraryId}` |
-| Versions | `GET`/`POST /api/v1/libraries/{libraryId}/versions`, `GET`/`DELETE .../versions/{version}` |
+| Versions | `GET`/`POST /api/v1/libraries/{libraryId}/versions`, `GET`/`PATCH`/`DELETE .../versions/{version}` |
 | Content | `GET .../versions/{version}/classes`, `GET .../versions/{version}/classes/{classId}` |
 | Changes | `GET .../versions/{version}/changes`, `.../changes/summary` |
 | MCP | `/api/v1/mcp/` — Streamable HTTP MCP server for AI agents, see below |
@@ -66,6 +66,11 @@ permission checks as the matching REST endpoint. Tools are defined in `service/M
    status, writes the content, the comparison, and the search vectors, and marks the build `complete`. A result that
    cannot be read or stored fails the build, and no version is left behind. There is no endpoint that starts a
    comparison directly.
+
+After the version exists, `PATCH .../versions/{version}` changes its status and labels. A status change requires
+the manage permission of the new status. A label change requires the manage permission of the current status.
+A request that changes both requires both. An omitted field stays unchanged, and an empty `labels` array clears
+the labels.
 
 A build that goes silent longer than `build.keepaliveTimeoutSeconds` returns to the queue, up to
 `build.restartLimit` times, then fails. A second import of a version whose build is queued or running is rejected

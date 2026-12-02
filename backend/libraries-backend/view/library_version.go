@@ -38,6 +38,44 @@ type LibraryVersionImportReq struct {
 	PreviousVersion string `json:"previousVersion,omitempty"`
 }
 
+// LibraryVersionPatchReq changes the version's status, its labels, or both. A nil field stays unchanged.
+// An empty Labels slice replaces the labels with none.
+type LibraryVersionPatchReq struct {
+	Status *VersionStatus `json:"status"`
+	Labels *[]string      `json:"labels"`
+}
+
+// RequiredPatchPermissions is every distinct manage permission the patch needs.
+// Changing status requires the permission of the new status. Changing labels requires the permission of
+// current, the version's status before the patch. ok is false when either status is not draft or release,
+// and when the request sets neither field.
+func RequiredPatchPermissions(current VersionStatus, req LibraryVersionPatchReq) ([]RolePermission, bool) {
+	if req.Status == nil && req.Labels == nil {
+		return nil, false
+	}
+	seen := make(map[RolePermission]struct{}, 2)
+	permissions := make([]RolePermission, 0, 2)
+	add := func(status VersionStatus) bool {
+		permission, ok := status.ManagePermission()
+		if !ok {
+			return false
+		}
+		if _, exists := seen[permission]; exists {
+			return true
+		}
+		seen[permission] = struct{}{}
+		permissions = append(permissions, permission)
+		return true
+	}
+	if req.Status != nil && !add(*req.Status) {
+		return nil, false
+	}
+	if req.Labels != nil && !add(current) {
+		return nil, false
+	}
+	return permissions, true
+}
+
 // LibraryVersionImportResp is the answer to an import request. The version does not exist yet: poll the
 // build status until the build completes.
 type LibraryVersionImportResp struct {

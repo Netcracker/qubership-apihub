@@ -20,6 +20,8 @@ type LibraryVersionService interface {
 	Import(ctx context.Context, library view.Library, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error)
 	Get(ctx context.Context, libraryId, version string) (*view.LibraryVersion, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) (*view.LibraryVersions, error)
+	// Patch updates the version's status, its labels, or both, and returns the version.
+	Patch(ctx context.Context, libraryId, version string, req view.LibraryVersionPatchReq) (*view.LibraryVersion, error)
 	Delete(ctx context.Context, libraryId, version string) error
 	// ListAvailable returns the versions of the library that its registry has and that are not imported
 	// yet, newest first, so a caller can pick one to import.
@@ -169,6 +171,34 @@ func (l libraryVersionServiceImpl) List(ctx context.Context, libraryId string, r
 	for _, ent := range ents {
 		result.Versions = append(result.Versions, entity.MakeLibraryVersionView(ent))
 	}
+	return &result, nil
+}
+
+func (l libraryVersionServiceImpl) Patch(ctx context.Context, libraryId, version string, req view.LibraryVersionPatchReq) (*view.LibraryVersion, error) {
+	if req.Status == nil && req.Labels == nil {
+		return nil, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.BadRequestBody,
+			Message: exception.EmptyPatchMsg,
+		}
+	}
+	if req.Status != nil && !req.Status.Valid() {
+		return nil, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": *req.Status, "param": "status"},
+		}
+	}
+
+	ent, err := l.libraryVersionRepository.Patch(ctx, libraryId, version, req.Status, req.Labels)
+	if err == pg.ErrNoRows {
+		return nil, libraryVersionNotFound(libraryId, version)
+	}
+	if err != nil {
+		return nil, err
+	}
+	result := entity.MakeLibraryVersionView(*ent)
 	return &result, nil
 }
 
