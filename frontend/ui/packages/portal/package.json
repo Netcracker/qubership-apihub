@@ -109,7 +109,7 @@
     "express": "5.2.1",
     "jest": "catalog:",
     "nodemon": "2.0.20",
-    "openapi-types": "^12.1.0",
+    "openapi-types": "^12.1.3",
     "process": "0.11.10",
     "rollup-plugin-copy": "3.4.0",
     "rollup-plugin-visualizer": "5.9.0",
