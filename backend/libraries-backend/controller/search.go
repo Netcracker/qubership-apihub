@@ -69,6 +69,7 @@ func (c searchControllerImpl) SearchClasses(w http.ResponseWriter, r *http.Reque
 	}
 
 	result, err := c.searchService.SearchClasses(ctx, view.SearchClassesReq{
+		Workspace:  r.URL.Query().Get("workspace"),
 		TextFilter: textFilter,
 		LibraryId:  libraryId,
 		Version:    versionName,

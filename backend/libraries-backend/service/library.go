@@ -34,12 +34,14 @@ func NewLibraryService(
 	memberRepository repository.MemberRepository,
 	registryService RegistryService,
 	registryClient client.RegistryClient,
+	searchVisibility SearchVisibilityService,
 ) LibraryService {
 	return libraryServiceImpl{
 		libraryRepository: libraryRepository,
 		memberRepository:  memberRepository,
 		registryService:   registryService,
 		registryClient:    registryClient,
+		searchVisibility:  searchVisibility,
 	}
 }
 
@@ -48,6 +50,7 @@ type libraryServiceImpl struct {
 	memberRepository  repository.MemberRepository
 	registryService   RegistryService
 	registryClient    client.RegistryClient
+	searchVisibility  SearchVisibilityService
 }
 
 const (
@@ -320,6 +323,11 @@ func (l libraryServiceImpl) Search(ctx context.Context, req view.SearchLibraries
 			Params:  map[string]interface{}{"value": req.Language, "param": "language"},
 		}
 	}
+	visibility, err := l.searchVisibility.Resolve(ctx, req.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	req.Visibility = visibility
 
 	ents, err := l.libraryRepository.Search(ctx, req)
 	if err != nil {

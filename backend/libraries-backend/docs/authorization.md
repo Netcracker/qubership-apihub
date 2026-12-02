@@ -1,0 +1,91 @@
+# Libraries authorization
+
+A library call is allowed when the caller is a system administrator, holds the permission on a direct library role,
+or holds it on the parent package. The parent check includes roles on ancestor packages and each package's default
+role. The library's own default role grants nothing.
+
+A missing permission is **403**, code `1900`. A missing or unknown import status is **400** and is checked before
+the permission. A missing library is **404**, code `3000`, for any authenticated caller.
+
+## Who holds what
+
+| Principal | read | create and update | delete library | manage draft | manage release | manage members |
+|---|---|---|---|---|---|---|
+| No credential | | | | | | |
+| No package role | | | | | | |
+| Viewer | yes | | | | | |
+| Editor | yes | | | yes | yes | |
+| Owner | yes | yes | yes | yes | yes | |
+| Package admin | yes | yes | yes | yes | yes | yes |
+| Lib draft | yes | | | yes | | |
+| Lib release | yes | | | | yes | |
+| Viewer of an ancestor group | yes | | | | | |
+| System administrator | yes | yes | yes | yes | yes | yes |
+
+`manage_release_version`, `access_token_management`, and `document_shareability_management` do not grant any other
+libraries operation. Package admin is not the system role `System administrator`.
+
+Lib draft and Lib release are custom roles used to separate the two manage permissions. The built-in editor, owner,
+and admin roles hold both.
+
+## Operations
+
+| Operation | Permission | Allowed | Denied |
+|---|---|---|---|
+| Read library, versions, classes, changes, build status | read | Viewer and everyone above | No role |
+| Favorite or unfavorite | read | Viewer | No role |
+| Patch a library | create and update | Owner, package admin, system administrator | Viewer, editor |
+| Create a library in the parent package | create and update on the parent | Owner, package admin, system administrator | Viewer, editor, no role |
+| Delete a library | delete library | Owner, package admin, system administrator | Editor |
+| Import with status `draft` | manage draft | Lib draft, editor, owner, package admin, system administrator | Viewer, Lib release |
+| Import with status `release` | manage release | Lib release, editor, owner, package admin, system administrator | Viewer, Lib draft |
+| List versions available to import | manage draft or manage release | Lib draft, Lib release, editor and above | Viewer |
+| Delete a version | manage draft | Lib draft, editor and above | Viewer, Lib release |
+| List, set, or remove members | manage members | Package admin, system administrator | Owner, viewer |
+| Poll the build worker, read the log level | system administrator | System API key | Viewer, package admin |
+
+An omitted import status is **400**, code `15`. A status other than `draft` or `release` is **400**, code `9`. An
+empty parent package id is **400**, code `15`. An unknown parent package is **400**, code `3005`. These answers do
+not depend on the caller's role.
+
+A comparison that names a different previous library also requires read on that library. Read on the current
+library is not enough.
+
+A direct library role is added to the parent role. A viewer who is also given owner on the library can patch it.
+Clearing that direct role leaves the parent viewer role, and patch is forbidden again. An empty role list removes
+only the direct roles.
+
+## Search
+
+Library search and class search take one workspace, the same way portal search does. `workspace` is the
+top-level package id. The result is limited to the visibility roots portal-backend returns for that
+workspace: packages the caller can read there, with a readable parent standing for its descendants. A
+workspace whose default role is `none` does not appear for a caller who cannot read it. A system
+administrator receives the workspace id as the only root, so the search stays inside that workspace. An
+empty root list matches nothing.
+
+## Open to any authenticated user
+
+These routes check the credential and then do not check a library permission. A user with no role receives the
+same answer as a viewer.
+
+| Operation | What comes back |
+|---|---|
+| List libraries | Every matching library, including ones the caller cannot open |
+| List one's own favorites | Only that caller's rows. Writing a favorite still requires read |
+| List registries | The configured registries |
+| Service info | The service version |
+
+## Credentials
+
+| Credential | REST | MCP |
+|---|---|---|
+| None | 401 | 401 |
+| Invalid bearer token | 401 | 401 |
+| Portal JWT or access-token cookie | Accepted | 401 |
+| API key | Accepted | Accepted |
+| Personal access token | Accepted | Accepted |
+| `GET /live` and `GET /ready` | Open, no credential | |
+
+The system access token used by the service is a system administrator, so it passes every library check and the
+worker and log checks.

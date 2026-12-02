@@ -427,11 +427,15 @@ var getLibraryClassSchema = json.RawMessage(`{
 	"required": ["libraryId", "version", "classId"]
 }`)
 
-const toolDescriptionSearchClasses = `Full-text search over the classes and methods of all tracked libraries, or of one library or version. A result is either a class or a method of a class (methodId and signature are set).`
+const toolDescriptionSearchClasses = `Full-text search over the classes and methods of one workspace. Only libraries in packages the caller can read inside that workspace are included. workspace is the top-level package id and must not contain a dot. A result is either a class or a method of a class (methodId and signature are set).`
 
 var searchClassesSchema = json.RawMessage(`{
 	"type": "object",
 	"properties": {
+		"workspace": {
+			"type": "string",
+			"description": "Top-level package id to search. It must not contain a dot."
+		},
 		"textFilter": {
 			"type": "string",
 			"description": "Words to search for, for example ObjectMapper readValue"
@@ -449,7 +453,7 @@ var searchClassesSchema = json.RawMessage(`{
 			"items": {"type": "string", "enum": ["class", "interface", "enum", "annotation", "record"]}
 		},` + limitPageProperties + `
 	},
-	"required": ["textFilter"]
+	"required": ["workspace", "textFilter"]
 }`)
 
 const toolDescriptionListChanges = `Lists the class- and method-level API changes of a library version against a previous version, with a summary of counts by severity (breaking, non-breaking, annotation). Each change carries the kind of its class (class, interface, enum, annotation) and, for a member change, the member signature.

@@ -224,6 +224,8 @@ func (l libraryRepositoryImpl) Search(ctx context.Context, req view.SearchLibrar
 	if req.Repository != "" {
 		query = query.Where("library.repository = ?", req.Repository)
 	}
+	clause, args := ParentVisibilityClause("library.parent_package_id", req.Visibility.Roots)
+	query = query.Where(clause, args...)
 
 	err := query.
 		OrderExpr("ts_rank(ls.search_vector, "+searchQueryExpr+") desc", searchTextConfig, req.TextFilter).

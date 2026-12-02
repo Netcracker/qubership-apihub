@@ -89,6 +89,11 @@ database and APIHUB settings. Registry credentials live here and never reach the
 created in a repository that `registries[]` lists. See
 [`docs/configuration-reference.md`](../../docs/configuration-reference.md) for the Helm and Compose counterparts.
 
+## Authorization
+
+[`docs/authorization.md`](docs/authorization.md) is the permission matrix: which role can call which route, and
+which routes only require a credential.
+
 ## Data model
 
 [`docs/data-model.md`](docs/data-model.md) describes the PostgreSQL schema; the migrations are in

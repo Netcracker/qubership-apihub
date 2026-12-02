@@ -201,12 +201,16 @@ func (m *mcpService) executeGetLibraryClass(ctx context.Context, req mcp.CallToo
 	return mcpResult(ToolNameGetLibraryClass, result, err)
 }
 
-// executeSearchClasses checks access only when the search is narrowed to one library, matching the REST
-// search endpoint, which searches every tracked library for any authenticated caller.
+// executeSearchClasses searches one workspace. A library outside the packages the caller can read in that
+// workspace is omitted. Naming libraryId still requires read on that library.
 func (m *mcpService) executeSearchClasses(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	textFilter, err := req.RequireString("textFilter")
 	if err != nil || textFilter == "" {
 		return mcp.NewToolResultError("textFilter is required"), nil
+	}
+	workspace, err := req.RequireString("workspace")
+	if err != nil || workspace == "" {
+		return mcp.NewToolResultError("workspace is required"), nil
 	}
 	libraryId := req.GetString("libraryId", "")
 	version := req.GetString("version", "")
@@ -223,6 +227,7 @@ func (m *mcpService) executeSearchClasses(ctx context.Context, req mcp.CallToolR
 		}
 	}
 	result, err := m.searchService.SearchClasses(ctx, view.SearchClassesReq{
+		Workspace:  workspace,
 		TextFilter: textFilter,
 		LibraryId:  libraryId,
 		Version:    version,

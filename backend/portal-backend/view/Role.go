@@ -45,6 +45,12 @@ type PackageReadScope struct {
 	SubtreeRoot string // set for PackageReadScopeSubtree only
 }
 
+// PackageVisibilityRoots is the compressed set of packages the caller can read inside one workspace.
+// An empty Roots list matches nothing. A system administrator receives the workspace id itself.
+type PackageVisibilityRoots struct {
+	Roots []string `json:"roots"`
+}
+
 type PackageRole struct {
 	RoleId      string   `json:"roleId"`
 	RoleName    string   `json:"role"`

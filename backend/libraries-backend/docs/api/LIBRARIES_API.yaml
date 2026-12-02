@@ -1050,9 +1050,21 @@ paths:
       tags:
         - Search
       summary: Search libraries
-      description: Full-text search over library name, alias, description, and coordinates.
+      description: |
+        Full-text search over library name, alias, description, and coordinates inside one workspace.
+        `workspace` is the top-level package id and must not contain a dot. A library is returned only when
+        its parent package is one of the visibility roots portal-backend computes for that workspace, or a
+        descendant of one. A workspace whose default role is `none` stays out of the result for a caller
+        who cannot read it.
       operationId: searchLibraries
       parameters:
+        - name: workspace
+          in: query
+          required: true
+          description: Top-level package id to search. It must not contain a dot.
+          schema:
+            type: string
+            example: "QS"
         - name: textFilter
           in: query
           required: true
@@ -1093,10 +1105,18 @@ paths:
         - Search
       summary: Search classes and methods
       description: |
-        Full-text search over `library_class_search` / `library_method_search` (see data model). Scoped to this
-        service; it does not federate with `portal-backend`'s operation search.
+        Full-text search over `library_class_search` / `library_method_search` inside one workspace (see
+        data model). `workspace` is required and is the same top-level package id as
+        `GET /api/v1/search/libraries`. A class is returned only when that library's parent is visible in
+        the workspace. It does not federate with `portal-backend`'s operation search.
       operationId: searchClasses
       parameters:
+        - name: workspace
+          in: query
+          required: true
+          description: Top-level package id to search. It must not contain a dot.
+          schema:
+            type: string
         - name: textFilter
           in: query
           required: true

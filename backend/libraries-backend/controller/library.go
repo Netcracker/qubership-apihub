@@ -339,6 +339,7 @@ func (c libraryControllerImpl) SearchLibraries(w http.ResponseWriter, r *http.Re
 	}
 
 	result, err := c.libraryService.Search(ctx, view.SearchLibrariesReq{
+		Workspace:  r.URL.Query().Get("workspace"),
 		TextFilter: textFilter,
 		Language:   view.Language(r.URL.Query().Get("language")),
 		Repository: r.URL.Query().Get("repository"),

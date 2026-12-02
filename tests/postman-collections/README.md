@@ -12,7 +12,7 @@ The suite tests the product from outside, through the backend API; see the
 | Path | Content |
 |------|---------|
 | `e2e/` | The regression collections, numbered by purpose (`1_1_Smoke_Portal`, `1_2_Smoke_Agent`, ..., `4_Access_control`) |
-| `use_cases/` | Scenario collections: `shareability`, `libraries-commons-lang` |
+| `use_cases/` | Scenario collections: `shareability`, `libraries-commons-lang`, `libraries-authorization` |
 | `Syntetic_test_data.postman_collection.json` | Fast creation of sample data |
 | `environment/` | `local`, `local_k8s`, and `Env1` Postman environments |
 | `working-directory/` | Fixture files that the requests upload |
@@ -69,9 +69,17 @@ kubectl port-forward -n qubership-apihub svc/qubership-apihub-libraries-backend 
 ```
 
 `environment/local_kind_libraries.postman_environment.json.template` is the Kind environment for
-`use_cases/libraries-commons-lang.postman_collection.json`. Copy it to
+`use_cases/libraries-commons-lang.postman_collection.json` and
+`use_cases/libraries-authorization.postman_collection.json`. Copy it to
 `local_kind_libraries.postman_environment.json` and set `at-api-key` to the libraries-backend access token.
-The copy is gitignored.
+The copy is gitignored. Set `SERVER_HOST` to the portal. On Kind, port-forward it:
+
+```bash
+kubectl port-forward -n qubership-apihub svc/qubership-apihub-backend 18081:8080
+```
+
+`use_cases/libraries-authorization.postman_collection.json` creates a workspace, two libraries, and one user per
+role, then checks which calls each user may make. It is not in the default CI list.
 
 `LIBRARIES_REPOSITORY` is the repository id from the libraries-backend registry configuration. The local Maven Central
 registry uses `maven2`. `use_cases/libraries-commons-lang.postman_collection.json` creates `commons-lang:commons-lang`

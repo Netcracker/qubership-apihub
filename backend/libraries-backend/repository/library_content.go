@@ -164,6 +164,9 @@ func (l libraryContentRepositoryImpl) SearchClasses(ctx context.Context, req vie
 		conditions += " AND matches.kind IN (?)"
 		args = append(args, pg.In(kinds))
 	}
+	clause, visArgs := ParentVisibilityClause("lib.parent_package_id", req.Visibility.Roots)
+	conditions += " AND " + clause
+	args = append(args, visArgs...)
 	args = append(args, req.Limit, req.Limit*req.Page)
 
 	query := `

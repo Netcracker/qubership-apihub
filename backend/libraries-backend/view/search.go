@@ -28,19 +28,34 @@ type SearchClassesResult struct {
 	Classes []SearchResultClass `json:"classes"`
 }
 
+// SearchVisibility limits a search to one workspace. Roots are the packages inside that workspace the caller
+// can read. An empty Roots list matches nothing. A system administrator's only root is the workspace id.
+type SearchVisibility struct {
+	Roots []string
+}
+
+// PackageVisibilityRoots is the portal-backend answer for one workspace.
+type PackageVisibilityRoots struct {
+	Roots []string `json:"roots"`
+}
+
 type SearchLibrariesReq struct {
+	Workspace  string
 	TextFilter string
 	Language   Language
 	Repository string
 	Limit      int
 	Page       int
+	Visibility SearchVisibility
 }
 
 type SearchClassesReq struct {
+	Workspace  string
 	TextFilter string
 	LibraryId  string
 	Version    string
 	Kind       []ClassKind
 	Limit      int
 	Page       int
+	Visibility SearchVisibility
 }

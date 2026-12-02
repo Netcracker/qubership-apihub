@@ -1,0 +1,144 @@
+package service
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
+	"github.com/shaj13/go-guardian/v2/auth"
+)
+
+func callerContext(userId string) context.Context {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = auth.RequestWithUser(auth.NewUserInfo(userId, userId, []string{}, auth.Extensions{}), req)
+	return secctx.MakeUserContext(req)
+}
+
+// permissionFixtures answers the two reads a permission check makes: the caller's direct library roles,
+// and the parent package as seen by the caller.
+type permissionFixtures struct {
+	client.ApihubClient
+	repository.MemberRepository
+
+	member        *entity.LibraryMemberRoleEntity
+	callerPackage *view.SimplePackage
+	callerReads   int
+}
+
+func (f *permissionFixtures) Get(context.Context, string, string) (*entity.LibraryMemberRoleEntity, error) {
+	return f.member, nil
+}
+
+func (f *permissionFixtures) GetPackageById(ctx context.Context, id string) (*view.SimplePackage, error) {
+	if secctx.IsSystem(ctx) {
+		return &view.SimplePackage{Id: id}, nil
+	}
+	f.callerReads++
+	return f.callerPackage, nil
+}
+
+func (f *permissionFixtures) GetExistingRoles(context.Context) (*view.PackageRoles, error) {
+	return &view.PackageRoles{Roles: []view.PackageRole{
+		{RoleId: "Viewer", Permissions: []view.RolePermission{view.ReadPermission}},
+		{RoleId: "Admin", Permissions: []view.RolePermission{view.ReadPermission, view.UserAccessManagementPermission}},
+	}}, nil
+}
+
+func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
+	fixtures := &permissionFixtures{
+		callerPackage: &view.SimplePackage{
+			Id:              "group",
+			UserPermissions: []string{string(view.ReadPermission)},
+		},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{
+		LibraryId:       "group.lib",
+		ParentPackageId: "group",
+		DefaultRole:     "Admin",
+	}
+	ctx := callerContext("alice")
+
+	allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
+	if err != nil || !allowed {
+		t.Fatalf("read from the parent package: allowed=%v err=%v", allowed, err)
+	}
+	allowed, err = authz.HasLibraryPermission(ctx, library, view.UserAccessManagementPermission)
+	if err != nil || allowed {
+		t.Fatalf("library default role must not grant access: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads == 0 {
+		t.Fatal("parent package was not read as the caller")
+	}
+}
+
+func TestHasLibraryPermissionKeepsDirectLibraryRoles(t *testing.T) {
+	fixtures := &permissionFixtures{
+		member:        &entity.LibraryMemberRoleEntity{Roles: []string{"Admin"}},
+		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.ReadPermission)}},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "Viewer"}
+
+	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.UserAccessManagementPermission)
+	if err != nil || !allowed {
+		t.Fatalf("direct library role: allowed=%v err=%v", allowed, err)
+	}
+}
+
+func TestHasLibraryPermissionWithoutParentGrantsNoDefaultRole(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "lib", DefaultRole: "Viewer"}
+
+	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.ReadPermission)
+	if err != nil || allowed {
+		t.Fatalf("library without a parent: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads != 0 {
+		t.Fatal("looked up a parent package the library does not have")
+	}
+}
+
+func TestHasLibraryPermissionRequiresACaller(t *testing.T) {
+	fixtures := &permissionFixtures{
+		callerPackage: &view.SimplePackage{UserPermissions: []string{string(view.ReadPermission)}},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "Admin"}
+
+	allowed, err := authz.HasLibraryPermission(context.Background(), library, view.ReadPermission)
+	if err != nil || allowed {
+		t.Fatalf("anonymous caller: allowed=%v err=%v", allowed, err)
+	}
+}
+
+func TestCanCreateLibraryUsesParentPackagePermissions(t *testing.T) {
+	fixtures := &permissionFixtures{
+		callerPackage: &view.SimplePackage{
+			Id:              "group",
+			UserPermissions: []string{string(view.ReadPermission)},
+		},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+
+	allowed, err := authz.CanCreateLibrary(callerContext("alice"), "group")
+	if err != nil || allowed {
+		t.Fatalf("parent package without create: allowed=%v err=%v", allowed, err)
+	}
+
+	fixtures.callerPackage.UserPermissions = append(
+		fixtures.callerPackage.UserPermissions,
+		string(view.CreateAndUpdatePackagePermission),
+	)
+	allowed, err = authz.CanCreateLibrary(callerContext("alice"), "group")
+	if err != nil || !allowed {
+		t.Fatalf("parent package with create: allowed=%v err=%v", allowed, err)
+	}
+}

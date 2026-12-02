@@ -152,11 +152,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to create the registry client: %v", err)
 	}
-	libraryService := service.NewLibraryService(libraryRepository, memberRepository, registryService, registryClient)
+	searchVisibilityService := service.NewSearchVisibilityService(apihubClient)
+	libraryService := service.NewLibraryService(libraryRepository, memberRepository, registryService, registryClient, searchVisibilityService)
 	libraryVersionService := service.NewLibraryVersionService(libraryVersionRepository, buildService, registryService, registryClient)
 	changesService := service.NewChangesService(comparisonRepository, libraryVersionRepository)
 	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient)
-	searchService := service.NewSearchService(libraryContentRepository)
+	searchService := service.NewSearchService(libraryContentRepository, searchVisibilityService)
 	contentService := service.NewContentService(libraryContentRepository, libraryVersionRepository)
 	mcpService := service.NewMCPService(libraryService, libraryVersionService, buildService, contentService, searchService,
 		changesService, authorizationService)

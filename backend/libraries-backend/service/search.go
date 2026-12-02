@@ -8,18 +8,19 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
-// SearchService searches the content of tracked libraries. It is scoped to this service and does not
-// federate with portal-backend's operation search.
+// SearchService searches the content of tracked libraries. Results are limited to libraries the caller
+// may read, using the same package visibility portal-backend applies to its own search.
 type SearchService interface {
 	SearchClasses(ctx context.Context, req view.SearchClassesReq) (*view.SearchClassesResult, error)
 }
 
-func NewSearchService(contentRepository repository.LibraryContentRepository) SearchService {
-	return searchServiceImpl{contentRepository: contentRepository}
+func NewSearchService(contentRepository repository.LibraryContentRepository, searchVisibility SearchVisibilityService) SearchService {
+	return searchServiceImpl{contentRepository: contentRepository, searchVisibility: searchVisibility}
 }
 
 type searchServiceImpl struct {
 	contentRepository repository.LibraryContentRepository
+	searchVisibility  SearchVisibilityService
 }
 
 func (s searchServiceImpl) SearchClasses(ctx context.Context, req view.SearchClassesReq) (*view.SearchClassesResult, error) {
@@ -28,6 +29,11 @@ func (s searchServiceImpl) SearchClasses(ctx context.Context, req view.SearchCla
 			return nil, invalidParameter("kind", kind)
 		}
 	}
+	visibility, err := s.searchVisibility.Resolve(ctx, req.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	req.Visibility = visibility
 
 	ents, err := s.contentRepository.SearchClasses(ctx, req)
 	if err != nil {
