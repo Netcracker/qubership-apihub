@@ -60,13 +60,14 @@ user’s sort choice **per package** in **browser local storage**, and loads row
      - `textFilter` = Search value when the user typed in Search
      - `sortBy`, `sortOrder` = values from the selected row in the table above
      - `limit`, `page` = paging as today
-   - The selected sort option determines the header of the date column and the list item field that the column shows:
+   - Each item of the response always contains both dates, `firstPublishedAt` and `createdAt`. The table has one
+   date column; the selected sort option sets the header of that column and the date it shows:
 
-     | Selected sort | Date column header | List item field |
-     | ------------- | ------------------ | --------------- |
-     | First Publication Date | First Publication Date | `firstPublishedAt` (first revision) |
-     | Last revision date | Last Revision Date | `createdAt` (latest revision) |
-     | Version Name | First Publication Date | `firstPublishedAt` (first revision) |
+     | Selected sort option | Date column header | Date shown |
+     | --------------------------------------------- | ----------------------- | ------------------- |
+     | First Publication Date (Newest) or (Oldest) | First Publication Date | `firstPublishedAt` |
+     | Last revision date (Newest) or (Oldest) | Last Revision Date | `createdAt` |
+     | Version Name (A–Z) or (Z–A) | First Publication Date | `firstPublishedAt` |
 
 4. User changes the sort selection.
    - The Portal reloads the list with the new query parameters.
