@@ -50,7 +50,7 @@
     "@tanstack/react-query-devtools": "^4.43.0",
     "@tanstack/react-table": "8.8.0",
     "@types/lodash-es": "4.17.12",
-    "comlink": "4.4.1",
+    "comlink": "4.4.2",
     "compare-versions": "^6.1.1",
     "dayjs": "1.11.23",
     "fast-equals": "6.0.2",
