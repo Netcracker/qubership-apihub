@@ -32,6 +32,7 @@ describe('servicesToPromote', () => {
         createService('service-a'),
         createService('service-b'),
         createService('service-n', false),
+        createService('service-u'),
         createService('service-x'),
       ],
       snapshotPublications: [

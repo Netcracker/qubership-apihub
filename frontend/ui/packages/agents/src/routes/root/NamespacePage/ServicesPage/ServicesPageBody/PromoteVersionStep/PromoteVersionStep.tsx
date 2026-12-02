@@ -54,6 +54,8 @@ import {
 } from '../../ServicesPageProvider/servicesSteps'
 import { useSetStepStatus } from '../../ServicesPageProvider/ServicesStepsProvider'
 
+const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
+
 export const PromoteVersionStep: FC = memo(() => {
   const [promoteVersion, isPromoting] = usePromoteVersion()
   const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
@@ -86,9 +88,10 @@ export const PromoteVersionStep: FC = memo(() => {
   const [searchValue, setSearchValue] = useState('')
   const [bwcStatusFilter, setBwcStatusFilter] = useState<BwcStatus>()
   const [showOnlyPromotable, setShowOnlyPromotable] = useState(false)
+  const listedServicesToPromote = areServicesToPromoteLoading ? EMPTY_SERVICES_TO_PROMOTE : servicesToPromote
   const shownServicesToPromote = useMemo(
-    () => filterByBwcStatus(servicesToPromote, bwcStatusFilter),
-    [bwcStatusFilter, servicesToPromote],
+    () => filterByBwcStatus(listedServicesToPromote, bwcStatusFilter),
+    [bwcStatusFilter, listedServicesToPromote],
   )
 
   const promotableFilter = useCallback(
@@ -212,7 +215,7 @@ export const PromoteVersionStep: FC = memo(() => {
 
         <SearchAndFilter>
           <BwcStatusFilter
-            counts={getBwcStatusCounts(servicesToPromote)}
+            counts={getBwcStatusCounts(listedServicesToPromote)}
             value={bwcStatusFilter}
             onChange={setBwcStatusFilter}
           />
