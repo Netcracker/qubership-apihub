@@ -24,7 +24,7 @@ The full contract is [`docs/api/LIBRARIES_API.yaml`](docs/api/LIBRARIES_API.yaml
 | System | `GET /api/v1/system/info` — backend and last-seen `java-task-consumer` version |
 | Build worker | `GET /api/v1/java-builders/{builderId}/tasks?version=…`, `POST /api/v1/java-builders/{builderId}/status` |
 | Favorites | `GET /api/v1/favorites/libraries`, `PUT`/`DELETE /api/v1/favorites/libraries/{libraryId}` |
-| Members | `GET /api/v1/libraries/{libraryId}/members`, `PUT`/`DELETE .../members/{userId}` |
+| Members | `GET .../availableRoles`, `GET .../members`, `PUT`/`DELETE .../members/{userId}` |
 | Search | `GET /api/v1/search/libraries`, `GET /api/v1/search/classes` |
 
 The worker endpoints are the contract in [backend-api.md](../java-task-consumer/docs/backend-api.md), verified by the

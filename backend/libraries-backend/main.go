@@ -213,6 +213,7 @@ func main() {
 	r.HandleFunc("/api/v1/favorites/libraries/{libraryId}", authenticator.Secure(libraryController.DeleteFavoriteLibrary)).Methods(http.MethodDelete)
 
 	// Members and roles
+	r.HandleFunc("/api/v1/libraries/{libraryId}/availableRoles", authenticator.Secure(memberController.GetAvailableRoles)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/members", authenticator.Secure(memberController.GetMembers)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.PutMember)).Methods(http.MethodPut)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.DeleteMember)).Methods(http.MethodDelete)

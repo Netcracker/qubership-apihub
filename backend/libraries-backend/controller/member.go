@@ -12,6 +12,7 @@ import (
 
 type MemberController interface {
 	GetMembers(w http.ResponseWriter, r *http.Request)
+	GetAvailableRoles(w http.ResponseWriter, r *http.Request)
 	PutMember(w http.ResponseWriter, r *http.Request)
 	DeleteMember(w http.ResponseWriter, r *http.Request)
 }
@@ -52,6 +53,23 @@ func (c memberControllerImpl) GetMembers(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, members)
+}
+
+func (c memberControllerImpl) GetAvailableRoles(w http.ResponseWriter, r *http.Request) {
+	ctx := secctx.MakeUserContext(r)
+	libraryId := getStringParam(r, "libraryId")
+
+	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.ReadPermission)
+	if library == nil {
+		return
+	}
+
+	roles, err := c.memberService.AvailableRoles(ctx, *library)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to get the available roles", err)
+		return
+	}
+	c.responder.RespondWithJson(w, http.StatusOK, roles)
 }
 
 // PutMember replaces the user's whole role set on this library. An empty array clears the direct roles; the

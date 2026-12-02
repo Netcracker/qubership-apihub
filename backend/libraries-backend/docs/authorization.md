@@ -34,6 +34,7 @@ and admin roles hold both.
 | Operation | Permission | Allowed | Denied |
 |---|---|---|---|
 | Read library, versions, classes, changes, build status | read | Viewer and everyone above | No role |
+| List available roles | read | Viewer and everyone above | No role |
 | Favorite or unfavorite | read | Viewer | No role |
 | Patch a library | create and update | Owner, package admin, system administrator | Viewer, editor |
 | Create a library in the parent package | create and update on the parent | Owner, package admin, system administrator | Viewer, editor, no role |

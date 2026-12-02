@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
+	"sort"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
@@ -16,6 +18,10 @@ import (
 
 type MemberService interface {
 	List(ctx context.Context, library view.Library) (*view.Members, error)
+	// AvailableRoles lists the roles the caller may assign on the library. The ceiling is the highest
+	// rank among the caller's direct roles on the library and the roles available on the parent package.
+	// A system administrator receives every role except none.
+	AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error)
 	SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error
 	Delete(ctx context.Context, library view.Library, userId string) error
 }
@@ -75,6 +81,64 @@ func (m memberServiceImpl) userName(ctx context.Context, userId string) string {
 		return ""
 	}
 	return user.Name
+}
+
+func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error) {
+	catalogue, err := m.authorizationService.KnownRoles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if secctx.IsSysadm(ctx) {
+		return &view.PackageRoles{Roles: rolesAtOrBelow(catalogue, math.MaxInt)}, nil
+	}
+
+	maxRank := -1
+	userId := secctx.GetUserId(ctx)
+	if userId != "" {
+		member, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
+		}
+		if member != nil {
+			for _, roleId := range member.Roles {
+				if role, known := catalogue[roleId]; known && role.Rank > maxRank {
+					maxRank = role.Rank
+				}
+			}
+		}
+	}
+	if library.ParentPackageId != "" {
+		parentRoles, err := m.apihubClient.GetAvailableRoles(ctx, library.ParentPackageId)
+		if err != nil {
+			return nil, err
+		}
+		if parentRoles != nil {
+			for _, role := range parentRoles.Roles {
+				if role.Rank > maxRank {
+					maxRank = role.Rank
+				}
+			}
+		}
+	}
+	return &view.PackageRoles{Roles: rolesAtOrBelow(catalogue, maxRank)}, nil
+}
+
+// rolesAtOrBelow returns the catalogue roles at or below maxRank, except none, highest rank first.
+func rolesAtOrBelow(catalogue map[string]view.PackageRole, maxRank int) []view.PackageRole {
+	roles := make([]view.PackageRole, 0)
+	for _, role := range catalogue {
+		if role.RoleId == view.NoneRoleId || role.Rank > maxRank {
+			continue
+		}
+		roles = append(roles, role)
+	}
+	sort.Slice(roles, func(i, j int) bool {
+		if roles[i].Rank != roles[j].Rank {
+			return roles[i].Rank > roles[j].Rank
+		}
+		return roles[i].RoleId < roles[j].RoleId
+	})
+	return roles
 }
 
 func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error {

@@ -204,7 +204,9 @@ func (a apihubClientImpl) GetAvailableRoles(ctx context.Context, packageId strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to get available roles for package %s: %w", packageId, err)
 	}
-	if resp.StatusCode() == http.StatusNotFound {
+	// A missing package, or a caller who cannot read it, contributes no roles. A library can still
+	// answer from the caller's direct roles on the library.
+	if resp.StatusCode() == http.StatusNotFound || resp.StatusCode() == http.StatusForbidden {
 		return nil, nil
 	}
 	if resp.StatusCode() != http.StatusOK {

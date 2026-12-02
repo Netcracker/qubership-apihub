@@ -960,6 +960,34 @@ paths:
           $ref: "#/components/responses/LibraryNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/availableRoles":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Roles
+      summary: Get available roles for a library
+      description: |
+        Roles the caller may assign on this library. Requires `read`. The list is every catalogue role at or
+        below the caller's highest rank, except `none`. That rank is the higher of the caller's direct roles
+        on the library and the roles available on the parent package. A system administrator receives every
+        role except `none`.
+      operationId: getLibraryAvailableRoles
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableRoles"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   "/api/v1/libraries/{libraryId}/members":
     parameters:
       - $ref: "#/components/parameters/libraryId"
@@ -1760,6 +1788,44 @@ components:
         severity:
           description: The most severe severity among the class's changes.
           $ref: "#/components/schemas/ChangeSeverityEnum"
+    AvailableRoles:
+      type: object
+      required:
+        - roles
+      properties:
+        roles:
+          type: array
+          description: Roles the caller may assign, highest rank first.
+          items:
+            $ref: "#/components/schemas/Role"
+    Role:
+      type: object
+      description: A role from the portal-backend catalogue.
+      required:
+        - roleId
+        - role
+        - permissions
+        - rank
+      properties:
+        roleId:
+          type: string
+          description: Role id, the lowercase slug the catalogue stores.
+          example: editor
+        role:
+          type: string
+          description: Display name.
+          example: Editor
+        readOnly:
+          type: boolean
+          description: True when the role cannot be changed or deleted in portal-backend.
+        permissions:
+          type: array
+          items:
+            type: string
+          example: ["read", "manage_draft_version", "manage_release_version"]
+        rank:
+          type: integer
+          description: A caller may assign this role when their highest role rank is at least this value.
     Member:
       type: object
       required:

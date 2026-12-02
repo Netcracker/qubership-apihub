@@ -12,6 +12,9 @@ const (
 	AccessTokenManagementPermission  RolePermission = "access_token_management"
 )
 
+// NoneRoleId is the catalogue role that grants nothing. Available-role lists leave it out.
+const NoneRoleId = "none"
+
 // AllRolePermissions is every permission this service checks, in a stable order.
 func AllRolePermissions() []RolePermission {
 	return []RolePermission{
