@@ -28,10 +28,11 @@ func (s *mcpBusinessMetricMonitoringStub) IncreaseBusinessMetricCounter(userID, 
 
 type mcpBusinessMetricRoleStub struct {
 	mcpSearchRoleStub
+	denyRead bool
 }
 
-func (mcpBusinessMetricRoleStub) HasRequiredPermissions(context.Context, string, ...view.RolePermission) (bool, error) {
-	return true, nil
+func (s mcpBusinessMetricRoleStub) HasRequiredPermissions(context.Context, string, ...view.RolePermission) (bool, error) {
+	return !s.denyRead, nil
 }
 
 type mcpBusinessMetricOperationStub struct {
@@ -71,6 +72,7 @@ func TestMCPToolBusinessMetrics(t *testing.T) {
 		arguments     map[string]any
 		currentMetric string
 		legacyMetric  string
+		requiredArg   string
 	}{
 		{
 			name:          ToolNameSearchOperations,
@@ -79,6 +81,7 @@ func TestMCPToolBusinessMetrics(t *testing.T) {
 			arguments:     map[string]any{"group": packageID, "query": "pets"},
 			currentMetric: metrics.MCPSearchToolCalled,
 			legacyMetric:  metrics.MCPLegacySearchToolCalled,
+			requiredArg:   "query",
 		},
 		{
 			name:          ToolNameGetOperationSpec,
@@ -87,6 +90,7 @@ func TestMCPToolBusinessMetrics(t *testing.T) {
 			arguments:     map[string]any{"packageId": packageID, "operationId": "list-pets", "version": "2.0"},
 			currentMetric: metrics.MCPGetSpecToolCalled,
 			legacyMetric:  metrics.MCPLegacyGetSpecToolCalled,
+			requiredArg:   "version",
 		},
 		{
 			name:          ToolNameGetOperationDiff,
@@ -95,6 +99,7 @@ func TestMCPToolBusinessMetrics(t *testing.T) {
 			arguments:     map[string]any{"packageId": packageID, "operationId": "list-pets", "version": "2.0", "previousVersion": "1.0"},
 			currentMetric: metrics.MCPGetDiffToolCalled,
 			legacyMetric:  metrics.MCPLegacyGetDiffToolCalled,
+			requiredArg:   "previousVersion",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -108,30 +113,57 @@ func TestMCPToolBusinessMetrics(t *testing.T) {
 				{"legacy", tt.legacy, tt.legacyMetric, legacyKey},
 			} {
 				t.Run(path.name, func(t *testing.T) {
-					monitoring := &mcpBusinessMetricMonitoringStub{}
-					operations := &mcpBusinessMetricOperationStub{}
-					m := mcpService{
-						monitoringService: monitoring,
-						operationService:  operations,
-						roleService:       mcpBusinessMetricRoleStub{},
-						systemInfoService: mcpSearchSystemInfoStub{},
-					}
-					arguments := make(map[string]any, len(tt.arguments)+1)
-					for key, value := range tt.arguments {
-						arguments[key] = value
-					}
-					if path.name == "current" {
-						arguments["apiType"] = string(view.RestApiType)
-					}
-					result, err := path.execute(m, ctx, mcp.CallToolRequest{
-						Params: mcp.CallToolParams{Arguments: arguments},
-					})
+					for _, request := range []struct {
+						name     string
+						invalid  bool
+						denyRead bool
+					}{
+						{name: "valid"},
+						{name: "missing argument", invalid: true},
+						{name: "permission denied", denyRead: true},
+					} {
+						if request.denyRead && tt.name == ToolNameSearchOperations {
+							continue
+						}
+						t.Run(request.name, func(t *testing.T) {
+							monitoring := &mcpBusinessMetricMonitoringStub{}
+							operations := &mcpBusinessMetricOperationStub{}
+							m := mcpService{
+								monitoringService: monitoring,
+								operationService:  operations,
+								roleService:       mcpBusinessMetricRoleStub{denyRead: request.denyRead},
+								systemInfoService: mcpSearchSystemInfoStub{},
+							}
+							arguments := make(map[string]any, len(tt.arguments)+1)
+							for key, value := range tt.arguments {
+								arguments[key] = value
+							}
+							if path.name == "current" {
+								arguments["apiType"] = string(view.RestApiType)
+							}
+							if request.invalid {
+								delete(arguments, tt.requiredArg)
+							}
+							result, err := path.execute(m, ctx, mcp.CallToolRequest{
+								Params: mcp.CallToolParams{Arguments: arguments},
+							})
 
-					require.NoError(t, err)
-					require.NotNil(t, result)
-					require.False(t, result.IsError)
-					require.Equal(t, []string{tt.name}, operations.calls)
-					require.Equal(t, []mcpBusinessMetricCall{{userID: userID, metric: path.metric, key: path.key}}, monitoring.calls)
+							require.NoError(t, err)
+							require.NotNil(t, result)
+							if request.invalid || request.denyRead {
+								require.True(t, result.IsError)
+								require.Empty(t, operations.calls)
+							} else {
+								require.False(t, result.IsError)
+								require.Equal(t, []string{tt.name}, operations.calls)
+							}
+							if path.name == "current" && (request.invalid || request.denyRead) {
+								require.Empty(t, monitoring.calls)
+							} else {
+								require.Equal(t, []mcpBusinessMetricCall{{userID: userID, metric: path.metric, key: path.key}}, monitoring.calls)
+							}
+						})
+					}
 				})
 			}
 		})

@@ -118,6 +118,8 @@ func resolveMCPSearchVersions(release string) []string {
 }
 
 func (m mcpService) ExecuteLegacyRestSearchTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	mcpWorkspace := m.systemInfoService.GetAiMCPConfig().Workspace
 	group := req.GetString("group", mcpWorkspace)
 	if err := validateMCPGroup(group, mcpWorkspace); err != nil {
@@ -131,10 +133,16 @@ func (m mcpService) ExecuteLegacyRestSearchTool(ctx context.Context, req mcp.Cal
 	)
 	observeMCPToolCall(ctx, LegacyToolNameSearchRestOperations, string(view.RestApiType))
 	log.Debugf("%s: delegating to %s with apiType=rest", LegacyToolNameSearchRestOperations, ToolNameSearchOperations)
-	return m.executeSearchTool(ctx, withInjectedMCPArg(req, "apiType", string(view.RestApiType)), nil)
+	searchReq, err := makeMCPSearchRequest(withInjectedMCPArg(req, "apiType", string(view.RestApiType)), mcpWorkspace, resolveMCPSearchPackageIds([]string{group}, mcpWorkspace))
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	return m.executeSearchCore(ctx, searchReq, ToolNameSearchOperations)
 }
 
 func (m mcpService) ExecuteLegacyRestGetSpecTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	if packageId, err := req.RequireString("packageId"); err == nil {
 		userID := secctx.GetUserId(ctx)
 		m.monitoringService.IncreaseBusinessMetricCounter(
@@ -145,10 +153,16 @@ func (m mcpService) ExecuteLegacyRestGetSpecTool(ctx context.Context, req mcp.Ca
 		observeMCPToolCall(ctx, LegacyToolNameGetRestOperationSpec, string(view.RestApiType))
 	}
 	log.Debugf("%s: delegating to %s with apiType=rest", LegacyToolNameGetRestOperationSpec, ToolNameGetOperationSpec)
-	return m.executeGetSpecTool(ctx, withInjectedMCPArg(req, "apiType", string(view.RestApiType)), nil)
+	searchReq, err := m.makeMCPGetSpecRequest(ctx, withInjectedMCPArg(req, "apiType", string(view.RestApiType)))
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	return m.executeGetSpecTool(ctx, searchReq)
 }
 
 func (m mcpService) ExecuteLegacyRestGetOperationDiffTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	if packageId, err := req.RequireString("packageId"); err == nil {
 		userID := secctx.GetUserId(ctx)
 		m.monitoringService.IncreaseBusinessMetricCounter(
@@ -159,55 +173,63 @@ func (m mcpService) ExecuteLegacyRestGetOperationDiffTool(ctx context.Context, r
 		observeMCPToolCall(ctx, LegacyToolNameGetRestOperationDiff, string(view.RestApiType))
 	}
 	log.Debugf("%s: delegating to %s with apiType=rest", LegacyToolNameGetRestOperationDiff, ToolNameGetOperationDiff)
-	return m.executeGetOperationDiffTool(ctx, withInjectedMCPArg(req, "apiType", string(view.RestApiType)), nil)
+	diffReq, err := m.makeMCPOperationDiffRequest(ctx, withInjectedMCPArg(req, "apiType", string(view.RestApiType)))
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	return m.executeGetOperationDiffTool(ctx, diffReq)
 }
 
 // ExecuteGetSpecTool executes the get_api_operation_specification tool
 func (m mcpService) ExecuteGetSpecTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return m.executeGetSpecTool(ctx, req, m.mcpBusinessMetricRecorder(ctx, metrics.MCPGetSpecToolCalled))
-}
-
-func (m mcpService) executeGetSpecTool(ctx context.Context, req mcp.CallToolRequest, recordBusinessMetric func(apiType, packageId string)) (*mcp.CallToolResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
 	defer cancel()
-	packageId, err := req.RequireString("packageId")
+	searchReq, err := m.makeMCPGetSpecRequest(ctx, req)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
+	}
+	m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.MCPGetSpecToolCalled, mcpMetricKey(ctx, searchReq.ApiType, searchReq.PackageId))
+	return m.executeGetSpecTool(ctx, searchReq)
+}
+
+func (m mcpService) makeMCPGetSpecRequest(ctx context.Context, req mcp.CallToolRequest) (view.OperationBasicSearchReq, error) {
+	packageId, err := req.RequireString("packageId")
+	if err != nil {
+		return view.OperationBasicSearchReq{}, err
 	}
 	sufficientPrivileges, err := m.roleService.HasRequiredPermissions(ctx, packageId, view.ReadPermission)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Failed to check user privileges: %s", err.Error())), nil
+		return view.OperationBasicSearchReq{}, fmt.Errorf("Failed to check user privileges: %s", err.Error())
 	}
 	if !sufficientPrivileges {
-		return mcp.NewToolResultError(exception.InsufficientPrivilegesMsg), nil
+		return view.OperationBasicSearchReq{}, fmt.Errorf(exception.InsufficientPrivilegesMsg)
 	}
 	apiType, err := requireMCPApiType(req, view.RestApiType, view.AsyncapiApiType)
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return view.OperationBasicSearchReq{}, err
 	}
 	operationId, err := req.RequireString("operationId")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return view.OperationBasicSearchReq{}, err
 	}
 	version, err := req.RequireString("version")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return view.OperationBasicSearchReq{}, err
 	}
 
-	if recordBusinessMetric != nil {
-		recordBusinessMetric(apiType, packageId)
-	}
-	observeMCPToolCall(ctx, ToolNameGetOperationSpec, apiType)
-
-	log.Debugf("get_api_operation_specification: apiType=%s, operationId=%s, packageId=%s, version=%s", apiType, operationId, packageId, version)
-
-	searchReq := view.OperationBasicSearchReq{
+	return view.OperationBasicSearchReq{
 		PackageId:   packageId,
 		Version:     version,
 		OperationId: operationId,
 		ApiType:     apiType,
 		IncludeData: true,
-	}
+	}, nil
+}
+
+func (m mcpService) executeGetSpecTool(ctx context.Context, searchReq view.OperationBasicSearchReq) (*mcp.CallToolResult, error) {
+	observeMCPToolCall(ctx, ToolNameGetOperationSpec, searchReq.ApiType)
+
+	log.Debugf("get_api_operation_specification: apiType=%s, operationId=%s, packageId=%s, version=%s", searchReq.ApiType, searchReq.OperationId, searchReq.PackageId, searchReq.Version)
 
 	operationViewInterface, err := m.operationService.GetOperation(ctx, searchReq)
 	if err != nil {
@@ -232,22 +254,27 @@ func (m mcpService) executeGetSpecTool(ctx context.Context, req mcp.CallToolRequ
 //
 // Deprecated: Use ExecuteSearchToolV3.
 func (m mcpService) ExecuteSearchTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return m.executeSearchTool(ctx, req, m.mcpBusinessMetricRecorder(ctx, metrics.MCPSearchToolCalled))
-}
-
-func (m mcpService) executeSearchTool(ctx context.Context, req mcp.CallToolRequest, recordBusinessMetric func(apiType, packageId string)) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	workspace := m.systemInfoService.GetAiMCPConfig().Workspace
 	group := req.GetString("group", "")
 	if err := validateMCPGroup(group, workspace); err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	return m.executeSearchCore(ctx, req, workspace, resolveMCPSearchPackageIds([]string{group}, workspace), recordBusinessMetric, ToolNameSearchOperations)
+	searchReq, err := makeMCPSearchRequest(req, workspace, resolveMCPSearchPackageIds([]string{group}, workspace))
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.MCPSearchToolCalled, mcpMetricKey(ctx, searchReq.ApiType, strings.Join(searchReq.PackageIds, ",")))
+	return m.executeSearchCore(ctx, searchReq, ToolNameSearchOperations)
 }
 
 // ExecuteSearchToolV2 searches a caller-supplied workspace with an optional group.
 //
 // Deprecated: Use ExecuteSearchToolV3.
 func (m mcpService) ExecuteSearchToolV2(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	workspace, err := req.RequireString("workspace")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
@@ -256,11 +283,18 @@ func (m mcpService) ExecuteSearchToolV2(ctx context.Context, req mcp.CallToolReq
 	if err := validateMCPGroup(group, workspace); err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	return m.executeSearchCore(ctx, req, workspace, resolveMCPSearchPackageIds([]string{group}, workspace), m.mcpBusinessMetricRecorder(ctx, metrics.MCPSearchV2ToolCalled), ToolNameSearchOperationsV2)
+	searchReq, err := makeMCPSearchRequest(req, workspace, resolveMCPSearchPackageIds([]string{group}, workspace))
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.MCPSearchV2ToolCalled, mcpMetricKey(ctx, searchReq.ApiType, strings.Join(searchReq.PackageIds, ",")))
+	return m.executeSearchCore(ctx, searchReq, ToolNameSearchOperationsV2)
 }
 
 // ExecuteSearchToolV3 searches a caller-supplied workspace with optional group filters.
 func (m mcpService) ExecuteSearchToolV3(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
+	defer cancel()
 	workspace, err := req.RequireString("workspace")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
@@ -272,19 +306,22 @@ func (m mcpService) ExecuteSearchToolV3(ctx context.Context, req mcp.CallToolReq
 	if err := validateMCPGroups(groups, workspace); err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	return m.executeSearchCore(ctx, req, workspace, resolveMCPSearchPackageIds(groups, workspace), m.mcpBusinessMetricRecorder(ctx, metrics.MCPSearchV3ToolCalled), ToolNameSearchOperationsV3)
-}
-
-func (m mcpService) executeSearchCore(ctx context.Context, req mcp.CallToolRequest, workspace string, packageIds []string, recordBusinessMetric func(apiType, packageId string), tool string) (*mcp.CallToolResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
-	defer cancel()
-	apiType, err := requireMCPTypeParam(req, string(view.RestApiType), string(view.GraphqlApiType), string(view.AsyncapiApiType), view.ContractTypeDdl, view.ContractTypeMcp)
+	searchReq, err := makeMCPSearchRequest(req, workspace, resolveMCPSearchPackageIds(groups, workspace))
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
+	m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.MCPSearchV3ToolCalled, mcpMetricKey(ctx, searchReq.ApiType, strings.Join(searchReq.PackageIds, ",")))
+	return m.executeSearchCore(ctx, searchReq, ToolNameSearchOperationsV3)
+}
+
+func makeMCPSearchRequest(req mcp.CallToolRequest, workspace string, packageIds []string) (view.SearchQueryReq, error) {
+	apiType, err := requireMCPTypeParam(req, string(view.RestApiType), string(view.GraphqlApiType), string(view.AsyncapiApiType), view.ContractTypeDdl, view.ContractTypeMcp)
+	if err != nil {
+		return view.SearchQueryReq{}, err
+	}
 	q, err := req.RequireString("query")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return view.SearchQueryReq{}, err
 	}
 
 	limit := req.GetInt("limit", 100)
@@ -294,12 +331,7 @@ func (m mcpService) executeSearchCore(ctx context.Context, req mcp.CallToolReque
 
 	log.Debugf("search_api_operations: apiType=%s, query=%s, limit=%d, page=%d, packageIds=%s, releaseVersion=%s, workspace=%s", apiType, q, limit, page, packageIds, releaseVersion, workspace)
 
-	if recordBusinessMetric != nil {
-		recordBusinessMetric(apiType, strings.Join(packageIds, ","))
-	}
-	observeMCPToolCall(ctx, tool, apiType)
-
-	searchReq := view.SearchQueryReq{
+	return view.SearchQueryReq{
 		SearchString: q,
 		ApiType:      apiType,
 		PackageIds:   packageIds,
@@ -308,15 +340,19 @@ func (m mcpService) executeSearchCore(ctx context.Context, req mcp.CallToolReque
 		Status:       view.Release.String(),
 		Limit:        limit,
 		Page:         page,
-	}
-	visibleRoots, err := m.roleService.GetWorkspacePackageVisibilityRoots(ctx, workspace)
+	}, nil
+}
+
+func (m mcpService) executeSearchCore(ctx context.Context, searchReq view.SearchQueryReq, tool string) (*mcp.CallToolResult, error) {
+	observeMCPToolCall(ctx, tool, searchReq.ApiType)
+	visibleRoots, err := m.roleService.GetWorkspacePackageVisibilityRoots(ctx, searchReq.Workspace)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to resolve package visibility: %s", err.Error())), nil
 	}
 	searchReq.VisiblePackageRoots = visibleRoots
 
 	var payload map[string]any
-	switch apiType {
+	switch searchReq.ApiType {
 	case view.ContractTypeDdl:
 		searchResult, err := m.ddlContractService.GlobalSearchForDDL(ctx, searchReq)
 		if err != nil {
@@ -477,53 +513,75 @@ func (m mcpService) ExecuteListPackageVersionsTool(ctx context.Context, req mcp.
 
 // ExecuteGetOperationDiffTool executes the get_api_operation_diff tool
 func (m mcpService) ExecuteGetOperationDiffTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return m.executeGetOperationDiffTool(ctx, req, m.mcpBusinessMetricRecorder(ctx, metrics.MCPGetDiffToolCalled))
-}
-
-func (m mcpService) executeGetOperationDiffTool(ctx context.Context, req mcp.CallToolRequest, recordBusinessMetric func(apiType, packageId string)) (*mcp.CallToolResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, MCPToolCallTimeout)
 	defer cancel()
-	packageId, err := req.RequireString("packageId")
+	diffReq, err := m.makeMCPOperationDiffRequest(ctx, req)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
+	}
+	m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.MCPGetDiffToolCalled, mcpMetricKey(ctx, diffReq.apiType, diffReq.packageId))
+	return m.executeGetOperationDiffTool(ctx, diffReq)
+}
+
+type mcpOperationDiffRequest struct {
+	packageId       string
+	apiType         string
+	operationId     string
+	version         string
+	previousVersion string
+	severities      []string
+}
+
+func (m mcpService) makeMCPOperationDiffRequest(ctx context.Context, req mcp.CallToolRequest) (mcpOperationDiffRequest, error) {
+	packageId, err := req.RequireString("packageId")
+	if err != nil {
+		return mcpOperationDiffRequest{}, err
 	}
 	sufficientPrivileges, err := m.roleService.HasRequiredPermissions(ctx, packageId, view.ReadPermission)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Failed to check user privileges: %s", err.Error())), nil
+		return mcpOperationDiffRequest{}, fmt.Errorf("Failed to check user privileges: %s", err.Error())
 	}
 	if !sufficientPrivileges {
-		return mcp.NewToolResultError(exception.InsufficientPrivilegesMsg), nil
+		return mcpOperationDiffRequest{}, fmt.Errorf(exception.InsufficientPrivilegesMsg)
 	}
 	apiType, err := requireMCPApiType(req, view.RestApiType, view.AsyncapiApiType)
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return mcpOperationDiffRequest{}, err
 	}
 	operationId, err := req.RequireString("operationId")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return mcpOperationDiffRequest{}, err
 	}
 	previousVersion, err := req.RequireString("previousVersion")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return mcpOperationDiffRequest{}, err
 	}
 
 	version, err := req.RequireString("version")
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return mcpOperationDiffRequest{}, err
 	}
 	severities, err := getMCPSeverities(req)
 	if err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+		return mcpOperationDiffRequest{}, err
 	}
 
-	if recordBusinessMetric != nil {
-		recordBusinessMetric(apiType, packageId)
-	}
-	observeMCPToolCall(ctx, ToolNameGetOperationDiff, apiType)
+	return mcpOperationDiffRequest{
+		packageId:       packageId,
+		apiType:         apiType,
+		operationId:     operationId,
+		version:         version,
+		previousVersion: previousVersion,
+		severities:      severities,
+	}, nil
+}
 
-	log.Debugf("get_api_operation_diff: apiType=%s, operationId=%s, packageId=%s, version=%s, previousVersion=%s, severity=%v", apiType, operationId, packageId, version, previousVersion, severities)
+func (m mcpService) executeGetOperationDiffTool(ctx context.Context, req mcpOperationDiffRequest) (*mcp.CallToolResult, error) {
+	observeMCPToolCall(ctx, ToolNameGetOperationDiff, req.apiType)
 
-	operationChangesView, err := m.operationService.GetOperationChanges(ctx, packageId, version, operationId, packageId, previousVersion, "", severities)
+	log.Debugf("get_api_operation_diff: apiType=%s, operationId=%s, packageId=%s, version=%s, previousVersion=%s, severity=%v", req.apiType, req.operationId, req.packageId, req.version, req.previousVersion, req.severities)
+
+	operationChangesView, err := m.operationService.GetOperationChanges(ctx, req.packageId, req.version, req.operationId, req.packageId, req.previousVersion, "", req.severities)
 	if err != nil {
 		return nil, err
 	}
@@ -841,12 +899,6 @@ func (m mcpService) ExecuteGetMcpContractEntityTool(ctx context.Context, req mcp
 	log.Debugf("MCP tool get_mcp_contract_entity response: %s", string(payloadJSON))
 
 	return mcp.NewToolResultStructuredOnly(payload), nil
-}
-
-func (m mcpService) mcpBusinessMetricRecorder(ctx context.Context, metric string) func(apiType, packageId string) {
-	return func(apiType, packageId string) {
-		m.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metric, mcpMetricKey(ctx, apiType, packageId))
-	}
 }
 
 func mcpMetricKey(ctx context.Context, apiType string, packageId string) string {
