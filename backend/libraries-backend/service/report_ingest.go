@@ -128,6 +128,7 @@ func makeComparison(build entity.BuildEntity, previousVersion string, diff view.
 			changeCounts[changeEntity.Severity]++
 		}
 	}
+	changeCounts = view.ChangeCountsOrZero(changeCounts)
 
 	comparison := &entity.LibraryVersionComparisonEntity{
 		LibraryId:         build.LibraryId,

@@ -41,11 +41,28 @@ type ChangeSummary struct {
 	Version           string         `json:"version"`
 	PreviousLibraryId string         `json:"previousLibraryId"`
 	PreviousVersion   string         `json:"previousVersion"`
-	ChangeCounts      map[string]int `json:"changeCounts,omitempty"`
+	ChangeCounts      map[string]int `json:"changeCounts"`
 	OpenCount         int            `json:"openCount"`
 	NoContent         bool           `json:"noContent"`
 	BuilderVersion    string         `json:"builderVersion,omitempty"`
 	LastActive        time.Time      `json:"lastActive"`
+}
+
+// ChangeCountsOrZero returns counts when it has entries. A nil or empty map becomes every counted
+// change type and severity, each set to zero.
+func ChangeCountsOrZero(counts map[string]int) map[string]int {
+	if len(counts) > 0 {
+		return counts
+	}
+	return map[string]int{
+		string(ChangeTypeAdded):           0,
+		string(ChangeTypeRemoved):         0,
+		string(ChangeTypeChanged):         0,
+		string(ChangeTypeDeprecated):      0,
+		string(ChangeSeverityBreaking):    0,
+		string(ChangeSeverityNonBreaking): 0,
+		string(ChangeSeverityAnnotation):  0,
+	}
 }
 
 type Change struct {

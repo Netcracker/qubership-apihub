@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -244,6 +245,24 @@ func TestIsReportableChange(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMakeComparisonWithNoChangesReportsZeroCounts(t *testing.T) {
+	build := entity.BuildEntity{LibraryId: "lib-1", Version: "2.0.0"}
+	comparison, changes, err := makeComparison(build, "1.0.0", view.DiffReport{})
+	if err != nil {
+		t.Fatalf("makeComparison failed: %v", err)
+	}
+	if len(changes) != 0 {
+		t.Fatalf("got %d changes, want none", len(changes))
+	}
+	if !comparison.NoContent {
+		t.Error("a comparison with no changes is marked as having content")
+	}
+	if comparison.OpenCount != 0 {
+		t.Errorf("openCount is %d, want 0", comparison.OpenCount)
+	}
+	assertZeroChangeCounts(t, comparison.ChangeCounts)
 }
 
 func TestMakeComparisonDropsModifiedClassWithNoDelta(t *testing.T) {
@@ -653,5 +672,35 @@ func TestInventoryBuilderSharesDataAcrossVersions(t *testing.T) {
 	}
 	if firstContent.Classes[0].DataHash != secondContent.Classes[0].DataHash {
 		t.Error("the same class in two versions does not share a data row")
+	}
+}
+
+func TestMakeChangeSummaryViewSendsZeroCounts(t *testing.T) {
+	for _, counts := range []map[string]int{nil, {}} {
+		summary := entity.MakeChangeSummaryView(entity.LibraryVersionComparisonEntity{ChangeCounts: counts})
+		body, err := json.Marshal(summary)
+		if err != nil {
+			t.Fatalf("marshal failed: %v", err)
+		}
+		var decoded struct {
+			ChangeCounts map[string]int `json:"changeCounts"`
+		}
+		if err := json.Unmarshal(body, &decoded); err != nil {
+			t.Fatalf("unmarshal failed: %v", err)
+		}
+		assertZeroChangeCounts(t, decoded.ChangeCounts)
+	}
+}
+
+func assertZeroChangeCounts(t *testing.T, counts map[string]int) {
+	t.Helper()
+	want := view.ChangeCountsOrZero(nil)
+	if len(counts) != len(want) {
+		t.Fatalf("changeCounts are %v, want every key at zero", counts)
+	}
+	for key, value := range want {
+		if counts[key] != value {
+			t.Errorf("changeCounts[%s] is %d, want 0", key, counts[key])
+		}
 	}
 }

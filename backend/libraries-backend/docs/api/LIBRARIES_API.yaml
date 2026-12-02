@@ -1718,6 +1718,7 @@ components:
         - version
         - previousLibraryId
         - previousVersion
+        - changeCounts
       properties:
         comparisonId:
           type: string
@@ -1730,8 +1731,20 @@ components:
         previousVersion:
           type: string
         changeCounts:
-          description: Counts per `changeType`/`severity`.
+          description: >-
+            Counts per change type (`added`, `removed`, `changed`, `deprecated`) and severity
+            (`breaking`, `non-breaking`, `annotation`). When the comparison has no changes, every key is 0.
           type: object
+          additionalProperties:
+            type: integer
+          example:
+            added: 0
+            removed: 0
+            changed: 0
+            deprecated: 0
+            breaking: 0
+            non-breaking: 0
+            annotation: 0
         openCount:
           type: integer
         noContent:

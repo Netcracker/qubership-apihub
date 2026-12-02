@@ -206,7 +206,7 @@ CREATE TABLE IF NOT EXISTS library_version_comparison (
     previous_library_id  character varying NOT NULL,
     previous_version     character varying NOT NULL,
     comparison_id        character varying NOT NULL,
-    change_counts        jsonb, -- counts per change_type/severity
+    change_counts        jsonb, -- counts per change_type/severity; all zero when there are no changes
     open_count           bigint NOT NULL,
     last_active          timestamp without time zone NOT NULL,
     no_content           boolean NOT NULL,

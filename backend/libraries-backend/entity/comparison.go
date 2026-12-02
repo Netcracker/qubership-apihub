@@ -44,7 +44,7 @@ func MakeChangeSummaryView(ent LibraryVersionComparisonEntity) view.ChangeSummar
 		Version:           ent.Version,
 		PreviousLibraryId: ent.PreviousLibraryId,
 		PreviousVersion:   ent.PreviousVersion,
-		ChangeCounts:      ent.ChangeCounts,
+		ChangeCounts:      view.ChangeCountsOrZero(ent.ChangeCounts),
 		OpenCount:         ent.OpenCount,
 		NoContent:         ent.NoContent,
 		BuilderVersion:    ent.BuilderVersion,
