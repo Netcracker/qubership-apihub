@@ -207,9 +207,13 @@ func (a apihubClientImpl) CreatePackage(ctx context.Context, pkg view.PackageCre
 		return "", err
 	}
 	if resp.StatusCode() == http.StatusConflict {
-		packageId := pkg.Alias
-		if pkg.ParentId != "" {
-			packageId = pkg.ParentId + "." + pkg.Alias
+		var conflict exception.CustomError
+		if err := json.Unmarshal(resp.Body(), &conflict); err != nil {
+			return "", fmt.Errorf("failed to decode package creation conflict response: %w", err)
+		}
+		packageId, ok := conflict.Params["id"].(string)
+		if !ok || packageId == "" {
+			return "", fmt.Errorf("creation conflict response has no package id")
 		}
 		existingPackage, err := a.GetPackageById(ctx, packageId)
 		if err != nil {

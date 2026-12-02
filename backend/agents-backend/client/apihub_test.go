@@ -147,8 +147,10 @@ func TestGetPackagesTransportError(t *testing.T) {
 
 func TestCreatePackage(t *testing.T) {
 	const packagesPath = "/api/v2/packages"
-	const packageID = "target.source.group"
+	const packageID = "target.source.existing-group"
 	const packageBody = `{"packageId":"` + packageID + `"}`
+	const conflictBody = `{"status":409,"code":"1701","params":{"id":"` + packageID + `"}}`
+	const missingConflictID = "creation conflict response has no package id"
 	const serverError = "status code 500"
 	const authError = "No access to Apihub"
 	pkg := view.PackageCreateRequest{
@@ -160,16 +162,22 @@ func TestCreatePackage(t *testing.T) {
 	cases := []struct {
 		name         string
 		createStatus int
+		createBody   string
 		lookupStatus int
 		lookupBody   string
 		wantErr      string
 	}{
 		{name: "created", createStatus: http.StatusCreated},
-		{name: "conflict returns existing package", createStatus: http.StatusConflict, lookupStatus: http.StatusOK, lookupBody: packageBody},
-		{name: "conflict with missing package", createStatus: http.StatusConflict, lookupStatus: http.StatusNotFound, wantErr: "not found"},
-		{name: "conflict with lookup failure", createStatus: http.StatusConflict, lookupStatus: http.StatusInternalServerError, wantErr: serverError},
-		{name: "conflict with unauthorized lookup", createStatus: http.StatusConflict, lookupStatus: http.StatusUnauthorized, wantErr: authError},
-		{name: "conflict with invalid lookup response", createStatus: http.StatusConflict, lookupStatus: http.StatusOK, lookupBody: `{`, wantErr: "unexpected end of JSON input"},
+		{name: "conflict uses response id for existing package", createStatus: http.StatusConflict, createBody: conflictBody, lookupStatus: http.StatusOK, lookupBody: packageBody},
+		{name: "conflict with missing package", createStatus: http.StatusConflict, createBody: conflictBody, lookupStatus: http.StatusNotFound, wantErr: "not found"},
+		{name: "conflict with lookup failure", createStatus: http.StatusConflict, createBody: conflictBody, lookupStatus: http.StatusInternalServerError, wantErr: serverError},
+		{name: "conflict with unauthorized lookup", createStatus: http.StatusConflict, createBody: conflictBody, lookupStatus: http.StatusUnauthorized, wantErr: authError},
+		{name: "conflict with invalid lookup response", createStatus: http.StatusConflict, createBody: conflictBody, lookupStatus: http.StatusOK, lookupBody: `{`, wantErr: "unexpected end of JSON input"},
+		{name: "conflict with invalid response", createStatus: http.StatusConflict, createBody: `{`, wantErr: "unexpected end of JSON input"},
+		{name: "conflict without params", createStatus: http.StatusConflict, createBody: `{}`, wantErr: missingConflictID},
+		{name: "conflict without id", createStatus: http.StatusConflict, createBody: `{"params":{}}`, wantErr: missingConflictID},
+		{name: "conflict with empty id", createStatus: http.StatusConflict, createBody: `{"params":{"id":""}}`, wantErr: missingConflictID},
+		{name: "conflict with non-string id", createStatus: http.StatusConflict, createBody: `{"params":{"id":true}}`, wantErr: missingConflictID},
 		{name: "bad request remains an error", createStatus: http.StatusBadRequest, wantErr: "status code 400"},
 		{name: "server failure remains an error", createStatus: http.StatusInternalServerError, wantErr: serverError},
 		{name: "unauthorized remains an error", createStatus: http.StatusUnauthorized, wantErr: authError},
@@ -192,7 +200,11 @@ func TestCreatePackage(t *testing.T) {
 						t.Errorf("creation request = %+v, want %+v", body, pkg)
 					}
 					w.WriteHeader(tc.createStatus)
-					fmt.Fprint(w, packageBody)
+					if tc.createBody != "" {
+						fmt.Fprint(w, tc.createBody)
+					} else {
+						fmt.Fprint(w, packageBody)
+					}
 				case http.MethodGet:
 					if r.URL.Path != packagesPath+"/"+packageID || !posted || fetched || tc.lookupStatus == 0 {
 						t.Errorf("unexpected lookup request: %s %s", r.Method, r.URL.Path)
