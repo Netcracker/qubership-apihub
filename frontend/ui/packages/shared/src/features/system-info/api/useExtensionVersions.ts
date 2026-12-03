@@ -11,12 +11,15 @@ const EXTENSION_VERSION_STALE_TIME = 30 * 1000
 const VERSIONED_EXTENSION_NAMES = [
   SystemExtensionNames.apiLinter,
   SystemExtensionNames.agentsBackend,
+  SystemExtensionNames.librariesBackend,
 ] as const
 
-export type VersionedExtensionName = typeof VERSIONED_EXTENSION_NAMES[number]
+export type VersionedExtensionName = typeof VERSIONED_EXTENSION_NAMES[number] | 'java-task-consumer'
 
 type SystemVersionDto = {
-  version: string
+  version?: string
+  backendVersion?: string
+  javaTaskConsumerVersion?: string
 }
 
 // What the popup shows is the popup's business: this hook only says where each request stands.
@@ -27,12 +30,14 @@ export type ExtensionVersionState = Readonly<
 >
 
 function getExtensionVersionOptions(
+  name: VersionedExtensionName,
   pathPrefix: string,
   enabled: boolean,
 ): UseQueryOptions<SystemVersionDto | null, Error> {
+  const endpoint = name === SystemExtensionNames.librariesBackend ? 'info' : 'version'
   return {
     queryKey: [EXTENSION_VERSION_QUERY_KEY, pathPrefix],
-    queryFn: () => requestJson<SystemVersionDto | null>(`/${pathPrefix}${API_V1}/system/version`, {
+    queryFn: () => requestJson<SystemVersionDto | null>(`/${pathPrefix}${API_V1}/system/${endpoint}`, {
       method: 'get',
     }, {
       // A registered extension that is down or has no such route is not an error page or a snackbar: the request is made
@@ -61,15 +66,23 @@ export function useExtensionVersions(enabled: boolean): ExtensionVersionState[] 
   )
 
   const results = useQueries({
-    queries: registered.map(({ pathPrefix }) => getExtensionVersionOptions(pathPrefix, enabled)),
+    queries: registered.map(({ name, pathPrefix }) => getExtensionVersionOptions(name, pathPrefix, enabled)),
   })
 
-  return registered.map(({ name }, index): ExtensionVersionState => {
+  return registered.flatMap(({ name }, index): ExtensionVersionState[] => {
     const { data, isError, isSuccess } = results[index]
-    if (isSuccess && data?.version) {
-      return { name: name, status: 'success', version: data.version }
-    }
-    // A handled failure resolves with `null`, and an unreachable service rejects: both are "no answer".
-    return { name: name, status: isError || isSuccess ? 'error' : 'pending' }
+    const versions: { name: VersionedExtensionName; version?: string }[] = name === SystemExtensionNames.librariesBackend
+      ? [
+        { name: name, version: data?.backendVersion },
+        { name: 'java-task-consumer', version: data?.javaTaskConsumerVersion },
+      ]
+      : [{ name: name, version: data?.version }]
+    return versions.map(({ name, version }): ExtensionVersionState => {
+      if (isSuccess && version) {
+        return { name: name, status: 'success', version: version }
+      }
+      // A handled failure resolves with `null`, and an unreachable service rejects: both are "no answer".
+      return { name: name, status: isError || isSuccess ? 'error' : 'pending' }
+    })
   })
 }

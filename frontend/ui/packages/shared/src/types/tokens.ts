@@ -14,7 +14,7 @@ export type SystemToken = {
   name: string
   createdAt: string
   createdBy: User
-  createdFor: User
+  createdFor?: User
   roles: string[]
 }
 
@@ -25,7 +25,7 @@ export type SystemTokenDto = Readonly<{
   name: string
   createdAt: string
   createdBy: User
-  createdFor: User
+  createdFor?: User
   roles: string[]
 }>
 

@@ -1,0 +1,76 @@
+import { generatePath } from 'react-router-dom'
+
+import {
+  LIBRARY_ACTIVITY_EVENT_TYPES,
+  type LibraryActivityEventType,
+  type LibraryActivityItemDto,
+} from '@portal/entities/libraryActivities'
+import {
+  type ActivityMessage,
+  asActivityText,
+  EMPTY_ACTIVITY_MESSAGE,
+  LINK_PLACEHOLDER,
+} from '@portal/utils/activities'
+import { LIBRARY_PAGE_PATH_PATTERN } from '../../../../routes'
+import { getLibraryVersionPath } from './libraryVersion'
+
+export function isKnownLibraryActivity(activity: LibraryActivityItemDto): boolean {
+  return LIBRARY_ACTIVITY_EVENT_TYPES.includes(activity.eventType as LibraryActivityEventType)
+}
+
+export function getLibraryActivityMessage(activity: LibraryActivityItemDto): ActivityMessage {
+  const libraryLink = {
+    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(activity.libraryId) }),
+    displayName: activity.libraryName,
+  }
+  switch (activity.eventType) {
+    case 'create_library':
+      return { messageTemplate: `Created library ${LINK_PLACEHOLDER}`, links: [libraryLink] }
+    case 'delete_library':
+      return { messageTemplate: `Deleted library ${asActivityText(activity.libraryName)}` }
+    case 'patch_library_meta':
+      return {
+        messageTemplate: `Changed library ${LINK_PLACEHOLDER}: ${
+          asActivityText(activity.params.libraryMeta.join(', '))
+        }`,
+        links: [libraryLink],
+      }
+    case 'import_version': {
+      const { version, status, previousVersion } = activity.params
+      return {
+        messageTemplate: `Published version ${LINK_PLACEHOLDER} (${status})${
+          previousVersion ? `, compared with ${asActivityText(previousVersion)}` : ''
+        }`,
+        links: [{ path: getLibraryVersionPath(activity.libraryId, version), displayName: version }],
+      }
+    }
+    case 'patch_version_meta':
+      return {
+        messageTemplate: `Changed version ${LINK_PLACEHOLDER}: ${
+          asActivityText(activity.params.versionMeta.join(', '))
+        }`,
+        links: [{
+          path: getLibraryVersionPath(activity.libraryId, activity.params.version),
+          displayName: activity.params.version,
+        }],
+      }
+    case 'delete_version':
+      return {
+        messageTemplate: `Deleted version ${asActivityText(activity.params.version)} (${activity.params.status})`,
+      }
+    case 'grant_role':
+    case 'update_role':
+    case 'delete_role': {
+      const memberName = asActivityText(activity.params.memberName)
+      const roleNames = asActivityText(activity.params.roles.map(role => role.role).join(', '))
+      const messages: Record<typeof activity.eventType, string> = {
+        'grant_role': `Granted ${roleNames} to ${memberName}`,
+        'update_role': `Changed the roles of ${memberName} to ${roleNames}`,
+        'delete_role': `Removed ${roleNames} from ${memberName}`,
+      }
+      return { messageTemplate: messages[activity.eventType] }
+    }
+    default:
+      return EMPTY_ACTIVITY_MESSAGE
+  }
+}
