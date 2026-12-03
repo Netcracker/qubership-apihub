@@ -84,10 +84,12 @@ Start a stack as described in [Run APIHUB locally](../docs/development/local-run
 [Debugging](../docs/development/debugging.md): it shows how to run one Newman collection and how to open Playwright in
 UI mode. The environment variables of `ui-tests` are in its [README](ui-tests/README.md#environment-variables).
 
-## Manual regression cases
+## Regression cases
 
-[`ui-tests/docs/regression/`](ui-tests/docs/regression/) holds the regression cases that people run by hand for
-features without an automated test, such as the linter, personal access tokens, and the playground.
+[`ui-tests/docs/regression/`](ui-tests/docs/regression/) holds the regression cases of UI features, one file per
+feature. A case with an **Automation** line says whether a Playwright test runs it, skips it, or whether people run it
+by hand (`manual`), as in the API Quality files. The older files, such as personal access tokens and the playground,
+hold manual cases only.
 
 ## When to update the suites
 

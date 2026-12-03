@@ -1,0 +1,20 @@
+asyncapi: 3.0.0
+info:
+  title: Sample AsyncAPI
+  version: 1.0.0
+channels:
+  testChannel:
+    messages:
+      TestMessage: {}
+operations:
+  sendOperation:
+    action: send
+    channel:
+      $ref: '#/channels/testChannel'
+    messages:
+      - $ref: '#/channels/testChannel/messages/TestMessage'
+    x-arbitraryJso:
+      unchanged: keep
+      removed: null
+      changed: 222
+      newField: added

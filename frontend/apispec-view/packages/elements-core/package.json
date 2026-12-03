@@ -1,6 +1,6 @@
 {
   "name": "@netcracker/qubership-apihub-apispec-view-elements-core",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Netcracker/qubership-apihub.git",
@@ -39,12 +39,12 @@
     "@stoplight/yaml": "^4.2.3",
     "@types/har-format": "^1.2.16",
     "@types/json-schema": "^7.0.15",
-    "classnames": "^2.2.6",
+    "classnames": "^2.5.1",
     "httpsnippet": "^1.24.0",
     "jotai": "1.6.3",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "nanoid": "^3.1.32",
-    "prop-types": "^15.7.2",
+    "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-mark.js": "^9.0.7",

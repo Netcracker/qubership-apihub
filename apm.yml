@@ -19,6 +19,7 @@ dependencies:
     - ./agent-packages/apihub-deployment-followup
     - ./agent-packages/apihub-add-go-service
     - ./agent-packages/apihub-landing-refresh
+    - ./agent-packages/apihub-release-announce
     - ./agent-packages/apihub-adr
     - ./agent-packages/apihub-design-authoring
     - ./agent-packages/apihub-autonomous-agent
@@ -73,3 +74,6 @@ dependencies:
     # tests/postman-collections
     - ./tests/postman-collections/agent-packages/postman-e2e-authoring
     - ./tests/postman-collections/agent-packages/postman-e2e-followup
+    # tests/ui-tests
+    - ./tests/ui-tests/agent-packages/ui-tests-authoring
+    - ./tests/ui-tests/agent-packages/ui-tests-testing

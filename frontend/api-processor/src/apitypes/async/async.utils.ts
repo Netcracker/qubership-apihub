@@ -388,6 +388,25 @@ export function extractOwnPropertyDiff(obj: object, property: string): Diff[] {
   return diff ? [diff] : []
 }
 
+/**
+ * Collects point diffs on the object's direct specification extension (`x-*`) properties.
+ * Use this on objects where {@link extractOwnDiffs} is not called, such as the root document,
+ * to capture whole-extension additions, removals, and replacements alongside {@link extractExtensionDiffs}.
+ */
+export function extractOwnExtensionDiffs(obj: object): Diff[] {
+  const meta = (obj as unknown as WithDiffMetaRecord<object>)[DIFF_META_KEY]
+  return meta ? Object.values(getCustomTags(meta)) as Diff[] : []
+}
+
+/**
+ * Diffs rolled up into the object's specification extension (`x-*`) subtrees.
+ * Whole-extension add/remove/replace diffs are point diffs on the object itself
+ * and surface via {@link extractOwnDiffs}; this collects changes inside extension values.
+ */
+export function extractExtensionDiffs(obj: object): Diff[] {
+  return Object.values(getCustomTags(obj)).flatMap(extractAggregatedDiffs)
+}
+
 export function extractInfoDiffs(doc: AsyncAPIV3.AsyncAPIObject): Diff[] {
   return [
     ...extractOwnPropertyDiff(doc, 'info'),

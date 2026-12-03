@@ -9295,6 +9295,60 @@
                             "protocolProfileBehavior": {}
                         },
                         {
+                            "name": "4.4.50-0 Get createdAt of version 0001.1 before its second revision",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {\r",
+                                            "    pm.response.to.have.status(200);\r",
+                                            "});\r",
+                                            "\r",
+                                            "var data = pm.response.json();\r",
+                                            "pm.environment.set(\"version_1_1_created_at\", data.createdAt);"
+                                        ]
+                                    }
+                                },
+                                {
+                                    "listen": "prerequest",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            ""
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{package_1}}/versions/{{version_1}}",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{package_1}}",
+                                        "versions",
+                                        "{{version_1}}"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {}
+                        },
+                        {
                             "name": "4.4.50-1 Publish revision 2 of version 0001.1",
                             "event": [
                                 {
@@ -9443,6 +9497,18 @@
                                             "pm.test(\"Versions are sorted by first publication date\", function () {\r",
                                             "    var names = data.versions.map(function (v) { return v.version.split(\"@\")[0]; });\r",
                                             "    pm.expect(names).to.eql([\"0001.2\", \"0001.1\"]);\r",
+                                            "});\r",
+                                            "\r",
+                                            "pm.test(\"Versions report the first publication date in the sort order\", function () {\r",
+                                            "    var dates = data.versions.map(function (v) { return Date.parse(v.firstPublishedAt); });\r",
+                                            "    dates.forEach(function (date) { pm.expect(date).to.be.above(0); });\r",
+                                            "    var sorted = dates.slice().sort(function (a, b) { return b - a; });\r",
+                                            "    pm.expect(dates).to.eql(sorted);\r",
+                                            "});\r",
+                                            "\r",
+                                            "pm.test(\"The second revision of 0001.1 does not change its first publication date\", function () {\r",
+                                            "    var v1 = data.versions.find(function (v) { return v.version.split(\"@\")[0] === \"0001.1\"; });\r",
+                                            "    pm.expect(Date.parse(v1.firstPublishedAt)).to.eql(Date.parse(pm.environment.get(\"version_1_1_created_at\")));\r",
                                             "});"
                                         ]
                                     }
@@ -9519,6 +9585,18 @@
                                             "pm.test(\"Versions are sorted by first publication date\", function () {\r",
                                             "    var names = data.versions.map(function (v) { return v.version.split(\"@\")[0]; });\r",
                                             "    pm.expect(names).to.eql([\"0001.1\", \"0001.2\"]);\r",
+                                            "});\r",
+                                            "\r",
+                                            "pm.test(\"Versions report the first publication date in the sort order\", function () {\r",
+                                            "    var dates = data.versions.map(function (v) { return Date.parse(v.firstPublishedAt); });\r",
+                                            "    dates.forEach(function (date) { pm.expect(date).to.be.above(0); });\r",
+                                            "    var sorted = dates.slice().sort(function (a, b) { return a - b; });\r",
+                                            "    pm.expect(dates).to.eql(sorted);\r",
+                                            "});\r",
+                                            "\r",
+                                            "pm.test(\"The second revision of 0001.1 does not change its first publication date\", function () {\r",
+                                            "    var v1 = data.versions.find(function (v) { return v.version.split(\"@\")[0] === \"0001.1\"; });\r",
+                                            "    pm.expect(Date.parse(v1.firstPublishedAt)).to.eql(Date.parse(pm.environment.get(\"version_1_1_created_at\")));\r",
                                             "});"
                                         ]
                                     }
