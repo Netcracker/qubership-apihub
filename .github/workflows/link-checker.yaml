@@ -1,52 +1,42 @@
 ---
-name: 'Lint: Markdown links'
+name: "Link Checker"
 
 on:
   push: null
-  pull_request: null
   repository_dispatch: null
   workflow_dispatch: null
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
   linkChecker:
+    name: "Run Link Checker"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Link Checker
-        id: lychee
-        uses: lycheeverse/lychee-action@v2
+      - name: "Checkout code"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Switch back to a release tag once a release after v0.24.2 ships with lycheeverse/lychee#2324 (5xx retry fix).
-          lycheeVersion: nightly
+          persist-credentials: false
+
+      - name: "Restore lychee cache"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: restore-cache
+        with:
+          path: .lycheecache
+          key: cache-lychee-${{ github.sha }}
+          restore-keys: cache-lychee-
+
+      - name: "Link Checker"
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 #v2.9.0
+        with:
           args: >-
-            './**/*.md'
-            --exclude-path '.cursor/**'
-            --exclude-path '.claude/**'
-            --exclude-path '.agents/**'
-            --exclude-path '.opencode/**'
-            --exclude-path '.github/instructions/**'
-            --exclude-path '.github/skills/**'
-            --exclude-path '.github/prompts/**'
-            --exclude-path 'agent-packages/**'
-            --exclude-path 'AGENTS.md'
-            --exclude-path 'GEMINI.md'
-            --exclude-path 'CLAUDE.md'
-            --exclude-path 'backend/test-service/static/**'
-            --exclude-path 'frontend/api-processor/test/**'
-            --exclude-path 'frontend/**/__fixtures__/**'
-            --exclude-path 'tests/ui-tests/resources/**'
-            --verbose
-            --no-progress
-            --user-agent 'Mozilla/5.0 (X11; Linux x86_64) Chrome/134.0.0.0'
-            --host-concurrency 3
-            --host-request-interval 100ms
-            --retry-wait-time 3
-            --max-retries 5
+            './**/*.md' --verbose --no-progress
+            --retry-wait-time 30 --max-retries 5
             --accept 100..=103,200..=299,429
-            --cache-exclude-status 408,429,500..=599
-            --cookie-jar cookies.json
-            --exclude-all-private
+            --exclude-all-private --max-concurrency 4
+            --cache --cache-exclude-status '429, 500..599' --max-cache-age 1d
+            --remap 'https://github\.com/([^/]+)/([^/]+)/blob/(.+) https://raw.githubusercontent.com/$1/$2/$3'
           format: markdown
           fail: true
