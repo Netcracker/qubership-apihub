@@ -28,10 +28,13 @@ type LintedVersionWithProcess_deprecated struct {
 type VersionValidationProcess struct {
 	tableName struct{} `pg:"version_validation_process"`
 
-	Id        string                       `pg:"id,pk,type:varchar"`
-	PackageId string                       `pg:"package_id,type:varchar,notnull"`
-	Version   string                       `pg:"version,type:varchar,notnull"`
-	Revision  int                          `pg:"revision,type:integer,notnull"`
-	CreatedAt time.Time                    `pg:"created_at,type:timestamp without time zone,notnull"`
-	Status    view.ValidationProcessStatus `pg:"status,type:varchar,notnull"`
+	Id         string                       `pg:"id,pk,type:varchar"`
+	PackageId  string                       `pg:"package_id,type:varchar,notnull"`
+	Version    string                       `pg:"version,type:varchar,notnull"`
+	Revision   int                          `pg:"revision,type:integer,notnull"`
+	CreatedAt  time.Time                    `pg:"created_at,type:timestamp without time zone,notnull"`
+	Status     view.ValidationProcessStatus `pg:"status,type:varchar,notnull"`
+	FinishedAt *time.Time                   `pg:"finished_at,type:timestamp without time zone"`
+	RetryCount int                          `pg:"retry_count,type:integer,notnull,use_zero"`
+	ErrorKind  view.ErrorKind               `pg:"error_kind,type:varchar"`
 }

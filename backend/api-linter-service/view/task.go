@@ -18,3 +18,10 @@ const (
 	ValidationProcessSuccess    ValidationProcessStatus = "success"
 	ValidationProcessError      ValidationProcessStatus = "error"
 )
+
+type ErrorKind string
+
+const (
+	ErrorKindRetriable    ErrorKind = "retriable"
+	ErrorKindNotRetriable ErrorKind = "not_retriable"
+)

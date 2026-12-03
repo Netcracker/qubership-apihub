@@ -2,7 +2,10 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,6 +21,13 @@ import (
 
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/resty.v1"
+)
+
+const (
+	apihubCompareTimeout       = 120 * time.Second
+	apihubComparePollInterval  = time.Second
+	apihubCompareStatusRunning = "running"
+	apihubCompareStatusError   = "error"
 )
 
 type ApihubClient interface {
@@ -87,7 +97,7 @@ func (a apihubClientImpl) GetApiKeyByKey(apiKey string) (*view.ApihubApiKeyView,
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/auth/apiKey", a.apihubUrl))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get api key: %w", err)
+		return nil, fmt.Errorf("failed to get api key: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -98,13 +108,13 @@ func (a apihubClientImpl) GetApiKeyByKey(apiKey string) (*view.ApihubApiKeyView,
 			return nil, nil
 		}
 		log.Errorf("Failed to get api key: unexpected status code %d", resp.StatusCode())
-		return nil, fmt.Errorf("failed to get api key: status code %d", resp.StatusCode())
+		return nil, fmt.Errorf("failed to get api key: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	var apiKeyView view.ApihubApiKeyView
 	err = json.Unmarshal(resp.Body(), &apiKeyView)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal api key: %w", apihubUnmarshalError(err))
 	}
 
 	return &apiKeyView, nil
@@ -123,22 +133,11 @@ func checkUnauthorized(resp *resty.Response) error {
 	return nil
 }
 
-func checkCustomError(resp *resty.Response) error {
-	if resp != nil && len(resp.Body()) > 0 {
-		var cursomErr exception.CustomError
-		jsonErr := json.Unmarshal(resp.Body(), &cursomErr)
-		if jsonErr == nil && cursomErr.Code != "" && cursomErr.Message != "" {
-			return &cursomErr
-		}
-	}
-	return nil
-}
-
 func (a apihubClientImpl) GetRsaPublicKey(ctx context.Context) (*view.PublicKey, error) {
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/auth/publicKey", a.apihubUrl))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get rsa public key: %w", err)
+		return nil, fmt.Errorf("failed to get rsa public key: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if authErr := checkUnauthorized(resp); authErr != nil {
@@ -147,7 +146,7 @@ func (a apihubClientImpl) GetRsaPublicKey(ctx context.Context) (*view.PublicKey,
 		if resp.StatusCode() == http.StatusNotFound {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("failed to get rsa public key: status code %d", resp.StatusCode())
+		return nil, fmt.Errorf("failed to get rsa public key: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	publicKey := view.PublicKey{
@@ -192,7 +191,7 @@ func (a apihubClientImpl) GetPackagesList(ctx context.Context, packageListReq vi
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages", a.apihubUrl))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to list packages: %w", apihubTransportError(err))
 	}
 
 	// Check for error status codes
@@ -203,14 +202,14 @@ func (a apihubClientImpl) GetPackagesList(ctx context.Context, packageListReq vi
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to list packages: status code %d %v", resp.StatusCode(), resp.Body())
+		return nil, fmt.Errorf("failed to list packages: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	// Parse successful response
 	var packageResponse view.Packages
 	err = json.Unmarshal(resp.Body(), &packageResponse)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal packages: %w", apihubUnmarshalError(err))
 	}
 
 	return &packageResponse, nil
@@ -222,7 +221,7 @@ func (a apihubClientImpl) GetPackageById(ctx context.Context, id string) (*view.
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s", a.apihubUrl, url.PathEscape(id)))
 
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get package %s: %w", id, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -231,14 +230,14 @@ func (a apihubClientImpl) GetPackageById(ctx context.Context, id string) (*view.
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get package by id -  %s : status code %d %v", id, resp.StatusCode(), err)
+		return nil, fmt.Errorf("failed to get package by id %s: %w", id, apihubStatusError(resp.StatusCode()))
 	}
 
 	var pkg view.SimplePackage
 
 	err = json.Unmarshal(resp.Body(), &pkg)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal package %s: %w", id, apihubUnmarshalError(err))
 	}
 	return &pkg, nil
 }
@@ -255,7 +254,7 @@ func (a apihubClientImpl) GetVersion(ctx context.Context, id, version string, in
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v3/packages/%s/versions/%s", a.apihubUrl, url.PathEscape(id), url.PathEscape(version)))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get version %s for id %s: %s", version, id, err.Error())
+		return nil, fmt.Errorf("failed to get version %s for id %s: %w", version, id, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -264,12 +263,12 @@ func (a apihubClientImpl) GetVersion(ctx context.Context, id, version string, in
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get version %s for id %s: status code %d %v", version, id, resp.StatusCode(), err)
+		return nil, fmt.Errorf("failed to get version %s for id %s: %w", version, id, apihubStatusError(resp.StatusCode()))
 	}
 	var pVersion view.VersionContent
 	err = json.Unmarshal(resp.Body(), &pVersion)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal version %s for id %s: %w", version, id, apihubUnmarshalError(err))
 	}
 	return &pVersion, nil
 }
@@ -286,7 +285,7 @@ func (a apihubClientImpl) ListPackageVersions(ctx context.Context, packageId str
 
 		resp, err := req.Get(fmt.Sprintf("%s/api/v3/packages/%s/versions", a.apihubUrl, url.PathEscape(packageId)))
 		if err != nil {
-			return nil, fmt.Errorf("failed to list versions for package %s: %w", packageId, err)
+			return nil, fmt.Errorf("failed to list versions for package %s: %w", packageId, apihubTransportError(err))
 		}
 
 		if resp.StatusCode() != http.StatusOK {
@@ -296,15 +295,12 @@ func (a apihubClientImpl) ListPackageVersions(ctx context.Context, packageId str
 			if authErr := checkUnauthorized(resp); authErr != nil {
 				return nil, authErr
 			}
-			if customErr := checkCustomError(resp); customErr != nil {
-				return nil, customErr
-			}
-			return nil, fmt.Errorf("failed to list versions for package %s: status code %d %s", packageId, resp.StatusCode(), string(resp.Body()))
+			return nil, fmt.Errorf("failed to list versions for package %s: %w", packageId, apihubStatusError(resp.StatusCode()))
 		}
 
 		var versionsResp view.PackageVersionsResponse
 		if err := json.Unmarshal(resp.Body(), &versionsResp); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to unmarshal versions for package %s: %w", packageId, apihubUnmarshalError(err))
 		}
 
 		allVersions = append(allVersions, versionsResp.Versions...)
@@ -321,7 +317,7 @@ func (a apihubClientImpl) GetVersionDocuments(ctx context.Context, packageId, ve
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/versions/%s/documents", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version)))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get version %s for id %s: %s", version, packageId, err.Error())
+		return nil, fmt.Errorf("failed to get version %s for id %s: %w", version, packageId, apihubTransportError(err))
 	}
 
 	if resp.StatusCode() != http.StatusOK {
@@ -331,12 +327,12 @@ func (a apihubClientImpl) GetVersionDocuments(ctx context.Context, packageId, ve
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get version documents. version - %s for id %s: status code %d %v", version, packageId, resp.StatusCode(), resp.Body())
+		return nil, fmt.Errorf("failed to get version documents for version %s, id %s: %w", version, packageId, apihubStatusError(resp.StatusCode()))
 	}
 	var versionDocuments view.VersionDocuments
 	err = json.Unmarshal(resp.Body(), &versionDocuments)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal version documents for version %s, id %s: %w", version, packageId, apihubUnmarshalError(err))
 	}
 	return &versionDocuments, nil
 }
@@ -345,7 +341,7 @@ func (a apihubClientImpl) GetDocumentRawData(ctx context.Context, packageId, ver
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/versions/%s/files/%s/raw", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), url.PathEscape(fileSlug)))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get document %s for package %s, version %s: %s", fileSlug, packageId, version, err.Error())
+		return nil, fmt.Errorf("failed to get document %s for package %s, version %s: %w", fileSlug, packageId, version, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -354,17 +350,22 @@ func (a apihubClientImpl) GetDocumentRawData(ctx context.Context, packageId, ver
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get document %s for package %s, version %s: status code %d %v", fileSlug, packageId, version, resp.StatusCode(), resp.Body())
+		return nil, fmt.Errorf("failed to get document %s for package %s, version %s: %w", fileSlug, packageId, version, apihubStatusError(resp.StatusCode()))
 	}
 
-	return resp.Body(), nil
+	body := resp.Body()
+	if len(body) == 0 {
+		// Return a non-nil empty slice so callers can distinguish a 0-byte 200 OK body from a 404 (nil).
+		return []byte{}, nil
+	}
+	return body, nil
 }
 
 func (a apihubClientImpl) GetDocumentDetails(ctx context.Context, packageId, version string, slug string) (*view.PublishedDocument, error) {
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v3/packages/%s/versions/%s/documents/%s", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), url.PathEscape(slug)))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get document details for package %s, version %s, slug %s: %s", packageId, version, slug, err.Error())
+		return nil, fmt.Errorf("failed to get document details for package %s, version %s, slug %s: %w", packageId, version, slug, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -373,12 +374,12 @@ func (a apihubClientImpl) GetDocumentDetails(ctx context.Context, packageId, ver
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get version documents. version - %s for id %s: status code %d %v", version, packageId, resp.StatusCode(), resp.Body())
+		return nil, fmt.Errorf("failed to get document details for version %s, id %s: %w", version, packageId, apihubStatusError(resp.StatusCode()))
 	}
 	var publishedDocument view.PublishedDocument
 	err = json.Unmarshal(resp.Body(), &publishedDocument)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal document details for package %s, version %s, slug %s: %w", packageId, version, slug, apihubUnmarshalError(err))
 	}
 	return &publishedDocument, nil
 }
@@ -392,9 +393,10 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 	req.QueryParam.Add("page", strconv.Itoa(page))
 	req.QueryParam.Add("previousVersionPackageId", prevVersionPackageId)
 	req.QueryParam.Add("previousVersion", prevVersion)
-	resp, err := req.Get(fmt.Sprintf("%s/api/v4/packages/%s/versions/%s/%s/changes", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), apiType))
+	changesUrl := fmt.Sprintf("%s/api/v4/packages/%s/versions/%s/%s/changes", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), apiType)
+	resp, err := req.Get(changesUrl)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get version - %s for package id %s: %s", version, packageId, err.Error())
+		return nil, fmt.Errorf("failed to get version %s changes for package id %s: %w", version, packageId, apihubTransportError(err))
 	}
 
 	if resp.StatusCode() != http.StatusOK {
@@ -403,11 +405,24 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 		}
 		if resp.StatusCode() == http.StatusNotFound {
 			log.Infof("Missing changes detected for packageId = %s, version = %s, prev version = %s. Trying to build it.", packageId, version, prevVersion)
-			timeout := time.Second * 120
+			compareCtx, cancel := context.WithTimeout(ctx, apihubCompareTimeout)
+			defer cancel()
+			compareTimeoutErr := func() error {
+				log.Warnf("VersionChanges timed out for package %s version %s!", packageId, version)
+				var timeoutErr error = &exception.CustomError{
+					Status:  http.StatusGatewayTimeout,
+					Code:    exception.ApihubCompareTimeout,
+					Message: exception.ApihubCompareTimeoutMsg,
+					Debug:   fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion),
+				}
+				return fmt.Errorf("failed to get version changes for package id %s, version %s: %w", packageId, version, timeoutErr)
+			}
 			for {
-				if timeout <= 0 {
-					log.Warnf("VersionChanges timed out for package %s version %s!", packageId, version)
-					return nil, fmt.Errorf("failed to get version changes due to timeout. version %s for package id %s", version, packageId)
+				if compareCtx.Err() != nil {
+					if ctx.Err() == nil {
+						return nil, compareTimeoutErr()
+					}
+					return nil, fmt.Errorf("failed to wait for %s version comparison for package id %s: %w", version, packageId, apihubTransportError(ctx.Err()))
 				}
 				compReqBody := view.CompareVersionsReq{
 					PackageId:                packageId,
@@ -416,49 +431,93 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 					PreviousVersionPackageId: prevVersionPackageId,
 				}
 
-				compReq := a.makeRequest(ctx)
+				compReq := a.makeRequest(compareCtx)
 				compReq.SetBody(compReqBody)
 				compResp, err := compReq.Post(fmt.Sprintf("%s/api/v2/compare", a.apihubUrl))
 				if err != nil {
 					if authErr := checkUnauthorized(compResp); authErr != nil {
 						return nil, authErr
 					}
-					return nil, fmt.Errorf("failed to start %s version comparison for package id %s: %s", version, packageId, err.Error())
+					if ctx.Err() == nil && errors.Is(compareCtx.Err(), context.DeadlineExceeded) {
+						return nil, compareTimeoutErr()
+					}
+					return nil, fmt.Errorf("failed to start %s version comparison for package id %s: %w", version, packageId, apihubTransportError(err))
 				}
 				if compResp.StatusCode() == http.StatusCreated || compResp.StatusCode() == http.StatusAccepted {
-					timeout -= time.Second * 1
-					time.Sleep(time.Second * 1)
+					if compResp.StatusCode() == http.StatusAccepted {
+						var compareStatus struct {
+							Status  string `json:"status"`
+							Message string `json:"message"`
+						}
+						if err := json.Unmarshal(compResp.Body(), &compareStatus); err != nil {
+							return nil, fmt.Errorf("failed to parse %s version comparison status for package id %s: %w", version, packageId, apihubUnmarshalError(err))
+						}
+						switch compareStatus.Status {
+						case apihubCompareStatusRunning:
+						case apihubCompareStatusError:
+							details := compareStatus.Message
+							if details == "" {
+								details = fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion)
+							}
+							var compareErr error = &exception.CustomError{
+								Status:  http.StatusBadGateway,
+								Code:    exception.ApihubCompareFailed,
+								Message: exception.ApihubCompareFailedMsg,
+								Debug:   details,
+							}
+							return nil, fmt.Errorf("failed to compare version %s for package id %s: %w", version, packageId, compareErr)
+						default:
+							var statusErr error = &exception.CustomError{
+								Status:  http.StatusBadGateway,
+								Code:    exception.ApihubClientError,
+								Message: exception.ApihubClientErrorMsg,
+								Debug:   fmt.Sprintf("unexpected compare status %q", compareStatus.Status),
+							}
+							return nil, fmt.Errorf("failed to compare version %s for package id %s: %w", version, packageId, statusErr)
+						}
+					}
+					timer := time.NewTimer(apihubComparePollInterval)
+					select {
+					case <-compareCtx.Done():
+						timer.Stop()
+						if ctx.Err() == nil {
+							return nil, compareTimeoutErr()
+						}
+						return nil, fmt.Errorf("failed to wait for %s version comparison for package id %s: %w", version, packageId, apihubTransportError(ctx.Err()))
+					case <-timer.C:
+					}
 					continue
 				}
 				if compResp.StatusCode() == http.StatusOK {
-					resp, err = req.Get(fmt.Sprintf("%s/api/v4/packages/%s/versions/%s/%s/changes", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), apiType))
+					resp, err = req.SetContext(compareCtx).Get(changesUrl)
 					if err != nil {
-						return nil, fmt.Errorf("failed to get version %s changes after generate for package id %s: %s", version, packageId, err.Error())
+						if ctx.Err() == nil && errors.Is(compareCtx.Err(), context.DeadlineExceeded) {
+							return nil, compareTimeoutErr()
+						}
+						return nil, fmt.Errorf("failed to get version %s changes after generate for package id %s: %w", version, packageId, apihubTransportError(err))
 					}
 
 					if resp.StatusCode() == http.StatusOK {
 						break
-					} else {
-						if authErr := checkUnauthorized(resp); authErr != nil {
-							return nil, authErr
-						}
-						return nil, fmt.Errorf("failed to get version changes after generate. version - %s for package id %s: status code %d %v", version, packageId, resp.StatusCode(), err)
 					}
-				} else {
-					if authErr := checkUnauthorized(compResp); authErr != nil {
+					if authErr := checkUnauthorized(resp); authErr != nil {
 						return nil, authErr
 					}
-					return nil, fmt.Errorf("failed to start %s version comparison for package id %s: status code %d", version, packageId, compResp.StatusCode())
+					return nil, fmt.Errorf("failed to get version changes after generate for version %s, package id %s: %w", version, packageId, apihubStatusError(resp.StatusCode()))
 				}
+				if authErr := checkUnauthorized(compResp); authErr != nil {
+					return nil, authErr
+				}
+				return nil, fmt.Errorf("failed to start %s version comparison for package id %s: %w", version, packageId, apihubStatusError(compResp.StatusCode()))
 			}
 		} else {
-			return nil, fmt.Errorf("failed to get version changes. version - %s for package id %s: status code %d %v", version, packageId, resp.StatusCode(), err)
+			return nil, fmt.Errorf("failed to get version changes for version %s, package id %s: %w", version, packageId, apihubStatusError(resp.StatusCode()))
 		}
 	}
 	var pVersion view.VersionChangesView
 	err = json.Unmarshal(resp.Body(), &pVersion)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal version changes for version %s, package id %s: %w", version, packageId, apihubUnmarshalError(err))
 	}
 	return &pVersion, nil
 }
@@ -471,7 +530,7 @@ func (a apihubClientImpl) GetOperationsList(ctx context.Context, packageId strin
 	req.QueryParam.Add("kind", operationListReq.Kind)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/versions/%s/%s/operations", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), apiType))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get version rest operations. Error - %s", err.Error())
+		return nil, fmt.Errorf("failed to get version rest operations: %w", apihubTransportError(err))
 	}
 
 	if resp.StatusCode() != http.StatusOK {
@@ -481,13 +540,13 @@ func (a apihubClientImpl) GetOperationsList(ctx context.Context, packageId strin
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, authErr
 		}
-		return nil, fmt.Errorf("failed to get version rest operations: status code %d %v", resp.StatusCode(), err)
+		return nil, fmt.Errorf("failed to get version rest operations: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	var operations view.CommonOperations
 	err = json.Unmarshal(resp.Body(), &operations)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal version rest operations: %w", apihubUnmarshalError(err))
 	}
 	return &operations, nil
 }
@@ -496,15 +555,18 @@ func (a apihubClientImpl) GetOperationWithData(ctx context.Context, packageId, v
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/versions/%s/%s/operations/%s", a.apihubUrl, url.PathEscape(packageId), url.PathEscape(version), apiType, url.PathEscape(operationId)))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get operation with data for package %s, version %s, operation id %s: %s", packageId, version, operationId, err.Error())
+		return nil, fmt.Errorf("failed to get operation with data for package %s, version %s, operation id %s: %w", packageId, version, operationId, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get operation with data for package %s, version %s, operation id %s: status code %d %v", packageId, version, operationId, resp.StatusCode(), resp.Body())
+		if authErr := checkUnauthorized(resp); authErr != nil {
+			return nil, authErr
+		}
+		return nil, fmt.Errorf("failed to get operation with data for package %s, version %s, operation id %s: %w", packageId, version, operationId, apihubStatusError(resp.StatusCode()))
 	}
 	var operation view.Operation
 	err = json.Unmarshal(resp.Body(), &operation)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal operation with data for package %s, version %s, operation id %s: %w", packageId, version, operationId, apihubUnmarshalError(err))
 	}
 	return &operation, nil
 }
@@ -522,14 +584,14 @@ func (a apihubClientImpl) CheckAuthToken(ctx context.Context, token string) (boo
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v1/auth/token", a.apihubUrl))
 	if err != nil {
-		return false, fmt.Errorf("failed to check auth token: %w", err)
+		return false, fmt.Errorf("failed to check auth token: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return false, nil
 		}
 		log.Errorf("Failed to check auth token: unexpected status code %d", resp.StatusCode())
-		return false, fmt.Errorf("failed to check auth token: status code %d", resp.StatusCode())
+		return false, fmt.Errorf("failed to check auth token: %w", apihubStatusError(resp.StatusCode()))
 	}
 	return true, nil
 }
@@ -547,7 +609,7 @@ func (a apihubClientImpl) GetUserByPAT(ctx context.Context, token string) (*view
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v1/user", a.apihubUrl))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get user by PAT: %w", err)
+		return nil, fmt.Errorf("failed to get user by PAT: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -557,13 +619,13 @@ func (a apihubClientImpl) GetUserByPAT(ctx context.Context, token string) (*view
 			return nil, nil
 		}
 		log.Errorf("Failed to get user by PAT: unexpected status code %d", resp.StatusCode())
-		return nil, fmt.Errorf("failed to get user by PAT: status code %d", resp.StatusCode())
+		return nil, fmt.Errorf("failed to get user by PAT: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	var user view.User
 	err = json.Unmarshal(resp.Body(), &user)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal user by PAT: %w", apihubUnmarshalError(err))
 	}
 
 	return &user, nil
@@ -582,7 +644,7 @@ func (a apihubClientImpl) GetPatByPAT(ctx context.Context, token string) (*view.
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/auth/pat", a.apihubUrl))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get pat by token: %w", err)
+		return nil, fmt.Errorf("failed to get pat by token: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -592,13 +654,13 @@ func (a apihubClientImpl) GetPatByPAT(ctx context.Context, token string) (*view.
 			return nil, nil
 		}
 		log.Errorf("Failed to get pat by token: unexpected status code %d", resp.StatusCode())
-		return nil, fmt.Errorf("failed to get pat by token: status code %d", resp.StatusCode())
+		return nil, fmt.Errorf("failed to get pat by token: %w", apihubStatusError(resp.StatusCode()))
 	}
 
 	var pat view.PersonalAccessTokenExtAuthView
 	err = json.Unmarshal(resp.Body(), &pat)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal pat by token: %w", apihubUnmarshalError(err))
 	}
 
 	return &pat, nil
@@ -609,7 +671,7 @@ func (a apihubClientImpl) GetAvailableRoles(ctx context.Context, packageId strin
 
 	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/availableRoles", a.apihubUrl, packageId))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get available roles for package '%s': %w", packageId, err)
+		return nil, fmt.Errorf("failed to get available roles for package '%s': %w", packageId, apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
 		if resp.StatusCode() == http.StatusNotFound {
@@ -619,13 +681,13 @@ func (a apihubClientImpl) GetAvailableRoles(ctx context.Context, packageId strin
 		if authErr := checkUnauthorized(resp); authErr != nil {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("failed to get available roles for package '%s': status code %d", packageId, resp.StatusCode())
+		return nil, fmt.Errorf("failed to get available roles for package '%s': %w", packageId, apihubStatusError(resp.StatusCode()))
 	}
 
 	var roles view.PackageRoles
 	err = json.Unmarshal(resp.Body(), &roles)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal available roles for package '%s': %w", packageId, apihubUnmarshalError(err))
 	}
 
 	return &roles, nil
@@ -635,17 +697,100 @@ func (a apihubClientImpl) GetSystemInfo(ctx context.Context) (*view.ApihubSystem
 	req := a.makeRequest(ctx)
 	resp, err := req.Get(fmt.Sprintf("%s/api/v1/system/info", a.apihubUrl))
 	if err != nil {
-		return nil, fmt.Errorf("failed to get APIHUB system info: %s", err.Error())
+		return nil, fmt.Errorf("failed to get APIHUB system info: %w", apihubTransportError(err))
 	}
 	if resp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get APIHUB system info: status code %d", resp.StatusCode())
+		return nil, fmt.Errorf("failed to get APIHUB system info: %w", apihubStatusError(resp.StatusCode()))
 	}
 	var config view.ApihubSystemInfo
 	err = json.Unmarshal(resp.Body(), &config)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal APIHUB system info: %w", apihubUnmarshalError(err))
 	}
 	return &config, nil
+}
+
+func apihubTransportError(err error) error {
+	if errors.Is(err, context.Canceled) {
+		return err
+	}
+	if isPermanentTransportError(err) {
+		return &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.ApihubClientError,
+			Message: exception.ApihubClientErrorMsg,
+			Debug:   err.Error(),
+		}
+	}
+	return &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.ApihubTransientError,
+		Message: exception.ApihubTransientErrorMsg,
+		Debug:   err.Error(),
+	}
+}
+
+func isPermanentTransportError(err error) bool {
+	var unknownAuth x509.UnknownAuthorityError
+	var hostnameErr x509.HostnameError
+	var certInvalid x509.CertificateInvalidError
+	var sysRoots x509.SystemRootsError
+	var certVerify *tls.CertificateVerificationError
+	var recHeader tls.RecordHeaderError
+	if errors.As(err, &unknownAuth) ||
+		errors.As(err, &hostnameErr) ||
+		errors.As(err, &certInvalid) ||
+		errors.As(err, &sysRoots) ||
+		errors.As(err, &certVerify) ||
+		errors.As(err, &recHeader) ||
+		errors.Is(err, http.ErrSchemeMismatch) {
+		return true
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) && (urlErr.Op == "parse" || strings.Contains(urlErr.Error(), "unsupported protocol scheme")) {
+		return true
+	}
+	return strings.Contains(err.Error(), "redirect is not allowed") || strings.Contains(err.Error(), "auto redirect is disabled")
+}
+
+func apihubStatusError(statusCode int) error {
+	details := fmt.Sprintf("status code %d", statusCode)
+	if statusCode == http.StatusNotFound {
+		return &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.ApihubResourceNotFound,
+			Message: exception.ApihubResourceNotFoundMsg,
+			Debug:   details,
+		}
+	}
+	if statusCode == http.StatusRequestTimeout ||
+		statusCode == http.StatusTooEarly ||
+		statusCode == http.StatusTooManyRequests ||
+		(statusCode >= http.StatusInternalServerError &&
+			statusCode != http.StatusNotImplemented &&
+			statusCode != http.StatusHTTPVersionNotSupported) {
+		return &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.ApihubTransientError,
+			Message: exception.ApihubTransientErrorMsg,
+			Debug:   details,
+		}
+	}
+	return &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.ApihubClientError,
+		Message: exception.ApihubClientErrorMsg,
+		Debug:   details,
+	}
+}
+
+func apihubUnmarshalError(err error) error {
+	return &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.ApihubClientError,
+		Message: exception.ApihubClientErrorMsg,
+		Debug:   fmt.Sprintf("invalid JSON response: %s", err.Error()),
+	}
 }
 
 func newSecureHTTPClient(timeout time.Duration) (*http.Client, error) {

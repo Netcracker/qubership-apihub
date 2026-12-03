@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"gopkg.in/resty.v1"
 )
 
@@ -47,8 +48,8 @@ func TestGetAvailableRolesNon200Statuses(t *testing.T) {
 				if err == nil {
 					t.Fatalf("err = nil, want an error carrying status %d", tc.status)
 				}
-				if !strings.Contains(err.Error(), tc.errPart) {
-					t.Fatalf("err = %v, want it to mention status %s", err, tc.errPart)
+				if !strings.Contains(exception.FormatErrorWithDebug(err), tc.errPart) {
+					t.Fatalf("err = %s, want debug details to mention status %s", exception.FormatErrorWithDebug(err), tc.errPart)
 				}
 			} else {
 				if err != nil {
@@ -174,8 +175,8 @@ func TestGetRsaPublicKeyUnexpectedStatusIsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("err = nil, want an error carrying status 500")
 	}
-	if !strings.Contains(err.Error(), "500") {
-		t.Fatalf("err = %v, want it to mention status 500", err)
+	if !strings.Contains(exception.FormatErrorWithDebug(err), "500") {
+		t.Fatalf("err = %s, want debug details to mention status 500", exception.FormatErrorWithDebug(err))
 	}
 	if key != nil {
 		t.Fatalf("key = %+v, want nil", key)

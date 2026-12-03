@@ -324,7 +324,7 @@ func (r *issueDeduplicationRun) stream(ctx context.Context, group preparedGroup,
 		if count == 0 {
 			err := fmt.Errorf("deduplication request of %d known issues and one new issue at path %v does not fit into %d tokens", len(known), group.path, budget)
 			if lengthErr != nil {
-				err = fmt.Errorf("%w: %w", err, lengthErr)
+				err = fmt.Errorf("%s: %w", err, lengthErr)
 			}
 			return err
 		}
