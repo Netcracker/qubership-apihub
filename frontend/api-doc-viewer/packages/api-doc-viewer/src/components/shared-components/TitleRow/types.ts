@@ -14,8 +14,8 @@ export enum TitleRowUsage {
   Default = 'default',
   AsyncApiJsoSection = 'async-api-jso-section',
   JsoProperty = 'jso-property',
-  DdlApiSection = 'ddlapi-section',
-  DdlApiProperty = 'ddlapi-property',
+  PropertyTableSection = 'property-table-section',
+  PropertyTableEntry = 'property-table-entry',
   JsonSchemaProperty = 'json-schema-property',
   /** A collapsible section title: the default row with a fixed-width expander column (`TitleRow.css`). */
   CollapsibleSection = 'collapsible-section',
