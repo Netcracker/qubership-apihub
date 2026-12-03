@@ -25,7 +25,7 @@ export const NativeMenuAdapter: React.FC<NativeMenuAdapterProps> = ({
         onChange={onChange}
         style={{ backgroundColor: `${backgroundColor ?? 'white'}` }}
       >
-        <option disabled value="default">
+        <option hidden disabled value="default">
           {title}
         </option>
         {menuItems.map((item, index) => {
