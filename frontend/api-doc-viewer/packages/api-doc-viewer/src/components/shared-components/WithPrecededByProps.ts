@@ -22,13 +22,13 @@ export enum PrecededBy {
   SERVER_ADDRESS_ROW = 'server-address-row',
   /** Follows an AsyncAPI Security section (operation or server): its last card's lower half-gap is already there. */
   SECURITY_SECTION = 'security-section',
-  DDL_TABLE_HEADER_ROW = 'ddl-table-header-row',
-  DDL_TABLE_SCHEMA_ROW = 'ddl-table-schema-row',
+  PROPERTY_TABLE_HEADER_ROW = 'property-table-header-row',
+  PROPERTY_TABLE_SUBHEADER_ROW = 'property-table-subheader-row',
   DDL_TABLE_DESCRIPTION_ROW = 'ddl-table-description-row',
   DDL_SECTION_HEADER = 'ddl-section-header',
-  DDL_COLUMN_ROW = 'ddl-column-row',
+  PROPERTY_TABLE_ROW = 'property-table-row',
   /** Follows a sibling column block that ended with an additional-info row. */
-  DDL_COLUMN_AFTER_ADDITIONAL_INFO_ROW = 'ddl-column-after-additional-info-row',
+  PROPERTY_TABLE_ROW_AFTER_ADDITIONAL_INFO = 'property-table-row-after-additional-info',
   DDL_INDEX_ROW = 'ddl-index-row',
   /* Separator layout (OpenAPI operation, Security sections of every API type): rows have no vertical
      padding; every gap is a separator row. Design: docs/design/openapi/features/vertical-gaps.md */
@@ -36,6 +36,11 @@ export enum PrecededBy {
   SEPARATOR_LAYOUT_ROW = 'separator-layout-row',
   /** The first row of a nested JSON Schema / JSO viewer under such a row: keeps its own inset (`--separator-layout-nested-viewer-inset`). */
   SEPARATOR_LAYOUT_NESTED_VIEWER_START = 'separator-layout-nested-viewer-start',
+}
+
+/** What the first row under a property-table header follows: the header row, or the root when the header is hidden. */
+export function getPropertyTableHeaderPrecededBy(noHeading: boolean): PrecededBy {
+  return noHeading ? PrecededBy.ROOT : PrecededBy.PROPERTY_TABLE_HEADER_ROW
 }
 
 export type WithPrecededByProps = {

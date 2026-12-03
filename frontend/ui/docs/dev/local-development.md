@@ -16,6 +16,14 @@ Node.js **>= 24** is required (`engines` in the repository root `package.json`).
 
 No local mock server is required for this workflow.
 
+## Local Library development
+
+The Library UI shows only when the backend registers the `libraries-backend` extension. There is no local mock, and
+neither the Docker Compose stacks nor the Helm chart deploy libraries-backend yet: run the service from the
+`lib_be_impl` branch next to the APIHUB you proxy to, and register it in the `extensions` of the backend config.
+In proxy mode Vite sends `/libraries-backend` to the same APIHUB as `/api`, whose UI nginx forwards it to the service
+(`APIHUB_LIBRARIES_BACKEND_ADDRESS`).
+
 ## Proxy mode with MSW mocks
 
 `pnpm dev:proxy:msw` starts proxy mode with the [MSW mocks](./msw-mocks.md): handlers in the browser change or

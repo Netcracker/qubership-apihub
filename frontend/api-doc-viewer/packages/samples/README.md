@@ -29,6 +29,7 @@ its output folder must not share it with hand-written files.
 | `ddlapi/` | DDL API | plain | [ddlapi/README.md](ddlapi/README.md) |
 | `ddlapi-diffs/` | DDL API | with diffs | [ddlapi-diffs/README.md](ddlapi-diffs/README.md) |
 | `jso-diffs/` | JSO | with diffs | [jso-diffs/README.md](jso-diffs/README.md) |
+| `javaapi/` | Java API (prototype) | plain and diff source | [javaapi/README.md](javaapi/README.md) |
 | `json-schema-display-mode-simple/` | JSON Schema | plain, display modes | [json-schema-display-mode-simple/README.md](json-schema-display-mode-simple/README.md) |
 | `json-schema-diffs-display-mode-simple/` | JSON Schema | with diffs, display modes | [json-schema-diffs-display-mode-simple/README.md](json-schema-diffs-display-mode-simple/README.md) |
 | `async-api-display-mode-simple/` | AsyncAPI | plain, display modes | [async-api-display-mode-simple/README.md](async-api-display-mode-simple/README.md) |
