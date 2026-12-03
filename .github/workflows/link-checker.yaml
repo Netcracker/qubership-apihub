@@ -18,11 +18,14 @@ jobs:
         id: lychee
         uses: lycheeverse/lychee-action@v2
         with:
+          # Switch back to a release tag once a release after v0.24.2 ships with lycheeverse/lychee#2324 (5xx retry fix).
+          lycheeVersion: nightly
           args: >-
             './**/*.md'
             --exclude-path '.cursor/**'
             --exclude-path '.claude/**'
             --exclude-path '.agents/**'
+            --exclude-path '.opencode/**'
             --exclude-path '.github/instructions/**'
             --exclude-path '.github/skills/**'
             --exclude-path '.github/prompts/**'
@@ -37,9 +40,12 @@ jobs:
             --verbose
             --no-progress
             --user-agent 'Mozilla/5.0 (X11; Linux x86_64) Chrome/134.0.0.0'
-            --retry-wait-time 30
+            --host-concurrency 3
+            --host-request-interval 100ms
+            --retry-wait-time 3
             --max-retries 5
             --accept 100..=103,200..=299,429
+            --cache-exclude-status 408,429,500..=599
             --cookie-jar cookies.json
             --exclude-all-private
           format: markdown

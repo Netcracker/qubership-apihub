@@ -1,0 +1,4 @@
+name: ui-tests-authoring
+version: 1.0.0
+description: Conventions for writing and planning the Playwright UI tests of APIHUB in tests/ui-tests.
+author: Qubership APIHUB

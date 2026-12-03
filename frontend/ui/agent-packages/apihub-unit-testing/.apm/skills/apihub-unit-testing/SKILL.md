@@ -1,13 +1,13 @@
 ---
 name: apihub-unit-testing
-description: "Decides which unit tests a change in frontend/ of the qubership-apihub monorepo owes and keeps them minimal: test only complex or critical logic, the smallest set that proves it, and no growth of the test scope. Tool-independent; the module's own *-testing skill gives the framework, files, and fixtures. Use when deciding whether a frontend change needs unit tests, or when writing, changing, or reviewing one."
+description: "Decides which unit tests a change in frontend/ or in the framework code of tests/ui-tests/src/ of the qubership-apihub monorepo owes and keeps them minimal: test only complex or critical logic, the smallest set that proves it, and no growth of the test scope. Tool-independent; the module's own *-testing skill gives the framework, files, and fixtures. Use when deciding whether such a change needs unit tests, or when writing, changing, or reviewing one."
 ---
 
 # Unit tests in the frontend
 
 This skill decides whether to test and how much. The tools, file names, fixtures, and commands of a module come from
-its own `*-testing` skill (`api-diff-testing`, `api-processor-testing`, `api-doc-viewer-testing`, ...) and its
-`AGENTS.md`; where they say more, they win.
+its own `*-testing` skill (`api-diff-testing`, `api-processor-testing`, `api-doc-viewer-testing`, `ui-tests-testing`,
+...) and its `AGENTS.md`; where they say more, they win.
 
 ## What deserves a test
 

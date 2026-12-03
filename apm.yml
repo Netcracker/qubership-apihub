@@ -3,6 +3,7 @@ version: 0.0.0
 targets:
   - cursor
   - claude
+  - opencode
 dependencies:
   apm:
     # Store packages
@@ -18,7 +19,11 @@ dependencies:
     - ./agent-packages/apihub-deployment-followup
     - ./agent-packages/apihub-add-go-service
     - ./agent-packages/apihub-landing-refresh
+    - ./agent-packages/apihub-release-announce
+    - ./agent-packages/apihub-adr
+    - ./agent-packages/apihub-design-authoring
     - ./agent-packages/apihub-autonomous-agent
+    - ./agent-packages/analyze-migration
     # backend/agent
     - ./backend/agent/agent-packages/agent-conventions
     - ./backend/agent/agent-packages/apihub-agent-developer
@@ -32,6 +37,9 @@ dependencies:
     - ./frontend/api-diff/agent-packages/api-diff-testing
     # frontend/api-doc-viewer
     - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+    - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
+    - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
+    - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
     - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
     - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
     - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
@@ -59,9 +67,13 @@ dependencies:
     - ./frontend/ui/agent-packages/apihub-react-coding
     - ./frontend/ui/agent-packages/apihub-mui-coding
     - ./frontend/ui/agent-packages/apihub-unit-testing
-    - ./frontend/ui/agent-packages/apihub-quality-gates
+    - ./frontend/ui/agent-packages/apihub-frontend-gates
     - ./frontend/ui/agent-packages/apihub-agents-claude
     - ./frontend/ui/agent-packages/apihub-agents-cursor
+    - ./frontend/ui/agent-packages/apihub-agents-opencode
     # tests/postman-collections
     - ./tests/postman-collections/agent-packages/postman-e2e-authoring
     - ./tests/postman-collections/agent-packages/postman-e2e-followup
+    # tests/ui-tests
+    - ./tests/ui-tests/agent-packages/ui-tests-authoring
+    - ./tests/ui-tests/agent-packages/ui-tests-testing

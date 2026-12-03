@@ -1,19 +1,3 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import { v3 as AsyncAPIV3 } from '@asyncapi/parser/esm/spec-types'
 import {
   calculateAsyncOperationId,
@@ -402,6 +386,25 @@ export function extractOwnDiffs(obj: object): Diff[] {
 export function extractOwnPropertyDiff(obj: object, property: string): Diff[] {
   const diff = (obj as unknown as WithDiffMetaRecord<object>)[DIFF_META_KEY]?.[property]
   return diff ? [diff] : []
+}
+
+/**
+ * Collects point diffs on the object's direct specification extension (`x-*`) properties.
+ * Use this on objects where {@link extractOwnDiffs} is not called, such as the root document,
+ * to capture whole-extension additions, removals, and replacements alongside {@link extractExtensionDiffs}.
+ */
+export function extractOwnExtensionDiffs(obj: object): Diff[] {
+  const meta = (obj as unknown as WithDiffMetaRecord<object>)[DIFF_META_KEY]
+  return meta ? Object.values(getCustomTags(meta)) as Diff[] : []
+}
+
+/**
+ * Diffs rolled up into the object's specification extension (`x-*`) subtrees.
+ * Whole-extension add/remove/replace diffs are point diffs on the object itself
+ * and surface via {@link extractOwnDiffs}; this collects changes inside extension values.
+ */
+export function extractExtensionDiffs(obj: object): Diff[] {
+  return Object.values(getCustomTags(obj)).flatMap(extractAggregatedDiffs)
 }
 
 export function extractInfoDiffs(doc: AsyncAPIV3.AsyncAPIObject): Diff[] {
