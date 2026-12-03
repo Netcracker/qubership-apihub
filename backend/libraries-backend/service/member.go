@@ -58,6 +58,10 @@ func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*vie
 
 	result := view.Members{Members: make([]view.Member, 0, len(memberEnts))}
 	for _, memberEnt := range memberEnts {
+		// An empty role list is a cleared assignment, so the user is not a member.
+		if len(memberEnt.Roles) == 0 {
+			continue
+		}
 		roles := make([]view.MemberRole, 0, len(memberEnt.Roles))
 		for _, roleId := range memberEnt.Roles {
 			roles = append(roles, view.MemberRole{RoleId: roleId, Role: catalogue[roleId].RoleName})
@@ -155,6 +159,9 @@ func rolesAtOrBelow(catalogue map[string]view.PackageRole, maxRank int) []view.P
 }
 
 func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error {
+	if len(roleIds) == 0 {
+		return m.memberRepository.Delete(ctx, library.LibraryId, userId)
+	}
 	catalogue, err := m.authorizationService.KnownRoles(ctx)
 	if err != nil {
 		return err

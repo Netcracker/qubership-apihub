@@ -1052,6 +1052,8 @@ paths:
       tags:
         - Roles
       summary: Get the library's members list
+      description: |
+        Direct role assignments on the library. A user whose role list is empty is left out.
       operationId: getLibraryMembers
       responses:
         "200":

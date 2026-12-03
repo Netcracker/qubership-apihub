@@ -181,3 +181,64 @@ func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
 		t.Fatal("looked up a parent package the library does not have")
 	}
 }
+
+type memberListRepo struct {
+	repository.MemberRepository
+	rows    []entity.LibraryMemberRoleEntity
+	deleted []string
+	stored  []string
+}
+
+func (r *memberListRepo) List(context.Context, string) ([]entity.LibraryMemberRoleEntity, error) {
+	return r.rows, nil
+}
+
+func (r *memberListRepo) SetRoles(_ context.Context, _, _ string, roles []string, _ string) error {
+	r.stored = roles
+	return nil
+}
+
+func (r *memberListRepo) Delete(_ context.Context, _, userId string) error {
+	r.deleted = append(r.deleted, userId)
+	return nil
+}
+
+func (c *availableRoleClient) GetUserById(context.Context, string) (*view.User, error) {
+	return &view.User{Id: "ada", Name: "Ada"}, nil
+}
+
+func TestListOmitsMembersWithNoRoles(t *testing.T) {
+	repo := &memberListRepo{rows: []entity.LibraryMemberRoleEntity{
+		{UserId: "ada", Roles: []string{"viewer"}},
+		{UserId: "bob", Roles: []string{}},
+		{UserId: "cy", Roles: nil},
+	}}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{})
+
+	got, err := service.List(callerContext("root"), view.Library{LibraryId: "lib"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Members) != 1 || got.Members[0].User.UserId != "ada" {
+		t.Fatalf("members = %+v", got.Members)
+	}
+	if len(got.Members[0].Roles) != 1 || got.Members[0].Roles[0].RoleId != "viewer" {
+		t.Fatalf("roles = %+v", got.Members[0].Roles)
+	}
+}
+
+func TestSetRolesDeletesWhenTheRoleListIsEmpty(t *testing.T) {
+	repo := &memberListRepo{}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{})
+
+	err := service.SetRoles(callerContext("root"), view.Library{LibraryId: "lib"}, "bob", []string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.deleted) != 1 || repo.deleted[0] != "bob" {
+		t.Fatalf("deleted = %v", repo.deleted)
+	}
+	if repo.stored != nil {
+		t.Fatalf("stored empty roles: %v", repo.stored)
+	}
+}
