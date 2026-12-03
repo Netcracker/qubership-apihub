@@ -12,7 +12,7 @@ DROP TABLE IF EXISTS public.library_method_data;
 DROP TABLE IF EXISTS public.library_class;
 DROP TABLE IF EXISTS public.library_class_data;
 DROP TABLE IF EXISTS public.library_version;
+DROP TABLE IF EXISTS public.activity;
 DROP TABLE IF EXISTS public.library;
 DROP TABLE IF EXISTS public.repository;
 DROP TABLE IF EXISTS public.registry;
-DROP TABLE IF EXISTS public.activity;
