@@ -298,3 +298,25 @@ CREATE INDEX IF NOT EXISTS idx_library_method_search_vector
 
 -- Listing readable libraries looks up direct roles by user_id. The primary key leads with library_id.
 CREATE INDEX IF NOT EXISTS idx_library_member_role_user ON public.library_member_role (user_id);
+
+CREATE TABLE IF NOT EXISTS public.activity
+(
+    id varchar NOT NULL,
+    event_type varchar NOT NULL,
+    params jsonb,
+    library_id varchar NOT NULL,
+    date timestamp without time zone NOT NULL,
+    user_id varchar NOT NULL,
+    user_name varchar,
+    user_email varchar,
+    user_avatar_url varchar,
+    principal_type varchar NOT NULL, -- 'user' | 'apiKey'
+    CONSTRAINT pk_activity PRIMARY KEY (id),
+    CONSTRAINT fk_activity_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- The library feed reads one library's newest page. The global feed sorts by date across libraries.
+CREATE INDEX IF NOT EXISTS idx_activity_library_date ON public.activity (library_id, date, id);
+
+CREATE INDEX IF NOT EXISTS idx_activity_date ON public.activity (date, id);

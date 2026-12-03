@@ -6,8 +6,10 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
@@ -31,11 +33,13 @@ func NewMemberService(
 	memberRepository repository.MemberRepository,
 	authorizationService AuthorizationService,
 	apihubClient client.ApihubClient,
+	activity ActivityService,
 ) MemberService {
 	return memberServiceImpl{
 		memberRepository:     memberRepository,
 		authorizationService: authorizationService,
 		apihubClient:         apihubClient,
+		activity:             activity,
 	}
 }
 
@@ -43,6 +47,7 @@ type memberServiceImpl struct {
 	memberRepository     repository.MemberRepository
 	authorizationService AuthorizationService
 	apihubClient         client.ApihubClient
+	activity             ActivityService
 }
 
 func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*view.Members, error) {
@@ -159,8 +164,12 @@ func rolesAtOrBelow(catalogue map[string]view.PackageRole, maxRank int) []view.P
 }
 
 func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error {
+	existing, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+	if err != nil {
+		return err
+	}
 	if len(roleIds) == 0 {
-		return m.memberRepository.Delete(ctx, library.LibraryId, userId)
+		return m.removeRoles(ctx, library, userId, existing)
 	}
 	catalogue, err := m.authorizationService.KnownRoles(ctx)
 	if err != nil {
@@ -190,9 +199,89 @@ func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, u
 		}
 	}
 
-	return m.memberRepository.SetRoles(ctx, library.LibraryId, userId, roleIds, secctx.GetUserId(ctx))
+	if err := m.memberRepository.SetRoles(ctx, library.LibraryId, userId, roleIds, secctx.GetUserId(ctx)); err != nil {
+		return err
+	}
+	eventType := view.ATETGrantRole
+	if existing != nil && len(existing.Roles) > 0 {
+		eventType = view.ATETUpdateRole
+	}
+	m.trackRoles(ctx, library.LibraryId, eventType, userId, user.Name, catalogue, roleIds)
+	return nil
 }
 
 func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, userId string) error {
-	return m.memberRepository.Delete(ctx, library.LibraryId, userId)
+	existing, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+	if err != nil {
+		return err
+	}
+	return m.removeRoles(ctx, library, userId, existing)
+}
+
+func (m memberServiceImpl) removeRoles(ctx context.Context, library view.Library, userId string, existing *entity.LibraryMemberRoleEntity) error {
+	var params map[string]interface{}
+	if existing != nil && len(existing.Roles) > 0 && m.activity != nil {
+		catalogue, err := m.authorizationService.KnownRoles(ctx)
+		if err != nil {
+			return err
+		}
+		name, err := m.memberName(ctx, userId)
+		if err != nil {
+			return err
+		}
+		params = roleEventParams(userId, name, catalogue, existing.Roles)
+	}
+	if err := m.memberRepository.Delete(ctx, library.LibraryId, userId); err != nil {
+		return err
+	}
+	if params != nil {
+		m.track(ctx, view.ActivityEvent{
+			Type:      view.ATETDeleteRole,
+			LibraryId: library.LibraryId,
+			Date:      time.Now(),
+			UserId:    secctx.GetUserId(ctx),
+			Params:    params,
+		})
+	}
+	return nil
+}
+
+func (m memberServiceImpl) memberName(ctx context.Context, userId string) (string, error) {
+	user, err := m.apihubClient.GetUserById(ctx, userId)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve user %s: %w", userId, err)
+	}
+	if user == nil {
+		return "", nil
+	}
+	return user.Name, nil
+}
+
+func (m memberServiceImpl) trackRoles(ctx context.Context, libraryId string, eventType view.ATEventType, userId, memberName string, catalogue map[string]view.PackageRole, roleIds []string) {
+	m.track(ctx, view.ActivityEvent{
+		Type:      eventType,
+		LibraryId: libraryId,
+		Date:      time.Now(),
+		UserId:    secctx.GetUserId(ctx),
+		Params:    roleEventParams(userId, memberName, catalogue, roleIds),
+	})
+}
+
+func (m memberServiceImpl) track(ctx context.Context, event view.ActivityEvent) {
+	if m.activity == nil {
+		return
+	}
+	m.activity.TrackEvent(ctx, event)
+}
+
+func roleEventParams(userId, memberName string, catalogue map[string]view.PackageRole, roleIds []string) map[string]interface{} {
+	roles := make([]view.EventRoleView, 0, len(roleIds))
+	for _, roleId := range roleIds {
+		roles = append(roles, view.EventRoleView{RoleId: roleId, Role: catalogue[roleId].RoleName})
+	}
+	return map[string]interface{}{
+		"memberId":   userId,
+		"memberName": memberName,
+		"roles":      roles,
+	}
 }

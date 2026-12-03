@@ -355,6 +355,42 @@ through the same normalisation (`regexp_replace(..., '[^a-zA-Z0-9_]+', ' ', 'g')
 English stemmer would fold `Mapping` and `maps` into one token, and the default parser keeps `jackson-databind` and
 `com.example.Foo` as single compound tokens, so a search for one segment would never match the whole name.
 
+## Activity history
+
+`activity` stores one row per library, version, or member change. The row keeps the actor (`user_id`, and the name,
+email, and avatar captured at write time) because this service has no user table. `principal_type` is `user` or
+`apiKey`. `params` is the event payload. `library_id` references `library`, so a hard delete of a library takes its
+events with it. A soft delete does not: the library row stays, and the history endpoints still return those events.
+
+```sql
+CREATE TABLE IF NOT EXISTS activity (
+    id               character varying NOT NULL,
+    event_type       character varying NOT NULL,
+    params           jsonb,
+    library_id       character varying NOT NULL,
+    date             timestamp without time zone NOT NULL,
+    user_id          character varying NOT NULL,
+    user_name        character varying,
+    user_email       character varying,
+    user_avatar_url  character varying,
+    principal_type   character varying NOT NULL, -- 'user' | 'apiKey'
+    CONSTRAINT pk_activity PRIMARY KEY (id),
+    CONSTRAINT fk_activity_library FOREIGN KEY (library_id) REFERENCES library(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX idx_activity_library_date ON activity (library_id, date, id);
+CREATE INDEX idx_activity_date ON activity (date, id);
+```
+
+The library feed filters on `library_id` and reads one page, so `idx_activity_library_date` is the access path. The
+global feed sorts by `date` across the libraries the caller may read (the same parent-package and direct-role filter
+as the library list) and uses `idx_activity_date`. A page is at most 100 rows. The table grows with user actions, not
+with classes or methods.
+
+An `import_version` event is written when the import build has created the version. A queued or failed import
+has no event.
+
 ## Deviations in the implemented schema
 
 The migration departs from the proposal above in four places, each deliberate:

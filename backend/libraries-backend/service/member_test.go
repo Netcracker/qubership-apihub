@@ -64,7 +64,7 @@ func TestAvailableRolesUsesTheParentPackageCeiling(t *testing.T) {
 		{RoleId: "viewer", Rank: 1},
 	}}}
 	members := &availableRoleMembers{}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "admin"}
 
 	got, err := service.AvailableRoles(callerContext("alice"), library)
@@ -81,7 +81,7 @@ func TestAvailableRolesRaisesTheCeilingForADirectRole(t *testing.T) {
 		{RoleId: "viewer", Rank: 1},
 	}}}
 	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}}}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "viewer"}
 
 	got, err := service.AvailableRoles(callerContext("alice"), library)
@@ -96,7 +96,7 @@ func TestAvailableRolesRaisesTheCeilingForADirectRole(t *testing.T) {
 func TestAvailableRolesForASystemAdministrator(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "viewer"}
 
 	got, err := service.AvailableRoles(sysadminContext(), library)
@@ -116,7 +116,7 @@ func TestAvailableRolesForAnApiKey(t *testing.T) {
 		{RoleId: "admin", Rank: 1000},
 	}}}
 	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"admin"}}}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "QS.PKG.lib", ParentPackageId: "QS.PKG", DefaultRole: "admin"}
 
 	got, err := service.AvailableRoles(apiKeyContext("QS", "viewer"), library)
@@ -134,7 +134,7 @@ func TestAvailableRolesForAnApiKey(t *testing.T) {
 func TestAvailableRolesForAnApiKeyOutsideItsScope(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "OTHER.lib", ParentPackageId: "OTHER"}
 
 	got, err := service.AvailableRoles(apiKeyContext("QS", "admin"), library)
@@ -149,7 +149,7 @@ func TestAvailableRolesForAnApiKeyOutsideItsScope(t *testing.T) {
 func TestAvailableRolesForAnApiKeySystemAdministrator(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "OTHER.lib", ParentPackageId: "OTHER"}
 
 	got, err := service.AvailableRoles(apiKeyContext("QS", view.SysadmRole), library)
@@ -167,7 +167,7 @@ func TestAvailableRolesForAnApiKeySystemAdministrator(t *testing.T) {
 func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"editor"}}}
-	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub)
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
 	library := view.Library{LibraryId: "lib", DefaultRole: "admin"}
 
 	got, err := service.AvailableRoles(callerContext("alice"), library)
@@ -185,12 +185,17 @@ func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
 type memberListRepo struct {
 	repository.MemberRepository
 	rows    []entity.LibraryMemberRoleEntity
+	member  *entity.LibraryMemberRoleEntity
 	deleted []string
 	stored  []string
 }
 
 func (r *memberListRepo) List(context.Context, string) ([]entity.LibraryMemberRoleEntity, error) {
 	return r.rows, nil
+}
+
+func (r *memberListRepo) Get(context.Context, string, string) (*entity.LibraryMemberRoleEntity, error) {
+	return r.member, nil
 }
 
 func (r *memberListRepo) SetRoles(_ context.Context, _, _ string, roles []string, _ string) error {
@@ -213,7 +218,7 @@ func TestListOmitsMembersWithNoRoles(t *testing.T) {
 		{UserId: "bob", Roles: []string{}},
 		{UserId: "cy", Roles: nil},
 	}}
-	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{})
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
 
 	got, err := service.List(callerContext("root"), view.Library{LibraryId: "lib"})
 	if err != nil {
@@ -229,7 +234,7 @@ func TestListOmitsMembersWithNoRoles(t *testing.T) {
 
 func TestSetRolesDeletesWhenTheRoleListIsEmpty(t *testing.T) {
 	repo := &memberListRepo{}
-	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{})
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
 
 	err := service.SetRoles(callerContext("root"), view.Library{LibraryId: "lib"}, "bob", []string{})
 	if err != nil {
@@ -240,5 +245,38 @@ func TestSetRolesDeletesWhenTheRoleListIsEmpty(t *testing.T) {
 	}
 	if repo.stored != nil {
 		t.Fatalf("stored empty roles: %v", repo.stored)
+	}
+}
+
+func TestSetRolesRecordsGrantUpdateAndDelete(t *testing.T) {
+	repo := &memberListRepo{}
+	activity := &recordingActivity{}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, activity)
+	library := view.Library{LibraryId: "lib"}
+
+	if err := service.SetRoles(callerContext("root"), library, "ada", []string{"viewer"}); err != nil {
+		t.Fatal(err)
+	}
+	repo.member = &entity.LibraryMemberRoleEntity{UserId: "ada", Roles: []string{"viewer"}}
+	if err := service.SetRoles(callerContext("root"), library, "ada", []string{"editor"}); err != nil {
+		t.Fatal(err)
+	}
+	repo.member = &entity.LibraryMemberRoleEntity{UserId: "ada", Roles: []string{"editor"}}
+	if err := service.Delete(callerContext("root"), library, "ada"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(activity.events) != 3 {
+		t.Fatalf("events = %d", len(activity.events))
+	}
+	if activity.events[0].Type != view.ATETGrantRole || activity.events[1].Type != view.ATETUpdateRole || activity.events[2].Type != view.ATETDeleteRole {
+		t.Fatalf("types = %s, %s, %s", activity.events[0].Type, activity.events[1].Type, activity.events[2].Type)
+	}
+	roles := activity.events[0].Params["roles"].([]view.EventRoleView)
+	if activity.events[0].Params["memberName"] != "Ada" || len(roles) != 1 || roles[0].Role != "Viewer" {
+		t.Fatalf("grant params = %+v", activity.events[0].Params)
+	}
+	if len(repo.deleted) != 1 || repo.deleted[0] != "ada" {
+		t.Fatalf("deleted = %v", repo.deleted)
 	}
 }

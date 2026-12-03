@@ -6,7 +6,8 @@ role. The library's own default role grants nothing. `GET /api/v1/libraries/{lib
 `permissions`.
 
 A missing permission is **403**, code `1900`. A missing or unknown import status is **400** and is checked before
-the permission. A missing library is **404**, code `3000`, for any authenticated caller.
+the permission. A missing library is **404**, code `3000`, for any authenticated caller. The activity feed, like the
+library list, returns an empty array when the caller can read nothing.
 
 ## Who holds what
 
@@ -33,8 +34,8 @@ and admin roles hold both.
 
 | Operation | Permission | Allowed | Denied |
 |---|---|---|---|
-| Read library, versions, classes, changes, build status | read | Viewer and everyone above | No role |
-| List libraries | read | Viewer, a direct role with read, system administrator | No role |
+| Read library, versions, classes, changes, build status, activity | read | Viewer and everyone above | No role |
+| List libraries, list activity | read | Viewer, a direct role with read, system administrator | No role |
 | List available roles | read | Viewer and everyone above | No role |
 | Favorite or unfavorite | read | Viewer | No role |
 | Patch a library | create and update | Owner, package admin, system administrator | Viewer, editor |

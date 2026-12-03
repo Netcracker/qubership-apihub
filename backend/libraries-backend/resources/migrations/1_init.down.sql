@@ -15,3 +15,4 @@ DROP TABLE IF EXISTS public.library_version;
 DROP TABLE IF EXISTS public.library;
 DROP TABLE IF EXISTS public.repository;
 DROP TABLE IF EXISTS public.registry;
+DROP TABLE IF EXISTS public.activity;

@@ -52,6 +52,10 @@ info:
     - **Registries and repositories are read-only here.** `data-model.md` states registry credentials live in
       config/secret store, not the database — these two endpoints expose what is already configured; they are
       not a registry-management CRUD API.
+    - **Activity history** records library, version, and member changes. `GET /api/v1/activity` returns the
+      events the caller may read. `GET /api/v1/libraries/{libraryId}/activity` returns one library, including
+      a library that has been deleted. An import is recorded when its build has created the version. A queued
+      or failed import has no event.
   contact:
     name: Netcracker Opensource Group
     email: opensourcegroup@netcracker.com
@@ -86,6 +90,8 @@ tags:
     description: Repositories grouping libraries within a registry.
   - name: Libraries
     description: Tracked library management.
+  - name: Activity
+    description: History of library, version, and member changes.
   - name: Versions
     description: Library version management.
   - name: Content
@@ -161,6 +167,59 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/activity":
+    get:
+      tags:
+        - Activity
+      summary: Get activity history
+      description: |
+        Return the newest events first. Only events from libraries the caller may read are included. A caller
+        with no read access receives an empty `events` array. Deleting a library does not remove its events.
+      operationId: getActivity
+      parameters:
+        - name: onlyFavorite
+          in: query
+          description: When true, return only events of libraries the caller has favorited.
+          schema:
+            type: boolean
+            default: false
+        - name: textFilter
+          in: query
+          description: Filter by library name or by the name of the user or API key that caused the event.
+          schema:
+            type: string
+        - name: types
+          in: query
+          description: |
+            Filter by event group. Repeat the parameter or pass a comma-separated list.
+            * `library_members`: grant_role, update_role, delete_role.
+            * `library_management`: create_library, delete_library, patch_library_meta.
+            * `new_version`: import_version.
+            * `library_version`: patch_version_meta, delete_version.
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - library_members
+                - library_management
+                - new_version
+                - library_version
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityHistory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/libraries":
@@ -324,6 +383,59 @@ paths:
       responses:
         "204":
           description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/activity":
+    get:
+      tags:
+        - Activity
+      summary: Get activity history for a library
+      description: |
+        Return the newest events of one library first. Requires read on the library. A deleted library keeps
+        its history, and read is checked the same way as for a live library. An import event is recorded when
+        the build has created the version.
+      operationId: getLibraryActivity
+      parameters:
+        - $ref: "#/components/parameters/libraryId"
+        - name: textFilter
+          in: query
+          description: Filter by the name of the user or API key that caused the event.
+          schema:
+            type: string
+        - name: types
+          in: query
+          description: |
+            Filter by event group. Repeat the parameter or pass a comma-separated list.
+            * `library_members`: grant_role, update_role, delete_role.
+            * `library_management`: create_library, delete_library, patch_library_meta.
+            * `new_version`: import_version.
+            * `library_version`: patch_version_meta, delete_version.
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - library_members
+                - library_management
+                - new_version
+                - library_version
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityHistory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1889,6 +2001,81 @@ components:
           description: Roles the caller may assign, highest rank first.
           items:
             $ref: "#/components/schemas/Role"
+    ActivityHistory:
+      type: object
+      required:
+        - events
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityHistoryItem"
+    ActivityHistoryItem:
+      type: object
+      required:
+        - date
+        - principal
+        - libraryId
+        - libraryName
+        - eventType
+      properties:
+        date:
+          type: string
+          format: date-time
+          description: When the event was recorded.
+        principal:
+          $ref: "#/components/schemas/ActivityPrincipal"
+        libraryId:
+          type: string
+        libraryName:
+          type: string
+          description: Library name at read time, including a library that has since been deleted.
+        eventType:
+          type: string
+          enum:
+            - create_library
+            - delete_library
+            - patch_library_meta
+            - import_version
+            - patch_version_meta
+            - delete_version
+            - grant_role
+            - update_role
+            - delete_role
+        params:
+          type: object
+          description: |
+            Fields depend on `eventType`. `create_library` and `delete_library` have no params.
+            `patch_library_meta` has `libraryMeta` (changed fields, rendered as text such as
+            `name from 'Old' to 'New'`), plus `oldName`/`newName`, `oldDescription`/`newDescription`,
+            and `oldDefaultRole`/`newDefaultRole` for the fields that changed.
+            `import_version` has `version`, `status`, and, when set, `previousVersion`.
+            `patch_version_meta` has `version`, `versionMeta` (rendered the same way as `libraryMeta`),
+            and `oldStatus`/`newStatus` or `oldVersionLabels`/`newVersionLabels`.
+            `delete_version` has `version` and `status`.
+            `grant_role`, `update_role`, and `delete_role` have `memberId`, `memberName`, and `roles`
+            (`roleId`, `role`). `grant_role` is the first assignment. `update_role` replaces an existing one.
+    ActivityPrincipal:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          enum:
+            - user
+            - apiKey
+        id:
+          type: string
+          description: User id, or API key id when `type` is `apiKey`.
+        name:
+          type: string
+        email:
+          type: string
+          description: Present for a user when the directory returned it.
+        avatarUrl:
+          type: string
     Role:
       type: object
       description: A role from the portal-backend catalogue.

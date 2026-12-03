@@ -161,9 +161,26 @@ func TestImportRejectsVersionStatus(t *testing.T) {
 
 type patchVersionRepository struct {
 	repository.LibraryVersionRepository
-	ent    *entity.LibraryVersionEntity
-	status *view.VersionStatus
-	labels *[]string
+	ent     *entity.LibraryVersionEntity
+	status  *view.VersionStatus
+	labels  *[]string
+	deleted bool
+}
+
+func (r *patchVersionRepository) Get(_ context.Context, _, _ string) (*entity.LibraryVersionEntity, error) {
+	if r.ent == nil {
+		return nil, nil
+	}
+	copy := *r.ent
+	return &copy, nil
+}
+
+func (r *patchVersionRepository) SoftDelete(_ context.Context, _, _, _ string) error {
+	if r.ent == nil {
+		return pg.ErrNoRows
+	}
+	r.deleted = true
+	return nil
 }
 
 func (r *patchVersionRepository) Patch(_ context.Context, _, _ string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error) {
@@ -207,6 +224,41 @@ func TestPatchVersion(t *testing.T) {
 	}
 	if repo.status == nil || *repo.status != release || !reflect.DeepEqual(*repo.labels, labels) {
 		t.Errorf("repository received status %v labels %v", repo.status, repo.labels)
+	}
+}
+
+func TestPatchAndDeleteVersionRecordActivity(t *testing.T) {
+	release := view.VersionStatusRelease
+	labels := []string{"lts"}
+	repo := &patchVersionRepository{
+		ent: &entity.LibraryVersionEntity{
+			LibraryId: "lib",
+			Version:   "1.0.0",
+			Status:    string(view.VersionStatusDraft),
+			Labels:    []string{"old"},
+		},
+	}
+	activity := &recordingActivity{}
+	svc := libraryVersionServiceImpl{libraryVersionRepository: repo, activity: activity}
+
+	if _, err := svc.Patch(callerContext("ada"), "lib", "1.0.0", view.LibraryVersionPatchReq{
+		Status: &release,
+		Labels: &labels,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(callerContext("ada"), "lib", "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if len(activity.events) != 2 || !repo.deleted {
+		t.Fatalf("events = %d, deleted = %v", len(activity.events), repo.deleted)
+	}
+	if activity.events[0].Type != view.ATETPatchVersionMeta || activity.events[1].Type != view.ATETDeleteVersion {
+		t.Fatalf("types = %s, %s", activity.events[0].Type, activity.events[1].Type)
+	}
+	meta := activity.events[0].Params["versionMeta"].([]string)
+	if len(meta) != 2 || meta[0] != "status" || meta[1] != "labels" || activity.events[1].Params["status"] != string(view.VersionStatusDraft) {
+		t.Fatalf("params = %+v and %+v", activity.events[0].Params, activity.events[1].Params)
 	}
 }
 

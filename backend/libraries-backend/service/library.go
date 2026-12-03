@@ -22,6 +22,8 @@ import (
 type LibraryService interface {
 	Create(ctx context.Context, req view.LibraryCreateReq) (*view.Library, error)
 	Get(ctx context.Context, libraryId string) (*view.Library, error)
+	// GetIncludingDeleted returns a soft-deleted library. Activity history stays readable after a delete.
+	GetIncludingDeleted(ctx context.Context, libraryId string) (*view.Library, error)
 	Update(ctx context.Context, libraryId string, req view.LibraryUpdateReq) (*view.Library, error)
 	Delete(ctx context.Context, libraryId string) error
 	List(ctx context.Context, req view.LibraryListReq) (*view.Libraries, error)
@@ -38,6 +40,7 @@ func NewLibraryService(
 	registryClient client.RegistryClient,
 	searchVisibility SearchVisibilityService,
 	authorizationService AuthorizationService,
+	activity ActivityService,
 ) LibraryService {
 	return libraryServiceImpl{
 		libraryRepository:    libraryRepository,
@@ -46,6 +49,7 @@ func NewLibraryService(
 		registryClient:       registryClient,
 		searchVisibility:     searchVisibility,
 		authorizationService: authorizationService,
+		activity:             activity,
 	}
 }
 
@@ -56,6 +60,7 @@ type libraryServiceImpl struct {
 	registryClient       client.RegistryClient
 	searchVisibility     SearchVisibilityService
 	authorizationService AuthorizationService
+	activity             ActivityService
 }
 
 const (
@@ -202,6 +207,13 @@ func (l libraryServiceImpl) Create(ctx context.Context, req view.LibraryCreateRe
 		return nil, err
 	}
 
+	l.track(ctx, view.ActivityEvent{
+		Type:      view.ATETCreateLibrary,
+		LibraryId: library.Id,
+		Date:      library.CreatedAt,
+		UserId:    library.CreatedBy,
+	})
+
 	result := entity.MakeLibraryView(library, false)
 	return &result, nil
 }
@@ -230,20 +242,46 @@ func (l libraryServiceImpl) Get(ctx context.Context, libraryId string) (*view.Li
 	return &result, nil
 }
 
+func (l libraryServiceImpl) GetIncludingDeleted(ctx context.Context, libraryId string) (*view.Library, error) {
+	library, err := l.libraryRepository.GetIncludingDeleted(ctx, libraryId)
+	if err != nil {
+		return nil, err
+	}
+	if library == nil {
+		return nil, libraryNotFound(libraryId)
+	}
+	result := entity.MakeLibraryView(*library, false)
+	return &result, nil
+}
+
 func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req view.LibraryUpdateReq) (*view.Library, error) {
 	library, err := l.getEntity(ctx, libraryId)
 	if err != nil {
 		return nil, err
 	}
 
-	if req.Name != nil {
+	params := map[string]interface{}{}
+	meta := make([]string, 0)
+	if req.Name != nil && *req.Name != library.Name {
+		params["oldName"] = library.Name
+		params["newName"] = *req.Name
+		meta = append(meta, "name")
 		library.Name = *req.Name
 	}
-	if req.Description != nil {
+	if req.Description != nil && *req.Description != library.Description {
+		params["oldDescription"] = library.Description
+		params["newDescription"] = *req.Description
+		meta = append(meta, "description")
 		library.Description = *req.Description
 	}
 	if req.DefaultRole != nil {
-		library.DefaultRole = strings.ToLower(*req.DefaultRole)
+		defaultRole := strings.ToLower(*req.DefaultRole)
+		if defaultRole != library.DefaultRole {
+			params["oldDefaultRole"] = library.DefaultRole
+			params["newDefaultRole"] = defaultRole
+			meta = append(meta, "defaultRole")
+			library.DefaultRole = defaultRole
+		}
 	}
 
 	if err := l.libraryRepository.Update(ctx, *library); err != nil {
@@ -251,6 +289,16 @@ func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req vi
 			return nil, libraryNotFound(libraryId)
 		}
 		return nil, err
+	}
+	if len(meta) > 0 {
+		params["libraryMeta"] = meta
+		l.track(ctx, view.ActivityEvent{
+			Type:      view.ATETPatchLibraryMeta,
+			LibraryId: libraryId,
+			Date:      time.Now(),
+			UserId:    secctx.GetUserId(ctx),
+			Params:    params,
+		})
 	}
 
 	isFavorite, err := l.libraryRepository.IsFavorite(ctx, secctx.GetUserId(ctx), libraryId)
@@ -262,11 +310,28 @@ func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req vi
 }
 
 func (l libraryServiceImpl) Delete(ctx context.Context, libraryId string) error {
-	err := l.libraryRepository.SoftDelete(ctx, libraryId, secctx.GetUserId(ctx))
+	userId := secctx.GetUserId(ctx)
+	err := l.libraryRepository.SoftDelete(ctx, libraryId, userId)
 	if err == pg.ErrNoRows {
 		return libraryNotFound(libraryId)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	l.track(ctx, view.ActivityEvent{
+		Type:      view.ATETDeleteLibrary,
+		LibraryId: libraryId,
+		Date:      time.Now(),
+		UserId:    userId,
+	})
+	return nil
+}
+
+func (l libraryServiceImpl) track(ctx context.Context, event view.ActivityEvent) {
+	if l.activity == nil {
+		return
+	}
+	l.activity.TrackEvent(ctx, event)
 }
 
 func (l libraryServiceImpl) List(ctx context.Context, req view.LibraryListReq) (*view.Libraries, error) {
@@ -351,14 +416,18 @@ func (l libraryServiceImpl) Search(ctx context.Context, req view.SearchLibraries
 	return &result, nil
 }
 
-// libraryReadScope resolves who the list may contain. empty is a caller who holds no read permission:
-// an authenticated caller with no user id, or an API key whose roles do not include read.
 func (l libraryServiceImpl) libraryReadScope(ctx context.Context) (view.LibraryReadScope, bool, error) {
+	return resolveLibraryReadScope(ctx, l.authorizationService, l.searchVisibility)
+}
+
+// resolveLibraryReadScope resolves who a library list may contain. empty is a caller who holds no read
+// permission: an authenticated caller with no user id, or an API key whose roles do not include read.
+func resolveLibraryReadScope(ctx context.Context, authorization AuthorizationService, searchVisibility SearchVisibilityService) (view.LibraryReadScope, bool, error) {
 	if secctx.IsSysadm(ctx) {
 		return view.LibraryReadScope{Unrestricted: true}, false, nil
 	}
 	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
-		permissions, err := l.authorizationService.RolePermissions(ctx, secctx.GetApiKeyRoles(ctx))
+		permissions, err := authorization.RolePermissions(ctx, secctx.GetApiKeyRoles(ctx))
 		if err != nil {
 			return view.LibraryReadScope{}, false, err
 		}
@@ -373,19 +442,19 @@ func (l libraryServiceImpl) libraryReadScope(ctx context.Context) (view.LibraryR
 	if secctx.GetUserId(ctx) == "" {
 		return view.LibraryReadScope{}, true, nil
 	}
-	visibility, err := l.searchVisibility.ResolveCaller(ctx)
+	callerVisibility, err := searchVisibility.ResolveCaller(ctx)
 	if err != nil {
 		return view.LibraryReadScope{}, false, err
 	}
-	if visibility.Unrestricted {
+	if callerVisibility.Unrestricted {
 		return view.LibraryReadScope{Unrestricted: true}, false, nil
 	}
-	roleIds, err := readRoleIds(ctx, l.authorizationService)
+	roleIds, err := readRoleIds(ctx, authorization)
 	if err != nil {
 		return view.LibraryReadScope{}, false, err
 	}
 	return view.LibraryReadScope{
-		Roots:       visibility.Roots,
+		Roots:       callerVisibility.Roots,
 		UserId:      secctx.GetUserId(ctx),
 		ReadRoleIds: roleIds,
 	}, false, nil

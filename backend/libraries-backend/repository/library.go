@@ -17,6 +17,8 @@ type LibraryRepository interface {
 	Create(ctx context.Context, library entity.LibraryEntity) error
 	Update(ctx context.Context, library entity.LibraryEntity) error
 	GetById(ctx context.Context, libraryId string) (*entity.LibraryEntity, error)
+	// GetIncludingDeleted returns a soft-deleted library too. Activity history keeps events after a delete.
+	GetIncludingDeleted(ctx context.Context, libraryId string) (*entity.LibraryEntity, error)
 	// ExistsById also counts soft-deleted rows, because they keep their primary key.
 	ExistsById(ctx context.Context, libraryId string) (bool, error)
 	GetByCoordinates(ctx context.Context, repository, coordinatesKey string) (*entity.LibraryEntity, error)
@@ -81,6 +83,20 @@ func (l libraryRepositoryImpl) GetById(ctx context.Context, libraryId string) (*
 	err := l.cp.GetConnection().ModelContext(ctx, result).
 		Where("id = ?", libraryId).
 		Where("deleted_at is null").
+		First()
+	if err != nil {
+		if err == pg.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return result, nil
+}
+
+func (l libraryRepositoryImpl) GetIncludingDeleted(ctx context.Context, libraryId string) (*entity.LibraryEntity, error) {
+	result := new(entity.LibraryEntity)
+	err := l.cp.GetConnection().ModelContext(ctx, result).
+		Where("id = ?", libraryId).
 		First()
 	if err != nil {
 		if err == pg.ErrNoRows {

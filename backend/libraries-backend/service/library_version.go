@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
@@ -33,12 +35,14 @@ func NewLibraryVersionService(
 	buildService BuildService,
 	registryService RegistryService,
 	registryClient client.RegistryClient,
+	activity ActivityService,
 ) LibraryVersionService {
 	return libraryVersionServiceImpl{
 		libraryVersionRepository: libraryVersionRepository,
 		buildService:             buildService,
 		registryService:          registryService,
 		registryClient:           registryClient,
+		activity:                 activity,
 	}
 }
 
@@ -47,6 +51,7 @@ type libraryVersionServiceImpl struct {
 	buildService             BuildService
 	registryService          RegistryService
 	registryClient           client.RegistryClient
+	activity                 ActivityService
 }
 
 func (l libraryVersionServiceImpl) Import(ctx context.Context, library view.Library, req view.LibraryVersionImportReq) (*view.LibraryVersionImportResp, error) {
@@ -191,6 +196,14 @@ func (l libraryVersionServiceImpl) Patch(ctx context.Context, libraryId, version
 		}
 	}
 
+	current, err := l.libraryVersionRepository.Get(ctx, libraryId, version)
+	if err != nil {
+		return nil, err
+	}
+	if current == nil {
+		return nil, libraryVersionNotFound(libraryId, version)
+	}
+
 	ent, err := l.libraryVersionRepository.Patch(ctx, libraryId, version, req.Status, req.Labels)
 	if err == pg.ErrNoRows {
 		return nil, libraryVersionNotFound(libraryId, version)
@@ -198,16 +211,75 @@ func (l libraryVersionServiceImpl) Patch(ctx context.Context, libraryId, version
 	if err != nil {
 		return nil, err
 	}
+	l.trackVersionPatch(ctx, libraryId, version, *current, req)
 	result := entity.MakeLibraryVersionView(*ent)
 	return &result, nil
 }
 
+func (l libraryVersionServiceImpl) trackVersionPatch(ctx context.Context, libraryId, version string, current entity.LibraryVersionEntity, req view.LibraryVersionPatchReq) {
+	params := map[string]interface{}{"version": version}
+	meta := make([]string, 0)
+	if req.Status != nil && string(*req.Status) != current.Status {
+		params["oldStatus"] = current.Status
+		params["newStatus"] = string(*req.Status)
+		meta = append(meta, "status")
+	}
+	if req.Labels != nil && !slices.Equal(current.Labels, *req.Labels) {
+		oldLabels := current.Labels
+		if oldLabels == nil {
+			oldLabels = []string{}
+		}
+		params["oldVersionLabels"] = oldLabels
+		params["newVersionLabels"] = *req.Labels
+		meta = append(meta, "labels")
+	}
+	if len(meta) == 0 {
+		return
+	}
+	params["versionMeta"] = meta
+	l.track(ctx, view.ActivityEvent{
+		Type:      view.ATETPatchVersionMeta,
+		LibraryId: libraryId,
+		Date:      time.Now(),
+		UserId:    secctx.GetUserId(ctx),
+		Params:    params,
+	})
+}
+
 func (l libraryVersionServiceImpl) Delete(ctx context.Context, libraryId, version string) error {
-	err := l.libraryVersionRepository.SoftDelete(ctx, libraryId, version, secctx.GetUserId(ctx))
+	current, err := l.libraryVersionRepository.Get(ctx, libraryId, version)
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return libraryVersionNotFound(libraryId, version)
+	}
+	userId := secctx.GetUserId(ctx)
+	err = l.libraryVersionRepository.SoftDelete(ctx, libraryId, version, userId)
 	if err == pg.ErrNoRows {
 		return libraryVersionNotFound(libraryId, version)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	l.track(ctx, view.ActivityEvent{
+		Type:      view.ATETDeleteVersion,
+		LibraryId: libraryId,
+		Date:      time.Now(),
+		UserId:    userId,
+		Params: map[string]interface{}{
+			"version": version,
+			"status":  current.Status,
+		},
+	})
+	return nil
+}
+
+func (l libraryVersionServiceImpl) track(ctx context.Context, event view.ActivityEvent) {
+	if l.activity == nil {
+		return
+	}
+	l.activity.TrackEvent(ctx, event)
 }
 
 func (l libraryVersionServiceImpl) ListAvailable(ctx context.Context, library view.Library, req view.AvailableVersionListReq) (*view.AvailableVersions, error) {

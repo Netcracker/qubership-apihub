@@ -137,6 +137,7 @@ func main() {
 	comparisonRepository := repository.NewComparisonRepository(cp)
 	buildRepository := repository.NewBuildRepository(cp)
 	memberRepository := repository.NewMemberRepository(cp)
+	activityRepository := repository.NewActivityRepository(cp)
 
 	registryService := service.NewRegistryService(registryRepository, systemInfoService)
 	// The configured registries have to be in the database before a library can reference one of their
@@ -146,17 +147,18 @@ func main() {
 	}
 
 	javaTaskConsumerVersionService := service.NewJavaTaskConsumerVersionService()
-	buildService := service.NewBuildService(buildRepository, systemInfoService)
 	authorizationService := service.NewAuthorizationService(apihubClient, memberRepository)
 	registryClient, err := client.NewRegistryClient()
 	if err != nil {
 		log.Fatalf("Failed to create the registry client: %v", err)
 	}
 	searchVisibilityService := service.NewSearchVisibilityService(apihubClient)
-	libraryService := service.NewLibraryService(libraryRepository, memberRepository, registryService, registryClient, searchVisibilityService, authorizationService)
-	libraryVersionService := service.NewLibraryVersionService(libraryVersionRepository, buildService, registryService, registryClient)
+	activityService := service.NewActivityService(activityRepository, libraryRepository, authorizationService, searchVisibilityService, apihubClient)
+	buildService := service.NewBuildService(buildRepository, systemInfoService, activityService)
+	libraryService := service.NewLibraryService(libraryRepository, memberRepository, registryService, registryClient, searchVisibilityService, authorizationService, activityService)
+	libraryVersionService := service.NewLibraryVersionService(libraryVersionRepository, buildService, registryService, registryClient, activityService)
 	changesService := service.NewChangesService(comparisonRepository, libraryVersionRepository)
-	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient)
+	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient, activityService)
 	searchService := service.NewSearchService(libraryContentRepository, searchVisibilityService)
 	contentService := service.NewContentService(libraryContentRepository, libraryVersionRepository)
 	mcpService := service.NewMCPService(libraryService, libraryVersionService, buildService, contentService, searchService,
@@ -168,6 +170,7 @@ func main() {
 	changesController := controller.NewChangesController(changesService, libraryService, authorizationService, resp)
 	builderController := controller.NewBuilderController(buildService, javaTaskConsumerVersionService, resp)
 	memberController := controller.NewMemberController(memberService, libraryService, authorizationService, resp)
+	activityController := controller.NewActivityController(activityService, libraryService, authorizationService, resp)
 	searchController := controller.NewSearchController(searchService, resp)
 	contentController := controller.NewContentController(contentService, libraryService, authorizationService, resp)
 	mcpController := controller.NewMCPController(mcpService)
@@ -181,11 +184,13 @@ func main() {
 	r.HandleFunc("/api/v1/registries/{registryId}/repositories", authenticator.Secure(registryController.GetRepositories)).Methods(http.MethodGet)
 
 	// Libraries
+	r.HandleFunc("/api/v1/activity", authenticator.Secure(activityController.GetActivityHistory)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.GetLibraries)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.CreateLibrary)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.GetLibrary)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.PatchLibrary)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.DeleteLibrary)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/activity", authenticator.Secure(activityController.GetLibraryActivity)).Methods(http.MethodGet)
 
 	// Versions
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.GetLibraryVersions)).Methods(http.MethodGet)

@@ -30,6 +30,7 @@ func MakeUserContext(r *http.Request) context.Context {
 
 	return context.WithValue(r.Context(), "secCtx", securityContextImpl{
 		userId:              userId,
+		userName:            user.GetUserName(),
 		token:               token,
 		apiKey:              apiKey,
 		apiKeyPackageId:     user.GetExtensions().Get(ApikeyPackageIdExt),
@@ -40,12 +41,19 @@ func MakeUserContext(r *http.Request) context.Context {
 	})
 }
 
+// Detach keeps the security data of ctx and drops its cancellation, so work started from a request
+// can finish after the handler returns.
+func Detach(ctx context.Context) context.Context {
+	return context.WithoutCancel(ctx)
+}
+
 func MakeSysadminContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, "secCtx", securityContextImpl{userId: "system", isSystem: true})
 }
 
 type securityContextImpl struct {
 	userId              string
+	userName            string
 	token               string
 	apiKey              string
 	apiKeyPackageId     string
@@ -122,6 +130,14 @@ func GetUserId(ctx context.Context) string {
 		return ""
 	}
 	return val.(securityContextImpl).userId
+}
+
+func GetUserName(ctx context.Context) string {
+	val := ctx.Value("secCtx")
+	if val == nil {
+		return ""
+	}
+	return val.(securityContextImpl).userName
 }
 
 func GetUserToken(ctx context.Context) string {

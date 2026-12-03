@@ -42,16 +42,18 @@ type BuildService interface {
 	PostStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, data []byte, buildErrors string) error
 }
 
-func NewBuildService(buildRepository repository.BuildRepository, systemInfoService SystemInfoService) BuildService {
+func NewBuildService(buildRepository repository.BuildRepository, systemInfoService SystemInfoService, activity ActivityService) BuildService {
 	return buildServiceImpl{
 		buildRepository:   buildRepository,
 		systemInfoService: systemInfoService,
+		activity:          activity,
 	}
 }
 
 type buildServiceImpl struct {
 	buildRepository   repository.BuildRepository
 	systemInfoService SystemInfoService
+	activity          ActivityService
 }
 
 func (b buildServiceImpl) EnqueueImport(ctx context.Context, library view.Library, version string, status view.VersionStatus, previousVersion string, labels []string) (string, error) {
@@ -270,9 +272,33 @@ func (b buildServiceImpl) completeImport(ctx context.Context, build *entity.Buil
 		b.failBuild(ctx, build, fmt.Sprintf("Failed to store the imported version: %v", err))
 		return err
 	}
+	b.trackCompletedImport(build)
 	log.Infof("Build %s imported library %s version %s with %d classes, %d methods, and %d changes",
 		build.BuildId, build.LibraryId, build.Version, len(result.Content.Classes), len(result.Content.Methods), len(result.Changes))
 	return nil
+}
+
+// trackCompletedImport records the import for the user who queued it. The status post comes from the
+// worker, so the event must not take that caller as its actor. A build that was already finished does
+// not reach this method.
+func (b buildServiceImpl) trackCompletedImport(build *entity.BuildEntity) {
+	if b.activity == nil || build.CreatedBy == "" {
+		return
+	}
+	params := map[string]interface{}{
+		"version": build.Version,
+		"status":  metadataString(build.Metadata, view.BuildMetadataVersionStatus),
+	}
+	if previousVersion := metadataString(build.Metadata, view.BuildMetadataPreviousVersion); previousVersion != "" {
+		params["previousVersion"] = previousVersion
+	}
+	b.activity.TrackEvent(secctx.MakeSysadminContext(context.Background()), view.ActivityEvent{
+		Type:      view.ATETImportVersion,
+		LibraryId: build.LibraryId,
+		Date:      time.Now(),
+		UserId:    build.CreatedBy,
+		Params:    params,
+	})
 }
 
 // failBuild marks the build as failed after its result could not be processed. The caller returns the error

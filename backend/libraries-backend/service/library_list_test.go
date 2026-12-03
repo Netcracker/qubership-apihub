@@ -39,7 +39,7 @@ func (f *listFixtures) List(_ context.Context, _ string, req view.LibraryListReq
 }
 
 func newListService(f *listFixtures) LibraryService {
-	return NewLibraryService(f, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil))
+	return NewLibraryService(f, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil), nil)
 }
 
 func TestListLibrariesFiltersByRead(t *testing.T) {
