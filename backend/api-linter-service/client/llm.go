@@ -2,9 +2,10 @@ package client
 
 import (
 	"context"
-	"errors"
+	"net/http"
 	"time"
 
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
 )
 
@@ -41,9 +42,19 @@ func (s stubLlmClient) Model() string {
 }
 
 func (s stubLlmClient) LintOasDocument(ctx context.Context, docStr string, prompt string, maxCompletionTokens int) ([]view.AiValidationIssue, RequestReport, error) {
-	return nil, RequestReport{}, errors.New("LLM client is not configured, using stub instead of implementation")
+	return nil, RequestReport{}, &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.AiProviderClientError,
+		Message: exception.AiProviderClientErrorMsg,
+		Debug:   "LLM client is not configured, using stub instead of implementation",
+	}
 }
 
 func (s stubLlmClient) DeduplicateIssues(ctx context.Context, systemPrompt string, request view.AiDeduplicationRequest, maxCompletionTokens int) ([]view.AiDuplicatePair, RequestReport, error) {
-	return nil, RequestReport{}, errors.New("LLM client is not configured, using stub instead of implementation")
+	return nil, RequestReport{}, &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.AiProviderClientError,
+		Message: exception.AiProviderClientErrorMsg,
+		Debug:   "LLM client is not configured, using stub instead of implementation",
+	}
 }

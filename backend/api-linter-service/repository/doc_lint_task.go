@@ -39,28 +39,38 @@ func (d docLintTaskRepositoryImpl) UpdateLastActive(ctx context.Context, docTask
 
 // The fenced update cannot repeat for a lint task, so its document tasks are created once.
 func (d docLintTaskRepositoryImpl) SaveDocTasksAndUpdVer(ctx context.Context, ents []entity.DocumentLintTask, versionTaskId string, executorId string) (bool, error) {
-	allFailed := true
+	allFailed := len(ents) > 0
+	allRetriable := len(ents) > 0
 	for _, ent := range ents {
 		if ent.Status != view.TaskStatusError {
 			allFailed = false
 			break
 		}
+		if ent.ErrorKind != view.ErrorKindRetriable {
+			allRetriable = false
+		}
 	}
 	verStatus := view.TaskStatusWaitingForDocs
 	verDetails := ""
+	verErrorKind := view.ErrorKind("")
 	if allFailed {
 		verStatus = view.TaskStatusError
 		verDetails = fmt.Sprintf("%d doc task(s) failed", len(ents))
+		if allRetriable {
+			verErrorKind = view.ErrorKindRetriable
+		} else {
+			verErrorKind = view.ErrorKindNotRetriable
+		}
 	}
 
 	saved := false
 	err := d.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var verTask entity.VersionLintTask
 		_, err := tx.QueryOne(&verTask, `update version_lint_task
-			set status = ?, details = ?, last_active = now()
+			set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now()
 			where id = ? and executor_id = ? and status = ?
 			returning package_id, version, revision, validation_process_id`,
-			verStatus, verDetails, versionTaskId, executorId, view.TaskStatusProcessing)
+			verStatus, verDetails, verErrorKind, versionTaskId, executorId, view.TaskStatusProcessing)
 		if err != nil {
 			if errors.Is(err, pg.ErrNoRows) {
 				return nil
@@ -138,12 +148,14 @@ func (d docLintTaskRepositoryImpl) FindFreeDocTask(ctx context.Context, executor
 						Where("id = ?", result.Id).
 						Set("status = ?", view.TaskStatusError).
 						Set("details = ?", fmt.Sprintf("Restart count exceeded limit. Details: %v", result.Details)).
+						Set("error_kind = ?", view.ErrorKindNotRetriable).
 						Set("last_active = now()")
 					_, err := query.Update()
 					if err != nil {
 						return err
 					}
 					taskFailed = true
+					result = nil
 					return nil
 				}
 

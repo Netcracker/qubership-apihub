@@ -241,7 +241,7 @@ func (o *oaiClientImpl) complete(ctx context.Context, systemPrompt string, userM
 	report.Duration = time.Since(start)
 	report.ProviderAttempts = attempts
 	if err != nil {
-		err = o.classifyProviderError(err)
+		err = o.classifyProviderError(ctx, err)
 		if ctx.Err() != nil {
 			// The SDK returns the bare context error and drops the cancellation cause, which names the request that failed first.
 			if cause := context.Cause(ctx); !errors.Is(err, cause) {
@@ -277,12 +277,17 @@ func (o *oaiClientImpl) complete(ctx context.Context, systemPrompt string, userM
 		return report, aiError(exception.AiOutputLengthExceeded, exception.AiOutputLengthExceededMsg)
 	}
 	if choice.FinishReason != finishReasonStop && !(choice.FinishReason == "" && o.provider.allowEmptyFinishReason) {
-		return report, fmt.Errorf("%s: unexpected finish reason '%s'", o.provider.name, choice.FinishReason)
+		return report, &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.AiProviderClientError,
+			Message: exception.AiProviderClientErrorMsg,
+			Debug:   fmt.Sprintf("%s: unexpected finish reason '%s'", o.provider.name, choice.FinishReason),
+		}
 	}
 
 	if err := json.Unmarshal([]byte(choice.Message.Content), out); err != nil {
 		content := o.maskSecrets(choice.Message.Content)
-		return report, fmt.Errorf("%w (finish_reason=%s, content=%q): %w", aiError(exception.AiMalformedOutput, exception.AiMalformedOutputMsg), choice.FinishReason, content, err)
+		return report, fmt.Errorf("%w (finish_reason=%s, content=%q): %s", aiError(exception.AiMalformedOutput, exception.AiMalformedOutputMsg), choice.FinishReason, content, err.Error())
 	}
 	return report, nil
 }
@@ -350,19 +355,37 @@ func (o *oaiClientImpl) maskSecrets(text string) string {
 	return text
 }
 
-func (o *oaiClientImpl) classifyProviderError(err error) error {
+func (o *oaiClientImpl) classifyProviderError(ctx context.Context, err error) error {
 	var apiErr *openai.Error
 	if !errors.As(err, &apiErr) {
-		if masked := o.maskSecrets(err.Error()); masked != err.Error() {
-			if errors.Is(err, context.Canceled) {
-				return fmt.Errorf("%w: %s", context.Canceled, masked)
+		if ctx.Err() != nil {
+			if masked := o.maskSecrets(err.Error()); masked != err.Error() {
+				if errors.Is(err, context.Canceled) {
+					return fmt.Errorf("%w: %s", context.Canceled, masked)
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					return fmt.Errorf("%w: %s", context.DeadlineExceeded, masked)
+				}
+				return errors.New(masked)
 			}
-			if errors.Is(err, context.DeadlineExceeded) {
-				return fmt.Errorf("%w: %s", context.DeadlineExceeded, masked)
-			}
-			return errors.New(masked)
+			return err
 		}
-		return err
+		permanent := isPermanentTransportError(err) || strings.Contains(err.Error(), "exceeds limiter's burst")
+		masked := o.maskSecrets(err.Error())
+		if permanent {
+			return &exception.CustomError{
+				Status:  http.StatusBadGateway,
+				Code:    exception.AiProviderClientError,
+				Message: exception.AiProviderClientErrorMsg,
+				Debug:   masked,
+			}
+		}
+		return &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.AiProviderTransientError,
+			Message: exception.AiProviderTransientErrorMsg,
+			Debug:   masked,
+		}
 	}
 	detail := o.formatDiagnosticText(apiErr.Message)
 	if apiErr.Code != "" {
@@ -373,16 +396,51 @@ func (o *oaiClientImpl) classifyProviderError(err error) error {
 	if detail != "" {
 		summary += ": " + detail
 	}
-	err = errors.New(summary)
-	switch apiErr.StatusCode {
-	case http.StatusTooManyRequests:
-		return fmt.Errorf("%w: %w", aiError(exception.AiRateLimitExceeded, exception.AiRateLimitExceededMsg), err)
-	case http.StatusBadRequest:
-		if o.isContextLengthError(apiErr) {
-			return fmt.Errorf("%w: %w", aiError(exception.AiContextLengthExceeded, exception.AiContextLengthExceededMsg), err)
+	if apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode == http.StatusBadRequest {
+		errText := strings.ToLower(apiErr.Type + " " + apiErr.Code + " " + apiErr.Message)
+		if strings.Contains(errText, "insufficient_quota") ||
+			strings.Contains(errText, "budget_exceeded") ||
+			strings.Contains(errText, "exceededbudget") {
+			return &exception.CustomError{
+				Status:  http.StatusBadGateway,
+				Code:    exception.AiQuotaExceeded,
+				Message: exception.AiQuotaExceededMsg,
+				Debug:   summary,
+			}
 		}
 	}
-	return err
+	switch apiErr.StatusCode {
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%w: %s", aiError(exception.AiRateLimitExceeded, exception.AiRateLimitExceededMsg), summary)
+	case http.StatusBadRequest:
+		if o.isContextLengthError(apiErr) {
+			return fmt.Errorf("%w: %s", aiError(exception.AiContextLengthExceeded, exception.AiContextLengthExceededMsg), summary)
+		}
+	case http.StatusRequestTimeout, http.StatusConflict:
+		return &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.AiProviderTransientError,
+			Message: exception.AiProviderTransientErrorMsg,
+			Debug:   summary,
+		}
+	default:
+		if apiErr.StatusCode >= http.StatusInternalServerError &&
+			apiErr.StatusCode != http.StatusNotImplemented &&
+			apiErr.StatusCode != http.StatusHTTPVersionNotSupported {
+			return &exception.CustomError{
+				Status:  http.StatusBadGateway,
+				Code:    exception.AiProviderTransientError,
+				Message: exception.AiProviderTransientErrorMsg,
+				Debug:   summary,
+			}
+		}
+	}
+	return &exception.CustomError{
+		Status:  http.StatusBadGateway,
+		Code:    exception.AiProviderClientError,
+		Message: exception.AiProviderClientErrorMsg,
+		Debug:   summary,
+	}
 }
 
 func (o *oaiClientImpl) isContextLengthError(apiErr *openai.Error) bool {

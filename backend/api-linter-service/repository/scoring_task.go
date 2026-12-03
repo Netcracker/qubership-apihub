@@ -20,12 +20,12 @@ type ScoringTaskRepository interface {
 	GetProcessingTasks(ctx context.Context, executorId string) ([]entity.VersionScoringTask, error)
 	GetProcessingTask(ctx context.Context, taskId string, executorId string) (*entity.VersionScoringTask, error)
 	RefreshLeases(ctx context.Context, executorId string) error
-	RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, lastErrors *entity.ScoringAttemptErrors) (owned bool, err error)
+	RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind, lastErrors *entity.ScoringAttemptErrors) (owned bool, err error)
 	CloseLostTask(ctx context.Context, taskId string, executorId string, details string) error
 
 	UpdateScore(ctx context.Context, task entity.VersionScoringTask, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
 	UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
-	CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore)) (view.ScoringProcessStatus, error)
+	CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error)
 	ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore)) (failed bool, err error)
 }
 
@@ -113,10 +113,10 @@ func (r *scoringTaskRepositoryImpl) RefreshLeases(ctx context.Context, executorI
 	return err
 }
 
-func (r *scoringTaskRepositoryImpl) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
+func (r *scoringTaskRepositoryImpl) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
 	res, err := r.cp.GetConnection().ExecContext(ctx,
-		"update version_scoring_task set restart_count = restart_count + 1, details = ?, last_attempt_errors = ? where id = ? and executor_id = ? and status = ?",
-		details, lastErrors, taskId, executorId, view.TaskStatusProcessing)
+		"update version_scoring_task set restart_count = restart_count + 1, details = ?, error_kind = nullif(?, ''), last_attempt_errors = ? where id = ? and executor_id = ? and status = ?",
+		details, errorKind, lastErrors, taskId, executorId, view.TaskStatusProcessing)
 	if err != nil {
 		return false, err
 	}
@@ -125,8 +125,8 @@ func (r *scoringTaskRepositoryImpl) RecordAttemptFailure(ctx context.Context, ta
 
 func (r *scoringTaskRepositoryImpl) CloseLostTask(ctx context.Context, taskId string, executorId string, details string) error {
 	_, err := r.cp.GetConnection().ExecContext(ctx,
-		"update version_scoring_task set status = ?, details = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
-		view.TaskStatusError, details, taskId, executorId, view.TaskStatusProcessing)
+		"update version_scoring_task set status = ?, details = ?, error_kind = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
+		view.TaskStatusError, details, view.ErrorKindNotRetriable, taskId, executorId, view.TaskStatusProcessing)
 	return err
 }
 
@@ -147,15 +147,20 @@ func (r *scoringTaskRepositoryImpl) UpdateQualityCheck(ctx context.Context, task
 	})
 }
 
-func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore)) (view.ScoringProcessStatus, error) {
+func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error) {
 	var status view.ScoringProcessStatus
 	_, err := r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
 		if !score.PartsFinished() {
 			return nil
 		}
-		complete(score)
-		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
-			view.TaskStatus(score.ProcessDetails.ProcessStatus), strings.Join(score.FlattenDebug(), "; "), task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
+		errorKind := complete(score)
+		if score.ProcessDetails.ProcessStatus == view.ScoringProcessSuccess {
+			errorKind = ""
+		} else if errorKind != view.ErrorKindRetriable {
+			errorKind = view.ErrorKindNotRetriable
+		}
+		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now() where id = ? and executor_id = ? and status = ?",
+			view.TaskStatus(score.ProcessDetails.ProcessStatus), strings.Join(score.FlattenDebug(), "; "), errorKind, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
 			return fmt.Errorf("failed to complete scoring task %s: %w", task.Id, err)
 		}
 		status = score.ProcessDetails.ProcessStatus
@@ -168,10 +173,14 @@ func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task en
 }
 
 func (r *scoringTaskRepositoryImpl) ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore)) (bool, error) {
+	errorKind := view.ErrorKindNotRetriable
+	if task.ErrorKind == view.ErrorKindRetriable {
+		errorKind = view.ErrorKindRetriable
+	}
 	score, err := r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
 		apply(score)
-		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
-			view.TaskStatusError, details, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
+		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
+			view.TaskStatusError, details, errorKind, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
 			return fmt.Errorf("failed to fail scoring task %s: %w", task.Id, err)
 		}
 		return nil

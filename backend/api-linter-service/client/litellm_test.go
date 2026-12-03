@@ -127,8 +127,8 @@ func TestLiteLLMResponses(t *testing.T) {
 			if errors.As(err, new(*openai.Error)) {
 				t.Errorf("expected SDK error detached from chain, got %v", err)
 			}
-			if tt.wantPrefix != "" && !strings.Contains(err.Error(), tt.wantPrefix) {
-				t.Errorf("expected error containing %q, got %q", tt.wantPrefix, err.Error())
+			if tt.wantPrefix != "" && !strings.Contains(exception.FormatErrorWithDebug(err), tt.wantPrefix) {
+				t.Errorf("expected error with debug containing %q, got %q", tt.wantPrefix, exception.FormatErrorWithDebug(err))
 			}
 		})
 	}

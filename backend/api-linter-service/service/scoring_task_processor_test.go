@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/entity"
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/repository"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
@@ -302,8 +303,9 @@ func TestRunIntegrityAndBwc_FetchErrorWritesNothing(t *testing.T) {
 	if refused || err == nil {
 		t.Fatalf("refused = %t, err = %v, want an error", refused, err)
 	}
-	if attemptErrors.PublicationIntegrity != err.Error() || attemptErrors.BackwardsCompatibility != err.Error() {
-		t.Fatalf("attemptErrors = %#v, want both integrity and BWC attributed to %q", attemptErrors, err.Error())
+	wantAttemptErr := exception.FormatErrorWithDebug(err)
+	if attemptErrors.PublicationIntegrity != wantAttemptErr || attemptErrors.BackwardsCompatibility != wantAttemptErr {
+		t.Fatalf("attemptErrors = %#v, want both integrity and BWC attributed to %q", attemptErrors, wantAttemptErr)
 	}
 	if f.score.writes != 0 {
 		t.Fatalf("score written %d times, want 0", f.score.writes)
@@ -316,10 +318,11 @@ func TestRunIntegrityAndBwc_PanicIsReturnedAsAnError(t *testing.T) {
 
 	refused, err, attemptErrors := f.processor.runIntegrityAndBwcChecks(context.Background(), f.task(), *f.score.get())
 
-	if refused || err == nil || err.Error() != "panic: unexpected response" {
-		t.Fatalf("refused = %t, err = %v, want the panic as an error", refused, err)
+	if refused || err == nil || err.Error() != exception.ValidationInternalErrorMsg || !strings.Contains(exception.FormatErrorWithDebug(err), "panic: unexpected response") {
+		t.Fatalf("refused = %t, err = %s, want the panic in debug details", refused, exception.FormatErrorWithDebug(err))
 	}
-	if attemptErrors.PublicationIntegrity != err.Error() || attemptErrors.BackwardsCompatibility != err.Error() {
+	wantAttemptErr := exception.FormatErrorWithDebug(err)
+	if attemptErrors.PublicationIntegrity != wantAttemptErr || attemptErrors.BackwardsCompatibility != wantAttemptErr {
 		t.Fatalf("attemptErrors = %#v, want panic attributed to unfinished checks", attemptErrors)
 	}
 	if f.task().RestartCount != 0 {
@@ -1172,7 +1175,7 @@ func TestProcessTick_TaskPanicIsCountedAndOtherTasksContinue(t *testing.T) {
 			}
 			continue
 		}
-		wantDetails := fmt.Sprintf("restart count exceeded limit, last error: %s", fmt.Sprintf("panic: %v", testQualityPanic))
+		wantDetails := fmt.Sprintf("restart count exceeded limit, last error: %s: %s", exception.ValidationInternalErrorMsg, fmt.Sprintf("panic: %v", testQualityPanic))
 		if task.Status != view.TaskStatusError || task.Details != wantDetails {
 			t.Fatalf("tick %d: task = %s %q, want error %q", tick, task.Status, task.Details, wantDetails)
 		}
@@ -2209,7 +2212,7 @@ func TestAttempt_CompletionFailureIsCountedAndTheNextAttemptCompletes(t *testing
 
 	t.Run("two failures, then the task is given up", func(t *testing.T) {
 		const warningsReason = "Version contain 1 warnings for linter spectral."
-		const restartDiagnostic = "restart count exceeded limit, last error: connection reset"
+		const restartDiagnostic = "restart count exceeded limit, last error: Database error: connection reset"
 		f := newProcessorFixture()
 		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
 		f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
@@ -3036,7 +3039,7 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		f.processor.processTick(context.Background())
 
 		row := f.score.get()
-		if !slices.Equal(row.ProcessDetails.PublicationIntegrity.Debug, []string{"panic: integrity write panic"}) {
+		if !slices.Equal(row.ProcessDetails.PublicationIntegrity.Debug, []string{exception.ValidationInternalErrorMsg + ": panic: integrity write panic"}) {
 			t.Fatalf("integrity debug = %#v, want integrity panic", row.ProcessDetails.PublicationIntegrity.Debug)
 		}
 		if len(row.ProcessDetails.BackwardsCompatibility.Debug) != 0 {
@@ -3149,4 +3152,115 @@ func TestSectionReset_ClearsOnlyResetSectionDebug(t *testing.T) {
 		!slices.Equal(v2.ProcessDetails.Debug, []string{"scoring task failed: timeout"}) {
 		t.Fatalf("other sections' debug must stay intact: %#v", v2.ProcessDetails)
 	}
+}
+
+func TestCompleteScoring_SetsExplicitErrorKind(t *testing.T) {
+	t.Run("success clears earlier attempt error_kind", func(t *testing.T) {
+		f := newQualityFixture()
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+		f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
+		f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 0)
+		f.tasks.tasks[testScoringTaskId].ErrorKind = view.ErrorKindRetriable
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusSuccess || task.ErrorKind != "" {
+			t.Fatalf("task = %s errorKind=%q, want success with empty errorKind", task.Status, task.ErrorKind)
+		}
+	})
+
+	t.Run("retriable required doc lint failure marks scoring task retriable", func(t *testing.T) {
+		f := newQualityFixture()
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+		f.lintTasks.tasks[testLintTaskId].ErrorKind = view.ErrorKindRetriable
+		doc := failedDocTask("d1", "a.yaml", view.SpectralLinter, "Temporary AI provider error")
+		doc.ErrorKind = view.ErrorKindRetriable
+		f.docTasks.tasks = []entity.DocumentLintTask{doc}
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindRetriable {
+			t.Fatalf("task = %s errorKind=%q, want error with retriable", task.Status, task.ErrorKind)
+		}
+	})
+
+	t.Run("non-retriable required doc lint failure marks scoring task not_retriable", func(t *testing.T) {
+		f := newQualityFixture()
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+		f.lintTasks.tasks[testLintTaskId].ErrorKind = view.ErrorKindNotRetriable
+		doc := failedDocTask("d1", "a.yaml", view.SpectralLinter, "Spectral execution failed")
+		doc.ErrorKind = view.ErrorKindNotRetriable
+		f.docTasks.tasks = []entity.DocumentLintTask{doc}
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindNotRetriable {
+			t.Fatalf("task = %s errorKind=%q, want error with not_retriable", task.Status, task.ErrorKind)
+		}
+	})
+
+	t.Run("retriable doc failure mixed with failed linted document on succeeded doc task marks scoring task not_retriable", func(t *testing.T) {
+		f := newQualityFixture()
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+		f.lintTasks.tasks[testLintTaskId].ErrorKind = view.ErrorKindRetriable
+		failedDoc := failedDocTask("d1", "a.yaml", view.SpectralLinter, "Temporary AI provider error")
+		failedDoc.ErrorKind = view.ErrorKindRetriable
+		succeededDoc := docTask("d2", "b.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)
+		f.docTasks.tasks = []entity.DocumentLintTask{failedDoc, succeededDoc}
+		f.verResults.docs = []entity.LintedDocument{{
+			PackageId:   testPackageId,
+			Version:     testVersion,
+			Revision:    testRevision,
+			Slug:        "b.yaml",
+			FileId:      "b.yaml",
+			RulesetId:   testSpectralRuleset,
+			DataHash:    "hash-b",
+			LintStatus:  view.StatusError,
+			LintDetails: "Spectral execution failed",
+		}}
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindNotRetriable {
+			t.Fatalf("task = %s errorKind=%q, want error with not_retriable", task.Status, task.ErrorKind)
+		}
+	})
+
+	t.Run("retriable version lint failure without docs marks scoring task retriable", func(t *testing.T) {
+		f := newQualityFixture()
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusError
+		f.lintTasks.tasks[testLintTaskId].Details = "Temporary APIHUB error"
+		f.lintTasks.tasks[testLintTaskId].ErrorKind = view.ErrorKindRetriable
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindRetriable {
+			t.Fatalf("task = %s errorKind=%q, want error with retriable", task.Status, task.ErrorKind)
+		}
+	})
+
+	t.Run("non-retriable optional doc failure with retriable required doc failure stays retriable", func(t *testing.T) {
+		f := newQualityFixture()
+		f.linters.optional[view.AiLinter] = true
+		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+		f.lintTasks.tasks[testLintTaskId].ErrorKind = view.ErrorKindRetriable
+		reqDoc := failedDocTask("d1", "a.yaml", view.SpectralLinter, "Temporary APIHUB error")
+		reqDoc.ErrorKind = view.ErrorKindRetriable
+		optDoc := failedDocTask("d2", "a.yaml", view.AiLinter, "AI provider quota or budget exceeded")
+		optDoc.RulesetId = testAiRuleset
+		optDoc.ErrorKind = view.ErrorKindNotRetriable
+		f.docTasks.tasks = []entity.DocumentLintTask{reqDoc, optDoc}
+
+		f.processor.processTick(context.Background())
+
+		task := f.task()
+		if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindRetriable {
+			t.Fatalf("task = %s errorKind=%q, want error with retriable", task.Status, task.ErrorKind)
+		}
+	})
 }

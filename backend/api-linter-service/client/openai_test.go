@@ -415,8 +415,8 @@ func TestDeduplicateIssuesRetries(t *testing.T) {
 
 			pairs, report, err := cl.DeduplicateIssues(context.Background(), "system prompt", testDeduplicationRequest, testMaxCompletionToken)
 
-			if tt.wantErr && (err == nil || !strings.Contains(err.Error(), "504 Gateway Timeout")) {
-				t.Fatalf("expected the gateway timeout error, got %v", err)
+			if tt.wantErr && (err == nil || !strings.Contains(exception.FormatErrorWithDebug(err), "504 Gateway Timeout")) {
+				t.Fatalf("expected the gateway timeout error in debug details, got %s", exception.FormatErrorWithDebug(err))
 			}
 			if !tt.wantErr && (err != nil || pairs == nil) {
 				t.Fatalf("expected empty pairs, got %v, %v", pairs, err)
@@ -748,8 +748,8 @@ func TestProviderErrorParsedAfterCancellationLeavesTheChain(t *testing.T) {
 	if errors.As(err, new(*openai.Error)) {
 		t.Errorf("expected the SDK error, which holds the raw response, to be out of the chain, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "401 Unauthorized") || !strings.HasSuffix(err.Error(), errCause.Error()) {
-		t.Errorf("expected the provider status and the cancellation cause, got %v", err)
+	if !strings.Contains(exception.FormatErrorWithDebug(err), "401 Unauthorized") || !strings.HasSuffix(err.Error(), errCause.Error()) {
+		t.Errorf("expected the provider status in debug and the cancellation cause, got %s", exception.FormatErrorWithDebug(err))
 	}
 	if report.ProviderAttempts != 1 {
 		t.Errorf("expected 1 attempt, got %d", report.ProviderAttempts)
@@ -774,8 +774,8 @@ func TestProviderSecretsAreRedacted(t *testing.T) {
 
 		_, _, err = cl.DeduplicateIssues(context.Background(), "system prompt", testDeduplicationRequest, testMaxCompletionToken)
 
-		if err == nil || !strings.HasSuffix(err.Error(), ": Invalid header Authorization: Bearer *** for key *** (code 401)") {
-			t.Fatalf("expected the redacted provider message in the error, got %v", err)
+		if err == nil || !strings.HasSuffix(exception.FormatErrorWithDebug(err), ": Invalid header Authorization: Bearer *** for key *** (code 401)") {
+			t.Fatalf("expected the redacted provider message in debug details, got %s", exception.FormatErrorWithDebug(err))
 		}
 		if errors.As(err, new(*openai.Error)) {
 			t.Errorf("expected the SDK error, which holds the raw response, to be out of the chain, got %v", err)
@@ -785,8 +785,8 @@ func TestProviderSecretsAreRedacted(t *testing.T) {
 			t.Fatalf("expected one warning, got %d entries", len(entries))
 		}
 		for _, secret := range []string{bearerToken, apiKey} {
-			if strings.Contains(entries[0].Message, secret) || strings.Contains(err.Error(), secret) {
-				t.Errorf("expected %q to be redacted, got log %q and error %q", secret, entries[0].Message, err.Error())
+			if strings.Contains(entries[0].Message, secret) || strings.Contains(err.Error(), secret) || strings.Contains(exception.FormatErrorWithDebug(err), secret) {
+				t.Errorf("expected %q to be redacted, got log %q and error %q", secret, entries[0].Message, exception.FormatErrorWithDebug(err))
 			}
 		}
 	})
@@ -861,8 +861,12 @@ func TestProviderErrorWithoutDetailKeepsStatus(t *testing.T) {
 
 			_, _, err := cl.DeduplicateIssues(context.Background(), "system prompt", testDeduplicationRequest, testMaxCompletionToken)
 
-			if err == nil || err.Error() != tt.wantErr || errors.As(err, new(*openai.Error)) {
-				t.Fatalf("expected a plain error %q, got %v", tt.wantErr, err)
+			var customErr *exception.CustomError
+			if !errors.As(err, &customErr) || customErr.Debug != tt.wantErr || errors.As(err, new(*openai.Error)) {
+				t.Fatalf("expected CustomError with debug %q, got %s", tt.wantErr, exception.FormatErrorWithDebug(err))
+			}
+			if customErr.Error() != exception.AiProviderTransientErrorMsg {
+				t.Fatalf("expected user-facing message %q, got %q", exception.AiProviderTransientErrorMsg, customErr.Error())
 			}
 		})
 	}

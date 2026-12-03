@@ -216,7 +216,7 @@ func (r *scoringTaskRepoStub) ownedLocked(taskId string, executorId string) *ent
 	return task
 }
 
-func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
+func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
 	r.mu.Lock()
 	if r.incCalls == nil {
 		r.incCalls = map[string]int{}
@@ -241,6 +241,7 @@ func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId s
 	}
 	task.RestartCount++
 	task.Details = details
+	task.ErrorKind = errorKind
 	if lastErrors != nil {
 		copied := *lastErrors
 		task.LastAttemptErrors = &copied
@@ -310,7 +311,7 @@ func (r *scoringTaskRepoStub) UpdateQualityCheck(_ context.Context, task entity.
 	})
 }
 
-func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore)) (view.ScoringProcessStatus, error) {
+func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error) {
 	if r.beforeComplete != nil {
 		if err := r.beforeComplete(); err != nil {
 			return "", err
@@ -321,9 +322,15 @@ func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.Ver
 		if !row.PartsFinished() {
 			return nil
 		}
-		complete(row)
+		errorKind := complete(row)
+		if row.ProcessDetails.ProcessStatus == view.ScoringProcessSuccess {
+			errorKind = ""
+		} else if errorKind != view.ErrorKindRetriable {
+			errorKind = view.ErrorKindNotRetriable
+		}
 		owned.Status = view.TaskStatus(row.ProcessDetails.ProcessStatus)
 		owned.Details = strings.Join(row.FlattenDebug(), "; ")
+		owned.ErrorKind = errorKind
 		status = row.ProcessDetails.ProcessStatus
 		return nil
 	})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"runtime/debug"
 	"slices"
 	"sort"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/client"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/entity"
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/repository"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
@@ -189,6 +191,14 @@ func (p *scoringTaskProcessorImpl) processTick(ctx context.Context) {
 			defer cancel()
 			// attemptFailed gets the context without the deadline, so an attempt that timed out still records its failure.
 			if attemptErrors, err := p.runAttempt(attemptCtx, task.Id); err != nil {
+				if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
+					err = errors.Join(&exception.CustomError{
+						Status:  http.StatusGatewayTimeout,
+						Code:    exception.ScoringAttemptTimeout,
+						Message: exception.ScoringAttemptTimeoutMsg,
+						Debug:   fmt.Sprintf("task %s exceeded %s", task.Id, p.attemptTimeout),
+					}, err)
+				}
 				p.attemptFailed(ctx, task.Id, err, attemptErrors)
 			}
 		})
@@ -200,14 +210,14 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 
 	task, err := p.scoringTaskRepo.GetProcessingTask(ctx, taskId, p.executorId)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get scoring task: %w", err)
+		return nil, fmt.Errorf("failed to get scoring task: %w", wrapDBError(err))
 	}
 	if task == nil {
 		return nil, nil
 	}
 	score, err := p.scoringRepo.GetScoringForVersion(ctx, task.PackageId, task.Version, task.Revision)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get score: %w", err)
+		return nil, fmt.Errorf("failed to get score: %w", wrapDBError(err))
 	}
 	// Before the restart limit: a refused write leaves the task open, so only this check closes a lost task, including
 	// exhausted tasks.
@@ -255,21 +265,37 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 	}
 	if partsErr != nil {
 		if qualityErr != nil {
-			sectionErrors.QualityCheck = qualityErr.Error()
+			sectionErrors.QualityCheck = exception.FormatErrorWithDebug(qualityErr)
 		}
 		return &sectionErrors, partsErr
 	}
 
 	score, err = p.scoringRepo.GetScoringForVersion(ctx, task.PackageId, task.Version, task.Revision)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get score after the parts: %w", err)
+		return nil, fmt.Errorf("failed to get score after the parts: %w", wrapDBError(err))
 	}
 	// A lost row is left to the lost check of the next attempt.
 	if score == nil || score.ValidationProcessId != task.ValidationProcessId || !score.PartsFinished() {
 		return nil, nil
 	}
+	// Load lint state before CompleteScoring opens its transaction, so completedErrorKind can
+	// classify a QualityCheck-only failure without querying the database while holding row locks.
+	var lintTask *entity.VersionLintTask
+	var docTasks []entity.DocumentLintTask
+	if onlyQualityCheckFailed(&score.ProcessDetails) {
+		lintTask, err = p.verTaskRepo.GetTaskByValidationProcessId(ctx, task.ValidationProcessId)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get lint task of validation process %s: %w", task.ValidationProcessId, wrapDBError(err))
+		}
+		if lintTask != nil {
+			docTasks, err = p.docTaskRepo.GetDocTasksForVersionTasks(ctx, []string{lintTask.Id})
+			if err != nil {
+				return nil, fmt.Errorf("failed to get document tasks of lint task %s: %w", lintTask.Id, wrapDBError(err))
+			}
+		}
+	}
 	var debugLines []string
-	status, err := p.scoringTaskRepo.CompleteScoring(ctx, *task, func(row *entity.VersionScore) {
+	status, err := p.scoringTaskRepo.CompleteScoring(ctx, *task, func(row *entity.VersionScore) view.ErrorKind {
 		checks := &row.ProcessDetails
 		checks.ProcessStatus = view.ScoringProcessSuccess
 		if checks.PublicationIntegrity.ProcessStatus == view.ScoringProcessError ||
@@ -279,9 +305,13 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 		}
 		recomputeOverallStatus(row)
 		debugLines = row.FlattenDebug()
+		if checks.ProcessStatus == view.ScoringProcessSuccess {
+			return ""
+		}
+		return p.completedErrorKind(checks, lintTask, docTasks)
 	})
 	if err != nil {
-		return nil, err
+		return nil, wrapDBError(err)
 	}
 	switch status {
 	case view.ScoringProcessSuccess:
@@ -292,10 +322,57 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 	return nil, nil
 }
 
+func onlyQualityCheckFailed(checks *view.ScoringProcessDetails) bool {
+	return checks.QualityCheck.ProcessStatus == view.ScoringProcessError &&
+		checks.PublicationIntegrity.ProcessStatus != view.ScoringProcessError &&
+		checks.BackwardsCompatibility.ProcessStatus != view.ScoringProcessError
+}
+
+// completedErrorKind chooses error_kind when CompleteScoring closes a task with a failed section.
+//
+// In normal runs, only QualityCheck reaches CompleteScoring in ScoringProcessError (when linting
+// failed). The PublicationIntegrity and BackwardsCompatibility checks only write
+// ScoringProcessSuccess; when they fail, runAttempt returns an error and attemptFailed records
+// error_kind for failScoringTask. If either section is in ScoringProcessError here anyway,
+// completedErrorKind returns ErrorKindNotRetriable.
+//
+// For a QualityCheck-only failure, completedErrorKind returns ErrorKindRetriable only when the
+// lint task, every failed required document task, and every unavailable required quality result
+// come from retriable lint errors.
+func (p *scoringTaskProcessorImpl) completedErrorKind(checks *view.ScoringProcessDetails, lintTask *entity.VersionLintTask, docTasks []entity.DocumentLintTask) view.ErrorKind {
+	if !onlyQualityCheckFailed(checks) {
+		return view.ErrorKindNotRetriable
+	}
+	if lintTask == nil || lintTask.ErrorKind != view.ErrorKindRetriable {
+		return view.ErrorKindNotRetriable
+	}
+	retriableFailedRequiredDocs := 0
+	for _, docTask := range docTasks {
+		if docTask.Status != view.TaskStatusError || p.linterConfigService.IsLinterOptional(docTask.Linter) {
+			continue
+		}
+		if docTask.ErrorKind != view.ErrorKindRetriable {
+			return view.ErrorKindNotRetriable
+		}
+		retriableFailedRequiredDocs++
+	}
+	// If unavailable required entries outnumber retriable failed document tasks, at least one
+	// missing result has a non-retriable cause.
+	if unavailableRequiredResults(checks.QualityCheck.Details) > retriableFailedRequiredDocs {
+		return view.ErrorKindNotRetriable
+	}
+	return view.ErrorKindRetriable
+}
+
 func recoverPanicAsError(taskId string, err *error) {
 	if r := recover(); r != nil {
 		log.Errorf("Scoring task %s failed with panic: %v\n%s", taskId, r, debug.Stack())
-		*err = fmt.Errorf("panic: %v", r)
+		*err = &exception.CustomError{
+			Status:  http.StatusInternalServerError,
+			Code:    exception.ValidationInternalError,
+			Message: exception.ValidationInternalErrorMsg,
+			Debug:   fmt.Sprintf("panic: %v", r),
+		}
 	}
 }
 
@@ -304,13 +381,13 @@ func (p *scoringTaskProcessorImpl) runQualityCheck(ctx context.Context, task ent
 
 	lintTask, err := p.verTaskRepo.GetTaskByValidationProcessId(ctx, task.ValidationProcessId)
 	if err != nil {
-		return false, fmt.Errorf("failed to get lint task of validation process %s: %w", task.ValidationProcessId, err)
+		return false, fmt.Errorf("failed to get lint task of validation process %s: %w", task.ValidationProcessId, wrapDBError(err))
 	}
 	var docTasks []entity.DocumentLintTask
 	if lintTask != nil {
 		docTasks, err = p.docTaskRepo.GetDocTasksForVersionTasks(ctx, []string{lintTask.Id})
 		if err != nil {
-			return false, fmt.Errorf("failed to get document tasks of lint task %s: %w", lintTask.Id, err)
+			return false, fmt.Errorf("failed to get document tasks of lint task %s: %w", lintTask.Id, wrapDBError(err))
 		}
 	}
 	var newTasks []entity.DocumentLintTask
@@ -359,7 +436,7 @@ func (p *scoringTaskProcessorImpl) runQualityCheck(ctx context.Context, task ent
 		recomputeOverallStatus(row)
 	})
 	if err != nil {
-		return false, err
+		return false, wrapDBError(err)
 	}
 	if written == nil {
 		log.Infof("Scoring task %s: quality check write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
@@ -374,11 +451,12 @@ func (p *scoringTaskProcessorImpl) runIntegrityAndBwcChecks(ctx context.Context,
 	version := fmt.Sprintf("%s@%d", task.Version, task.Revision)
 	versionContent, err := p.fetchVersionContent(ctx, task, version)
 	if err != nil {
+		detailed := exception.FormatErrorWithDebug(err)
 		if !score.ProcessDetails.PublicationIntegrity.ProcessStatus.IsTerminal() {
-			attemptErrors.PublicationIntegrity = err.Error()
+			attemptErrors.PublicationIntegrity = detailed
 		}
 		if !score.ProcessDetails.BackwardsCompatibility.ProcessStatus.IsTerminal() {
-			attemptErrors.BackwardsCompatibility = err.Error()
+			attemptErrors.BackwardsCompatibility = detailed
 		}
 		return false, err, attemptErrors
 	}
@@ -386,7 +464,7 @@ func (p *scoringTaskProcessorImpl) runIntegrityAndBwcChecks(ctx context.Context,
 	if !score.ProcessDetails.PublicationIntegrity.ProcessStatus.IsTerminal() {
 		refused, err = p.runPublicationIntegrityCheck(ctx, task, versionContent)
 		if err != nil {
-			attemptErrors.PublicationIntegrity = err.Error()
+			attemptErrors.PublicationIntegrity = exception.FormatErrorWithDebug(err)
 			return false, err, attemptErrors
 		}
 		if refused {
@@ -399,7 +477,7 @@ func (p *scoringTaskProcessorImpl) runIntegrityAndBwcChecks(ctx context.Context,
 	}
 	refused, err = p.runBackwardsCompatibilityCheck(ctx, task, version, versionContent)
 	if err != nil {
-		attemptErrors.BackwardsCompatibility = err.Error()
+		attemptErrors.BackwardsCompatibility = exception.FormatErrorWithDebug(err)
 		return false, err, attemptErrors
 	}
 	return refused, nil, attemptErrors
@@ -410,7 +488,12 @@ func (p *scoringTaskProcessorImpl) fetchVersionContent(ctx context.Context, task
 
 	versionContent, err = p.apihubClient.GetVersion(ctx, task.PackageId, version, true, true)
 	if err == nil && versionContent == nil {
-		err = fmt.Errorf("version %s not found for package %s", version, task.PackageId)
+		err = &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.ApihubResourceNotFound,
+			Message: exception.ApihubResourceNotFoundMsg,
+			Debug:   fmt.Sprintf("version %s not found for package %s", version, task.PackageId),
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get version content: %w", err)
@@ -430,7 +513,7 @@ func (p *scoringTaskProcessorImpl) runPublicationIntegrityCheck(ctx context.Cont
 		recomputeOverallStatus(row)
 	})
 	if err != nil {
-		return false, err
+		return false, wrapDBError(err)
 	}
 	if written == nil {
 		log.Infof("Scoring task %s: publication integrity write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
@@ -454,7 +537,7 @@ func (p *scoringTaskProcessorImpl) runBackwardsCompatibilityCheck(ctx context.Co
 		recomputeOverallStatus(row)
 	})
 	if err != nil {
-		return false, err
+		return false, wrapDBError(err)
 	}
 	if written == nil {
 		log.Infof("Scoring task %s: backwards compatibility write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
@@ -513,9 +596,11 @@ func exhaustedTaskDetails(lastError string) string {
 }
 
 func (p *scoringTaskProcessorImpl) attemptFailed(ctx context.Context, taskId string, err error, attemptErrors *entity.ScoringAttemptErrors) {
-	log.Errorf("Scoring task %s attempt failed: %s", taskId, err)
+	detailed := exception.FormatErrorWithDebug(err)
+	log.Errorf("Scoring task %s attempt failed: %s", taskId, detailed)
+	errorKind := ClassifyError(err)
 	for {
-		owned, recErr := p.scoringTaskRepo.RecordAttemptFailure(ctx, taskId, p.executorId, err.Error(), attemptErrors)
+		owned, recErr := p.scoringTaskRepo.RecordAttemptFailure(ctx, taskId, p.executorId, detailed, errorKind, attemptErrors)
 		if recErr == nil {
 			if !owned {
 				log.Infof("Scoring task %s is no longer owned by executor %s", taskId, p.executorId)
@@ -567,7 +652,7 @@ func (p *scoringTaskProcessorImpl) calculateQualityCheck(ctx context.Context, li
 	}
 	_, lintedDocs, err := p.versionResultRepo.GetVersionAndDocsSummary(ctx, lintTask.PackageId, lintTask.Version, lintTask.Revision)
 	if err != nil {
-		return nil, "", "", fmt.Errorf("failed to get version and docs lint result: %w", err)
+		return nil, "", "", fmt.Errorf("failed to get version and docs lint result: %w", wrapDBError(err))
 	}
 	type lintedDocKey struct {
 		fileId    string
@@ -582,7 +667,12 @@ func (p *scoringTaskProcessorImpl) calculateQualityCheck(ctx context.Context, li
 	for _, task := range tasks {
 		opApiType := view.ApiTypeToOpApiType(task.APIType)
 		if opApiType == "" {
-			return nil, "", "", fmt.Errorf("unsupported API type: %s", task.APIType)
+			return nil, "", "", &exception.CustomError{
+				Status:  http.StatusInternalServerError,
+				Code:    exception.ValidationInternalError,
+				Message: exception.ValidationInternalErrorMsg,
+				Debug:   fmt.Sprintf("unsupported API type: %s", task.APIType),
+			}
 		}
 
 		var vd view.QualityCheckDetails
@@ -650,10 +740,15 @@ func (p *scoringTaskProcessorImpl) buildValidationDetails(ctx context.Context, d
 
 	summary, err := p.lintResultRepo.GetLintResultSummary(ctx, doc.DataHash, doc.RulesetId)
 	if err != nil {
-		return vd, fmt.Errorf("failed to get lint result summary for document %s and ruleset %s: %w", doc.Slug, doc.RulesetId, err)
+		return vd, fmt.Errorf("failed to get lint result summary for document %s and ruleset %s: %w", doc.Slug, doc.RulesetId, wrapDBError(err))
 	}
 	if summary == nil {
-		return vd, fmt.Errorf("no lint result summary for document %s and ruleset %s", doc.Slug, doc.RulesetId)
+		return vd, &exception.CustomError{
+			Status:  http.StatusInternalServerError,
+			Code:    exception.ValidationInternalError,
+			Message: exception.ValidationInternalErrorMsg,
+			Debug:   fmt.Sprintf("no lint result summary for document %s and ruleset %s", doc.Slug, doc.RulesetId),
+		}
 	}
 
 	issues, err := makeSpectralSummary(summary.Summary)
@@ -686,7 +781,12 @@ func (p *scoringTaskProcessorImpl) calculateBackwardsCompatibility(ctx context.C
 	result := map[view.OpApiType]view.BackwardCompatibilityDetails{}
 
 	if versionContent == nil {
-		return nil, fmt.Errorf("version %s not found for package %s", version, packageId)
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.ApihubResourceNotFound,
+			Message: exception.ApihubResourceNotFoundMsg,
+			Debug:   fmt.Sprintf("version %s not found for package %s", version, packageId),
+		}
 	}
 
 	if versionContent.PreviousVersion == "" {
@@ -702,7 +802,12 @@ func (p *scoringTaskProcessorImpl) calculateBackwardsCompatibility(ctx context.C
 		return nil, fmt.Errorf("failed to get previous version %s for package %s: %w", versionContent.PreviousVersion, versionContent.PreviousVersionPackageId, err)
 	}
 	if previousVersionContent == nil {
-		return nil, fmt.Errorf("(previous) version %s not found for package %s", versionContent.PreviousVersion, versionContent.PreviousVersionPackageId)
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.ApihubResourceNotFound,
+			Message: exception.ApihubResourceNotFoundMsg,
+			Debug:   fmt.Sprintf("(previous) version %s not found for package %s", versionContent.PreviousVersion, versionContent.PreviousVersionPackageId),
+		}
 	}
 
 	// TODO: switch to ApiAudienceTransitions ???
@@ -908,10 +1013,15 @@ func (p *scoringTaskProcessorImpl) makeRulesetMap(ctx context.Context, rulesetId
 	for id := range seen {
 		ruleset, err := p.rulesetRepo.GetRulesetById(ctx, id)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get ruleset %s: %w", id, err)
+			return nil, fmt.Errorf("failed to get ruleset %s: %w", id, wrapDBError(err))
 		}
 		if ruleset == nil {
-			return nil, fmt.Errorf("ruleset %s not found", id)
+			return nil, &exception.CustomError{
+				Status:  http.StatusInternalServerError,
+				Code:    exception.ValidationInternalError,
+				Message: exception.ValidationInternalErrorMsg,
+				Debug:   fmt.Sprintf("ruleset %s not found", id),
+			}
 		}
 		rulesetMap[id] = *ruleset
 	}
@@ -932,7 +1042,12 @@ func (p *scoringTaskProcessorImpl) makeOperationMap(ctx context.Context, package
 		}
 		// The client turns a 404 into a nil response; only a non-nil empty page ends the list.
 		if operations == nil {
-			return nil, fmt.Errorf("page %d of the %s operations of package %s version %s not found", opLisReq.Page, apiType, packageId, version)
+			return nil, &exception.CustomError{
+				Status:  http.StatusNotFound,
+				Code:    exception.ApihubResourceNotFound,
+				Message: exception.ApihubResourceNotFoundMsg,
+				Debug:   fmt.Sprintf("page %d of the %s operations of package %s version %s not found", opLisReq.Page, apiType, packageId, version),
+			}
 		}
 		if len(operations.Operations) == 0 {
 			break

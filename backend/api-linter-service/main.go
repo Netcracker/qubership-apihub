@@ -166,6 +166,7 @@ func main() {
 	service.NewVersionTaskProcessor(versionLintTaskRepository, docLintTaskRepository, apihubClient, linterSelectorService, linterConfigService, executorId, docTaskNotify, versionTaskNotify)
 	service.NewScoringTaskProcessor(scoringTaskRepository, scoringRepository, versionLintTaskRepository, docLintTaskRepository, versionResultRepository, lintResultRepository, ruleSetRepository, linterConfigService, apihubClient, executorId, scoringTaskNotify)
 	service.NewValidationProcessWorker(validationProcessRepository, validationProcessNotify, versionTaskNotify, scoringTaskNotify)
+	service.NewRetryValidationProcessor(validationProcessRepository, linterConfigService, systemInfoService.GetValidationRetryConfig(), versionTaskNotify, docTaskNotify, scoringTaskNotify)
 	spectralExecutor, err := service.NewSpectralExecutor(systemInfoService.GetSpectralBinPath()) // TODO: use linters config
 	if err != nil {
 		log.Fatalf("Failed to create Spectral executor: %s", err.Error())
