@@ -1,5 +1,5 @@
-import type { Params } from 'react-router-dom'
-import { generatePath, matchPath, useNavigate, useParams } from 'react-router-dom'
+import type { Params } from 'react-router'
+import { generatePath, matchPath, useNavigate, useParams } from 'react-router'
 import { useLocation } from 'react-use'
 import {
   API_CHANGES_PAGE,
@@ -43,10 +43,7 @@ export function generatePathname(
   const pathPattern = routes.find((pattern) => matchPath(pattern, pathname)) ?? ''
 
   const decodedParams: Params<string> = { ...params, [keyToChange]: valueToChange }
-  const encodedParams = Object.fromEntries(
-    Object.entries(decodedParams).map(([key, value]) => [key, value && encodeURIComponent(value)]),
-  )
-  return generatePath(pathPattern, encodedParams)
+  return generatePath(pathPattern, decodedParams)
 }
 
 export function useSetPathParam(): (valueToChange: string, keyToChange?: string) => void {

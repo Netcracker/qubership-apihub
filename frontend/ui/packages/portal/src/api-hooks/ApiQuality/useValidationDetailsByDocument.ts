@@ -18,7 +18,7 @@ export function useValidationDetailsByDocument(
 
   const { data, isLoading, error } = useQuery<ValidationDetailsDto, Error, ValidationDetails>({
     queryKey: [QUERY_KEY_VALIDATION_DETAILS_BY_DOCUMENT, packageKey, versionKey, slug],
-    queryFn: () => getValidationDetailsByDocument(packageKey, versionKey, slug),
+    queryFn: () => getValidationDetailsByDocument(packageId, version, slug),
     select: toValidationDetails,
     enabled: !!packageId && !!version && !!slug,
   })

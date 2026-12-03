@@ -1,7 +1,7 @@
 import type { CSSProperties, FC } from 'react'
 import * as React from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import { Box, Checkbox, ListItem, ListItemIcon } from '@mui/material'
 import { BORDER } from '../consts'
 import type { Operation, OperationData } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
