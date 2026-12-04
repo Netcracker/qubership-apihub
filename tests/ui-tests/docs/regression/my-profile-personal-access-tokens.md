@@ -2,7 +2,7 @@
 
 ## [PAT-1] PAT page overview
 
-- **Automation:** automated (`P-PRF-1` covers routing/navigation; `P-PRF-2` covers direct `/portal/profile/personal-access-tokens` deep link and Exit fallback)
+- **Automation:** automated (`P-PRF-1`; direct `/portal/profile/personal-access-tokens` deep link and Exit fallback in `P-PRF-2`)
 
 | Step    | ER |
 | ----------- | ----------- |

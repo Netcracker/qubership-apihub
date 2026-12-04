@@ -5,6 +5,7 @@ import { PK11 } from '@test-data/portal'
 
 test.describe('16.1 My Profile navigation', () => {
   const PROFILE_TOKENS_PATH = '/portal/profile/personal-access-tokens'
+  const DEFAULT_EXPIRATION = '180 days'
 
   test('P-PRF-1 Open My Profile from package page and return via Exit',
     async ({ sysadminPage: page }) => {
@@ -19,10 +20,16 @@ test.describe('16.1 My Profile navigation', () => {
         await portalPage.header.userMenu.profileItm.click()
       })
 
-      await test.step('Verify profile splat route and active tab', async () => {
-        await expect(profilePage.personalAccessTokensTab).toBeVisible()
-        await expect(profilePage.cardTitle).toHaveText('Personal Access Tokens')
-        await expect(profilePage.exitBtn).toBeVisible()
+      await test.step('Verify profile splat route, default form state, and table columns', async () => {
+        await expect.soft(profilePage.personalAccessTokensTab).toBeVisible()
+        await expect.soft(profilePage.cardTitle).toHaveText('Personal Access Tokens')
+        await expect.soft(profilePage.exitBtn).toBeVisible()
+        await expect.soft(profilePage.generateBtn).toBeVisible()
+        await expect.soft(profilePage.nameTxtFld).toBeEmpty()
+        await expect.soft(profilePage.expirationAc).toHaveValue(DEFAULT_EXPIRATION)
+        await expect.soft(profilePage.nameColHeader).toBeVisible()
+        await expect.soft(profilePage.expirationDateColHeader).toBeVisible()
+        await expect.soft(profilePage.statusColHeader).toBeVisible()
         await expectText(portalPage.url()).toContain(PROFILE_TOKENS_PATH)
       })
 
