@@ -41,7 +41,8 @@ export type CompareVersionsDialogFormData = {
 export type CompareVersionsDialogData = {
   control: Control<CompareVersionsDialogFormData>
   setValue: UseFormSetValue<CompareVersionsDialogFormData>
-  workspaces: ReadonlyArray<Package>
+  originalWorkspaceOptions: ReadonlyArray<Package>
+  changedWorkspaceOptions: ReadonlyArray<Package>
   originalPackageOptions: ReadonlyArray<Package>
   changedPackageOptions: ReadonlyArray<Package>
   originalVersionOptions: ReadonlyArray<PackageVersion>
@@ -49,6 +50,8 @@ export type CompareVersionsDialogData = {
   onSubmit: () => void
   onSwap: () => void
   isApiTypeFetching: boolean
+  isOriginalWorkspacesLoading: boolean
+  isChangedWorkspacesLoading: boolean
   isOriginalPackagesLoading: boolean
   isChangedPackagesLoading: boolean
   isOriginalPackageVersionsLoading: boolean
@@ -61,6 +64,8 @@ export type CompareVersionsDialogData = {
 export type CompareVersionsDialogFormProps = CompareVersionsDialogData & {
   open: boolean
   setOpen: (value: boolean) => void
+  onOriginalWorkspaceInputChange: (event: SyntheticEvent, value: string) => void
+  onChangedWorkspaceInputChange: (event: SyntheticEvent, value: string) => void
   onOriginalPackageInputChange: (event: SyntheticEvent, value: string) => void
   onChangedPackageInputChange: (event: SyntheticEvent, value: string) => void
   onOriginalPackageVersionInputChange: (event: SyntheticEvent, value: string) => void
@@ -73,7 +78,8 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
   setOpen,
   setValue,
   control,
-  workspaces,
+  originalWorkspaceOptions,
+  changedWorkspaceOptions,
   originalPackageOptions,
   changedPackageOptions,
   originalVersionOptions,
@@ -81,9 +87,13 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
   onSubmit,
   onSwap,
   isApiTypeFetching,
+  isOriginalWorkspacesLoading,
+  isChangedWorkspacesLoading,
   isOriginalPackagesLoading,
   isChangedPackagesLoading,
   isDashboard,
+  onOriginalWorkspaceInputChange,
+  onChangedWorkspaceInputChange,
   onOriginalPackageInputChange,
   onChangedPackageInputChange,
   onOriginalPackageVersionInputChange,
@@ -151,9 +161,12 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
               control={control}
               render={({ field: { value, onChange } }) => (
                 <Autocomplete
+                  filterOptions={disableAutocompleteSearch}
+                  onInputChange={debounce(onOriginalWorkspaceInputChange, DEFAULT_DEBOUNCE)}
                   sx={{ gridArea: 'originalWorkspace' }}
                   value={value}
-                  options={workspaces}
+                  loading={isOriginalWorkspacesLoading}
+                  options={originalWorkspaceOptions}
                   isOptionEqualToValue={(option, value) => option.key === value.key}
                   getOptionLabel={({ name }: Package) => name}
                   renderOption={(props, { key, name }) => <ListItem {...props} key={key}>{name}</ListItem>}
@@ -249,9 +262,12 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
               control={control}
               render={({ field: { value, onChange } }) => (
                 <Autocomplete
+                  filterOptions={disableAutocompleteSearch}
+                  onInputChange={debounce(onChangedWorkspaceInputChange, DEFAULT_DEBOUNCE)}
                   sx={{ gridArea: 'changedWorkspace' }}
                   value={value}
-                  options={workspaces}
+                  loading={isChangedWorkspacesLoading}
+                  options={changedWorkspaceOptions}
                   isOptionEqualToValue={(option, value) => option.key === value.key}
                   getOptionLabel={({ name }: Package) => name}
                   renderOption={(props, { key, name }) => <ListItem {...props} key={key}>{name}</ListItem>}
