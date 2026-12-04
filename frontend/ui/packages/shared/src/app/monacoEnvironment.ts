@@ -9,7 +9,7 @@
 import type { Environment } from 'monaco-editor'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
-import { LANGUAGE_TYPE_JSON } from '../../types/languages'
+import { LANGUAGE_TYPE_JSON } from '../types/languages'
 
 export function configureMonacoEnvironment(): void {
   const environment: Environment = {

@@ -69,7 +69,7 @@ return such a worker, and the app no longer states any worker URL.
 We will build the Monaco workers with the `?worker` imports of Vite and set `MonacoEnvironment` when each app
 starts.
 
-- `frontend/ui/packages/shared/src/components/MonacoEditor/monacoEnvironment.ts` imports the editor and JSON
+- `frontend/ui/packages/shared/src/app/monacoEnvironment.ts` imports the editor and JSON
   workers from `monaco-editor/esm` with `?worker` and exports `configureMonacoEnvironment()`, which sets
   `self.MonacoEnvironment` with a `getWorker` that returns the JSON worker for `json` and the editor worker for every
   other label. It is a function rather than a module with a side effect, because `ui-shared` declares
