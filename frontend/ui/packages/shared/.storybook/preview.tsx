@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { theme } from '../src/themes/theme'
+import { configureMonacoEnvironment } from '../src/components/MonacoEditor/monacoEnvironment'
+
+configureMonacoEnvironment()
 
 /**
  * Stub client — Storybook never talks to a backend.

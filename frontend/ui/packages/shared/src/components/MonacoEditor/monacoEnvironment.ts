@@ -3,7 +3,9 @@
 // fetches a new worker after an upgrade even while nginx caches the assets as immutable.
 //
 // The shared package declares "sideEffects": false, so a bare import of this module would be dropped and
-// the workers with it. The element modules call this function instead.
+// the workers with it. Each host calls this function once at startup instead, before any editor starts a worker:
+// the Portal and the Agents in src/index.tsx, Storybook in .storybook/preview.tsx of this package.
+// MonacoEnvironment is global, so it also covers the copy of Monaco in the rest-playground bundle of Try It.
 import type { Environment } from 'monaco-editor'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'

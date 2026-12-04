@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Proposed
 
 <!-- markdownlint-disable MD001 -->
 
@@ -37,10 +37,16 @@ to `dist/monacoeditorwork` under fixed names such as `json.worker.bundle.js`, an
 app carried the hash of their content; the worker files did not. After an upgrade the browser therefore kept the
 worker of the previous release, and the new app ran against it.
 
+The inline script set `MonacoEnvironment` for the whole page. Besides the editors of `ui-shared`, the Portal runs a
+second copy of Monaco: `@netcracker/qubership-apihub-rest-playground` bundles `monaco-editor` for the JSON examples of
+Try It, has no worker setup of its own, and started its workers through the same script.
+
 [Issue #82](https://github.com/Netcracker/qubership-apihub-ui/issues/82) reported the stale workers, and
 [PR #89](https://github.com/Netcracker/qubership-apihub-ui/pull/89), "configure HTTP caching for the UI", added the
 caching headers together with a workaround: `frontend/ui/vite-plugins/monaco-worker-hash.ts` ran after the plugin,
-renamed each worker to `<name>-<hash of its content>.js`, and rewrote the names in `index.html`.
+renamed each worker to `<name>-<hash of its content>.js`, and rewrote the names in `index.html`. Only the Portal ran
+it. The Agents served its workers under the fixed names, such as `/agents/monacoeditorwork/json.worker.bundle.js`,
+with the same `immutable` header.
 
 That workaround carried three costs:
 
@@ -60,14 +66,17 @@ return such a worker, and the app no longer states any worker URL.
 
 ## Decision
 
-We will build the Monaco workers with the `?worker` imports of Vite and set `MonacoEnvironment` in the shared
-Monaco modules.
+We will build the Monaco workers with the `?worker` imports of Vite and set `MonacoEnvironment` when each app
+starts.
 
 - `frontend/ui/packages/shared/src/components/MonacoEditor/monacoEnvironment.ts` imports the editor and JSON
-  workers from `monaco-editor/esm` with `?worker` and sets `self.MonacoEnvironment` with a `getWorker` that returns
-  the JSON worker for `json` and the editor worker for every other label. `MonacoEditorElement` and
-  `MonacoDiffEditorElement` call `configureMonacoEnvironment()`; a bare import would be dropped, because `ui-shared`
-  declares `"sideEffects": false`.
+  workers from `monaco-editor/esm` with `?worker` and exports `configureMonacoEnvironment()`, which sets
+  `self.MonacoEnvironment` with a `getWorker` that returns the JSON worker for `json` and the editor worker for every
+  other label. It is a function rather than a module with a side effect, because `ui-shared` declares
+  `"sideEffects": false` and a bare import would be dropped.
+- Each host calls `configureMonacoEnvironment()` once at startup: `src/index.tsx` of the Portal and of the Agents
+  before it renders the app, and `.storybook/preview.tsx` of `ui-shared` for the stories. The environment then covers
+  every copy of Monaco in the page, as the inline script of the plugin did.
 - `vite-plugin-monaco-editor` leaves the three `package.json` files and both Vite configs, and
   `frontend/ui/vite-plugins/monaco-worker-hash.ts` is deleted.
 - The YAML and GraphQL workers leave with `monaco-yaml` and `monaco-graphql`.
@@ -79,6 +88,9 @@ Monaco modules.
 - The UI build is one Vite build again: the workers are chunks with the same hashing, minification, and build id as
   the rest, and no plugin rewrites the output of another.
 - The dev servers start on Node 25 and later without a patch, because the plugin is no longer loaded.
+- The apps set the environment at startup because the REST playground reads the same global. Set only by the editor
+  elements, it was missing on an operation page opened with the Examples panel, and the JSON language service of the
+  playground failed with `Cannot read properties of undefined (reading 'toUrl')`.
 - Rejected: keep the plugin and its hash step. It needs a patch for Node 25, keeps the workers outside the Vite
   pipeline, and builds two workers that nothing requests.
 - Rejected: `vite-plugin-monaco-editor-esm` 2.0.3, a maintained fork that calls `fs.rmSync`. It keeps the static
@@ -104,8 +116,10 @@ Monaco modules.
 - A new language service is a new import in `monacoEnvironment.ts` and a case in `getWorker`; the rest of the app
   does not change. A label without a case falls back to the editor worker.
 - The workers are ES modules started with `new Worker(url, { type: 'module' })`, as `worker.format` in both Vite
-  configs already specified; the plugin emitted classic scripts. A browser that cannot start a module worker loses
-  the editor.
+  configs already specified. The browser requirement stays the same: Monaco 0.52 started the workers of the plugin
+  with `{ type: 'module' }` too.
+- The Agents get content-hashed worker URLs for the first time, so an upgrade of `monaco-editor` reaches its users
+  without a stale worker.
 - The `pnpm-lock.yaml` no longer holds `vite-plugin-monaco-editor`, `monaco-yaml`, `monaco-graphql`, or their
   dependencies.
 - The YAML and GraphQL documents keep the syntax highlighting of `monaco-editor` and lose nothing: the language

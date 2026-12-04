@@ -1,4 +1,3 @@
-import { configureMonacoEnvironment } from '../MonacoEditor/monacoEnvironment'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import 'monaco-editor/esm/vs/language/json/monaco.contribution'
 import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution'
@@ -10,8 +9,6 @@ import { useMonacoDiffEditorElement } from './useMonacoDiffEditorElement'
 import type { SpecType } from '../../utils/specs'
 import type { LanguageType } from '../../types/languages'
 import type { SpecItemUri } from '../../utils/specifications'
-
-configureMonacoEnvironment()
 
 export type MonacoDiffEditorElementProps = {
   before: string
