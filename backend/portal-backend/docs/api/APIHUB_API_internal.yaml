@@ -4,7 +4,7 @@ info:
   description: |
     Internal-only API contract for APIHUB services. This API is intended for trusted internal components and administrators, and includes internal management, migration, integration, and maintenance operations.
 
-    Request processing is bounded by a server-side deadline configured per deployment. When the deadline elapses, the request is terminated and the endpoint returns HTTP 500 with error code `8700`. Background work that a request has already handed off, such as publication or export, keeps running. Check the resulting state before you retry a call that is not idempotent. Credential verification is bounded separately and reports the same error code. A request that the server cancels before it completes for any other reason returns HTTP 500 with error code `8701`.
+    Request processing is bounded by a server-side deadline configured per deployment. When the deadline elapses, the request is terminated and the endpoint returns HTTP 500 with error code `8700`. Background work that a request has already handed off, such as publication or export, keeps running. Check the resulting state before you retry a call that is not idempotent. Credential verification is bounded separately and reports the same error code. A request that the server cancels before it completes for any other reason returns HTTP 500 with error code `8701`. The version events stream (`GET /api/v1/packages/{packageId}/versions/{version}/events`) is exempt from that deadline: its response stays open until the server or the client closes it.
   contact:
     name: Netcracker Opensource Group
     email: opensourcegroup@netcracker.com
@@ -564,6 +564,130 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/events":
+    parameters:
+      - $ref: "#/components/parameters/packageId"
+      - name: version
+        in: path
+        description: |
+          Package version name.
+          A revision suffix is ignored: `22.3@3` is handled as `22.3`, because the stream always follows the whole version.
+        required: true
+        schema:
+          type: string
+          example: "22.3"
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Versions
+      summary: Stream version events (SSE)
+      description: |
+        Opens a Server-Sent Events stream that reports the latest revision of a package version. The Portal uses it to learn at once that a new revision was published.
+
+        Request semantics:
+          * the caller needs read permission for the package, as for `GET /api/v3/packages/{packageId}/versions/{version}`;
+          * authentication is the same as for other endpoints: the `apihub-access-token` cookie, a bearer JWT, an API key, or a personal access token.
+
+        Response semantics (SSE):
+          * `Content-Type: text/event-stream; charset=utf-8`;
+          * each event is framed as `event: <type>\n` + `data: <json>\n\n`;
+          * there is one event type, `latest-revision`; its payload conforms to `VersionLatestRevisionEvent`;
+          * the first event is sent right after the connection is accepted, and its revision number is read from the database;
+          * a later event is sent when a new revision of the version is published, and only when its number is greater than the last number sent on this connection;
+          * an event states the current fact "the latest revision is N", so a repeated or late number changes nothing for a client that compares it with the revision it shows;
+          * every 25 seconds without an event the server sends the comment line `: ping`.
+
+        The server closes the stream when it reaches its maximum lifetime of 30 minutes, when the JWT that opened it expires, when a check made before sending an event finds that the user lost read permission or that the JWT was revoked, and when the backend instance drops out of its cluster or stops. In each case the client sends the request again, and the first event of the new stream carries the latest revision.
+
+        Errors are returned before the stream starts, as a regular JSON `ErrorResponse`.
+      operationId: streamVersionEvents
+      responses:
+        "200":
+          description: |
+            Streaming response. The body is a sequence of SSE events, not a single JSON object.
+            The schema below is provided for documentation only: each `data:` payload conforms to `VersionLatestRevisionEvent`.
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/VersionLatestRevisionEvent"
+              examples:
+                VersionEventsStream:
+                  $ref: "#/components/examples/VersionEventsStream"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request. The `version` path parameter cannot be unescaped.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InvalidURLEscape:
+                  description: The `version` path parameter cannot be unescaped
+                  value:
+                    status: 400
+                    code: "6"
+                    message: "Failed to unescape parameter version"
+        "401":
+          description: Unauthorized. The request has no valid credentials.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The package or the version is not found, or the user has no read permission for the package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                VersionEventsPackageNotFound:
+                  description: The package does not exist, or the user has no read permission for it
+                  value:
+                    status: 404
+                    code: "22"
+                    message: "Package with packageId = QS.CloudQSS.CPQ.Q-TMF not found"
+                VersionEventsVersionNotFound:
+                  description: The version does not exist or has no published revision
+                  value:
+                    status: 404
+                    code: "49"
+                    message: "Published version 22.3 not found for package QS.CloudQSS.CPQ.Q-TMF"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+        "503":
+          description: |
+            The backend instance is not ready to deliver events. Retry after the time in the `Retry-After` header; another instance may accept the stream.
+            The `debug` field names the reason and is returned only where debug output is enabled.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                example: 5
+              description: Number of seconds to wait before the next attempt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                VersionEventsNotReady:
+                  $ref: "#/components/examples/VersionEventsNotReady"
   "/api/v2/builders/{builderId}/tasks":
     parameters:
       - $ref: "#/components/parameters/builderId"
@@ -1161,6 +1285,19 @@ components:
           description: URL of the user avatar image.
           type: string
           format: URL
+    VersionLatestRevisionEvent:
+      description: |
+        Payload of the `latest-revision` SSE event of the version events stream.
+        It states the number of the latest revision of the version at the moment the event is sent.
+      type: object
+      properties:
+        revision:
+          description: Number of the latest revision of the version.
+          type: integer
+          minimum: 1
+          example: 5
+      required:
+        - revision
     ErrorResponse:
       description: Standard error response returned for failed requests. Includes HTTP status, internal error code, human-readable message, optional message parameters, and optional debug details (non-production only).
       type: object
@@ -3289,6 +3426,24 @@ components:
         status: 404
         code: "APIHUB-3020"
         message: "package with packageId = $packageId not found"
+    VersionEventsStream:
+      description: "Example: the first event from the database, a keep-alive comment, and an event for a newly published revision"
+      value: |
+        event: latest-revision
+        data: {"revision":4}
+
+        : ping
+
+        event: latest-revision
+        data: {"revision":5}
+
+    VersionEventsNotReady:
+      description: "Example: the backend instance is not ready to deliver version events"
+      value:
+        status: 503
+        code: "8900"
+        message: "The service cannot deliver version events yet. Retry later."
+        debug: "1 of 2 cluster members do not list this instance as a member"
   securitySchemes:
     BearerAuth:
       type: http
