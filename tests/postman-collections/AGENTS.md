@@ -9,6 +9,10 @@ Claude Code, and compatible tools). Follow the root [`AGENTS.md`](../../AGENTS.m
 **Newman/Postman E2E tests** for the APIHUB backend. There is **no application source code** here: only Postman
 Collection v2.1 JSON, environment files, fixtures under `working-directory/`, and CI-oriented assets.
 
+This is the **only** canonical E2E suite. `backend/portal-backend/tests/api/` holds separate, module-local
+verification collections for the `advanced-verification` skill — not part of this suite, and not run by the E2E
+workflows, even though an older file there once carried "E2E" in its name.
+
 When the REST API of `backend/portal-backend` changes (new endpoints, paths, payloads, status codes, or auth),
 update the matching requests and `pm.test` / `pm.expect` assertions here, in the same change.
 

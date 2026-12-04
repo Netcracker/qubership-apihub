@@ -88,6 +88,8 @@ before trusting `/live`.
 Follow the structure of the existing collections in `backend/portal-backend/tests/api/`, for example
 `tolerant_publication.postman_collection.json`:
 
+- Filename, `info.name`, and description never contain "E2E" — that word names the shared suite in
+  `tests/postman-collections`, and a collection here that borrows it gets mistaken for that suite's coverage.
 - `info.description` states purpose, endpoints under test, auth method, and required collection variables.
 - `variable[]` declares `baseUrl` (for example `http://localhost:8090`) and `apiKey` (the zero-day token of your
   scratch config), plus any test-specific IDs.
