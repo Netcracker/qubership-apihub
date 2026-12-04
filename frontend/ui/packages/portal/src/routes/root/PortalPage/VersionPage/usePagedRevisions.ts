@@ -2,7 +2,7 @@ import type { FetchNextPageOptions, InfiniteQueryObserverResult } from '@tanstac
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { portalRequestJson } from '@portal/utils/requests'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type {
   HasNextPage,
   InvalidateQuery,
@@ -133,8 +133,8 @@ export async function getRevisions(
     textFilter: { value: textFilter },
   })
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/revisions'
   const revisionsDto = await portalRequestJson<RevisionsDto>(

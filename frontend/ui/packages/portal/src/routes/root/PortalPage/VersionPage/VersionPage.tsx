@@ -11,7 +11,7 @@ import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/path
 import { PreviousReleaseOptionsProvider } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget'
 import type { FC, ReactNode } from 'react'
 import { memo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { VersionPageRoute } from '../../../../routes'
 import { API_CHANGES_PAGE, API_QUALITY_PAGE, CONTRACTS_PAGE, DEPRECATED_PAGE, DOCUMENTS_PAGE, OVERVIEW_PAGE } from '../../../../routes'
 import { ActivityHistoryFiltersProvider } from '../../MainPage/ActivityHistoryFiltersProvider'

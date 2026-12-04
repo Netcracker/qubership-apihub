@@ -1,7 +1,7 @@
 import { intersectionBy } from 'lodash-es'
 import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { useEventBus } from '@portal/routes/EventBusProvider'
 import { createFilesRecord, filesRecordToArray } from '@portal/routes/root/PortalPage/PackagePage/files'

@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type {
   Activities,
   Activity,
@@ -123,7 +123,7 @@ async function fetchPackageActivityHistory(
   },
   signal?: AbortSignal,
 ): Promise<ActivityHistoryDto> {
-  const packageId = encodeURIComponent(options.packageKey)
+  const packageId = options.packageKey
 
   const searchParams = optionalSearchParams({
     includeRefs: { value: options.includeRefs },

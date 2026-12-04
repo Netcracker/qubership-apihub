@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 // We use '*' as path param for VersionPage routing, it helps to understand which subpage need to be render
 export function useActiveTabs(): string[] {

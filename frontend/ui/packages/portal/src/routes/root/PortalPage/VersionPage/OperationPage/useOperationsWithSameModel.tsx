@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { getOperations } from '../useOperations'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { OperationsData } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
 import { DEFAULT_API_TYPE } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
@@ -67,9 +67,9 @@ async function getModelUsages(options: UseOperationChangelogOptions): Promise<Mo
     modelName,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const operationId = operationKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/operations/:operationId/models/:modelName/usages'
   const response = await portalRequestJson<ModelUsagesDto>(

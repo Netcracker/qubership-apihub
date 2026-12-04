@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useVersionWithRevision } from '../../useVersionWithRevision'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type {
   ApiAudience,
   ApiKind,
@@ -277,8 +277,8 @@ export async function getOperations(
     emptyGroup,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     textFilter: { value: textFilter },

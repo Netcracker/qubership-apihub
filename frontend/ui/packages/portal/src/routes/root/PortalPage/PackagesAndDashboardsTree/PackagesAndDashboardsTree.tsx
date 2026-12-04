@@ -8,7 +8,7 @@ import {
   SetDashboardCollapsedReferenceKeysContext,
 } from './CollapsedReferenceKeysContext'
 import { useVersionReferences } from '../../useVersionReferences'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useUpdateDeletedReferences } from '../useDeletedReferences'
 import { useAddDashboardPackages, useDashboardPackages, useResetDashboardPackages } from '../useDashboardPackages'
 import { useAddConflictedReferences } from '../useConflictedReferences'
