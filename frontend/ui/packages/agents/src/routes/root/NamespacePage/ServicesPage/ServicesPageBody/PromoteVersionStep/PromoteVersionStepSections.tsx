@@ -29,12 +29,24 @@ import {
 import { useAllPublicationDetails } from '../useAllPublicationDetails'
 import { ViewDocumentDetailsTableCell } from '../ViewDocumentDetailsTableCell'
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
-import { getVersionPatternName, type ServiceToPromote } from './servicesToPromote'
+import {
+  type BwcStatus,
+  filterByBwcStatus,
+  getVersionPatternName,
+  type ServiceToPromote,
+  type VersionPatternSplit,
+} from './servicesToPromote'
 import { useServicePromoteDetails } from './useServicePromoteDetails'
 
 const SERVICES_TO_PROMOTE_SECTION_ID = 'services-to-promote'
+const MATCHING_PROMOTION_VERSION_SECTION_ID = 'matching-promotion-version'
+const NOT_MATCHING_PROMOTION_VERSION_SECTION_ID = 'not-matching-promotion-version'
 const SERVICES_TO_PROMOTE_TOOLTIP =
   'Services that were published in the snapshot from the previous step and have a baseline package. Select them and set the status and version to promote to APIHUB.'
+const MATCHING_PROMOTION_VERSION_TOOLTIP =
+  'These services match the selected status and version for promotion, including each service\'s version pattern.'
+const NOT_MATCHING_PROMOTION_VERSION_TOOLTIP =
+  'These services cannot be promoted with the current status and version. The version may not match the version pattern.'
 const BASELINE_VERSION_COLUMN_ID = 'baseline-version'
 const CHANGES_COLUMN_ID = 'changes'
 const VERSION_PATTERN_COLUMN_ID = 'version-pattern'
@@ -87,7 +99,8 @@ const BWC_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
 const PUBLISH_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
   id: PUBLISH_STATUS_COLUMN_ID,
   header: 'Publish Status',
-  cell: row => row.getIsSelected() && <PromoteVersionDetailsTableCell value={row.original} />,
+  // Only a promoted service has a publication, and its status stays when the fields or the selection change
+  cell: ({ original }) => original.serviceConfig && <PromoteVersionDetailsTableCell value={original} />,
 }
 
 const serviceLink: ServiceTableLink<PromotionServiceRow> = row => {
@@ -110,67 +123,83 @@ const serviceLink: ServiceTableLink<PromotionServiceRow> = row => {
 
 type PromoteVersionStepSectionsProps = {
   servicesToPromote: ReadonlyArray<ServiceToPromote>
-  promoteStatus: VersionStatus
+  versionPatternSplit: VersionPatternSplit | undefined
+  promoteStatus: VersionStatus | undefined
   selectable: boolean
-  selected: ServiceKey[]
+  selected: ReadonlyArray<ServiceKey>
   onSelect: (selected: ServiceKey[]) => void
   searchValue: string
-  /** The filter of "Show only available services": a service it returns false for gets no row. */
-  filter: (service: Service) => boolean
+  bwcStatusFilter: BwcStatus | undefined
   isLoading: boolean
 }
 
 export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = memo<PromoteVersionStepSectionsProps>(({
   servicesToPromote,
+  versionPatternSplit,
   promoteStatus,
   selectable,
   selected,
   onSelect,
   searchValue,
-  filter,
+  bwcStatusFilter,
   isLoading,
 }) => {
   const { promotePublicationOptions: { config } } = usePromoteVersionPublicationOptions()
   const [allPublishDetails] = useAllPublicationDetails({ config })
 
-  const columns = useMemo<ReadonlyArray<ServiceTableColumn<PromotionServiceRow>>>(() => {
-    const serviceColumns: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
-      {
-        id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
-        header: 'Service / Documentation',
-        cell: row => <ServiceOrDocumentationTableCell value={row} isPromoteStep promoteStatus={promoteStatus} />,
-      },
-      BASELINE_PACKAGE_COLUMN,
-      BASELINE_VERSION_COLUMN,
-      CHANGES_COLUMN,
-      VERSION_PATTERN_COLUMN,
-      BWC_STATUS_COLUMN,
-    ]
-    return config ? [...serviceColumns, PUBLISH_STATUS_COLUMN] : serviceColumns
-  }, [config, promoteStatus])
-
-  const rows = useMemo<PromotionServiceRow[]>(
-    () =>
-      servicesToPromote
-        .filter(({ service }) => filter(service))
-        .map(serviceToPromote => toPromotionServiceRow(serviceToPromote, config, allPublishDetails)),
-    [allPublishDetails, config, filter, servicesToPromote],
-  )
+  const columns = useMemo(() => getColumns(undefined, config), [config])
+  const matchingColumns = useMemo(() => getColumns(promoteStatus, config), [config, promoteStatus])
 
   const isSelectable = useCallback(
-    (service: Service) => selectable && !!service.availablePromoteStatuses?.includes(promoteStatus),
-    [promoteStatus, selectable],
+    (service: Service) => selectable && (versionPatternSplit?.promotableServiceKeys.has(service.key) ?? false),
+    [selectable, versionPatternSplit],
   )
 
-  const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => [{
-    id: SERVICES_TO_PROMOTE_SECTION_ID,
-    title: 'Services to Promote',
-    tooltip: SERVICES_TO_PROMOTE_TOOLTIP,
-    columns: columns,
-    link: serviceLink,
-    rows: rows,
-    selection: { selected: selected, onSelect: onSelect, isSelectable: isSelectable },
-  }], [columns, isSelectable, onSelect, rows, selected])
+  const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => {
+    const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
+      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter)
+        .map(serviceToPromote => toPromotionServiceRow(serviceToPromote, config, allPublishDetails))
+    if (!versionPatternSplit) {
+      return [{
+        id: SERVICES_TO_PROMOTE_SECTION_ID,
+        title: 'Services to Promote',
+        tooltip: SERVICES_TO_PROMOTE_TOOLTIP,
+        columns: columns,
+        link: serviceLink,
+        rows: toRows(servicesToPromote),
+      }]
+    }
+    return [
+      {
+        id: MATCHING_PROMOTION_VERSION_SECTION_ID,
+        title: 'Matching Promotion Version',
+        tooltip: MATCHING_PROMOTION_VERSION_TOOLTIP,
+        columns: matchingColumns,
+        link: serviceLink,
+        rows: toRows(versionPatternSplit.matching),
+        selection: { selected: selected, onSelect: onSelect, isSelectable: isSelectable },
+      },
+      {
+        id: NOT_MATCHING_PROMOTION_VERSION_SECTION_ID,
+        title: 'Not Matching Promotion Version',
+        tooltip: NOT_MATCHING_PROMOTION_VERSION_TOOLTIP,
+        columns: columns,
+        link: serviceLink,
+        rows: toRows(versionPatternSplit.notMatching),
+      },
+    ]
+  }, [
+    allPublishDetails,
+    bwcStatusFilter,
+    columns,
+    config,
+    isSelectable,
+    matchingColumns,
+    onSelect,
+    selected,
+    servicesToPromote,
+    versionPatternSplit,
+  ])
 
   return <ServiceSections sections={sections} searchValue={searchValue} isLoading={isLoading} />
 })
@@ -227,4 +256,24 @@ function toPromotionServiceRow(
     publishDetails: serviceConfig ? getServicePublishDetails(allPublishDetails, serviceConfig) : EMPTY_PUBLISH_DETAILS,
     builderId: config?.builderId,
   }
+}
+
+// The lock and the reasons of a disabled row show only in the section whose rows can be selected
+function getColumns(
+  promoteStatus: VersionStatus | undefined,
+  config: PublishConfig | undefined,
+): ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> {
+  const serviceColumns: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+    {
+      id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
+      header: 'Service / Documentation',
+      cell: row => <ServiceOrDocumentationTableCell value={row} promoteStatus={promoteStatus} />,
+    },
+    BASELINE_PACKAGE_COLUMN,
+    BASELINE_VERSION_COLUMN,
+    CHANGES_COLUMN,
+    VERSION_PATTERN_COLUMN,
+    BWC_STATUS_COLUMN,
+  ]
+  return config ? [...serviceColumns, PUBLISH_STATUS_COLUMN] : serviceColumns
 }

@@ -40,6 +40,7 @@ import {
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { CREATE_SNAPSHOT_STEP_KEY } from '../../ServicesPageProvider/servicesSteps'
 import { useResetStepsAfter } from '../../ServicesPageProvider/ServicesStepsProvider'
+import { StepToolbar, StepToolbarFields } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
@@ -176,88 +177,90 @@ export const CreateSnapshotStep: FC = memo(() => {
 
   return (
     <Form onSubmit={handleSubmit}>
-      <Toolbar>
-        <VersionSelectorAutocomplete
-          data-testid="SnapshotNameAutocomplete"
-          freeSolo
-          disabled={isRunning}
-          // MUI counts an empty string as a value and would show the clear button in an empty field
-          value={name || null}
-          // A free-solo field keeps its text when the value is cleared, so the form data drives the text as well and
-          // a created snapshot empties the field
-          inputValue={name}
-          options={snapshotNameOptions}
-          inputIndicator={nameError !== undefined && (
-            <ErrorIndicator hasProblems tooltip={nameError} data-testid="SnapshotNameErrorIndicator" />
-          )}
-          renderOption={(props, snapshotName) => (
-            <OptionItem key={snapshotName} props={props} title={snapshotName} />
-          )}
-          renderInput={(params) => (
-            <OutlinedTextField
-              {...params}
-              required
-              label="Snapshot Version"
-              error={nameError !== undefined}
-            />
-          )}
-          onInputChange={handleNameInputChange}
-        />
-
-        <VersionSelectorAutocomplete
-          data-testid="BaselineAutocomplete"
-          // The info icon stays in the field, so the clear button would make three icons with the magnifier. An empty
-          // field shows no clear button anyway, and a literal `true` would not let the empty field take `null`.
-          disableClearable={baseline !== ''}
-          disabled={isRunning}
-          value={baseline || null}
-          options={options.versionKeys}
-          loading={isSearching}
-          inputIndicator={
-            <BaselineFieldIndicator
-              problem={problem}
-              isCheckFailed={isBaselineCheckFailed}
-              descriptionId={baselineHintId}
-            />
-          }
-          renderOption={(props, versionKey) => {
-            const flags = options.flagsByVersionKey.get(versionKey)
-            return (
-              <OptionItem
-                key={versionKey}
-                props={props}
-                title={versionKey}
-                indicator={flags && (
-                  <VersionErrorIndicator
-                    app={agent}
-                    versionKey={versionKey}
-                    hasErrors={flags.hasErrors}
-                    changelogHasErrors={flags.changelogHasErrors}
-                    apiProcessorVersion={flags.apiProcessorVersion}
-                    fontSize="extra-small"
-                    showTooltip={false}
-                  />
-                )}
+      <StepToolbar>
+        <StepToolbarFields>
+          <VersionSelectorAutocomplete
+            data-testid="SnapshotNameAutocomplete"
+            freeSolo
+            disabled={isRunning}
+            // MUI counts an empty string as a value and would show the clear button in an empty field
+            value={name || null}
+            // A free-solo field keeps its text when the value is cleared, so the form data drives the text as well
+            // and a created snapshot empties the field
+            inputValue={name}
+            options={snapshotNameOptions}
+            inputIndicator={nameError !== undefined && (
+              <ErrorIndicator hasProblems tooltip={nameError} data-testid="SnapshotNameErrorIndicator" />
+            )}
+            renderOption={(props, snapshotName) => (
+              <OptionItem key={snapshotName} props={props} title={snapshotName} />
+            )}
+            renderInput={(params) => (
+              <OutlinedTextField
+                {...params}
+                required
+                label="Snapshot Version"
+                error={nameError !== undefined}
               />
-            )
-          }}
-          renderInput={(params) => (
-            <OutlinedTextField
-              {...params}
-              required
-              label="Baseline Version"
-              error={problem.isBlocking || isBaselineCheckFailed}
-              inputProps={{
-                ...params.inputProps,
-                'aria-describedby': hasBaselineError ? undefined : baselineHintId,
-              }}
-            />
-          )}
-          onChange={handleBaselineChange}
-          onInputChange={handleBaselineInputChange}
-          onOpen={handleBaselineOpen}
-          onClose={handleBaselineClose}
-        />
+            )}
+            onInputChange={handleNameInputChange}
+          />
+
+          <VersionSelectorAutocomplete
+            data-testid="BaselineAutocomplete"
+            // The info icon stays in the field, so the clear button would make three icons with the magnifier. An
+            // empty field shows no clear button anyway, and a literal `true` would not let the empty field take `null`.
+            disableClearable={baseline !== ''}
+            disabled={isRunning}
+            value={baseline || null}
+            options={options.versionKeys}
+            loading={isSearching}
+            inputIndicator={
+              <BaselineFieldIndicator
+                problem={problem}
+                isCheckFailed={isBaselineCheckFailed}
+                descriptionId={baselineHintId}
+              />
+            }
+            renderOption={(props, versionKey) => {
+              const flags = options.flagsByVersionKey.get(versionKey)
+              return (
+                <OptionItem
+                  key={versionKey}
+                  props={props}
+                  title={versionKey}
+                  indicator={flags && (
+                    <VersionErrorIndicator
+                      app={agent}
+                      versionKey={versionKey}
+                      hasErrors={flags.hasErrors}
+                      changelogHasErrors={flags.changelogHasErrors}
+                      apiProcessorVersion={flags.apiProcessorVersion}
+                      fontSize="extra-small"
+                      showTooltip={false}
+                    />
+                  )}
+                />
+              )
+            }}
+            renderInput={(params) => (
+              <OutlinedTextField
+                {...params}
+                required
+                label="Baseline Version"
+                error={problem.isBlocking || isBaselineCheckFailed}
+                inputProps={{
+                  ...params.inputProps,
+                  'aria-describedby': hasBaselineError ? undefined : baselineHintId,
+                }}
+              />
+            )}
+            onChange={handleBaselineChange}
+            onInputChange={handleBaselineInputChange}
+            onOpen={handleBaselineOpen}
+            onClose={handleBaselineClose}
+          />
+        </StepToolbarFields>
 
         <CreateSnapshotButton
           data-testid="CreateSnapshotButton"
@@ -271,7 +274,7 @@ export const CreateSnapshotStep: FC = memo(() => {
         <Search>
           <SearchBar value={searchValue} onValueChange={handleSearchValueChange} />
         </Search>
-      </Toolbar>
+      </StepToolbar>
 
       <CreateSnapshotStepSections
         services={services}
@@ -362,14 +365,6 @@ const Form = styled('form')({
   flex: 1,
   minHeight: 0,
 })
-
-// As in the design: the button stands 16 px after the fields, and the search takes the rest of the row
-const Toolbar = styled(Box)(({ theme }) => ({
-  display: 'grid',
-  gridTemplateRows: 'max-content',
-  gridTemplateColumns: '200px 200px max-content 1fr',
-  gap: theme.spacing(2),
-}))
 
 const CreateSnapshotButton = styled(Button)({
   width: 156,

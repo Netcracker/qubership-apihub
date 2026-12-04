@@ -4,10 +4,18 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { PackageKey, ServiceKey, SnapshotKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
+  RELEASE_VERSION_STATUS,
+  type VersionStatus,
+} from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import {
   COMPLETE_PUBLISH_STATUS,
   type PublishDetails,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
+import {
+  checkReleaseVersionFormat,
+  checkVersionRestrictedSymbols,
+} from '@netcracker/qubership-apihub-ui-shared/utils/validations'
 
 import type { VersionKey } from '@agents/entities/keys'
 import type { ServiceConfig } from '@agents/entities/publish-config'
@@ -45,6 +53,9 @@ const VERSION_PATTERN_NAMES: ReadonlyMap<string, string> = new Map([
   [String.raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`, SEMANTIC_VERSION_PATTERN_NAME],
 ])
 
+export const PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR = 'Not allowed symbols'
+export const PROMOTION_VERSION_EQUALS_BASELINE_ERROR = 'The version must not be the same as the previous one'
+
 export type BwcStatusCounts = Readonly<Record<BwcStatus, number>>
 
 export type ServiceToPromote = Readonly<{
@@ -57,6 +68,13 @@ export type ServiceToPromote = Readonly<{
   snapshotChangelogHasErrors: boolean
   snapshotPackageKey: PackageKey
   snapshotVersionKey: VersionKey
+}>
+
+export type VersionPatternSplit = Readonly<{
+  matching: ReadonlyArray<ServiceToPromote>
+  notMatching: ReadonlyArray<ServiceToPromote>
+  /** The services of `matching` that can be promoted with the status. */
+  promotableServiceKeys: ReadonlySet<ServiceKey>
 }>
 
 type ServicesToPromoteSource = Readonly<{
@@ -146,6 +164,56 @@ export function getVersionPatternName(releaseVersionPattern: string): string {
   return VERSION_PATTERN_NAMES.get(releaseVersionPattern) ?? releaseVersionPattern
 }
 
+/**
+ * Returns the error of a promotion version, or `undefined` for a valid one. A version equal to the baseline version of
+ * a selected service is an error. The baseline versions of the other services do not count, since their packages can
+ * take that version. An empty version has no error: the field is required, and "Promote Version" stays disabled while
+ * it is empty.
+ */
+export function getPromotionVersionError(
+  version: VersionKey,
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
+  selectedServiceKeys: ReadonlyArray<ServiceKey>,
+): string | undefined {
+  if (typeof checkVersionRestrictedSymbols(version) === 'string') {
+    return PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR
+  }
+  const equalsSelectedBaselineVersion = servicesToPromote.some(({ service, baselineVersion }) =>
+    baselineVersion === version && selectedServiceKeys.includes(service.key),
+  )
+  if (version !== '' && equalsSelectedBaselineVersion) {
+    return PROMOTION_VERSION_EQUALS_BASELINE_ERROR
+  }
+  return undefined
+}
+
+/**
+ * Splits the services by whether the version matches the version pattern of their baseline package, whatever the
+ * status. `promotableServiceKeys` lists the matching services that can be promoted with the status: the user has the
+ * grant for it, and for Release the snapshot of the service has no errors.
+ */
+export function splitByVersionPattern(
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
+  version: VersionKey,
+  status: VersionStatus,
+): VersionPatternSplit {
+  const isMatching = (serviceToPromote: ServiceToPromote): boolean => matchesVersionPattern(serviceToPromote, version)
+  const matching = servicesToPromote.filter(isMatching)
+  return {
+    matching: matching,
+    notMatching: servicesToPromote.filter(serviceToPromote => !isMatching(serviceToPromote)),
+    promotableServiceKeys: new Set(
+      matching
+        .filter(serviceToPromote => isPromotable(serviceToPromote, status))
+        .map(({ service }) => service.key),
+    ),
+  }
+}
+
+export function hasPromotionGrant(service: Service, status: VersionStatus): boolean {
+  return service.availablePromoteStatuses?.includes(status) ?? false
+}
+
 function getBwcStatus(changeSummary: ChangesSummary | undefined): BwcStatus | undefined {
   if (!changeSummary) {
     return undefined
@@ -153,4 +221,28 @@ function getBwcStatus(changeSummary: ChangesSummary | undefined): BwcStatus | un
   return changeSummary[BREAKING_CHANGE_SEVERITY] > 0
     ? BACKWARD_INCOMPATIBLE_BWC_STATUS
     : BACKWARD_COMPATIBLE_BWC_STATUS
+}
+
+// The pattern is matched unanchored, as the portal backend and the release dialog of the Portal match it. The portal
+// backend compiles the pattern as a Go regular expression, so the browser can reject some of its syntax; such a
+// pattern lets the version match, since a draft is not checked against it and the portal backend checks a release
+// version itself.
+function matchesVersionPattern({ service }: ServiceToPromote, version: VersionKey): boolean {
+  // Every service to promote has a baseline package; the guard narrows the type
+  if (!service.baseline) {
+    return false
+  }
+  try {
+    return checkReleaseVersionFormat(version, service.baseline.releaseVersionPattern) === true
+  } catch {
+    return true
+  }
+}
+
+function isPromotable(
+  { service, snapshotHasErrors, snapshotChangelogHasErrors }: ServiceToPromote,
+  status: VersionStatus,
+): boolean {
+  const hasSnapshotErrors = snapshotHasErrors || snapshotChangelogHasErrors
+  return hasPromotionGrant(service, status) && (status !== RELEASE_VERSION_STATUS || !hasSnapshotErrors)
 }

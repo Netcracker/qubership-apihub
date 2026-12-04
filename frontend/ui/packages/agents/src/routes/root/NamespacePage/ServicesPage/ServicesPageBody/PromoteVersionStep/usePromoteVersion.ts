@@ -40,16 +40,7 @@ export function usePromoteVersion(): [PromoteVersion, IsLoading, IsSuccess, IsEr
 
       return toPublishConfig(config, builderId)
     },
-    onSuccess: (config, { version, previousVersion, status, serviceKeys }) => {
-      setPromotePublicationOptions(({ isPromoted }) => ({
-        version,
-        previousVersion,
-        status,
-        serviceKeys,
-        config,
-        isPromoted,
-      }))
-    },
+    onSuccess: config => setPromotePublicationOptions(({ isPromoted }) => ({ config, isPromoted })),
   })
 
   return [
@@ -61,7 +52,7 @@ export function usePromoteVersion(): [PromoteVersion, IsLoading, IsSuccess, IsEr
   ]
 }
 
-export type PromoteVersion = (options: PromoteVersionOptions) => void
+type PromoteVersion = (options: PromoteVersionOptions) => void
 
 type PromoteVersionOptions = {
   version: VersionKey

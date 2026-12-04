@@ -1,4 +1,4 @@
-import { type FC, memo, type ReactNode, useMemo } from 'react'
+import { type FC, memo, type ReactNode } from 'react'
 import type { Row } from '@tanstack/react-table'
 import { Box, IconButton, Link, Tooltip, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
@@ -7,7 +7,7 @@ import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRig
 import type { Service } from '@agents/entities/services'
 import { useEventBus } from '../../../../EventBusProvider'
 import { useParams } from 'react-router-dom'
-import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import { RELEASE_VERSION_STATUS, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
@@ -19,12 +19,21 @@ import { PUBLICATION_ERROR_MESSAGES } from '@netcracker/qubership-apihub-ui-shar
 import type { PackageKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionKey } from '@agents/entities/keys'
 import { SnapshotDocumentErrorIndicator } from './SnapshotDocumentErrorIndicator'
+import { hasPromotionGrant } from './PromoteVersionStep/servicesToPromote'
 
 const PUBLICATION_FAILED_TOOLTIP = 'Publication failed. Click View Details to see details.'
+const RELEASE_REFUSED_DOCUMENT_ERRORS_TOOLTIP =
+  'This service has documents with errors and cannot be promoted with the Release status. Promote it with the Draft status, or fix the specification and create a new snapshot.'
+const RELEASE_REFUSED_SERVICE_ERRORS_TOOLTIP =
+  'There were errors when processing this service, so it cannot be promoted with the Release status. Promote it with the Draft status, or fix them and create a new snapshot.'
 
 export type ServiceOrDocumentationTableCellProps = {
   value: Row<CellData>
-  isPromoteStep?: boolean
+  /**
+   * The status that the service is promoted with, given only where the service can be selected for a promotion. A
+   * service without the grant for the status gets the lock, and with Release the error markers say why the service
+   * cannot be selected.
+   */
   promoteStatus?: VersionStatus
   serviceNameAdornment?: ReactNode
 }
@@ -49,18 +58,12 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
       parentRow,
       original: { service, spec, snapshotHasErrors, snapshotChangelogHasErrors, publicationFailed },
     },
-    isPromoteStep,
     promoteStatus,
     serviceNameAdornment,
   },
 ) => {
   const { agentId, namespaceKey } = useParams()
   const { showSpecificationDialog } = useEventBus()
-
-  const promotable = useMemo(
-    () => service?.availablePromoteStatuses?.includes(promoteStatus!),
-    [service, promoteStatus],
-  )
 
   if (service && isEmpty(service.specs)) {
     return (
@@ -78,6 +81,8 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
     : undefined
   const documentErrorsVersionKey = parentRow?.original.snapshotVersionKey
 
+  const isReleasePromotion = promoteStatus === RELEASE_VERSION_STATUS
+
   return (
     <Box display="flex" alignItems="center" gap={1} pl={3} height={19}>
       {getCanExpand() && (
@@ -90,8 +95,7 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
       {service && (<>
           <ItemName>
             <OverflowTooltip title={service.key}>
-              <Typography noWrap color={isPromoteStep && !promotable ? '#8F9EB4' : 'inherit'}
-                          variant="inherit">{service.key}</Typography>
+              <Typography noWrap variant="inherit">{service.key}</Typography>
             </OverflowTooltip>
             {serviceNameAdornment}
           </ItemName>
@@ -99,8 +103,9 @@ export const ServiceOrDocumentationTableCell: FC<ServiceOrDocumentationTableCell
             hasErrors={snapshotHasErrors ?? false}
             changelogHasErrors={snapshotChangelogHasErrors ?? false}
             publicationFailed={publicationFailed ?? false}
+            isReleasePromotion={isReleasePromotion}
           />
-          {isPromoteStep && !promotable && (
+          {promoteStatus !== undefined && !hasPromotionGrant(service, promoteStatus) && (
             <Tooltip title="No grants to publish the service">
               <Box><LockIcon/></Box>
             </Tooltip>
@@ -140,17 +145,24 @@ type SnapshotServiceErrorIndicatorProps = {
   hasErrors: boolean
   changelogHasErrors: boolean
   publicationFailed: boolean
+  isReleasePromotion: boolean
 }
 
 const SnapshotServiceErrorIndicator: FC<SnapshotServiceErrorIndicatorProps> = memo<
   SnapshotServiceErrorIndicatorProps
->(({ hasErrors, changelogHasErrors, publicationFailed }) => (
+>(({ hasErrors, changelogHasErrors, publicationFailed, isReleasePromotion }) => (
   <>
-    {hasErrors && <ServiceDocumentErrorsDot color="error" data-testid="ServiceDocumentErrorsIndicator" />}
+    {hasErrors && (
+      <ServiceDocumentErrorsDot
+        color="error"
+        tooltip={isReleasePromotion ? RELEASE_REFUSED_DOCUMENT_ERRORS_TOOLTIP : undefined}
+        data-testid="ServiceDocumentErrorsIndicator"
+      />
+    )}
     {/* Only a published service has a comparison, so a failed publication never has changelog errors */}
     <ErrorIndicator
       hasProblems={changelogHasErrors || publicationFailed}
-      tooltip={publicationFailed ? PUBLICATION_FAILED_TOOLTIP : PUBLICATION_ERROR_MESSAGES.packageVersion.changelog}
+      tooltip={getServiceErrorTooltip(publicationFailed, isReleasePromotion)}
       fontSize="extra-small"
       data-testid="ServiceErrorIndicator"
     />
@@ -169,3 +181,12 @@ const ItemName = styled(Box)(({ theme }) => ({
   gap: theme.spacing(0.5),
   minWidth: 0,
 }))
+
+function getServiceErrorTooltip(publicationFailed: boolean, isReleasePromotion: boolean): string {
+  if (publicationFailed) {
+    return PUBLICATION_FAILED_TOOLTIP
+  }
+  return isReleasePromotion
+    ? RELEASE_REFUSED_SERVICE_ERRORS_TOOLTIP
+    : PUBLICATION_ERROR_MESSAGES.packageVersion.changelog
+}
