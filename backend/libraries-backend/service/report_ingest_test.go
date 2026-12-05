@@ -307,8 +307,12 @@ func TestMakeComparisonDropsModifiedClassWithNoDelta(t *testing.T) {
 	if comparison.OpenCount != 2 {
 		t.Errorf("openCount is %d, want 2", comparison.OpenCount)
 	}
-	if comparison.ChangeCounts["added"] != 1 || comparison.ChangeCounts["changed"] != 1 || comparison.ChangeCounts["non-breaking"] != 2 {
-		t.Errorf("changeCounts are %v, want added 1, changed 1, non-breaking 2", comparison.ChangeCounts)
+	counts := comparison.ChangeCounts
+	if counts["added"] != 1 || counts["changed"] != 1 || counts["non-breaking"] != 2 {
+		t.Errorf("changeCounts are %v, want added 1, changed 1, non-breaking 2", counts)
+	}
+	if breaking, ok := counts["breaking"]; !ok || breaking != 0 {
+		t.Errorf("changeCounts[breaking] is missing or %d, want 0", breaking)
 	}
 	if comparison.NoContent {
 		t.Error("a comparison that kept real changes is marked as having no content")
@@ -677,19 +681,41 @@ func TestInventoryBuilderSharesDataAcrossVersions(t *testing.T) {
 
 func TestMakeChangeSummaryViewSendsZeroCounts(t *testing.T) {
 	for _, counts := range []map[string]int{nil, {}} {
-		summary := entity.MakeChangeSummaryView(entity.LibraryVersionComparisonEntity{ChangeCounts: counts})
-		body, err := json.Marshal(summary)
-		if err != nil {
-			t.Fatalf("marshal failed: %v", err)
-		}
-		var decoded struct {
-			ChangeCounts map[string]int `json:"changeCounts"`
-		}
-		if err := json.Unmarshal(body, &decoded); err != nil {
-			t.Fatalf("unmarshal failed: %v", err)
-		}
-		assertZeroChangeCounts(t, decoded.ChangeCounts)
+		decoded := marshalChangeCounts(t, counts)
+		assertZeroChangeCounts(t, decoded)
 	}
+}
+
+func TestMakeChangeSummaryViewFillsMissingBreaking(t *testing.T) {
+	decoded := marshalChangeCounts(t, map[string]int{"added": 1, "non-breaking": 1})
+	if decoded["added"] != 1 || decoded["non-breaking"] != 1 {
+		t.Errorf("changeCounts are %v, want added 1 and non-breaking 1 kept", decoded)
+	}
+	breaking, ok := decoded["breaking"]
+	if !ok || breaking != 0 {
+		t.Errorf("changeCounts[breaking] is missing or %d, want 0", breaking)
+	}
+	for _, key := range []string{"removed", "changed", "deprecated", "annotation"} {
+		if _, present := decoded[key]; !present {
+			t.Errorf("changeCounts[%s] is missing, want 0", key)
+		}
+	}
+}
+
+func marshalChangeCounts(t *testing.T, counts map[string]int) map[string]int {
+	t.Helper()
+	summary := entity.MakeChangeSummaryView(entity.LibraryVersionComparisonEntity{ChangeCounts: counts})
+	body, err := json.Marshal(summary)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	var decoded struct {
+		ChangeCounts map[string]int `json:"changeCounts"`
+	}
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	return decoded.ChangeCounts
 }
 
 func assertZeroChangeCounts(t *testing.T, counts map[string]int) {

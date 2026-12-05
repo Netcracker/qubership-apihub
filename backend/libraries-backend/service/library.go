@@ -40,6 +40,7 @@ func NewLibraryService(
 	registryClient client.RegistryClient,
 	searchVisibility SearchVisibilityService,
 	authorizationService AuthorizationService,
+	memberService MemberService,
 	activity ActivityService,
 ) LibraryService {
 	return libraryServiceImpl{
@@ -49,6 +50,7 @@ func NewLibraryService(
 		registryClient:       registryClient,
 		searchVisibility:     searchVisibility,
 		authorizationService: authorizationService,
+		memberService:        memberService,
 		activity:             activity,
 	}
 }
@@ -60,6 +62,7 @@ type libraryServiceImpl struct {
 	registryClient       client.RegistryClient
 	searchVisibility     SearchVisibilityService
 	authorizationService AuthorizationService
+	memberService        MemberService
 	activity             ActivityService
 }
 
@@ -186,6 +189,12 @@ func (l libraryServiceImpl) Create(ctx context.Context, req view.LibraryCreateRe
 	}
 
 	defaultRole := view.NormalizeDefaultRole(req.DefaultRole)
+	if err := l.validateDefaultRole(ctx, view.Library{
+		ParentPackageId: req.ParentPackageId,
+		DefaultRole:     view.NoneRoleId,
+	}, defaultRole); err != nil {
+		return nil, err
+	}
 
 	// The id is derived from the parent package id and the alias, so alias is immutable after creation.
 	library := entity.LibraryEntity{
@@ -277,6 +286,9 @@ func (l libraryServiceImpl) Update(ctx context.Context, libraryId string, req vi
 	if req.DefaultRole != nil {
 		defaultRole := strings.ToLower(*req.DefaultRole)
 		if defaultRole != library.DefaultRole {
+			if err := l.validateDefaultRole(ctx, entity.MakeLibraryView(*library, false), defaultRole); err != nil {
+				return nil, err
+			}
 			params["oldDefaultRole"] = library.DefaultRole
 			params["newDefaultRole"] = defaultRole
 			meta = append(meta, "defaultRole")
@@ -482,6 +494,42 @@ func readRoleIds(ctx context.Context, authorization AuthorizationService) ([]str
 	}
 	sort.Strings(ids)
 	return ids, nil
+}
+
+// validateDefaultRole checks that roleId is in the portal catalogue and that the caller may assign it
+// on the library. library carries the parent package and the current default role used for the ceiling;
+// on create the current default is none so the proposed role does not raise its own ceiling.
+func (l libraryServiceImpl) validateDefaultRole(ctx context.Context, library view.Library, roleId string) error {
+	catalogue, err := l.authorizationService.KnownRoles(ctx)
+	if err != nil {
+		return err
+	}
+	if _, known := catalogue[roleId]; !known {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RoleDoesntExist,
+			Message: exception.RoleDoesntExistMsg,
+			Params:  map[string]interface{}{"roleId": roleId},
+		}
+	}
+	if l.memberService == nil {
+		return nil
+	}
+	available, err := l.memberService.AvailableRoles(ctx, library)
+	if err != nil {
+		return err
+	}
+	for _, role := range available.Roles {
+		if role.RoleId == roleId {
+			return nil
+		}
+	}
+	return &exception.CustomError{
+		Status:  http.StatusBadRequest,
+		Code:    exception.NotEnoughPermissionsForRole,
+		Message: exception.NotEnoughPermissionsForRoleMsg,
+		Params:  map[string]interface{}{"roleId": roleId},
+	}
 }
 
 func libraryNotFound(libraryId string) error {

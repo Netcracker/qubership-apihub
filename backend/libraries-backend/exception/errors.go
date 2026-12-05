@@ -51,6 +51,12 @@ const IncorrectMultipartFileMsg = "Unable to read Multipart file"
 const InsufficientPrivileges = "1900"
 const InsufficientPrivilegesMsg = "You don't have enough privileges to perform this operation"
 
+const NotEnoughPermissionsForRole = "4004"
+const NotEnoughPermissionsForRoleMsg = "You don't have enough permissions to manage '$roleId' role"
+
+const RoleDoesntExist = "4005"
+const RoleDoesntExistMsg = "Role '$roleId' does not exist"
+
 // Codes of this service.
 
 const LibraryNotFound = "3000"

@@ -26,7 +26,7 @@ func TestReadableLibraryClause(t *testing.T) {
 	}
 
 	clause, args = ReadableLibraryClause(view.LibraryReadScope{})
-	if !strings.Contains(clause, "FALSE") || !strings.Contains(clause, "library_member_role") || len(args) != 2 {
+	if !strings.Contains(clause, "FALSE") || !strings.Contains(clause, "library_member_role") || len(args) != 3 {
 		t.Fatalf("no roots: clause %q args %d", clause, len(args))
 	}
 
@@ -35,7 +35,10 @@ func TestReadableLibraryClause(t *testing.T) {
 		UserId:      "alice",
 		ReadRoleIds: []string{"viewer"},
 	})
-	if strings.Contains(clause, "FALSE") || !strings.Contains(clause, "library.parent_package_id") || len(args) != 4 {
+	if strings.Contains(clause, "FALSE") || !strings.Contains(clause, "library.parent_package_id") || len(args) != 5 {
 		t.Fatalf("one root: clause %q args %d", clause, len(args))
+	}
+	if !strings.Contains(clause, "library.default_role = ANY") {
+		t.Fatalf("the default role is not matched: clause %q", clause)
 	}
 }

@@ -317,7 +317,7 @@ var createLibrarySchema = json.RawMessage(`{
 		},
 		"defaultRole": {
 			"type": "string",
-			"description": "Lowercase portal role id every authenticated user has on the library. Default viewer."
+			"description": "Lowercase portal role id every authenticated user holds on the library (API keys do not). Default viewer."
 		}
 	},
 	"required": ["alias", "name", "language", "repository", "parentPackageId", "coordinates"]

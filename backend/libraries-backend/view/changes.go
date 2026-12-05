@@ -48,13 +48,10 @@ type ChangeSummary struct {
 	LastActive        time.Time      `json:"lastActive"`
 }
 
-// ChangeCountsOrZero returns counts when it has entries. A nil or empty map becomes every counted
-// change type and severity, each set to zero.
+// ChangeCountsOrZero returns counts with every counted change type and severity present.
+// A key that did not occur is 0.
 func ChangeCountsOrZero(counts map[string]int) map[string]int {
-	if len(counts) > 0 {
-		return counts
-	}
-	return map[string]int{
+	filled := map[string]int{
 		string(ChangeTypeAdded):           0,
 		string(ChangeTypeRemoved):         0,
 		string(ChangeTypeChanged):         0,
@@ -63,6 +60,10 @@ func ChangeCountsOrZero(counts map[string]int) map[string]int {
 		string(ChangeSeverityNonBreaking): 0,
 		string(ChangeSeverityAnnotation):  0,
 	}
+	for key, value := range counts {
+		filled[key] = value
+	}
+	return filled
 }
 
 type Change struct {

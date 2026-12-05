@@ -1,20 +1,25 @@
 # Libraries authorization
 
-A library call is allowed when the caller is a system administrator, holds the permission on a direct library role,
-or holds it on the parent package. The parent check includes roles on ancestor packages and each package's default
-role. The library's own default role grants nothing. `GET /api/v1/libraries/{libraryId}` returns that set as
-`permissions`.
+A library call is allowed when the caller is a system administrator, holds the permission on the library's default
+role, holds it on a direct library role, or holds it on the parent package. The parent check includes roles on
+ancestor packages and each package's default role. Every authenticated user receives the library's default role the
+same way a package grants its default role; an API key does not. `GET /api/v1/libraries/{libraryId}` returns that
+set as `permissions`.
 
-A missing permission is **403**, code `1900`. A missing or unknown import status is **400** and is checked before
-the permission. A missing library is **404**, code `3000`, for any authenticated caller. The activity feed, like the
-library list, returns an empty array when the caller can read nothing.
+A caller who can read the library but lacks the permission for the operation receives **403**, code `1900`.
+A user who cannot read the library receives **404**, code `3000`, the same answer as a missing library.
+An API key whose package scope does not cover the library receives that same **404**. An API key inside its
+scope that lacks the permission receives **403**. A missing or unknown import status is **400** and is checked
+before the permission. The activity feed, like the library list, returns an empty array when the caller can read
+nothing.
 
 ## Who holds what
 
 | Principal | read | create and update | delete library | manage draft | manage release | manage members |
 |---|---|---|---|---|---|---|
 | No credential | | | | | | |
-| No package role | | | | | | |
+| No package role, library default `none` | | | | | | |
+| Library default viewer, no other role | yes | | | | | |
 | Viewer | yes | | | | | |
 | Editor | yes | | | yes | yes | |
 | Owner | yes | yes | yes | yes | yes | |
@@ -73,12 +78,13 @@ An API key is a principal `portal-backend` issues for one package, or for every 
 is `*`. The roles on the key are package roles. Inside its scope the key holds the permissions of those roles
 on each library whose parent package is the scope package or a descendant. A key scoped to `*` covers every
 library, including a library with no parent. The key holds no direct library role, and neither the library's
-default role nor a package default role adds permissions.
+default role nor a package default role adds permissions for a key.
 
 A key whose roles include `System administrator` is a system administrator. Package scope does not narrow
 that role, so the key can poll the worker and read the log level. The system access token is such a key.
 
-A key with no read permission receives an empty library list and **403** on a library operation.
+A key with no read permission receives an empty library list and **403** on a library inside its package scope.
+Outside that scope the same call is **404**.
 
 Search still asks `portal-backend` for the workspace roots, and that call applies the same scope.
 
@@ -90,8 +96,9 @@ roles include read. Any other API key receives libraries whose parent is its pac
 that package, and only when its roles include read. A key with no read permission receives an empty page.
 
 Any other caller receives a library when its parent package is readable, including through an ancestor
-or a default role, or when a direct library role grants read. A caller who can read no package and holds
-no such role receives an empty page. The library's own default role still grants nothing.
+or a package default role, when the library's own default role grants read, or when a direct library role
+grants read. A caller who can read no package and holds no such role receives an empty page when every
+matching library also has a default role of `none`.
 
 ## Search
 

@@ -229,9 +229,9 @@ paths:
       summary: Get libraries list
       description: |
         Retrieve the libraries list. Only libraries the caller may read are returned, and paging is applied after
-        that filter, matching `portal-backend`'s `GET /packages` behavior. Read includes a direct library role
-        and read on the parent package, including ancestors and default roles. A system administrator receives
-        every matching library.
+        that filter, matching `portal-backend`'s `GET /packages` behavior. Read includes the library's default
+        role, a direct library role, and read on the parent package, including ancestors and package default
+        roles. A system administrator receives every matching library.
       operationId: getLibraries
       parameters:
         - name: repository
@@ -1464,7 +1464,9 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     LibraryNotFound:
-      description: Not found
+      description: |
+        The library is missing. A user who cannot read it, and an API key whose package scope does not
+        cover it, receive this same response.
       content:
         application/json:
           schema:
@@ -1704,7 +1706,9 @@ components:
         defaultRole:
           description: |
             Role id from the portal-backend catalogue, stored in lowercase the same way a package stores it
-            (`viewer`, `editor`, `admin`, `none`, or a custom role id). Omitted means `viewer`.
+            (`viewer`, `editor`, `admin`, `none`, or a custom role id). Every authenticated user holds this
+            role on the library; an API key does not. The caller must be allowed to assign the role, and an
+            unknown id is rejected. Omitted means `viewer`.
           type: string
           default: "viewer"
     LibraryUpdate:
@@ -1716,7 +1720,9 @@ components:
         description:
           type: string
         defaultRole:
-          description: Role id from the portal-backend catalogue, stored in lowercase.
+          description: |
+            Role id from the portal-backend catalogue, stored in lowercase. Every authenticated user holds
+            this role on the library; an API key does not. The caller must be allowed to assign the role.
           type: string
     Library:
       allOf:
@@ -1921,7 +1927,7 @@ components:
         changeCounts:
           description: >-
             Counts per change type (`added`, `removed`, `changed`, `deprecated`) and severity
-            (`breaking`, `non-breaking`, `annotation`). When the comparison has no changes, every key is 0.
+            (`breaking`, `non-breaking`, `annotation`). Every key is present. A key with no changes is 0.
           type: object
           additionalProperties:
             type: integer

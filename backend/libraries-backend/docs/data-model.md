@@ -285,9 +285,9 @@ CREATE TABLE IF NOT EXISTS favorite_libraries (
 `libraries-backend` has no local `role` table. It reuses `portal-backend`'s role catalogue instead of duplicating
 it, so the two systems stay consistent for a given user by construction rather than by syncing two copies. Role ids
 are the lowercase slugs that catalogue defines (`viewer`, `editor`, `admin`, and any custom role). `default_role`
-stores one of those ids, and a library created without a role gets `viewer`. `library_member_role` mirrors
-`package_member_role`: roles live in an array column rather than one row per role, storing the role ids
-`portal-backend` defines.
+stores one of those ids, and a library created without a role gets `viewer`. Every authenticated user holds that
+role on the library; an API key does not. `library_member_role` mirrors `package_member_role`: roles live in an
+array column rather than one row per role, storing the role ids `portal-backend` defines.
 
 ```sql
 CREATE TABLE IF NOT EXISTS library_member_role (

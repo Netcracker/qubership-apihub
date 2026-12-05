@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS public.library
     parent_package_id varchar, -- portal-backend package_group.id, cross-service
     coordinates jsonb NOT NULL,
     coordinates_key varchar NOT NULL,
-    default_role varchar DEFAULT 'Viewer' NOT NULL,
+    default_role varchar DEFAULT 'viewer' NOT NULL,
     created_at timestamp without time zone NOT NULL,
     created_by varchar NOT NULL,
     deleted_at timestamp without time zone,

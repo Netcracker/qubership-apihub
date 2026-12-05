@@ -20,7 +20,8 @@ func ParentVisibilityClause(parentColumn string, roots []string) (string, []inte
 }
 
 // ReadableLibraryClause matches libraries the caller may read. An unrestricted caller has no clause.
-// An empty root list matches no parent. A direct role that grants read still matches on its own.
+// An empty root list matches no parent. A library whose default role grants read, or a direct role that
+// grants read, still matches on its own.
 func ReadableLibraryClause(scope view.LibraryReadScope) (string, []interface{}) {
 	if scope.Unrestricted {
 		return "", nil
@@ -30,11 +31,11 @@ func ReadableLibraryClause(scope view.LibraryReadScope) (string, []interface{}) 
 	if roleIds == nil {
 		roleIds = []string{}
 	}
-	clause := "(" + parent + ` OR library.id IN (
+	clause := "(" + parent + ` OR library.default_role = ANY(?::varchar[]) OR library.id IN (
 		SELECT member.library_id
 		FROM library_member_role AS member
 		WHERE member.user_id = ?
 		  AND member.roles && ?::varchar[]
 	))`
-	return clause, append(args, scope.UserId, pg.Array(roleIds))
+	return clause, append(args, pg.Array(roleIds), scope.UserId, pg.Array(roleIds))
 }

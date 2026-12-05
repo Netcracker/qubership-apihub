@@ -65,7 +65,7 @@ func TestAvailableRolesUsesTheParentPackageCeiling(t *testing.T) {
 	}}}
 	members := &availableRoleMembers{}
 	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
-	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "admin"}
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: view.NoneRoleId}
 
 	got, err := service.AvailableRoles(callerContext("alice"), library)
 	if err != nil {
@@ -73,6 +73,23 @@ func TestAvailableRolesUsesTheParentPackageCeiling(t *testing.T) {
 	}
 	if !slices.Equal(roleIds(got.Roles), []string{"viewer"}) {
 		t.Fatalf("roles = %v, want viewer", roleIds(got.Roles))
+	}
+}
+
+func TestAvailableRolesRaisesTheCeilingForTheDefaultRole(t *testing.T) {
+	apihub := &availableRoleClient{roles: &view.PackageRoles{Roles: []view.PackageRole{
+		{RoleId: "viewer", Rank: 1},
+	}}}
+	members := &availableRoleMembers{}
+	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
+	library := view.Library{LibraryId: "group.lib", ParentPackageId: "group", DefaultRole: "editor"}
+
+	got, err := service.AvailableRoles(callerContext("alice"), library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roleIds(got.Roles), []string{"editor", "viewer"}) {
+		t.Fatalf("roles = %v", roleIds(got.Roles))
 	}
 }
 
@@ -168,7 +185,7 @@ func TestAvailableRolesWithoutAParentUsesDirectRoles(t *testing.T) {
 	apihub := &availableRoleClient{}
 	members := &availableRoleMembers{member: &entity.LibraryMemberRoleEntity{Roles: []string{"editor"}}}
 	service := NewMemberService(members, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
-	library := view.Library{LibraryId: "lib", DefaultRole: "admin"}
+	library := view.Library{LibraryId: "lib", DefaultRole: view.NoneRoleId}
 
 	got, err := service.AvailableRoles(callerContext("alice"), library)
 	if err != nil {

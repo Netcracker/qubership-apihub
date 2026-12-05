@@ -9,6 +9,7 @@ import (
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
@@ -62,6 +63,11 @@ func (f *permissionFixtures) GetExistingRoles(context.Context) (*view.PackageRol
 	}}, nil
 }
 
+func isLibraryNotFound(err error) bool {
+	customErr, ok := err.(*exception.CustomError)
+	return ok && customErr.Status == http.StatusNotFound && customErr.Code == exception.LibraryNotFound
+}
+
 func apiKeyContext(packageId string, roles ...string) context.Context {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("api-key", "secret")
@@ -85,7 +91,7 @@ func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
 	library := view.Library{
 		LibraryId:       "group.lib",
 		ParentPackageId: "group",
-		DefaultRole:     "admin",
+		DefaultRole:     "none",
 	}
 	ctx := callerContext("alice")
 
@@ -95,7 +101,7 @@ func TestHasLibraryPermissionInheritsParentPackageRoles(t *testing.T) {
 	}
 	allowed, err = authz.HasLibraryPermission(ctx, library, view.UserAccessManagementPermission)
 	if err != nil || allowed {
-		t.Fatalf("library default role must not grant access: allowed=%v err=%v", allowed, err)
+		t.Fatalf("read on the parent package must not grant member management: allowed=%v err=%v", allowed, err)
 	}
 	if fixtures.callerReads == 0 {
 		t.Fatal("parent package was not read as the caller")
@@ -116,13 +122,32 @@ func TestHasLibraryPermissionKeepsDirectLibraryRoles(t *testing.T) {
 	}
 }
 
-func TestHasLibraryPermissionWithoutParentGrantsNoDefaultRole(t *testing.T) {
+func TestHasLibraryPermissionGrantsTheDefaultRoleToEveryUser(t *testing.T) {
 	fixtures := &permissionFixtures{}
 	authz := NewAuthorizationService(fixtures, fixtures)
-	library := view.Library{LibraryId: "lib", DefaultRole: "viewer"}
+	library := view.Library{LibraryId: "PRIVQ4.databind", ParentPackageId: "PRIVQ4", DefaultRole: "viewer"}
+	ctx := callerContext("alice")
+
+	allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
+	if err != nil || !allowed {
+		t.Fatalf("read through the default role: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads != 0 {
+		t.Fatal("read through the default role looked up the parent package")
+	}
+	allowed, err = authz.HasLibraryPermission(ctx, library, view.DeletePackagePermission)
+	if err != nil || allowed {
+		t.Fatalf("delete with the viewer default role: allowed=%v err=%v", allowed, err)
+	}
+}
+
+func TestHasLibraryPermissionWithoutParentReadsNoPackage(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "lib", DefaultRole: "none"}
 
 	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.ReadPermission)
-	if err != nil || allowed {
+	if allowed || !isLibraryNotFound(err) {
 		t.Fatalf("library without a parent: allowed=%v err=%v", allowed, err)
 	}
 	if fixtures.callerReads != 0 {
@@ -140,6 +165,35 @@ func TestHasLibraryPermissionRequiresACaller(t *testing.T) {
 	allowed, err := authz.HasLibraryPermission(context.Background(), library, view.ReadPermission)
 	if err != nil || allowed {
 		t.Fatalf("anonymous caller: allowed=%v err=%v", allowed, err)
+	}
+}
+
+func TestHasLibraryPermissionHidesALibraryTheUserCannotRead(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "PRIVQ4.databind", ParentPackageId: "PRIVQ4", DefaultRole: view.NoneRoleId}
+
+	for _, permission := range []view.RolePermission{view.ReadPermission, view.DeletePackagePermission} {
+		allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, permission)
+		if allowed || !isLibraryNotFound(err) {
+			t.Fatalf("%s: allowed=%v err=%v", permission, allowed, err)
+		}
+	}
+}
+
+func TestHasLibraryPermissionDirectReadIgnoresAnUnreadableParent(t *testing.T) {
+	fixtures := &permissionFixtures{
+		member: &entity.LibraryMemberRoleEntity{Roles: []string{"viewer"}},
+	}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "PRIVQ4.databind", ParentPackageId: "PRIVQ4"}
+
+	allowed, err := authz.HasLibraryPermission(callerContext("alice"), library, view.ReadPermission)
+	if err != nil || !allowed {
+		t.Fatalf("direct read: allowed=%v err=%v", allowed, err)
+	}
+	if fixtures.callerReads != 0 {
+		t.Fatal("direct read looked up the parent package")
 	}
 }
 
@@ -198,7 +252,7 @@ func TestLibraryPermissionsUnionsDirectRolesAndParentPackage(t *testing.T) {
 	}
 }
 
-func TestLibraryPermissionsIgnoresTheLibraryDefaultRole(t *testing.T) {
+func TestLibraryPermissionsIncludeTheLibraryDefaultRole(t *testing.T) {
 	fixtures := &permissionFixtures{
 		callerPackage: &view.SimplePackage{
 			UserPermissions: []string{string(view.ReadPermission)},
@@ -215,7 +269,7 @@ func TestLibraryPermissionsIgnoresTheLibraryDefaultRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{string(view.ReadPermission)}
+	want := []string{string(view.ReadPermission), string(view.UserAccessManagementPermission)}
 	if !slices.Equal(permissions, want) {
 		t.Fatalf("permissions = %v, want %v", permissions, want)
 	}
@@ -277,12 +331,23 @@ func TestApiKeyPermissionStopsOutsideTheScope(t *testing.T) {
 	for _, parent := range []string{"QS", "QS.PKG2", "OTHER", ""} {
 		library := view.Library{LibraryId: parent + ".lib", ParentPackageId: parent}
 		allowed, err := authz.HasLibraryPermission(ctx, library, view.ReadPermission)
-		if err != nil || allowed {
+		if allowed || !isLibraryNotFound(err) {
 			t.Fatalf("parent %q: allowed=%v err=%v", parent, allowed, err)
 		}
 	}
 	if fixtures.callerReads != 0 || fixtures.memberReads != 0 {
 		t.Fatal("out-of-scope api key looked up user roles")
+	}
+}
+
+func TestApiKeyWithoutReadInsideTheScopeIsDenied(t *testing.T) {
+	fixtures := &permissionFixtures{}
+	authz := NewAuthorizationService(fixtures, fixtures)
+	library := view.Library{LibraryId: "QS.PKG.lib", ParentPackageId: "QS.PKG", DefaultRole: "viewer"}
+
+	allowed, err := authz.HasLibraryPermission(apiKeyContext("QS.PKG", "none"), library, view.ReadPermission)
+	if err != nil || allowed {
+		t.Fatalf("key inside the scope without read: allowed=%v err=%v", allowed, err)
 	}
 }
 

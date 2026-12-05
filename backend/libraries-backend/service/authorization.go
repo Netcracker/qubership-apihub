@@ -21,14 +21,20 @@ import (
 const roleCatalogueTTL = 5 * time.Minute
 
 // AuthorizationService answers what the caller may do with a library. This service defines no roles of its
-// own: the catalogue and the roles a caller inherits from the parent package come from portal-backend, and
-// only a direct assignment on the library lives here.
+// own: the catalogue and the roles a caller inherits from the parent package come from portal-backend.
+// A user also holds the library's default role; an API key does not. Only a direct assignment on the
+// library lives here.
 type AuthorizationService interface {
+	// HasLibraryPermission reports whether the caller holds permission on the library.
+	// A user without read permission receives the library-not-found error, as does an API key whose
+	// package scope does not cover the library. An API key inside its scope that lacks the permission
+	// returns false and a nil error.
 	HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error)
 	// LibraryPermissions returns the permissions the caller holds on the library. A user holds the
-	// permissions of direct roles on the library together with the permissions of the parent package.
-	// An API key holds the permissions of its roles when the library is inside its package scope.
-	// A system administrator holds every permission.
+	// permissions of the library's default role, of direct roles on the library, and of the parent
+	// package. An API key holds the permissions of its roles when the library is inside its package
+	// scope, and does not receive the library's default role. A system administrator holds every
+	// permission.
 	LibraryPermissions(ctx context.Context, library view.Library) ([]string, error)
 	// CanCreateLibrary is checked against the parent package, because the library does not exist yet.
 	// It returns an error with status 400 when parentPackageId is empty or names no package in portal-backend.
@@ -61,7 +67,7 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 	}
 	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
 		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
-			return false, nil
+			return false, libraryNotVisible(library.LibraryId, fmt.Sprintf("Library %s is out of scope for the api key", library.LibraryId))
 		}
 		return a.apiKeyHolds(ctx, permission)
 	}
@@ -70,28 +76,16 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 		return false, nil
 	}
 
-	// Direct assignments on this library. Every authenticated caller also holds the roles of the parent
-	// package: assignments on that package and its ancestors, plus each of those packages' default role.
-	member, err := a.memberRepository.Get(ctx, library.LibraryId, userId)
+	// The library's default role, direct roles, and the parent package. The parent read is skipped when
+	// the default and direct roles already include read and the requested permission.
+	held, err := a.userLibraryPermissions(ctx, library, userId, permission)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
+		return false, err
 	}
-	if member != nil && len(member.Roles) > 0 {
-		permissions, err := a.RolePermissions(ctx, member.Roles)
-		if err != nil {
-			return false, err
-		}
-		for _, rolePermissions := range permissions {
-			if containsPermission(rolePermissions, permission) {
-				return true, nil
-			}
-		}
+	if !holds(held, view.ReadPermission) {
+		return false, libraryNotVisible(library.LibraryId, fmt.Sprintf("The user has no read permission for library %s", library.LibraryId))
 	}
-
-	if library.ParentPackageId != "" {
-		return a.hasPackagePermission(ctx, library.ParentPackageId, permission)
-	}
-	return false, nil
+	return holds(held, permission), nil
 }
 
 func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, library view.Library) ([]string, error) {
@@ -109,30 +103,9 @@ func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, libra
 		return []string{}, nil
 	}
 
-	held := map[string]struct{}{}
-	member, err := a.memberRepository.Get(ctx, library.LibraryId, userId)
+	held, err := a.userLibraryPermissions(ctx, library, userId, "")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
-	}
-	if member != nil && len(member.Roles) > 0 {
-		byRole, err := a.RolePermissions(ctx, member.Roles)
-		if err != nil {
-			return nil, err
-		}
-		for _, rolePermissions := range byRole {
-			for _, permission := range rolePermissions {
-				held[string(permission)] = struct{}{}
-			}
-		}
-	}
-	if library.ParentPackageId != "" {
-		parentPermissions, err := a.callerPackagePermissions(ctx, library.ParentPackageId)
-		if err != nil {
-			return nil, err
-		}
-		for _, permission := range parentPermissions {
-			held[permission] = struct{}{}
-		}
+		return nil, err
 	}
 	return orderedPermissions(held), nil
 }
@@ -213,6 +186,88 @@ func (a *authorizationServiceImpl) apiKeyPermissionIDs(ctx context.Context) ([]s
 		}
 	}
 	return orderedPermissions(held), nil
+}
+
+// userLibraryPermissions returns the permissions a user holds on the library: its default role, any
+// direct assignment, and the parent package. When wanted is set and already held together with read,
+// the parent package is not read. An API key does not use this path.
+func (a *authorizationServiceImpl) userLibraryPermissions(
+	ctx context.Context,
+	library view.Library,
+	userId string,
+	wanted view.RolePermission,
+) (map[string]struct{}, error) {
+	held, err := a.rolePermissionsHeld(ctx, []string{library.DefaultRole})
+	if err != nil {
+		return nil, err
+	}
+	direct, err := a.directPermissions(ctx, library.LibraryId, userId)
+	if err != nil {
+		return nil, err
+	}
+	for permissionId := range direct {
+		held[permissionId] = struct{}{}
+	}
+	if wanted != "" && holds(held, view.ReadPermission) && holds(held, wanted) {
+		return held, nil
+	}
+	if library.ParentPackageId != "" {
+		parentPermissions, err := a.callerPackagePermissions(ctx, library.ParentPackageId)
+		if err != nil {
+			return nil, err
+		}
+		for _, permissionId := range parentPermissions {
+			held[permissionId] = struct{}{}
+		}
+	}
+	return held, nil
+}
+
+// directPermissions returns the permissions of the roles assigned to the caller on the library itself.
+func (a *authorizationServiceImpl) directPermissions(ctx context.Context, libraryId, userId string) (map[string]struct{}, error) {
+	held := map[string]struct{}{}
+	member, err := a.memberRepository.Get(ctx, libraryId, userId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, libraryId, err)
+	}
+	if member == nil || len(member.Roles) == 0 {
+		return held, nil
+	}
+	return a.rolePermissionsHeld(ctx, member.Roles)
+}
+
+func (a *authorizationServiceImpl) rolePermissionsHeld(ctx context.Context, roleIds []string) (map[string]struct{}, error) {
+	held := map[string]struct{}{}
+	if len(roleIds) == 0 {
+		return held, nil
+	}
+	byRole, err := a.RolePermissions(ctx, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	for _, rolePermissions := range byRole {
+		for _, permission := range rolePermissions {
+			held[string(permission)] = struct{}{}
+		}
+	}
+	return held, nil
+}
+
+func holds(held map[string]struct{}, permission view.RolePermission) bool {
+	_, ok := held[string(permission)]
+	return ok
+}
+
+// libraryNotVisible is the not-found error returned when the library exists and the caller must not learn of it.
+// Debug stays off the response unless the service is configured to include it.
+func libraryNotVisible(libraryId, debug string) error {
+	return &exception.CustomError{
+		Status:  http.StatusNotFound,
+		Code:    exception.LibraryNotFound,
+		Message: exception.LibraryNotFoundMsg,
+		Params:  map[string]interface{}{"libraryId": libraryId},
+		Debug:   debug,
+	}
 }
 
 func (a *authorizationServiceImpl) hasPackagePermission(ctx context.Context, packageId string, permission view.RolePermission) (bool, error) {
