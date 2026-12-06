@@ -3437,8 +3437,11 @@ components:
         code: "APIHUB-3020"
         message: "package with packageId = $packageId not found"
     VersionEventsStream:
-      description: "Example: the first event from the database, a keep-alive comment, and an event for a newly published revision"
-      value: |
+      summary: The first event from the database, a keep-alive comment, and an event for a newly published revision
+      description: |
+        Example of an SSE response body. The example value is the `data:` payload of the last event.
+
+        ```
         event: latest-revision
         data: {"revision":4}
 
@@ -3446,6 +3449,9 @@ components:
 
         event: latest-revision
         data: {"revision":5}
+        ```
+      value:
+        revision: 5
 
     VersionEventsNotReady:
       description: "Example: the backend instance is not ready to deliver version events"
