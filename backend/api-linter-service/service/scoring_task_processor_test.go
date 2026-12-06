@@ -3264,3 +3264,36 @@ func TestCompleteScoring_SetsExplicitErrorKind(t *testing.T) {
 		}
 	})
 }
+
+func TestFailScoringTask_PermanentQualityCheckFailureMarksTaskNotRetriable(t *testing.T) {
+	f := newProcessorFixture()
+	f.tasks.tasks[testScoringTaskId].RestartCount = repository.MaxScoringTaskRestarts
+	f.tasks.tasks[testScoringTaskId].Details = "failed to get the changes: 503 Service Unavailable"
+	f.tasks.tasks[testScoringTaskId].ErrorKind = view.ErrorKindRetriable
+	f.score.row.ProcessDetails.PublicationIntegrity = view.PublicationIntegrityCheck{
+		ProcessStatus: view.ScoringProcessSuccess,
+		Details:       &view.PublicationIntegrityDetails{Status: view.ScoringPassed},
+	}
+	f.score.row.ProcessDetails.QualityCheck = view.QualityCheck{
+		ProcessStatus: view.ScoringProcessError,
+		Debug:         []string{"1 required lint result(s) unavailable"},
+		Details: map[view.OpApiType][]view.QualityCheckDetails{
+			view.RestApiType: {{
+				FileId:        "a.yaml",
+				Linter:        view.SpectralLinter,
+				Status:        view.ScoringNotPassed,
+				Reason:        "Validation internal error for linter spectral.",
+				InternalError: "Spectral execution failed",
+			}},
+		},
+	}
+	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
+	f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
+
+	f.processor.processTick(context.Background())
+
+	task := f.task()
+	if task.Status != view.TaskStatusError || task.ErrorKind != view.ErrorKindNotRetriable {
+		t.Fatalf("task = %s errorKind=%q, want error with not_retriable", task.Status, task.ErrorKind)
+	}
+}

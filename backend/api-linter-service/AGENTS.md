@@ -218,25 +218,28 @@ When a change affects REST contracts or integration behaviour, update the neighb
    finishes in `success` and stores the aggregated `error_kind`. The quality check then finishes in `error`, and
    `CompleteScoring` marks the scoring task `error` with `retriable` when every blocking quality-check failure came from
    retriable lint failures, or `not_retriable` when any failure is permanent (for example, a non-retriable lint failure
-   or an unparseable lint summary). `StartProcessRetry` resets the lint and its failed `retriable` required
-   document lint tasks, resets the failed sections of `version_score` (keeping succeeded `publicationIntegrity` and
-   `backwardsCompatibility` checks in `success`), and resets the scoring task. Clients, executors, and worker
-   boundaries wrap failures in `*exception.CustomError` codes (`2600`–`2614` alongside `200` and `2300`–`2305`) with
-   technical details in `CustomError.Debug`, and `ClassifyError` (`service/error_classifier.go`) walks wrapped and
-   joined errors so any non-retriable branch marks the result `not_retriable`. `FinishCompletedProcesses` sets
-   `finished_at` and marks a failed process `retriable` only when every blocking failure of the lint and scoring tasks
-   is `retriable`. Optional linters do not fail the process, do not block retries, and are not reset on retry.
+   or an unparseable lint summary). When a scoring task exhausts its attempts, `failScoringTask` and `ScoringFailed`
+   mark it `retriable` only when the last attempt was `retriable` and `qualityCheck` is either not in a committed
+   `error` or failed only from retriable lint failures by the same rule. `StartProcessRetry` resets the lint and its
+   failed `retriable` required document lint tasks when the lint failed, resets the failed sections of `version_score`
+   (keeping checks in `success` intact, including `qualityCheck` when the lint is not reset), and resets the scoring
+   task. Clients, executors, and worker boundaries wrap failures in `*exception.CustomError` codes (`2600`–`2614`
+   alongside `200` and `2300`–`2305`) with technical details in `CustomError.Debug`, and `ClassifyError`
+   (`service/error_classifier.go`) walks wrapped and joined errors so any non-retriable branch marks the result
+   `not_retriable`. `FinishCompletedProcesses` sets `finished_at` and marks a failed process `retriable` only when
+   every blocking failure of the lint and scoring tasks is `retriable`. Optional linters do not fail the process, do
+   not block retries, and are not reset on retry.
 
    When `validationRetry.enabled` is true, `RetryValidationProcessor` (`service/retry_validation_processor.go`) polls
    every minute for failed `retriable` processes younger than 7 days with `retry_count < maxAttempts` whose
    exponential backoff (`retryDelay * 2^retry_count`) from `finished_at` has elapsed, and that are still the latest
    process of their revision with no process in `processing`. `StartProcessRetry` returns each candidate to
    `processing` in its own transaction, increments `retry_count`, resets `restart_count` to `0`, and resets only the
-   failed parts (leaving succeeded document lint tasks and succeeded `publicationIntegrity` and
-   `backwardsCompatibility` checks intact). During backoff, the process is terminal `error`: `GET /api/v2/.../scoring`
-   reports `processStatus: error`, the deprecated `GET /api/v1/.../scoring` returns 200 with the stored verdict, and
-   the v1, v2, and v3 validation summaries report the stored lint status (`error` only when the lint failed, `success`
-   when only the scoring failed).
+   failed parts (leaving succeeded document lint tasks, succeeded `publicationIntegrity` and `backwardsCompatibility`
+   checks, and a succeeded `qualityCheck` when the lint is not reset intact). During backoff, the process is terminal
+   `error`: `GET /api/v2/.../scoring` reports `processStatus: error`, the deprecated `GET /api/v1/.../scoring` returns
+   200 with the stored verdict, and the v1, v2, and v3 validation summaries report the stored lint status (`error` only
+   when the lint failed, `success` when only the scoring failed).
    Once a retry returns the process to `processing`, `GET /api/v2/.../scoring` reports `processing` (with empty
    `status`), deprecated v1 scoring returns 404, deprecated v1/v2 summaries report `inProgress`, and v3 summary reports
    `inProgress` only when the lint itself was reset.

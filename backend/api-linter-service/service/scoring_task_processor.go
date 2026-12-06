@@ -156,7 +156,7 @@ func (p *scoringTaskProcessorImpl) acquireTasks(ctx context.Context) {
 			return
 		}
 		if exhausted {
-			p.failScoringTask(ctx, *task, exhaustedTaskDetails(task.Details))
+			p.failScoringTask(ctx, *task, nil, exhaustedTaskDetails(task.Details))
 			continue
 		}
 		log.Debugf("Scoring task %s for [ %s | %s@%d ] is claimed", task.Id, task.PackageId, task.Version, task.Revision)
@@ -236,7 +236,7 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 		return nil, nil
 	}
 	if task.RestartCount >= repository.MaxScoringTaskRestarts {
-		p.failScoringTask(ctx, *task, exhaustedTaskDetails(task.Details))
+		p.failScoringTask(ctx, *task, score, exhaustedTaskDetails(task.Details))
 		return nil, nil
 	}
 
@@ -283,15 +283,9 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 	var lintTask *entity.VersionLintTask
 	var docTasks []entity.DocumentLintTask
 	if onlyQualityCheckFailed(&score.ProcessDetails) {
-		lintTask, err = p.verTaskRepo.GetTaskByValidationProcessId(ctx, task.ValidationProcessId)
+		lintTask, docTasks, err = p.loadLintState(ctx, task.ValidationProcessId)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get lint task of validation process %s: %w", task.ValidationProcessId, wrapDBError(err))
-		}
-		if lintTask != nil {
-			docTasks, err = p.docTaskRepo.GetDocTasksForVersionTasks(ctx, []string{lintTask.Id})
-			if err != nil {
-				return nil, fmt.Errorf("failed to get document tasks of lint task %s: %w", lintTask.Id, wrapDBError(err))
-			}
+			return nil, err
 		}
 	}
 	var debugLines []string
@@ -328,6 +322,21 @@ func onlyQualityCheckFailed(checks *view.ScoringProcessDetails) bool {
 		checks.BackwardsCompatibility.ProcessStatus != view.ScoringProcessError
 }
 
+func (p *scoringTaskProcessorImpl) loadLintState(ctx context.Context, validationProcessId string) (*entity.VersionLintTask, []entity.DocumentLintTask, error) {
+	lintTask, err := p.verTaskRepo.GetTaskByValidationProcessId(ctx, validationProcessId)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get lint task of validation process %s: %w", validationProcessId, wrapDBError(err))
+	}
+	if lintTask == nil {
+		return nil, nil, nil
+	}
+	docTasks, err := p.docTaskRepo.GetDocTasksForVersionTasks(ctx, []string{lintTask.Id})
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get document tasks of lint task %s: %w", lintTask.Id, wrapDBError(err))
+	}
+	return lintTask, docTasks, nil
+}
+
 // completedErrorKind chooses error_kind when CompleteScoring closes a task with a failed section.
 //
 // In normal runs, only QualityCheck reaches CompleteScoring in ScoringProcessError (when linting
@@ -343,6 +352,10 @@ func (p *scoringTaskProcessorImpl) completedErrorKind(checks *view.ScoringProces
 	if !onlyQualityCheckFailed(checks) {
 		return view.ErrorKindNotRetriable
 	}
+	return p.qualityCheckErrorKind(&checks.QualityCheck, lintTask, docTasks)
+}
+
+func (p *scoringTaskProcessorImpl) qualityCheckErrorKind(qualityCheck *view.QualityCheck, lintTask *entity.VersionLintTask, docTasks []entity.DocumentLintTask) view.ErrorKind {
 	if lintTask == nil || lintTask.ErrorKind != view.ErrorKindRetriable {
 		return view.ErrorKindNotRetriable
 	}
@@ -358,7 +371,7 @@ func (p *scoringTaskProcessorImpl) completedErrorKind(checks *view.ScoringProces
 	}
 	// If unavailable required entries outnumber retriable failed document tasks, at least one
 	// missing result has a non-retriable cause.
-	if unavailableRequiredResults(checks.QualityCheck.Details) > retriableFailedRequiredDocs {
+	if unavailableRequiredResults(qualityCheck.Details) > retriableFailedRequiredDocs {
 		return view.ErrorKindNotRetriable
 	}
 	return view.ErrorKindRetriable
@@ -546,10 +559,33 @@ func (p *scoringTaskProcessorImpl) runBackwardsCompatibilityCheck(ctx context.Co
 	return false, nil
 }
 
-func (p *scoringTaskProcessorImpl) failScoringTask(ctx context.Context, task entity.VersionScoringTask, details string) {
+func (p *scoringTaskProcessorImpl) failScoringTask(ctx context.Context, task entity.VersionScoringTask, score *entity.VersionScore, details string) {
+	var lintTask *entity.VersionLintTask
+	var docTasks []entity.DocumentLintTask
+	if task.ErrorKind == view.ErrorKindRetriable {
+		if score == nil {
+			var err error
+			score, err = p.scoringRepo.GetScoringForVersion(ctx, task.PackageId, task.Version, task.Revision)
+			if err != nil {
+				log.Errorf("Failed to get score for scoring task %s, retrying on the next tick: %s", task.Id, err)
+				return
+			}
+		}
+		if score != nil && score.ValidationProcessId == task.ValidationProcessId &&
+			score.ProcessDetails.QualityCheck.ProcessStatus == view.ScoringProcessError {
+			var err error
+			lintTask, docTasks, err = p.loadLintState(ctx, task.ValidationProcessId)
+			if err != nil {
+				log.Errorf("Failed to load lint state for scoring task %s, retrying on the next tick: %s", task.Id, err)
+				return
+			}
+		}
+	}
+
 	var debugLines []string
-	failed, err := p.scoringTaskRepo.ScoringFailed(ctx, task, details, func(row *entity.VersionScore) {
+	failed, err := p.scoringTaskRepo.ScoringFailed(ctx, task, details, func(row *entity.VersionScore) view.ErrorKind {
 		checks := &row.ProcessDetails
+		qualityAlreadyFailed := checks.QualityCheck.ProcessStatus == view.ScoringProcessError
 		var errs entity.ScoringAttemptErrors
 		if task.LastAttemptErrors != nil {
 			errs = *task.LastAttemptErrors
@@ -576,6 +612,13 @@ func (p *scoringTaskProcessorImpl) failScoringTask(ctx context.Context, task ent
 		checks.ProcessStatus = view.ScoringProcessError
 		recomputeOverallStatus(row)
 		debugLines = row.FlattenDebug()
+		if task.ErrorKind != view.ErrorKindRetriable {
+			return view.ErrorKindNotRetriable
+		}
+		if qualityAlreadyFailed {
+			return p.qualityCheckErrorKind(&checks.QualityCheck, lintTask, docTasks)
+		}
+		return view.ErrorKindRetriable
 	})
 	if err != nil {
 		log.Errorf("Failed to mark scoring task %s as failed, retrying on the next tick: %s", task.Id, err)

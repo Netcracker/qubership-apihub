@@ -337,16 +337,20 @@ func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.Ver
 	return status, err
 }
 
-func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore)) (bool, error) {
+func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (bool, error) {
 	score, err := r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
 		if len(r.scoringFailedErrs) > 0 {
 			err := r.scoringFailedErrs[0]
 			r.scoringFailedErrs = r.scoringFailedErrs[1:]
 			return err
 		}
-		apply(row)
+		errorKind := apply(row)
+		if errorKind != view.ErrorKindRetriable {
+			errorKind = view.ErrorKindNotRetriable
+		}
 		owned.Status = view.TaskStatusError
 		owned.Details = details
+		owned.ErrorKind = errorKind
 		return nil
 	})
 	return score != nil, err

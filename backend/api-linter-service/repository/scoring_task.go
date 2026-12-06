@@ -26,7 +26,7 @@ type ScoringTaskRepository interface {
 	UpdateScore(ctx context.Context, task entity.VersionScoringTask, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
 	UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
 	CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error)
-	ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore)) (failed bool, err error)
+	ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (failed bool, err error)
 }
 
 func NewScoringTaskRepository(cp db.ConnectionProvider) ScoringTaskRepository {
@@ -172,13 +172,12 @@ func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task en
 	return status, nil
 }
 
-func (r *scoringTaskRepositoryImpl) ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore)) (bool, error) {
-	errorKind := view.ErrorKindNotRetriable
-	if task.ErrorKind == view.ErrorKindRetriable {
-		errorKind = view.ErrorKindRetriable
-	}
+func (r *scoringTaskRepositoryImpl) ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (bool, error) {
 	score, err := r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
-		apply(score)
+		errorKind := apply(score)
+		if errorKind != view.ErrorKindRetriable {
+			errorKind = view.ErrorKindNotRetriable
+		}
 		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
 			view.TaskStatusError, details, errorKind, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
 			return fmt.Errorf("failed to fail scoring task %s: %w", task.Id, err)

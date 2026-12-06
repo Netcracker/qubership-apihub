@@ -247,7 +247,11 @@ paths:
         it returns the lint result without waiting for the scoring.
         The status is inProgress, with empty details, until the lint and the scoring of the validation run
         that wrote it are both finished, so a success or error status means that the score of the same run
-        is ready.
+        is ready. While a failed run waits for an automatic retry (see POST
+        /api/v1/packages/{packageId}/versions/{version}/validation), this endpoint returns the stored lint
+        status (error when the lint failed, success when only the scoring failed). Once the automatic retry
+        starts, this endpoint returns inProgress with empty details again, whether the retry resets the lint
+        or only the scoring.
       operationId: getPackageVersionValidationSummary
       deprecated: true
       parameters:
@@ -299,7 +303,11 @@ paths:
         The status is inProgress, with empty details, until the lint and the scoring of the validation run
         that wrote it are both finished, so a success or error status means that the score of the same run
         is ready. Use GET /api/v3/packages/{packageId}/versions/{version}/validation/summary instead;
-        it returns the lint result without waiting for the scoring.
+        it returns the lint result without waiting for the scoring. While a failed run waits for an
+        automatic retry (see POST /api/v1/packages/{packageId}/versions/{version}/validation), this endpoint
+        returns the stored lint status (error when the lint failed, success when only the scoring failed).
+        Once the automatic retry starts, this endpoint returns inProgress with empty details again, whether
+        the retry resets the lint or only the scoring.
       operationId: getPackageVersionValidationSummaryV2
       deprecated: true
       parameters:
@@ -350,6 +358,11 @@ paths:
         Supports multiple linters (Spectral, ai_linter) per document.
         The status and the details are the lint result as soon as the lint is ready; the endpoint does not
         wait for the scoring. Read the score from GET /api/v2/packages/{packageId}/versions/{version}/scoring.
+        While a failed run waits for an automatic retry (see POST
+        /api/v1/packages/{packageId}/versions/{version}/validation), this endpoint returns the stored lint
+        status (error when the lint failed, success when only the scoring failed). Once the automatic retry
+        starts, this endpoint returns inProgress with empty details only when the retry resets the lint; when
+        the retry resets only the scoring, it keeps returning the stored lint result.
       operationId: getPackageVersionValidationSummaryV3
       parameters:
         - name: packageId
@@ -402,9 +415,13 @@ paths:
         changelogHasErrors) cannot have overall status passed or passed_with_defects.
         The version parameter may include revision (e.g., 1.0.0@1) or omit it to resolve the latest revision.
 
-        Returns 404 until the score is final, that is until processDetails.processStatus of the v2 body is
+        Returns 404 while processDetails.processStatus of the v2 body is processing, and 200 when it is
         success or error. A queued validation of a version that already has a score resets the score when it
-        starts, so from that moment this operation returns 404 again until the new score is final. The body is
+        starts, so from that moment this operation returns 404 again until the new scoring ends. While a
+        failed run waits for an automatic retry (see POST
+        /api/v1/packages/{packageId}/versions/{version}/validation), this operation returns 200 with the
+        stored verdict; once the automatic retry starts, it returns 404 again until the retried scoring ends,
+        whether the retry resets the lint or only the scoring. The body is
         projected from the same score as the v2 body: status and reason as stored, debug flattened from
         processDetails (prefixed check lines followed by process-level lines), the details of the three checks,
         and quality entries without fileId. reason and debug are always present; for a score calculated before
@@ -451,7 +468,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: The package version has no score, or its score is not final yet (error code 2100)
+          description: The package version has no score, or its score is processing (error code 2100)
           content:
             application/json:
               schema:
@@ -473,15 +490,21 @@ paths:
         first validation is still queued, the operation returns 404.
         processDetails holds the work state of the scoring and the state, result, and internal diagnostics of each
         check. Read processDetails.processStatus first: processing means that the score is still being built, so
-        read it again later; error means a committed internal failure, described in the failing check's debug
-        and/or processDetails.debug; success means that status is the verdict of the checks (subject to optional
+        read it again later; error means the scoring ended with an internal failure, described in the failing check's
+        debug and/or processDetails.debug; success means that status is the verdict of the checks (subject to optional
         linter behavior). While processDetails.processStatus is processing, status is absent and reason is an
         empty array; both are set when the scoring ends. processDetails.processStatus then becomes error when a
         check is in error or the scoring task failed, and success otherwise. A scoring task that failed after
         the three checks ended in success gives error, with a verdict computed from the checks and the cause in
         processDetails.debug. The processStatus values report whether the work ran; status reports what the
         checks found, so a score with breaking changes in external operations ends in success with not_passed. A
-        final score with a check in error has status not_passed.
+        score that ended with a check in error has status not_passed.
+        While a failed run waits for an automatic retry (see POST
+        /api/v1/packages/{packageId}/versions/{version}/validation), this operation returns 200 with
+        processDetails.processStatus set to error and the stored verdict and diagnostics. Once the automatic
+        retry starts, processDetails.processStatus returns to processing, status is absent, reason is an empty
+        array, and processDetails.debug is cleared; checks in error (and qualityCheck when the retry resets the
+        lint) reset to not_started, while checks in success keep their results.
         Publication integrity and backwards compatibility are computed as soon as APIHUB returns the version;
         quality grows while the document lint tasks finish and becomes final when the lint of the version is
         final. Quality is sampled once per scoring attempt, so an update can wait for the backwards
@@ -733,6 +756,10 @@ paths:
         forces a fresh run. Runs of the same revision are queued and executed one after another, in the
         order they were requested. A run that waits for its turn leaves the stored results unchanged, so the
         summary and the score keep showing those of the previous run.
+        When validationRetry.enabled is true, the service automatically retries a failed validation run that
+        has a temporary cause after a delay, up to a configured number of times. Queueing a newer validation
+        for the revision cancels any pending automatic retry of an earlier failed run. No response field
+        reports whether an automatic retry is still pending.
         Requires the manage_draft_version permission on the target package (or system administrator access).
       operationId: runPackageVersionValidation
       parameters:
@@ -1217,6 +1244,8 @@ components:
           description: >
             Overall validation status for the package version. success — all documents validated;
             inProgress — validation is still running; error — validation failed for one or more documents.
+            An error status (or success on v1 and v2 when only scoring failed) can return to inProgress when
+            an automatic retry starts (see POST /api/v1/packages/{packageId}/versions/{version}/validation).
           type: string
           enum:
             - success
@@ -1485,10 +1514,13 @@ components:
     VersionScore:
       description: >
         Score of a package version. v2 nests the results and internal diagnostics of the checks under
-        processDetails, next to the work state of each check, and has no status until
-        processDetails.processStatus is success or error. A score calculated before the upgrade keeps its stored
+        processDetails, next to the work state of each check, and omits status while
+        processDetails.processStatus is processing. A score calculated before the upgrade keeps its stored
         reason and its legacy debug lines under processDetails.debug, and can have a check in success without
-        details; v1 returns reason as stored (so it can be null), while v2 returns an empty array.
+        details; v1 returns reason as stored (so it can be null), while v2 returns an empty array. During an
+        automatic retry (see POST /api/v1/packages/{packageId}/versions/{version}/validation), a score in error
+        returns to processing: checks in success keep their results, while checks in error (and qualityCheck
+        when the lint is reset) reset to not_started.
       type: object
       required:
         - reason
@@ -1497,10 +1529,12 @@ components:
         status:
           description: >
             Overall scoring status derived from publication integrity, backwards-compatibility, and
-            quality-check results; the worst of the three. Absent until processDetails.processStatus is success
-            or error. passed — no blocking issues; passed_with_defects — non-blocking warnings or minor
+            quality-check results; the worst of the three. Absent while processDetails.processStatus is
+            processing. passed — no blocking issues; passed_with_defects — non-blocking warnings or minor
             defects; not_passed — blocking errors, breaking changes, unsound publication (hasErrors or
-            changelogHasErrors), or a check in error.
+            changelogHasErrors), or a check in error. When an automatic retry returns a failed score to
+            processing (see POST /api/v1/packages/{packageId}/versions/{version}/validation), status becomes
+            absent again until the retried scoring ends.
           type: string
           enum:
             - passed
@@ -1520,8 +1554,10 @@ components:
         Work state of a score and the state, result, and internal diagnostics of each check. The processStatus
         values report whether the work ran, not what the checks found: a score with breaking changes in external
         operations ends in success with the status not_passed. processStatus error on a check means that the
-        check ended in error and is not retried; the cause is in the check's debug, or in processDetails.debug
-        when the check was aborted by a task-level failure.
+        check ended in error for the current run; the cause is in the check's debug, or in processDetails.debug
+        when the check was aborted by a task-level failure. When an automatic retry starts (see POST
+        /api/v1/packages/{packageId}/versions/{version}/validation), checks in error (and qualityCheck when the
+        lint is reset) reset to not_started, while checks in success keep their results.
       type: object
       required:
         - processStatus
@@ -1531,11 +1567,13 @@ components:
       properties:
         processStatus:
           description: >
-            processing until the scoring ends. The final value is set once, when the scoring task ends: error
-            when a check is in error or the scoring task failed, success otherwise. Three checks in success can
+            processing until the scoring ends. When the scoring task ends, this field becomes error when a
+            check is in error or the scoring task failed, and success otherwise. Three checks in success can
             go with error when the scoring task failed after the checks; the cause is then in
-            processDetails.debug. The verdict (status of VersionScore) is present and reason is set once this
-            state is success or error.
+            processDetails.debug. The verdict (status of VersionScore) is present and reason is set while this
+            state is success or error. While a failed run waits for an automatic retry (see POST
+            /api/v1/packages/{packageId}/versions/{version}/validation), processStatus stays error; once the
+            retry starts, it returns to processing, status is omitted, and reason becomes an empty array.
           type: string
           enum:
             - processing
@@ -1563,6 +1601,10 @@ components:
         - processStatus
       properties:
         processStatus:
+          description: >
+            not_started until the check finishes, then success or error. When an automatic retry starts (see
+            POST /api/v1/packages/{packageId}/versions/{version}/validation), a check in error resets to
+            not_started with its debug cleared, while a check in success keeps its result.
           type: string
           enum:
             - not_started
@@ -1590,6 +1632,10 @@ components:
         - processStatus
       properties:
         processStatus:
+          description: >
+            not_started until the check finishes, then success or error. When an automatic retry starts (see
+            POST /api/v1/packages/{packageId}/versions/{version}/validation), a check in error resets to
+            not_started with its debug cleared, while a check in success keeps its result.
           type: string
           enum:
             - not_started
@@ -1631,7 +1677,10 @@ components:
             processing while the lint of the version is running. error when the lint of the version failed, had
             an unexpected status, or was not found, when a required linter failed internally on a document, or
             when the scoring task was given up before the check ended; the cause is in debug (or
-            processDetails.debug if aborted by another check's failure).
+            processDetails.debug if aborted by another check's failure). When an automatic retry starts (see POST
+            /api/v1/packages/{packageId}/versions/{version}/validation), qualityCheck resets to not_started with
+            its details and debug cleared when it is in error or when the retry resets the lint; when the retry
+            resets only the scoring and qualityCheck is in success, it keeps its result.
           type: string
           enum:
             - not_started
