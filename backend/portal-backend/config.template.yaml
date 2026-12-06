@@ -107,7 +107,7 @@ technicalParameters:
   apiSpecDirectory: ''
   # Optional; Maximum wait time in minutes for lock release during migration restart; If not set, default value: 30; Example: 60
   migrationLockMaxWaitMinutes: 30
-  # Optional; Safety-net cap in seconds on request processing time; a slow query or downstream call is cancelled once it elapses. Must stay below the nginx generic proxy_read_timeout (600s) so the app returns its own timeout error first; streaming/turn endpoints (MCP, AI chat SSE and non-streaming messages) are always exempt; Set to 0 to disable the cap; If not set, default value: 570; Example: 300
+  # Optional; Safety-net cap in seconds on request processing time; a slow query or downstream call is cancelled once it elapses. Must stay below the nginx generic proxy_read_timeout (600s) so the app returns its own timeout error first; streaming/turn endpoints (MCP, AI chat SSE and non-streaming messages, version events SSE) are always exempt; Set to 0 to disable the cap; If not set, default value: 570; Example: 300
   requestTimeoutSec: 570
   # Optional; Maximum execution time in minutes for an asynchronous package move job; If not set, default value: 30; Example: 60
   transitionMoveTimeoutMinutes: 30

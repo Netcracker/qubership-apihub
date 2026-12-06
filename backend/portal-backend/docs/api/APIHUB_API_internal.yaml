@@ -620,10 +620,6 @@ paths:
               schema:
                 type: string
               description: Current endpoint with new packageId of moved package
-            X-New-Package-Id:
-              schema:
-                type: string
-              description: New packageId of moved package
         "400":
           description: Bad request. The `version` path parameter cannot be unescaped.
           content:
@@ -643,6 +639,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The API key's roles do not include read permission for the package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InsufficientPrivileges:
+                  description: The caller lacks read permission for the package
+                  value:
+                    status: 403
+                    code: "1900"
+                    message: "You don't have enough privileges to perform this operation"
         "404":
           description: The package or the version is not found, or the user has no read permission for the package.
           content:
@@ -675,6 +684,7 @@ paths:
           description: |
             The backend instance is not ready to deliver events. Retry after the time in the `Retry-After` header; another instance may accept the stream.
             The `debug` field names the reason and is returned only where debug output is enabled.
+            UI nginx also returns `503` without this body when its concurrent stream limit is reached.
           headers:
             Retry-After:
               schema:

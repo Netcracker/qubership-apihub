@@ -921,3 +921,6 @@ const EphemeralFileTokenMissingMsg = "Missing token query parameter"
 
 const EphemeralFileTokenExpired = "APIHUB-EF-4101"
 const EphemeralFileTokenExpiredMsg = "download token expired, please request the file again"
+
+const VersionEventsNotReady = "8900"
+const VersionEventsNotReadyMsg = "The service cannot deliver version events yet. Retry later."

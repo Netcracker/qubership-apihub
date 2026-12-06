@@ -62,8 +62,10 @@ components starts with `pnpm exec nx run ui-shared:storybook`.
 ## Configuration
 
 The image reads environment variables, not a config file. nginx proxies to `APIHUB_BACKEND_ADDRESS`,
-`APIHUB_NC_SERVICE_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, and `APIHUB_AGENTS_BACKEND_ADDRESS`, and uses
-`DNS_RESOLVERS`; [`nginx/nginx.conf.template`](nginx/nginx.conf.template) is the template. The
+`APIHUB_NC_SERVICE_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, and `APIHUB_AGENTS_BACKEND_ADDRESS`, uses
+`DNS_RESOLVERS`, and caps concurrent version events SSE streams per UI replica with `VERSION_EVENTS_STREAM_LIMIT`
+(default `1000`; one stream holds two nginx connections out of `worker_connections` 4096).
+[`nginx/nginx.conf.template`](nginx/nginx.conf.template) is the template. The
 [configuration reference](../../docs/configuration-reference.md) describes the values per deployment. The proxy targets
 of the dev servers are constants in `vite.config.ts`.
 

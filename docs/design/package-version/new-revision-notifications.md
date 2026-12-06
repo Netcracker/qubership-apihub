@@ -198,9 +198,10 @@ Errors are returned before the stream starts, as the usual JSON error body:
 
 | Status | Code | When |
 |--------|------|------|
-| `301` | none | The package was moved; `Location` and `X-New-Package-Id` are set, as for the version `GET` |
+| `301` | none | The package was moved; `Location` is set, as for the version `GET` |
 | `400` | `6` | The `version` path parameter cannot be unescaped |
 | `401` | none | The request has no valid credentials |
+| `403` | `1900` | The API key's roles do not include read permission for the package |
 | `404` | `22` | The package does not exist, or the user has no read permission for it |
 | `404` | `49` | The version does not exist or has no published revision |
 | `503` | `8900` | The instance is not ready to hold streams; the response has `Retry-After` |
@@ -257,7 +258,7 @@ Until then the events endpoint answers `503`. Other endpoints are not affected.
 
 The third condition is needed because a publisher sends a message only to the members it knows. A new instance has
 its listener ready before the other members learn about it, and a message published in between does not reach it. The
-instance checks the condition by asking each member for its member list.
+instance checks the condition by asking each member for its member list. A member that does not answer is skipped.
 
 ### 5.4 Leaving the cluster
 
@@ -269,9 +270,14 @@ Olric does not tell an instance that it was removed, so the readiness monitor us
 
 | Signal | Case it covers |
 |--------|----------------|
-| Members disappeared from the instance's own member list | The instance lost the network to the other members |
+| A member disappeared from the instance's own member list without confirmation from the remaining members | The instance lost the network to the other members |
 | A timer that fires every second fired more than 3 seconds late | The process was paused, for example by a long garbage collection or CPU throttling |
 | A periodic check found a member that does not list this instance | The other members lost this instance, but it still reaches them |
+
+When a member disappears from the instance's own member list, the monitor uses the member lists returned by the
+remaining members in the same check. If at least one remaining member answered and no answer lists the disappeared
+member, the remaining members confirm that it left the cluster and the streams stay open. If an answer still lists
+the disappeared member, or if no remaining member exists or answers, the instance closes all its streams.
 
 ## 6. Security
 
@@ -313,6 +319,7 @@ The backend sets no limit on the number of streams. The limit is in nginx, which
 | Keep-alive interval | 25 seconds |
 | `Retry-After` of the `503` response | 5 seconds |
 | Limit for repeating a failed send | 3 minutes |
+| Pause between repeated sends | 5 seconds |
 | Interval of the periodic membership check | 5 seconds |
 | Stream limit per UI nginx instance | 1000 by default, set by an environment variable of the UI image |
 | UI nginx `worker_connections` | 4096; one stream holds two nginx connections |
@@ -336,6 +343,9 @@ and new instances.
 - **A short removal from the cluster can go unnoticed.** If the other members remove an instance and add it back
   between two membership checks, and the instance was neither paused nor cut off, its streams miss the events of that
   interval. Those pages catch up when their stream reaches its maximum lifetime.
+- **A group of two or more members that is cut off from the rest can keep its streams open.** Its members confirm
+  to each other that the others left, so the streams miss the publications made outside the group until each
+  stream reaches its maximum lifetime.
 
 ## 9. Open questions
 

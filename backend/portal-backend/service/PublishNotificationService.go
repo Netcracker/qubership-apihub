@@ -1,57 +1,52 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
-	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
-	"github.com/google/uuid"
-
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/cache"
-
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/metrics"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/utils"
-
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
 	"github.com/buraksezer/olric"
+	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 )
 
+const (
+	VersionPublishedTopicName        = "version-published"
+	versionPublishedTopicConcurrency = 10000
+	topicInitRetryDelay              = 10 * time.Second
+	publishRetryDelay                = 5 * time.Second
+	publishRetryLimit                = 3 * time.Minute
+)
+
 func NewPublishNotificationService(op cache.OlricProvider) PublishNotificationService {
-	trh := publishNotificationServiceImpl{
+	svc := &publishNotificationServiceImpl{
 		op:    op,
 		ready: make(chan struct{}),
 	}
 	utils.SafeAsync(func() {
-		trh.initVersionPublishedDTopic()
+		svc.initVersionPublishedDTopic()
 	})
-	return &trh
+	return svc
 }
 
 type PublishNotificationService interface {
-	SendNotification(ctx context.Context, packageId string, version string, revision int) error
+	SendNotification(packageId string, version string, revision int)
+}
+
+type publishTopic interface {
+	Publish(msg interface{}) error
 }
 
 type publishNotificationServiceImpl struct {
 	op                    cache.OlricProvider
-	olricC                *olric.Olric
-	versionPublishedTopic *olric.DTopic
+	versionPublishedTopic publishTopic
 	ready                 chan struct{}
 }
 
-const VersionPublishedTopicName = "version-published"
-
-func (t *publishNotificationServiceImpl) SendNotification(ctx context.Context, packageId string, version string, revision int) error {
-	select {
-	case <-t.ready:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-
-	if t.versionPublishedTopic == nil {
-		return fmt.Errorf("failed to publish message to %s DTopic since it's not initialized", VersionPublishedTopicName)
-	}
-
+func (t *publishNotificationServiceImpl) SendNotification(packageId string, version string, revision int) {
 	msg := view.PublishNotification{
 		EventId:   uuid.NewString(),
 		PackageId: packageId,
@@ -61,29 +56,53 @@ func (t *publishNotificationServiceImpl) SendNotification(ctx context.Context, p
 
 	jsonMsg, err := json.Marshal(msg)
 	if err != nil {
-		return err
+		log.Errorf("Failed to marshal %s event for %s@%s (revision %d): %v",
+			VersionPublishedTopicName, packageId, version, revision, err)
+		return
 	}
 
-	err = t.versionPublishedTopic.Publish(string(jsonMsg))
-	if err != nil {
-		log.Errorf("Failed to send 'version published' event: %s", err)
-		return err
+	payload := string(jsonMsg)
+	deadline := time.Now().Add(publishRetryLimit)
+	utils.SafeAsync(func() {
+		t.publishWithRetry(payload, deadline)
+	})
+}
+
+func (t *publishNotificationServiceImpl) publishWithRetry(payload string, deadline time.Time) {
+	select {
+	case <-t.ready:
+	case <-time.After(time.Until(deadline)):
+		log.Errorf("Gave up publishing %s event %s: the topic is not ready", VersionPublishedTopicName, payload)
+		return
 	}
-	return nil
+
+	for {
+		err := t.versionPublishedTopic.Publish(payload)
+		if err == nil {
+			return
+		}
+		metrics.VersionEventsPublishFailuresTotal.Inc()
+		if time.Until(deadline) <= publishRetryDelay {
+			log.Errorf("Gave up publishing %s event %s: %v", VersionPublishedTopicName, payload, err)
+			return
+		}
+		log.Warnf("Failed to publish %s event %s, retrying in %s: %v",
+			VersionPublishedTopicName, payload, publishRetryDelay, err)
+		time.Sleep(publishRetryDelay)
+	}
 }
 
 func (t *publishNotificationServiceImpl) initVersionPublishedDTopic() {
-	var err error
-	for attempt := 1; attempt < 4; attempt++ {
-		t.olricC = t.op.Get()
-		topicName := VersionPublishedTopicName
-		t.versionPublishedTopic, err = t.olricC.NewDTopic(topicName, 10000, olric.UnorderedDelivery)
+	for attempt := 1; ; attempt++ {
+		olricC := t.op.Get()
+		topic, err := olricC.NewDTopic(VersionPublishedTopicName, versionPublishedTopicConcurrency, olric.UnorderedDelivery)
 		if err != nil {
 			log.Errorf("Failed to create DTopic %s (attempt %d): %s", VersionPublishedTopicName, attempt, err.Error())
-			time.Sleep(10 * time.Second)
+			time.Sleep(topicInitRetryDelay)
 			continue
 		}
-		break
+		t.versionPublishedTopic = topic
+		close(t.ready)
+		return
 	}
-	close(t.ready)
 }

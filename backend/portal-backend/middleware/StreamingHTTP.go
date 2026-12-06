@@ -2,6 +2,7 @@ package midldleware
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -13,7 +14,9 @@ const (
 	aiChatMessagesSuffix       = "/messages"
 )
 
-// StreamingResponseWriteDeadline is the write deadline for AI chat SSE (long model turns, tool loops).
+var versionEventsPathRegexp = regexp.MustCompile(`^/api/v1/packages/[^/]+/versions/[^/]+/events$`)
+
+// StreamingResponseWriteDeadline is the write deadline for SSE streams (AI chat, version events).
 // MCP uses no per-write deadline (see WriteDeadlineMiddleware).
 const StreamingResponseWriteDeadline = 30 * time.Minute
 
@@ -32,6 +35,10 @@ func isAiChatTurnPath(path string) bool {
 	return strings.HasSuffix(path, aiChatMessagesSuffix) || strings.HasSuffix(path, aiChatMessagesStreamSuffix)
 }
 
+func isVersionEventsRequest(r *http.Request) bool {
+	return r.Method == http.MethodGet && versionEventsPathRegexp.MatchString(r.URL.EscapedPath())
+}
+
 // SkipResponseCompression is true for routes that must not use handlers.CompressHandler, to avoid
 // buffering and broken flush semantics on long-lived streams.
 func SkipResponseCompression(path string) bool {
@@ -39,10 +46,10 @@ func SkipResponseCompression(path string) bool {
 }
 
 // NewSelectiveCompressionHandler serves the router through compression except for long-lived
-// streaming endpoints (MCP, AI chat SSE), which use corsOnly to skip CompressHandler.
+// streaming endpoints (MCP, AI chat SSE, version events SSE), which use corsOnly to skip CompressHandler.
 func NewSelectiveCompressionHandler(corsOnly, corsWithCompression http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if SkipResponseCompression(r.URL.Path) {
+		if SkipResponseCompression(r.URL.Path) || isVersionEventsRequest(r) {
 			corsOnly.ServeHTTP(w, r)
 			return
 		}

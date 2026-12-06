@@ -189,6 +189,34 @@ var AiChatsCreatedTotal = prometheus.NewCounter(
 	},
 )
 
+var VersionEventsOpenStreams = prometheus.NewGauge(
+	prometheus.GaugeOpts{
+		Name: "apihub_version_events_open_streams",
+		Help: "Number of open version events streams.",
+	},
+)
+
+var VersionEventsSentTotal = prometheus.NewCounter(
+	prometheus.CounterOpts{
+		Name: "apihub_version_events_sent_total",
+		Help: "Number of latest-revision events sent on version events streams.",
+	},
+)
+
+var VersionEventsPublishFailuresTotal = prometheus.NewCounter(
+	prometheus.CounterOpts{
+		Name: "apihub_version_events_publish_failures_total",
+		Help: "Number of failed publish attempts for version published notifications.",
+	},
+)
+
+var VersionEventsReady = prometheus.NewGauge(
+	prometheus.GaugeOpts{
+		Name: "apihub_version_events_ready",
+		Help: "Whether this instance is ready to hold version events streams (1 for ready, 0 for not ready).",
+	},
+)
+
 func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(TotalRequests)
 	prometheus.Register(HttpDuration)
@@ -213,4 +241,9 @@ func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(MCPSessionsTotal)
 	prometheus.Register(AiChatMessagesSentTotal)
 	prometheus.Register(AiChatsCreatedTotal)
+
+	prometheus.Register(VersionEventsOpenStreams)
+	prometheus.Register(VersionEventsSentTotal)
+	prometheus.Register(VersionEventsPublishFailuresTotal)
+	prometheus.Register(VersionEventsReady)
 }
