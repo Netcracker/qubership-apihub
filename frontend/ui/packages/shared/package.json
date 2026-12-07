@@ -90,7 +90,7 @@
     "react-markdown": "^8.0.7",
     "react-router": "6.30.6",
     "react-router-dom": "6.30.6",
-    "react-use": "^17.6.0",
+    "react-use": "^17.6.1",
     "rehype-raw": "6.1.1",
     "remark-gfm": "3.0.1",
     "uuid": "^11.1.0",

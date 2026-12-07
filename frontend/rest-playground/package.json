@@ -153,7 +153,7 @@
     "react-query": "^3.34.19",
     "react-router-dom": "^5.2.0",
     "react-router-hash-link": "^2.1.0",
-    "react-use": "^17.6.0",
+    "react-use": "^17.6.1",
     "storybook": "9.1.21",
     "style-loader": "^2.0.0",
     "ts-jest": "catalog:",
