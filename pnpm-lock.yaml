@@ -585,7 +585,7 @@ importers:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
       react-remove-scroll:
-        specifier: ^2.6.0
+        specifier: ^2.7.2
         version: 2.7.2(@types/react@18.3.31)(react@18.3.1)
       start-server-and-test:
         specifier: 3.0.12
