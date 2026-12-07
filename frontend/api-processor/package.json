@@ -107,9 +107,6 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.70.0"
-  },
   "nx": {
     "name": "api-processor"
   }
