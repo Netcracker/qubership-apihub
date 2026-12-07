@@ -11,7 +11,7 @@ const preview: Preview = {
     options: {
       storySort: {
         // API type blocks from the core to the overall specifications: JSO, JSON Schema, AsyncAPI,
-        // OpenAPI (both built on JSO / JSON Schema), DDL API, GraphQL (neither is). Keep the
+        // OpenAPI (both built on JSO / JSON Schema), DDL API, GraphQL (neither is), Java API. Keep the
         // single-suite runner menus in the same order: bin/screenshot-test-run-order.json
         // (tests/storybook-order.test.ts checks it).
         order: [
@@ -28,6 +28,7 @@ const preview: Preview = {
             'DDL API from DDL SQL',
             'DDL API Diffs from DDL SQL',
             'GraphQL Debug Page',
+            'Java API Class Browser',
           ],
           // JSO
           'JSO Suite',
@@ -165,6 +166,8 @@ const preview: Preview = {
           'GraphQL Operation Viewer',
           'GraphQL Operation Diff Viewer',
           'GraphQL Compatibility Suite',
+          // Java API
+          'Java API Suite',
           '*'
         ]
       }

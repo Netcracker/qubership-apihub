@@ -178,6 +178,8 @@ export default defineConfig(({ mode }) => {
         '/api': proxyOptions,
         // System Information requests the version of the agents backend.
         '/agents-backend': proxyOptions,
+        // Library pages call the libraries-backend extension.
+        '/libraries-backend': proxyOptions,
         // Try It of the REST playground.
         '/playground': proxyOptions,
       },

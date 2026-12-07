@@ -89,7 +89,7 @@ export const TokensTable: FC<TokensTableTableProps> = memo(({
           id: CREATED_FOR_COLUMN_ID,
           header: 'Created For',
           cell: ({ row: { original: { createdFor } } }) => {
-            return <UserView name={createdFor.name} avatarUrl={createdFor.avatarUrl}/>
+            return createdFor && <UserView name={createdFor.name} avatarUrl={createdFor.avatarUrl}/>
           },
         },
         {

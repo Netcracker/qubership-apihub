@@ -1,0 +1,252 @@
+import type { JavaApiChangeRow } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+import type { PackagePermission } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
+import type { PackageSummary } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+
+export const LibraryErrorCodes = {
+  ALREADY_EXISTS: '3001',
+  INVALID_COORDINATES: '3002',
+  REPOSITORY_NOT_CONFIGURED: '3003',
+  VERSION_ALREADY_EXISTS: '3101',
+  VERSION_NOT_FOUND_IN_REGISTRY: '3103',
+  PREVIOUS_VERSION_NOT_FOUND: '3105',
+  IMPORT_ALREADY_RUNNING: '3107',
+  BUILD_NOT_FOUND: '3305',
+} as const
+
+export const LIBRARY_ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
+  [
+    LibraryErrorCodes.ALREADY_EXISTS,
+    'Duplicate Maven coordinates. A library with this repository name and Maven GA is already registered. Use the existing library to publish versions, or change the coordinates.',
+  ],
+  [LibraryErrorCodes.INVALID_COORDINATES, 'Invalid Maven coordinates. Check Maven GroupId and ArtifactId.'],
+  [LibraryErrorCodes.REPOSITORY_NOT_CONFIGURED, 'This repository is not configured in APIHUB.'],
+  [LibraryErrorCodes.VERSION_ALREADY_EXISTS, 'This version is already published in this library.'],
+  [LibraryErrorCodes.VERSION_NOT_FOUND_IN_REGISTRY, 'This version is not found in the registry.'],
+  [LibraryErrorCodes.PREVIOUS_VERSION_NOT_FOUND, 'The selected previous version is not found in this library.'],
+])
+
+export type MavenLibraryCreateDto = Readonly<{
+  alias: string
+  name: string
+  language: 'java'
+  repository: string
+  coordinates: Readonly<{
+    groupId: string
+    artifactId: string
+    classifier?: string
+  }>
+  parentPackageId?: Key
+  description?: string
+  defaultRole?: string
+}>
+
+export type MavenLibraryDto =
+  & MavenLibraryCreateDto
+  & Readonly<{
+    libraryId: Key
+    coordinatesKey: string
+    isFavorite: boolean
+    permissions?: PackagePermission[]
+    lastReleaseVersionDetails?: Readonly<{ version: string; summary?: PackageSummary }>
+    createdAt?: string
+    createdBy?: string
+  }>
+
+export type MavenLibraryUpdateDto = Partial<Pick<MavenLibraryCreateDto, 'name' | 'description' | 'defaultRole'>>
+
+export type LibrariesDto = Readonly<{
+  libraries: MavenLibraryDto[]
+}>
+
+export type LibraryRegistriesDto = Readonly<{
+  registries: ReadonlyArray<
+    Readonly<{
+      registryId: string
+      type: string
+      baseUrl: string
+      name?: string
+    }>
+  >
+}>
+
+export type LibraryRepositoriesDto = Readonly<{
+  repositories: ReadonlyArray<Readonly<{ repository: string; registryId: string }>>
+}>
+
+export type LibraryRepository = LibraryRepositoriesDto['repositories'][number] & Readonly<{ registryName: string }>
+
+export type LibraryMemberDto = Readonly<{
+  user: Readonly<{ userId: Key; name: string }>
+  roles: ReadonlyArray<
+    Readonly<{
+      roleId: string
+      role: string
+      inheritedFrom?: Readonly<{ packageId: Key; kind: string; name: string }>
+    }>
+  >
+}>
+
+export type LibraryMembersDto = Readonly<{ members: LibraryMemberDto[] }>
+export type LibraryMemberUpdateDto = Readonly<{ roleIds: string[] }>
+
+export type LibraryApiKeyUserDto = Readonly<{
+  id: Key
+  email: string
+  name: string
+  avatarUrl: string
+}>
+
+export type LibraryApiKeyDto = Readonly<{
+  id: Key
+  libraryId: Key
+  name: string
+  createdAt: string
+  createdBy: LibraryApiKeyUserDto
+  createdFor?: LibraryApiKeyUserDto
+  roles: string[]
+  apiKey?: string
+}>
+
+export type LibraryApiKeysDto = Readonly<{ apiKeys: LibraryApiKeyDto[] }>
+export type LibraryApiKeyCreateDto = Readonly<{ name: string; roles?: string[]; createdFor: Key }>
+
+export type LibraryVersionImportDto = Readonly<{
+  version: string
+  status: VersionStatus
+  previousVersion?: string
+  labels: string[]
+}>
+
+export type LibraryVersionImportResponseDto = Readonly<{ buildId: string }>
+
+export const LibraryBuildStatuses = {
+  NOT_STARTED: 'none',
+  RUNNING: 'running',
+  COMPLETE: 'complete',
+  ERROR: 'error',
+} as const
+
+export type LibraryBuildStatus = typeof LibraryBuildStatuses[keyof typeof LibraryBuildStatuses]
+
+export type LibraryBuildStatusDto = Readonly<{
+  buildId: string
+  buildType: 'import' | 'java-upgrade-impact'
+  libraryId: Key
+  version: string
+  status: LibraryBuildStatus
+  message: string
+}>
+
+export type LibraryVersionDto =
+  & Omit<LibraryVersionImportDto, 'labels'>
+  & Readonly<{
+    libraryId: Key
+    status: VersionStatus
+    labels?: string[]
+    createdAt?: string
+    createdBy?: string
+    statistics?: Readonly<{
+      classCount: number
+      interfaceCount: number
+      enumCount: number
+      annotationTypeCount: number
+    }>
+    metadata?: Readonly<{
+      buildId?: string
+    }>
+  }>
+
+export type LibraryVersion = Omit<LibraryVersionDto, 'labels'> & Readonly<{ labels: string[] }>
+
+export type LibraryVersions = Readonly<{ versions: LibraryVersion[] }>
+
+export type LibraryVersionsDto = Readonly<{
+  versions: LibraryVersionDto[]
+}>
+
+export type LibraryAvailableVersionsDto = Readonly<{
+  versions: ReadonlyArray<Readonly<{ version: string }>>
+}>
+
+export type LibraryVersionUpdateDto = Pick<LibraryVersion, 'status' | 'labels'>
+
+export type LibraryJavaApiDocumentDto = Readonly<Record<string, unknown>>
+
+export type LibraryClassDto = Readonly<{
+  classId: string
+  kind: 'class' | 'interface' | 'enum' | 'annotation' | 'record'
+  qualifiedName: string
+  packageName?: string
+  modifiers?: string[]
+  deprecated: boolean
+  methodCount: number
+  constructorCount: number
+  fieldCount: number
+}>
+
+export type LibraryClassesDto = Readonly<{ classes: LibraryClassDto[] }>
+
+export type LibrarySignatureTypeRefDto = Readonly<{
+  start: number
+  end: number
+  qualifiedName: string
+  classId?: string
+}>
+
+export type LibraryMethodDto = Readonly<{
+  classId: string
+  methodId: string
+  name: string
+  signature: string
+  modifiers?: string[]
+  deprecated: boolean
+  typeRefs?: LibrarySignatureTypeRefDto[]
+}>
+
+export type LibraryFieldDto = Readonly<{
+  classId: string
+  signature: string
+  typeRefs?: LibrarySignatureTypeRefDto[]
+}>
+
+export type LibraryClassDetailsDto =
+  & LibraryClassDto
+  & Readonly<{
+    methods: LibraryMethodDto[]
+    constructors: LibraryMethodDto[]
+    fields: LibraryFieldDto[]
+    nestedClasses?: readonly { classId: string; kind: LibraryClassDto['kind'] }[]
+  }>
+
+export type LibraryChangeDto = JavaApiChangeRow
+
+export type LibraryNestedClassChangeDto = Readonly<{
+  classId: string
+  kind: LibraryClassDto['kind']
+  status: 'added' | 'removed' | 'changed'
+  severity: LibraryChangeDto['severity']
+}>
+
+export type LibraryChangesSummaryDto = Readonly<{
+  comparisonId: string
+  libraryId: Key
+  version: string
+  previousLibraryId: Key
+  previousVersion: string
+  // Every severity and change type, 0 when absent from the comparison
+  changeCounts: Readonly<
+    Record<'breaking' | 'non-breaking' | 'annotation' | 'added' | 'removed' | 'changed' | 'deprecated', number>
+  >
+}>
+
+export type LibraryChangesDto = Readonly<{
+  comparison: LibraryChangesSummaryDto
+  changes: readonly LibraryChangeDto[]
+  nestedChanges?: readonly LibraryNestedClassChangeDto[]
+}>
+
+export function toLibraryVersion(value: LibraryVersionDto): LibraryVersion {
+  return { ...value, labels: value.labels ?? [] }
+}

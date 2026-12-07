@@ -1,0 +1,190 @@
+import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded'
+import { Alert, MenuItem, styled, TextField, Typography } from '@mui/material'
+import { type FC, useEffect, useRef } from 'react'
+import { Controller, FormProvider, useForm } from 'react-hook-form'
+import { generatePath, Link } from 'react-router-dom'
+
+import {
+  BaseDialogForm,
+  type BaseDialogFormProps,
+  type BaseDialogFormValues,
+} from '@netcracker/qubership-apihub-ui-shared/components/Forms/BaseDialogForm'
+import { type Package, PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
+
+import { LIBRARY_ERROR_MESSAGES, LibraryErrorCodes, type MavenLibraryCreateDto } from '@portal/entities/libraries'
+import { useLibraryRepositories } from '@portal/routes/root/useLibraryRepositories'
+import { LIBRARY_PAGE_PATH_PATTERN } from '../routes'
+
+type LibraryDialogFormValues = BaseDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
+
+const LIBRARY_ERROR_FIELDS: ReadonlyMap<string, 'coordinates' | 'repository'> = new Map([
+  [LibraryErrorCodes.ALREADY_EXISTS, 'coordinates'],
+  [LibraryErrorCodes.INVALID_COORDINATES, 'coordinates'],
+  [LibraryErrorCodes.REPOSITORY_NOT_CONFIGURED, 'repository'],
+])
+
+type LibraryDialogFormProps =
+  & Omit<
+    BaseDialogFormProps,
+    'onSubmit' | 'title' | 'showParent' | 'children' | 'formError' | 'submitError' | 'submitDisabled'
+  >
+  & {
+    parentPackage: Package
+    onSubmit: (value: MavenLibraryCreateDto) => void
+    error?: Error | null
+    onCoordinatesChange: () => void
+  }
+
+const MAVEN_FIELDS = [
+  { name: 'repository', label: 'Maven Repository Name', testId: 'MavenRepositorySelect' },
+  { name: 'coordinates.groupId', label: 'Maven GroupId', testId: 'MavenGroupIdTextField' },
+  { name: 'coordinates.artifactId', label: 'Maven ArtifactId', testId: 'MavenArtifactIdTextField' },
+] as const
+
+export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
+  parentPackage,
+  onSubmit,
+  error,
+  onCoordinatesChange,
+  submitText = 'Create',
+  ...props
+}) => {
+  const { repositories, isLoading: areRepositoriesLoading, error: repositoriesError } = useLibraryRepositories()
+  const repositoryInitialized = useRef(false)
+  const form = useForm<LibraryDialogFormValues>({
+    defaultValues: {
+      name: '',
+      alias: '',
+      parentGroup: parentPackage.key,
+      description: '',
+      isPrivate: false,
+      repository: '',
+      coordinates: { groupId: '', artifactId: '' },
+    },
+    mode: 'onChange',
+  })
+  const errorField = error instanceof HttpError ? LIBRARY_ERROR_FIELDS.get(error.code) : undefined
+  const serverErrorMessage = error instanceof HttpError ? LIBRARY_ERROR_MESSAGES.get(error.code) : undefined
+  const coordinatesErrorMessage = errorField === 'coordinates' ? serverErrorMessage : undefined
+  const repositoryErrorMessage = errorField === 'repository' ? serverErrorMessage : undefined
+  const repositoriesUnavailable = areRepositoriesLoading || !!repositoriesError || !repositories.length
+  const repositoryHelperText = repositoriesError?.message ?? repositoryErrorMessage ??
+    (!areRepositoriesLoading && !repositories.length ? 'No repositories are configured in APIHUB.' : undefined)
+  const errorMessage = errorField ? coordinatesErrorMessage : error?.message
+  const libraryId = error instanceof HttpError && error.code === LibraryErrorCodes.ALREADY_EXISTS
+    ? error.params?.libraryId
+    : undefined
+
+  const { getValues, setValue } = form
+  useEffect(() => {
+    if (areRepositoriesLoading || repositoriesError || repositoryInitialized.current) return
+    repositoryInitialized.current = true
+    if (repositories.length === 1 && !getValues('repository')) {
+      setValue('repository', repositories[0].repository, { shouldValidate: true })
+    }
+  }, [repositories, areRepositoriesLoading, repositoriesError, getValues, setValue])
+
+  return (
+    <FormProvider {...form}>
+      <BaseDialogForm
+        {...props}
+        title="Create Library"
+        parentPackage={parentPackage}
+        onSubmit={form.handleSubmit(value => {
+          if (repositoriesUnavailable) return
+          onSubmit({
+            alias: value.alias,
+            name: value.name,
+            language: 'java',
+            parentPackageId: value.parentGroup,
+            description: value.description,
+            // TODO(libraries-backend): The service rejects "none" with 400 4005 (its role catalogue leaves it out),
+            // so a private library cannot be created until it accepts "none" as packages do. Omitted means "viewer".
+            defaultRole: value.isPrivate ? PRIVATE_PACKAGE_ROLE : undefined,
+            repository: value.repository.trim(),
+            coordinates: {
+              groupId: value.coordinates.groupId.trim(),
+              artifactId: value.coordinates.artifactId.trim(),
+            },
+          })
+        })}
+        submitText={submitText}
+        submitDisabled={repositoriesUnavailable || !!coordinatesErrorMessage || !!repositoryErrorMessage}
+        formError={errorMessage && (
+          <CoordinatesError severity="error" icon={<ErrorRoundedIcon />}>
+            {libraryId
+              ? (
+                <>
+                  Duplicate Maven coordinates. Library{' '}
+                  <Link
+                    to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(libraryId) })}
+                    data-testid="ExistingLibraryLink"
+                  >
+                    {libraryId}
+                  </Link>{' '}
+                  already has this repository name and Maven GA. Use it to publish versions, or change the coordinates.
+                </>
+              )
+              : errorMessage}
+          </CoordinatesError>
+        )}
+      >
+        <CoordinatesHeading variant="h3">Maven Coordinates</CoordinatesHeading>
+        {MAVEN_FIELDS.map(({ name, label, testId }) => {
+          const isRepository = name === 'repository'
+          const fieldServerError = isRepository ? repositoryErrorMessage : coordinatesErrorMessage
+          return (
+            <Controller
+              key={name}
+              name={name}
+              control={form.control}
+              rules={{ validate: value => !!value.trim() || 'This field is required.' }}
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  select={isRepository}
+                  required
+                  label={label}
+                  disabled={isRepository && repositoriesUnavailable}
+                  onChange={event => {
+                    field.onChange(event)
+                    if (!repositoryErrorMessage || isRepository) onCoordinatesChange()
+                  }}
+                  error={!!fieldState.error || !!fieldServerError || isRepository && !!repositoriesError}
+                  helperText={isRepository
+                    ? repositoryHelperText ?? fieldState.error?.message
+                    : fieldState.error?.message}
+                  data-testid={testId}
+                >
+                  {isRepository &&
+                    repositories.map(({ repository, registryId, registryName }) => (
+                      <MenuItem key={`${registryId}/${repository}`} value={repository}>
+                        {repository} ({registryName})
+                      </MenuItem>
+                    ))}
+                </TextField>
+              )}
+            />
+          )
+        })}
+      </BaseDialogForm>
+    </FormProvider>
+  )
+}
+LibraryDialogForm.displayName = 'LibraryDialogForm'
+
+const CoordinatesHeading = styled(Typography)(({ theme }) => ({
+  display: 'flex',
+  gap: theme.spacing(1),
+  paddingTop: theme.spacing(2),
+  paddingBottom: theme.spacing(1),
+}))
+
+const CoordinatesError = styled(Alert)(({ theme }) => ({
+  color: theme.palette.common.black,
+  backgroundColor: theme.palette.error.light,
+  marginTop: theme.spacing(1),
+  marginBottom: theme.spacing(1),
+  '& .MuiAlert-icon': { color: theme.palette.error.main },
+}))
