@@ -59,6 +59,7 @@ allowBuilds:
   # Refreshes the mock service worker file in the workerDirectory; `pnpm run msw:init` does that on demand.
   msw: false
   # Native binaries ship as optional platform packages; the script only falls back to a local build.
+  '@parcel/watcher': false
   sharp: false
   fsevents: false
 
