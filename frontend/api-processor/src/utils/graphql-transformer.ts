@@ -1,6 +1,7 @@
 import { normalize } from '@netcracker/qubership-apihub-api-unifier'
 import { buildFromSchema, GraphApiSchema, printGraphApi } from '@netcracker/qubership-apihub-graphapi'
-import { buildSchema } from 'graphql'
+
+import { buildGraphQLSchema } from '../apitypes/graphql/graphql-schema'
 import { GRAPHQL_TYPE } from '../apitypes/graphql/graphql.consts'
 import { createOperationSpec } from '../apitypes/graphql/graphql.operation'
 import { GraphQLSchemaType } from '../apitypes/graphql/graphql.types'
@@ -9,7 +10,7 @@ import { calculateGraphqlOperationId } from './operations.utils'
 
 export function parseGraphQLSource(source: string): GraphApiSchema {
   return buildFromSchema(
-    buildSchema(source, { noLocation: true }),
+    buildGraphQLSchema(source),
   )
 }
 

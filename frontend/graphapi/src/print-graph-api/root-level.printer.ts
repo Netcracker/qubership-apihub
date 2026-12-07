@@ -30,8 +30,9 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
   // Emit an explicit schema definition if any of:
   // 1. there's a description, or
   // 2. non-standard root type names are used (not Query/Mutation/Subscription), or
-  // 3. a non-root type is named like a default root (see hasNamedTypeUsingDefaultRootName).
-  if (schema.description || hasCustomRootTypes || hasNamedTypeUsingDefaultRootName(schema.components)) {
+  // 3. a non-root type is named like a default root (see hasNamedTypeUsingDefaultRootName), or
+  // 4. schema directives must be retained.
+  if (schema.description || hasCustomRootTypes || hasNamedTypeUsingDefaultRootName(schema.components) || Object.keys(schema.directives ?? {}).length > 0) {
     const block = []
     queriesCount && block.push(`  query: ${queryTypeName}`)
     mutationionsCount && block.push(`  mutation: ${mutationTypeName}`)

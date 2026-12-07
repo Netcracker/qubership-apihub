@@ -24,6 +24,24 @@ describe('Directives', () => {
     })
   })
 
+  it('must retain directives from the schema definition and each extension', () => {
+    const graphApi = graphapi`
+      directive @base on SCHEMA
+      directive @foo(value: String) on SCHEMA
+      directive @bar on SCHEMA
+      schema @base { query: Query }
+      extend schema @foo(value: "extension")
+      extend schema @bar
+      type Query { product: String }
+    `
+
+    expect(graphApi.directives).toEqual({
+      base: { definition: { $ref: '#/components/directives/base' } },
+      foo: { definition: { $ref: '#/components/directives/foo' }, meta: { value: 'extension' } },
+      bar: { definition: { $ref: '#/components/directives/bar' } },
+    })
+  })
+
   it('must apply directives on scalar', () => {
     const graphApi = graphapi`
       directive @foo on SCALAR

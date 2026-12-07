@@ -1,15 +1,6 @@
 import {
   GraphQLNullableType,
   SchemaDefinitionNode,
-  ScalarTypeDefinitionNode,
-  ObjectTypeDefinitionNode,
-  InterfaceTypeDefinitionNode,
-  InputObjectTypeDefinitionNode,
-  EnumTypeDefinitionNode,
-  UnionTypeDefinitionNode,
-  FieldDefinitionNode,
-  EnumValueDefinitionNode,
-  InputValueDefinitionNode,
   ConstDirectiveNode,
   DEFAULT_DEPRECATION_REASON,
   ConstValueNode,
@@ -62,18 +53,7 @@ export function transformType2Usage(
 }
 
 export function transformUsedDirectives(
-  astNode?:
-    | SchemaDefinitionNode
-    | ScalarTypeDefinitionNode
-    | ObjectTypeDefinitionNode
-    | InterfaceTypeDefinitionNode
-    | InputObjectTypeDefinitionNode
-    | EnumTypeDefinitionNode
-    | UnionTypeDefinitionNode
-    | FieldDefinitionNode
-    | EnumValueDefinitionNode
-    | InputValueDefinitionNode
-    | null
+  astNode?: Pick<SchemaDefinitionNode, 'directives'> | null
 ) {
   const directives = (astNode?.directives ?? [])
     .reduce((result: Record<string, GraphApiDirective>, value: ConstDirectiveNode) => {
