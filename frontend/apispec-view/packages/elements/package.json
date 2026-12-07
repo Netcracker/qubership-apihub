@@ -48,7 +48,7 @@
     "@stoplight/json": "^3.21.7",
     "@stoplight/mosaic": "^1.53.6",
     "@stoplight/types": "^13.0.0",
-    "@stoplight/yaml": "^4.2.3",
+    "@stoplight/yaml": "^4.3.0",
     "@types/json-schema": "^7.0.15",
     "@types/swagger-schema-official": "2.0.25",
     "classnames": "^2.5.1",

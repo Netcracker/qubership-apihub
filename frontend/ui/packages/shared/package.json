@@ -67,7 +67,7 @@
     "@stoplight/json": "3.21.7",
     "@stoplight/spectral-core": "1.16.1",
     "@stoplight/types": "13.20.0",
-    "@stoplight/yaml": "4.2.3",
+    "@stoplight/yaml": "4.3.0",
     "@tanstack/react-query": "^4.43.0",
     "@tanstack/react-table": "8.8.0",
     "@tanstack/table-core": "8.8.0",
