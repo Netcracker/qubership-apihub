@@ -1,5 +1,8 @@
 extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@shareable", "@key"])
+  @link(
+    url: "https://specs.apollo.dev/federation/v2.9"
+    import: ["@shareable", "@key"]
+  )
   @link(url: "https://example.com/custom/v1.0", import: ["@custom"])
 
 type Query {
