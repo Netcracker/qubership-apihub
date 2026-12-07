@@ -4,15 +4,16 @@ import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBac
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.BUILDER_ID;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.CONSUMER;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.MULTIPART_CONTENT_TYPE_REGEX;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.PACKAGE_ID;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.LIBRARY_ID;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.POLL_PATH;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.PROVIDER;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.PUBLISH_ID;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.BUILD_ID;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_NO_TASKS;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_PUBLISH_EXISTS;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_BUILD_EXISTS;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_TASK_QUEUED;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATUS_PATH;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.TASK_CONFIG_JSON;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.WORKER_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -47,7 +48,8 @@ class RegistryClientPactTest {
                 .given(STATE_NO_TASKS)
                 .uponReceiving("a poll when the java build queue is empty")
                 .path(POLL_PATH)
-                .method("POST")
+                .query("version=" + WORKER_VERSION)
+                .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
                 .status(204)
@@ -58,9 +60,10 @@ class RegistryClientPactTest {
     RequestResponsePact taskAvailable(PactDslWithProvider builder) throws Exception {
         return builder
                 .given(STATE_TASK_QUEUED)
-                .uponReceiving("a poll that takes a java-api-report task")
+                .uponReceiving("a poll that takes an import task")
                 .path(POLL_PATH)
-                .method("POST")
+                .query("version=" + WORKER_VERSION)
+                .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
                 .status(200)
@@ -71,8 +74,8 @@ class RegistryClientPactTest {
     @Pact(consumer = CONSUMER)
     RequestResponsePact runningStatus(PactDslWithProvider builder) {
         return withNonEmptyMultipartBody(builder
-                .given(STATE_PUBLISH_EXISTS)
-                .uponReceiving("a running heartbeat for a java publish")
+                .given(STATE_BUILD_EXISTS)
+                .uponReceiving("a running heartbeat for a java build")
                 .path(STATUS_PATH)
                 .method("POST")
                 .headers("api-key", API_KEY)
@@ -87,7 +90,7 @@ class RegistryClientPactTest {
     RequestResponsePact completeStatus(PactDslWithProvider builder) throws Exception {
         byte[] resultZip = ResultPackager.zipReport("{\"mode\":\"api-report\"}".getBytes(StandardCharsets.UTF_8));
         return withNonEmptyMultipartBody(builder
-                .given(STATE_PUBLISH_EXISTS)
+                .given(STATE_BUILD_EXISTS)
                 .uponReceiving("a complete status with a result ZIP")
                 .path(STATUS_PATH)
                 .method("POST")
@@ -102,7 +105,7 @@ class RegistryClientPactTest {
     @Pact(consumer = CONSUMER)
     RequestResponsePact errorStatus(PactDslWithProvider builder) {
         return withNonEmptyMultipartBody(builder
-                .given(STATE_PUBLISH_EXISTS)
+                .given(STATE_BUILD_EXISTS)
                 .uponReceiving("an error status with a human-readable message")
                 .path(STATUS_PATH)
                 .method("POST")
@@ -127,17 +130,18 @@ class RegistryClientPactTest {
         RegistryClient client = newClient(mockServer, workDir);
         Optional<BuildTask> task = client.findTask();
         assertThat(task).isPresent();
-        assertThat(task.get().publishId()).isEqualTo(PUBLISH_ID);
-        assertThat(task.get().packageId()).isEqualTo(PACKAGE_ID);
-        assertThat(task.get().config().buildType()).isEqualTo(BuildType.JAVA_API_REPORT);
-        assertThat(task.get().config().metadata().get("gav").asText()).isEqualTo("com.example:lib:1.0.0");
+        assertThat(task.get().buildId()).isEqualTo(BUILD_ID);
+        assertThat(task.get().libraryId()).isEqualTo(LIBRARY_ID);
+        assertThat(task.get().config().buildType()).isEqualTo(BuildType.IMPORT);
+        assertThat(task.get().config().metadata().get("version").asText()).isEqualTo("2.0.0");
+        assertThat(task.get().config().metadata().get("previousVersion").asText()).isEqualTo("1.0.0");
     }
 
     @Test
     @PactTestFor(pactMethod = "runningStatus")
     void postBuildStatusSendsRunningHeartbeat(MockServer mockServer, @TempDir Path workDir) {
         RegistryClient client = newClient(mockServer, workDir);
-        assertThatCode(() -> client.postBuildStatus(PACKAGE_ID, PUBLISH_ID, BuildStatus.RUNNING, null, null))
+        assertThatCode(() -> client.postBuildStatus(BUILD_ID, BuildStatus.RUNNING, null, null))
                 .doesNotThrowAnyException();
     }
 
@@ -146,7 +150,7 @@ class RegistryClientPactTest {
     void postBuildStatusSendsCompleteResultZip(MockServer mockServer, @TempDir Path workDir) throws Exception {
         RegistryClient client = newClient(mockServer, workDir);
         byte[] resultZip = ResultPackager.zipReport("{\"mode\":\"api-report\"}".getBytes(StandardCharsets.UTF_8));
-        client.postBuildStatus(PACKAGE_ID, PUBLISH_ID, BuildStatus.COMPLETE, resultZip, null);
+        client.postBuildStatus(BUILD_ID, BuildStatus.COMPLETE, resultZip, null);
     }
 
     @Test
@@ -154,7 +158,7 @@ class RegistryClientPactTest {
     void postBuildStatusSendsErrorMessage(MockServer mockServer, @TempDir Path workDir) {
         RegistryClient client = newClient(mockServer, workDir);
         assertThatCode(() ->
-                        client.postBuildStatus(PACKAGE_ID, PUBLISH_ID, BuildStatus.ERROR, null, "engine failed"))
+                        client.postBuildStatus(BUILD_ID, BuildStatus.ERROR, null, "engine failed"))
                 .doesNotThrowAnyException();
     }
 

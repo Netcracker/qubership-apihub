@@ -11,27 +11,32 @@ public final class LibrariesBackendPact {
 
     public static final String API_KEY = "test-api-key";
     public static final String BUILDER_ID = "builder-test-1";
-    public static final String PACKAGE_ID = "demo-pkg";
-    public static final String PUBLISH_ID = "pub-99";
+    public static final String LIBRARY_ID = "demo-lib";
+    public static final String BUILD_ID = "pub-99";
 
     public static final String STATE_NO_TASKS = "no java build tasks are available";
     public static final String STATE_TASK_QUEUED =
-            "a java-api-report task is queued for builder builder-test-1";
-    public static final String STATE_PUBLISH_EXISTS =
-            "java publish pub-99 exists for package demo-pkg";
+            "an import task is queued for builder builder-test-1";
+    public static final String STATE_BUILD_EXISTS =
+            "java build pub-99 exists for builder builder-test-1";
 
     public static final String TASK_CONFIG_JSON = """
             {
-              "publishId": "pub-99",
-              "packageId": "demo-pkg",
-              "buildType": "java-api-report",
-              "metadata": {"gav": "com.example:lib:1.0.0"}
+              "buildId": "pub-99",
+              "libraryId": "demo-lib",
+              "buildType": "import",
+              "metadata": {
+                "groupId": "com.example",
+                "artifactId": "lib",
+                "version": "2.0.0",
+                "previousVersion": "1.0.0"
+              }
             }
             """;
 
-    public static final String POLL_PATH = "/api/v2/java-builders/" + BUILDER_ID + "/tasks";
-    public static final String STATUS_PATH =
-            "/api/v3/packages/" + PACKAGE_ID + "/java-publish/" + PUBLISH_ID + "/status";
+    public static final String WORKER_VERSION = "0.1.0-SNAPSHOT";
+    public static final String POLL_PATH = "/api/v1/java-builders/" + BUILDER_ID + "/tasks";
+    public static final String STATUS_PATH = "/api/v1/java-builders/" + BUILDER_ID + "/status";
 
     /** Matches JTC's {@code multipart/form-data; boundary=...} header, any boundary value. */
     public static final String MULTIPART_CONTENT_TYPE_REGEX =

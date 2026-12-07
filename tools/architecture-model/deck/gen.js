@@ -271,7 +271,7 @@ const C = {
       ['Result sender', 'ZIP to /api/v3/…/publish/{id}/status'],
     ], 'Live and scaled in production'],
     [C.JTC, 'backend/java-task-consumer', BUTTER, [
-      ['Task poller', 'asks /api/v2/java-builders/{id}/tasks'],
+      ['Task poller', 'asks /api/v1/java-builders/{id}/tasks'],
       ['Build executor', 'maps build type to a pipeline'],
       ['jdiff-engine', 'ApiReport · ApiDiff · UpgradeImpact'],
       ['Jar resolver', 'Maven coordinates or OCI image layers'],

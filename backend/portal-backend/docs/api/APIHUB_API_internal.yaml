@@ -66,6 +66,99 @@ tags:
   - name: User profile
     description: APIs for user's personal settings.
 paths:
+  "/api/internal/packages/{workspaceId}/visibilityRoots":
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Roles
+      summary: Packages the caller may see in one workspace
+      description: |
+        Returns the roots `GetWorkspacePackageVisibilityRoots` computes for one workspace. A readable
+        parent stands for its descendants. An empty `roots` list matches nothing. A system administrator
+        receives the workspace id. libraries-backend uses this to scope library search the same way
+        portal search is scoped.
+      operationId: getWorkspacePackageVisibilityRoots
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          description: Top-level package id. It must not contain a dot.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - roots
+                properties:
+                  roots:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace is missing or outside the caller's scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  "/api/internal/packages/visibilityRoots":
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Roles
+      summary: Packages the caller may read
+      description: |
+        Returns the compressed roots of every package the caller may read. A readable parent stands for
+        its descendants. `unrestricted` is true for a system administrator and for an API key that can
+        read every package; `roots` is then empty and the caller is not limited by package. An empty
+        `roots` list with `unrestricted` false matches no package. libraries-backend uses this to filter
+        `GET /api/v1/libraries`.
+      operationId: getCallerPackageVisibilityRoots
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - unrestricted
+                  - roots
+                properties:
+                  unrestricted:
+                    type: boolean
+                  roots:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   "/api/v1/login/sso/{idpId}":
     get:
       x-nc-api-audience: noBWC

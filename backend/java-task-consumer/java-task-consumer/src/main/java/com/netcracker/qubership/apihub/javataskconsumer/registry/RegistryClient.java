@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -41,13 +42,14 @@ public final class RegistryClient {
     }
 
     public Optional<BuildTask> findTask() {
+        String version = URLEncoder.encode(config.workerVersion(), StandardCharsets.UTF_8);
         String url = config.backendBaseUrl()
-                + "/api/v2/java-builders/" + config.builderId() + "/tasks";
+                + "/api/v1/java-builders/" + encode(config.builderId()) + "/tasks?version=" + version;
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMinutes(2))
                     .header("api-key", config.apiKey())
-                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .GET()
                     .build();
             HttpResponse<byte[]> response = sendWithRetry(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 204 || response.body() == null || response.body().length == 0) {
@@ -66,19 +68,16 @@ public final class RegistryClient {
     }
 
     public void postBuildStatus(
-            String packageId,
-            String publishId,
+            String buildId,
             BuildStatus status,
             byte[] resultZip,
             String errorMessage
     ) throws IOException, InterruptedException {
         String url = config.backendBaseUrl()
-                + "/api/v3/packages/" + encode(packageId)
-                + "/java-publish/" + encode(publishId)
-                + "/status";
+                + "/api/v1/java-builders/" + encode(config.builderId()) + "/status";
         MultipartBody body = new MultipartBody()
                 .field("status", status.wireValue())
-                .field("builderId", config.builderId());
+                .field("buildId", buildId);
         if (status == BuildStatus.ERROR) {
             body.field("errors", errorMessage == null ? "unknown error" : errorMessage);
         } else if (status == BuildStatus.COMPLETE) {

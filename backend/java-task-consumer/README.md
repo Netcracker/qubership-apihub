@@ -16,6 +16,7 @@ libraries-backend  <-- HTTP poll + status -->  java-task-consumer
 
 | Build type | Engine pipeline | Tools |
 |------------|-----------------|-------|
+| `import` | `ApiReportPipeline`, then `ApiDiffPipeline` when `previousVersion` is set | japicmp |
 | `java-api-report` | `ApiReportPipeline` | japicmp (same jar as old and new) |
 | `java-api-diff` | `ApiDiffPipeline` | japicmp |
 | `java-upgrade-impact` | `UpgradeImpactPipeline` | japicmp + jdeps |
@@ -75,11 +76,16 @@ with `podman build --build-arg JAVA_BASE_TAG=21-alpine-latest .`.
 
 ### Helm
 
-The chart in `helm/java-task-consumer` is not part of the product chart yet.
+The chart in `helm/java-task-consumer` is not part of the product chart yet. `apihub.backendAddress` is the
+libraries-backend service, which serves the Java build queue.
+
+The container runs with a read-only root filesystem, so the chart mounts two `emptyDir` volumes: the task work
+directory (`storage.workDir.path`, the `WORK_DIR` of the worker) and the Maven local repository
+(`storage.mavenRepository.path`). Both are emptied when the pod restarts. Set `storage.*.sizeLimit` to cap them.
 
 ```bash
 helm upgrade --install jtc ./helm/java-task-consumer \
-  --set apihub.backendAddress=qubership-apihub-backend:8080 \
+  --set apihub.backendAddress=qubership-apihub-libraries-backend:8080 \
   --set apihub.accessToken=<token>
 ```
 
@@ -94,7 +100,7 @@ kubectl create secret generic jtc-registry-auth \
   --from-file=config.json=$HOME/.docker/config.json
 
 helm upgrade --install jtc ./helm/java-task-consumer \
-  --set apihub.backendAddress=qubership-apihub-backend:8080 \
+  --set apihub.backendAddress=qubership-apihub-libraries-backend:8080 \
   --set apihub.accessToken=<token> \
   --set registryAuth.existingSecret=jtc-registry-auth
 ```
@@ -138,10 +144,11 @@ The worker talks to the **libraries backend**, not to the main APIHUB backend. T
 
 | Operation | Method and path |
 |-----------|-----------------|
-| Take task | `POST /api/v2/java-builders/{builderId}/tasks`: `204` or a ZIP |
-| Status | `POST /api/v3/packages/{packageId}/java-publish/{publishId}/status` |
+| Take task | `POST /api/v1/java-builders/{builderId}/tasks`: `204` or a ZIP |
+| Status | `POST /api/v1/java-builders/{builderId}/status` |
 
-The task ZIP contains `config.json`. The result ZIP contains `report.json` (`DiffReport` from the proof of concept).
+The task ZIP contains `config.json`. The result ZIP contains `report.json` and, for an `import` build with a
+`previousVersion`, `diff.json` (each a `DiffReport`).
 Regenerate the Pact file with:
 
 ```bash

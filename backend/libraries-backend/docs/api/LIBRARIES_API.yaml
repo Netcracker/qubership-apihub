@@ -1,0 +1,2392 @@
+openapi: 3.0.3
+info:
+  title: APIHUB Libraries Backend API
+  description: |
+    Proposed API for `libraries-backend`, the planned service that tracks external library registries (Maven, npm,
+    Go modules), ingests parsed build output for each tracked library version, and serves Java build tasks to
+    [java-task-consumer](../../../java-task-consumer/README.md).
+
+    **Status: implemented.** This document is the HTTP-contract counterpart to
+    [data-model.md](../data-model.md) (the PostgreSQL schema) and follows the same conventions already
+    used by `portal-backend` (see `APIHUB_API.yaml`) wherever the two services' concepts line up: `library` mirrors
+    `package_group`, `library_version` mirrors `published_version`, roles and permissions are read from
+    `portal-backend`'s own catalogue rather than redefined here.
+
+    ## Design notes
+
+    - **Comparison.** `library_version_comparison` / `library_version_changes` (see data model) back a `changes`
+      sub-resource under a version, mirroring `portal-backend`'s `GET /packages/{packageId}/versions/{version}/changes`
+      and `.../changes/summary`. Unlike `portal-backend`, the comparison key also carries a `previousLibraryId`, so
+      a comparison can cross libraries (an upgrade-impact style diff), not only compare a version against its own
+      predecessor. A comparison is **not** created by a direct POST. The `import` build of a version that has a
+      predecessor computes it together with the inventory (see [`Build` queue](../data-model.md#build-queue)),
+      and the service writes the version, its content, and its comparison in one transaction. The `changes`
+      endpoints are read-only and return `404` for a version without a predecessor.
+    - **Worker status** is `POST /api/v1/java-builders/{builderId}/status` (multipart `buildId`, `status`, and
+      `data` or `errors`), grouped with poll under `/api/v1/java-builders/…` instead of a library-scoped v3 path.
+      The task ZIP's `config.json` carries `buildId` (same value as `build.build_id`).
+    - **Favorites and members use a resource style, not `portal-backend`'s action style.** `portal-backend` favors
+      a package via `POST /packages/{packageId}/favor` / `.../disfavor` and surfaces the result as an `isFavorite`
+      flag; the sketch for this service used a `favorites/libraries` collection with `PUT`/`DELETE` instead. Kept
+      as sketched — it is a valid, slightly more RESTful alternative — but it is a deliberate convention
+      divergence worth knowing about, not an oversight.
+    - **Members use `PUT` for a single upsert**, not `portal-backend`'s `POST` (bulk create) + `PATCH`
+      (add/remove one role) split. Simpler surface, sufficient for what the sketch asked for; revisit if bulk
+      member management turns out to be needed.
+    - **The import request names the version status, `draft` or `release`.** The version is created with that
+      status when its import build completes. Until then the version does not exist; the caller follows the
+      import with `GET /api/v1/builds/{buildId}/status`. `draft` requires `manage_draft_version`, and `release`
+      requires `manage_release_version`.
+    - **Version metadata is patched in place.** `PATCH /api/v1/libraries/{libraryId}/versions/{version}` changes
+      `status` and `labels`. A field that is omitted stays unchanged. An empty `labels` array clears the labels.
+      A status change requires the manage permission of the new status. A label change requires the manage
+      permission of the version's current status. A request that changes both requires both permissions.
+
+    - **Only `java` can import a version.** `language` accepts `java`, `go`, and `js` so a library can be tracked
+      in any of them, but only Java has a build worker. Importing a version of a `go` or `js` library answers
+      `400 LANGUAGE_NOT_SUPPORTED` rather than queueing a task nothing can run.
+
+    - **Registries and repositories are administrative.** Both endpoints require system administrator privileges:
+      they expose the internal base URLs of the configured registries, which an ordinary library reader does not
+      need.
+    - **Registries and repositories are read-only here.** `data-model.md` states registry credentials live in
+      config/secret store, not the database — these two endpoints expose what is already configured; they are
+      not a registry-management CRUD API.
+    - **Activity history** records library, version, and member changes. `GET /api/v1/activity` returns the
+      events the caller may read. `GET /api/v1/libraries/{libraryId}/activity` returns one library, including
+      a library that has been deleted. An import is recorded when its build has created the version. A queued
+      or failed import has no event.
+  contact:
+    name: Netcracker Opensource Group
+    email: opensourcegroup@netcracker.com
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  version: "0.1"
+  x-api-kind: no-BWC
+externalDocs:
+  description: Find out more about this project and repository documentation
+  url: https://github.com/Netcracker/qubership-apihub
+servers:
+  - url: https://{apihub}.qubership.org
+    description: Primary APIHUB server endpoint (use the apihub variable to select production, development, or staging).
+    variables:
+      apihub:
+        description: APIHUB subdomain/environment selector (apihub=production, dev.apihub=development, staging.apihub=staging).
+        enum:
+          - apihub
+          - dev.apihub
+          - staging.apihub
+        default: apihub
+security:
+  - BearerAuth: []
+  - CookieAuth: []
+  - api-key: []
+  - PersonalAccessToken: []
+tags:
+  - name: Registries
+    description: Configured external registries (Maven, npm, Go module hosts).
+  - name: Repositories
+    description: Repositories grouping libraries within a registry.
+  - name: Libraries
+    description: Tracked library management.
+  - name: Activity
+    description: History of library, version, and member changes.
+  - name: Versions
+    description: Library version management.
+  - name: Content
+    description: Parsed API inventory of a library version (classes and methods).
+  - name: Changes
+    description: Version comparison results.
+  - name: Builders
+    description: Java build worker poll/status endpoints (api-key only, used by java-task-consumer).
+  - name: Favorites
+    description: Per-user favorite libraries.
+  - name: Roles
+    description: Library member and role management.
+  - name: Search
+    description: Search across libraries, classes, and methods.
+  - name: Admin
+    description: APIs for technical administration.
+  - name: System
+    description: Service metadata endpoints.
+paths:
+  "/api/v1/registries":
+    get:
+      tags:
+        - Registries
+        - Admin
+      summary: Get configured registries
+      description: |
+        List the external registries (Maven, npm, Go module hosts) this service is configured to track.
+        Credentials are never returned; they live in the service's config/secret store, keyed by `registryId`.
+      operationId: getRegistries
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Registry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/registries/{registryId}/repositories":
+    get:
+      tags:
+        - Repositories
+        - Admin
+      summary: Get repositories
+      description: |
+        List repositories configured for one registry. A repository groups libraries within that registry — a distinct
+        Maven repository, a Go module host path, or an npm registry scope.
+      operationId: getRepositories
+      parameters:
+        - $ref: "#/components/parameters/registryId"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Repository"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/activity":
+    get:
+      tags:
+        - Activity
+      summary: Get activity history
+      description: |
+        Return the newest events first. Only events from libraries the caller may read are included. A caller
+        with no read access receives an empty `events` array. Deleting a library does not remove its events.
+      operationId: getActivity
+      parameters:
+        - name: onlyFavorite
+          in: query
+          description: When true, return only events of libraries the caller has favorited.
+          schema:
+            type: boolean
+            default: false
+        - name: textFilter
+          in: query
+          description: Filter by library name or by the name of the user or API key that caused the event.
+          schema:
+            type: string
+        - name: types
+          in: query
+          description: |
+            Filter by event group. Repeat the parameter or pass a comma-separated list.
+            * `library_members`: grant_role, update_role, delete_role.
+            * `library_management`: create_library, delete_library, patch_library_meta.
+            * `new_version`: import_version.
+            * `library_version`: patch_version_meta, delete_version.
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - library_members
+                - library_management
+                - new_version
+                - library_version
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityHistory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries":
+    get:
+      tags:
+        - Libraries
+      summary: Get libraries list
+      description: |
+        Retrieve the libraries list. Only libraries the caller may read are returned, and paging is applied after
+        that filter, matching `portal-backend`'s `GET /packages` behavior. Read includes the library's default
+        role, a direct library role, and read on the parent package, including ancestors and package default
+        roles. A system administrator receives every matching library.
+      operationId: getLibraries
+      parameters:
+        - name: repository
+          in: query
+          description: Filter by repository.
+          schema:
+            type: string
+        - name: language
+          in: query
+          description: Filter by language.
+          schema:
+            $ref: "#/components/schemas/LanguageEnum"
+        - name: parentPackageId
+          in: query
+          description: Filter by the `portal-backend` package group a library's docs surface under.
+          schema:
+            type: string
+        - name: textFilter
+          in: query
+          description: Filter by name/alias/description/coordinates.
+          schema:
+            type: string
+        - name: onlyFavorite
+          in: query
+          description: Filter to only favorite libraries for the caller.
+          schema:
+            type: boolean
+            default: false
+        - name: lastReleaseVersionDetails
+          in: query
+          description: |
+            When true, each library may include `lastReleaseVersionDetails` with the latest release version
+            and a slim change summary against its previous version (portal-backend package list shape, for UI
+            reuse). Omitted on a library that has no release version.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  libraries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Library"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - Libraries
+      summary: Create a library
+      description: Start tracking a new library in APIHUB.
+      operationId: postLibraries
+      requestBody:
+        description: Library for creation
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Library"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                LibraryAlreadyExists:
+                  value:
+                    status: 409
+                    code: "LIBRARY_ALREADY_EXISTS"
+                    message: "A library with the same repository and coordinates is already tracked as library $libraryId"
+                    params:
+                      libraryId: "QS.CloudQSS.commons"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Libraries
+      summary: Get library
+      operationId: getLibrary
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Library"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Libraries
+      summary: Update library
+      description: Partially update a library's metadata. Coordinates, repository, and language are immutable after creation.
+      operationId: patchLibrary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryUpdate"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Library"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Libraries
+      summary: Delete library
+      description: Soft-delete a library and, by cascade, its versions, members, and favorites.
+      operationId: deleteLibrary
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/activity":
+    get:
+      tags:
+        - Activity
+      summary: Get activity history for a library
+      description: |
+        Return the newest events of one library first. Requires read on the library. A deleted library keeps
+        its history, and read is checked the same way as for a live library. An import event is recorded when
+        the build has created the version.
+      operationId: getLibraryActivity
+      parameters:
+        - $ref: "#/components/parameters/libraryId"
+        - name: textFilter
+          in: query
+          description: Filter by the name of the user or API key that caused the event.
+          schema:
+            type: string
+        - name: types
+          in: query
+          description: |
+            Filter by event group. Repeat the parameter or pass a comma-separated list.
+            * `library_members`: grant_role, update_role, delete_role.
+            * `library_management`: create_library, delete_library, patch_library_meta.
+            * `new_version`: import_version.
+            * `library_version`: patch_version_meta, delete_version.
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - library_members
+                - library_management
+                - new_version
+                - library_version
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityHistory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Versions
+      summary: Get library versions list
+      operationId: getLibraryVersions
+      parameters:
+        - name: status
+          in: query
+          description: Filter by version status.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/VersionStatusEnum"
+        - name: textFilter
+          in: query
+          description: Filter by version string or label.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LibraryVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - Versions
+      summary: Import a library version
+      description: |
+        Queue an `import` build for a version of an already-tracked library and return its `buildId`.
+        The library's existing `repository` and `coordinates` resolve the artifact to pull. This request supplies
+        the version string, the `status` the version is created with (`draft` or `release`), and the
+        `previousVersion` the comparison is computed against. An empty `previousVersion` imports the version
+        with no comparison.
+        The build runs asynchronously through the [java build worker loop](#tag/Builders). When it completes, the
+        service creates the version, its classes, its methods, and its comparison, in one transaction. Until then
+        the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or
+        `error`.
+      operationId: importLibraryVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryVersionImport"
+      responses:
+        "202":
+          description: Accepted. The import build is queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryVersionImportResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PreviousVersionNotFound:
+                  value:
+                    status: 400
+                    code: "3105"
+                    message: "Previous version 2.17.0 of library my-lib is not found"
+                InvalidStatus:
+                  value:
+                    status: 400
+                    code: "9"
+                    message: "Value 'archived' is not allowed for parameter status"
+                LanguageNotSupported:
+                  value:
+                    status: 400
+                    code: "3102"
+                    message: "Importing a version is not supported for language 'go'; only 'java' has a build worker"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                VersionAlreadyExists:
+                  value:
+                    status: 409
+                    code: "LIBRARY_VERSION_ALREADY_EXISTS"
+                    message: "This version is already imported for the library"
+                ImportAlreadyRunning:
+                  value:
+                    status: 409
+                    code: "3107"
+                    message: "Version 2.17.2 of library my-lib is already being imported by build 6f1c2a9e-0d7b-4c55-9e8e-3b1f2d4a7c10"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/builds/{buildId}/status":
+    parameters:
+      - name: buildId
+        in: path
+        required: true
+        description: Build id returned by the import request.
+        schema:
+          type: string
+    get:
+      tags:
+        - Versions
+      summary: Get the status of a build
+      description: |
+        Returns the status of a build, such as the `import` build that `POST .../versions` queued. Poll it until
+        `status` is `complete`, when the version exists with all its content, or `error`, when `message` holds the
+        build error and no version was created. Requires read access to the library of the build.
+      operationId: getBuildStatus
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The build is not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                BuildNotFound:
+                  value:
+                    status: 404
+                    code: "3305"
+                    message: "Build 6f1c2a9e-0d7b-4c55-9e8e-3b1f2d4a7c10 is not found"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/available-versions":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Versions
+      summary: Get versions available for import
+      description: |
+        List the versions of the library that its registry has and that are not imported yet, newest first.
+        The service reads `maven-metadata.xml` of the library's coordinates from the configured registry on
+        every call. A version that is imported and not deleted is left out; a deleted version is listed again,
+        because it can be imported again. Requires `manage_draft_version` or `manage_release_version`.
+      operationId: getAvailableLibraryVersions
+      parameters:
+        - name: textFilter
+          in: query
+          description: Return only the versions that contain this text, matched case-insensitively.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableVersions"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                LanguageNotSupported:
+                  value:
+                    status: 400
+                    code: "3102"
+                    message: "Importing a version is not supported for language 'go'; only 'java' has a build worker"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The library is not found, or its registry has no metadata for the artifact.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                LibraryNotFound:
+                  value:
+                    status: 404
+                    code: "3000"
+                    message: "Library my-lib is not found"
+                ArtifactNotFound:
+                  value:
+                    status: 404
+                    code: "3103"
+                    message: "Artifact com.example:demo-lib is not found in repository 'maven-remote'"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "502":
+          description: The registry is unreachable, answered with an error, or returned metadata that cannot be parsed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                RegistryRequestFailed:
+                  value:
+                    status: 502
+                    code: "3104"
+                    message: "Failed to read artifact metadata from registry 'central'"
+  "/api/v1/libraries/{libraryId}/versions/{version}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+    get:
+      tags:
+        - Versions
+      summary: Get library version
+      operationId: getLibraryVersion
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryVersionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Versions
+      summary: Update library version
+      description: |
+        Update the status and the labels of an imported version.
+        A field that is omitted stays unchanged. An empty `labels` array replaces the labels with none.
+        The array is replaced as a whole.
+
+        Changing `status` requires the manage permission of the new status: `manage_draft_version` for
+        `draft`, and `manage_release_version` for `release`. Changing `labels` requires the manage permission
+        of the version's current status. A request that changes both requires both permissions.
+      operationId: patchLibraryVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryVersionPatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryVersion"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                EmptyPatch:
+                  value:
+                    status: 400
+                    code: "10"
+                    message: "At least one of status and labels is required"
+                InvalidStatus:
+                  value:
+                    status: 400
+                    code: "9"
+                    message: "Value 'archived' is not allowed for parameter status"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryVersionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Versions
+      summary: Delete library version
+      operationId: deleteLibraryVersion
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryVersionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions/{version}/classes":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+    get:
+      tags:
+        - Content
+      summary: Get library version classes
+      description: |
+        Paginated list of the classes of a library version, ordered by qualified name. The list is empty until
+        the version's build has finished.
+      operationId: getLibraryVersionClasses
+      parameters:
+        - name: textFilter
+          in: query
+          description: >-
+            Case-insensitive substring of the qualified class name. '.' and '$' match the same nested-class
+            separator.
+          schema:
+            type: string
+          example: "StringUtils"
+        - name: kind
+          in: query
+          description: Filter by class kind.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ClassKindEnum"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LibraryClass"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryVersionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions/{version}/classes/{classId}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+      - name: classId
+        in: path
+        required: true
+        description: Class identifier, URL-encoded.
+        schema:
+          type: string
+    get:
+      tags:
+        - Content
+      summary: Get library class
+      description: One class of a library version with its methods and constructors.
+      operationId: getLibraryVersionClass
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryClassDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The version or the class is not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions/{version}/changes/summary":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+    get:
+      tags:
+        - Changes
+      summary: Get version comparison summary
+      description: |
+        Counts of changes by severity and change type between this version and a previous one. If
+        `previousLibraryId`/`previousVersion` are not specified, the previous **release** version of this library
+        is used, matching `portal-backend`'s `previousVersion`/`previousVersionPackageId` convention. Returns `404`
+        if no comparison has been computed yet for the resolved pair — see [design notes](#description) on how a
+        comparison is produced.
+      operationId: getLibraryVersionChangesSummary
+      parameters:
+        - $ref: "#/components/parameters/previousLibraryId"
+        - $ref: "#/components/parameters/previousVersion"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ComparisonNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions/{version}/changes":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+    get:
+      tags:
+        - Changes
+      summary: Get version changes
+      description: |
+        Paginated list of individual class/method-level changes for a version comparison. Each change names the
+        class it belongs to and that class's kind (`class`, `interface`, `enum`, or `annotation`).
+      operationId: getLibraryVersionChanges
+      parameters:
+        - $ref: "#/components/parameters/previousLibraryId"
+        - $ref: "#/components/parameters/previousVersion"
+        - $ref: "#/components/parameters/severity"
+        - name: changeType
+          in: query
+          description: Filter by change type.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ChangeTypeEnum"
+        - name: classId
+          in: query
+          description: Filter to changes on one class (and, optionally, its methods).
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comparison:
+                    $ref: "#/components/schemas/ChangeSummary"
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Change"
+                  nestedChanges:
+                    type: array
+                    description: |
+                      One entry per changed class declared directly inside the class named by `classId`. Empty when
+                      `classId` is not given.
+                    items:
+                      $ref: "#/components/schemas/NestedClassChange"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ComparisonNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/system/info":
+    get:
+      tags:
+        - System
+      summary: Libraries service system information
+      description: |
+        Runtime facts about this service: `backendVersion` and the most recent `java-task-consumer` version seen on
+        poll (omitted until a worker has polled at least once).
+      operationId: getLibrariesSystemInfo
+      security:
+        - api-key: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibrariesSystemInfo"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/java-builders/{builderId}/tasks":
+    get:
+      tags:
+        - Builders
+      summary: Poll for a Java build task
+      description: |
+        Pull-worker poll used by `java-task-consumer`. The `version` query parameter identifies the worker
+        release; libraries-backend records it in memory for `GET /api/v1/system/info`. Task polling requires
+        sysadmin privileges. See [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md)
+        for the `config.json` schema inside the returned ZIP.
+      operationId: findFreeJavaBuilderTask
+      security:
+        - api-key: []
+      parameters:
+        - $ref: "#/components/parameters/builderId"
+        - name: version
+          in: query
+          required: true
+          description: Release version of the java-task-consumer worker.
+          schema:
+            type: string
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "200":
+          description: Task assigned.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "204":
+          description: No free tasks.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/java-builders/{builderId}/status":
+    post:
+      tags:
+        - Builders
+      summary: Post Java build status
+      description: |
+        Pull-worker status callback used by `java-task-consumer`. The worker identity is the path `builderId`
+        (same value as on `GET /api/v1/java-builders/{builderId}/tasks`). The build is identified by multipart
+        `buildId` from the task ZIP's `config.json`. See
+        [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md).
+      operationId: postJavaBuilderStatus
+      security:
+        - api-key: []
+      parameters:
+        - $ref: "#/components/parameters/builderId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - status
+                - buildId
+              properties:
+                status:
+                  $ref: "#/components/schemas/BuildStatusEnum"
+                buildId:
+                  type: string
+                  description: Identifier from the polled task's `config.json`; equals `build.build_id`.
+                data:
+                  type: string
+                  format: binary
+                  description: Required when `status=complete`. ZIP containing `report.json`.
+                errors:
+                  type: string
+                  description: Required when `status=error`. Human-readable error text.
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Build not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                BuildNotFound:
+                  value:
+                    status: 404
+                    code: "3305"
+                    message: "Build pub-99 is not found"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/favorites/libraries":
+    get:
+      tags:
+        - Favorites
+      summary: Get favorite libraries
+      description: List libraries favorited by the caller (the user is taken from the token info).
+      operationId: getFavoriteLibraries
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  libraries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Library"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/favorites/libraries/{libraryId}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    put:
+      tags:
+        - Favorites
+      summary: Favorite a library
+      description: Idempotent. Adds the library to the caller's favorites.
+      operationId: putFavoriteLibrary
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Favorites
+      summary: Unfavorite a library
+      description: Idempotent. Removes the library from the caller's favorites.
+      operationId: deleteFavoriteLibrary
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/availableRoles":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Roles
+      summary: Get available roles for a library
+      description: |
+        Roles the caller may assign on this library. Requires `read`. The list is every catalogue role at or
+        below the caller's highest rank, except `none`. That rank is the higher of the caller's direct roles
+        on the library and the roles available on the parent package. A system administrator receives every
+        role except `none`.
+      operationId: getLibraryAvailableRoles
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableRoles"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/members":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+    get:
+      tags:
+        - Roles
+      summary: Get the library's members list
+      description: |
+        Direct role assignments on the library. A user whose role list is empty is left out.
+      operationId: getLibraryMembers
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Member"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/members/{userId}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/userId"
+    put:
+      tags:
+        - Roles
+      summary: Set a member's roles
+      description: |
+        Upsert a user's role assignment on the library. Replaces the user's full role set on this library with
+        `roleIds`; send an empty array to clear direct roles (the user may still inherit a role from a parent
+        package group). Role identifiers are slugs from `portal-backend`'s own role catalogue — this service does
+        not define its own roles.
+      operationId: putLibraryMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roleIds
+              properties:
+                roleIds:
+                  type: array
+                  items:
+                    type: string
+                  example: ["editor"]
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Roles
+      summary: Remove a member
+      description: Removes the user's direct role assignment on the library.
+      operationId: deleteLibraryMember
+      responses:
+        "204":
+          description: No content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/LibraryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/search/libraries":
+    get:
+      tags:
+        - Search
+      summary: Search libraries
+      description: |
+        Full-text search over library name, alias, description, and coordinates inside one workspace.
+        `workspace` is the top-level package id and must not contain a dot. A library is returned only when
+        its parent package is one of the visibility roots portal-backend computes for that workspace, or a
+        descendant of one. A workspace whose default role is `none` stays out of the result for a caller
+        who cannot read it.
+      operationId: searchLibraries
+      parameters:
+        - name: workspace
+          in: query
+          required: true
+          description: Top-level package id to search. It must not contain a dot.
+          schema:
+            type: string
+            example: "QS"
+        - name: textFilter
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "jackson-databind"
+        - name: language
+          in: query
+          schema:
+            $ref: "#/components/schemas/LanguageEnum"
+        - name: repository
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  libraries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResultLibrary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/search/classes":
+    get:
+      tags:
+        - Search
+      summary: Search classes and methods
+      description: |
+        Full-text search over `library_class_search` / `library_method_search` inside one workspace (see
+        data model). `workspace` is required and is the same top-level package id as
+        `GET /api/v1/search/libraries`. A class is returned only when that library's parent is visible in
+        the workspace. It does not federate with `portal-backend`'s operation search.
+      operationId: searchClasses
+      parameters:
+        - name: workspace
+          in: query
+          required: true
+          description: Top-level package id to search. It must not contain a dot.
+          schema:
+            type: string
+        - name: textFilter
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "ObjectMapper"
+        - name: libraryId
+          in: query
+          description: Restrict the search to one library.
+          schema:
+            type: string
+        - name: version
+          in: query
+          description: Restrict the search to one library version. Requires `libraryId`.
+          schema:
+            type: string
+        - name: kind
+          in: query
+          description: Filter by class kind.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ClassKindEnum"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResultClass"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  parameters:
+    registryId:
+      name: registryId
+      in: path
+      required: true
+      description: Registry unique identifier.
+      schema:
+        type: string
+    libraryId:
+      name: libraryId
+      in: path
+      required: true
+      description: Library unique identifier.
+      schema:
+        type: string
+    version:
+      name: version
+      in: path
+      required: true
+      description: Library version string.
+      schema:
+        type: string
+        example: "2.17.1"
+    previousLibraryId:
+      name: previousLibraryId
+      in: query
+      description: |
+        Library to compare against, for a cross-library (upgrade-impact style) comparison. Defaults to this
+        library when not specified.
+      schema:
+        type: string
+    previousVersion:
+      name: previousVersion
+      in: query
+      description: |
+        Previous version to compare against. If neither `previousLibraryId` nor `previousVersion` is specified,
+        the previous **release** version of this library is used.
+      schema:
+        type: string
+    severity:
+      name: severity
+      in: query
+      description: Filter changes by severity.
+      schema:
+        type: array
+        items:
+          $ref: "#/components/schemas/ChangeSeverityEnum"
+    builderId:
+      name: builderId
+      in: path
+      required: true
+      description: Worker identity, generated by `java-task-consumer` on startup (or read from `JAVA_BUILDER_ID`).
+      schema:
+        type: string
+    userId:
+      name: userId
+      in: path
+      required: true
+      description: Login of the user.
+      schema:
+        type: string
+        example: user1221
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 100
+        maximum: 100
+        minimum: 1
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 0
+        minimum: 0
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalServerError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    LibraryNotFound:
+      description: |
+        The library is missing. A user who cannot read it, and an API key whose package scope does not
+        cover it, receive this same response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            LibraryNotFound:
+              value:
+                status: 404
+                code: "LIBRARY_NOT_FOUND"
+                message: "Library not found"
+    LibraryVersionNotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            LibraryVersionNotFound:
+              value:
+                status: 404
+                code: "LIBRARY_VERSION_NOT_FOUND"
+                message: "Library version not found"
+    ComparisonNotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            ComparisonNotFound:
+              value:
+                status: 404
+                code: "LIBRARY_COMPARISON_NOT_FOUND"
+                message: "No comparison has been computed yet for this version pair"
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: apihub-access-token
+    api-key:
+      type: apiKey
+      in: header
+      name: api-key
+    PersonalAccessToken:
+      type: apiKey
+      in: header
+      name: X-Personal-Access-Token
+  schemas:
+    LibrariesSystemInfo:
+      type: object
+      required:
+        - backendVersion
+      properties:
+        backendVersion:
+          type: string
+          description: Libraries-backend image version (`branch.commit.time` from CI).
+        javaTaskConsumerVersion:
+          type: string
+          description: |
+            Most recent `java-task-consumer` version seen on `GET /api/v1/java-builders/{builderId}/tasks`.
+            Omitted until a worker has polled at least once.
+    ErrorResponse:
+      type: object
+      required:
+        - status
+        - code
+        - message
+      properties:
+        status:
+          type: number
+        code:
+          type: string
+        message:
+          type: string
+        params:
+          type: object
+        debug:
+          type: string
+    LanguageEnum:
+      type: string
+      enum:
+        - java
+        - go
+        - js
+    RegistryTypeEnum:
+      type: string
+      enum:
+        - artifactory
+        - nexus
+    VersionStatusEnum:
+      type: string
+      enum:
+        - draft
+        - release
+    BuildStatusEnum:
+      type: string
+      description: "`none` means the build is queued and no worker has taken it yet."
+      enum:
+        - none
+        - running
+        - complete
+        - error
+    BuildTypeEnum:
+      type: string
+      enum:
+        - import
+        - java-upgrade-impact
+    ChangeSeverityEnum:
+      type: string
+      enum:
+        - breaking
+        - non-breaking
+        - annotation
+    ChangeTypeEnum:
+      type: string
+      enum:
+        - added
+        - removed
+        - changed
+        - deprecated
+    ClassKindEnum:
+      type: string
+      enum:
+        - class
+        - interface
+        - enum
+        - annotation
+        - record
+    Registry:
+      type: object
+      required:
+        - registryId
+        - type
+        - baseUrl
+      properties:
+        registryId:
+          type: string
+        type:
+          $ref: "#/components/schemas/RegistryTypeEnum"
+        baseUrl:
+          type: string
+          format: uri
+        name:
+          type: string
+    Repository:
+      type: object
+      required:
+        - repository
+        - registryId
+      properties:
+        repository:
+          type: string
+        registryId:
+          type: string
+    MavenCoordinates:
+      type: object
+      title: MavenCoordinates
+      required:
+        - groupId
+        - artifactId
+      properties:
+        groupId:
+          type: string
+          example: "com.fasterxml.jackson.core"
+        artifactId:
+          type: string
+          example: "jackson-databind"
+        classifier:
+          type: string
+    GoModuleCoordinates:
+      type: object
+      title: GoModuleCoordinates
+      required:
+        - modulePath
+      properties:
+        modulePath:
+          type: string
+          example: "github.com/spf13/cobra"
+    NpmCoordinates:
+      type: object
+      title: NpmCoordinates
+      required:
+        - packageName
+      properties:
+        packageName:
+          type: string
+          example: "lodash"
+        scope:
+          type: string
+          example: "@types"
+    LibraryCoordinates:
+      description: |
+        Shape depends on the sibling `language` field of the enclosing `Library`/`LibraryCreate` object: `maven`
+        for `java`, `modulePath` for `go`, `packageName`/`scope` for `js`.
+
+        On creation, Maven coordinates must use only letters, digits, `_`, `-` and `.`, and the artifact must exist
+        in the repository's registry. Otherwise the request fails with `400` (`3002` for malformed coordinates,
+        `3103` for an artifact the registry does not know).
+      oneOf:
+        - $ref: "#/components/schemas/MavenCoordinates"
+        - $ref: "#/components/schemas/GoModuleCoordinates"
+        - $ref: "#/components/schemas/NpmCoordinates"
+    LibraryCreate:
+      type: object
+      required:
+        - alias
+        - name
+        - language
+        - repository
+        - parentPackageId
+        - coordinates
+      properties:
+        alias:
+          type: string
+          description: Library short alias (abbreviation).
+          maxLength: 10
+          pattern: "^[a-zA-Z0-9-_]"
+        name:
+          type: string
+        description:
+          type: string
+        language:
+          $ref: "#/components/schemas/LanguageEnum"
+        repository:
+          type: string
+        parentPackageId:
+          description: |
+            `portal-backend` `package_group.id` this library's docs surface under. Required on creation: the
+            package must exist in `portal-backend`, and the caller needs the right to create packages in it.
+          type: string
+        coordinates:
+          $ref: "#/components/schemas/LibraryCoordinates"
+        defaultRole:
+          description: |
+            Role id from the portal-backend catalogue, stored in lowercase the same way a package stores it
+            (`viewer`, `editor`, `admin`, `none`, or a custom role id). Every authenticated user holds this
+            role on the library; an API key does not. The caller must be allowed to assign the role, and an
+            unknown id is rejected. Omitted means `viewer`.
+          type: string
+          default: "viewer"
+    LibraryUpdate:
+      type: object
+      description: The alias and the parent package are immutable because they form the library id.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        defaultRole:
+          description: |
+            Role id from the portal-backend catalogue, stored in lowercase. Every authenticated user holds
+            this role on the library; an API key does not. The caller must be allowed to assign the role.
+          type: string
+    Library:
+      allOf:
+        - $ref: "#/components/schemas/LibraryCreate"
+        - type: object
+          required:
+            - libraryId
+            - coordinatesKey
+            - isFavorite
+          properties:
+            libraryId:
+              type: string
+              description: |
+                Human-readable id: the `parentPackageId` and the `alias` joined with a dot. Immutable.
+              example: "QS.CloudQSS.commons"
+            coordinatesKey:
+              description: Normalized coordinates string the service computes on write, e.g. `groupId:artifactId`.
+              type: string
+              readOnly: true
+            isFavorite:
+              type: boolean
+              default: false
+            permissions:
+              type: array
+              description: |
+                Permissions the caller holds on this library. `GET /libraries/{libraryId}` returns the list:
+                the caller's direct roles on the library, plus the permissions of the parent package. A system
+                administrator receives every permission. Other operations that return this schema omit the field.
+              items:
+                type: string
+              example: ["read", "manage_draft_version", "manage_release_version"]
+            createdAt:
+              type: string
+              format: date-time
+            createdBy:
+              type: string
+            lastReleaseVersionDetails:
+              description: |
+                Latest release version and its change summary versus the previous version. Present only when
+                `lastReleaseVersionDetails=true` and the library has a release version. `summary` is omitted when
+                that release has no stored comparison.
+              allOf:
+                - $ref: "#/components/schemas/LastReleaseVersionDetails"
+    LastReleaseVersionDetails:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          description: Latest release version of the library (`status=release`, newest by `created_at`).
+          type: string
+          example: "2.17.1"
+        summary:
+          description: |
+            Slim change counts in the portal-backend package-list shape, so Portal UI helpers such as
+            `getBwcData` can reuse them. Filled from the release comparison's severity counts; unused portal
+            severities are 0.
+          allOf:
+            - $ref: "#/components/schemas/LastReleaseChangeSummary"
+    LastReleaseChangeSummary:
+      description: |
+        Numbers of changes between the latest release and its previous version, matching portal-backend
+        `ChangeSummary` field names.
+      type: object
+      properties:
+        breaking:
+          description: Number of changes that break backward compatibility.
+          type: integer
+          default: 0
+        semi-breaking:
+          description: |
+            Number of semi-breaking changes. Libraries do not classify this severity today; the field is
+            always 0 for UI shape compatibility.
+          type: integer
+          default: 0
+        deprecated:
+          description: |
+            Number of deprecated changes as a portal severity. Libraries count deprecation as a change type,
+            not a severity; the field is always 0 for UI shape compatibility.
+          type: integer
+          default: 0
+        non-breaking:
+          description: Number of non-breaking changes.
+          type: integer
+          default: 0
+        annotation:
+          description: Number of annotation changes.
+          type: integer
+          default: 0
+        unclassified:
+          description: |
+            Number of unclassified changes. Libraries do not classify this severity today; the field is
+            always 0 for UI shape compatibility.
+          type: integer
+          default: 0
+    LibraryVersionImport:
+      type: object
+      required:
+        - version
+        - status
+      properties:
+        version:
+          type: string
+          example: "2.17.1"
+        status:
+          description: |
+            Status the version is created with when the import build completes. `draft` requires
+            `manage_draft_version`; `release` requires `manage_release_version`.
+          allOf:
+            - $ref: "#/components/schemas/VersionStatusEnum"
+        labels:
+          type: array
+          items:
+            type: string
+        previousVersion:
+          description: |
+            Version of this library the comparison is computed against. An empty value imports the version with no
+            comparison. A non-empty value must be an imported version other than `version`; its status does not
+            matter, because the diff build resolves both artifacts from the registry.
+          type: string
+          example: "2.17.0"
+    LibraryVersionPatch:
+      type: object
+      description: |
+        At least one of `status` and `labels` is required. An omitted field stays unchanged.
+      properties:
+        status:
+          description: |
+            New status. `draft` requires `manage_draft_version`. `release` requires `manage_release_version`.
+            The check uses this status, not the version's current status.
+          allOf:
+            - $ref: "#/components/schemas/VersionStatusEnum"
+        labels:
+          description: |
+            Replaces the version's labels. An empty array clears them. Omitted leaves the labels unchanged.
+            Requires the manage permission of the version's current status.
+          type: array
+          items:
+            type: string
+          example: ["lts"]
+    LibraryVersionImportResponse:
+      type: object
+      required:
+        - buildId
+      properties:
+        buildId:
+          type: string
+          description: Id of the queued import build. Poll `GET /api/v1/builds/{buildId}/status` with it.
+    BuildStatus:
+      type: object
+      required:
+        - buildId
+        - buildType
+        - libraryId
+        - version
+        - status
+        - message
+      properties:
+        buildId:
+          type: string
+        buildType:
+          $ref: "#/components/schemas/BuildTypeEnum"
+        libraryId:
+          type: string
+        version:
+          type: string
+        status:
+          $ref: "#/components/schemas/BuildStatusEnum"
+        message:
+          type: string
+          description: The build error when `status` is `error`; empty otherwise.
+    LibraryVersion:
+      type: object
+      required:
+        - libraryId
+        - version
+        - status
+        - statistics
+      properties:
+        libraryId:
+          type: string
+        version:
+          type: string
+        previousVersion:
+          type: string
+        status:
+          $ref: "#/components/schemas/VersionStatusEnum"
+        labels:
+          type: array
+          items:
+            type: string
+        metadata:
+          type: object
+          description: Holds `buildId`, the id of the import build that created the version.
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        statistics:
+          allOf:
+            - $ref: "#/components/schemas/LibraryVersionStatistics"
+    LibraryVersionStatistics:
+      type: object
+      description: >-
+        Totals of the classes the version declares, nested ones included. They are computed when the version is
+        imported and are all zero until the import build finishes.
+      required:
+        - classCount
+        - interfaceCount
+        - enumCount
+        - annotationTypeCount
+      properties:
+        classCount:
+          type: integer
+          description: Total number of classes.
+        interfaceCount:
+          type: integer
+          description: Total number of interfaces.
+        enumCount:
+          type: integer
+          description: Total number of enums.
+        annotationTypeCount:
+          type: integer
+          description: Total number of annotation types.
+    AvailableVersions:
+      type: object
+      required:
+        - versions
+      properties:
+        versions:
+          type: array
+          items:
+            type: object
+            required:
+              - version
+            properties:
+              version:
+                type: string
+                example: "2.17.2"
+    ChangeSummary:
+      type: object
+      required:
+        - comparisonId
+        - libraryId
+        - version
+        - previousLibraryId
+        - previousVersion
+        - changeCounts
+      properties:
+        comparisonId:
+          type: string
+        libraryId:
+          type: string
+        version:
+          type: string
+        previousLibraryId:
+          type: string
+        previousVersion:
+          type: string
+        changeCounts:
+          description: >-
+            Counts per change type (`added`, `removed`, `changed`, `deprecated`) and severity
+            (`breaking`, `non-breaking`, `annotation`). Every key is present. A key with no changes is 0.
+          type: object
+          additionalProperties:
+            type: integer
+          example:
+            added: 0
+            removed: 0
+            changed: 0
+            deprecated: 0
+            breaking: 0
+            non-breaking: 0
+            annotation: 0
+        openCount:
+          type: integer
+        noContent:
+          type: boolean
+        builderVersion:
+          type: string
+        lastActive:
+          type: string
+          format: date-time
+    Change:
+      type: object
+      required:
+        - changeId
+        - classId
+        - kind
+        - changeType
+        - severity
+      properties:
+        changeId:
+          type: string
+        classId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+        methodId:
+          description: Omitted for a class-level change.
+          type: string
+        changeType:
+          $ref: "#/components/schemas/ChangeTypeEnum"
+        severity:
+          $ref: "#/components/schemas/ChangeSeverityEnum"
+        description:
+          type: string
+        details:
+          description: Raw japicmp/jdeps entry — old/new signature, etc.
+          type: object
+    NestedClassChange:
+      type: object
+      required:
+        - classId
+        - kind
+        - status
+        - severity
+      properties:
+        classId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+        status:
+          description: "`added` or `removed` when the class itself was added or removed, `changed` otherwise."
+          type: string
+          enum:
+            - added
+            - removed
+            - changed
+        severity:
+          description: The most severe severity among the class's changes.
+          $ref: "#/components/schemas/ChangeSeverityEnum"
+    AvailableRoles:
+      type: object
+      required:
+        - roles
+      properties:
+        roles:
+          type: array
+          description: Roles the caller may assign, highest rank first.
+          items:
+            $ref: "#/components/schemas/Role"
+    ActivityHistory:
+      type: object
+      required:
+        - events
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityHistoryItem"
+    ActivityHistoryItem:
+      type: object
+      required:
+        - date
+        - principal
+        - libraryId
+        - libraryName
+        - eventType
+      properties:
+        date:
+          type: string
+          format: date-time
+          description: When the event was recorded.
+        principal:
+          $ref: "#/components/schemas/ActivityPrincipal"
+        libraryId:
+          type: string
+        libraryName:
+          type: string
+          description: Library name at read time, including a library that has since been deleted.
+        eventType:
+          type: string
+          enum:
+            - create_library
+            - delete_library
+            - patch_library_meta
+            - import_version
+            - patch_version_meta
+            - delete_version
+            - grant_role
+            - update_role
+            - delete_role
+        params:
+          type: object
+          description: |
+            Fields depend on `eventType`. `create_library` and `delete_library` have no params.
+            `patch_library_meta` has `libraryMeta` (changed fields, rendered as text such as
+            `name from 'Old' to 'New'`), plus `oldName`/`newName`, `oldDescription`/`newDescription`,
+            and `oldDefaultRole`/`newDefaultRole` for the fields that changed.
+            `import_version` has `version`, `status`, and, when set, `previousVersion`.
+            `patch_version_meta` has `version`, `versionMeta` (rendered the same way as `libraryMeta`),
+            and `oldStatus`/`newStatus` or `oldVersionLabels`/`newVersionLabels`.
+            `delete_version` has `version` and `status`.
+            `grant_role`, `update_role`, and `delete_role` have `memberId`, `memberName`, and `roles`
+            (`roleId`, `role`). `grant_role` is the first assignment. `update_role` replaces an existing one.
+    ActivityPrincipal:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          enum:
+            - user
+            - apiKey
+        id:
+          type: string
+          description: User id, or API key id when `type` is `apiKey`.
+        name:
+          type: string
+        email:
+          type: string
+          description: Present for a user when the directory returned it.
+        avatarUrl:
+          type: string
+    Role:
+      type: object
+      description: A role from the portal-backend catalogue.
+      required:
+        - roleId
+        - role
+        - permissions
+        - rank
+      properties:
+        roleId:
+          type: string
+          description: Role id, the lowercase slug the catalogue stores.
+          example: editor
+        role:
+          type: string
+          description: Display name.
+          example: Editor
+        readOnly:
+          type: boolean
+          description: True when the role cannot be changed or deleted in portal-backend.
+        permissions:
+          type: array
+          items:
+            type: string
+          example: ["read", "manage_draft_version", "manage_release_version"]
+        rank:
+          type: integer
+          description: A caller may assign this role when their highest role rank is at least this value.
+    Member:
+      type: object
+      required:
+        - user
+        - roles
+      properties:
+        user:
+          type: object
+          properties:
+            userId:
+              type: string
+            name:
+              type: string
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              roleId:
+                type: string
+              role:
+                type: string
+              inheritedFrom:
+                description: Present when the role is inherited from a parent `portal-backend` package group, not assigned directly.
+                type: object
+                properties:
+                  packageId:
+                    type: string
+                  kind:
+                    type: string
+                  name:
+                    type: string
+    SearchResultLibrary:
+      type: object
+      required:
+        - libraryId
+        - name
+      properties:
+        libraryId:
+          type: string
+        name:
+          type: string
+        alias:
+          type: string
+        language:
+          $ref: "#/components/schemas/LanguageEnum"
+        repository:
+          type: string
+        coordinatesKey:
+          type: string
+    LibraryClass:
+      type: object
+      required:
+        - classId
+        - kind
+        - qualifiedName
+        - deprecated
+        - methodCount
+        - constructorCount
+        - fieldCount
+      properties:
+        classId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+        qualifiedName:
+          type: string
+        packageName:
+          type: string
+        modifiers:
+          type: array
+          items:
+            type: string
+        deprecated:
+          type: boolean
+        methodCount:
+          description: Number of methods declared by the class, constructors excluded.
+          type: integer
+        constructorCount:
+          description: Number of constructors declared by the class.
+          type: integer
+        fieldCount:
+          description: Number of fields declared by the class.
+          type: integer
+    SignatureTypeRef:
+      type: object
+      required:
+        - start
+        - end
+        - qualifiedName
+      properties:
+        start:
+          description: Start offset of this type token in the parent member `signature` (UTF-8 byte index).
+          type: integer
+        end:
+          description: End offset (exclusive) of this type token in the parent member `signature`.
+          type: integer
+        qualifiedName:
+          description: Fully-qualified Java type name as it appears in the japicmp signature.
+          type: string
+        classId:
+          description: >-
+            Present when the same fully-qualified name exists in this version's class inventory (`GET .../classes`);
+            the UI can link to `classes/{classId}`.
+          type: string
+    LibraryMethod:
+      type: object
+      required:
+        - classId
+        - methodId
+        - name
+        - signature
+        - deprecated
+      properties:
+        classId:
+          type: string
+        methodId:
+          type: string
+        name:
+          type: string
+        signature:
+          type: string
+        typeRefs:
+          description: Java type tokens from the signature and whether each type can be linked in this version.
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureTypeRef"
+        modifiers:
+          type: array
+          items:
+            type: string
+        deprecated:
+          type: boolean
+    LibraryClassDetails:
+      allOf:
+        - $ref: "#/components/schemas/LibraryClass"
+        - type: object
+          required:
+            - methods
+            - constructors
+            - fields
+            - nestedClasses
+          properties:
+            nestedClasses:
+              type: array
+              description: Classes declared directly inside the class. Deeper levels are listed by their own class.
+              items:
+                $ref: "#/components/schemas/LibraryNestedClass"
+            methods:
+              type: array
+              description: Methods declared by the class, constructors excluded.
+              items:
+                $ref: "#/components/schemas/LibraryMethod"
+            constructors:
+              type: array
+              items:
+                $ref: "#/components/schemas/LibraryMethod"
+            fields:
+              type: array
+              items:
+                $ref: "#/components/schemas/LibraryField"
+    LibraryNestedClass:
+      type: object
+      required:
+        - classId
+        - kind
+      properties:
+        classId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+    LibraryField:
+      type: object
+      required:
+        - classId
+        - signature
+      properties:
+        classId:
+          type: string
+        signature:
+          type: string
+        typeRefs:
+          description: Java type tokens from the field signature and whether each type can be linked in this version.
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureTypeRef"
+    SearchResultClass:
+      type: object
+      required:
+        - libraryId
+        - version
+        - classId
+        - qualifiedName
+      properties:
+        libraryId:
+          type: string
+        version:
+          type: string
+        classId:
+          type: string
+        qualifiedName:
+          type: string
+        packageName:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+        methodId:
+          description: Present when the match is on a method rather than the class itself.
+          type: string
+        signature:
+          description: Present together with `methodId`.
+          type: string

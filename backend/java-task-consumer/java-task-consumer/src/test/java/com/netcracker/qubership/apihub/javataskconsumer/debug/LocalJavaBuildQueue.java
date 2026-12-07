@@ -23,13 +23,13 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(LocalJavaBuildQueue.class);
     private static final Pattern POLL =
-            Pattern.compile("^/api/v2/java-builders/([^/]+)/tasks$");
+            Pattern.compile("^/api/v1/java-builders/([^/]+)/tasks$");
     private static final Pattern STATUS =
-            Pattern.compile("^/api/v3/packages/([^/]+)/java-publish/([^/]+)/status$");
+            Pattern.compile("^/api/v1/java-builders/([^/]+)/status$");
 
     private final String apiKey;
     private final Map<String, Deque<byte[]>> queues = new ConcurrentHashMap<>();
-    private final Set<String> publishes = ConcurrentHashMap.newKeySet();
+    private final Set<String> buildIds = ConcurrentHashMap.newKeySet();
     private final Map<String, CompletableFuture<PublishResult>> waiters = new ConcurrentHashMap<>();
     private HttpServer server;
 
@@ -47,18 +47,18 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
         return bound;
     }
 
-    public void enqueue(String builderId, byte[] zip, String packageId, String publishId) {
-        publishes.add(publishKey(packageId, publishId));
-        waiters.computeIfAbsent(publishId, id -> new CompletableFuture<>());
+    public void enqueue(String builderId, byte[] zip, String buildId) {
+        buildIds.add(buildId);
+        waiters.computeIfAbsent(buildId, id -> new CompletableFuture<>());
         Deque<byte[]> q = queues.computeIfAbsent(builderId, id -> new ArrayDeque<>());
         synchronized (q) {
             q.addLast(zip.clone());
         }
-        log.info("Enqueued publishId={} for builderId={}", publishId, builderId);
+        log.info("Enqueued buildId={} for builderId={}", buildId, builderId);
     }
 
-    public CompletableFuture<PublishResult> watch(String publishId) {
-        return waiters.computeIfAbsent(publishId, id -> new CompletableFuture<>());
+    public CompletableFuture<PublishResult> watch(String buildId) {
+        return waiters.computeIfAbsent(buildId, id -> new CompletableFuture<>());
     }
 
     @Override
@@ -70,10 +70,7 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
 
     private void handleApi(HttpExchange exchange) throws IOException {
         try {
-            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-                send(exchange, 405, new byte[0], null);
-                return;
-            }
+            String method = exchange.getRequestMethod();
             String key = exchange.getRequestHeaders().getFirst("api-key");
             if (!apiKey.equals(key)) {
                 send(exchange, 401, new byte[0], null);
@@ -82,12 +79,27 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
             String path = exchange.getRequestURI().getPath();
             Matcher poll = POLL.matcher(path);
             if (poll.matches()) {
+                if (!"GET".equalsIgnoreCase(method)) {
+                    send(exchange, 405, new byte[0], null);
+                    return;
+                }
+                String version = exchange.getRequestURI().getQuery() == null
+                        ? null
+                        : parseQuery(exchange.getRequestURI().getQuery()).get("version");
+                if (version == null || version.isBlank()) {
+                    send(exchange, 400, new byte[0], null);
+                    return;
+                }
                 handlePoll(exchange, poll.group(1));
                 return;
             }
             Matcher status = STATUS.matcher(path);
             if (status.matches()) {
-                handleStatus(exchange, status.group(1), status.group(2));
+                if (!"POST".equalsIgnoreCase(method)) {
+                    send(exchange, 405, new byte[0], null);
+                    return;
+                }
+                handleStatus(exchange, status.group(1));
                 return;
             }
             send(exchange, 404, new byte[0], null);
@@ -112,23 +124,23 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
         send(exchange, 200, zip, "application/zip");
     }
 
-    private void handleStatus(HttpExchange exchange, String packageId, String publishId)
-            throws IOException {
-        if (!publishes.contains(publishKey(packageId, publishId))) {
-            send(exchange, 404, new byte[0], null);
-            return;
-        }
+    private void handleStatus(HttpExchange exchange, String pathBuilderId) throws IOException {
         byte[] body = exchange.getRequestBody().readAllBytes();
         String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
         MultipartForm form = MultipartForm.parse(contentType, body);
+        String buildId = form.text("buildId");
+        if (buildId == null || !buildIds.contains(buildId)) {
+            send(exchange, 404, new byte[0], null);
+            return;
+        }
         String status = form.text("status");
         send(exchange, 204, new byte[0], null);
         if (status == null || "running".equals(status)) {
             return;
         }
         PublishResult result = new PublishResult(status, form.text("errors"), form.bytes("data"));
-        watch(publishId).complete(result);
-        log.info("Status {} for publishId={}", status, publishId);
+        watch(buildId).complete(result);
+        log.info("Status {} for buildId={} builderId={}", status, buildId, pathBuilderId);
     }
 
     private static void send(HttpExchange exchange, int code, byte[] body, String contentType)
@@ -145,13 +157,20 @@ public final class LocalJavaBuildQueue implements AutoCloseable {
         exchange.close();
     }
 
-    private static String publishKey(String packageId, String publishId) {
-        return packageId + "/" + publishId;
-    }
-
     public record PublishResult(String status, String errors, byte[] resultZip) {
         public boolean complete() {
             return "complete".equals(status);
         }
+    }
+
+    private static Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new java.util.HashMap<>();
+        for (String part : query.split("&")) {
+            int eq = part.indexOf('=');
+            if (eq > 0) {
+                params.put(part.substring(0, eq), part.substring(eq + 1));
+            }
+        }
+        return params;
     }
 }
