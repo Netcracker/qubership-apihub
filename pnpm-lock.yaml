@@ -1363,7 +1363,7 @@ importers:
         specifier: ^0.2.2
         version: 0.2.2
       rxjs:
-        specifier: ^7.8.1
+        specifier: ^7.8.2
         version: 7.8.2
       uuid:
         specifier: ^11.1.0
@@ -2409,7 +2409,7 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(supports-color@5.5.0)
       rxjs:
-        specifier: ^7.8.1
+        specifier: ^7.8.2
         version: 7.8.2
       ts-event-bus:
         specifier: 4.1.1
