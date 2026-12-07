@@ -99,8 +99,8 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
             language: 'java',
             parentPackageId: value.parentGroup,
             description: value.description,
-            // TODO(libraries-backend): Omitting defaultRole makes the service store "viewer", but a library's default
-            // role still grants nothing. Wait for the service to apply the default role's permissions.
+            // TODO(libraries-backend): The service rejects "none" with 400 4005 (its role catalogue leaves it out),
+            // so a private library cannot be created until it accepts "none" as packages do. Omitted means "viewer".
             defaultRole: value.isPrivate ? PRIVATE_PACKAGE_ROLE : undefined,
             repository: value.repository.trim(),
             coordinates: {

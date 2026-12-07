@@ -130,12 +130,19 @@ export function setPreviousLibraryVersion(query: URLSearchParams, previous?: Pre
   if (previous?.previousVersion) query.set(PREVIOUS_VERSION_SEARCH_PARAM, previous.previousVersion)
 }
 
-export function toChangesSummary(counts: LibraryChangesSummaryDto['changeCounts']): JavaChangesSummary {
-  // TODO(libraries-backend): Comparisons with changes still omit zero severities and mix change types with severities;
-  // default missing severities to 0 until the service returns every key.
+export const NO_JAVA_CHANGES: JavaChangesSummary = {
+  [BREAKING_CHANGE_SEVERITY]: 0,
+  [NON_BREAKING_CHANGE_SEVERITY]: 0,
+  [ANNOTATION_CHANGE_SEVERITY]: 0,
+}
+
+export function toChangesSummary(
+  counts: Pick<LibraryChangesSummaryDto['changeCounts'], keyof JavaChangesSummary>,
+): JavaChangesSummary {
+  // The service puts change types and severities in one object; the summary shows only the severities.
   return {
-    [BREAKING_CHANGE_SEVERITY]: counts?.breaking ?? 0,
-    [NON_BREAKING_CHANGE_SEVERITY]: counts?.['non-breaking'] ?? 0,
-    [ANNOTATION_CHANGE_SEVERITY]: counts?.annotation ?? 0,
+    [BREAKING_CHANGE_SEVERITY]: counts.breaking,
+    [NON_BREAKING_CHANGE_SEVERITY]: counts['non-breaking'],
+    [ANNOTATION_CHANGE_SEVERITY]: counts.annotation,
   }
 }

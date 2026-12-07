@@ -16,7 +16,7 @@ import { FrontTruncatedText } from '@portal/routes/root/LibraryPage/FrontTruncat
 import { ContractsSummary } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/ContractsSummary'
 import { SummaryPanels } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummaryPanel'
 import { SummarySection } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummarySection'
-import { toChangesSummary } from './javaapi/javaApi'
+import { NO_JAVA_CHANGES } from './javaapi/javaApi'
 import { getLibraryVersionPath, type LibraryVersionPageProps } from './libraryVersion'
 import { useLibraryChangesSummary } from './useLibraryChanges'
 
@@ -40,7 +40,7 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
       if (error) return EMPTY_VALUE
       if (isLoading) return LOADING_VALUE
     }
-    const counts = version.previousVersion ? changesSummary : toChangesSummary(undefined)
+    const counts = version.previousVersion ? changesSummary : NO_JAVA_CHANGES
     if (!counts) return EMPTY_VALUE
     return (
       <Box display="flex" alignItems="center">

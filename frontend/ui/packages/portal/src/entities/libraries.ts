@@ -237,11 +237,9 @@ export type LibraryChangesSummaryDto = Readonly<{
   version: string
   previousLibraryId: Key
   previousVersion: string
-  // The service leaves the field out when the comparison found no changes (noContent: true)
-  changeCounts?: Readonly<
-    Partial<
-      Record<'breaking' | 'non-breaking' | 'annotation' | 'added' | 'removed' | 'changed' | 'deprecated', number>
-    >
+  // Every severity and change type, 0 when absent from the comparison
+  changeCounts: Readonly<
+    Record<'breaking' | 'non-breaking' | 'annotation' | 'added' | 'removed' | 'changed' | 'deprecated', number>
   >
 }>
 
