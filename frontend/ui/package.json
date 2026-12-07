@@ -43,7 +43,7 @@
     "@stoplight/json-ref-resolver": "3.1.6",
     "@stoplight/spectral-core": "1.16.1",
     "@stoplight/spectral-functions": "1.7.1",
-    "@stoplight/spectral-rulesets": "1.14.1",
+    "@stoplight/spectral-rulesets": "1.23.1",
     "@stoplight/types": "13.20.0",
     "@stoplight/yaml": "4.3.0",
     "@tanstack/react-query": "^4.43.0",
