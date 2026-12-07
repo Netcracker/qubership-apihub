@@ -5,7 +5,7 @@ import { JavaApiChangesClassListBuilder, type JavaApiClassListItem } from '@netc
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import type { LibraryChangesDto, LibraryChangesSummaryDto } from '@portal/entities/libraries'
+import type { LibraryChangeDto, LibraryChangesDto, LibraryChangesSummaryDto } from '@portal/entities/libraries'
 import { useAutoFetchInfinitePages } from '@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
@@ -26,6 +26,9 @@ type LibraryChangesResult = {
   data: Readonly<{ classes: readonly JavaApiClassListItem[] }> | null | undefined
   isLoading: boolean
   error: Error | null
+  hasNextPage: boolean | undefined
+  isFetchingNextPage: boolean
+  fetchNextPage: () => void
 }
 
 type LibraryChangesSummaryResult = {
@@ -67,7 +70,8 @@ export function useLibraryChangesSummary(
 export function useLibraryChanges(
   libraryId: Key | undefined,
   version: string | undefined,
-  previous?: PreviousLibraryVersion,
+  previous: PreviousLibraryVersion | undefined,
+  loadAll: boolean,
 ): LibraryChangesResult {
   const queryKey = [CHANGES_QUERY_KEY, libraryId, version, previous?.previousLibraryId, previous?.previousVersion]
   const { data, isLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
@@ -93,19 +97,41 @@ export function useLibraryChanges(
     isFetchingNextPage: isFetchingNextPage,
     hasNextPage: hasNextPage,
     fetchNextPage: fetchNextPage,
-    enabled: !error,
+    enabled: loadAll && !error,
   })
   const result = useMemo(() => {
     if (!data) return undefined
-    if (data.pages.some(page => page === null)) return null
-    const changes = data.pages.flatMap(page => page?.changes ?? [])
-    return { classes: new JavaApiChangesClassListBuilder({ changes }).build() }
-  }, [data])
-  const hasPendingPages = !!hasNextPage && !error
+    return buildLibraryChanges(data.pages, hasNextPage)
+  }, [data, hasNextPage])
   return {
     data: result,
-    isLoading: isLoading || isFetchingNextPage || hasPendingPages,
+    isLoading: isLoading,
     error: error,
+    hasNextPage: hasNextPage,
+    isFetchingNextPage: isFetchingNextPage,
+    fetchNextPage: fetchNextPage,
+  }
+}
+
+export function buildLibraryChanges(
+  pages: readonly (LibraryChangesDto | null)[],
+  hasNextPage: boolean | undefined,
+): Readonly<{ classes: readonly JavaApiClassListItem[] }> | null {
+  if (pages.some(page => page === null)) return null
+  const changes: LibraryChangeDto[] = pages.flatMap(page => page?.changes ?? [])
+  const firstRowIndices = new Map<string, number>()
+  changes.forEach((row: LibraryChangeDto, index: number) => {
+    if (!firstRowIndices.has(row.classId)) firstRowIndices.set(row.classId, index)
+  })
+  const classes: JavaApiClassListItem[] = new JavaApiChangesClassListBuilder({ changes }).build()
+  const lastClassId: string | undefined = changes[changes.length - 1]?.classId
+  return {
+    classes: classes
+      // Rows of a class are contiguous, so only the last loaded class can still be incomplete.
+      .filter((javaClass: JavaApiClassListItem) => !hasNextPage || javaClass.className !== lastClassId)
+      .sort((left: JavaApiClassListItem, right: JavaApiClassListItem) =>
+        firstRowIndices.get(left.className)! - firstRowIndices.get(right.className)!,
+      ),
   }
 }
 

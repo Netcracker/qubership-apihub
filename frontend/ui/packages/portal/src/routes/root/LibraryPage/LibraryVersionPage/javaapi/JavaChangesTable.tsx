@@ -1,4 +1,4 @@
-import { styled, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
+import { Skeleton, styled, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
 import type { Path } from '@remix-run/router'
 import {
   type ColumnDef,
@@ -32,6 +32,7 @@ import {
   REPLACE_ACTION_TYPE,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { OperationChanges } from '@netcracker/qubership-apihub-ui-shared/entities/operation-changelog'
+import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import {
   type ColumnModel,
@@ -66,9 +67,19 @@ type JavaChangesTableProps = Readonly<{
   classes: ReadonlyArray<JavaApiClassListItem>
   prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
   onLinkClick: () => void
+  fetchNextPage?: () => void
+  hasNextPage?: boolean
+  isNextPageFetching?: boolean
 }>
 
-export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({ classes, prepareLinkFn, onLinkClick }) => {
+export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
+  classes,
+  prepareLinkFn,
+  onLinkClick,
+  fetchNextPage,
+  hasNextPage,
+  isNextPageFetching,
+}) => {
   const [containerWidth, setContainerWidth] = useState(DEFAULT_CONTAINER_WIDTH)
   const [columnSizingInfo, setColumnSizingInfo] = useState<ColumnSizingInfoState>()
   const [, setHandlingColumnSizing] = useState<ColumnSizingState>({})
@@ -129,6 +140,9 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({ classes, prep
   })
   useEffect(() => setColumnSizing(actualColumnSizing), [setColumnSizing, actualColumnSizing])
 
+  const ref = useRef<HTMLDivElement>(null)
+  useIntersectionObserver(ref, isNextPageFetching, hasNextPage, fetchNextPage)
+
   return (
     <TableContainer ref={tableContainerRef}>
       <Table aria-label="JavaAPI changes">
@@ -159,7 +173,16 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({ classes, prep
               {row.getIsExpanded() && <JavaChangesSubTable changes={row.original.changes} />}
             </Fragment>
           ))}
-          {!classes.length && (
+          {hasNextPage && (
+            <TableRow>
+              {COLUMN_MODELS.map((column, index) => (
+                <TableCell key={column.name} ref={index === 0 ? ref : undefined}>
+                  <Skeleton variant="rectangular" width="80%" />
+                </TableCell>
+              ))}
+            </TableRow>
+          )}
+          {!classes.length && !hasNextPage && (
             <TableRow>
               <TableCell colSpan={COLUMN_MODELS.length}>No changes match your filters.</TableCell>
             </TableRow>

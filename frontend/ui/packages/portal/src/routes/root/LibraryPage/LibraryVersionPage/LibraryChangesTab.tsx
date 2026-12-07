@@ -31,7 +31,6 @@ import { useLibraryChanges, useLibraryChangesSummary } from './useLibraryChanges
 export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo(({ version }) => {
   const [query] = useSearchParams()
   const previous = getPreviousLibraryVersion(query)
-  const { data, isLoading, error } = useLibraryChanges(version.libraryId, version.version, previous)
   const { data: changesSummary, error: summaryError } = useLibraryChangesSummary(
     version.libraryId,
     version.version,
@@ -40,12 +39,19 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
   const [searchValue, setSearchValue] = useState('')
   const [javaType] = useJavaTypeFilter()
   const [severityFilters, setSeverityFilters] = useSeverityFiltersSearchParam()
+  const filtersActive = !!searchValue || !!javaType || severityFilters.length > 0
+  const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useLibraryChanges(
+    version.libraryId,
+    version.version,
+    previous,
+    filtersActive,
+  )
   const { hideFiltersPanel, toggleHideFiltersPanel } = usePortalPageSettingsContext()
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
   const matchingClasses = filterJavaClasses(data?.classes ?? [], searchValue, javaType)
   const classes = severityFilters.length
-    ? matchingClasses.filter(({ changes }) => {
+    ? matchingClasses.filter(({ changes }: JavaApiClassListItem) => {
       return changes.some(({ severity }: JavaApiChangeDescription) => severityFilters.includes(severity))
     })
     : matchingClasses
@@ -66,7 +72,14 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
 
   let body = (
     <ListBox>
-      <JavaChangesTable classes={classes} prepareLinkFn={prepareLinkFn} onLinkClick={onLinkClick} />
+      <JavaChangesTable
+        classes={classes}
+        prepareLinkFn={prepareLinkFn}
+        onLinkClick={onLinkClick}
+        fetchNextPage={fetchNextPage}
+        hasNextPage={hasNextPage}
+        isNextPageFetching={isFetchingNextPage}
+      />
     </ListBox>
   )
   if (isLoading) body = <LoadingIndicator />
