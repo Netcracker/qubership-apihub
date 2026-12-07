@@ -154,7 +154,7 @@
     "@stoplight/eslint-config": "^3.0.0",
     "@stoplight/scripts": "^9.2.0",
     "@types/jest": "catalog:",
-    "@types/lodash": "4.17.27",
+    "@types/lodash": "4.17.28",
     "@types/lodash.isequalwith": "4.4.9",
     "@types/lodash.pickby": "4.6.9",
     "@types/postman-collection": "^3.5.11",

@@ -105,7 +105,7 @@
     "@types/httpsnippet": "^1.23.0",
     "@types/jest": "catalog:",
     "@types/json-schema": "^7.0.15",
-    "@types/lodash": "^4.17.27",
+    "@types/lodash": "^4.17.28",
     "@types/node": "catalog:",
     "@types/prop-types": "^15.7.15",
     "@types/react": "^18.3.31",
