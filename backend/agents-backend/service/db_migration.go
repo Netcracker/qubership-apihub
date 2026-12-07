@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 	log "github.com/sirupsen/logrus"
@@ -77,6 +78,15 @@ func (d *dbMigrationServiceImpl) createStoredMigrationsTable() error {
 
 func (d *dbMigrationServiceImpl) Migrate(basePath string) (currentMigrationNum int, newMigrationNum int, migrationRequired bool, err error) {
 	log.Infof("Schema Migration: start")
+	{
+		opts := d.cp.GetConnection().Options()
+		log.Infof("Schema Migration: connecting to DB host=%s db=%s user=%s", opts.Addr, opts.Database, opts.User)
+		if _, pingErr := d.cp.GetConnection().Exec("SELECT 1"); pingErr != nil {
+			log.Errorf("Schema Migration: cannot connect to DB host=%s db=%s user=%s: %v", opts.Addr, opts.Database, opts.User, pingErr)
+			return 0, 0, false, fmt.Errorf("failed to connect to database %s at %s: %w", opts.Database, opts.Addr, pingErr)
+		}
+		log.Infof("Schema Migration: DB connection OK (db=%s)", opts.Database)
+	}
 
 	var currentMigrationNumber int
 	_, err = d.cp.GetConnection().QueryOne(pg.Scan(&currentMigrationNumber), `SELECT version FROM schema_migrations`)
@@ -99,6 +109,7 @@ func (d *dbMigrationServiceImpl) Migrate(basePath string) (currentMigrationNum i
 		}
 	}
 	newMigrationNumber := len(d.upMigrations)
+	log.Infof("Schema Migration: current DB version=%d, local migration files=%d", currentMigrationNumber, newMigrationNumber)
 	log.Infof("Schema Migration: calculating migrations to execute")
 	upMigrations, downMigrations, err := d.getRequiredMigrations(currentMigrationNumber, newMigrationNumber)
 	if err != nil {
@@ -113,7 +124,7 @@ func (d *dbMigrationServiceImpl) Migrate(basePath string) (currentMigrationNum i
 	if err != nil {
 		return 0, 0, false, err
 	}
-	log.Infof("Schema Migration: finished successfully")
+	log.Infof("Schema Migration: finished successfully (DB version %d -> %d)", currentMigrationNumber, newMigrationNumber)
 	return currentMigrationNumber, newMigrationNumber, true, nil
 }
 
@@ -151,9 +162,12 @@ func (d *dbMigrationServiceImpl) applyRequiredMigrations(upMigrations []entity.S
 				return fmt.Errorf("failed to remove applied down migration %v from stored_schema_migration: %w", downMigration.Num, err)
 			}
 		}
-		for _, upMigration := range upMigrations {
+		for upIdx, upMigration := range upMigrations {
+			log.Infof("Schema Migration: applying up migration %v (%d of %d)", upMigration.Num, upIdx+1, len(upMigrations))
+			migrationStarted := time.Now()
 			rs, err := tx.Exec(upMigration.SqlUp)
 			if err != nil {
+				log.Errorf("Schema Migration: up migration %v FAILED after %s: %v", upMigration.Num, time.Since(migrationStarted), err)
 				return fmt.Errorf("failed to apply local up migration %v: %w", upMigration.Num, err)
 			}
 			if upMigration.SqlDown != "" {
@@ -178,7 +192,7 @@ func (d *dbMigrationServiceImpl) applyRequiredMigrations(upMigrations []entity.S
 			if err != nil {
 				return fmt.Errorf("failed to store local up migration %v: %w", upMigration.Num, err)
 			}
-			log.Infof("successfully applied local up migration %v: %v rows affected", upMigration.Num, rs.RowsAffected())
+			log.Infof("successfully applied local up migration %v: %v rows affected, took %s", upMigration.Num, rs.RowsAffected(), time.Since(migrationStarted))
 		}
 		migrationEntity := entity.MigrationEntity{
 			Version: latestMigrationNum,
