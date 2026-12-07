@@ -1,9 +1,12 @@
 lockfile_version: '4'
-generated_at: '2026-11-30T21:41:17.426324+00:00'
+generated_at: '2026-12-07T13:22:37.958424+00:00'
 apm_version: 0.39.2
 manifest_targets:
+- agent-skills
 - claude
+- codex
 - cursor
+- gemini
 - opencode
 dependencies:
 - repo_url: _local/advanced-verification
@@ -18,13 +21,13 @@ dependencies:
   - .claude/skills/advanced-verification/SKILL.md
   - .claude/skills/advanced-verification/reference.md
   deployed_file_hashes:
-    .agents/skills/advanced-verification/SKILL.md: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
-    .agents/skills/advanced-verification/reference.md: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
-    .claude/skills/advanced-verification/SKILL.md: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
-    .claude/skills/advanced-verification/reference.md: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
+    .agents/skills/advanced-verification/SKILL.md: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
+    .agents/skills/advanced-verification/reference.md: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
+    .claude/skills/advanced-verification/SKILL.md: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
+    .claude/skills/advanced-verification/reference.md: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
   source: local
   local_path: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:990615a6f40b426741819b76d914882803ba36c54317141de61d8aa3630d7d63
+  content_hash: sha256:c65ce0c7a68e0504f81f4f6c99bceb38fa79f7d16820baeaa83cf32a60973d6d
 - repo_url: _local/agent-conventions
   name: agent-conventions
   version: 0.1.0
@@ -851,6 +854,21 @@ dependencies:
   source: local
   local_path: ./backend/portal-backend/agent-packages/apihub-backend-self-review
   content_hash: sha256:ca72bf6b167ccbeb0604f5579799e0fa1d44e4ebfa050023d078cddd4d52d4ec
+- repo_url: _local/apihub-dependency-update-review
+  name: apihub-dependency-update-review
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/apihub-dependency-update-review
+  - .agents/skills/apihub-dependency-update-review/SKILL.md
+  - .claude/skills/apihub-dependency-update-review
+  - .claude/skills/apihub-dependency-update-review/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/apihub-dependency-update-review/SKILL.md: sha256:0d92097afbe3fc888a13c46fda6a67339dc1ffecd2185d562bdbb66b6aaf038a
+    .claude/skills/apihub-dependency-update-review/SKILL.md: sha256:0d92097afbe3fc888a13c46fda6a67339dc1ffecd2185d562bdbb66b6aaf038a
+  source: local
+  local_path: ./agent-packages/apihub-dependency-update-review
+  content_hash: sha256:7e492fcb01aa063abc76baa9218e14e6243d48b3d5d761a85309d83e6e5c949b
 - repo_url: _local/apihub-deployment-authoring
   name: apihub-deployment-authoring
   version: 0.1.0
@@ -1669,6 +1687,2031 @@ dependencies:
     hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 deployments:
 - kind: project-relative
+  target: agent-skills
+  value: .agents/skills/advanced-verification
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/advanced-verification
+  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/advanced-verification/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/advanced-verification
+  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
+  content_hash: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/advanced-verification/reference.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/advanced-verification
+  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
+  content_hash: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/.env.after.example
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:57f0d9656d059d6042ca8991a18222a68f7e0a86c48f4815ec6c87375e1800f1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/.env.before.example
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:368deeb14380dcc4d4f5992fbf2aff913bfa38f879e52faf2a2d64560248d348
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/.gitignore
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:bcbf9b6a3e6d5132504f784e4103213451513470ae7cbbc8ec2e7ae8f3853d93
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:6e2e3b2e2014cfd205d52f90082f336d1d7893062b2f570c0315f385afa2fba4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/go.mod
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:bf0a3f8e6e57d4abbdfd015cd260ec354420186915b93ae89d53a256fe3f4f82
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/go.sum
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:85e94757b5e0e1cf41a234122cd15908552ffdd869722e976708d3a5a0157ca8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/apiutil/client.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:cc75666bc86dd92499c9bdf6941b469cbeee09214552a08085afa75b7d122bb2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/apiutil/client_test.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:6c60f4db39437bd0a8c0d9b805e126f7f4587a7f1e684db4f8fead286ae420f2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/artifact/write.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:2ea1b6802d38bf9bdac20354e70ff26a0603dcbbf88c54e20d9b30d618a6f71b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/artifact/write_test.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:1ab959c62816a640d7426b7cb1e8cb1d9597d49acca680531b98b32919064955
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/dbutil/db.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:eaf5a0efba96c6a41429fe71e777fa91538fb73fb0d6ec0032a30ccbecc4e111
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/errorreport/export.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:8bf2b51bb1c8714e6e5ec45d5c19bfd11fb6ccf7be4c631e383f62f1ba7756c1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/errorreport/findings.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:1ed1e3c14eaaff87497414a38772b4cbbef98ea331aef83b5830cf93fa142680
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/errorreport/report.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:2047c9c089bc9cdfc81a0afc658cf805fb162858f7b7296589a8f38b4cbf5dd8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/internal/errorreport/report_test.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:373e27c5fad48ea63db5b0c08b201b6a6465fd1ac0ef5a9bfcc50ba7929a429e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/references/database.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:deeb89a705b72657db86aacea0506d9c5e2e2ab7c6400f714a44f0df19cdc4a5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/references/error-builds-analysis.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:8fe9f7461273cda1863fef2815814355ddda5892319d4b367061b7769b0e1888
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/references/full-migration-analysis.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:355c622a06329083537f696e71d0a36daf0233ac369a6a056b754a60ff547444
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/references/local-tools.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:8ec155575e4b956eaf61bb0938429cdba5c635af40462f0f4a9fef1025925894
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/download-archive/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:1dafe001fd4a1828553191b01470fa07abe274b09b8f84381274222deb19d00f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/download-archive/main_test.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:bb388ea010a62a3909e9f2189c5d4986c63c8e23ae8ad238c118b7389da94a65
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/error-builds/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:44551e0d2cb6bfb6ac7c23fd98016220862377353f64dc64b5f7708a883ca443
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/error-builds/main_test.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:6dcc0c2a20a7149191545828317f49fa7f7e1cf5e618e537103ee42be614615a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/get-apihub/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:97b63661f3dfd177b2a21dcf60769b6b0414e8f6cb256263f5d2c5972e0303c1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/get-migration-report/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:eb964694112c7c4af79921f10cd98a00f96086c9ad22807dd05422a71b774f98
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/get-release-evidence/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:1b77cc8e3d265efed9669cb2b3f2f49e8f42d4e37b6a3b4c3fa5ec40eb5c2a1d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/get-suspicious-builds/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:6bcb328caf2f2ec3efb912a5eda8fcafd0fe86726eeea01a7d1ea563a8132f49
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/query-build-notifications/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:f99b93785858b7dcd8453e85cad00c6040fa44c52110ae4205124e201cbc55df
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/query-comparison/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:8aa1ba4d6cc7be81320b456d21d1d5fb90e6243abb68c0f055792ae9f7e695d4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/query-suspicious-build/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:9e42d16c2e114b2dd2b395b52e5b2e23f0bfaadeb477fdc3b1d70fba5726bf36
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/analyze-migration/scripts/query-version/main.go
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/analyze-migration
+  active_owner: ./agent-packages/analyze-migration
+  content_hash: sha256:0c2a880ac3f8d5fc78cec6e8a367cb7814b62622a59f8752a5733f2fcec40acb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-diff-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-diff/agent-packages/api-diff-authoring
+  active_owner: ./frontend/api-diff/agent-packages/api-diff-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-diff-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-diff/agent-packages/api-diff-authoring
+  active_owner: ./frontend/api-diff/agent-packages/api-diff-authoring
+  content_hash: sha256:f13fcb2d0bffa93acbbaeda2767c18a25889b8e72825d1fa12a6f7d5bf68247a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-diff-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-diff/agent-packages/api-diff-testing
+  active_owner: ./frontend/api-diff/agent-packages/api-diff-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-diff-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-diff/agent-packages/api-diff-testing
+  active_owner: ./frontend/api-diff/agent-packages/api-diff-testing
+  content_hash: sha256:49bc73ce484bc7bdbdc1589b77e42e4d8305f6b860c057facfa7cba02c2c78e8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  content_hash: sha256:1afd540c847b1edc15f4978c929bcc69dc0a3f9b858c49c183804bfbdb780b4d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-authoring/refactoring-notes.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
+  content_hash: sha256:6e03682401012b6133d38621a31e35644cdd7970f62827295ef1d64e6d2b40e5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-baseline-comparison
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-baseline-comparison/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
+  content_hash: sha256:ffb93f76f42853f784f8526c7ee6009dd059c7ccfc84123c55c2d918c2a40696
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-ci-linters
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-ci-linters/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
+  content_hash: sha256:5f91e7d00cb81a9ae220b319ceb3d891af2d24a485f212afc54952a380c9ad77
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:37de105ca9c574e22eb0ec32209691e402271626fce560435c9ede7eb5d54b06
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/analysis.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:ba5478fd992b1089abad600a1991e2add006469e83d10b1bb7e8f911e350dfbc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/backlog.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:bb8183cc81707e5b85c3a688265782aa29fd80fe367112c10feb5236f68680e7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/cases.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:a23a5189b927443d4d530d0467208ef1ab705991d3a4fd017b6e45844663058b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/extending.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:5fb83c4596ccfd412686475249da57585870b4eb28e57f53a4bc6cd709d2c01a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/handover.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:ff70f2ec2a5b8bb47c41c4a9a4d47e7e4ad032a9c9b1adaf2e5b0beda25860b5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/interview.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:06ed727960f500d1d05bc592af929d30759a90d164243ea2f76ca84d5ed1343c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/lessons.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:7a5fd82c8a80a9d1405e837ebd14ffb0dbb8cef7235c70edfec988aec35e8703
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/references/test-data.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:987b60cdb2d9020933ec4095da16a5dfead5c0f3141baf73724c99d61ecd4850
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/collect-issues.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:25ff363487dabba430e2de313e318d0dc873d3033832718e79a099740ee6565c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/download-attachments.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:d6a95092a6c625d3988d2d91fd8a565e473d006c5263f338fcba519754a59bcb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/dump-issues.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:eb1601155dcd207bf21a91c757b0a8b0e31e34ed894d71be87be75f7d60fb4de
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/fetch-comments.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:200733a6f2bb79f53bf9e39ab93f000130c58d313ae0325ce42970225a042661
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/lib.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:eb4e744f5749ea2ac4c9df736770240ac102fd2ea3d9990ac24294d8db720c20
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/list-attachments.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:d700952a130bb19bc56cd019683dfb098f5b9d2032b33128cddd73aa138d200e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/merge-issues.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:3b8fdb7e89ab87e9320dd6811eebfc44cf46774a935c89b4fab77c116c6c4ac9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/tidy-backlog.js
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:12c95d9f41c4a7241394ebde11de8c608f96a5885b96403472f62a41153eeb0c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/bundle.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:82afbfd7a4ee34b5fc69b9b50e09e7915df6128020bfdb083b02ff22f81f67b6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/baselines.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:06c6dd7238523ae3eb6b7dbc48211ee7b88bf50c28c7f126da324f3125e99af9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/compatibility.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:6160591ee3d289d7479347a9a90161db206eef7b9c9f13f69873358712712ce6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/composite.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:d2e150bcdaa25bd5b141c70acc9e4ed77b72259656d7372ca1befccaa8676460
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/copied.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:90109ced6de85908124e7958820016c7a77f715709db17673e172fbae2a4f06c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/json-schema.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:084f64d0ad21de1e0b9370966f950c9893378bf3002bd292b85ac81a70f1c3f3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/openapi-hiding-and-arrows.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:7c1c9acf4bb400cd20018fab8b189df611062dd14419bc316a8822caccf4edaa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/regression.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:fc28e32271bc87fea3c418f26c84915c00824b02e2e46343014f3c387358edcc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/asyncapi.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:8c71e13236938953d4c780b183f0ceacddda6cf6e27f3526fe945411072f1866
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/ddl.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:742bfa4c6ac20c7b41894d9edc9858df7f9cd99447c21379bf87a406d926e478
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/graphql.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:2c9acf6c208b951b8eefc48be4a02f668dd7710ae1cd3eb5501561dd0f18a1bb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:ecc6868ccb76a230e48410cefdd0b7d6ee8f505248118e1edc4cc2b821076301
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/lib.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:3a6f98d89e88bc75fbc78ebb5eb7c7d17ce89aea3f44b8c1a645218ab465924d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/pack.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:9d9e3e873e106083cd3c0253cc0c4c8d771ef1f6a965e7fee3f9f8e43fc5926f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/typescript-loader.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:25691ab3ecc2ead64b7107a5c8b0aec0926b85b5723056c320a1d9ac7b46e981
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/verify-files.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:b96dbf25544c91da5b02650ddd1d5c1fd6ab2b851dd2072189eb0f9e7016d759
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/verify.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:7a9e062e9ea6379cb86252ecf3012221319d65de15e04243aa3718edb193e685
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/results-sheet.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:1e061f658951a48b019b45df3843b3701a88faa9b1faebb813a1aa1b6751b817
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/backlog.config.json
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:226258fe578a1de499ffa0192aa9fb24f59dae0f5c2a39539954daed2980e6f8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/case-file.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:bef4c8f6c64c6e7fc9ded96b68341796fdf8f2be2c2d45e50279bdf8c586530e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/plan-README.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:fb846187f636d77efae6a6f84d25dd92f7227a4fb4fe3967a4d6c4338cfa0f13
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/start-page.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:02cdf2b15c6003d72f5e1f5dca740b1cabc7a633b9c842e72ba078602d073fe5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/test-plan.config.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:de9b113328f63101cab7750c54d96a4b72d025df6e3947113f33b8e5b6c9e475
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/tools-README.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
+  content_hash: sha256:fba278fc2b0d8f00890499b652ee331acfaf611fcf9f10fd4c4d041a00dd4999
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-review-session
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-review-session/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
+  content_hash: sha256:2b0d3054c658620cf64f3582917559a79cdfa2a71b5fc0e63921ffec8c2ca1a0
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:2fe03728f5228ad035d1c8a13745ee375d6d52e9310fde302f68b406c6c67691
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/review/async-api.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:17bb070138bd3f5078407a49e0352c9d994db1dddfffcdf73d13b987017fc51a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/review/ddlapi.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:22b705e446bd1e67aeb6880461b10f791a3129b91534ccd8763705410ffbf360
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/review/jso.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:f9663238234661343d0024f713d1592cb9d94ff4968a21184900bea7794e87a1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/review/json-schema.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:8f1c11d311ef9f0023358b1bd407c50acaf9997b6ca12cea65f0cfb7d4e9ec79
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-reviewing/review/openapi.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
+  content_hash: sha256:106e9f2144765fc15aad8a7478c4399923933e3b0038c0c9783ece7f224b55a0
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  content_hash: sha256:874973e5255f4264f6d0f61b6792b0bcf4a572c6b2660d074f5cc8933c8d24bb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-testing/openapi-suites.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
+  content_hash: sha256:38e2aa773556c7718b16f4842637916718d05517dd8ba8d3a50ba5a89ddeb735
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-using
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-doc-viewer-using/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
+  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
+  content_hash: sha256:6c68f3f93f8d6617ab714f4f68d90230a68b9413b1128bfb1b93aa859624ea85
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-build-result
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-authoring
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-build-result/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-authoring
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
+  content_hash: sha256:54f8aba3999ef32b3733d056f1d2e217ac565fd524357004acf410e2d2cadfc5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-notifications
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-authoring
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-notifications/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-authoring
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
+  content_hash: sha256:181da70f2248e29e6059731f9c520b7b17fdaf7f3999173ce4367cb095c3aa56
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-testing
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-testing
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-testing
+  content_hash: sha256:00069f76d7efa8164134377a248e26a98d7884edb212e8f3c6249a22c1b85e7a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-using
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-using
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-using
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-processor-using/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-processor/agent-packages/api-processor-using
+  active_owner: ./frontend/api-processor/agent-packages/api-processor-using
+  content_hash: sha256:fc16a03f0b59833b80c706d4dec1ea56a4714a090c4115ce0a2b1f51401f40b5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-unifier-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-unifier/agent-packages/api-unifier-authoring
+  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-unifier-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-unifier/agent-packages/api-unifier-authoring
+  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-authoring
+  content_hash: sha256:025fbfd81436cdf1d99a68557869bde8f9da04e5cb457870771a2c6b4497d063
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-unifier-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-unifier/agent-packages/api-unifier-testing
+  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-unifier-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-unifier/agent-packages/api-unifier-testing
+  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-testing
+  content_hash: sha256:b3d74453d8087102be143848365a1f13e32e9c2901399e1a61a81ed07537c455
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-add-go-service
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-add-go-service
+  active_owner: ./agent-packages/apihub-add-go-service
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-add-go-service/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-add-go-service
+  active_owner: ./agent-packages/apihub-add-go-service
+  content_hash: sha256:3c2502a443696c9d51206820af34277fdaaa93e11ce083c93bfb394dea0c2abe
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-adr
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-adr
+  active_owner: ./agent-packages/apihub-adr
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-adr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-adr
+  active_owner: ./agent-packages/apihub-adr
+  content_hash: sha256:dd5d9fe1bc8d7dea2427b45d114e0d0025ee776ddc73719e168121d6fc209a59
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-agent-developer
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/agent/agent-packages/apihub-agent-developer
+  active_owner: ./backend/agent/agent-packages/apihub-agent-developer
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-agent-developer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/agent/agent-packages/apihub-agent-developer
+  active_owner: ./backend/agent/agent-packages/apihub-agent-developer
+  content_hash: sha256:fdf3edabce498b791b02fa0263bcce2b9aa44d88e51fb11c0397c66bd4096603
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-developer
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-developer
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-developer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-developer
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
+  content_hash: sha256:334b7055717273c0956fe97a201185304eb2ceaeb3a8c2102e36d6dee07a96f0
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-developer/reference.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-developer
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
+  content_hash: sha256:80d651ef4bbdd992b81e0ffef6d909e63bd9addf022df5e7ee912d7a35484344
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-developer/scripts/check_migration_numbers.ps1
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-developer
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
+  content_hash: sha256:06cd16bd979552d1c13bae580f1d27867cd061d0ee99df38401bd117b1aa7778
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-developer/scripts/check_migration_numbers.sh
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-developer
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
+  content_hash: sha256:e51db198ad16afe9b7ed9e6d88de587d50b79de647856f0cf5d3e8eca89126f6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-self-review
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-self-review
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-backend-self-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./backend/portal-backend/agent-packages/apihub-backend-self-review
+  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
+  content_hash: sha256:ccee3c0de6e1badef2da7fd8204a95f44542f6eb85cad4bd618d221367c3e290
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-bug-fix
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-bug-fix/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-ci-failure-triage
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-ci-failure-triage/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-dependency-update-review
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-update-review
+  active_owner: ./agent-packages/apihub-dependency-update-review
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-dependency-update-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-update-review
+  active_owner: ./agent-packages/apihub-dependency-update-review
+  content_hash: sha256:0d92097afbe3fc888a13c46fda6a67339dc1ffecd2185d562bdbb66b6aaf038a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-deployment-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-deployment-authoring
+  active_owner: ./agent-packages/apihub-deployment-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-deployment-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-deployment-authoring
+  active_owner: ./agent-packages/apihub-deployment-authoring
+  content_hash: sha256:1904ed06142e724ea186089835e0480ecd611947c2668f316f4ee38147ce7826
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-deployment-followup
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-deployment-followup
+  active_owner: ./agent-packages/apihub-deployment-followup
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-deployment-followup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-deployment-followup
+  active_owner: ./agent-packages/apihub-deployment-followup
+  content_hash: sha256:bb5db3de0cfeff67c83ab8a35f9f229a88603aace307b408e6a7a382e33ebf27
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-api-trace
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-api-trace/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:f06d80ea4b4367b53de5c7b912742e4a62f97325abbcb29f70a5c7d5014a9f74
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-api-trace/references/api-sources.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:f216ebab108b0335a15c1514fc591bef3f47768dd17163d3465e8642620d2730
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-mockup-sync
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-mockup-sync/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:3a4bba81a726136d4e5183637761e3ad200844009fe920a989c6c3464aa40358
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-design-mockup-sync/references/mapping-conventions.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:1c3f7f2ee631dca27d6cf44ddfdc46bc50a246a26c9b447c31a0c0254ac967d6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-figma-mockups
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-figma-mockups/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:40a8957daee1c0f786783cf95fc318bf01e991cc115bfc13ac1adcd144feea0e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-figma-mockups/references/portal-figma-files.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:fb40ca51d646e62fdbe81382149cc229c7a953bb4a7bc56ec1cd21d9af276ddc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-frontend-gates
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-frontend-gates
+  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-frontend-gates/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-frontend-gates
+  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
+  content_hash: sha256:08f8f9b52a9d61f4388816ba32c7842a486c45ed215eff648c2a08e49200561e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-frontend-gates/scripts/validate.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-frontend-gates
+  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
+  content_hash: sha256:486686d3fe9df01348089cb13e9e6a678929a10546969f9beac806a2a2aac156
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:8611194dc754b225e768f860c7a2be9ce19a8601d06f6f64f708750820cb9a9c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design/templates/README.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:af644e87a05b9c7fa3e1f3fe2a6dceb4f0dcd54c386a1312658f731569d57ded
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design/templates/T1-single-flow.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:1297e9a4ae7a17b76d9710886e5b5fc20e02413644d3a6e01738729837591ebf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design/templates/T2-multi-zone.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:86abdbf7099b12605de4790e9c7ac6f3bb16ea060fe1c3772eac4aab8c141b4a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-functional-design/templates/T3-platform.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-design-authoring
+  active_owner: ./agent-packages/apihub-design-authoring
+  content_hash: sha256:9138e2478838048dc8ed20f04c2a53be05ba205086d1ccf33186f16a773e3cb4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-developer
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-developer/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-developer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: sha256:b33cb676a0226642857bf44259ed4569bcc412fd7eef72b168e8a5de19bac3cc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-developer/reference.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: sha256:57d60a8f737dc69687dbd21ae2616295e9a37ad90c77455f0d2c443def01542b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-self-review
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-self-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-go-self-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  content_hash: sha256:0a4914ca688a5cadfa0c8d046c1bcf620a4f78835ac3217b1e5c0fdeb31f65f2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-issue-analysis
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-issue-analysis/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-landing-refresh
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-landing-refresh
+  active_owner: ./agent-packages/apihub-landing-refresh
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-landing-refresh/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-landing-refresh
+  active_owner: ./agent-packages/apihub-landing-refresh
+  content_hash: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-mui-coding
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-mui-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-mui-coding/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-mui-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
+  content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-pr-review
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-pr-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-react-coding
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-react-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-react-coding
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-react-coding/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-react-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-react-coding
+  content_hash: sha256:f42afce4d303b7732a8bf9fe9381e2e9c1d1a476b30c8443dc57d3803ca51e92
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-release-announce
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-release-announce/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-task
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-task/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-autonomous-agent
+  active_owner: ./agent-packages/apihub-autonomous-agent
+  content_hash: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-typescript-coding
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-typescript-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-typescript-coding/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-typescript-coding
+  active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
+  content_hash: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-ui-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-ui-authoring
+  active_owner: ./frontend/ui/agent-packages/apihub-ui-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-ui-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-ui-authoring
+  active_owner: ./frontend/ui/agent-packages/apihub-ui-authoring
+  content_hash: sha256:5ec1b0bad72567e07c6ce4e3207fb5033b4cfd3da3437765271e53d75827685c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-unit-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-unit-testing
+  active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-unit-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ui/agent-packages/apihub-unit-testing
+  active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
+  content_hash: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-authoring
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-authoring
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-authoring
+  content_hash: sha256:63c68201cff68d70e550c83a34770f0559ba8359248190faba7da3b4fa7758bb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-testing
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-testing
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-testing
+  content_hash: sha256:1e309281f974d553b69285d82520e7cfea3c7e0337b586c798e580eacfa8fd8d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-using
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-using
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-using
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ddlapi-using/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/ddlapi/agent-packages/ddlapi-using
+  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-using
+  content_hash: sha256:e295636a50925a3ddf626f4ecaea900a647cf6f6dd0637300cfd16ee7cd1effb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/english-developer-style
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/english-developer-style/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/english-developer-style/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/github-ticket-implementation-planner
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/github-ticket-implementation-planner/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/github-ticket-implementation-planner/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  content_hash: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-authoring
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-authoring
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-authoring
+  content_hash: sha256:88d2586cecb3be0c2ce6e453f4c442266a30ed68d451cff8b5df64b72e23b904
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-testing
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-testing
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-testing
+  content_hash: sha256:2678e944ede68f22cf65a50c3b9a460b6f92449e6dc8ed10930397c758d7a56b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-using
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-using
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-using
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/json-crawl-using/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/json-crawl/agent-packages/json-crawl-using
+  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-using
+  content_hash: sha256:a6adfa4344f157506d304c886398577fe9b860390c4ba94cfb8405a4c547805e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/markdown-line-length-120
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/markdown-line-length-120/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/markdown-line-length-120/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  content_hash: sha256:cf4d9f61dfbf07b8b86145e07710ba008016294db891c574f2ec876a5a7a972f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:8ee9be8de77cde08ff70b55a5a6323c51b59352942615adc3a805026537f144b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:8e6d7f9bb652d770446d6afb7a7968bc42af0a2226a175cc819eb72899ad8d87
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:6e7a13bf41b12fb5bdbb13d7ac7d059a9b64cec4ffc9557e0d37a82c0e4f2c79
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-node-key-rename.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:cf508d9732c25e06428ea84eee124afb427c6c0de91735271ecd3f9f20254b22
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:026fe54366c8c6de4350dc17a4eec5553ab5c026b8367c970d86054a39539058
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/node-visibility/authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:715c86a9ea31b91edd7caf625ce82411fdfc88a0175b3f748072d0fde847dad2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/node-visibility/ddlapi.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:a8945401440060035907c66f79d124520351981a10d19544c951acf174c00400
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-authoring/node-visibility/general-approach.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
+  content_hash: sha256:a48e44182de1c955ecc071433544525a36c78d2297daced8ec8863d61367477a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-using
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-using
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-using
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-data-model-using/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./frontend/api-doc-viewer/agent-packages/next-data-model-using
+  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-using
+  content_hash: sha256:7896e1f4f85d7ad819e57b4aac99bfee3103b8a02a4b70dfa887c9b38a91ae92
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/postman-e2e-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/postman-collections/agent-packages/postman-e2e-authoring
+  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/postman-e2e-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/postman-collections/agent-packages/postman-e2e-authoring
+  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-authoring
+  content_hash: sha256:3aeaf73b1c27603818100756d384af1e8f7b23e9cfe134f0261abaf918b0d394
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/postman-e2e-followup
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/postman-collections/agent-packages/postman-e2e-followup
+  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/postman-e2e-followup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/postman-collections/agent-packages/postman-e2e-followup
+  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
+  content_hash: sha256:86015d721b3f518ac64716b035d93c536d1ea4bb2f811935048d37d067d56bfd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-authoring/pom.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-test-plan
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-test-plan/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-tests-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
+- kind: project-relative
   target: claude
   value: .claude/agents/frontend-verifier.md
   runtime: null
@@ -2306,7 +4349,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
+  content_hash: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
 - kind: project-relative
   target: claude
   value: .claude/skills/advanced-verification/reference.md
@@ -2315,7 +4358,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
+  content_hash: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
 - kind: project-relative
   target: claude
   value: .claude/skills/analyze-migration
@@ -3470,6 +5513,24 @@ deployments:
   content_hash: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
 - kind: project-relative
   target: claude
+  value: .claude/skills/apihub-dependency-update-review
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-update-review
+  active_owner: ./agent-packages/apihub-dependency-update-review
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-dependency-update-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-update-review
+  active_owner: ./agent-packages/apihub-dependency-update-review
+  content_hash: sha256:0d92097afbe3fc888a13c46fda6a67339dc1ffecd2185d562bdbb66b6aaf038a
+- kind: project-relative
+  target: claude
   value: .claude/skills/apihub-deployment-authoring
   runtime: null
   scope: project
@@ -4290,2013 +6351,6 @@ deployments:
 - kind: project-relative
   target: claude
   value: .claude/skills/ui-tests-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-testing
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
-  content_hash: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/advanced-verification
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/advanced-verification
-  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/advanced-verification/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/advanced-verification
-  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/advanced-verification/reference.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/advanced-verification
-  active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/.env.after.example
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:57f0d9656d059d6042ca8991a18222a68f7e0a86c48f4815ec6c87375e1800f1
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/.env.before.example
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:368deeb14380dcc4d4f5992fbf2aff913bfa38f879e52faf2a2d64560248d348
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/.gitignore
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:bcbf9b6a3e6d5132504f784e4103213451513470ae7cbbc8ec2e7ae8f3853d93
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:6e2e3b2e2014cfd205d52f90082f336d1d7893062b2f570c0315f385afa2fba4
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/go.mod
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:bf0a3f8e6e57d4abbdfd015cd260ec354420186915b93ae89d53a256fe3f4f82
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/go.sum
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:85e94757b5e0e1cf41a234122cd15908552ffdd869722e976708d3a5a0157ca8
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/apiutil/client.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:cc75666bc86dd92499c9bdf6941b469cbeee09214552a08085afa75b7d122bb2
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/apiutil/client_test.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:6c60f4db39437bd0a8c0d9b805e126f7f4587a7f1e684db4f8fead286ae420f2
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/artifact/write.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:2ea1b6802d38bf9bdac20354e70ff26a0603dcbbf88c54e20d9b30d618a6f71b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/artifact/write_test.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:1ab959c62816a640d7426b7cb1e8cb1d9597d49acca680531b98b32919064955
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/dbutil/db.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:eaf5a0efba96c6a41429fe71e777fa91538fb73fb0d6ec0032a30ccbecc4e111
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/errorreport/export.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:8bf2b51bb1c8714e6e5ec45d5c19bfd11fb6ccf7be4c631e383f62f1ba7756c1
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/errorreport/findings.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:1ed1e3c14eaaff87497414a38772b4cbbef98ea331aef83b5830cf93fa142680
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/errorreport/report.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:2047c9c089bc9cdfc81a0afc658cf805fb162858f7b7296589a8f38b4cbf5dd8
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/internal/errorreport/report_test.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:373e27c5fad48ea63db5b0c08b201b6a6465fd1ac0ef5a9bfcc50ba7929a429e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/references/database.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:deeb89a705b72657db86aacea0506d9c5e2e2ab7c6400f714a44f0df19cdc4a5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/references/error-builds-analysis.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:8fe9f7461273cda1863fef2815814355ddda5892319d4b367061b7769b0e1888
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/references/full-migration-analysis.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:355c622a06329083537f696e71d0a36daf0233ac369a6a056b754a60ff547444
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/references/local-tools.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:8ec155575e4b956eaf61bb0938429cdba5c635af40462f0f4a9fef1025925894
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/download-archive/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:1dafe001fd4a1828553191b01470fa07abe274b09b8f84381274222deb19d00f
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/download-archive/main_test.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:bb388ea010a62a3909e9f2189c5d4986c63c8e23ae8ad238c118b7389da94a65
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/error-builds/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:44551e0d2cb6bfb6ac7c23fd98016220862377353f64dc64b5f7708a883ca443
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/error-builds/main_test.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:6dcc0c2a20a7149191545828317f49fa7f7e1cf5e618e537103ee42be614615a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/get-apihub/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:97b63661f3dfd177b2a21dcf60769b6b0414e8f6cb256263f5d2c5972e0303c1
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/get-migration-report/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:eb964694112c7c4af79921f10cd98a00f96086c9ad22807dd05422a71b774f98
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/get-release-evidence/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:1b77cc8e3d265efed9669cb2b3f2f49e8f42d4e37b6a3b4c3fa5ec40eb5c2a1d
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/get-suspicious-builds/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:6bcb328caf2f2ec3efb912a5eda8fcafd0fe86726eeea01a7d1ea563a8132f49
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/query-build-notifications/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:f99b93785858b7dcd8453e85cad00c6040fa44c52110ae4205124e201cbc55df
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/query-comparison/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:8aa1ba4d6cc7be81320b456d21d1d5fb90e6243abb68c0f055792ae9f7e695d4
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/query-suspicious-build/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:9e42d16c2e114b2dd2b395b52e5b2e23f0bfaadeb477fdc3b1d70fba5726bf36
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/analyze-migration/scripts/query-version/main.go
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/analyze-migration
-  active_owner: ./agent-packages/analyze-migration
-  content_hash: sha256:0c2a880ac3f8d5fc78cec6e8a367cb7814b62622a59f8752a5733f2fcec40acb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-diff-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-diff/agent-packages/api-diff-authoring
-  active_owner: ./frontend/api-diff/agent-packages/api-diff-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-diff-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-diff/agent-packages/api-diff-authoring
-  active_owner: ./frontend/api-diff/agent-packages/api-diff-authoring
-  content_hash: sha256:f13fcb2d0bffa93acbbaeda2767c18a25889b8e72825d1fa12a6f7d5bf68247a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-diff-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-diff/agent-packages/api-diff-testing
-  active_owner: ./frontend/api-diff/agent-packages/api-diff-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-diff-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-diff/agent-packages/api-diff-testing
-  active_owner: ./frontend/api-diff/agent-packages/api-diff-testing
-  content_hash: sha256:49bc73ce484bc7bdbdc1589b77e42e4d8305f6b860c057facfa7cba02c2c78e8
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: sha256:1afd540c847b1edc15f4978c929bcc69dc0a3f9b858c49c183804bfbdb780b4d
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-authoring/refactoring-notes.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: sha256:6e03682401012b6133d38621a31e35644cdd7970f62827295ef1d64e6d2b40e5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-baseline-comparison
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-baseline-comparison/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-baseline-comparison
-  content_hash: sha256:ffb93f76f42853f784f8526c7ee6009dd059c7ccfc84123c55c2d918c2a40696
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-ci-linters
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-ci-linters/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-ci-linters
-  content_hash: sha256:5f91e7d00cb81a9ae220b319ceb3d891af2d24a485f212afc54952a380c9ad77
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:37de105ca9c574e22eb0ec32209691e402271626fce560435c9ede7eb5d54b06
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/analysis.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:ba5478fd992b1089abad600a1991e2add006469e83d10b1bb7e8f911e350dfbc
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/backlog.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:bb8183cc81707e5b85c3a688265782aa29fd80fe367112c10feb5236f68680e7
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/cases.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:a23a5189b927443d4d530d0467208ef1ab705991d3a4fd017b6e45844663058b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/extending.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:5fb83c4596ccfd412686475249da57585870b4eb28e57f53a4bc6cd709d2c01a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/handover.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:ff70f2ec2a5b8bb47c41c4a9a4d47e7e4ad032a9c9b1adaf2e5b0beda25860b5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/interview.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:06ed727960f500d1d05bc592af929d30759a90d164243ea2f76ca84d5ed1343c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/lessons.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:7a5fd82c8a80a9d1405e837ebd14ffb0dbb8cef7235c70edfec988aec35e8703
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/references/test-data.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:987b60cdb2d9020933ec4095da16a5dfead5c0f3141baf73724c99d61ecd4850
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/collect-issues.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:25ff363487dabba430e2de313e318d0dc873d3033832718e79a099740ee6565c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/download-attachments.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:d6a95092a6c625d3988d2d91fd8a565e473d006c5263f338fcba519754a59bcb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/dump-issues.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:eb1601155dcd207bf21a91c757b0a8b0e31e34ed894d71be87be75f7d60fb4de
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/fetch-comments.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:200733a6f2bb79f53bf9e39ab93f000130c58d313ae0325ce42970225a042661
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/lib.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:eb4e744f5749ea2ac4c9df736770240ac102fd2ea3d9990ac24294d8db720c20
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/list-attachments.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:d700952a130bb19bc56cd019683dfb098f5b9d2032b33128cddd73aa138d200e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/merge-issues.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:3b8fdb7e89ab87e9320dd6811eebfc44cf46774a935c89b4fab77c116c6c4ac9
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/backlog/tidy-backlog.js
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:12c95d9f41c4a7241394ebde11de8c608f96a5885b96403472f62a41153eeb0c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/bundle.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:82afbfd7a4ee34b5fc69b9b50e09e7915df6128020bfdb083b02ff22f81f67b6
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/baselines.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:06c6dd7238523ae3eb6b7dbc48211ee7b88bf50c28c7f126da324f3125e99af9
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/compatibility.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:6160591ee3d289d7479347a9a90161db206eef7b9c9f13f69873358712712ce6
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/composite.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:d2e150bcdaa25bd5b141c70acc9e4ed77b72259656d7372ca1befccaa8676460
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/copied.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:90109ced6de85908124e7958820016c7a77f715709db17673e172fbae2a4f06c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/json-schema.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:084f64d0ad21de1e0b9370966f950c9893378bf3002bd292b85ac81a70f1c3f3
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/openapi-hiding-and-arrows.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:7c1c9acf4bb400cd20018fab8b189df611062dd14419bc316a8822caccf4edaa
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/builders/regression.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:fc28e32271bc87fea3c418f26c84915c00824b02e2e46343014f3c387358edcc
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/asyncapi.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:8c71e13236938953d4c780b183f0ceacddda6cf6e27f3526fe945411072f1866
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/ddl.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:742bfa4c6ac20c7b41894d9edc9858df7f9cd99447c21379bf87a406d926e478
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/graphql.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:2c9acf6c208b951b8eefc48be4a02f668dd7710ae1cd3eb5501561dd0f18a1bb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/formats/index.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:ecc6868ccb76a230e48410cefdd0b7d6ee8f505248118e1edc4cc2b821076301
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/lib.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:3a6f98d89e88bc75fbc78ebb5eb7c7d17ce89aea3f44b8c1a645218ab465924d
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/pack.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:9d9e3e873e106083cd3c0253cc0c4c8d771ef1f6a965e7fee3f9f8e43fc5926f
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/typescript-loader.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:25691ab3ecc2ead64b7107a5c8b0aec0926b85b5723056c320a1d9ac7b46e981
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/verify-files.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:b96dbf25544c91da5b02650ddd1d5c1fd6ab2b851dd2072189eb0f9e7016d759
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/packing/verify.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:7a9e062e9ea6379cb86252ecf3012221319d65de15e04243aa3718edb193e685
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/scripts/results-sheet.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:1e061f658951a48b019b45df3843b3701a88faa9b1faebb813a1aa1b6751b817
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/backlog.config.json
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:226258fe578a1de499ffa0192aa9fb24f59dae0f5c2a39539954daed2980e6f8
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/case-file.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:bef4c8f6c64c6e7fc9ded96b68341796fdf8f2be2c2d45e50279bdf8c586530e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/plan-README.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:fb846187f636d77efae6a6f84d25dd92f7227a4fb4fe3967a4d6c4338cfa0f13
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/start-page.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:02cdf2b15c6003d72f5e1f5dca740b1cabc7a633b9c842e72ba078602d073fe5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/test-plan.config.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:de9b113328f63101cab7750c54d96a4b72d025df6e3947113f33b8e5b6c9e475
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-feature-test-plan/templates/tools-README.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-feature-test-plan
-  content_hash: sha256:fba278fc2b0d8f00890499b652ee331acfaf611fcf9f10fd4c4d041a00dd4999
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-review-session
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-review-session/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-review-session
-  content_hash: sha256:2b0d3054c658620cf64f3582917559a79cdfa2a71b5fc0e63921ffec8c2ca1a0
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:2fe03728f5228ad035d1c8a13745ee375d6d52e9310fde302f68b406c6c67691
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/review/async-api.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:17bb070138bd3f5078407a49e0352c9d994db1dddfffcdf73d13b987017fc51a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/review/ddlapi.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:22b705e446bd1e67aeb6880461b10f791a3129b91534ccd8763705410ffbf360
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/review/jso.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:f9663238234661343d0024f713d1592cb9d94ff4968a21184900bea7794e87a1
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/review/json-schema.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:8f1c11d311ef9f0023358b1bd407c50acaf9997b6ca12cea65f0cfb7d4e9ec79
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-reviewing/review/openapi.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:106e9f2144765fc15aad8a7478c4399923933e3b0038c0c9783ece7f224b55a0
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: sha256:874973e5255f4264f6d0f61b6792b0bcf4a572c6b2660d074f5cc8933c8d24bb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-testing/openapi-suites.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: sha256:38e2aa773556c7718b16f4842637916718d05517dd8ba8d3a50ba5a89ddeb735
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-using
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-doc-viewer-using/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  content_hash: sha256:6c68f3f93f8d6617ab714f4f68d90230a68b9413b1128bfb1b93aa859624ea85
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-build-result
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-authoring
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-build-result/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-authoring
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
-  content_hash: sha256:54f8aba3999ef32b3733d056f1d2e217ac565fd524357004acf410e2d2cadfc5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-notifications
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-authoring
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-notifications/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-authoring
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-authoring
-  content_hash: sha256:181da70f2248e29e6059731f9c520b7b17fdaf7f3999173ce4367cb095c3aa56
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-testing
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-testing
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-testing
-  content_hash: sha256:00069f76d7efa8164134377a248e26a98d7884edb212e8f3c6249a22c1b85e7a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-using
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-using
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-using
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-processor-using/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-processor/agent-packages/api-processor-using
-  active_owner: ./frontend/api-processor/agent-packages/api-processor-using
-  content_hash: sha256:fc16a03f0b59833b80c706d4dec1ea56a4714a090c4115ce0a2b1f51401f40b5
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-unifier-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-unifier/agent-packages/api-unifier-authoring
-  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-unifier-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-unifier/agent-packages/api-unifier-authoring
-  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-authoring
-  content_hash: sha256:025fbfd81436cdf1d99a68557869bde8f9da04e5cb457870771a2c6b4497d063
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-unifier-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-unifier/agent-packages/api-unifier-testing
-  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/api-unifier-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-unifier/agent-packages/api-unifier-testing
-  active_owner: ./frontend/api-unifier/agent-packages/api-unifier-testing
-  content_hash: sha256:b3d74453d8087102be143848365a1f13e32e9c2901399e1a61a81ed07537c455
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-add-go-service
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-add-go-service
-  active_owner: ./agent-packages/apihub-add-go-service
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-add-go-service/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-add-go-service
-  active_owner: ./agent-packages/apihub-add-go-service
-  content_hash: sha256:3c2502a443696c9d51206820af34277fdaaa93e11ce083c93bfb394dea0c2abe
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-adr
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-adr
-  active_owner: ./agent-packages/apihub-adr
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-adr/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-adr
-  active_owner: ./agent-packages/apihub-adr
-  content_hash: sha256:dd5d9fe1bc8d7dea2427b45d114e0d0025ee776ddc73719e168121d6fc209a59
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-agent-developer
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/agent/agent-packages/apihub-agent-developer
-  active_owner: ./backend/agent/agent-packages/apihub-agent-developer
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-agent-developer/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/agent/agent-packages/apihub-agent-developer
-  active_owner: ./backend/agent/agent-packages/apihub-agent-developer
-  content_hash: sha256:fdf3edabce498b791b02fa0263bcce2b9aa44d88e51fb11c0397c66bd4096603
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-developer
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-developer
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-developer/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-developer
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
-  content_hash: sha256:334b7055717273c0956fe97a201185304eb2ceaeb3a8c2102e36d6dee07a96f0
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-developer/reference.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-developer
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
-  content_hash: sha256:80d651ef4bbdd992b81e0ffef6d909e63bd9addf022df5e7ee912d7a35484344
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-developer/scripts/check_migration_numbers.ps1
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-developer
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
-  content_hash: sha256:06cd16bd979552d1c13bae580f1d27867cd061d0ee99df38401bd117b1aa7778
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-developer/scripts/check_migration_numbers.sh
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-developer
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-developer
-  content_hash: sha256:e51db198ad16afe9b7ed9e6d88de587d50b79de647856f0cf5d3e8eca89126f6
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-self-review
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-self-review
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-backend-self-review/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./backend/portal-backend/agent-packages/apihub-backend-self-review
-  active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
-  content_hash: sha256:ccee3c0de6e1badef2da7fd8204a95f44542f6eb85cad4bd618d221367c3e290
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-bug-fix
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-bug-fix/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-ci-failure-triage
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-ci-failure-triage/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-deployment-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-deployment-authoring
-  active_owner: ./agent-packages/apihub-deployment-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-deployment-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-deployment-authoring
-  active_owner: ./agent-packages/apihub-deployment-authoring
-  content_hash: sha256:1904ed06142e724ea186089835e0480ecd611947c2668f316f4ee38147ce7826
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-deployment-followup
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-deployment-followup
-  active_owner: ./agent-packages/apihub-deployment-followup
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-deployment-followup/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-deployment-followup
-  active_owner: ./agent-packages/apihub-deployment-followup
-  content_hash: sha256:bb5db3de0cfeff67c83ab8a35f9f229a88603aace307b408e6a7a382e33ebf27
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-api-trace
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-api-trace/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:f06d80ea4b4367b53de5c7b912742e4a62f97325abbcb29f70a5c7d5014a9f74
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-api-trace/references/api-sources.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:f216ebab108b0335a15c1514fc591bef3f47768dd17163d3465e8642620d2730
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-mockup-sync
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-mockup-sync/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:3a4bba81a726136d4e5183637761e3ad200844009fe920a989c6c3464aa40358
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-design-mockup-sync/references/mapping-conventions.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:1c3f7f2ee631dca27d6cf44ddfdc46bc50a246a26c9b447c31a0c0254ac967d6
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-figma-mockups
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-figma-mockups/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:40a8957daee1c0f786783cf95fc318bf01e991cc115bfc13ac1adcd144feea0e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-figma-mockups/references/portal-figma-files.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:fb40ca51d646e62fdbe81382149cc229c7a953bb4a7bc56ec1cd21d9af276ddc
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-frontend-gates
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-frontend-gates
-  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-frontend-gates/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-frontend-gates
-  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
-  content_hash: sha256:08f8f9b52a9d61f4388816ba32c7842a486c45ed215eff648c2a08e49200561e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-frontend-gates/scripts/validate.mjs
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-frontend-gates
-  active_owner: ./frontend/ui/agent-packages/apihub-frontend-gates
-  content_hash: sha256:486686d3fe9df01348089cb13e9e6a678929a10546969f9beac806a2a2aac156
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:8611194dc754b225e768f860c7a2be9ce19a8601d06f6f64f708750820cb9a9c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design/templates/README.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:af644e87a05b9c7fa3e1f3fe2a6dceb4f0dcd54c386a1312658f731569d57ded
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design/templates/T1-single-flow.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:1297e9a4ae7a17b76d9710886e5b5fc20e02413644d3a6e01738729837591ebf
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design/templates/T2-multi-zone.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:86abdbf7099b12605de4790e9c7ac6f3bb16ea060fe1c3772eac4aab8c141b4a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-functional-design/templates/T3-platform.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-design-authoring
-  active_owner: ./agent-packages/apihub-design-authoring
-  content_hash: sha256:9138e2478838048dc8ed20f04c2a53be05ba205086d1ccf33186f16a773e3cb4
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-developer
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-developer/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-developer/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  content_hash: sha256:b33cb676a0226642857bf44259ed4569bcc412fd7eef72b168e8a5de19bac3cc
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-developer/reference.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
-  content_hash: sha256:57d60a8f737dc69687dbd21ae2616295e9a37ad90c77455f0d2c443def01542b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-self-review
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-self-review/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-go-self-review/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
-  content_hash: sha256:0a4914ca688a5cadfa0c8d046c1bcf620a4f78835ac3217b1e5c0fdeb31f65f2
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-issue-analysis
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-issue-analysis/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-landing-refresh
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-landing-refresh
-  active_owner: ./agent-packages/apihub-landing-refresh
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-landing-refresh/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-landing-refresh
-  active_owner: ./agent-packages/apihub-landing-refresh
-  content_hash: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-mui-coding
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-mui-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-mui-coding/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-mui-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
-  content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-pr-review
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-pr-review/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-react-coding
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-react-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-react-coding
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-react-coding/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-react-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-react-coding
-  content_hash: sha256:f42afce4d303b7732a8bf9fe9381e2e9c1d1a476b30c8443dc57d3803ca51e92
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-release-announce
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-release-announce
-  active_owner: ./agent-packages/apihub-release-announce
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-release-announce/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-release-announce
-  active_owner: ./agent-packages/apihub-release-announce
-  content_hash: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-task
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-task/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./agent-packages/apihub-autonomous-agent
-  active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-typescript-coding
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-typescript-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-typescript-coding/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-typescript-coding
-  active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
-  content_hash: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-ui-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-ui-authoring
-  active_owner: ./frontend/ui/agent-packages/apihub-ui-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-ui-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-ui-authoring
-  active_owner: ./frontend/ui/agent-packages/apihub-ui-authoring
-  content_hash: sha256:5ec1b0bad72567e07c6ce4e3207fb5033b4cfd3da3437765271e53d75827685c
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-unit-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-unit-testing
-  active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/apihub-unit-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ui/agent-packages/apihub-unit-testing
-  active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-authoring
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-authoring
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-authoring
-  content_hash: sha256:63c68201cff68d70e550c83a34770f0559ba8359248190faba7da3b4fa7758bb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-testing
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-testing
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-testing
-  content_hash: sha256:1e309281f974d553b69285d82520e7cfea3c7e0337b586c798e580eacfa8fd8d
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-using
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-using
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-using
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ddlapi-using/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/ddlapi/agent-packages/ddlapi-using
-  active_owner: ./frontend/ddlapi/agent-packages/ddlapi-using
-  content_hash: sha256:e295636a50925a3ddf626f4ecaea900a647cf6f6dd0637300cfd16ee7cd1effb
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/english-developer-style
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/english-developer-style/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/english-developer-style/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/github-ticket-implementation-planner
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/github-ticket-implementation-planner/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/github-ticket-implementation-planner/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
-  content_hash: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-authoring
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-authoring
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-authoring
-  content_hash: sha256:88d2586cecb3be0c2ce6e453f4c442266a30ed68d451cff8b5df64b72e23b904
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-testing
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-testing
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-testing
-  content_hash: sha256:2678e944ede68f22cf65a50c3b9a460b6f92449e6dc8ed10930397c758d7a56b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-using
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-using
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-using
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/json-crawl-using/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/json-crawl/agent-packages/json-crawl-using
-  active_owner: ./frontend/json-crawl/agent-packages/json-crawl-using
-  content_hash: sha256:a6adfa4344f157506d304c886398577fe9b860390c4ba94cfb8405a4c547805e
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/markdown-line-length-120
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/markdown-line-length-120/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/markdown-line-length-120/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
-  content_hash: sha256:cf4d9f61dfbf07b8b86145e07710ba008016294db891c574f2ec876a5a7a972f
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:8ee9be8de77cde08ff70b55a5a6323c51b59352942615adc3a805026537f144b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:8e6d7f9bb652d770446d6afb7a7968bc42af0a2226a175cc819eb72899ad8d87
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:6e7a13bf41b12fb5bdbb13d7ac7d059a9b64cec4ffc9557e0d37a82c0e4f2c79
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-node-key-rename.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:cf508d9732c25e06428ea84eee124afb427c6c0de91735271ecd3f9f20254b22
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:026fe54366c8c6de4350dc17a4eec5553ab5c026b8367c970d86054a39539058
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/node-visibility/authoring.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:715c86a9ea31b91edd7caf625ce82411fdfc88a0175b3f748072d0fde847dad2
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/node-visibility/ddlapi.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:a8945401440060035907c66f79d124520351981a10d19544c951acf174c00400
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-authoring/node-visibility/general-approach.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:a48e44182de1c955ecc071433544525a36c78d2297daced8ec8863d61367477a
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-using
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-using
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-using
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/next-data-model-using/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./frontend/api-doc-viewer/agent-packages/next-data-model-using
-  active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-using
-  content_hash: sha256:7896e1f4f85d7ad819e57b4aac99bfee3103b8a02a4b70dfa887c9b38a91ae92
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/postman-e2e-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/postman-collections/agent-packages/postman-e2e-authoring
-  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/postman-e2e-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/postman-collections/agent-packages/postman-e2e-authoring
-  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-authoring
-  content_hash: sha256:3aeaf73b1c27603818100756d384af1e8f7b23e9cfe134f0261abaf918b0d394
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/postman-e2e-followup
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/postman-collections/agent-packages/postman-e2e-followup
-  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/postman-e2e-followup/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/postman-collections/agent-packages/postman-e2e-followup
-  active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
-  content_hash: sha256:86015d721b3f518ac64716b035d93c536d1ea4bb2f811935048d37d067d56bfd
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-authoring
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-authoring
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-authoring/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-authoring
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-authoring/pom.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-authoring
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-test-plan
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-authoring
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-test-plan/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-authoring
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-testing
-  runtime: null
-  scope: project
-  owners:
-  - ./tests/ui-tests/agent-packages/ui-tests-testing
-  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
-  content_hash: null
-- kind: project-relative
-  target: cursor
-  value: .agents/skills/ui-tests-testing/SKILL.md
   runtime: null
   scope: project
   owners:

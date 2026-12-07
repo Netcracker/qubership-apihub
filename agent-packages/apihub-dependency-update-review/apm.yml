@@ -1,0 +1,6 @@
+name: apihub-dependency-update-review
+version: 0.1.0
+description: Review dependency update pull requests and approve them or request changes from compatibility evidence
+author: Qubership
+dependencies:
+  apm: []

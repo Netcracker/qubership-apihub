@@ -21,7 +21,7 @@ exception: they name the consumer modules too.
 
   | Location | Packages |
   |---|---|
-  | `agent-packages/` | `apihub-deployment-authoring`, `apihub-deployment-followup`, `apihub-add-go-service`, `apihub-landing-refresh`, `apihub-release-announce`, `apihub-adr`, `apihub-design-authoring`, `apihub-autonomous-agent`, `analyze-migration` |
+  | `agent-packages/` | `apihub-deployment-authoring`, `apihub-deployment-followup`, `apihub-add-go-service`, `apihub-landing-refresh`, `apihub-release-announce`, `apihub-adr`, `apihub-design-authoring`, `apihub-autonomous-agent`, `analyze-migration`, `apihub-dependency-update-review` |
   | `backend/portal-backend/agent-packages/` | `apihub-backend-developer`, `apihub-backend-self-review`, `backend-conventions`, `advanced-verification` |
   | `backend/agent/agent-packages/` | `apihub-agent-developer`, `agent-conventions` |
   | `frontend/<library>/agent-packages/` | `api-diff-*`, `api-doc-viewer-*`, `next-data-model-*`, `api-processor-*`, `api-unifier-*`, `ddlapi-*`, `json-crawl-*` |
@@ -50,11 +50,11 @@ Another version can rewrite the deployed rules and the lock file.
 4. Commit the package sources together with `.agents/skills/`, `.claude/skills/`, `.opencode/agents/`, and the
    refreshed `.cursor/` and `.claude/` rule trees. A fresh clone then has the skills and rules without running APM.
 
-`apm install` writes the same skills to `.agents/skills/` and `.claude/skills/`. Commit both, so a clone works
-without `apm install`. Claude Code reads `.claude/skills/`. Cursor reads that directory and `.agents/skills/`.
-OpenCode 2.x keeps the `.agents/skills/` copy when the same skill name exists in both trees. OpenCode 1.x reads
-the skill files concurrently and keeps the copy that it finishes reading last. So the two trees have to stay
-identical and land in the same commit. `.cursor/skills/` stays gitignored. Rules stay in
+`apm install` writes skills to `.agents/skills/` and `.claude/skills/`. Commit both, so a clone works without
+`apm install`. Claude Code reads `.claude/skills/`. Codex, Gemini CLI, Antigravity, Kimi Code, Qwen Code, Cursor, and
+OpenCode read the shared `.agents/skills/` directory. OpenCode 2.x keeps the `.agents/skills/` copy when the same skill
+name exists in both trees. OpenCode 1.x reads the skill files concurrently and keeps the copy that it finishes reading
+last. So the two trees have to stay identical and land in the same commit. `.cursor/skills/` stays gitignored. Rules stay in
 `.cursor/rules/` and `.claude/rules/`. OpenCode loads the Claude rules through the root `opencode.json`, and the AI
 Autonomous agent through `tools/agent/opencode/opencode.json` (see [OpenCode](#opencode)).
 
