@@ -45,7 +45,7 @@ export const GraphqlApiSpecView: FC<GraphqlApiSpecViewProps> = /* @__PURE__ */ m
   }, undefined, 2)
 
   return (
-    <Box sx={GRAPHQL_CUSTOM_STYLE} data-testid="GraphqlApiSpecView">
+    <Box sx={GRAPHQL_CUSTOM_STYLE}>
       <Placeholder
         invisible={!!value}
         area={CONTENT_PLACEHOLDER_AREA}
