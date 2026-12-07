@@ -16,7 +16,7 @@ import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import { useCurrentPackage } from '@portal/components/CurrentPackageProvider'
 import { MetaDataContent } from '@portal/components/MetaDataContent'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import type { Revision } from '@netcracker/qubership-apihub-ui-shared/entities/revisions'
 
 export const RevisionsHistoryCard: FC = memo(() => {
@@ -95,7 +95,7 @@ const RevisionActions: FC<RevisionActionsProps> = memo<RevisionActionsProps>(({ 
           tooltip: { sx: { maxWidth: REVISION_ACTION_TOOLTIP_MAX_WIDTH } },
         }}
       >
-        <InfoContextIcon sx={{ visibility: 'hidden' }} className="visible-on-hover" area-label="info"/>
+        <InfoIcon sx={{ visibility: 'hidden' }} className="visible-on-hover" area-label="info"/>
       </Tooltip>
     )
   }

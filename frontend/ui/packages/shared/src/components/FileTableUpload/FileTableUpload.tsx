@@ -3,7 +3,7 @@ import type { ChangeEvent, DragEvent, FC, PropsWithChildren, ReactNode } from 'r
 import { memo, useCallback, useMemo, useState } from 'react'
 import borderSvg from './border.svg'
 import { ClockBackwardIcon } from '../../icons/ClockBackwardIcon'
-import { InfoContextIcon } from '../../icons/InfoContextIcon'
+import { InfoIcon } from '../../icons/InfoIcon'
 import { CloudUploadIcon } from '../../icons/CloudUploadIcon'
 import { transformFileListToFileArray } from '../../utils/files'
 import { DeleteIcon } from '../../icons/DeleteIcon'
@@ -251,6 +251,6 @@ export const FileInfoIcon: FC = memo(() => {
       sx: { '.MuiTooltip-tooltip': { maxWidth: 'unset' } },
     }}
   >
-    <InfoContextIcon sx={{ ml: '6px' }}/>
+    <InfoIcon sx={{ ml: '6px' }}/>
   </Tooltip>
 })

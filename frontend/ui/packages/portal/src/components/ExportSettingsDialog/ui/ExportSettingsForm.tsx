@@ -23,7 +23,7 @@ import { AlertCustom } from '@netcracker/qubership-apihub-ui-shared/components/A
 import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'
 import { RadioCustom } from '@netcracker/qubership-apihub-ui-shared/components/RadioCustom'
 import type { Key, PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import type { SpecType } from '@netcracker/qubership-apihub-ui-shared/utils/specs'
 import type { ExportConfig } from '../../../routes/root/PortalPage/useExportConfig'
 import {
@@ -99,7 +99,7 @@ const ExportSettingsFormFields: FC<ExportSettingsFormFieldsProps> = memo(props =
                           title={typeof option.tooltip === 'function' ? option.tooltip(exportConfig) : option.tooltip}
                           placement="right"
                         >
-                          <InfoContextIcon fontSize="extra-small"/>
+                          <InfoIcon fontSize="extra-small"/>
                         </Tooltip>
                       )}
                     </Box>

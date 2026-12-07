@@ -3,7 +3,7 @@ import * as React from 'react'
 import { memo, useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { CustomTagsTree, isPrimitive } from './CustomTagsTree'
-import { InfoContextIcon } from '../icons/InfoContextIcon'
+import { InfoIcon } from '../icons/InfoIcon'
 import { OverflowTooltip } from './OverflowTooltip'
 import type { JSONValue } from '../entities/operations'
 import type { Pixel } from '../utils/types'
@@ -94,7 +94,7 @@ export const CustomMetadataCell: FC<CustomMetadataCellProps> = memo<CustomMetada
           size="small"
           sx={{ visibility: 'hidden', height: '20px' }}
           startIcon={
-            <InfoContextIcon
+            <InfoIcon
               className="visible-on-hover"
               sx={{
                 fontSize: `${ICON_SIZE}px`,

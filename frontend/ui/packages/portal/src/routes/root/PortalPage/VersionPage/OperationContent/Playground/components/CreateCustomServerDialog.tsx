@@ -32,7 +32,7 @@ import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/Di
 import { isServiceNameExistInNamespace } from '@netcracker/qubership-apihub-ui-shared/entities/service-names'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { ErrorTextField } from '@portal/components/ErrorTextField'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { ErrorIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ErrorIcon'
 import { RadioCustom } from '@netcracker/qubership-apihub-ui-shared/components/RadioCustom'
 import { useFirstSpecPath } from '../hooks/useFirstSpecPath'
@@ -466,7 +466,7 @@ const CreateCustomServerPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpe
               title={TOOLTIP_CUSTOM_SERVER_ONLY(packageKind)}
               placement="right"
             >
-              <InfoContextIcon fontSize="extra-small" color="action" />
+              <InfoIcon fontSize="extra-small" color="action" />
             </Tooltip>
           )}
         </>

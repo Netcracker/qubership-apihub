@@ -1,7 +1,7 @@
 import type { ChangeEvent, FC, ReactNode } from 'react'
 import { memo, useCallback, useEffect, useState } from 'react'
 import { Box, Tooltip } from '@mui/material'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { useEventBus } from '../../../EventBusProvider'
 import { useFileActions, useFiles, useFilesLoading } from '../FilesProvider'
 import { specTypeViewers } from '@netcracker/qubership-apihub-ui-shared/components/SpecificationDialog/useSpecViewer'
@@ -155,7 +155,7 @@ export const VersionConfigurationSubPage: FC = memo(() => {
               sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
             }}
           >
-            <InfoContextIcon/>
+            <InfoIcon/>
           </Tooltip>
         </Box>
       }

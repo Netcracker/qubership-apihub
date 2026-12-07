@@ -57,7 +57,7 @@ import { OptionItem } from './OptionItem'
 import { VersionOptionItem } from './VersionOptionItem'
 import { disableAutocompleteSearch } from '../utils/mui'
 import { DEFAULT_DEBOUNCE } from '../utils/constants'
-import { InfoContextIcon } from '../icons/InfoContextIcon'
+import { InfoIcon } from '../icons/InfoIcon'
 import { CSV_FILE_EXTENSION } from '../utils/files'
 import { FileUploadField } from './FileUploadField'
 import type { AutocompleteInputChangeReason } from '@mui/base/AutocompleteUnstyled/useAutocomplete'
@@ -574,7 +574,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                   sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
                 }}
               >
-                <InfoContextIcon fontSize="extra-small"/>
+                <InfoIcon fontSize="extra-small"/>
               </Tooltip>
             </Box>
 
@@ -606,7 +606,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                   sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
                 }}
               >
-                <InfoContextIcon fontSize="extra-small"/>
+                <InfoIcon fontSize="extra-small"/>
               </Tooltip>
             </Box>
 
