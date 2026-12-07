@@ -3363,8 +3363,8 @@ importers:
         version: 24.42.0(supports-color@10.2.2)(typescript@6.0.3)
     devDependencies:
       '@jest/types':
-        specifier: 30.4.1
-        version: 30.4.1
+        specifier: 30.5.1
+        version: 30.5.1
       '@types/find-node-modules':
         specifier: 2.1.2
         version: 2.1.2
