@@ -39,7 +39,7 @@ func (f *listFixtures) List(_ context.Context, _ string, req view.LibraryListReq
 }
 
 func newListService(f *listFixtures) LibraryService {
-	return NewLibraryService(f, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil), nil, nil)
+	return NewLibraryService(f, nil, nil, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil), nil, nil)
 }
 
 func TestListLibrariesFiltersByRead(t *testing.T) {
@@ -120,6 +120,142 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 		_, err := newListService(fixtures).List(callerContext("alice"), view.LibraryListReq{})
 		if err == nil || fixtures.called {
 			t.Fatalf("portal failure: called %v err=%v", fixtures.called, err)
+		}
+	})
+}
+
+type detailsListFixtures struct {
+	listFixtures
+
+	libraries []entity.LibraryWithFavoriteEntity
+}
+
+func (f *detailsListFixtures) List(_ context.Context, _ string, req view.LibraryListReq) ([]entity.LibraryWithFavoriteEntity, error) {
+	f.called = true
+	f.got = req
+	return f.libraries, nil
+}
+
+type detailsVersionRepo struct {
+	repository.LibraryVersionRepository
+
+	releases       []entity.LibraryVersionEntity
+	releasesCalled bool
+	gotLibraryIds  []string
+}
+
+func (r *detailsVersionRepo) ListLatestReleases(_ context.Context, libraryIds []string) ([]entity.LibraryVersionEntity, error) {
+	r.releasesCalled = true
+	r.gotLibraryIds = append([]string(nil), libraryIds...)
+	return r.releases, nil
+}
+
+type detailsComparisonRepo struct {
+	repository.ComparisonRepository
+
+	comparisons       []entity.LibraryVersionComparisonEntity
+	comparisonsCalled bool
+	gotKeys           []view.ComparisonKey
+}
+
+func (r *detailsComparisonRepo) ListByKeys(_ context.Context, keys []view.ComparisonKey) ([]entity.LibraryVersionComparisonEntity, error) {
+	r.comparisonsCalled = true
+	r.gotKeys = append([]view.ComparisonKey(nil), keys...)
+	return r.comparisons, nil
+}
+
+func newDetailsListService(
+	libraries *detailsListFixtures,
+	versions *detailsVersionRepo,
+	comparisons *detailsComparisonRepo,
+) LibraryService {
+	return NewLibraryService(libraries, nil, versions, comparisons, nil, nil,
+		NewSearchVisibilityService(libraries), NewAuthorizationService(libraries, nil), nil, nil)
+}
+
+func TestListLibrariesLastReleaseVersionDetails(t *testing.T) {
+	libraries := []entity.LibraryWithFavoriteEntity{
+		{LibraryEntity: entity.LibraryEntity{Id: "lib.with-summary"}, IsFavorite: false},
+		{LibraryEntity: entity.LibraryEntity{Id: "lib.version-only"}, IsFavorite: false},
+		{LibraryEntity: entity.LibraryEntity{Id: "lib.no-release"}, IsFavorite: false},
+	}
+
+	t.Run("flag false skips enrichment", func(t *testing.T) {
+		librariesRepo := &detailsListFixtures{
+			listFixtures: listFixtures{visibility: view.CallerPackageVisibility{Unrestricted: true}},
+			libraries:    libraries,
+		}
+		versions := &detailsVersionRepo{}
+		comparisons := &detailsComparisonRepo{}
+		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.LibraryListReq{})
+		if err != nil {
+			t.Fatalf("list failed: %v", err)
+		}
+		if versions.releasesCalled || comparisons.comparisonsCalled {
+			t.Fatalf("enrichment repos were called")
+		}
+		for _, library := range result.Libraries {
+			if library.LastReleaseVersionDetails != nil {
+				t.Fatalf("library %s has details %+v", library.LibraryId, library.LastReleaseVersionDetails)
+			}
+		}
+	})
+
+	t.Run("flag true attaches slim details", func(t *testing.T) {
+		librariesRepo := &detailsListFixtures{
+			listFixtures: listFixtures{visibility: view.CallerPackageVisibility{Unrestricted: true}},
+			libraries:    libraries,
+		}
+		versions := &detailsVersionRepo{
+			releases: []entity.LibraryVersionEntity{
+				{LibraryId: "lib.with-summary", Version: "2.0.0", PreviousVersion: "1.0.0", Status: string(view.VersionStatusRelease)},
+				{LibraryId: "lib.version-only", Version: "3.0.0", Status: string(view.VersionStatusRelease)},
+			},
+		}
+		comparisons := &detailsComparisonRepo{
+			comparisons: []entity.LibraryVersionComparisonEntity{
+				{
+					LibraryId:         "lib.with-summary",
+					Version:           "2.0.0",
+					PreviousLibraryId: "lib.with-summary",
+					PreviousVersion:   "1.0.0",
+					ChangeCounts:      map[string]int{"breaking": 2, "non-breaking": 4, "annotation": 1, "added": 3},
+				},
+			},
+		}
+		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.LibraryListReq{
+			LastReleaseVersionDetails: true,
+		})
+		if err != nil {
+			t.Fatalf("list failed: %v", err)
+		}
+		if !versions.releasesCalled || !comparisons.comparisonsCalled {
+			t.Fatalf("enrichment repos were not called: releases=%v comparisons=%v", versions.releasesCalled, comparisons.comparisonsCalled)
+		}
+		if len(comparisons.gotKeys) != 1 || comparisons.gotKeys[0].PreviousVersion != "1.0.0" {
+			t.Fatalf("comparison keys are %+v", comparisons.gotKeys)
+		}
+
+		byId := map[string]view.Library{}
+		for _, library := range result.Libraries {
+			byId[library.LibraryId] = library
+		}
+
+		withSummary := byId["lib.with-summary"].LastReleaseVersionDetails
+		if withSummary == nil || withSummary.Version != "2.0.0" || withSummary.Summary == nil {
+			t.Fatalf("with-summary details are %+v", withSummary)
+		}
+		if withSummary.Summary.Breaking != 2 || withSummary.Summary.NonBreaking != 4 || withSummary.Summary.Annotation != 1 {
+			t.Fatalf("summary is %+v", withSummary.Summary)
+		}
+
+		versionOnly := byId["lib.version-only"].LastReleaseVersionDetails
+		if versionOnly == nil || versionOnly.Version != "3.0.0" || versionOnly.Summary != nil {
+			t.Fatalf("version-only details are %+v", versionOnly)
+		}
+
+		if byId["lib.no-release"].LastReleaseVersionDetails != nil {
+			t.Fatalf("no-release unexpectedly has details %+v", byId["lib.no-release"].LastReleaseVersionDetails)
 		}
 	})
 }

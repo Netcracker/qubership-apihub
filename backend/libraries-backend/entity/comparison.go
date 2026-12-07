@@ -52,6 +52,16 @@ func MakeChangeSummaryView(ent LibraryVersionComparisonEntity) view.ChangeSummar
 	}
 }
 
+// MakeLastReleaseChangeSummary maps comparison severity counts into the portal package-list summary shape.
+func MakeLastReleaseChangeSummary(counts map[string]int) *view.LastReleaseChangeSummary {
+	filled := view.ChangeCountsOrZero(counts)
+	return &view.LastReleaseChangeSummary{
+		Breaking:    filled[string(view.ChangeSeverityBreaking)],
+		NonBreaking: filled[string(view.ChangeSeverityNonBreaking)],
+		Annotation:  filled[string(view.ChangeSeverityAnnotation)],
+	}
+}
+
 func MakeChangeView(ent LibraryVersionChangeEntity) view.Change {
 	return view.Change{
 		ChangeId:    ent.ChangeId,

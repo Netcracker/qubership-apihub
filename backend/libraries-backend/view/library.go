@@ -152,6 +152,24 @@ type Library struct {
 	CreatedBy       string             `json:"createdBy"`
 	// Permissions is what the caller may do with this library. An empty list is omitted.
 	Permissions []string `json:"permissions,omitempty"`
+	// LastReleaseVersionDetails is set only when the list request asked for it and the library has a release.
+	LastReleaseVersionDetails *LastReleaseVersionDetails `json:"lastReleaseVersionDetails,omitempty"`
+}
+
+// LastReleaseVersionDetails is the portal-backend package-list shape used for Latest Release / BWC Status columns.
+type LastReleaseVersionDetails struct {
+	Version string                    `json:"version"`
+	Summary *LastReleaseChangeSummary `json:"summary,omitempty"`
+}
+
+// LastReleaseChangeSummary mirrors portal-backend ChangeSummary JSON field names for UI reuse.
+type LastReleaseChangeSummary struct {
+	Breaking     int `json:"breaking"`
+	SemiBreaking int `json:"semi-breaking"`
+	Deprecated   int `json:"deprecated"`
+	NonBreaking  int `json:"non-breaking"`
+	Annotation   int `json:"annotation"`
+	Unclassified int `json:"unclassified"`
 }
 
 type Libraries struct {
@@ -159,14 +177,15 @@ type Libraries struct {
 }
 
 type LibraryListReq struct {
-	Repository      string
-	Language        Language
-	ParentPackageId string
-	TextFilter      string
-	OnlyFavorite    bool
-	Limit           int
-	Page            int
-	ReadScope       LibraryReadScope
+	Repository                string
+	Language                  Language
+	ParentPackageId           string
+	TextFilter                string
+	OnlyFavorite              bool
+	LastReleaseVersionDetails bool
+	Limit                     int
+	Page                      int
+	ReadScope                 LibraryReadScope
 }
 
 // LibraryReadScope limits a library list to libraries the caller may read.

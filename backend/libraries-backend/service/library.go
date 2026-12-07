@@ -36,6 +36,8 @@ type LibraryService interface {
 func NewLibraryService(
 	libraryRepository repository.LibraryRepository,
 	memberRepository repository.MemberRepository,
+	libraryVersionRepository repository.LibraryVersionRepository,
+	comparisonRepository repository.ComparisonRepository,
 	registryService RegistryService,
 	registryClient client.RegistryClient,
 	searchVisibility SearchVisibilityService,
@@ -44,26 +46,30 @@ func NewLibraryService(
 	activity ActivityService,
 ) LibraryService {
 	return libraryServiceImpl{
-		libraryRepository:    libraryRepository,
-		memberRepository:     memberRepository,
-		registryService:      registryService,
-		registryClient:       registryClient,
-		searchVisibility:     searchVisibility,
-		authorizationService: authorizationService,
-		memberService:        memberService,
-		activity:             activity,
+		libraryRepository:        libraryRepository,
+		memberRepository:         memberRepository,
+		libraryVersionRepository: libraryVersionRepository,
+		comparisonRepository:     comparisonRepository,
+		registryService:          registryService,
+		registryClient:           registryClient,
+		searchVisibility:         searchVisibility,
+		authorizationService:     authorizationService,
+		memberService:            memberService,
+		activity:                 activity,
 	}
 }
 
 type libraryServiceImpl struct {
-	libraryRepository    repository.LibraryRepository
-	memberRepository     repository.MemberRepository
-	registryService      RegistryService
-	registryClient       client.RegistryClient
-	searchVisibility     SearchVisibilityService
-	authorizationService AuthorizationService
-	memberService        MemberService
-	activity             ActivityService
+	libraryRepository        repository.LibraryRepository
+	memberRepository         repository.MemberRepository
+	libraryVersionRepository repository.LibraryVersionRepository
+	comparisonRepository     repository.ComparisonRepository
+	registryService          RegistryService
+	registryClient           client.RegistryClient
+	searchVisibility         SearchVisibilityService
+	authorizationService     AuthorizationService
+	memberService            MemberService
+	activity                 ActivityService
 }
 
 const (
@@ -369,11 +375,70 @@ func (l libraryServiceImpl) List(ctx context.Context, req view.LibraryListReq) (
 	if err != nil {
 		return nil, err
 	}
+	detailsByLibrary, err := l.lastReleaseVersionDetailsByLibrary(ctx, req, ents)
+	if err != nil {
+		return nil, err
+	}
 	result := view.Libraries{Libraries: make([]view.Library, 0, len(ents))}
 	for _, ent := range ents {
-		result.Libraries = append(result.Libraries, entity.MakeLibraryView(ent.LibraryEntity, ent.IsFavorite))
+		library := entity.MakeLibraryView(ent.LibraryEntity, ent.IsFavorite)
+		library.LastReleaseVersionDetails = detailsByLibrary[ent.Id]
+		result.Libraries = append(result.Libraries, library)
 	}
 	return &result, nil
+}
+
+func (l libraryServiceImpl) lastReleaseVersionDetailsByLibrary(
+	ctx context.Context,
+	req view.LibraryListReq,
+	ents []entity.LibraryWithFavoriteEntity,
+) (map[string]*view.LastReleaseVersionDetails, error) {
+	result := make(map[string]*view.LastReleaseVersionDetails)
+	if !req.LastReleaseVersionDetails || len(ents) == 0 {
+		return result, nil
+	}
+
+	libraryIds := make([]string, 0, len(ents))
+	for _, ent := range ents {
+		libraryIds = append(libraryIds, ent.Id)
+	}
+	releases, err := l.libraryVersionRepository.ListLatestReleases(ctx, libraryIds)
+	if err != nil {
+		return nil, err
+	}
+	if len(releases) == 0 {
+		return result, nil
+	}
+
+	comparisonKeys := make([]view.ComparisonKey, 0, len(releases))
+	for _, release := range releases {
+		if release.PreviousVersion == "" {
+			continue
+		}
+		comparisonKeys = append(comparisonKeys, view.ComparisonKey{
+			LibraryId:         release.LibraryId,
+			Version:           release.Version,
+			PreviousLibraryId: release.LibraryId,
+			PreviousVersion:   release.PreviousVersion,
+		})
+	}
+	comparisons, err := l.comparisonRepository.ListByKeys(ctx, comparisonKeys)
+	if err != nil {
+		return nil, err
+	}
+	comparisonByVersion := make(map[string]entity.LibraryVersionComparisonEntity, len(comparisons))
+	for _, comparison := range comparisons {
+		comparisonByVersion[comparison.LibraryId+"\x00"+comparison.Version] = comparison
+	}
+
+	for _, release := range releases {
+		details := &view.LastReleaseVersionDetails{Version: release.Version}
+		if comparison, ok := comparisonByVersion[release.LibraryId+"\x00"+release.Version]; ok {
+			details.Summary = entity.MakeLastReleaseChangeSummary(comparison.ChangeCounts)
+		}
+		result[release.LibraryId] = details
+	}
+	return result, nil
 }
 
 func (l libraryServiceImpl) ListFavorites(ctx context.Context, limit, page int) (*view.Libraries, error) {

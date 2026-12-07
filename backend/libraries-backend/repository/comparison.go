@@ -13,6 +13,8 @@ import (
 
 type ComparisonRepository interface {
 	Get(ctx context.Context, key view.ComparisonKey) (*entity.LibraryVersionComparisonEntity, error)
+	// ListByKeys returns the comparisons that match any of the keys. An empty key list returns an empty result.
+	ListByKeys(ctx context.Context, keys []view.ComparisonKey) ([]entity.LibraryVersionComparisonEntity, error)
 	ListChanges(ctx context.Context, comparisonId string, req view.ChangeListReq) ([]entity.LibraryVersionChangeEntity, error)
 	// ListNestedClassChanges summarises the changes of the classes declared directly inside classId.
 	ListNestedClassChanges(ctx context.Context, comparisonId, classId string) ([]NestedClassChangeRow, error)
@@ -64,6 +66,28 @@ func (c comparisonRepositoryImpl) Get(ctx context.Context, key view.ComparisonKe
 		if err == pg.ErrNoRows {
 			return nil, nil
 		}
+		return nil, err
+	}
+	return result, nil
+}
+
+func (c comparisonRepositoryImpl) ListByKeys(ctx context.Context, keys []view.ComparisonKey) ([]entity.LibraryVersionComparisonEntity, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	result := make([]entity.LibraryVersionComparisonEntity, 0)
+	err := c.cp.GetConnection().ModelContext(ctx, &result).
+		WhereGroup(func(q *pg.Query) (*pg.Query, error) {
+			for _, key := range keys {
+				q = q.WhereOr(
+					"(library_id = ? AND version = ? AND previous_library_id = ? AND previous_version = ?)",
+					key.LibraryId, key.Version, key.PreviousLibraryId, key.PreviousVersion,
+				)
+			}
+			return q, nil
+		}).
+		Select()
+	if err != nil && err != pg.ErrNoRows {
 		return nil, err
 	}
 	return result, nil

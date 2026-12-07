@@ -159,15 +159,21 @@ func (c libraryControllerImpl) GetLibraries(w http.ResponseWriter, r *http.Reque
 		c.responder.RespondWithCustomError(w, customError)
 		return
 	}
+	lastReleaseVersionDetails, customError := getBoolQueryParam(r, "lastReleaseVersionDetails")
+	if customError != nil {
+		c.responder.RespondWithCustomError(w, customError)
+		return
+	}
 
 	libraries, err := c.libraryService.List(ctx, view.LibraryListReq{
-		Repository:      r.URL.Query().Get("repository"),
-		Language:        view.Language(r.URL.Query().Get("language")),
-		ParentPackageId: r.URL.Query().Get("parentPackageId"),
-		TextFilter:      r.URL.Query().Get("textFilter"),
-		OnlyFavorite:    onlyFavorite,
-		Limit:           limit,
-		Page:            page,
+		Repository:                r.URL.Query().Get("repository"),
+		Language:                  view.Language(r.URL.Query().Get("language")),
+		ParentPackageId:           r.URL.Query().Get("parentPackageId"),
+		TextFilter:                r.URL.Query().Get("textFilter"),
+		OnlyFavorite:              onlyFavorite,
+		LastReleaseVersionDetails: lastReleaseVersionDetails,
+		Limit:                     limit,
+		Page:                      page,
 	})
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the libraries list", err)

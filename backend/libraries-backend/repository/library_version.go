@@ -18,6 +18,8 @@ type LibraryVersionRepository interface {
 	// ListVersionNames returns every version of the library that is not soft-deleted, whatever its status.
 	ListVersionNames(ctx context.Context, libraryId string) ([]string, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error)
+	// ListLatestReleases returns the newest release version of each library, by created_at descending.
+	ListLatestReleases(ctx context.Context, libraryIds []string) ([]entity.LibraryVersionEntity, error)
 	// Patch updates status, labels, or both. A nil argument leaves that column unchanged.
 	Patch(ctx context.Context, libraryId, version string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error)
 	SoftDelete(ctx context.Context, libraryId, version, userId string) error
@@ -93,6 +95,28 @@ func (l libraryVersionRepositoryImpl) List(ctx context.Context, libraryId string
 		Limit(req.Limit).
 		Offset(req.Limit * req.Page).
 		Select()
+	if err != nil && err != pg.ErrNoRows {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (l libraryVersionRepositoryImpl) ListLatestReleases(ctx context.Context, libraryIds []string) ([]entity.LibraryVersionEntity, error) {
+	if len(libraryIds) == 0 {
+		return nil, nil
+	}
+	result := make([]entity.LibraryVersionEntity, 0)
+	_, err := l.cp.GetConnection().WithContext(ctx).Query(&result, `
+		SELECT DISTINCT ON (library_id)
+			library_id, version, previous_version, status, labels, metadata,
+			created_at, created_by, class_count, interface_count, enum_count,
+			annotation_type_count, deleted_at, deleted_by
+		FROM library_version
+		WHERE library_id IN (?)
+		  AND status = ?
+		  AND deleted_at IS NULL
+		ORDER BY library_id, created_at DESC, version`,
+		pg.In(libraryIds), string(view.VersionStatusRelease))
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err
 	}

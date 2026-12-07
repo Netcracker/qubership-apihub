@@ -156,7 +156,7 @@ func main() {
 	activityService := service.NewActivityService(activityRepository, libraryRepository, authorizationService, searchVisibilityService, apihubClient)
 	buildService := service.NewBuildService(buildRepository, systemInfoService, activityService)
 	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient, activityService)
-	libraryService := service.NewLibraryService(libraryRepository, memberRepository, registryService, registryClient, searchVisibilityService, authorizationService, memberService, activityService)
+	libraryService := service.NewLibraryService(libraryRepository, memberRepository, libraryVersionRepository, comparisonRepository, registryService, registryClient, searchVisibilityService, authorizationService, memberService, activityService)
 	libraryVersionService := service.NewLibraryVersionService(libraryVersionRepository, buildService, registryService, registryClient, activityService)
 	changesService := service.NewChangesService(comparisonRepository, libraryVersionRepository)
 	searchService := service.NewSearchService(libraryContentRepository, searchVisibilityService)
