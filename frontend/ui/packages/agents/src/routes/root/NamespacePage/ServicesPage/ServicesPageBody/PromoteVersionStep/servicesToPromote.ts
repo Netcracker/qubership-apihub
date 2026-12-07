@@ -73,7 +73,6 @@ export type ServiceToPromote = Readonly<{
 export type VersionPatternSplit = Readonly<{
   matching: ReadonlyArray<ServiceToPromote>
   notMatching: ReadonlyArray<ServiceToPromote>
-  /** The services of `matching` that can be promoted with the status. */
   promotableServiceKeys: ReadonlySet<ServiceKey>
 }>
 
@@ -164,12 +163,6 @@ export function getVersionPatternName(releaseVersionPattern: string): string {
   return VERSION_PATTERN_NAMES.get(releaseVersionPattern) ?? releaseVersionPattern
 }
 
-/**
- * Returns the error of a promotion version, or `undefined` for a valid one. A version equal to the baseline version of
- * a selected service is an error. The baseline versions of the other services do not count, since their packages can
- * take that version. An empty version has no error: the field is required, and "Promote Version" stays disabled while
- * it is empty.
- */
 export function getPromotionVersionError(
   version: VersionKey,
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
@@ -181,17 +174,14 @@ export function getPromotionVersionError(
   const equalsSelectedBaselineVersion = servicesToPromote.some(({ service, baselineVersion }) =>
     baselineVersion === version && selectedServiceKeys.includes(service.key),
   )
+  // A service with no previous version has an empty baseline version, which an empty field must not match
   if (version !== '' && equalsSelectedBaselineVersion) {
     return PROMOTION_VERSION_EQUALS_BASELINE_ERROR
   }
   return undefined
 }
 
-/**
- * Splits the services by whether the version matches the version pattern of their baseline package, whatever the
- * status. `promotableServiceKeys` lists the matching services that can be promoted with the status: the user has the
- * grant for it, and for Release the snapshot of the service has no errors.
- */
+/** Splits the services by the version pattern alone; the status decides which matching services can be promoted. */
 export function splitByVersionPattern(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   version: VersionKey,
@@ -223,10 +213,6 @@ function getBwcStatus(changeSummary: ChangesSummary | undefined): BwcStatus | un
     : BACKWARD_COMPATIBLE_BWC_STATUS
 }
 
-// The pattern is matched unanchored, as the portal backend and the release dialog of the Portal match it. The portal
-// backend compiles the pattern as a Go regular expression, so the browser can reject some of its syntax; such a
-// pattern lets the version match, since a draft is not checked against it and the portal backend checks a release
-// version itself.
 function matchesVersionPattern({ service }: ServiceToPromote, version: VersionKey): boolean {
   // Every service to promote has a baseline package; the guard narrows the type
   if (!service.baseline) {
@@ -235,6 +221,8 @@ function matchesVersionPattern({ service }: ServiceToPromote, version: VersionKe
   try {
     return checkReleaseVersionFormat(version, service.baseline.releaseVersionPattern) === true
   } catch {
+    // The browser cannot compile some Go patterns; such a pattern lets the version match, and the portal backend
+    // checks a release version itself
     return true
   }
 }

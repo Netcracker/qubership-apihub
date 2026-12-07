@@ -29,11 +29,7 @@ const RELEASE_REFUSED_SERVICE_ERRORS_TOOLTIP =
 
 export type ServiceOrDocumentationTableCellProps = {
   value: Row<CellData>
-  /**
-   * The status that the service is promoted with, given only where the service can be selected for a promotion. A
-   * service without the grant for the status gets the lock, and with Release the error markers say why the service
-   * cannot be selected.
-   */
+  /** Given only where the service can be selected for a promotion: the cell then shows why it cannot be selected. */
   promoteStatus?: VersionStatus
   serviceNameAdornment?: ReactNode
 }

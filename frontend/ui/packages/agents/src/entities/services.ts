@@ -26,6 +26,8 @@ export type Service = Readonly<{
   baseline?: Baseline
 }>
 
+export type ServiceLabels = Record<string, string>
+
 type Baseline = Readonly<{
   packageKey: PackageKey
   name: string
@@ -39,6 +41,18 @@ export type BaselineVersion = Readonly<{
   hasErrors: boolean
   changelogHasErrors: boolean
   apiProcessorVersion?: string
+}>
+
+/** A search of the release versions of one baseline package in the portal. */
+export type BaselineVersionSearch = Readonly<{
+  packageKey: PackageKey
+  textFilter: string
+}>
+
+/** The release versions that a search found in one baseline package. */
+export type FoundBaselineVersions = Readonly<{
+  packageKey: PackageKey
+  versions: ReadonlyArray<BaselineVersion>
 }>
 
 export type ServiceDto = Readonly<{
@@ -78,8 +92,6 @@ export const EMPTY_SERVICES: Services = {
   status: NONE_DISCOVERY_STATUS,
 }
 
-export type ServiceLabels = Record<string, string>
-
 export const SERVICE_COMPONENT_LABEL_KEY = 'app.kubernetes.io/component'
 
 /**
@@ -87,18 +99,6 @@ export const SERVICE_COMPONENT_LABEL_KEY = 'app.kubernetes.io/component'
  * newest first. A package that lists fewer has no other release version.
  */
 export const BASELINE_VERSIONS_PAGE_SIZE = 100
-
-/** A search of the release versions of one baseline package in the portal. */
-export type BaselineVersionSearch = Readonly<{
-  packageKey: PackageKey
-  textFilter: string
-}>
-
-/** The release versions that a search found in one baseline package. */
-export type FoundBaselineVersions = Readonly<{
-  packageKey: PackageKey
-  versions: ReadonlyArray<BaselineVersion>
-}>
 
 const DEFAULT_RELEASE_VERSION_PATTERN = '.*'
 
@@ -129,11 +129,6 @@ export function toServices(value: ServicesDto): Services {
     })),
   }
 }
-
-export type ProxyServer = Partial<{
-  url: string
-  description: string
-}>
 
 export async function getServices(
   agentId: AgentKey,

@@ -45,8 +45,7 @@ import { usePromoteVersionStepStatus } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'
 
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
-// "Version" offers no versions, as in the design; the autocomplete gives the field the error icon of the other version
-// fields
+// "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
 
 export const PromoteVersionStep: FC = memo(() => {

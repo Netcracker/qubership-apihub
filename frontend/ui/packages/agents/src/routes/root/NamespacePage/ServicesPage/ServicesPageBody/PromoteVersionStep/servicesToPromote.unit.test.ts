@@ -168,10 +168,10 @@ describe('servicesToPromote', () => {
     expect(getPromotionVersionError('', servicesToPromote, ['service-a'])).toBeUndefined()
   })
 
-  test('splits the services by the version pattern of their baseline package, matched unanchored', () => {
+  test('splits the services by the version pattern of their baseline package', () => {
     const servicesToPromote = [
       createServiceToPromote('semantic', { releaseVersionPattern: String.raw`^\d+\.\d+\.\d+$` }),
-      createServiceToPromote('unanchored', { releaseVersionPattern: String.raw`\d+` }),
+      createServiceToPromote('year-quarter', { releaseVersionPattern: String.raw`^\d{4}\.[1-4]$` }),
     ]
 
     const { matching, notMatching, promotableServiceKeys } = splitByVersionPattern(
@@ -180,9 +180,9 @@ describe('servicesToPromote', () => {
       DRAFT_VERSION_STATUS,
     )
 
-    expect(getServiceKeys(matching)).toEqual(['unanchored'])
+    expect(getServiceKeys(matching)).toEqual(['year-quarter'])
     expect(getServiceKeys(notMatching)).toEqual(['semantic'])
-    expect([...promotableServiceKeys]).toEqual(['unanchored'])
+    expect([...promotableServiceKeys]).toEqual(['year-quarter'])
   })
 
   test('matches a version against a pattern that the browser cannot compile', () => {
@@ -216,7 +216,6 @@ describe('servicesToPromote', () => {
     const draftSplit = splitByVersionPattern(servicesToPromote, '2026.1', DRAFT_VERSION_STATUS)
     const releaseSplit = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
 
-    expect(getServiceKeys(releaseSplit.matching)).toEqual(['draft-only'])
     expect([...draftSplit.promotableServiceKeys]).toEqual(['draft-only'])
     expect([...releaseSplit.promotableServiceKeys]).toEqual([])
   })

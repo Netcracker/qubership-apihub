@@ -54,7 +54,6 @@ export type CreateSnapshotFormData = Readonly<
   & { searchValue: string }
 >
 
-/** The fields, the selection, the search, and the BWC filter of Promote Version. */
 export type PromoteVersionFormData = Readonly<{
   status: VersionStatus | undefined
   version: VersionKey
@@ -63,7 +62,6 @@ export type PromoteVersionFormData = Readonly<{
   bwcStatusFilter: BwcStatus | undefined
 }>
 
-/** The publication of the last promotion. */
 export type PromoteVersionPublicationOptions = {
   config?: PublishConfig
   /** The current promotion followed a completed one, so the step offers a re-promotion whatever its status. */

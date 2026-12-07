@@ -99,7 +99,6 @@ const BWC_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
 const PUBLISH_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
   id: PUBLISH_STATUS_COLUMN_ID,
   header: 'Publish Status',
-  // Only a promoted service has a publication, and its status stays when the fields or the selection change
   cell: ({ original }) => original.serviceConfig && <PromoteVersionDetailsTableCell value={original} />,
 }
 
@@ -258,7 +257,6 @@ function toPromotionServiceRow(
   }
 }
 
-// The lock and the reasons of a disabled row show only in the section whose rows can be selected
 function getColumns(
   promoteStatus: VersionStatus | undefined,
   config: PublishConfig | undefined,
