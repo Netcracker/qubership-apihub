@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { Typography } from '@mui/material'
 import { NamespaceToolbar } from './NamespacePage/NamespaceToolbar'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'

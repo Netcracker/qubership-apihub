@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { Key } from '@portal/entities/keys'
 import { portalRequestJson } from '@portal/utils/requests'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 
 export function useCopyPackageVersion(): [CopyPackageVersion, Key | undefined, IsLoading, IsSuccess] {
@@ -23,8 +23,8 @@ async function copyPackageVersion(
   versionKey: Key,
   value: Options,
 ): Promise<CopyPackageVersionResponse> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   const pathPattern = '/packages/:packageId/versions/:versionId/copy'
   return await portalRequestJson<CopyPackageVersionResponse>(generatePath(pathPattern, { packageId, versionId }), {
     method: 'POST',

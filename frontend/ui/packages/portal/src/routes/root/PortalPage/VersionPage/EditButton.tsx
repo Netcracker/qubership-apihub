@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useNavigation } from '../../../NavigationProvider'
 import { useFullMainVersion, useIsLatestRevision } from '../FullMainVersionProvider'
 import { useBackwardLocation } from '../../useBackwardLocation'

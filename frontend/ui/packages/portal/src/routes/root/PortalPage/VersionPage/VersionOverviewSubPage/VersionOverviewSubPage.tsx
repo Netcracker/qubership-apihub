@@ -10,7 +10,7 @@ import {
   REVISION_HISTORY_PAGE,
   SUMMARY_PAGE,
 } from '../../../../../routes'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router'
 import { IncludedPackagesCard } from './IncludedPackagesCard'
 import { OperationGroupsCard } from './OperationGroupsCard/OperationGroupsCard'
 import { getOverviewPath } from '../../../../NavigationProvider'

@@ -1,6 +1,6 @@
 import { Box, Divider, Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { ResizeCallback } from 're-resizable'
 import { Resizable } from 're-resizable'
 import type { FC, ReactNode } from 'react'

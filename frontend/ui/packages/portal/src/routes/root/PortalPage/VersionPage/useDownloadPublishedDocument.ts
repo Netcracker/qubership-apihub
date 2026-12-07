@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import { safeParse } from '@stoplight/json'
 import { useVersionWithRevision } from '../../useVersionWithRevision'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -68,9 +68,9 @@ async function getPublishedDocumentRaw(
   slug: Key,
   options: Options = { docType: RAW_DOC_TYPE },
 ): Promise<string> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const docId = encodeURIComponent(slug)
+  const packageId = packageKey
+  const versionId = versionKey
+  const docId = slug
 
   const searchParams = optionalSearchParams({
     docType: { value: options?.docType, toStringValue: (value) => `${value}`.toUpperCase() },
@@ -97,9 +97,9 @@ async function downloadPublishedDocument(
   slug: Key,
   options: Options = { docType: RAW_DOC_TYPE },
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const docId = encodeURIComponent(slug)
+  const packageId = packageKey
+  const versionId = versionKey
+  const docId = slug
 
   const pathPattern = '/packages/:packageId/versions/:versionId/files/:docId/doc'
   const response = await portalRequestBlob(

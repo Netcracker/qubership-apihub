@@ -14,7 +14,7 @@ import type { SpecType } from '@netcracker/qubership-apihub-ui-shared/utils/spec
 import { isGraphQlSpecType, isAsyncApiSpecType, isOpenApiSpecType, UNKNOWN_SPEC_TYPE } from '@netcracker/qubership-apihub-ui-shared/utils/specs'
 import type { FC, MouseEvent, ReactNode } from 'react'
 import { memo, useCallback, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useCopyToClipboard, useLocation } from 'react-use'
 import { useNavigation } from '../../../../NavigationProvider'
 import { useShowSuccessNotification } from '../../../BasePage/Notification'

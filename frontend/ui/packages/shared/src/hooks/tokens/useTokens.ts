@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '../../entities/keys'
 import { SYSTEM_TOKENS_PACKAGE_KEY } from '../../entities/tokens'
 import type { Roles, RolesDto } from '../../types/roles'
@@ -88,7 +88,7 @@ export function useInvalidateTokens(): InvalidateQuery<void> {
 export async function getTokens(
   packageKey?: Key,
 ): Promise<SystemTokensDto> {
-  const packageId = encodeURIComponent(packageKey ?? SYSTEM_TOKENS_PACKAGE_KEY)
+  const packageId = packageKey ?? SYSTEM_TOKENS_PACKAGE_KEY
   const pathPattern = '/packages/:packageId/apiKeys'
 
   return await requestJson<SystemTokensDto>(
@@ -102,7 +102,7 @@ export async function getAvailableRoles(
   packageKey: Key,
   userKey?: Key,
 ): Promise<RolesDto> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const userId = encodeURIComponent(userKey ?? '')
 
   const queryParams = optionalSearchParams({
@@ -122,7 +122,7 @@ export async function generateApiKey(
   value: GenerateApiKeyValue,
   packageKey?: Key,
 ): Promise<SystemTokenDto> {
-  const packageId = encodeURIComponent(packageKey ?? SYSTEM_TOKENS_PACKAGE_KEY)
+  const packageId = packageKey ?? SYSTEM_TOKENS_PACKAGE_KEY
   const pathPattern = '/packages/:packageId/apiKeys'
 
   return await requestJson<SystemTokenDto>(
@@ -139,8 +139,8 @@ export async function deleteApiKey(
   key: Key,
   packageKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const id = encodeURIComponent(key)
+  const packageId = packageKey
+  const id = key
   const pathPattern = '/packages/:packageId/apiKeys/:id'
 
   return await requestVoid(

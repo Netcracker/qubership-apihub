@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react'
 import React, { memo, useCallback, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { Box, IconButton } from '@mui/material'
 import { useOperationLocation } from '../useOperationLocation'
 import { useOperationViewMode } from '../useOperationViewMode'

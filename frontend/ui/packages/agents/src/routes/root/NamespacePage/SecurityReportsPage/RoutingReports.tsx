@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDownloadSecurityReport } from './useDownloadSecurityReport'
 import { SECURITY_REPORT_TYPE_GATEWAY_ROUTING, useSecurityReports } from './useSecurityReports'
 import type { Key } from '@agents/entities/keys'

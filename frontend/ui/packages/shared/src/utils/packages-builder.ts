@@ -10,7 +10,7 @@ import type {
   ResolvedReferences,
   ResolvedVersionDocuments,
 } from '@netcracker/qubership-apihub-api-processor'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { ApiType } from '../entities/api-types'
 import { appendFailedBuildNotifications } from './failed-build-notifications'
 import type {
@@ -39,8 +39,8 @@ export async function getPackageVersionContent(
       includeOperations: { value: includeOperations },
     })
 
-    const packageId = encodeURIComponent(packageKey)
-    const versionId = encodeURIComponent(versionKey)
+    const packageId = packageKey
+    const versionId = versionKey
 
     const pathPattern = '/packages/:packageId/versions/:versionId'
     return await requestJson<ResolvedVersionDto>(
@@ -71,8 +71,8 @@ export async function fetchOperations(
     page: { value: page },
     limit: { value: limit },
   })
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   const apiType = operationsApiType.toLowerCase()
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/operations'
@@ -98,8 +98,8 @@ export async function fetchDeprecatedItems(
     includeDeprecatedItems: { value: true },
   })
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   const apiType = operationsApiType.toLowerCase()
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/deprecated'
@@ -126,9 +126,9 @@ export async function fetchVersionDocuments(
     limit: { value: limit },
   })
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const groupName = encodeURIComponent(filterByOperationGroup)
+  const packageId = packageKey
+  const versionId = versionKey
+  const groupName = filterByOperationGroup
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/groups/:groupName/documents'
   return await requestJson<ResolvedGroupDocuments>(
@@ -174,8 +174,8 @@ export async function setPublicationDetails(options: SetPublicationDetailsOption
   notifications && appendFailedBuildNotifications(formData, notifications)
 
   const signal = abortController?.signal
-  const packageId = encodeURIComponent(packageKey)
-  const publishId = encodeURIComponent(publishKey)
+  const packageId = packageKey
+  const publishId = publishKey
 
   const pathPattern = '/packages/:packageId/publish/:publishId/status'
   return requestVoid(
@@ -196,8 +196,8 @@ export async function getVersionReferences(
   packageKey: Key,
   version: Key,
 ): Promise<Readonly<ResolvedReferences>> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
 
   const pathPattern = '/packages/:packageId/versions/:versionId/references'
   return await requestJson<Readonly<ResolvedReferences>>(
@@ -228,7 +228,7 @@ export async function startPackageVersionPublication(
   }
 
   formData.append('config', JSON.stringify(publishConfig))
-  const packageId = encodeURIComponent(config.packageId)
+  const { packageId } = config
   const pathPattern = '/packages/:packageId/publish'
   return await requestJson<PublishConfig>(
     `${generatePath(pathPattern, { packageId })}?clientBuild=true`,
@@ -311,9 +311,9 @@ export async function fetchExportTemplate(
   apiType: ApiType,
   groupName: string,
 ): Promise<[string, string]> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const encodedGroupName = encodeURIComponent(groupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const encodedGroupName = groupName
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/groups/:encodedGroupName/template'
   const response = await requestBlob(
@@ -340,8 +340,8 @@ export async function getDocuments(
   apiType?: ApiType,
   signal?: AbortSignal,
 ): Promise<DocumentsDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({ apiType: { value: apiType } })
   const pathPattern = '/packages/:packageId/versions/:versionId/documents'
@@ -366,8 +366,8 @@ export async function getResolvedVersionDocuments(
   contractType?: ContractType,
   signal?: AbortSignal,
 ): Promise<ResolvedVersionDocuments> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     apiType: { value: apiType },

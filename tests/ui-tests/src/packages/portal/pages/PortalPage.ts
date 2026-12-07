@@ -16,6 +16,7 @@ import { PortalPageSidebar } from './PortalPage/PortalPageSidebar'
 import { PortalPageTable } from './PortalPage/PortalPageTable'
 import { PortalPageToolbar } from './PortalPage/PortalPageToolbar'
 import { PortalSettingsPage } from './PortalPage/PortalSettingsPage/PortalSettingsPage'
+import { ProfilePage } from './PortalPage/ProfilePage/ProfilePage'
 import { VersionDashboardPage } from './PortalPage/VersionPage/VersionDashboardPage'
 import { VersionPackagePage } from './PortalPage/VersionPage/VersionPackagePage'
 
@@ -28,6 +29,7 @@ export class PortalPage extends MainPage {
   readonly versionPackagePage = new VersionPackagePage(this.page)
   readonly versionDashboardPage = new VersionDashboardPage(this.page)
   readonly portalSettingsPage = new PortalSettingsPage(this.page)
+  readonly profilePage = new ProfilePage(this.page)
   readonly createPackageDialog = new PortalCreatePackageDialog(this.page)
   readonly noPermissionPlaceholder = new Placeholder(this.page.getByTestId('NoPermissionPlaceholder'), 'No permission')
 
@@ -45,6 +47,10 @@ export class PortalPage extends MainPage {
     } else {
       await this.navigationStep('Go to the "Portal" page', '/portal')
     }
+  }
+
+  async gotoProfile(tab: string = 'personal-access-tokens'): Promise<void> {
+    await this.navigationStep(`Go to the "My Profile" page (${tab})`, `/portal/profile/${tab}`)
   }
 
   async gotoWorkspace(workspace: PackageViewParams, tab?: PackageViewSettingsTabs): Promise<void> {

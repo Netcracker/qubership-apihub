@@ -64,11 +64,10 @@
     "@netcracker/qubership-apihub-class-view": "workspace:^",
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^",
-    "@remix-run/router": "1.23.4",
     "@stoplight/json": "3.21.7",
     "@stoplight/spectral-core": "1.16.1",
     "@stoplight/types": "13.20.0",
-    "@stoplight/yaml": "4.2.3",
+    "@stoplight/yaml": "4.3.0",
     "@tanstack/react-query": "^4.43.0",
     "@tanstack/react-table": "8.8.0",
     "@tanstack/table-core": "8.8.0",
@@ -88,13 +87,12 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "7.39.7",
     "react-markdown": "^8.0.7",
-    "react-router": "6.30.6",
-    "react-router-dom": "6.30.6",
-    "react-use": "^17.6.1",
+    "react-router": "7.18.7",
+    "react-use": "^17.6.0",
     "rehype-raw": "6.1.1",
     "remark-gfm": "3.0.1",
     "uuid": "^11.1.0",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   },
   "nx": {
     "name": "ui-shared"

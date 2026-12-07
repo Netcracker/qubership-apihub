@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useShowErrorNotification, useShowSuccessNotification } from '../BasePage/Notification'
 import { useRefetchAllPackages } from '../usePackages'
 import { useInvalidatePackage } from '../usePackage'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { portalRequestVoid } from '@portal/utils/requests'
@@ -34,7 +34,7 @@ export function useFavorPackage(packageKey?: Key, refererPageName?: string, isWo
 export async function favorPackage(
   packageKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
 
   const pathPattern = '/packages/:packageId/favor'
   return await portalRequestVoid(generatePath(pathPattern, { packageId }), {

@@ -48,7 +48,7 @@
     "fontfaceobserver": "^2.3.0",
     "lodash-es": "^4.18.1",
     "svg-round-corners": "0.4.3",
-    "web-worker": "^1.0.0"
+    "web-worker": "^1.5.0"
   },
   "devDependencies": {
     "@netcracker/qubership-apihub-jest-chrome-in-docker-environment": "workspace:^",
@@ -57,7 +57,7 @@
     "@types/d3": "^7.4.3",
     "@types/fontfaceobserver": "^2.1.3",
     "@types/jest": "catalog:",
-    "@types/jest-image-snapshot": "6.1.0",
+    "@types/jest-image-snapshot": "6.4.2",
     "@types/node": "catalog:",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",

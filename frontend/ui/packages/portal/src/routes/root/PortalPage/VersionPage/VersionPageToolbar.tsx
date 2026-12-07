@@ -28,7 +28,7 @@ import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/enti
 import { AddIcon } from '@netcracker/qubership-apihub-ui-shared/icons/AddIcon'
 import type { FC } from 'react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { useNavigation } from '../../../NavigationProvider'
 import { PackageBreadcrumbs } from '../../PackageBreadcrumbs'
