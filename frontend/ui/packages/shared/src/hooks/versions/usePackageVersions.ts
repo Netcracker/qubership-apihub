@@ -223,6 +223,7 @@ function toPackageVersion(value: PackageVersionDto): PackageVersion {
     key: value.version,
     status: value.status,
     createdAt: value.createdAt,
+    firstPublishedAt: value.firstPublishedAt,
     versionLabels: value.versionLabels ?? [],
     previousVersion: value?.previousVersion,
     createdBy: value.createdBy,

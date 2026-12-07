@@ -16,7 +16,7 @@ catalog:
   '@storybook/addon-links': 10.6.9
   '@storybook/html-vite': 10.6.9
   '@storybook/react': 10.6.3
-  '@storybook/react-vite': 10.6.7
+  '@storybook/react-vite': 10.6.9
   '@types/jest': 30.0.0
   '@types/node': 24.19.4
   '@vitejs/plugin-react': 6.1.1
@@ -24,7 +24,7 @@ catalog:
   jest: 30.4.2
   jest-util: 30.4.1
   storybook: 10.6.3
-  ts-jest: 29.4.12
+  ts-jest: 29.4.15
   typescript: 6.0.3
   vite: 8.3.4
   vite-plugin-dts: 4.5.4

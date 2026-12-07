@@ -1508,6 +1508,37 @@ test.describe('API Quality Validation', () => {
         })
       })
 
+      test('P-AQ-TAB-EXPORT-1-BUG-546 Verify Download and Copy preserve the displayed issue order', {
+        tag: '@smoke',
+        annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/546' },
+      }, async ({ sysadminPage: page }) => {
+        const portalPage = new PortalPage(page)
+        const { apiQualityTab } = portalPage.versionPackagePage
+        const messageCells = apiQualityTab.getProblemRow().messageCell
+
+        await navigateToApiQualityTab(portalPage, V_AQ_TAB_MIXED_N)
+        await switchToTestDocument(portalPage, FILE_TAB_OAS30.name)
+
+        await test.step('Verify the table contains the expected issues in display order', async () => {
+          await expect(messageCells).toHaveText(ISSUE_TEST_CASES.map(issue => issue.linterMessage))
+        })
+
+        const downloadedFile = await apiQualityTab.downloadResults()
+        const downloadedIssues: Array<{ message: string }> = JSON.parse(downloadedFile.data)
+
+        await test.step('Verify downloaded issue order matches the table', async () => {
+          await expectFile(downloadedFile).toHaveName('validation-results.json')
+          await expect.soft(messageCells).toHaveText(downloadedIssues.map(issue => issue.message))
+        })
+
+        const copiedText = await apiQualityTab.copyResults()
+        const copiedIssues: Array<{ message: string }> = JSON.parse(copiedText)
+
+        await test.step('Verify copied issue order matches the table', async () => {
+          await expect(messageCells).toHaveText(copiedIssues.map(issue => issue.message))
+        })
+      })
+
       test.skip('P-AQ-TAB-CONTENT-3-YAML Verify Validation Issues Sorting in YAML', {
         tag: '@smoke',
         annotation: {
