@@ -17,6 +17,7 @@ type LibrariesOptions = {
   textFilter?: string
   onlyFavorite?: boolean
   includeDescendants?: boolean
+  lastReleaseVersionDetails?: boolean
 }
 
 type LibrariesResult = {
@@ -40,6 +41,7 @@ export function useLibraries({
   includeDescendants = false,
   onlyFavorite = false,
   textFilter = '',
+  lastReleaseVersionDetails = false,
   enabled: isEnabledByCaller = true,
 }: UseLibrariesOptions): LibrariesQueryResult {
   const enabled = useLibrariesEnabled() && isEnabledByCaller
@@ -56,6 +58,7 @@ export function useLibraries({
       includeDescendants,
       onlyFavorite,
       textFilter,
+      lastReleaseVersionDetails,
       withDescendants ? groups : undefined,
     ],
     queryFn: ({ signal }) =>
@@ -65,6 +68,7 @@ export function useLibraries({
           includeDescendants: includeDescendants,
           onlyFavorite: onlyFavorite,
           textFilter: textFilter,
+          lastReleaseVersionDetails: lastReleaseVersionDetails,
         },
         withDescendants ? groups : [],
         signal,
@@ -106,6 +110,7 @@ async function getParentLibraries({
   parentPackageId,
   textFilter = '',
   onlyFavorite = false,
+  lastReleaseVersionDetails = false,
 }: LibrariesOptions, signal?: AbortSignal): Promise<MavenLibraryDto[]> {
   return fetchAllPages(async (page, limit) => {
     const query = new URLSearchParams({
@@ -116,6 +121,7 @@ async function getParentLibraries({
       page: String(page),
     })
     if (parentPackageId) query.set('parentPackageId', parentPackageId)
+    if (lastReleaseVersionDetails) query.set('lastReleaseVersionDetails', 'true')
     const result = await portalRequestJson<LibrariesDto>(
       `/libraries?${query}`,
       { method: 'GET' },

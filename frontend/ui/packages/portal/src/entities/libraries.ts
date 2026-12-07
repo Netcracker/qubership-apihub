@@ -1,6 +1,7 @@
 import type { JavaApiChangeRow } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackagePermission } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
+import type { PackageSummary } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
 export const LibraryErrorCodes = {
@@ -48,10 +49,7 @@ export type MavenLibraryDto =
     coordinatesKey: string
     isFavorite: boolean
     permissions?: PackagePermission[]
-    // TODO(libraries-backend): The service returns neither latestRelease nor breakingChangesCount;
-    // only the local mock fills them until the service supplies both fields.
-    latestRelease?: string
-    breakingChangesCount?: number
+    lastReleaseVersionDetails?: Readonly<{ version: string; summary?: PackageSummary }>
     createdAt?: string
     createdBy?: string
   }>

@@ -97,6 +97,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
     includeDescendants: true,
     textFilter: textFilter,
     onlyFavorite: onlyFavorite,
+    lastReleaseVersionDetails: true,
     enabled: !onlyShared,
   })
   const [rootPackage] = usePackage({ packageKey: rootPackageKey, showParents: true })

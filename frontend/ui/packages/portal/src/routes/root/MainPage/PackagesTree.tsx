@@ -102,6 +102,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
   const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
     parentPackageId: rootPackageKey,
     onlyFavorite: onlyFavorite,
+    lastReleaseVersionDetails: true,
     enabled: !onlyShared,
   })
 
@@ -297,6 +298,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
   const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
     parentPackageId: key,
     onlyFavorite: onlyFavorite,
+    lastReleaseVersionDetails: true,
     enabled: open && !onlyShared,
   })
 

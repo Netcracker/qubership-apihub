@@ -2,14 +2,11 @@ import { Alert, Box, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typ
 import type { FC, ReactNode } from 'react'
 import { generatePath, NavLink } from 'react-router-dom'
 
-import {
-  ERROR_STATUS_MARKER_VARIANT,
-  StatusMarker,
-  SUCCESS_STATUS_MARKER_VARIANT,
-} from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
+import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { LayersIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LayersIcon'
+import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
@@ -73,21 +70,17 @@ export const LibraryRows: FC<LibraryRowsProps> = (
         )
       }
       case 'lastVersion': {
-        const version = library.latestRelease ?? '―'
+        const version = library.lastReleaseVersionDetails?.version ?? '―'
         return <TextWithOverflowTooltip tooltipText={version}>{version}</TextWithOverflowTooltip>
       }
       case 'bwcErrors': {
-        const count = library.breakingChangesCount
-        if (count === undefined) return undefined
-        const variant = count > 0 ? ERROR_STATUS_MARKER_VARIANT : SUCCESS_STATUS_MARKER_VARIANT
-        const tooltip = count > 0
-          ? getTooltipMessage({ type: variant, count: count })
-          : 'The latest release version has no breaking changes compared to the previous version'
+        const bwcData = getBwcData(library.lastReleaseVersionDetails?.summary)
+        if (!bwcData) return undefined
         return (
-          <Tooltip placement="right" title={tooltip}>
+          <Tooltip placement="right" title={getTooltipMessage(bwcData)}>
             <LibraryBwcStatus>
-              <StatusMarker value={variant} />
-              <Typography noWrap variant="inherit">{count}</Typography>
+              <StatusMarker value={bwcData.type} />
+              <Typography noWrap variant="inherit">{bwcData.count}</Typography>
             </LibraryBwcStatus>
           </Tooltip>
         )
