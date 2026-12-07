@@ -47,7 +47,7 @@
     "fast-equals": "^6.0.2",
     "fontfaceobserver": "^2.3.0",
     "lodash-es": "^4.18.1",
-    "svg-round-corners": "0.4.1",
+    "svg-round-corners": "0.4.3",
     "web-worker": "^1.0.0"
   },
   "devDependencies": {
