@@ -1,19 +1,3 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import type { PackageKind } from '../entities/packages'
 import type { PackageVersion } from '../entities/versions'
 import type { FC } from 'react'
@@ -41,13 +25,9 @@ import { CustomChip } from './CustomChip'
 import { ColumnDelimiter } from './ColumnDelimiter'
 import { createComponents } from '../utils/components'
 import { DEFAULT_NUMBER_SKELETON_ROWS } from '../utils/constants'
-import type { VersionStatus } from '../entities/version-status'
-import { DRAFT_VERSION_STATUS, RELEASE_VERSION_STATUS } from '../entities/version-status'
-import { ArrowDown } from '../icons/ArrowDown'
 
 type VersionsTableProps = {
   value: ReadonlyArray<PackageVersion>
-  versionStatus: VersionStatus
   onClickVersion: (version: PackageVersion | undefined) => void
   isLoading: boolean
   kind?: PackageKind
@@ -55,7 +35,6 @@ type VersionsTableProps = {
 
 export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
   value,
-  versionStatus,
   onClickVersion,
   isLoading,
   kind,
@@ -77,10 +56,7 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
   const columns: ColumnDef<TableData>[] = useMemo(() => [
     {
       id: VERSION_COLUMN_ID,
-      header: () => <Box display="flex" gap="4px">
-        <CustomTableHeadCell title="Version" />
-        {versionStatus === RELEASE_VERSION_STATUS && <ArrowDown />}
-      </Box>,
+      header: () => <CustomTableHeadCell title="Version" />,
       cell: ({ row: { original: { version } } }) => {
         const { versionKey } = getSplittedVersionKey(version?.key)
         return (
@@ -102,10 +78,7 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
     },
     {
       id: PUBLICATION_DATE_COLUMN_ID,
-      header: () => <Box display="flex" gap="4px">
-        <CustomTableHeadCell title="Publication Date" />
-        {versionStatus === DRAFT_VERSION_STATUS && <ArrowDown />}
-      </Box>,
+      header: () => <CustomTableHeadCell title="Publication Date" />,
       cell: ({ row: { original: { version } } }) => (
         <FormattedDate value={version?.createdAt} />
       ),
@@ -137,7 +110,7 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
         )
       },
     },
-  ], [kind, versionStatus])
+  ], [kind])
 
   const data: TableData[] = useMemo(() => value.map(version => ({
     version: version,

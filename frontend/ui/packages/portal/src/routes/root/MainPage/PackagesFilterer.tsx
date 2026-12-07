@@ -1,23 +1,6 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import type { FC } from 'react'
-import React, { memo, useCallback, useMemo } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Box, Button } from '@mui/material'
-import ListOutlinedIcon from '@mui/icons-material/ListOutlined'
 import { useTextSearchParam } from '../useTextSearchParam'
 import type { TableMode } from '../useTableMode'
 import { FLAT_TABLE_MODE, TREE_TABLE_MODE, useTableMode } from '../useTableMode'
@@ -36,6 +19,7 @@ import { PackageSettingsButton } from '@portal/components/PackageSettingsButton'
 import { DropdownButton } from '@portal/components/DropdownButton'
 import { SelectorWithIcons } from '@netcracker/qubership-apihub-ui-shared/components/SelectorWithIcons'
 import { TreeIcon } from '@netcracker/qubership-apihub-ui-shared/icons/TreeIcon'
+import { ListIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ListIcon'
 
 type PackagesFiltererProps = Readonly<{
   hideViewSelector: boolean
@@ -53,6 +37,13 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
   const isPrivatePage = useIsPrivateMainPage()
   const setSearchParams = useSetSearchParams()
   const [textFilter] = useTextSearchParam()
+  const defaultViewMode = hideViewSelector ? FLAT_TABLE_MODE : TREE_TABLE_MODE
+  const [viewMode] = useTableMode(defaultViewMode)
+  const viewModeBeforeSearchRef = useRef<TableMode | null>(null)
+
+  useEffect(() => {
+    viewModeBeforeSearchRef.current = null
+  }, [rootPackageKey])
 
   const [packageObject] = usePackage({ packageKey: rootPackageKey })
   const { showCreatePackageDialog } = useEventBus()
@@ -100,8 +91,13 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
         value={textFilter}
         onValueChange={text => {
           if (!text) {
-            setSearchParams({ text: text }, { replace: true })
+            const view = viewModeBeforeSearchRef.current ?? viewMode
+            viewModeBeforeSearchRef.current = null
+            setSearchParams({ text: text, view: view === defaultViewMode ? '' : view }, { replace: true })
           } else {
+            if (viewModeBeforeSearchRef.current === null) {
+              viewModeBeforeSearchRef.current = viewMode
+            }
             setSearchParams({ text: text, view: FLAT_TABLE_MODE }, { replace: true })
           }
         }}
@@ -137,14 +133,16 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
 const TableViewSelector: FC = memo(() => {
   const [viewMode, setViewMode] = useTableMode(TREE_TABLE_MODE)
   const setSearchParams = useSetSearchParams()
+  const [textFilter] = useTextSearchParam()
 
   return (
     <SelectorWithIcons<TableMode>
       mode={viewMode}
+      disabled={!!textFilter}
       firstIcon={<TreeIcon/>}
       firstValue={TREE_TABLE_MODE}
       firstTooltip="Tree view"
-      secondIcon={<ListOutlinedIcon/>}
+      secondIcon={<ListIcon/>}
       secondValue={FLAT_TABLE_MODE}
       secondTooltip="List view"
       firstTestId="TreeTableModeButton"

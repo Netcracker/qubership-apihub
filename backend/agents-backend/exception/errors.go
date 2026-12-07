@@ -75,6 +75,12 @@ const SecurityCheckNotFoundMsg = "Security check with processId='$processId' not
 const InsufficientPrivileges = "17"
 const InsufficientPrivilegesMsg = "You don't have enough privileges to perform this operation"
 
-const InvalidPreviousVersion = "18"
+const ApihubSystemInfoUnavailable = "18"
+const ApihubSystemInfoUnavailableMsg = "Failed to get APIHUB system info: $error"
+
+const InvalidValidationRulesSeverity = "19"
+const InvalidValidationRulesSeverityMsg = "APIHUB system info did not report a valid validation rules severity for broken refs: '$brokenRefs'"
+
+const InvalidPreviousVersion = "20"
 const PreviousVersionNotFoundMsg = "Previous version '$version' not found in package '$packageId'"
 const PreviousVersionNotReleaseMsg = "Previous version '$version' in package '$packageId' is not a release version"

@@ -17,6 +17,8 @@ const InvalidParameterValueMsg = "Value '$value' is not allowed for parameter $p
 const InvalidParameterValueLengthMsg = "Parameter $param with value $value exceeds maximum allowed length: $maxLen"
 const InvalidItemsNumberMsg = "Too many items in parameter $param, allowed max number is $maxItems"
 const InvalidLimitMsg = "Value '$value' is not allowed for parameter limit. Allowed values are in range 1:$maxLimit"
+const MigrationPackageScopeNotFoundMsg = "No active packages or dashboards match migration scope '$value'"
+const MigrationPackageScopeInvalidMsg = "Invalid migration scope '$value'. Use an exact package ID, or append '.*' to a workspace or group ID"
 
 const BadRequestBody = "10"
 const BadRequestBodyMsg = "Failed to decode body"
@@ -50,6 +52,9 @@ const PackageParentIsMissingMsg = "PackageId cannot be empty for package with ki
 
 const IncorrectPackageKind = "24"
 const IncorrectPackageKindMsg = "Kind '$kind' is not allowed for package"
+
+// IncorrectPackageParentKindMsg uses IncorrectPackageKind for an invalid parent kind.
+const IncorrectPackageParentKindMsg = "Parent '$parentId' has kind '$kind'. Parent kind must be 'workspace' or 'group'"
 
 const BranchDraftNotFound = "30"
 const BranchDraftNotFoundMsg = "Draft for project with id $projectId and branch $branch doesn't exist"
@@ -834,6 +839,21 @@ const DdlEntityNotFoundMsg = "DDL entity $ddlEntityId not found"
 
 const McpEntityNotFound = "8402"
 const McpEntityNotFoundMsg = "MCP entity $mcpEntityId not found"
+
+const DdlTableGroupAlreadyExists = "8403"
+const DdlTableGroupAlreadyExistsMsg = "DDL table group with groupName=$groupName already exists"
+
+const DdlTableGroupNotFound = "8404"
+const DdlTableGroupNotFoundMsg = "DDL table group with groupName=$groupName doesn't exist"
+
+const EmptyDdlTableGroupName = "8405"
+const EmptyDdlTableGroupNameMsg = "DDL table group name cannot be empty"
+
+const DdlTableGroupTablesLimitExceeded = "8406"
+const DdlTableGroupTablesLimitExceededMsg = "DDL tables limit per group ($limit) exceeded"
+
+const DdlTableGroupVersionNotAllowed = "8407"
+const DdlTableGroupVersionNotAllowedMsg = "Cannot add a DDL entity from package '$packageId' version '$version' since it is not referenced in the current package version"
 
 const ReferencedByDashboard = "8500"
 const VersionReferencedByDashboardMsg = "Cannot delete version $version of package $packageId: it is referenced by these dashboard versions: $dashboards. Remove the references or delete the dashboards, then retry."

@@ -1,19 +1,3 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import type { FC } from 'react'
 import { useMemo } from 'react'
 import { memo, useCallback } from 'react'
@@ -28,8 +12,7 @@ import { LogoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LogoIcon'
 import { AppHeader } from '@netcracker/qubership-apihub-ui-shared/components/AppHeader'
 import { MaintenanceNotification } from '@netcracker/qubership-apihub-ui-shared/components/MaintenanceNotification'
 import { SystemInfoPopup, useSystemInfo } from '@netcracker/qubership-apihub-ui-shared/features/system-info'
-import * as packageJson from '../../../../package.json'
-import { useVersionInfo } from '@netcracker/qubership-apihub-ui-shared/hooks/frontend-version/useVersionInfo'
+import { useImageVersion, useVersionInfo } from '@netcracker/qubership-apihub-ui-shared/hooks/frontend-version/useVersionInfo'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 import {
   ModuleFetchingErrorBoundary,
@@ -44,7 +27,8 @@ import { useAgentEnabled } from '@netcracker/qubership-apihub-ui-shared/features
 
 export const BasePage: FC = memo(() => {
   const { notification: systemNotification } = useSystemInfo()
-  const { frontendVersion, apiProcessorVersion } = useVersionInfo(agent, packageJson.version)
+  const { frontendVersion, apiProcessorVersion } = useVersionInfo(agent, __APP_VERSION__)
+  const imageVersion = useImageVersion(agent)
   const agentEnabled = useAgentEnabled()
   const viewPortStyleCalculator = useCallback(
     (theme: Theme): SystemStyleObject<Theme> => {
@@ -66,7 +50,7 @@ export const BasePage: FC = memo(() => {
   )
 
   return (
-    <ModuleFetchingErrorBoundary showReloadPopup={packageJson.version !== frontendVersion}>
+    <ModuleFetchingErrorBoundary showReloadPopup={__APP_VERSION__ !== frontendVersion}>
       <Box
         display="grid"
         gridTemplateRows="max-content 1fr"
@@ -83,6 +67,7 @@ export const BasePage: FC = memo(() => {
               <SystemInfoPopup
                 frontendVersionKey={frontendVersion}
                 apiProcessorVersion={apiProcessorVersion}
+                imageVersion={imageVersion}
               />
               <UserPanel/>
             </>

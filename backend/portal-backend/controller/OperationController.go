@@ -573,23 +573,22 @@ func (o operationControllerImpl) GetOperationChanges(w http.ResponseWriter, r *h
 
 	previousVersion := r.URL.Query().Get("previousVersion")
 	previousVersionPackageId := r.URL.Query().Get("previousVersionPackageId")
+	refPackageId := r.URL.Query().Get("refPackageId")
 	severities, customErr := getListFromParam(r, "severity")
 	if customErr != nil {
 		o.responder.RespondWithCustomError(w, customErr)
 		return
 	}
-	for _, severity := range severities {
-		if !view.ValidSeverity(severity) {
-			o.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.InvalidParameterValue,
-				Message: exception.InvalidParameterValueMsg,
-				Params:  map[string]interface{}{"param": "severity", "value": severity},
-			})
-			return
-		}
+	if severity, found := view.HasInvalidSeverity(severities); found {
+		o.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "severity", "value": severity},
+		})
+		return
 	}
-	changes, err := o.operationService.GetOperationChanges(ctx, packageId, versionName, operationId, previousVersionPackageId, previousVersion, severities)
+	changes, err := o.operationService.GetOperationChanges(ctx, packageId, versionName, operationId, previousVersionPackageId, previousVersion, refPackageId, severities)
 	if err != nil {
 		handlePkgRedirectOrRespondWithError(w, r, o.responder, o.ptHandler, packageId, "Failed to get operation changes", err)
 		return
@@ -739,18 +738,14 @@ func (o operationControllerImpl) GetOperationsChanges(w http.ResponseWriter, r *
 		o.responder.RespondWithCustomError(w, customErr)
 		return
 	}
-	if len(severities) > 0 {
-		for _, severity := range severities {
-			if !view.ValidSeverity(severity) {
-				o.responder.RespondWithCustomError(w, &exception.CustomError{
-					Status:  http.StatusBadRequest,
-					Code:    exception.InvalidParameterValue,
-					Message: exception.InvalidParameterValueMsg,
-					Params:  map[string]interface{}{"param": "severity", "value": severity},
-				})
-				return
-			}
-		}
+	if severity, found := view.HasInvalidSeverity(severities); found {
+		o.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "severity", "value": severity},
+		})
+		return
 	}
 
 	asyncapiChannel, err := url.QueryUnescape(r.URL.Query().Get("asyncapiChannel"))

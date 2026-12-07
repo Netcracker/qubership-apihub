@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/client"
@@ -17,6 +19,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/security"
 	exposer "github.com/Netcracker/qubership-apihub/backend/commons-go/api-spec-exposer"
 	"github.com/Netcracker/qubership-apihub/backend/commons-go/api-spec-exposer/config"
+	"github.com/Netcracker/qubership-apihub/backend/commons-go/logging"
 	"github.com/google/uuid"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/controller"
@@ -29,7 +32,12 @@ import (
 	_ "net/http/pprof"
 )
 
+// olricShutdownTimeout must stay below the pod termination grace period, which is 30 seconds by default.
+const olricShutdownTimeout = 10 * time.Second
+
 func init() {
+	log.SetFormatter(logging.NewFormatter())
+	logging.RedirectStandardLog()
 	logLevel, err := log.ParseLevel(os.Getenv("LOG_LEVEL"))
 	if err != nil {
 		logLevel = log.InfoLevel
@@ -40,7 +48,7 @@ func init() {
 func main() {
 	systemInfoService, err := service.NewSystemInfoService()
 	if err != nil {
-		panic(err)
+		log.Fatalf("Failed to load configuration: %v", err)
 	}
 	resp := responder.NewResponder(systemInfoService.ShowDebugInResponse())
 	if err := utils.ValidateTLSAtStartup(); err != nil {
@@ -49,6 +57,7 @@ func main() {
 
 	basePath := systemInfoService.GetBasePath()
 	r := mux.NewRouter().SkipClean(true).UseEncodedPath()
+	r.Use(logging.RequestIDMiddleware)
 	r.Use(midldleware.WriteDeadlineMiddleware)
 
 	creds := systemInfoService.GetCreds()
@@ -115,6 +124,7 @@ func main() {
 		log.Error("Failed to create olricProvider: " + err.Error())
 		panic("Failed to create olricProvider: " + err.Error())
 	}
+	leaveOlricClusterOnTermination(olricProvider)
 
 	apihubClient, err := client.NewApihubClient(systemInfoService.GetAPIHubUrl(), systemInfoService.GetApihubAccessToken())
 	if err != nil {
@@ -141,6 +151,7 @@ func main() {
 	versionResultRepository := repository.NewVersionResultRepository(cp)
 	lintResultRepository := repository.NewLintResultRepository(cp)
 	scoringRepository := repository.NewScoringRepository(cp)
+	aiLintStatsRepository := repository.NewAiLintStatsRepository(cp)
 
 	linterConfigService := service.NewLinterConfigService(systemInfoService)
 	linterSelectorService := service.NewLinterSelectorService(ruleSetRepository, linterConfigService)
@@ -159,7 +170,7 @@ func main() {
 		log.Fatalf("Failed to create AiOas executor: %s", err.Error())
 	}
 
-	docTaskProcessor := service.NewDocTaskProcessor(docLintTaskRepository, ruleSetRepository, docResultRepository, lintResultRepository, apihubClient, spectralExecutor, aiOasExecutor, executorId, systemInfoService.GetSpectralLinterWorkers(), systemInfoService.GetAiLinterWorkers(), docTaskNotify)
+	docTaskProcessor := service.NewDocTaskProcessor(docLintTaskRepository, ruleSetRepository, docResultRepository, lintResultRepository, aiLintStatsRepository, apihubClient, spectralExecutor, aiOasExecutor, executorId, systemInfoService.GetSpectralLinterWorkers(), systemInfoService.GetAiLinterWorkers(), docTaskNotify)
 
 	validationService := service.NewValidationService(versionLintTaskRepository, versionResultRepository, lintResultRepository, ruleSetRepository, docLintTaskRepository, versionTaskProcessor, apihubClient, executorId, versionTaskNotify)
 	publishEventListener := service.NewPublishEventListener(olricProvider, validationService)
@@ -177,6 +188,7 @@ func main() {
 	rulesetController := controller.NewRulesetController(rulesetService, authorizationService, resp)
 	cleanupController := controller.NewCleanupController(cleanupService, authorizationService, systemInfoService, resp)
 	healthController := controller.NewHealthController(readyChan)
+	versionController := controller.NewVersionController(service.BackendVersionFromEnv(), resp)
 	logsController := controller.NewLogsController(resp)
 	linterController := controller.NewLinterController(linterConfigService, resp)
 	scoringController := controller.NewScoringController(scoringService, authorizationService, resp)
@@ -213,6 +225,7 @@ func main() {
 	r.HandleFunc("/api/internal/clear/{testId}", authenticator.Secure(cleanupController.ClearTestData)).Methods(http.MethodDelete)
 
 	// Service endpoints
+	r.HandleFunc("/api/v1/system/version", authenticator.Secure(versionController.GetVersion)).Methods(http.MethodGet)
 	r.HandleFunc("/live", healthController.HandleLiveRequest).Methods(http.MethodGet)
 	r.HandleFunc("/ready", healthController.HandleReadyRequest).Methods(http.MethodGet)
 	r.PathPrefix("/debug/").Handler(http.DefaultServeMux) // TODO: env to config!
@@ -269,6 +282,26 @@ func main() {
 	srv := makeServer(systemInfoService, r)
 
 	log.Fatalf("%v", srv.ListenAndServe())
+}
+
+// leaveOlricClusterOnTermination makes the node leave the Olric cluster before the process exits on SIGTERM or
+// SIGINT. A node that exits without leaving stays in the routing table of the other members until their failure
+// detector notices that it is gone, and cache requests routed to it time out in the meantime.
+func leaveOlricClusterOnTermination(olricProvider client.OlricProvider) {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, os.Interrupt)
+	go func() {
+		sig := <-signals
+		log.Infof("Received signal %s, leaving the Olric cluster", sig)
+		ctx, cancel := context.WithTimeout(context.Background(), olricShutdownTimeout)
+		err := olricProvider.Shutdown(ctx)
+		cancel()
+		if err != nil {
+			log.Errorf("Failed to leave the Olric cluster: %v", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}()
 }
 
 func makeServer(systemInfoService service.SystemInfoService, r *mux.Router) *http.Server {

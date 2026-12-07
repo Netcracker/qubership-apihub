@@ -9,7 +9,7 @@ Each TypeScript module has its own ESLint config and style. Decide in this order
 
 1. The module's ESLint config and the code around the change.
 2. The module's own skill: `apihub-ui-authoring` in `frontend/ui`, the `*-authoring` skills of the libraries,
-   `tests/ui-tests/docs/CODING_GUIDELINES.md` in the UI tests.
+   `ui-tests-authoring` in the UI tests.
 3. This skill, for whatever the first two leave open.
 
 ## Workspace traps
@@ -61,6 +61,10 @@ Each TypeScript module has its own ESLint config and style. Decide in this order
 
 - Related constants, types, and factories for one entity share a common prefix at the start: `AI_CHAT_ROOT`,
   `aiChatListKey`, `AiChatMessage`.
+- A helper that returns a value starts with a verb that says what it returns: `get...` for a derived value, `to...`
+  for a mapper, `create...` for a factory or a test fixture, `is...` or `has...` for a predicate. A noun with the
+  suffix `Of` (`versionErrorOf`) looks like a value at the call site; name it `getVersionError`. Components, hooks
+  (`use...`), reducers (`...Reducer`), and event handlers keep their own naming.
 - In one object literal, use shorthand for every property or for none: `{ foo, bar }` or
   `{ foo: foo, bar: bar, label: title }`, never `{ foo, label: title }`.
 - Name a new file like its neighbours in the same folder. The defaults:
@@ -73,7 +77,7 @@ Each TypeScript module has its own ESLint config and style. Decide in this order
   | `api-diff`, `api-processor`, `api-unifier`, `api-visitor`, `json-crawl`, `class-view`, `compatibility-suites` | kebab-case, with dotted qualifiers where the folder has them (`asyncapi3.compare.rules.ts`) |
   | `ddlapi`, `graphapi`, `http-spec` | camelCase |
   | `build-task-consumer` | NestJS names (`builder.module.ts`, `builder.service.ts`) |
-  | `tests/ui-tests` | see `tests/ui-tests/docs/CODING_GUIDELINES.md` |
+  | `tests/ui-tests` | see `ui-tests-authoring` |
 
 ## Functions
 
@@ -91,6 +95,18 @@ Do not call a `const` helper during module initialization from a line above its 
 Do not duplicate logic or grow conditions: extract a shared helper, hook, or function instead of copying a branch.
 Prefer early returns, named booleans, and `if` or `switch` over nested or chained ternaries and long inline `&&` or
 `?:` trees.
+
+Where every branch of a `switch` only returns a value, write a `Record<Union, T>` map instead. The type check then
+fails on a missing key, also in a function without an annotated return type. Keep the `switch` where a branch
+computes or renders something of its own.
+
+```ts
+const SEVERITY_TO_LABEL: Record<Severity, string> = {
+  breaking: 'Breaking',
+  'non-breaking': 'Non-breaking',
+  annotation: 'Annotation',
+}
+```
 
 ## Imports and exports
 
@@ -121,3 +137,10 @@ Prefer early returns, named booleans, and `if` or `switch` over nested or chaine
 Comments explain why, not what the next line does. Do not reference paths outside the repository, section numbers
 or plan IDs of internal documents, ticket IDs, or links that are not publicly reachable. Mark follow-up work as
 `TODO(<scope>): <what>`, for example `TODO(api-processor): drop the fallback once DDL builds report errors`.
+
+- A comment describes the code as it is, for a reader who never saw an earlier version. It does not compare the code
+  with what it replaced ("no longer debounced", "instead of an effect"), and it does not explain standard React or
+  browser behavior that any reader of the module knows. It states the constraint that makes the code necessary here.
+- A constant, prop, or function whose name and type say what it is gets no doc comment. Where the comment would only
+  add when the symbol applies, put that into the name: `emptyStateLabel`, not `label` with a comment that it labels
+  the empty state.

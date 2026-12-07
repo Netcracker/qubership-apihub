@@ -1,19 +1,3 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import { calculateAsyncOperationId, isEmpty, isObject } from '../../utils'
 import {
   aggregateDiffsWithRollup,
@@ -43,6 +27,7 @@ import {
   createComparisonInternalDocumentId,
   createOperationChange,
   getOperationTags,
+  isOperationOwnedByPair,
   OperationsMap,
 } from '../../components'
 import { createAsyncApiKindValueAt } from '../../components/compare/async.api-kind'
@@ -50,8 +35,10 @@ import { apiKindReclassificationRule, CUSTOM_SCOPE_ELEMENT_API_KIND } from '../.
 import { v3 as AsyncAPIV3 } from '@asyncapi/parser/esm/spec-types'
 import {
   extractAggregatedDiffs,
+  extractExtensionDiffs,
   extractInfoDiffs,
   extractOwnDiffs,
+  extractOwnExtensionDiffs,
   extractOwnPropertyDiff,
   getAsyncMessageId,
 } from './async.utils'
@@ -123,6 +110,10 @@ export const compareDocuments: DocumentsCompare = async (
   const asyncApiVersionDiffs = extractOwnPropertyDiff(merged, 'asyncapi')
   const infoDiffs = extractInfoDiffs(merged)
   const idDiffs = extractOwnPropertyDiff(merged, 'id')
+  const rootExtensionDiffs = [
+    ...extractOwnExtensionDiffs(merged),
+    ...extractExtensionDiffs(merged),
+  ]
   // Note: defaultContentType changes are handled by normalization inside apiDiff.
   // Messages without explicit contentType inherit from defaultContentType during normalization,
   // so changes to defaultContentType automatically appear in the message's aggregated diffs.
@@ -156,6 +147,9 @@ export const compareDocuments: DocumentsCompare = async (
         if (!current && !previous) {
           throw new Error(`Can't find the ${operationId} operation from documents pair ${prevDoc?.fileId} and ${currDoc?.fileId}`)
         }
+        if (!isOperationOwnedByPair({ previous, current }, prevDoc, currDoc)) {
+          continue
+        }
 
         const operationPotentiallyChanged = Boolean(current && previous)
         const operationAddedOrRemoved = !operationPotentiallyChanged
@@ -177,6 +171,7 @@ export const compareDocuments: DocumentsCompare = async (
             ...extractAggregatedDiffs(operationObject.externalDocs),
             ...extractAggregatedDiffs(operationObject.bindings),
             ...extractAggregatedDiffs(operationObject.reply),
+            ...extractExtensionDiffs(operationObject),
             // traits are merged into operation's own properties by normalization,
             // so trait diffs surface via extractOwnDiffs(operationObject) above.
             // channel subtrees (shared uniformly across operations on the channel):
@@ -184,9 +179,11 @@ export const compareDocuments: DocumentsCompare = async (
             ...extractAggregatedDiffs(channel.externalDocs),
             ...extractAggregatedDiffs(channel.bindings),
             ...extractAggregatedDiffs(channel.tags),
+            ...extractExtensionDiffs(channel),
             ...asyncApiVersionDiffs,
             ...infoDiffs,
             ...idDiffs,
+            ...rootExtensionDiffs,
           ]
         }
         if (operationAddedOrRemoved) {

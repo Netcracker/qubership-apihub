@@ -1,19 +1,3 @@
-/**
- * Copyright 2024-2025 NetCracker Technology Corporation
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import { version as apiProcessorVersion } from '../package.json'
 import {
   BuildConfig,
@@ -90,7 +74,12 @@ import {
   reportMcpCollisionsOf,
   validateMcpCapabilities,
 } from './components/mcp'
-import { operationKey, processOperationDocument, reportOperationCollisionsOf } from './components/operations'
+import {
+  operationKey,
+  processOperationDocument,
+  reportOperationCollisionsOf,
+  toOperationClaim,
+} from './components/operations'
 import JSZip from 'jszip'
 import { calculateHistoryForDeprecatedItems } from './components/deprecated'
 import { JsZipTool } from './components/js-zip-tool'
@@ -771,7 +760,7 @@ export class PackageVersionBuilder implements IPackageVersionBuilder {
     // seeded here has to carry its claims or its operations can never be evicted. Re-registering the same
     // document without operations leaves the claims it already had, which still name the entries in the index.
     if (operations.length) {
-      document.operationClaims = operations.map(({ operationId, apiType }) => ({ operationId, apiType }))
+      document.operationClaims = operations.map(toOperationClaim)
     }
     for (const operation of operations) {
       this.operations.set(operationKey(operation), operation)
@@ -959,7 +948,7 @@ export class PackageVersionBuilder implements IPackageVersionBuilder {
 
     // graded from the claim lists every document keeps, over the whole claimant set, so the preview and a
     // publication reach the same verdict
-    reportOperationCollisionsOf(this.documents.values(), this.notifications)
+    reportOperationCollisionsOf(this.documents.values(), this.notifications, this.apiBuilders)
     reportMcpCollisionsOf(this.documents.values(), this.notifications)
 
     // same reconciliation as a full build: a rebuilt document may have lost an id to a smaller slug

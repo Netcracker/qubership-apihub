@@ -1,7 +1,8 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { ContractError, extractJson, validate, SCHEMAS } = require('./contract')
+const { ContractError, extractJson, validate, SCHEMAS, IMPLEMENTER_STOP_REASONS } = require('./contract')
+const { REASONS } = require('./stops')
 
 const FENCE = '```'
 
@@ -311,6 +312,7 @@ test('ciTriage fixes need a file, an integer or null line, and a non-empty what;
 function goodImplementation(extra = {}) {
   return {
     status: 'done',
+    threadReplies: [],
     summary: 'Guards the nil changelog in the builder.',
     commitType: 'fix',
     scope: 'portal-backend',
@@ -318,16 +320,52 @@ function goodImplementation(extra = {}) {
     verification: 'Added TestBuildNilChangelog; go test ./... passes.',
     notes: 'The nil came from an empty package.',
     blockedReason: '',
+    stopReason: '',
     ...extra,
   }
 }
 
-test('implementation accepts a done, a blocked, and an unrelated answer', () => {
+test('implementation accepts done, no-changes, blocked, and unrelated answers', () => {
   assert.doesNotThrow(() => validate('implementation', goodImplementation()))
+  assert.doesNotThrow(() => validate('implementation', goodImplementation({ status: 'no-changes', threadReplies: [
+    { thread: 1, status: 'already-satisfied', body: 'The folder test already validates each request.' },
+  ] })))
   const unrelated = goodImplementation({ status: 'unrelated', blockedReason: 'Flaky E2E; the change touches no auth.' })
   assert.doesNotThrow(() => validate('implementation', unrelated))
-  const blocked = goodImplementation({ status: 'blocked', blockedReason: 'The issue does not say which API.' })
+  const blocked = goodImplementation({
+    status: 'blocked',
+    blockedReason: 'The issue does not say which API.',
+    stopReason: 'context-missing',
+  })
   assert.doesNotThrow(() => validate('implementation', blocked))
+})
+
+test('implementation requires structured replies and rejects malformed or oversized replies', () => {
+  const missing = goodImplementation()
+  delete missing.threadReplies
+  assert.deepEqual(problemsOf('implementation', missing), ['threadReplies: missing required property'])
+  const reply = { thread: 1, status: 'fixed', body: 'Added a regression test.' }
+  for (const bad of [
+    { ...reply, thread: 'T1' }, { ...reply, status: 'resolved' }, { ...reply, body: '' },
+    { ...reply, body: 'x'.repeat(4001) }, { ...reply, commentId: 999 },
+  ]) {
+    assert.ok(problemsOf('implementation', goodImplementation({ threadReplies: [bad] })).length > 0)
+  }
+  assert.ok(problemsOf('implementation', goodImplementation({ threadReplies: Array(31).fill(reply) })).length > 0)
+})
+
+test('implementation stopReason is required and takes every stop reason but approval-required, or empty', () => {
+  const bad = goodImplementation()
+  delete bad.stopReason
+  assert.deepEqual(problemsOf('implementation', bad), ['stopReason: missing required property'])
+  assert.deepEqual(IMPLEMENTER_STOP_REASONS, REASONS.filter((reason) => reason !== 'approval-required'))
+  for (const reason of IMPLEMENTER_STOP_REASONS) {
+    assert.doesNotThrow(() => validate('implementation', goodImplementation({ stopReason: reason })))
+  }
+  const rejected = problemsOf('implementation', goodImplementation({ stopReason: 'approval-required' }))
+  assert.equal(rejected.length, 1)
+  assert.match(rejected[0], /^stopReason: expected one of /)
+  assert.equal(problemsOf('implementation', goodImplementation({ stopReason: 'busy' })).length, 1)
 })
 
 test('implementation lists every problem with its path, including the title length', () => {
@@ -344,7 +382,7 @@ test('implementation lists every problem with its path, including the title leng
       '"test", "ci"',
     'extra: unexpected property',
     'notes: missing required property',
-    'status: expected one of "done", "blocked", "unrelated"',
+    'status: expected one of "done", "no-changes", "blocked", "unrelated"',
     'summary: expected at least 1 character(s)',
     'title: expected at most 72 character(s), got 73',
   ])

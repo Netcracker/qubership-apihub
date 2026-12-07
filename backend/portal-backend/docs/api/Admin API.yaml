@@ -193,7 +193,7 @@ paths:
             default: 0
         - name: limit
           in: query
-          description: Maximun items in response
+          description: Maximum items in response
           schema:
             type: number
             default: 100
@@ -482,7 +482,7 @@ paths:
       description: |
         Replace the global role display/order configuration with the submitted ordered list.
 
-        The request must contain each existing role exactly once; missing or duplicate role IDs cause a 400 error. The change is applied atomically.
+        The request must contain each role returned by `GET /api/v2/roles` exactly once; missing or duplicate role IDs cause a 400 error. The system role `none` is not orderable and must be omitted. The change is applied atomically.
       operationId: postRolesChangeOrder
       requestBody:
         description: Ordered list of role IDs representing the complete desired role order.
@@ -490,7 +490,7 @@ paths:
           application/json:
             schema:
               type: object
-              description: Payload containing the complete ordered role list. Order is significant and all existing roles must be present exactly once.
+              description: Payload containing the complete ordered role list. Order is significant and every orderable role must be present exactly once.
               required:
                 - roles
               properties:
@@ -498,7 +498,7 @@ paths:
                   type: array
                   items:
                     type: string
-                  example: [admin, owner, editor, viewer, none]
+                  example: [admin, owner, editor, viewer]
       responses:
         "204":
           description: No content
@@ -940,7 +940,17 @@ paths:
                   type: array
                   items:
                     type: string
-                  description: Optional list of package IDs to migrate. If omitted, migration scope is determined by server-side defaults.
+                  description: |
+                    Optional list of exact package IDs and workspace or group scopes. Append `.*` to a workspace or group ID,
+                    for example `workspace.rest.*`, to include all active packages and dashboards under that workspace
+                    or group, including nested groups. The dot is a hierarchy boundary: `workspace.rest.*` does not include
+                    `workspace.restOther`. Exact IDs keep their existing behavior and can be mixed with workspace or group scopes.
+                    Scopes are resolved once when the migration starts; the resolved IDs are reused after a restart.
+                    A scope with no eligible descendants returns HTTP 400, even when other entries match.
+                    The only wildcard syntax is a nonempty workspace or group ID followed by `.*`. Other uses of `*`,
+                    or workspace or group IDs with empty hierarchy segments, return HTTP 400 before scope resolution.
+                    If omitted or empty, no package filter is applied. The versions filter still applies if provided.
+                  example: ["workspace.rest.*", "workspace.async.events"]
                 versions:
                   type: array
                   items:

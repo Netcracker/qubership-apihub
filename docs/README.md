@@ -2,7 +2,8 @@
 
 Guides for people who install, run, use, and change Qubership APIHUB. The pages are Markdown files in the
 [`docs/`](https://github.com/Netcracker/qubership-apihub/tree/main/docs) folder of the repository. They change together
-with the code, and the site shows the same files.
+with the code, and the site shows the same files. The current product release is
+[3.0.0](https://github.com/Netcracker/qubership-apihub/releases/tag/3.0.0) (November 27, 2026).
 
 ## Who reads what
 
@@ -56,6 +57,7 @@ with the code, and the site shows the same files.
 
 - [Developer guide](./development/README.md): workstation setup, workflow, build and test, local run, debugging, CI,
   API guidelines, and the release process.
+- [PR board](../sites/pr-board/README.md): local development, official filter defaults, and personal-token access.
 
 ## Internal records
 
