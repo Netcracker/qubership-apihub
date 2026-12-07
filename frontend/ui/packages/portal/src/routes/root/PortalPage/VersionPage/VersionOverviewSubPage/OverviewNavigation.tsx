@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import * as React from 'react'
 import { memo, useEffect } from 'react'
 import { List } from '@mui/material'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { OverviewPageRoute } from '../../../../../routes'
 import {
   ACTIVITY_HISTORY_PAGE,

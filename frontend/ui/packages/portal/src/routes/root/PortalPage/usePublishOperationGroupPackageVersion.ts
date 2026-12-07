@@ -2,7 +2,7 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { useMutation } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { API_V3, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
@@ -55,9 +55,9 @@ async function publishOperationGroupPackageVersion(data: PublishOperationGroupPa
     apiType,
     value,
   } = data
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const encodedGroupName = encodeURIComponent(groupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const encodedGroupName = groupName
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/groups/:encodedGroupName/publish'
   return await requestJson<PublishResponse>(generatePath(pathPattern, { packageId, versionId, apiType, encodedGroupName }), {

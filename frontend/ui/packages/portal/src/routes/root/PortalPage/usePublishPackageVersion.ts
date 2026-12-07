@@ -24,7 +24,7 @@ import { isTokenRefreshed, onMutationUnauthorized } from '@netcracker/qubership-
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import { useMutation } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useNavigation } from '../../NavigationProvider'
 import { useEventBus } from '../../EventBusProvider'
 import { usePackage } from '../usePackage'

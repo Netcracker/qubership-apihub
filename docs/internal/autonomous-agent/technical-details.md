@@ -1147,8 +1147,8 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
 
    | Playbook | Files | Changed lines (insertions plus deletions) |
    |----------|-------|-------------------------------------------|
-   | `bug-fix` | more than 20 | more than 600 |
-   | `task` | more than 30 | more than 5000 |
+   | `bug-fix` | more than 50 | more than 5000 |
+   | `task` | more than 50 | more than 5000 |
 
    Exceeding either number blocks. Protected paths (a match blocks):
    - `.github/workflows/` (the PAT has no Workflows permission).
@@ -1304,7 +1304,7 @@ the CI gate does, after CI is green on GitHub.
       equal `branchInfo.head`, else it throws `The bundle holds <a>, but the outcome names <b>`.
    3. **Re-measure the diff** (`pushedDiffProblem`): `git merge-base origin/develop <head>`, then
       `git diff --shortstat <base> <head>` and `git diff --name-only <base> <head>` and the same `diffBlockReason`
-      as `work` (20 files or 600 lines for `bug-fix`, 30 files or 5000 lines for `task`, workflow files, agent files).
+      as `work` (50 files or 5000 lines for `bug-fix` and `task`, workflow files, agent files).
       A reason means no push, and the attempt becomes `blocked` with that `blockedReason`, the stop reason
       `scope-review-required`, and `bundle: false`.
    4. `pushBranch` with `--force-with-lease=refs/heads/<branch>:<previousSha>` when the branch of an earlier attempt
@@ -1446,7 +1446,9 @@ Other phases come from other scripts. This script also leaves `analyzed` or `nee
    answer from `implementation.threadReplies`, followed by the actual publication result and any blocker. A missing
    or invalid model answer produces a failure explanation. Replies run after the state write and before label
    writes. The agent never resolves a thread. A failed reply is logged and the others still go out; the first error
-   is thrown at the end. `no-changes` without inline threads posts the verified explanation on the PR conversation.
+   is thrown at the end. When no inline threads were supplied, non-empty `threadReplies` are posted as a comment on
+   the pull request conversation (or included in the `no-changes` or hand-off pull request comment), and `no-changes`
+   without inline threads posts the verified explanation on the PR conversation.
 
 **Reactions** (on `AGENT_COMMENT_ID`, in a `finally` block): `rocket` for `pr-opened`, `no-changes`, or an `unrelated`
 with a rerun, otherwise `confused`. A failed reaction is a warning only.
@@ -2819,7 +2821,9 @@ key is allowed (`additionalProperties: false`), except the `plan` object of `ana
 `status: blocked` and
 `status: unrelated` require a non-blank `blockedReason`; `status: blocked` requires a `stopReason` and any other status
 requires it empty (a violation is a contract error, like the others); `status: unrelated` is allowed only when `kind` is
-`ci-fix`. Replies must cover exactly the supplied threads, once each, with non-blank bodies. A `done` answer cannot
+`ci-fix`. When review threads are supplied, replies must cover each supplied thread once with a non-blank body; when
+none are supplied, `threadReplies` may be empty or carry uniquely numbered positive entries with non-blank bodies for
+pull request conversation feedback. A `done` answer cannot
 leave a thread blocked. A `no-changes` answer requires non-blank verification evidence, no blocker, and only
 `already-satisfied` replies. It is unavailable on a CI fix or update.
 

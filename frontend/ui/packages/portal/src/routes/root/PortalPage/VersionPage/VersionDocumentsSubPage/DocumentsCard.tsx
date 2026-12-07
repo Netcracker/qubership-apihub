@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useMemo, useState } from 'react'
 import { DocumentsTab } from './DocumentsTab'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDocument } from '../useDocument'
 import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'
 import { DocumentsTabHeader } from './DocumentsTabHeader'

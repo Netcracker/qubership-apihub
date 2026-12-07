@@ -5,7 +5,7 @@ import type {
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-changes-summary'
 import { toVersionChangesSummary } from '@netcracker/qubership-apihub-ui-shared/entities/version-changes-summary'
 import { useVersionWithRevision } from '../../../useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { InvalidateQuery, IsFetching, IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -58,8 +58,8 @@ export async function getChangesSummary(
   previousVersionKey: Key,
   signal?: AbortSignal,
 ): Promise<VersionChangesSummaryDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     previousVersionPackageId: { value: previousVersionPackageKey },

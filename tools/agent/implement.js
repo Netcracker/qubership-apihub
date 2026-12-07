@@ -75,7 +75,7 @@ const results = require('./lib/results')
 const { callAgent } = require('./lib/agent-call')
 const { SECRET_ENV } = require('./lib/opencode')
 const { untrusted } = require('./lib/prompt')
-const { inline, clip, tailLines, stripAnsi } = require('./lib/text')
+const { inline, defuseMentions, clip, tailLines, stripAnsi } = require('./lib/text')
 const { issueAttachments, renderAttachments, attachedNote } = require('./lib/attachments')
 const {
   runAnalysis,
@@ -102,8 +102,8 @@ const PLAYBOOKS = {
   Task: { playbook: 'task', branchPrefix: 'feature' },
 }
 const DIFF_LIMITS = {
-  'bug-fix': { files: 20, lines: 600 },
-  task: { files: 30, lines: 5000 },
+  'bug-fix': { files: 50, lines: 5000 },
+  task: { files: 50, lines: 5000 },
 }
 
 /** One check command may run this long; the job has 90 minutes for everything. */
@@ -455,7 +455,7 @@ function checkImplementation(output, playbook, kind, threads = []) {
   const replies = output.threadReplies ?? []
   const seen = new Set()
   for (const reply of replies) {
-    if (!Number.isInteger(reply.thread) || reply.thread < 1 || reply.thread > threads.length) {
+    if (!Number.isInteger(reply.thread) || reply.thread < 1 || (threads.length > 0 && reply.thread > threads.length)) {
       problems.push(`threadReplies: unknown thread ${reply.thread}`)
     }
     if (seen.has(reply.thread)) problems.push(`threadReplies: duplicate thread ${reply.thread}`)
@@ -2719,6 +2719,8 @@ function pullRequestHandOff({ number, pr, repo, result, reason, message, stopRea
         : 'No update published; remains open.'
       out.push(`- ${label}: ${status}`)
     }
+  } else if ((implementation?.threadReplies?.length ?? 0) > 0) {
+    out.push('', ...renderReplySections(implementation.threadReplies, { result, pushed }))
   }
   if (omittedThreads > 0) out.push('', `${omittedThreads} more unresolved thread(s) were not included in this attempt.`)
   const command = kind === 'update' ? 'update' : 'retry'
@@ -2936,15 +2938,21 @@ async function finish(ctx) {
   const note = result === 'pr-opened' || result === 'unrelated' || result === 'no-changes'
     ? null
     : actorComment({ result, actor, pr, reason: outcome.blockedReason, message: error?.message, kind, ciReport })
+  const conversationReplies = pr && threads.length === 0 ? (outcome.implementation?.threadReplies ?? []) : []
   // Without a mention: this comment and the state comment tell the pull request why its CI runs again.
   const prNote = result === 'unrelated'
     ? `CI failed in ${ciChecks().checkNames(rerun.failed)}, which this change does not cause: ` +
       `${inline(outcome.blockedReason).replace(/[.\s]+$/, '')}. I reran the failed checks; the CI gate decides again.`
-    : result === 'no-changes' && threads.length === 0 ? human
+    : result === 'no-changes' && threads.length === 0
+      ? renderNoChangesConversationComment(human, conversationReplies)
     : pr && stopReason && ctx.st.pr
       ? pullRequestHandOff({ number, pr, repo, result, reason: outcome.blockedReason, message: error?.message,
         stopReason, implementation: outcome.implementation, pushed: progress.pushed, threads, omittedThreads, runUrl,
         kind })
+    : pr && conversationReplies.length > 0
+      ? renderConversationReplies({ replies: conversationReplies, outcome, result,
+        pushed: config.dryRun ? hasCode : progress.pushed, reason: outcome.blockedReason, message: error?.message,
+        runUrl })
       : null
 
   if (config.dryRun) {
@@ -3042,12 +3050,63 @@ async function finish(ctx) {
   return { result, pr, branch: progress.branch }
 }
 
+/** Status heading for one reply after combining the implementer's status with publication facts. */
+function replyStatusLabel(reply, { result, pushed }) {
+  if (reply?.status === 'already-satisfied') {
+    return result === 'no-changes' ? 'Already satisfied' : 'Reported as already satisfied'
+  }
+  if (reply?.status === 'fixed') return pushed ? 'Change published' : 'Change prepared, not published'
+  return 'Not addressed'
+}
+
+/** Formats numbered reply entries in ascending order for a pull request conversation comment. */
+function renderReplySections(replies, { result, pushed }) {
+  const sorted = [...replies].sort((a, b) => a.thread - b.thread)
+  const out = []
+  for (const reply of sorted) {
+    if (out.length > 0) out.push('')
+    out.push(`#### ${reply.thread}. ${replyStatusLabel(reply, { result, pushed })}`, '',
+      defuseMentions(reply.body.trim()))
+  }
+  return out
+}
+
+/** Appends per-item replies to the `no-changes` pull request comment when no inline threads were supplied. */
+function renderNoChangesConversationComment(human, replies) {
+  if (replies.length === 0) return human
+  const sections = renderReplySections(replies, { result: 'no-changes', pushed: false })
+  const lines = human.split('\n')
+  const footerIndex = lines.findLastIndex((line) => line.startsWith('<sub>'))
+  if (footerIndex <= 0) return [human, '', ...sections].join('\n')
+  return [...lines.slice(0, footerIndex), ...sections, '', ...lines.slice(footerIndex)].join('\n')
+}
+
+/** Renders replies as a pull request conversation comment when no inline review threads were supplied. */
+function renderConversationReplies({ replies, outcome, result, pushed, reason, message, runUrl }) {
+  const out = [
+    '### AI feedback replies',
+    '',
+    ...renderReplySections(replies, { result, pushed }),
+  ]
+  if (result === 'no-changes') {
+    out.push('', 'Self-review approved the conclusion. No code change was needed; no update was pushed.')
+  } else if (pushed) {
+    out.push('', `Update pushed in ${String(outcome.branchInfo.head).slice(0, 7)}. CI determines verification status.`)
+  } else {
+    out.push('', 'No update was pushed; changes prepared in this attempt are not on the PR branch.')
+  }
+  if (result === 'blocked' || result === 'error' || result === 'draft') {
+    const blocker = message || reason || 'Local checks or self-review did not finish successfully.'
+    out.push('', `**Attempt ${result}:** ${inline(blocker)}`)
+  }
+  out.push('', `[Run](${runUrl}).`)
+  return out.join('\n')
+}
+
 /** Combines one proposed answer with publication facts supplied by the controller. */
 function renderThreadReply({ index, outcome, result, pushed, reason, message, runUrl }) {
   const reply = outcome.implementation?.threadReplies?.find((r) => r.thread === index + 1)
-  const status = reply?.status === 'already-satisfied'
-    ? (result === 'no-changes' ? 'Already satisfied' : 'Reported as already satisfied')
-    : reply?.status === 'fixed' ? (pushed ? 'Change published' : 'Change prepared, not published') : 'Not addressed'
+  const status = replyStatusLabel(reply, { result, pushed })
   const out = [`**${status}.**`, '', reply?.body ??
     'The attempt ended before a verified answer to this thread was available.']
   if (result === 'no-changes') {

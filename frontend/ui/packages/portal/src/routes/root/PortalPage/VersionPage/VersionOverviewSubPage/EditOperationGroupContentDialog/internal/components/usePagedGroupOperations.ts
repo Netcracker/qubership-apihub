@@ -31,7 +31,7 @@ import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-share
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { isEmptyTag } from '@netcracker/qubership-apihub-ui-shared/utils/tags'
 import type { QueryKey } from '@tanstack/query-core'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useVersionWithRevision } from '../../../../../../useVersionWithRevision'
 
 const PAGED_GROUP_OPERATIONS_QUERY_KEY = 'paged-group-operations-query-key'
@@ -224,10 +224,10 @@ async function fetchOperations(
   apiType: ApiType,
   groupName: string,
 ): Promise<OperationsData> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const encodedApiType = encodeURIComponent(apiType)
-  const encodedGroupName = encodeURIComponent(groupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const encodedApiType = apiType
+  const encodedGroupName = groupName
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:encodedApiType/groups/:encodedGroupName'
   return toOperations(await portalRequestJson<OperationsDto>(

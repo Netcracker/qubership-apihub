@@ -1,6 +1,6 @@
 import type { UseQueryOptions } from '@tanstack/react-query'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { ServiceKey, SpecKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { SpecRaw } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'

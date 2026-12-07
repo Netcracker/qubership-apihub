@@ -13,7 +13,7 @@ import type {
   PackageMembersDto,
 } from '../package-settings'
 import { ADD_CHANGE_ROLE_ACTION, REMOVE_CHANGE_ROLE_ACTION, toPackageMembers } from '../package-settings'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type {
   IsError,
@@ -77,7 +77,7 @@ export function useInvalidatePackageMembers(): OptionInvalidateQuery<Key | undef
 export async function getPackageMembers(
   packageKey: Key,
 ): Promise<PackageMembersDto> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId/members'
   return await portalRequestJson<PackageMembersDto>(generatePath(pathPattern, { packageId }), {
     method: 'GET',
@@ -111,7 +111,7 @@ export async function deletePackageMember(
   packageKey: Key,
   userId: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId/members/:userId'
   return await portalRequestVoid(generatePath(pathPattern, { packageId, userId }), {
     method: 'DELETE',
@@ -159,7 +159,7 @@ export async function changePackageMemberRole(
   userId: Key,
   value: ChangePackageMemberDto,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId/members/:userId'
   return await portalRequestVoid(generatePath(pathPattern, { packageId, userId }), {
     method: 'PATCH',
@@ -193,7 +193,7 @@ export async function addPackageMember(
   packageKey: Key,
   value: AddPackageMemberPropsDto,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId/members/'
   return await portalRequestVoid(generatePath(pathPattern, { packageId }), {
     method: 'POST',

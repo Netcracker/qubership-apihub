@@ -4,7 +4,7 @@ import { LARGE_TOOLBAR_SIZE, Toolbar } from '@netcracker/qubership-apihub-ui-sha
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 import { ExitIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ExitIcon'
 import { useCallback, useMemo, type FC } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 
 export const ProfileToolbar: FC = () => {
   const navigate = useNavigate()
@@ -27,6 +27,7 @@ export const ProfileToolbar: FC = () => {
           startIcon={<ExitIcon/>}
           variant="outlined"
           onClick={navigateToPrevPage}
+          data-testid="ExitButton"
         >
           Exit
         </Button>

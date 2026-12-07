@@ -2,8 +2,8 @@ import { Link, List, ListItem, ListItemIcon, ListItemText, Skeleton } from '@mui
 import { SpecLogo } from '@netcracker/qubership-apihub-ui-shared/components/SpecLogo'
 import type { FC } from 'react'
 import { memo } from 'react'
-import type { To } from 'react-router-dom'
-import { NavLink } from 'react-router-dom'
+import type { To } from 'react-router'
+import { NavLink } from 'react-router'
 
 export type ApiDocumentListProps = {
   isLoading: boolean
