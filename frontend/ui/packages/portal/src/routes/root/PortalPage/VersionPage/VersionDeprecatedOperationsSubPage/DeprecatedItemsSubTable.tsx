@@ -118,7 +118,7 @@ export const DeprecatedItemsSubTable: FC<SubTableProps> = memo<SubTableProps>((
                     title={<DeprecatedInfo info={deprecatedInfo}/>}
                     placement="right"
                   >
-                    <InfoIcon />
+                    <InfoIcon color="action" fontSize="small" />
                   </Tooltip>
                 )}
               </Box>

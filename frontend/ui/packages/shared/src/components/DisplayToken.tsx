@@ -54,7 +54,7 @@ export const DisplayToken: FC<DisplayTokenProps> = memo(({
         data-testid="AccessTokenTextField"
       />
       <Box display="flex" alignItems="center" marginTop="4px" data-testid="TokenWarning">
-        <InfoIcon/>
+        <InfoIcon color="action" fontSize="small"/>
         <Typography sx={{ ml: '4px', fontSize: '12px', color: '#626D82' }}>
           Copy and save this token because it won’t be saved
         </Typography>

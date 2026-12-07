@@ -80,7 +80,7 @@ export const SystemInfoPopup: FC<SystemInfoPopupProps> = memo(({
                 <Typography  marginRight="4px" variant="subtitle2">
                   Data migration is in progress
                 </Typography>
-                <InfoIcon />
+                <InfoIcon color="action" fontSize="small" />
               </Box>)
             }
 

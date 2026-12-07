@@ -45,7 +45,7 @@ const TokenAndJobView: FC<TokenAndJobViewProps> = memo<TokenAndJobViewProps>(({ 
       break
     case JOB:
       viewName = `Job: ${name}`
-      viewIcon = <RobotIcon color="action" opacity={0.9} fontSize="small"/>
+      viewIcon = <RobotIcon color="action" fontSize="small"/>
       break
   }
 

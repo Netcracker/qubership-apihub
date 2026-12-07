@@ -218,7 +218,7 @@ export const OperationGroupParametersPopup: FC<OperationGroupParametersPopupProp
                 placement="right"
                 title={TOOLTIP_TITLE}
               >
-                <InfoIcon fontSize="extra-small"/>
+                <InfoIcon color="action" fontSize="extra-small"/>
               </Tooltip>
             </Box>
             <TemplateUpload

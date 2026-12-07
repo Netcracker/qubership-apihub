@@ -95,6 +95,7 @@ export const CustomMetadataCell: FC<CustomMetadataCellProps> = memo<CustomMetada
           sx={{ visibility: 'hidden', height: '20px' }}
           startIcon={
             <InfoIcon
+              color="action"
               className="visible-on-hover"
               sx={{
                 fontSize: `${ICON_SIZE}px`,

@@ -574,7 +574,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                   sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
                 }}
               >
-                <InfoIcon fontSize="extra-small"/>
+                <InfoIcon color="action" fontSize="extra-small"/>
               </Tooltip>
             </Box>
 
@@ -606,7 +606,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                   sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
                 }}
               >
-                <InfoIcon fontSize="extra-small"/>
+                <InfoIcon color="action" fontSize="extra-small"/>
               </Tooltip>
             </Box>
 

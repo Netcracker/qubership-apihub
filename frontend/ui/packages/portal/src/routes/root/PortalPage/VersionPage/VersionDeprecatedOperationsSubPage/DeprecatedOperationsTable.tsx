@@ -106,7 +106,7 @@ export const DeprecatedOperationsTable: FC<DeprecatedOperationsTabProps> = memo<
                   title={<DeprecatedInfo info={deprecatedInfo}/>}
                   placement="right"
                 >
-                  <InfoIcon />
+                  <InfoIcon color="action" fontSize="small" />
                 </Tooltip>
               )}
             </Box>

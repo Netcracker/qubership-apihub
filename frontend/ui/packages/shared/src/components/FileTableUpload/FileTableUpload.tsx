@@ -251,6 +251,6 @@ export const FileInfoIcon: FC = memo(() => {
       sx: { '.MuiTooltip-tooltip': { maxWidth: 'unset' } },
     }}
   >
-    <InfoIcon sx={{ ml: '6px' }}/>
+    <InfoIcon color="action" fontSize="small" sx={{ ml: '6px' }}/>
   </Tooltip>
 })

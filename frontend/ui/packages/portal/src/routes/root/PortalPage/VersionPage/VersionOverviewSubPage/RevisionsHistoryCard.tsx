@@ -95,7 +95,7 @@ const RevisionActions: FC<RevisionActionsProps> = memo<RevisionActionsProps>(({ 
           tooltip: { sx: { maxWidth: REVISION_ACTION_TOOLTIP_MAX_WIDTH } },
         }}
       >
-        <InfoIcon sx={{ visibility: 'hidden' }} className="visible-on-hover" area-label="info"/>
+        <InfoIcon color="action" fontSize="small" sx={{ visibility: 'hidden' }} className="visible-on-hover" area-label="info"/>
       </Tooltip>
     )
   }

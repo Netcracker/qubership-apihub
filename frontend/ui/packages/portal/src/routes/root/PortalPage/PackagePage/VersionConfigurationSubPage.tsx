@@ -155,7 +155,7 @@ export const VersionConfigurationSubPage: FC = memo(() => {
               sx: { '.MuiTooltip-tooltip': { maxWidth: '600px' } },
             }}
           >
-            <InfoIcon/>
+            <InfoIcon color="action" fontSize="small"/>
           </Tooltip>
         </Box>
       }

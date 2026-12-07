@@ -102,7 +102,7 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
               <Typography fontSize="13px">{status}</Typography>
               {status !== RUNNING_SECURITY_REPORT_STATUS && details && (
                 <Tooltip title={details}>
-                  <InfoIcon fontSize="extra-small" sx={{ ml: 0.5 }}/>
+                  <InfoIcon color="action" fontSize="extra-small" sx={{ ml: 0.5 }}/>
                 </Tooltip>
               )}
             </Box>
