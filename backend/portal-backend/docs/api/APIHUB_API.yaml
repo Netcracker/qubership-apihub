@@ -2339,6 +2339,11 @@ paths:
         The 202 response and the publish process Id will be returned in success.
         * **No building** - only references publication. Files array in config and sources are empty. In this case the build process won't be started.
         The 204 response will be returned in success.
+
+        The groups of the version are inherited and calculated as a part of the publication, see `AutoGroupRule`:
+        a new version copies them from the newest revision of `previousVersion` of the build config, and a new revision copies them from the preceding revision of the same version.
+        The calculation finishes before the revision is exposed as published and before the status of the publish process becomes `complete`.
+        The 202 response is returned without waiting for it.
       operationId: postPackagesIdPublish
       parameters:
         - name: clientBuild
@@ -2486,7 +2491,9 @@ paths:
         - Publish
         - Admin
       summary: Get publish process status
-      description: Get publish process status.
+      description: |
+        Get publish process status.
+        The status `complete` is reported only after the groups of the published revision are calculated.
       operationId: getPackagesIdPublishIdStatus
       responses:
         "200":
@@ -8748,7 +8755,8 @@ paths:
         * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and one of them uses `exactly` while the other uses another operator, or both use `exactly` with different values;
         * duplicate conditions: two conditions have the same extension, the same operator and the same set of values.
 
-        For a conflict or a duplicate the `params.extensions` array of the error lists the names of the extensions.
+        A duplicate is reported with the code 6018, and a conflict with the code 6019. In both cases the `params.extensions` array of the error lists the names of the extensions.
+        `PATCH` of the group returns the same codes.
       operationId: PostPackageIdVersionApiTypeGroupsV3
       parameters:
         - $ref: "#/components/parameters/packageId"
@@ -8805,6 +8813,10 @@ paths:
               examples:
                 IncorrectInputParams:
                   $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
         "401":
           description: Unauthorized
           content:
@@ -9158,6 +9170,10 @@ paths:
               examples:
                 IncorrectInputParams:
                   $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
         "401":
           description: Unauthorized
           content:
@@ -15451,8 +15467,23 @@ components:
     AutoGroupRule:
       description: |
         Rule that selects the operations of an auto group.
-        A rule holds up to 10 conditions. The operations of the group are recalculated for the current revision
-        each time the rule changes, when a revision or a version is created, and on publication.
+        A rule holds up to 10 conditions.
+
+        The operations of the group are calculated again for the current revision each time the rule changes
+        and each time a version or a revision is published.
+
+        The groups are inherited at publication:
+        * A new version copies the groups, with their rules, from the newest revision of the previous version.
+        The previous version is `previousVersion` of the build config, in the package `previousVersionPackageId`.
+        If no previous version is specified, the new version inherits no groups.
+        * A new revision of an existing version copies the groups, with their rules, from the preceding revision
+        of the same version.
+
+        A copied rule is not changed. The group is calculated against the specifications of the new revision,
+        so it can end up with other operations than in the source revision, or with none.
+
+        The calculation is a part of the publication. It finishes before the new revision is exposed as published
+        and before the publish process reports the status `complete`.
       type: object
       required:
         - operator
@@ -15478,6 +15509,12 @@ components:
       description: |
         Condition on one custom extension ("x-" property) of an operation.
         The same extension can be used in several conditions of one rule.
+
+        The operators compare the set of values that the operation has for the extension.
+        A scalar value is a set of one element, and an array of strings is the set of its elements.
+        The order of the elements and repeated elements do not matter.
+        For an operation with `x-vendors: ["Dich", "Dms"]`, the condition `anyOf ["Dich"]` matches,
+        `allOf ["Dich"]` matches, and `exactly ["Dms", "Dich"]` matches. `exactly ["Dich"]` does not match.
       type: object
       required:
         - extension
@@ -15534,7 +15571,10 @@ components:
           type: array
           description: |
             Distinct values of the extension over the operations of the version, as strings.
-            A boolean or a number is returned as its string form. Empty if `valuesListable` is false.
+            A boolean or a number is returned as its string form.
+            If the value of the extension in an operation is an array of strings, each element is a separate value:
+            an operation with `x-vendors: ["Dich", "Dms"]` adds `Dich` and `Dms` to the list, not the string `["Dich", "Dms"]`.
+            Empty if `valuesListable` is false.
           items:
             type: string
           example: ["Dich", "Dms", "B2B-Portal"]
@@ -16065,6 +16105,22 @@ components:
         status: 400
         code: "APIHUB-COMMON-4001"
         message: "Incorrect input parameters"
+    AutoGroupDuplicateCondition:
+      description: Two conditions of the rule of an auto group have the same extension, operator and values. Response for the 400 error
+      value:
+        status: 400
+        code: "6018"
+        message: "The same condition on the extension is added more than once"
+        params:
+          extensions: ["x-vendors"]
+    AutoGroupConflictingConditions:
+      description: Conditions of the rule of an auto group on the same extension cannot be true at the same time. Response for the 400 error
+      value:
+        status: 400
+        code: "6019"
+        message: "Conditions on the extension cannot be true at the same time"
+        params:
+          extensions: ["x-vendors"]
     OverlappingDocumentIdParameters:
       description: Both documentId and emptyDocumentId = true are specified in the request
       value:
