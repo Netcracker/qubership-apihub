@@ -45,12 +45,12 @@ adjust_addr APIHUB_NC_SERVICE_ADDRESS
 adjust_addr API_LINTER_SERVICE_ADDRESS
 adjust_addr APIHUB_AGENTS_BACKEND_ADDRESS
 
-VERSION_EVENTS_STREAM_LIMIT="${VERSION_EVENTS_STREAM_LIMIT:-1000}"
-export VERSION_EVENTS_STREAM_LIMIT
+PACKAGE_EVENTS_STREAM_LIMIT="${PACKAGE_EVENTS_STREAM_LIMIT:-1000}"
+export PACKAGE_EVENTS_STREAM_LIMIT
 
 # No need to modify APIHUB_BACKEND_ADDRESS as its resolution is static
 # shellcheck disable=SC2016 # envsubst requires literal variable names in single quotes
-envsubst '${APIHUB_BACKEND_ADDRESS} ${APIHUB_NC_SERVICE_ADDRESS} ${API_LINTER_SERVICE_ADDRESS} ${APIHUB_AGENTS_BACKEND_ADDRESS} ${DNS_RESOLVERS} ${VERSION_EVENTS_STREAM_LIMIT}' </app/nginx.conf.template >/app/nginx/nginx.conf
+envsubst '${APIHUB_BACKEND_ADDRESS} ${APIHUB_NC_SERVICE_ADDRESS} ${API_LINTER_SERVICE_ADDRESS} ${APIHUB_AGENTS_BACKEND_ADDRESS} ${DNS_RESOLVERS} ${PACKAGE_EVENTS_STREAM_LIMIT}' </app/nginx.conf.template >/app/nginx/nginx.conf
 # GIT_BRANCH and GIT_HASH exist only in a branch-tagged image; System Info shows them next to the versions.
 # /app/nginx is the one writable path of the root filesystem in Kubernetes; nginx serves the file from there.
 if [ -n "${GIT_BRANCH:-}" ] && [ -n "${GIT_HASH:-}" ]; then

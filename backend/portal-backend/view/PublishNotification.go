@@ -5,4 +5,5 @@ type PublishNotification struct {
 	PackageId string
 	Version   string
 	Revision  int
+	Status    string
 }

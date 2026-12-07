@@ -1,0 +1,372 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/metrics"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
+	"github.com/buraksezer/olric"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	"github.com/shaj13/go-guardian/v2/auth"
+)
+
+type fakePackageEventsPackageService struct {
+	PackageService
+	exists bool
+	err    error
+}
+
+func (f *fakePackageEventsPackageService) PackageExists(context.Context, string) (bool, error) {
+	return f.exists, f.err
+}
+
+type fakePackageEventsRoleService struct {
+	RoleService
+	fn func(ctx context.Context, packageId string) (bool, error)
+}
+
+func (f *fakePackageEventsRoleService) HasRequiredPermissions(ctx context.Context, packageId string, _ ...view.RolePermission) (bool, error) {
+	if f.fn != nil {
+		return f.fn(ctx, packageId)
+	}
+	return true, nil
+}
+
+type fakePackageEventsTokenRevocationService struct {
+	TokenRevocationService
+	fn func(ctx context.Context, userId string, issuedAt int64) (bool, error)
+}
+
+func (f *fakePackageEventsTokenRevocationService) IsTokenRevoked(ctx context.Context, userId string, issuedAt int64) (bool, error) {
+	if f.fn != nil {
+		return f.fn(ctx, userId, issuedAt)
+	}
+	return false, nil
+}
+
+func newTestPackageEventsService() *packageEventsServiceImpl {
+	return &packageEventsServiceImpl{
+		packageService:         &fakePackageEventsPackageService{exists: true},
+		roleService:            &fakePackageEventsRoleService{},
+		tokenRevocationService: &fakePackageEventsTokenRevocationService{},
+		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]struct{}),
+	}
+}
+
+func newTestUserContext(ctx context.Context, expUnix, iatUnix int64) context.Context {
+	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	ext := make(auth.Extensions)
+	if expUnix != 0 {
+		ext.Set(secctx.TokenExpiresAtExt, strconv.FormatInt(expUnix, 10))
+	}
+	if iatUnix != 0 {
+		ext.Set(secctx.TokenIssuedAtExt, strconv.FormatInt(iatUnix, 10))
+	}
+	user := auth.NewUserInfo("user-1", "user-1", nil, ext)
+	return secctx.MakeUserContext(auth.RequestWithUser(user, req))
+}
+
+func subscriberCount(svc *packageEventsServiceImpl) int {
+	svc.mu.Lock()
+	defer svc.mu.Unlock()
+	total := 0
+	for _, subs := range svc.subscribers {
+		total += len(subs)
+	}
+	return total
+}
+
+func TestPackageEventsService_PackageNotFoundReturns404WithoutSubscribing(t *testing.T) {
+	svc := newTestPackageEventsService()
+	svc.packageService = &fakePackageEventsPackageService{exists: false}
+
+	ch, err := svc.Subscribe(newTestUserContext(context.Background(), 0, 0), "missing-pkg")
+	if ch != nil {
+		t.Fatal("expected nil channel")
+	}
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) || customErr.Status != http.StatusNotFound || customErr.Code != exception.PackageNotFound {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := subscriberCount(svc); got != 0 {
+		t.Fatalf("subscriber count = %d, want 0", got)
+	}
+}
+
+func TestPackageEventsService_DeliversToMatchingPackageWithEventType(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newTestPackageEventsService()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		ch1, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe pkg-1 #1: %v", err)
+		}
+		ch2, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe pkg-1 #2: %v", err)
+		}
+		otherCh, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "pkg-2")
+		if err != nil {
+			t.Fatalf("Subscribe pkg-2: %v", err)
+		}
+
+		messages := []struct {
+			raw  string
+			want PackageEvent
+		}{
+			{
+				raw: `{"EventId":"evt-1","PackageId":"pkg-1","Version":"2026.4","Revision":1,"Status":"draft"}`,
+				want: PackageEvent{
+					EventName: packageEventNewVersion,
+					Data:      view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"},
+				},
+			},
+			{
+				raw: `{"EventId":"evt-2","PackageId":"pkg-1","Version":"2026.3","Revision":4,"Status":"release"}`,
+				want: PackageEvent{
+					EventName: packageEventNewRevision,
+					Data:      view.PackageVersionPublishedEvent{Version: "2026.3", Revision: 4, Status: "release"},
+				},
+			},
+		}
+
+		for _, m := range messages {
+			svc.listen(olric.DTopicMessage{Message: m.raw})
+			for i, ch := range []<-chan PackageEvent{ch1, ch2} {
+				if got := <-ch; got != m.want {
+					t.Errorf("subscriber %d got %+v, want %+v", i+1, got, m.want)
+				}
+			}
+		}
+
+		synctest.Wait()
+		select {
+		case got := <-otherCh:
+			t.Errorf("unexpected event %+v delivered to different package", got)
+		default:
+		}
+
+		cancel()
+		for range ch1 {
+		}
+		for range ch2 {
+		}
+		for range otherCh {
+		}
+	})
+}
+
+func TestPackageEventsService_FullBufferDropsEventWithoutBlocking(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newTestPackageEventsService()
+		ch := svc.register("pkg-1")
+		defer svc.unsubscribe("pkg-1", ch)
+
+		for i := 1; i <= packageEventsChannelBuffer+1; i++ {
+			svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: i, Status: "draft"})
+		}
+
+		for i := 1; i <= packageEventsChannelBuffer; i++ {
+			select {
+			case got := <-ch:
+				if got.Revision != i {
+					t.Fatalf("got revision %d, want %d", got.Revision, i)
+				}
+			default:
+				t.Fatalf("missing buffered event %d", i)
+			}
+		}
+		select {
+		case got := <-ch:
+			t.Fatalf("expected overflow event to be dropped, got %+v", got)
+		default:
+		}
+	})
+}
+
+func TestPackageEventsService_UnsubscribeAndCancelUpdateGauge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newTestPackageEventsService()
+		before := testutil.ToFloat64(metrics.PackageEventsOpenStreams)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		ch, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		if got := testutil.ToFloat64(metrics.PackageEventsOpenStreams); got != before+1 {
+			t.Errorf("open streams gauge = %v, want %v", got, before+1)
+		}
+
+		cancel()
+		for range ch {
+		}
+		if got := testutil.ToFloat64(metrics.PackageEventsOpenStreams); got != before {
+			t.Fatalf("open streams gauge after cancel = %v, want %v", got, before)
+		}
+		if got := subscriberCount(svc); got != 0 {
+			t.Fatalf("subscriber count = %d, want 0", got)
+		}
+	})
+}
+
+func TestPackageEventsService_StreamEndsWithoutEvent(t *testing.T) {
+	const issuedAt = int64(1700000000)
+	notFoundErr := &exception.CustomError{
+		Status:  http.StatusNotFound,
+		Code:    exception.PackageNotFound,
+		Message: exception.PackageNotFoundMsg,
+	}
+
+	tests := []struct {
+		name        string
+		expOffset   time.Duration
+		iat         int64
+		deliver     bool
+		roleFn      func(context.Context, string) (bool, error)
+		revokeFn    func(context.Context, string, int64) (bool, error)
+		wantElapsed time.Duration
+		wantIat     int64
+	}{
+		{
+			name:        "max lifetime without JWT",
+			wantElapsed: packageEventsMaxLifetime,
+		},
+		{
+			name:        "JWT deadline",
+			expOffset:   10 * time.Second,
+			wantElapsed: 10 * time.Second,
+		},
+		{
+			name:      "JWT deadline passes during access check",
+			expOffset: time.Second,
+			deliver:   true,
+			roleFn: func(context.Context, string) (bool, error) {
+				time.Sleep(2 * time.Second)
+				return true, nil
+			},
+			wantElapsed: 2 * time.Second,
+		},
+		{
+			name:    "lost permission false",
+			deliver: true,
+			roleFn:  func(context.Context, string) (bool, error) { return false, nil },
+		},
+		{
+			name:    "lost permission 404",
+			deliver: true,
+			roleFn:  func(context.Context, string) (bool, error) { return false, notFoundErr },
+		},
+		{
+			name:      "revoked JWT",
+			expOffset: time.Hour,
+			iat:       issuedAt,
+			deliver:   true,
+			revokeFn:  func(context.Context, string, int64) (bool, error) { return true, nil },
+			wantIat:   issuedAt,
+		},
+		{
+			name:      "revocation check error",
+			expOffset: time.Hour,
+			iat:       issuedAt,
+			deliver:   true,
+			revokeFn:  func(context.Context, string, int64) (bool, error) { return false, errors.New("cache error") },
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				svc := newTestPackageEventsService()
+				svc.roleService = &fakePackageEventsRoleService{fn: tc.roleFn}
+				var gotIat int64
+				svc.tokenRevocationService = &fakePackageEventsTokenRevocationService{
+					fn: func(ctx context.Context, userId string, iat int64) (bool, error) {
+						gotIat = iat
+						if tc.revokeFn != nil {
+							return tc.revokeFn(ctx, userId, iat)
+						}
+						return false, nil
+					},
+				}
+
+				start := time.Now()
+				var expUnix int64
+				if tc.expOffset != 0 {
+					expUnix = start.Add(tc.expOffset).Unix()
+				}
+
+				ch, err := svc.Subscribe(newTestUserContext(context.Background(), expUnix, tc.iat), "pkg-1")
+				if err != nil {
+					t.Fatalf("Subscribe: %v", err)
+				}
+				if tc.deliver {
+					svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"})
+				}
+
+				if ev, ok := <-ch; ok {
+					t.Fatalf("expected channel to close without event, got %+v", ev)
+				}
+				if tc.wantElapsed != 0 {
+					if elapsed := time.Since(start); elapsed != tc.wantElapsed {
+						t.Fatalf("elapsed = %v, want %v", elapsed, tc.wantElapsed)
+					}
+				}
+				if tc.wantIat != 0 && gotIat != tc.wantIat {
+					t.Fatalf("IsTokenRevoked issuedAt = %d, want %d", gotIat, tc.wantIat)
+				}
+				if got := subscriberCount(svc); got != 0 {
+					t.Fatalf("subscriber count = %d, want 0", got)
+				}
+			})
+		})
+	}
+}
+
+func TestPackageEventsService_ConcurrentUnsubscribeAndDelivery(t *testing.T) {
+	svc := newTestPackageEventsService()
+
+	var wg sync.WaitGroup
+	const workers = 16
+	const iterations = 100
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < iterations; j++ {
+				ch := svc.register("pkg-1")
+				select {
+				case <-ch:
+				default:
+				}
+				svc.unsubscribe("pkg-1", ch)
+			}
+		}()
+	}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for j := 0; j < workers*iterations; j++ {
+			svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: j + 1, Status: "draft"})
+		}
+	}()
+
+	wg.Wait()
+	if got := subscriberCount(svc); got != 0 {
+		t.Fatalf("subscriber count = %d, want 0", got)
+	}
+}

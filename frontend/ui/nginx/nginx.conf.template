@@ -63,14 +63,7 @@ http {
         ''      close;
     }
 
-    # Empty for every request except a version events stream; nginx does not count an empty key,
-    # so the server-level limit_conn limits only those streams.
-    map $request_uri $version_events_limit_key {
-        default "";
-        "~^/api/v1/packages/[^/?]+/versions/[^/?]+/events(?:\?|$)" $server_port;
-    }
-
-    limit_conn_zone $version_events_limit_key zone=version_events:1m;
+    limit_conn_zone $server_port zone=package_events:1m;
 
     server {
         listen 8080;
@@ -79,7 +72,6 @@ http {
 
         server_tokens off;
         large_client_header_buffers 4 8k;
-        limit_conn version_events ${VERSION_EVENTS_STREAM_LIMIT};
         proxy_buffer_size            128k;
         proxy_buffers                4 256k;
         proxy_busy_buffers_size      256k;
@@ -118,7 +110,7 @@ http {
             proxy_intercept_errors off;
         }
 
-        # Long-lived backend streams (MCP streamable HTTP, AI chat SSE, version events SSE).
+        # Long-lived backend streams (MCP streamable HTTP, AI chat SSE, package events SSE).
         # Keep these locations before the generic /api proxy below.
         location ~ ^/api/v1/(?:mcp/|ai-chat/chats/[^/]+/messages/stream$) {
             add_header Cache-Control "no-store" always;
@@ -144,7 +136,8 @@ http {
             proxy_intercept_errors off;
         }
 
-        location ~ ^/api/v1/packages/[^/]+/versions/.+/events$ {
+        location ~ ^/api/v1/packages/[^/]+/events$ {
+            limit_conn package_events ${PACKAGE_EVENTS_STREAM_LIMIT};
             add_header Cache-Control "no-store" always;
             add_header X-Accel-Buffering       "no"                              always;
             add_header X-Content-Type-Options  "nosniff"                         always;

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestIsVersionEventsRequest(t *testing.T) {
+func TestIsPackageEventsRequest(t *testing.T) {
 	tests := []struct {
 		name   string
 		method string
@@ -16,20 +16,20 @@ func TestIsVersionEventsRequest(t *testing.T) {
 		{
 			name:   "events route",
 			method: http.MethodGet,
-			target: "/api/v1/packages/pkg-1/versions/1.0/events",
+			target: "/api/v1/packages/pkg-1/events",
 			want:   true,
 		},
 		{
-			name:   "version with encoded slash",
+			name:   "package ID with encoded character",
 			method: http.MethodGet,
-			target: "/api/v1/packages/pkg-1/versions/1.0%2F2/events",
+			target: "/api/v1/packages/pkg%2F1/events",
 			want:   true,
 		},
 		{
-			name:   "version with revision suffix",
-			method: http.MethodGet,
-			target: "/api/v1/packages/pkg-1/versions/1.0@3/events",
-			want:   true,
+			name:   "non-GET method",
+			method: http.MethodPost,
+			target: "/api/v1/packages/pkg-1/events",
+			want:   false,
 		},
 		{
 			name:   "DDL entity named events",
@@ -43,19 +43,13 @@ func TestIsVersionEventsRequest(t *testing.T) {
 			target: "/api/v1/packages/pkg-1/versions/1.0/ddl/groups/events",
 			want:   false,
 		},
-		{
-			name:   "non-GET method",
-			method: http.MethodPost,
-			target: "/api/v1/packages/pkg-1/versions/1.0/events",
-			want:   false,
-		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.target, nil)
-			if got := isVersionEventsRequest(req); got != tc.want {
-				t.Errorf("isVersionEventsRequest(%s %s) = %v, want %v", tc.method, tc.target, got, tc.want)
+			if got := isPackageEventsRequest(req); got != tc.want {
+				t.Errorf("isPackageEventsRequest(%s %s) = %v, want %v", tc.method, tc.target, got, tc.want)
 			}
 		})
 	}

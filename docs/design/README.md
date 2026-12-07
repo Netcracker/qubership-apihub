@@ -163,7 +163,7 @@ Use `-` after `Related Design Items:` and `Related API:` when there is nothing t
 - Browser Page Title and History
   ([PKGVER-026](./package-version/di-portal-pkgver-026-browser-page-title-and-history.md))
 - [Document Shareability](./package-version/document-shareability.md)
-- [New revision notifications](./package-version/new-revision-notifications.md)
+- [Publication notifications](./package-version/publication-notifications.md)
 
 ### Package settings
 
