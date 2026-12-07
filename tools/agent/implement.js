@@ -113,6 +113,8 @@ const OUTPUT_TAIL_LINES = 200
 const CONTEXT_FILE = 'context.json'
 const OUTCOME_FILE = 'outcome.json'
 const BUNDLE_FILE = 'branch.bundle'
+const LOCKFILE = 'pnpm-lock.yaml'
+const INSTALL_ENV = { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' }
 const DIFF_PREVIEW_LINES = 300
 /** One comment or description longer than this is cut, so a pasted log cannot fill the model's context. */
 const MAX_TEXT = 20000
@@ -1192,9 +1194,10 @@ function attemptRecord({ n, kind, run, result, rounds, checks, review, notes, re
  * the output to the job log as it arrives.
  */
 function defaultExec(file, args, options = {}) {
-  const { cwd = process.cwd(), timeoutMs = 0, keep = 'tail', maxBytes = 1 << 20, stream = false } = options
+  const { cwd = process.cwd(), timeoutMs = 0, keep = 'tail', maxBytes = 1 << 20, stream = false, env } = options
   return new Promise((resolve) => {
-    const child = spawn(file, args, { cwd, env: cleanEnv(process.env), stdio: ['ignore', 'pipe', 'pipe'] })
+    const childEnv = env ? cleanEnv({ ...process.env, ...env }) : cleanEnv(process.env)
+    const child = spawn(file, args, { cwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -1766,6 +1769,34 @@ async function conflictMarkers({ exec, files }) {
   return [...new Set(found)]
 }
 
+/**
+ * Reinstalls workspace dependencies when `pnpm-lock.yaml` in the working tree differs from `baseRef` (`origin/develop`,
+ * the branch that set up the runner before `prepareBranch`), so `node_modules` matches the checked-out branch. Skipped
+ * while the merge has unresolved conflicts, because conflict markers in `pnpm-lock.yaml` or any workspace manifest
+ * would break `pnpm install` before round 1 can resolve them.
+ */
+async function syncDependencies({ exec, baseRef = `origin/${BASE_BRANCH}`, conflicts = [] }) {
+  if (conflicts.length > 0) {
+    log.info('dependencies sync skipped', { reason: 'merge has unresolved conflicts' })
+    return false
+  }
+  const diff = await git(exec, ['diff', '--name-only', baseRef, '--', LOCKFILE])
+  if (!changedFiles(diff).includes(LOCKFILE)) return false
+  log.info('lockfile differs from base branch; reinstalling dependencies', { baseRef })
+  const r = await exec('pnpm', ['install', '--frozen-lockfile'], {
+    timeoutMs: CHECK_TIMEOUT_MS,
+    stream: true,
+    env: INSTALL_ENV,
+  })
+  if (r.exitCode !== 0) {
+    const why = r.timedOut ? 'timed out' : `failed with ${r.exitCode}`
+    const output = stripAnsi(`${r.stdout}\n${r.stderr}`).trim()
+    throw new Error(`pnpm install --frozen-lockfile ${why}: ${tailLines(output, 20)}`)
+  }
+  log.info('dependencies synchronized')
+  return true
+}
+
 /** Runs the check commands in order and keeps the last lines of each output. Stops at the first failure. */
 async function runChecks({ exec, base }) {
   const results = []
@@ -1807,6 +1838,7 @@ async function implementRounds(ctx) {
   let checks = null
   let review = null
   let head = null
+  let syncBaseRef = ctx.deferDependencySync ? `origin/${BASE_BRANCH}` : null
 
   for (let round = 1; ; round += 1) {
     const tag = `Round ${round}`
@@ -1930,6 +1962,13 @@ async function implementRounds(ctx) {
       }
     }
     head ??= await git(exec, ['rev-parse', 'HEAD'])
+
+    if (!noChanges && syncBaseRef) {
+      await log.group(`${tag}: sync workspace dependencies`, () =>
+        syncDependencies({ exec, baseRef: syncBaseRef }),
+      )
+      syncBaseRef = head
+    }
 
     checks = noChanges ? null : await log.group(`${tag}: local checks`, () => runChecks({ exec, base }))
     if (checks) log.info('checks', { passed: checks.passed, failed: checks.results.filter((r) => r.exitCode !== 0).length })
@@ -2161,6 +2200,16 @@ async function workOnIssue(ctx) {
   if (clean) {
     rounds = await log.group('Commit the merge', () => commitMerge({ exec, message: mergeCommitMessage }))
   } else {
+    const conflicts = merge?.conflicts ?? []
+    let deferDependencySync = false
+    if (branchInfo.continuing) {
+      if (conflicts.length > 0) {
+        deferDependencySync = true
+        log.info('dependencies sync deferred', { reason: 'merge has unresolved conflicts' })
+      } else {
+        await log.group('Sync workspace dependencies', () => syncDependencies({ exec }))
+      }
+    }
     rounds = await implementRounds({
       config,
       exec,
@@ -2182,7 +2231,8 @@ async function workOnIssue(ctx) {
       ciReport: ctx.ciFix ? st.lastCiReport ?? '' : '',
       reviewThreads: ctx.reviewThreads,
       omittedThreads: ctx.omittedThreads,
-      conflicts: merge?.conflicts ?? [],
+      conflicts,
+      deferDependencySync,
       commitMessage: mergeCommitMessage,
       allowNoChanges: Boolean(st.pr && !ctx.fresh && branchInfo.previousSha && !ctx.ciFix && !update),
     })
@@ -3221,6 +3271,7 @@ module.exports = {
   actorComment,
   attemptRecord,
   defaultExec,
+  syncDependencies,
   runChecks,
   pushBranch,
   resolveIdentity,
