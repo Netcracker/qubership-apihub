@@ -1,4 +1,4 @@
-import { test } from '@fixtures'
+import { registerVersionFiles, test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { FILE_ICON, GRAPHQL_ICON, MARKDOWN_ICON, OPENAPI_ICON, SWAGGER_ICON } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
@@ -351,26 +351,57 @@ test.describe('7.3 Documents viewing (Package)', () => {
       })
     })
 
-  test('[P-DCPVW-8] Opening the Operations details page from the Document details page',
+  test('P-DCPVW-8-BUG-23 Returning from an operation restores the document and Operations mode',
     {
       tag: '@smoke',
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4524` },
+      annotation: [
+        { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4524` },
+        { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/23' },
+      ],
     },
-    async ({ sysadminPage: page }) => {
+    async ({ sysadminPage: page, usedResources }) => {
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
       const { operationPage } = portalPage
       const { documentsTab } = versionPage
-      const { slug } = FILE_P_PETSTORE30
+      const { docName, docTitle, docVersion } = FILE_P_PETSTORE30.testMeta!
+      const selectedDocument = documentsTab.sidebar.getFileButton(docName)
 
-      await portalPage.gotoDocument(testVersion, slug)
+      registerVersionFiles(usedResources, testVersion)
+
+      await portalPage.gotoDocument(testVersion, FILE_P_PETSTORE20.slug)
+
+      await expect(documentsTab.toolbar.overviewBtn).toBePressed()
 
       await documentsTab.toolbar.operationsBtn.click()
 
+      await selectedDocument.click()
+
+      await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+      await expect(documentsTab.toolbar.operationsBtn).toBePressed()
+
       await documentsTab.oasView.table.openOperation(DEL_PET_V1)
 
-      await expect.soft(operationPage.toolbar.title).toContainText(DEL_PET_V1.title)
+      await expect(operationPage.toolbar.title).toContainText(DEL_PET_V1.title)
+
+      await operationPage.toolbar.backBtn.click()
+
+      await test.step('Verify the document context and Operations mode are restored', async () => {
+        await expect.soft(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+        await expect.soft(selectedDocument).toHaveClass(/Mui-selected/)
+        await expect.soft(selectedDocument).toBeInViewport()
+        await expect.soft(documentsTab.toolbar.operationsBtn).toBePressed()
+        await expect.soft(documentsTab.oasView.table.getOperationRow(DEL_PET_V1)).toBeVisible()
+      })
+
+      await portalPage.reload()
+
+      await test.step('Verify the document mode survives a reload', async () => {
+        await expect.soft(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+        await expect.soft(documentsTab.toolbar.operationsBtn).toBePressed()
+        await expect.soft(documentsTab.oasView.table.getOperationRow(DEL_PET_V1)).toBeVisible()
+      })
     })
 
   test('[P-DCPPV-3] Switching between Doc and Raw view on the Document Preview page',
