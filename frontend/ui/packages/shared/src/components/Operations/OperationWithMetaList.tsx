@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import React, { memo } from 'react'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import Box from '@mui/material/Box'
 import { Divider } from '@mui/material'
 import { OperationTitleWithMeta } from './OperationTitleWithMeta'

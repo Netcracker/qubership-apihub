@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key, VersionKey } from '../../../entities/keys'
 import type { OperationChangesDto } from '../../../entities/operation-changelog'
 import { getFullVersion } from '../../../utils/versions'
@@ -38,10 +38,10 @@ export async function getOperationChangeLog(
     severity,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const fullVersion = await getFullVersion({ packageKey, versionKey }, signal)
-  const versionId = encodeURIComponent(fullVersion.version)
-  const operationId = encodeURIComponent(operationKey)
+  const versionId = fullVersion.version
+  const operationId = operationKey
   const severityDto = replaceStringDiffTypeForDTO(severity)
 
   const queryParams = optionalSearchParams({

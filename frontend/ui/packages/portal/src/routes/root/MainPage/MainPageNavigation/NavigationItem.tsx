@@ -1,8 +1,8 @@
 import { Box, ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { FC } from 'react'
 import React, { memo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 
 export type NavigationItemProps = Readonly<{

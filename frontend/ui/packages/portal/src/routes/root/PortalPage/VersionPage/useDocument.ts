@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useVersionWithRevision } from '../../useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import type { Document, DocumentDto } from '@portal/entities/documents'
@@ -47,9 +47,9 @@ async function getDocument(
   slug: Key,
   signal?: AbortSignal,
 ): Promise<DocumentDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const docId = encodeURIComponent(slug)
+  const packageId = packageKey
+  const versionId = versionKey
+  const docId = slug
 
   const pathPattern = '/packages/:packageId/versions/:versionId/documents/:docId'
   return await portalRequestJson<DocumentDto>(

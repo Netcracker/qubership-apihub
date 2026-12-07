@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useHash } from 'react-use'
 import type { ChangeSeverity } from '../../entities/change-severities'
 import { useSearchParam } from '../searchparams/useSearchParam'
