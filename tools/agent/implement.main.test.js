@@ -3378,12 +3378,12 @@ test('continuing a PR branch whose pnpm-lock.yaml differs from develop reinstall
   })
 })
 
-test('an update with a conflict in pnpm-lock.yaml defers pnpm install until the conflict commit is created', async () => {
+test('an update with any merge conflict defers pnpm install until the conflict commit is created', async () => {
   const events = []
   const baseExec = fakeExec({
     remote: REMOTE,
     initialHead: sha(777),
-    conflicts: ['pnpm-lock.yaml', 'frontend/ui/package.json'],
+    conflicts: ['frontend/ui/package.json'],
     lockfileChanged: true,
   })
   const exec = async (file, args, options) => {

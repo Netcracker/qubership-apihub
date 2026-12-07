@@ -1772,11 +1772,12 @@ async function conflictMarkers({ exec, files }) {
 /**
  * Reinstalls workspace dependencies when `pnpm-lock.yaml` in the working tree differs from `baseRef` (`origin/develop`,
  * the branch that set up the runner before `prepareBranch`), so `node_modules` matches the checked-out branch. Skipped
- * while the lockfile itself has unresolved merge conflicts.
+ * while the merge has unresolved conflicts, because conflict markers in `pnpm-lock.yaml` or any workspace manifest
+ * would break `pnpm install` before round 1 can resolve them.
  */
 async function syncDependencies({ exec, baseRef = `origin/${BASE_BRANCH}`, conflicts = [] }) {
-  if (conflicts.includes(LOCKFILE)) {
-    log.info('dependencies sync skipped', { reason: `${LOCKFILE} has merge conflicts` })
+  if (conflicts.length > 0) {
+    log.info('dependencies sync skipped', { reason: 'merge has unresolved conflicts' })
     return false
   }
   const diff = await git(exec, ['diff', '--name-only', baseRef, '--', LOCKFILE])
@@ -1837,7 +1838,7 @@ async function implementRounds(ctx) {
   let checks = null
   let review = null
   let head = null
-  let pendingDependencySync = Boolean(ctx.deferDependencySync)
+  let syncBaseRef = ctx.deferDependencySync ? `origin/${BASE_BRANCH}` : null
 
   for (let round = 1; ; round += 1) {
     const tag = `Round ${round}`
@@ -1962,9 +1963,11 @@ async function implementRounds(ctx) {
     }
     head ??= await git(exec, ['rev-parse', 'HEAD'])
 
-    if (!noChanges && pendingDependencySync) {
-      await log.group(`${tag}: sync workspace dependencies`, () => syncDependencies({ exec }))
-      pendingDependencySync = false
+    if (!noChanges && syncBaseRef) {
+      await log.group(`${tag}: sync workspace dependencies`, () =>
+        syncDependencies({ exec, baseRef: syncBaseRef }),
+      )
+      syncBaseRef = head
     }
 
     checks = noChanges ? null : await log.group(`${tag}: local checks`, () => runChecks({ exec, base }))
@@ -2200,9 +2203,9 @@ async function workOnIssue(ctx) {
     const conflicts = merge?.conflicts ?? []
     let deferDependencySync = false
     if (branchInfo.continuing) {
-      if (conflicts.includes(LOCKFILE)) {
+      if (conflicts.length > 0) {
         deferDependencySync = true
-        log.info('dependencies sync deferred', { reason: `${LOCKFILE} has merge conflicts` })
+        log.info('dependencies sync deferred', { reason: 'merge has unresolved conflicts' })
       } else {
         await log.group('Sync workspace dependencies', () => syncDependencies({ exec }))
       }

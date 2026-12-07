@@ -1553,7 +1553,7 @@ test('syncDependencies: reinstalls only when pnpm-lock.yaml differs from baseRef
 
   const skippedConflict = makeExec({ diff: 'pnpm-lock.yaml\n' })
   assert.equal(
-    await syncDependencies({ exec: skippedConflict, conflicts: ['pnpm-lock.yaml'] }),
+    await syncDependencies({ exec: skippedConflict, conflicts: ['frontend/ui/package.json'] }),
     false,
   )
   assert.equal(skippedConflict.calls.length, 0)
