@@ -420,7 +420,7 @@ sequenceDiagram
 | The analysis has open questions | refused, unless a person steers (`kind` `human`, `review`, or `update`) |
 | The issue changed since the analysis | the work step runs the analyst first; `needs-info` or `unsuitable` stops the run |
 | The implementer reports that it cannot continue, or no change | `blocked`, nothing pushed; the stop reason is the implementer's `stopReason`, or `stuck` for no change |
-| The diff of the whole pull request is above the limit (`Bug` 20 files or 600 lines, `Task` 30 or 1,000), measured after the last round and again in `publish` | `blocked`, nothing pushed |
+| The diff of the whole pull request is above the limit (`Bug` 50 files or 5000 lines, `Task` 50 or 5000), measured after the last round and again in `publish` | `blocked`, nothing pushed |
 | The diff touches a protected path (`.github/workflows/`, `.agents/`, `.claude/`, `.cursor/`, `tools/agent/`, `agent-packages/`, any `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `opencode.jsonc`, or `.opencode/`) | `blocked`, nothing pushed |
 | Local checks and self-review pass | pull request as a draft, `phase` `waiting-ci` |
 | Anything else after a push | draft pull request, `needs-human:budget-exhausted`, `phase` `needs-human` |
