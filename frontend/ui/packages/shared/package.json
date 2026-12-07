@@ -94,7 +94,7 @@
     "rehype-raw": "6.1.1",
     "remark-gfm": "3.0.1",
     "uuid": "^11.1.0",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   },
   "nx": {
     "name": "ui-shared"
