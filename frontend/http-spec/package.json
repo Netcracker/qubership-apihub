@@ -173,7 +173,7 @@
     "rimraf": "^3.0.2",
     "ts-jest": "catalog:",
     "typescript": "catalog:",
-    "utility-types": "^3.10.0"
+    "utility-types": "^3.11.0"
   },
   "config": {
     "commitizen": {
