@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-07T14:05:59.903331+00:00'
+generated_at: '2026-12-07T15:25:45.856669+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - agent-skills
@@ -864,11 +864,11 @@ dependencies:
   - .claude/skills/apihub-dependency-update-review
   - .claude/skills/apihub-dependency-update-review/SKILL.md
   deployed_file_hashes:
-    .agents/skills/apihub-dependency-update-review/SKILL.md: sha256:2a9c4592cb0997960255cc7bf32e5ddb10bc604567f28cdee78d7960efed08a9
-    .claude/skills/apihub-dependency-update-review/SKILL.md: sha256:2a9c4592cb0997960255cc7bf32e5ddb10bc604567f28cdee78d7960efed08a9
+    .agents/skills/apihub-dependency-update-review/SKILL.md: sha256:4e5b4eee179f2848306200f1b8e9fdfa21047acb5adb53c5f1f0f943769d0147
+    .claude/skills/apihub-dependency-update-review/SKILL.md: sha256:4e5b4eee179f2848306200f1b8e9fdfa21047acb5adb53c5f1f0f943769d0147
   source: local
   local_path: ./agent-packages/apihub-dependency-update-review
-  content_hash: sha256:eae1c46f48a2175d27e67d1fb85a51fee789442af5c6500781d3330484b6529a
+  content_hash: sha256:4c38171aa9bcfba90786faadbef394c6a6a247ffb12b74a7b7940ad5c9b2800a
 - repo_url: _local/apihub-deployment-authoring
   name: apihub-deployment-authoring
   version: 0.1.0
@@ -2882,7 +2882,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-dependency-update-review
   active_owner: ./agent-packages/apihub-dependency-update-review
-  content_hash: sha256:2a9c4592cb0997960255cc7bf32e5ddb10bc604567f28cdee78d7960efed08a9
+  content_hash: sha256:4e5b4eee179f2848306200f1b8e9fdfa21047acb5adb53c5f1f0f943769d0147
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/apihub-deployment-authoring
@@ -5528,7 +5528,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-dependency-update-review
   active_owner: ./agent-packages/apihub-dependency-update-review
-  content_hash: sha256:2a9c4592cb0997960255cc7bf32e5ddb10bc604567f28cdee78d7960efed08a9
+  content_hash: sha256:4e5b4eee179f2848306200f1b8e9fdfa21047acb5adb53c5f1f0f943769d0147
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-deployment-authoring

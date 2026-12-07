@@ -34,8 +34,9 @@ temporary directory.
    search can return additional title matches, so the prefix check is mandatory. Sort by creation date and number.
 4. If the result count reaches the query limit, split the date interval, repeat the query, and deduplicate by pull
    request number. Do not silently truncate the review set.
-5. Create a uniquely named `.md` file in the system temporary directory. Append the summary row and any required safe
-   rationale after each pull request review so that an interrupted run retains completed results.
+5. Create a uniquely named `.md` file in the system temporary directory. Write the table header and separator specified
+   in section 5 as its first two lines. Append the summary row after each pull request review so that an interrupted
+   run retains completed results.
 
 ## 2. Extract dependency version changes
 
@@ -131,27 +132,37 @@ GitHub failure, do not claim approval or a completed request for changes.
 
 ## 5. Write the summary
 
-Append one summary line per processed pull request to the temporary Markdown file, with no heading, bullets, or table:
+Write the report as a Markdown table. Its first line must be exactly this header, followed by the separator on the
+second line:
 
 ```text
-<pull-request-url> <severity> <approval-status>
+| Pull request | Severity | Status | Explanation |
+| --- | --- | --- | --- |
 ```
 
-Use `safe`, `risky`, or `breaking` for severity. Use `approved` or `changes requested` for a successful review. Use a
-truthful failure status such as `approval failed`, `review failed`, or `not open` when the intended review was not
-posted.
-
-Immediately after every `safe` summary line, add an indented `Explanation:` paragraph in the local report. Explain why
-the release changes are compatible with the repository's actual usage, including relevant release-note evidence, used
-APIs or integration points, and any breaking changes that do not apply. Do not rely on the version number alone. Keep
-these explanations local even when the pull request is approved; the GitHub approval must have an empty body and no
-separate comment. Example report entries:
+Append one table row per processed pull request in this format, keeping the entire row on one line:
 
 ```text
-https://github.com/Netcracker/qubership-apihub/pull/123 safe approved
-  Explanation: The patch release fixes error handling without changing the parser API used in src/parser.ts.
+| <pull-request-url> | <changes-severity> | <approval-status> | <explanation> |
+```
 
-https://github.com/Netcracker/qubership-apihub/pull/124 risky changes requested
+Prefix each severity with its colored circle: `🔴 breaking`, `🟠 risky`, or `🟢 safe`. Prefix a successful review status
+with `✅ approved` or `❌ changes requested`. Use a truthful failure status such as `approval failed`, `review failed`,
+or `not open` without a status symbol when the intended review was not posted.
+
+For every `safe` pull request, start the `Explanation` cell with `Explanation:` and explain why the release changes are
+compatible with the repository's actual usage. Include relevant release-note evidence, used APIs or integration points,
+and any breaking changes that do not apply. Do not rely on the version number alone. Leave the cell empty for other
+severities. Do not add explanation paragraphs or sections after the table.
+
+Keep safe explanations local even when the pull request is approved; the GitHub approval must have an empty body and no
+separate comment. Example report:
+
+```text
+| Pull request | Severity | Status | Explanation |
+| --- | --- | --- | --- |
+| https://github.com/Netcracker/qubership-apihub/pull/123 | 🟢 safe | ✅ approved | Explanation: The patch release fixes error handling without changing the parser API used in `src/parser.ts`. |
+| https://github.com/Netcracker/qubership-apihub/pull/124 | 🟠 risky | ❌ changes requested |  |
 ```
 
 Continue with remaining pull requests after an individual failure. At the end, return the report path, the counts by
