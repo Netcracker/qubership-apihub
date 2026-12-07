@@ -85,7 +85,7 @@
     "@stoplight/react-error-boundary": "^2.0.0",
     "@stoplight/scripts": "10.0.0",
     "@stoplight/types": "^13.0.0",
-    "@stoplight/yaml": "^4.2.3",
+    "@stoplight/yaml": "^4.3.0",
     "@storybook/addon-controls": "9.0.8",
     "@storybook/addon-docs": "9.1.21",
     "@storybook/addon-postcss": "2.0.0",

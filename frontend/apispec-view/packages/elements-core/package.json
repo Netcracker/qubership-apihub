@@ -36,7 +36,7 @@
     "@stoplight/mosaic-code-viewer": "^1.53.6",
     "@stoplight/react-error-boundary": "^2.0.0",
     "@stoplight/types": "^13.0.0",
-    "@stoplight/yaml": "^4.2.3",
+    "@stoplight/yaml": "^4.3.0",
     "@types/har-format": "^1.2.16",
     "@types/json-schema": "^7.0.15",
     "classnames": "^2.5.1",
