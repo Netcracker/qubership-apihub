@@ -1469,7 +1469,7 @@ importers:
         specifier: 0.4.3
         version: 0.4.3
       web-worker:
-        specifier: ^1.0.0
+        specifier: ^1.5.0
         version: 1.5.0
     devDependencies:
       '@netcracker/qubership-apihub-jest-chrome-in-docker-environment':
