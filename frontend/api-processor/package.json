@@ -73,7 +73,7 @@
     "yaml": "2.9.0"
   },
   "devDependencies": {
-    "@jest/globals": "30.4.1",
+    "@jest/globals": "30.5.2",
     "@netcracker/qubership-apihub-build-id": "workspace:^",
     "@types/jest": "catalog:",
     "@types/mime-types": "^3.0.1",
