@@ -178,6 +178,8 @@ function fakeExec({
   mergeFails = 0,
   markers = [],
   initialHead = BASE,
+  lockfileChanged = null,
+  installExitCode = 0,
 } = {}) {
   const calls = []
   const markerAnswers = [...markers]
@@ -190,6 +192,14 @@ function fakeExec({
   const exec = async (file, args, options = {}) => {
     calls.push({ file, args, options })
     if (file === 'pnpm') {
+      if (args[0] === 'install') {
+        return {
+          exitCode: installExitCode,
+          stdout: installExitCode ? '' : 'Done\n',
+          stderr: installExitCode ? 'ERR_PNPM_LOCKFILE' : '',
+          timedOut: false,
+        }
+      }
       const code = checks[checkCalls++] ?? 0
       const stdout = code ? 'FAIL packages/x\n' : 'ok\n'
       return { exitCode: code, stdout, stderr: code ? 'Error: tests failed' : '', timedOut: false }
@@ -222,6 +232,9 @@ function fakeExec({
       case 'diff':
         if (args.includes('--diff-filter=U')) return ok(conflicts.join('\n'))
         if (args.includes('--shortstat')) return ok(shortstat)
+        if (args.includes('--name-only') && args.at(-1) === 'pnpm-lock.yaml' && lockfileChanged !== null) {
+          return ok(lockfileChanged ? 'pnpm-lock.yaml\n' : '')
+        }
         if (args.includes('--name-only')) return ok(changed)
         if (args.includes('--stat')) return ok(' backend/x.go | 2 +-')
         return ok('diff --git a/backend/x.go b/backend/x.go\n+changed\n')
@@ -3332,5 +3345,63 @@ test('publishing a dry run shows the signed text of the run and writes nothing',
     assert.match(ctx.summary(), /### AI implementation: pull request #\(dry run\)|ready for a pull request/)
     assert.match(ctx.summary(), /<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
     assert.deepEqual(ctx.gh.calls, [])
+  })
+})
+
+test('continuing a PR branch whose pnpm-lock.yaml differs from develop reinstalls dependencies before round 1', async () => {
+  const events = []
+  const baseExec = fakeExec({ remote: REMOTE, initialHead: sha(777), lockfileChanged: true })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  const command = { name: 'retry', force: false, notes: 'Fix prettier formatting.' }
+  await withContext(personOptions('human', { command, env: { AGENT_PR: '70' }, exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    const installs = exec.calls.filter((c) => c.file === 'pnpm' && c.args[0] === 'install')
+    assert.equal(installs.length, 1)
+    assert.deepEqual(installs[0].args, ['install', '--frozen-lockfile'])
+    assert.deepEqual(installs[0].options.env, { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' })
+    const lockDiff = exec.git('diff').find((c) => c.args.at(-1) === 'pnpm-lock.yaml')
+    assert.deepEqual(lockDiff.args, ['diff', '--name-only', 'origin/develop', '--', 'pnpm-lock.yaml'])
+    // Install ran before the implementer, and local checks ran after the implementer.
+    assert.deepEqual(events, ['pnpm:install', 'agent:implementer', 'pnpm:exec', 'agent:self-reviewer'])
+  })
+})
+
+test('an update with a conflict in pnpm-lock.yaml defers pnpm install until the conflict commit is created', async () => {
+  const events = []
+  const baseExec = fakeExec({
+    remote: REMOTE,
+    initialHead: sha(777),
+    conflicts: ['pnpm-lock.yaml', 'frontend/ui/package.json'],
+    lockfileChanged: true,
+  })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    if (file === 'git' && args[0] === 'commit') events.push('git:commit')
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  await withContext(updateOptions({ exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    assert.deepEqual(events, ['agent:implementer', 'git:commit', 'pnpm:install', 'pnpm:exec', 'agent:self-reviewer'])
   })
 })

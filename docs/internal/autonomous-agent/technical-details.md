@@ -1111,7 +1111,11 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
      throws `The branches <a> to <b> exist on the remote; delete one of them`.
    The base is the branch point of the whole pull request, so the checks, the self-review, and the limits cover the
    whole pull request, not only this attempt.
-4. **Git identity.** `git config user.name` and `user.email` from `context.identity`.
+4. **Git identity and workspace sync.** `git config user.name` and `user.email` from `context.identity`. When a
+   continued branch has a `pnpm-lock.yaml` that differs from `origin/develop` (the checkout that installed
+   `node_modules` during runner setup), `syncDependencies` runs `pnpm install --frozen-lockfile`
+   (`PUPPETEER_SKIP_DOWNLOAD=1`, `HUSKY=0`, `cleanEnv`) before round 1; if `pnpm-lock.yaml` has unresolved merge
+   conflicts on an `update` attempt, the install waits until round 1 commits the resolved merge before `runChecks`.
 5. **Rounds** (`implementRounds`), from round 1 up to `AGENT_MAX_REVIEW_ROUNDS` (default 2):
    1. Write `implement-input.md` (`renderImplementInput`, with the `## Attachments` section) and call `implementer`
       with the attachment files as extra `--file` arguments. If `status` is `blocked`, the attempt

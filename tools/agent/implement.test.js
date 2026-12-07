@@ -30,6 +30,7 @@ const {
   actorComment,
   attemptRecord,
   defaultExec,
+  syncDependencies,
   runChecks,
   pushBranch,
   resolveIdentity,
@@ -1527,4 +1528,61 @@ test('pushBranch: a refusal for workflow files says that AGENT_PAT has no Workfl
     pushBranch({ env: { AGENT_PAT: PAT }, repo: 'o/r', branch: 'b', previousSha: null, exec: denied }),
     /git push to b failed with 1: remote: Permission denied$/,
   )
+})
+
+test('syncDependencies: reinstalls only when pnpm-lock.yaml differs from baseRef and has no conflicts', async () => {
+  const makeExec = ({ diff = '', installCode = 0, timedOut = false } = {}) => {
+    const calls = []
+    const exec = async (file, args, options) => {
+      calls.push({ file, args, options })
+      if (file === 'git') return { exitCode: 0, stdout: diff, stderr: '', timedOut: false }
+      return {
+        exitCode: installCode,
+        stdout: installCode ? '' : 'Done\n',
+        stderr: installCode ? 'ERR_PNPM_OUTDATED_LOCKFILE' : '',
+        timedOut,
+      }
+    }
+    exec.calls = calls
+    return exec
+  }
+
+  const unchanged = makeExec({ diff: '' })
+  assert.equal(await syncDependencies({ exec: unchanged }), false)
+  assert.equal(unchanged.calls.filter((c) => c.file === 'pnpm').length, 0)
+
+  const skippedConflict = makeExec({ diff: 'pnpm-lock.yaml\n' })
+  assert.equal(
+    await syncDependencies({ exec: skippedConflict, conflicts: ['pnpm-lock.yaml'] }),
+    false,
+  )
+  assert.equal(skippedConflict.calls.length, 0)
+
+  const changed = makeExec({ diff: 'pnpm-lock.yaml\n' })
+  assert.equal(await syncDependencies({ exec: changed }), true)
+  assert.deepEqual(changed.calls[0].args, ['diff', '--name-only', 'origin/develop', '--', 'pnpm-lock.yaml'])
+  const install = changed.calls.find((c) => c.file === 'pnpm')
+  assert.deepEqual(install.args, ['install', '--frozen-lockfile'])
+  assert.deepEqual(install.options.env, { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' })
+
+  const failed = makeExec({ diff: 'pnpm-lock.yaml\n', installCode: 1 })
+  await assert.rejects(
+    syncDependencies({ exec: failed }),
+    /pnpm install --frozen-lockfile failed with 1: ERR_PNPM_OUTDATED_LOCKFILE/,
+  )
+})
+
+test('defaultExec: merges extra env options while still stripping secret variables', async () => {
+  process.env.OPENAI_API_KEY = 'sk-test-secret'
+  try {
+    const r = await defaultExec(
+      process.execPath,
+      ['-e', 'console.log(JSON.stringify({ p: process.env.PUPPETEER_SKIP_DOWNLOAD, k: process.env.OPENAI_API_KEY ?? null, t: process.env.GITHUB_TOKEN ?? null }))'],
+      { env: { PUPPETEER_SKIP_DOWNLOAD: '1', GITHUB_TOKEN: 'ghp_smuggled' } },
+    )
+    assert.equal(r.exitCode, 0)
+    assert.deepEqual(JSON.parse(r.stdout.trim()), { p: '1', k: null, t: null })
+  } finally {
+    delete process.env.OPENAI_API_KEY
+  }
 })
