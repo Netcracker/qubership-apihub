@@ -110,7 +110,7 @@
     "@types/react-window": "1.8.8",
     "@types/react-window-infinite-loader": "1.0.9",
     "@types/supertest": "7.2.0",
-    "@types/ws": "8.5.3",
+    "@types/ws": "8.18.2",
     "@typescript-eslint/eslint-plugin": "5.52.0",
     "@typescript-eslint/parser": "5.52.0",
     "@vitejs/plugin-react": "catalog:",
@@ -142,7 +142,7 @@
     "typescript": "catalog:",
     "unplugin-fonts": "2.0.0",
     "vite": "catalog:",
-    "ws": "8.23.0"
+    "ws": "8.23.1"
   },
   "eslintConfig": {
     "extends": ".eslintrc.json"
