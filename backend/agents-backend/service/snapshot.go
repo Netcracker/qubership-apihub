@@ -233,7 +233,41 @@ func (s *snapshotServiceImpl) CreateSnapshot(ctx context.Context, namespace stri
 		return nil, fmt.Errorf("create snapshot failed: no (selected) services in namespace %s, try to run discovery", namespace)
 	}
 
+	if err := s.validatePreviousVersion(ctx, serviceListResponse.Services, snapshotDTO.PreviousVersion); err != nil {
+		return nil, err
+	}
+
 	return s.startSnapshot(ctx, namespace, workspaceId, version, serviceListResponse.Services, snapshotDTO)
+}
+
+func (s *snapshotServiceImpl) validatePreviousVersion(ctx context.Context, services []view.Service, previousVersion string) error {
+	if previousVersion == "" {
+		return nil
+	}
+	for _, svc := range services {
+		if svc.Baseline == nil {
+			continue
+		}
+		baselineVersion, err := s.apihubClient.GetVersion(ctx, svc.Baseline.PackageId, previousVersion)
+		if err != nil {
+			return fmt.Errorf("failed to get previous version %s of package %s: %w", previousVersion, svc.Baseline.PackageId, err)
+		}
+		msg := ""
+		if baselineVersion == nil {
+			msg = exception.PreviousVersionNotFoundMsg
+		} else if baselineVersion.Status != string(view.ReleaseStatus) {
+			msg = exception.PreviousVersionNotReleaseMsg
+		}
+		if msg != "" {
+			return &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.InvalidPreviousVersion,
+				Message: msg,
+				Params:  map[string]interface{}{"version": previousVersion, "packageId": svc.Baseline.PackageId},
+			}
+		}
+	}
+	return nil
 }
 
 func validateVersionName(versionName string) error {
@@ -313,29 +347,10 @@ func (s *snapshotServiceImpl) startSnapshot(ctx context.Context, namespace strin
 		packageId := groupId + "." + utils.ToId(svc.Id)
 		wg.Add(1)
 		utils.SafeAsync(func() {
-			svcPreviousVersion := snapshotDTO.PreviousVersion
 			defer wg.Done()
-			if svcPreviousVersion != "" {
-				if svc.Baseline == nil {
-					svcPreviousVersion = ""
-				} else {
-					baselinePkgVersionEnt, err := s.apihubClient.GetVersion(ctx, svc.Baseline.PackageId, svcPreviousVersion)
-					if err != nil {
-						log.Errorf("Failed to get previous version %s for package %s", svcPreviousVersion, svc.Baseline.PackageId)
-						return
-					}
-					if baselinePkgVersionEnt == nil || baselinePkgVersionEnt.Status == string(view.DraftStatus) {
-						invalidVersion := svcPreviousVersion
-						svcPreviousVersion = ""
-						for i, ver := range svc.Baseline.Versions {
-							if ver.Version == invalidVersion {
-								svc.Baseline.Versions = append(svc.Baseline.Versions[:i], svc.Baseline.Versions[i+1:]...)
-								break
-							}
-						}
-
-					}
-				}
+			svcPreviousVersion := snapshotDTO.PreviousVersion
+			if svc.Baseline == nil {
+				svcPreviousVersion = ""
 			}
 			var buildConfig view.BuildConfig
 			if snapshotDTO.Promote {

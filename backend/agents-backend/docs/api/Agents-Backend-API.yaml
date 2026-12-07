@@ -716,7 +716,9 @@ paths:
                   type: string
                   description: |
                     Previous baseline version to compare against. Omit when creating the first
-                    snapshot for the workspace.
+                    snapshot for the workspace. Must be an existing release version of the baseline
+                    package of each selected service that has a baseline; otherwise the request fails
+                    with 400.
                   example: "2024.3"
                 services:
                   type: array
