@@ -40,6 +40,6 @@
     "astro-mermaid": "2.1.0",
     "github-slugger": "2.0.0",
     "mermaid": "11.17.2",
-    "starlight-links-validator": "0.27.0"
+    "starlight-links-validator": "0.27.1"
   }
 }
