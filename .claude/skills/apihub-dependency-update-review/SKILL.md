@@ -34,8 +34,8 @@ temporary directory.
    search can return additional title matches, so the prefix check is mandatory. Sort by creation date and number.
 4. If the result count reaches the query limit, split the date interval, repeat the query, and deduplicate by pull
    request number. Do not silently truncate the review set.
-5. Create a uniquely named `.md` file in the system temporary directory. Append one summary row after each pull request
-   review so that an interrupted run retains completed results.
+5. Create a uniquely named `.md` file in the system temporary directory. Append the summary row and any required safe
+   rationale after each pull request review so that an interrupted run retains completed results.
 
 ## 2. Extract dependency version changes
 
@@ -123,14 +123,15 @@ The review body is the pull request comment; do not post a second comment. Inclu
 - the required migration, constraint, or validation before approval.
 
 For a `safe` verdict, run `gh pr review <number> --approve` without `--body` or `--body-file`. Do not add a review
-comment or a standalone pull request comment.
+comment or a standalone pull request comment. Keep the explanation of why the update is safe exclusively in the local
+summary report. Never post that explanation to GitHub in a review body, issue comment, or any other form.
 
 Confirm that the review command succeeded and that the authenticated user's latest review has the intended state. On a
 GitHub failure, do not claim approval or a completed request for changes.
 
 ## 5. Write the summary
 
-Append exactly one line per processed pull request to the temporary Markdown file, with no heading, bullets, or table:
+Append one summary line per processed pull request to the temporary Markdown file, with no heading, bullets, or table:
 
 ```text
 <pull-request-url> <severity> <approval-status>
@@ -138,10 +139,18 @@ Append exactly one line per processed pull request to the temporary Markdown fil
 
 Use `safe`, `risky`, or `breaking` for severity. Use `approved` or `changes requested` for a successful review. Use a
 truthful failure status such as `approval failed`, `review failed`, or `not open` when the intended review was not
-posted. Example rows:
+posted.
+
+Immediately after every `safe` summary line, add an indented `Explanation:` paragraph in the local report. Explain why
+the release changes are compatible with the repository's actual usage, including relevant release-note evidence, used
+APIs or integration points, and any breaking changes that do not apply. Do not rely on the version number alone. Keep
+these explanations local even when the pull request is approved; the GitHub approval must have an empty body and no
+separate comment. Example report entries:
 
 ```text
 https://github.com/Netcracker/qubership-apihub/pull/123 safe approved
+  Explanation: The patch release fixes error handling without changing the parser API used in src/parser.ts.
+
 https://github.com/Netcracker/qubership-apihub/pull/124 risky changes requested
 ```
 
