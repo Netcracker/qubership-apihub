@@ -10,6 +10,7 @@ import { createRef } from './utils';
 export function transformDirectiveType2Definition(directive: GraphQLDirective): GraphApiDirectiveDefinition {
   return {
     title: directive.name,
+    ...directive.extensions.synthetic ? { synthetic: true } : {},
     ...directive.description ? { description: directive.description } : {},
     locations: [...directive.locations],
     ...directive.args.length ? { args: transformArgs(directive.args) } : {},
@@ -39,6 +40,7 @@ export function transformDirectiveTypes2Definitions(directives: ReadonlyArray<Gr
 export function transformScalarType2Definition(scalarType: GraphQLScalarType): GraphApiScalarDefinition {
   return {
     ...transformNamedType(scalarType),
+    ...scalarType.extensions.synthetic ? { synthetic: true } : {},
     type: getScalarType(scalarType),
   }
 }

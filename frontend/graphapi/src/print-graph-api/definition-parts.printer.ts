@@ -177,7 +177,8 @@ export function printUsedDirectives(directives?: Record<string, GraphApiDirectiv
   if (!directives) { return '' }
   const printedDirectives = []
   for (const [name, directive] of Object.entries(directives)) {
-    printedDirectives.push(`@${name}${printUsedDirectiveArgs(directive.meta)}`)
+    const [directiveName] = name.split('#')
+    printedDirectives.push(`@${directiveName}${printUsedDirectiveArgs(directive.meta)}`)
   }
   return printedDirectives.length ? ' ' + printedDirectives.join(' ') : ''
 }

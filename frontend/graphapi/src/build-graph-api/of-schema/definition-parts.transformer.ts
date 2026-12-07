@@ -57,7 +57,12 @@ export function transformUsedDirectives(
 ) {
   const directives = (astNode?.directives ?? [])
     .reduce((result: Record<string, GraphApiDirective>, value: ConstDirectiveNode) => {
-      result[value.name.value] = transformUsedDirective(value)
+      const name = value.name.value
+      let key = name
+      let occurrence = 1
+      // GraphQL names cannot contain '#', so occurrence keys cannot collide with directive names.
+      while (key in result) { key = `${name}#${++occurrence}` }
+      result[key] = transformUsedDirective(value)
       return result
     }, {})
   return Object.keys(directives).length > 0 ? { directives } : {}

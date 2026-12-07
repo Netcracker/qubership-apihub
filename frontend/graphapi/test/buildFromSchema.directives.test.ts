@@ -1,8 +1,23 @@
 import { GRAPH_API_VERSION } from "../src/constants"
 import { buildGraphApi, graphapi } from "./helpers/build-graphApi"
 import { DEFAULT_DIRECTIVES } from './resources/default-directives'
+import { buildFromSchema, printGraphApi } from '../src'
+import { buildSchema } from 'graphql'
 
 describe('Directives', () => {
+  it('must round-trip repeatable schema directives without overwriting their arguments', () => {
+    const source = `
+      directive @link(url: String) repeatable on SCHEMA
+      schema @link(url: "first") { query: Query }
+      extend schema @link(url: "second") @link(url: "third")
+      type Query { product: String }
+    `
+    const schema = buildFromSchema(buildSchema(source))
+    expect(Object.values(schema.directives ?? {}).map(directive => directive.meta?.url))
+      .toEqual(['first', 'second', 'third'])
+    expect(buildFromSchema(buildSchema(printGraphApi(schema))).directives).toEqual(schema.directives)
+  })
+
   it('must apply directives on schema', () => {
     const graphApi = graphapi`
       directive @foo on SCHEMA

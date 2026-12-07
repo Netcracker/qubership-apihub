@@ -48,6 +48,7 @@ import {
   GRAPH_API_PROPERTY_REPEATABLE,
   GRAPH_API_PROPERTY_SCALARS,
   GRAPH_API_PROPERTY_SUBSCRIPTIONS,
+  GRAPH_API_PROPERTY_SYNTHETIC,
   GRAPH_API_PROPERTY_TYPE,
   GRAPH_API_PROPERTY_UNIONS,
   GRAPH_API_PROPERTY_VALUES,
@@ -203,6 +204,7 @@ const baseRules: NormalizationRules = {
 
 const selfNamedBaseRules: NormalizationRules = {
   ...baseRules,
+  [`/${GRAPH_API_PROPERTY_SYNTHETIC}`]: { validate: checkType(TYPE_BOOLEAN) },
   '/title': {
     validate: checkType(TYPE_STRING)
   },
@@ -399,6 +401,7 @@ const listDefinitionRules: NormalizationRules = {
 }
 
 export const graphApiRules: () => NormalizationRules = () => ({
+  ...directivesUsagesRules,
   '/graphapi': { validate: checkType(TYPE_STRING) },
   '/queries': {
     '/*': methodRules,

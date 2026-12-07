@@ -11,7 +11,7 @@ export function printDirectiveDefinition(
   components: GraphApiComponents = {}
 ): string {
   // Don't print built-in directives unless they're overridden
-  if (BUILT_IN_DIRECTIVES_SET.has(name) && !OVERRIDDEN_BUILT_IN_DIRECTIVES.has(name)) {
+  if (directive.synthetic || (BUILT_IN_DIRECTIVES_SET.has(name) && !OVERRIDDEN_BUILT_IN_DIRECTIVES.has(name))) {
     return ""
   }
 
@@ -27,6 +27,7 @@ export function printDirectiveDefinition(
 }
 
 export function printScalar(name: string, type: GraphApiScalarDefinition): string {
+  if (type.synthetic) { return "" }
   if (BUILT_IN_SCALARS.some(builtInScalarName => builtInScalarName === name)) { return "" }
 
   return (

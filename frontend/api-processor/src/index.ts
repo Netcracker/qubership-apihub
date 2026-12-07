@@ -3,6 +3,7 @@
 // the DDL parser — lives in the '/processor' entry. Importing this root never pulls
 // the ddlapi parser / libpg-query WASM, so main-thread/UI code can import freely.
 export * from './apitypes'
+export { buildGraphQLSchema } from './apitypes/graphql/graphql-schema'
 // Parser-free compare helpers (e.g. calculateTotalChangeSummary). The compare/build
 // engine itself (compare, compare.ddl) is part of the '/processor' entry.
 export * from './components/compare/compare.utils'
