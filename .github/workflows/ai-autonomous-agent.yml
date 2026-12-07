@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 env:
-  OPENCODE_VERSION: '1.19.4'
+  OPENCODE_VERSION: '1.19.6'
   AGENT_ENABLED: ${{ vars.AGENT_ENABLED }}
   AGENT_DRY_RUN: ${{ vars.AGENT_DRY_RUN }}
   # A variable is the intended home; a secret of the same name works too.
