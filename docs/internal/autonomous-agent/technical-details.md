@@ -25,7 +25,7 @@ code on the branch of the last phase of the stack; when the code changes, change
 [opencode](https://opencode.ai/) runs every model call. It is the only engine; the scripts never call the OpenAI API
 themselves.
 
-- **Version.** `1.19.4`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
+- **Version.** `1.19.6`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
   `analyze`, `implement`, and `chat` (for a question only) install it with
   `npm install --global "opencode-ai@${OPENCODE_VERSION}"`. The 2.0 line has no `github` command and may change `run`;
   an upgrade needs a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
@@ -79,15 +79,16 @@ Each model variable holds `provider/model[:variant]`; the variant is the reasoni
 
 | Variable | Default | Roles |
 |---|---|---|
-| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.1-sol:high` | `implementer` |
+| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.2-sol:high` | `implementer` |
 | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | `pr-reviewer`, `self-reviewer` |
-| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-sol:medium` | `verifier` |
+| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-terra:medium` | `verifier` |
 | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | `analyst`, `assistant` |
-| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-sol:medium` | `ci-triager` |
+| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-terra:medium` | `ci-triager` |
 
 `loadConfig` throws when `AGENT_MODEL_IMPLEMENT` and `AGENT_MODEL_REVIEW` have the same model id; the variants are not
 compared, so `:high` and `:max` of one model are refused too. The role files name no model, so a model change needs no
-commit. The prices that the design used to choose the set (USD per million tokens, October 23, 2026) are in
+commit. The current model selection and prices (December 7, 2026) are recorded in
+[ADR 0014](../adr/0014-autonomous-agent-openai-models.md); the initial October 2026 comparison is in
 [the design](./design.md#models). The cost records come from `part.cost` of the events, which is opencode's own price
 table; the OpenAI bill is the authority. The only key is the secret `OPENAI_API_KEY`.
 
@@ -2086,11 +2087,11 @@ The configuration from the environment, with safe defaults. A bad value throws a
   | `AGENT_ENABLED` | `enabled` | `true` only for the exact value `true` |
   | `AGENT_DRY_RUN` | `dryRun` | `true` unless the value is exactly `false` |
   | `AGENT_ALLOWED_ACTORS` | `allowedActors` | comma-separated logins, trimmed and lowercased; unset or empty gives `null` (no restriction) |
-  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.1-sol:high` |
+  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.2-sol:high` |
   | `AGENT_MODEL_REVIEW` | `models.review` | `openai/gpt-6-luna:max` |
-  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MODEL_LIGHT` | `models.light` | `openai/gpt-6-luna:medium` |
-  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MAX_ATTEMPTS` | `limits.maxAttempts` | 3 |
   | `AGENT_MAX_REVIEW_ROUNDS` | `limits.maxReviewRounds` | 2 |
   | `AGENT_MAX_ANALYSES` | `limits.maxAnalyses` | 5 |
@@ -2243,7 +2244,7 @@ Logging for the job log.
 Runs one opencode agent headless and keeps its JSON event stream.
 
 - **Exports:** `CONFIG_DIR`, `SECRET_ENV`, `runEnv`, `runArgs`, `logArgs`, `runAgent`.
-- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.4`, the workflow variable
+- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.6`, the workflow variable
   `OPENCODE_VERSION`):
 
   ```text

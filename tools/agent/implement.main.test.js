@@ -578,7 +578,7 @@ test('run, green path: branch, identity, implement, checks, self-review, push, P
 
     // The models: the implementer and the reviewer differ, and each sees its input.
     assert.deepEqual(ctx.runAgent.runs.map((r) => [r.agent, r.model.id]), [
-      ['implementer', 'openai/gpt-6.1-sol'],
+      ['implementer', 'openai/gpt-6.2-sol'],
       ['self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.match(ctx.runAgent.runs[0].inputText, /- Playbook: bug-fix\n/)
@@ -1318,7 +1318,7 @@ test('publish without outcome.json records the failure and the costs found in th
     const saved = savedState(ctx.gh)
     assert.deepEqual([saved.phase, saved.attempts[0].result], ['needs-human', 'error'])
     assert.deepEqual(saved.costs.map((c) => [c.flow, c.role, c.model, c.usd]), [
-      ['implement', 'implementer', 'openai/gpt-6.1-sol', 0.01],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol', 0.01],
     ])
     assert.deepEqual(ctx.gh.calls.map((c) => c[0]), ['updateIssueComment', 'removeLabel', 'addLabels', 'createIssueComment'])
     assert.match(ctx.gh.calls[3][2], /^@carol, the implementation failed: The work step left no outcome/)
@@ -1337,8 +1337,8 @@ test('recoverCosts reads every kind of event file and ignores the rest', () => {
     const records = recoverCosts(dir, config, RUN)
     assert.deepEqual(records.map((r) => [r.flow, r.role, r.model]), [
       ['analyze', 'analyst', 'openai/gpt-6-luna'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
       ['implement', 'self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.deepEqual(recoverCosts(path.join(dir, 'missing'), config, RUN), [])
@@ -3317,7 +3317,7 @@ test('a new implementation comment follows an analysis comment, and publish edit
     assert.equal(ctx.gh.calls.filter((c) => c[0] === 'createIssueComment').length, 0)
     const edited = ctx.gh.store.find((c) => c.id === resultId)
     assert.match(edited.body, /### AI implementation: pull request #77 is open/)
-    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
+    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
     assert.doesNotMatch(ctx.gh.store[0].body, /AI implementation/)
     assert.deepEqual(savedState(ctx.gh).results.map((r) => r.family), ['analysis', 'implementation'])
   })
@@ -3343,7 +3343,7 @@ test('publishing a dry run shows the signed text of the run and writes nothing',
   await withContext({ ...options, env: { AGENT_DRY_RUN: 'true' } }, async (ctx) => {
     await run(ctx.env, ctx.deps)
     assert.match(ctx.summary(), /### AI implementation: pull request #\(dry run\)|ready for a pull request/)
-    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
+    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
     assert.deepEqual(ctx.gh.calls, [])
   })
 })
