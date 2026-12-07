@@ -172,11 +172,13 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
                   getOptionLabel={({ name }: Package) => name}
                   renderOption={(props, { key, name }) => <ListItem {...props} key={key}>{name}</ListItem>}
                   renderInput={(params) => <TextField {...params} required label="Workspace"/>}
-                  onChange={(_, value) => {
+                  onChange={(event, value) => {
                     setValue('originalPackage', null)
                     setValue('originalVersion', null)
                     onChange(value)
+                    onOriginalWorkspaceInputChange(event, '', 'reset')
                   }}
+                  onBlur={(event) => onOriginalWorkspaceInputChange(event, '', 'reset')}
                   data-testid="PreviousWorkspaceAutocomplete"
                 />
               )}
@@ -273,11 +275,13 @@ export const CompareVersionsDialogForm: FC<CompareVersionsDialogFormProps> = mem
                   getOptionLabel={({ name }: Package) => name}
                   renderOption={(props, { key, name }) => <ListItem {...props} key={key}>{name}</ListItem>}
                   renderInput={(params) => <TextField {...params} required label="Workspace"/>}
-                  onChange={(_, value) => {
+                  onChange={(event, value) => {
                     setValue('changedPackage', null)
                     setValue('changedVersion', null)
                     onChange(value)
+                    onChangedWorkspaceInputChange(event, '', 'reset')
                   }}
+                  onBlur={(event) => onChangedWorkspaceInputChange(event, '', 'reset')}
                   data-testid="CurrentWorkspaceAutocomplete"
                 />
               )}
