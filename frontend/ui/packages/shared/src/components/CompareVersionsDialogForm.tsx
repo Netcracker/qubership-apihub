@@ -11,6 +11,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import type { AutocompleteInputChangeReason } from '@mui/material'
 import type { Control, UseFormSetValue } from 'react-hook-form'
 import { Controller, useWatch } from 'react-hook-form'
 import { LoadingButton } from '@mui/lab'
@@ -64,8 +65,8 @@ export type CompareVersionsDialogData = {
 export type CompareVersionsDialogFormProps = CompareVersionsDialogData & {
   open: boolean
   setOpen: (value: boolean) => void
-  onOriginalWorkspaceInputChange: (event: SyntheticEvent, value: string) => void
-  onChangedWorkspaceInputChange: (event: SyntheticEvent, value: string) => void
+  onOriginalWorkspaceInputChange: (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) => void
+  onChangedWorkspaceInputChange: (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) => void
   onOriginalPackageInputChange: (event: SyntheticEvent, value: string) => void
   onChangedPackageInputChange: (event: SyntheticEvent, value: string) => void
   onOriginalPackageVersionInputChange: (event: SyntheticEvent, value: string) => void

@@ -1,4 +1,5 @@
 import type { FC, SyntheticEvent } from 'react'
+import type { AutocompleteInputChangeReason } from '@mui/material'
 import * as React from 'react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -73,8 +74,16 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
     arePackagesDifferent,
   } = useDialogData(setOpen, originalWorkspaceInputValue, changedWorkspaceInputValue, originalPackageInputValue, changedPackageInputValue, originalPackageVersionInputValue, changedPackageVersionInputValue)
 
-  const onOriginalWorkspaceInputChange = useCallback((event: SyntheticEvent, value: string) => setOriginalWorkspaceInputValue(value), [])
-  const onChangedWorkspaceInputChange = useCallback((event: SyntheticEvent, value: string) => setChangedWorkspaceInputValue(value), [])
+  const onOriginalWorkspaceInputChange = useCallback(
+    (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) =>
+      setOriginalWorkspaceInputValue(reason === 'input' ? value : ''),
+    [],
+  )
+  const onChangedWorkspaceInputChange = useCallback(
+    (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) =>
+      setChangedWorkspaceInputValue(reason === 'input' ? value : ''),
+    [],
+  )
   const onOriginalPackageInputChange = useCallback((event: SyntheticEvent, value: string) => setOriginalPackageInputValue(value), [])
   const onChangedPackageInputChange = useCallback((event: SyntheticEvent, value: string) => setChangedPackageInputValue(value), [])
 
