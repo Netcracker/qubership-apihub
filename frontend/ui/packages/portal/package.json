@@ -77,7 +77,7 @@
     "react-multi-date-picker": "4.1.1",
     "react-router": "6.30.6",
     "react-router-dom": "6.30.6",
-    "react-use": "^17.6.0",
+    "react-use": "^17.6.1",
     "react-virtualized-auto-sizer": "1.0.24",
     "react-window": "^1.8.10",
     "react-window-infinite-loader": "1.0.9",
