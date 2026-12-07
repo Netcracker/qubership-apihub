@@ -266,18 +266,19 @@ test('parseShortstat: all parts, singular forms, missing parts, and an empty dif
 
 test('diffTooLarge: the limits are inclusive, per playbook, and lines are insertions plus deletions', () => {
   const stat = (files, insertions, deletions = 0) => ({ files, insertions, deletions })
-  assert.equal(diffTooLarge(stat(20, 600), 'bug-fix'), false)
-  assert.equal(diffTooLarge(stat(21, 1), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 601), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 300, 301), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 300, 300), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(22, 717), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(50, 5000), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(51, 1), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 5001), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 2500, 2501), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 2500, 2500), 'bug-fix'), false)
   assert.equal(diffTooLarge(stat(15, 1238), 'task'), false)
-  assert.equal(diffTooLarge(stat(30, 5000), 'task'), false)
-  assert.equal(diffTooLarge(stat(31, 0), 'task'), true)
+  assert.equal(diffTooLarge(stat(50, 5000), 'task'), false)
+  assert.equal(diffTooLarge(stat(51, 0), 'task'), true)
   assert.equal(diffTooLarge(stat(1, 5001), 'task'), true)
   assert.equal(diffTooLarge(stat(1, 2500, 2500), 'task'), false)
   assert.equal(diffTooLarge(stat(1, 2500, 2501), 'task'), true)
-  assert.equal(diffTooLarge(stat(21, 10), 'task'), false)
+  assert.equal(diffTooLarge(stat(31, 10), 'task'), false)
   assert.throws(() => diffTooLarge(stat(1, 1), 'story'), /No diff limit/)
 })
 
@@ -367,6 +368,35 @@ test('checkImplementation: replies must cover exactly the supplied threads with 
     'task', 'review', threads), /requires every thread to be already-satisfied/)
   assert.throws(() => checkImplementation({ ...implementation, threadReplies: [{ ...replies[0], status: 'blocked' }] },
     'task', 'review', [threads[0]]), /done cannot leave a supplied thread blocked/)
+})
+
+test('checkImplementation: threadReplies are allowed without supplied threads and validated for consistency', () => {
+  const replies = [1, 2, 3, 4, 5].map((thread) => ({ thread, status: 'fixed', body: `Fixed item ${thread}.` }))
+  const empty = { ...implementation, threadReplies: [] }
+  assert.equal(checkImplementation(empty, 'bug-fix', 'human', []), empty)
+  const withReplies = { ...implementation, threadReplies: replies }
+  assert.equal(checkImplementation(withReplies, 'bug-fix', 'human', []), withReplies)
+  const satisfied = {
+    ...implementation,
+    status: 'no-changes',
+    threadReplies: replies.map((r) => ({ ...r, status: 'already-satisfied' })),
+  }
+  assert.equal(checkImplementation(satisfied, 'bug-fix', 'human', []), satisfied)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ thread: 0, status: 'fixed', body: 'Bad index.' }],
+  }, 'bug-fix', 'human', []), /unknown thread 0/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [replies[0], replies[0]],
+  }, 'bug-fix', 'human', []), /duplicate thread 1/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ ...replies[0], body: ' ' }],
+  }, 'bug-fix', 'human', []), /needs an explanation/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ ...replies[0], status: 'blocked' }],
+  }, 'bug-fix', 'human', []), /done cannot leave a supplied thread blocked/)
+  assert.throws(() => checkImplementation({
+    ...satisfied, threadReplies: [replies[0]],
+  }, 'bug-fix', 'human', []), /requires every thread to be already-satisfied/)
 })
 
 test('checkImplementation: unrelated needs a reason and is allowed only on a CI fix', () => {
