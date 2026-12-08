@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useRefetchAllPackages } from '../usePackages'
 import { useInvalidatePackage } from '../usePackage'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { useShowErrorNotification, useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
@@ -34,7 +34,7 @@ export function useDisfavorPackage(packageKey?: Key, refererPageName?: string, i
 export async function disfavorPackage(
   packageKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
 
   const pathPattern = '/packages/:packageId/disfavor'
   return await portalRequestVoid(generatePath(pathPattern, { packageId }), {

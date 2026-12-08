@@ -2,8 +2,8 @@ import type { FC } from 'react'
 import { memo, useCallback } from 'react'
 import { Box, List, ListItemButton, ListItemText, Typography } from '@mui/material'
 import { useActiveTabContentContext, useSetActiveTabContentContext } from './SettingsPage'
-import type { To } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
+import type { To } from 'react-router'
+import { useNavigate } from 'react-router'
 import type { SettingsPageRoute } from '../../../routes'
 import {
   ROLES_HIERARCHY_PAGE,

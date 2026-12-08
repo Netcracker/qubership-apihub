@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import {
   type DdlContractEntityDetails,
@@ -58,9 +58,9 @@ async function getDdlTableDetails(
   versionKey: Key,
   ddlEntityId: Key,
 ): Promise<DdlContractEntityDetailsDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const encodedDdlEntityId = encodeURIComponent(ddlEntityId)
+  const packageId = packageKey
+  const versionId = versionKey
+  const encodedDdlEntityId = ddlEntityId
 
   const pathPattern = '/packages/:packageId/versions/:versionId/ddl/entities/:ddlEntityId'
   return requestJson<DdlContractEntityDetailsDto>(

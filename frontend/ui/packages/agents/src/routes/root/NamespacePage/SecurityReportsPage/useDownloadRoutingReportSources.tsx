@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { Key } from '@agents/entities/keys'
 import fileDownload from 'js-file-download'
 import { API_V3, requestBlob } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import {
   useGetNcServicePrefix,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'

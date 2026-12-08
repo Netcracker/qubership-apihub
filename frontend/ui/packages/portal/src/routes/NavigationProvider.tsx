@@ -1,6 +1,6 @@
 import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useCallback, useContext, useState } from 'react'
-import { generatePath, useNavigate } from 'react-router-dom'
+import { generatePath, useNavigate } from 'react-router'
 import { useEvent } from 'react-use'
 import { createEventBus, slot } from 'ts-event-bus'
 
@@ -27,7 +27,7 @@ import type {
   VERSION_SEARCH_PARAM,
 } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { OverviewPageRoute, PackageSettingsPageRoute, ProfilePageRoute, SettingsPageRoute } from '../routes'
 import {
   API_CHANGES_PAGE_PATH_PATTERN,
@@ -500,8 +500,8 @@ export function getOverviewPath({
   tab = SUMMARY_PAGE,
   search,
 }: OverviewDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(`${OVERVIEW_PATH_PATTERN}${tab}`, { packageId, versionId }),
     search: search ? `${optionalSearchParams(search)}` : undefined,
@@ -515,8 +515,8 @@ export function getOperationsPath({
   operationKey,
   search,
 }: OperationsDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   const operationId = operationKey ? encodeURIComponent(operationKey) : ''
   return {
     pathname: generatePath(
@@ -535,10 +535,10 @@ export function getGroupsOperationsPath({
   operationKey,
   search,
 }: GroupsOperationsComparisonDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const groupId = encodeURIComponent(groupKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const groupId = groupKey
+  const operationId = operationKey
   return {
     pathname: generatePath(
       GROUPS_OPERATIONS_COMPARE_PAGE_PATH_PATTERN,
@@ -556,10 +556,10 @@ export function getFirstGroupOperationPath({
   operationKey,
   search,
 }: FirstGroupOperationDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const groupId = encodeURIComponent(groupKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const groupId = groupKey
+  const operationId = operationKey
   return {
     pathname: generatePath(
       GROUPS_OPERATIONS_COMPARE_PAGE_PATH_PATTERN,
@@ -575,8 +575,8 @@ export function getApiChangesPath({
   apiType,
   search,
 }: ApiChangesDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(
       API_CHANGES_PAGE_PATH_PATTERN,
@@ -592,8 +592,8 @@ export function getDeprecatedPath({
   apiType,
   search,
 }: DeprecatedDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(DEPRECATED_PAGE_PATH_PATTERN, { packageId, versionId, apiType }),
     search: search ? `${optionalSearchParams(search)}` : undefined,
@@ -606,8 +606,8 @@ export function getApiQualityPath({
   apiType,
   search,
 }: ApiQualityDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(API_QUALITY_PAGE_PATH_PATTERN, { packageId, versionId, apiType }),
     search: search ? `${optionalSearchParams(search)}` : undefined,
@@ -620,9 +620,9 @@ export function getDocumentPath({
   documentKey,
   search,
 }: DocumentsDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const documentId = documentKey ? encodeURIComponent(documentKey) : ''
+  const packageId = packageKey
+  const versionId = versionKey
+  const documentId = documentKey ?? ''
   return {
     pathname: generatePath(DOCUMENTS_PAGE_PATH_PATTERN, { packageId, versionId, documentId }),
     ...(search ? { search: `${optionalSearchParams(search)}` } : {}),
@@ -635,9 +635,9 @@ export function getDocumentPreviewPath({
   documentKey,
   search,
 }: DocumentPreviewDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const documentId = encodeURIComponent(documentKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const documentId = documentKey
   return {
     pathname: generatePath(PREVIEW_PAGE_PATH_PATTERN, { packageId, versionId, documentId }),
     ...(search ? { search: `${optionalSearchParams(search)}` } : {}),
@@ -651,9 +651,9 @@ export function getOperationsComparisonPath({
   operationKey,
   search,
 }: OperationsComparisonDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const operationId = operationKey
   return {
     pathname: generatePath(OPERATION_COMPARE_PAGE_PATH_PATTERN, { packageId, versionId, operationId, apiType }),
     ...(search ? { search: `${optionalSearchParams(search)}` } : {}),
@@ -668,10 +668,10 @@ export function getGroupsOperationsSwapperPath({
   originOperationKey,
   search,
 }: GroupsOperationsSwapperDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey!)
-  const versionId = encodeURIComponent(versionKey!)
-  const groupId = encodeURIComponent(previousGroup!)
-  const operationId = encodeURIComponent(originOperationKey)
+  const packageId = packageKey!
+  const versionId = versionKey!
+  const groupId = previousGroup!
+  const operationId = originOperationKey
   return {
     pathname: generatePath(
       GROUPS_OPERATIONS_COMPARE_PAGE_PATH_PATTERN,
@@ -688,9 +688,9 @@ export function getOperationsSwapperPath({
   originOperationKey,
   search,
 }: OperationsSwapperDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey!)
-  const versionId = encodeURIComponent(versionKey!)
-  const operationId = encodeURIComponent(originOperationKey)
+  const packageId = packageKey!
+  const versionId = versionKey!
+  const operationId = originOperationKey
   return {
     pathname: generatePath(
       OPERATION_COMPARE_PAGE_PATH_PATTERN,
@@ -705,8 +705,8 @@ export function getComparisonPath({
   versionKey,
   search,
 }: ComparisonDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(VERSION_COMPARE_PAGE_PATH_PATTERN, { packageId, versionId }),
     ...(search ? { search: `${optionalSearchParams(search)}` } : {}),
@@ -719,9 +719,9 @@ export function getGroupCompareContentPath({
   previousGroup,
   search,
 }: GroupCompareContentDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey!)
-  const versionId = encodeURIComponent(versionKey!)
-  const groupId = encodeURIComponent(previousGroup!)
+  const packageId = packageKey!
+  const versionId = versionKey!
+  const groupId = previousGroup!
   return {
     pathname: generatePath(GROUPS_COMPARE_PAGE_PATH_PATTERN, { packageId, versionId, groupId }),
     ...(search ? { search: `${optionalSearchParams(search)}` } : {}),
@@ -732,7 +732,7 @@ export function getPackageSettingsPath({
   packageKey,
   tab = GENERAL_PAGE,
 }: PackageSettingsDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   return {
     pathname: generatePath(`${PACKAGE_SETTINGS_PAGE_PATH_PATTERN}${tab}`, { packageId }),
   }
@@ -761,7 +761,7 @@ export function getProfilePath({
 export function getWorkspacePath({
   workspaceKey,
 }: { workspaceKey: Key }): Partial<Path> {
-  const workspaceId = encodeURIComponent(workspaceKey)
+  const workspaceId = workspaceKey
   return {
     pathname: generatePath(WORKSPACES_PAGE_PATH_PATTERN, { workspaceId }),
   }
@@ -770,7 +770,7 @@ export function getWorkspacePath({
 export function getGroupPath({
   groupKey,
 }: GroupDetail): Partial<Path> {
-  const groupId = encodeURIComponent(groupKey)
+  const groupId = groupKey
   return {
     pathname: generatePath(GROUPS_PAGE_PATH_PATTERN, { groupId }),
   }
@@ -779,7 +779,7 @@ export function getGroupPath({
 export function getPackagePath({
   packageKey,
 }: PackageDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   return {
     pathname: generatePath(PACKAGE_PAGE_PATH_PATTERN, { packageId }),
   }
@@ -790,8 +790,8 @@ export function getVersionPath({
   versionKey,
   edit,
 }: VersionDetail): Partial<Path> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
   return {
     pathname: generatePath(
       `${VERSION_PAGE_PATH_PATTERN}${edit ? CONFIGURATION_PAGE : ''}`,

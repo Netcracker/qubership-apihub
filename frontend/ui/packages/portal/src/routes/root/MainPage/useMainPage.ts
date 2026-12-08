@@ -1,4 +1,4 @@
-import { useMatch } from 'react-router-dom'
+import { useMatch } from 'react-router'
 import { FAVORITE_PAGE, PRIVATE_PAGE, SHARED_PAGE, WORKSPACES_PAGE } from '../../../routes'
 
 export function useIsFavoritesMainPage(): boolean {

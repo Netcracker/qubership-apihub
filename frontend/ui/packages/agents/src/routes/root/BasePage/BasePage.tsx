@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { useMemo } from 'react'
 import { memo, useCallback } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 import { Box } from '@mui/material'
 import { UserPanel } from './UserPanel'
 import type { Theme } from '@mui/material/styles'

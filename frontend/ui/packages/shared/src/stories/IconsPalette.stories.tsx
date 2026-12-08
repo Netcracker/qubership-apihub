@@ -53,7 +53,7 @@ import { FolderIcon } from '../icons/FolderIcon'
 import { GraphqlIcon } from '../icons/GraphqlIcon'
 import { GroupIcon } from '../icons/GroupIcon'
 import { HomeIcon } from '../icons/HomeIcon'
-import { InfoContextIcon } from '../icons/InfoContextIcon'
+import { InfoIcon } from '../icons/InfoIcon'
 import { InfoFilledIcon } from '../icons/InfoFilledIcon'
 import { JsonSchemaIcon } from '../icons/JsonSchemaIcon'
 import { KeyboardDoubleArrowLeftIcon } from '../icons/KeyboardDoubleArrowLeftIcon'
@@ -211,7 +211,7 @@ const MUI_ICONS_REGISTRY: readonly IconItem<MuiIconComponent>[] = [
   { name: 'ErrorOutlineIcon', component: ErrorOutlineIcon },
   { name: 'ExportIcon', component: ExportIcon },
   { name: 'ExtLinkIcon', component: ExtLinkIcon },
-  { name: 'InfoContextIcon', component: InfoContextIcon },
+  { name: 'InfoIcon', component: InfoIcon },
   { name: 'InfoFilledIcon', component: InfoFilledIcon },
   { name: 'LinkIcon', component: LinkIcon },
   { name: 'McpEndpointIcon', component: McpEndpointIcon },
@@ -240,7 +240,6 @@ const BACKGROUND_COLORS: Record<BackgroundColor, string> = {
 } as const
 
 const MUI_ICON_COLORS = [
-  'muted',
   'inherit',
   'primary',
   'secondary',
@@ -455,7 +454,7 @@ export const MuiIcons: StoryObj<typeof MuiIconsPalette> = {
   render: (args) => <MuiIconsPalette {...args} />,
   args: {
     backgroundColor: 'white',
-    color: 'muted',
+    color: 'action',
     fontSize: 'medium',
     htmlColor: undefined,
     titleAccess: undefined,
@@ -507,6 +506,6 @@ export const MuiIcons: StoryObj<typeof MuiIconsPalette> = {
   },
 }
 
-export const MuiIconColors: StoryObj = createVariantStory(InfoContextIcon, 'color', MUI_ICON_COLORS)
+export const MuiIconColors: StoryObj = createVariantStory(InfoIcon, 'color', MUI_ICON_COLORS)
 
-export const MuiIconSizes: StoryObj = createVariantStory(InfoContextIcon, 'fontSize', MUI_ICON_SIZES)
+export const MuiIconSizes: StoryObj = createVariantStory(InfoIcon, 'fontSize', MUI_ICON_SIZES)

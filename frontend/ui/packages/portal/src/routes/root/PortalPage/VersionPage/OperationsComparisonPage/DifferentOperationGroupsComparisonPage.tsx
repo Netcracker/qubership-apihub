@@ -41,7 +41,7 @@ import {
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import type { FC } from 'react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { safeOperationKeysPair } from '../../../../../../../shared/src/utils/operations'
 import { useNavigation } from '../../../../NavigationProvider'
 import { usePackage } from '../../../usePackage'

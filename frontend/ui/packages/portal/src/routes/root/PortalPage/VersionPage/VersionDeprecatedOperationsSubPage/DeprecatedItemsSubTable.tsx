@@ -5,14 +5,14 @@ import { Box, Skeleton, TableCell, TableRow, Tooltip } from '@mui/material'
 import type { ColumnFiltersState, VisibilityState } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, getFilteredRowModel, useReactTable } from '@tanstack/react-table'
 import type { SubTableProps } from '../OpenApiViewer/OperationTable'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useOperationDeprecatedItems } from './useOperationDeprecatedItems'
 import { DEPRECATED_INFO_ID, DEPRECATED_SINCE_COLUMN_ID, DeprecatedInfo } from './DeprecatedOperationsTable'
 import type { DeprecatedItem } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 
 export const DeprecatedItemsSubTable: FC<SubTableProps> = memo<SubTableProps>((
   {
@@ -118,7 +118,7 @@ export const DeprecatedItemsSubTable: FC<SubTableProps> = memo<SubTableProps>((
                     title={<DeprecatedInfo info={deprecatedInfo}/>}
                     placement="right"
                   >
-                    <InfoContextIcon />
+                    <InfoIcon color="action" fontSize="small" />
                   </Tooltip>
                 )}
               </Box>

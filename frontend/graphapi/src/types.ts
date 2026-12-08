@@ -15,6 +15,7 @@ import {
   GRAPH_API_VERSION,
 } from "./constants"
 
+// Repeated usages have occurrence keys such as 'link#2'; definition retains the directive's name.
 export type GraphApiDirectives = Record<string, GraphApiDirective>
 
 export interface GraphApiDefinition {
@@ -26,6 +27,7 @@ export interface GraphApiDefinition {
 
 export interface GraphApiNamedDefinition extends GraphApiDefinition {
   title?: string
+  synthetic?: boolean
 }
 
 export interface GraphApiNodeType<N extends string> {
@@ -201,6 +203,8 @@ export interface GraphApiArgument extends GraphApiInputUsage {
 // Directives
 
 export interface GraphApiDirectiveDefinition {
+  // Synthetic external definitions resolve usages but are not local SDL declarations.
+  synthetic?: boolean
   // name
   title: string
   // description
