@@ -177,6 +177,7 @@ const directivesUsagesRules: NormalizationRules = {
       '/definition': () => directiveDefinitionRules,
       '/meta': {
         '/*': { validate: checkType(...TYPE_JSON_ANY) },
+        '/**': { validate: checkType(...TYPE_JSON_ANY) },
         validate: checkType(TYPE_OBJECT),
       },
       unify: [

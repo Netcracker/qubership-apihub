@@ -3,20 +3,6 @@ import { printGraphApi } from "../src/print-graph-api"
 import { buildGraphApi, GRAPH_API_BUILD_MODE_INTROSPECTION, GRAPH_API_BUILD_MODE_SCHEMA } from "./helpers/build-graphApi"
 
 describe('bugs in printing GraphAPI', () => {
-  it('should print schema directives with default root type names', () => {
-    const original = `
-      directive @foo on SCHEMA
-      schema @foo { query: Query }
-      type Query { product: String }
-    `
-    const actual = printGraphApi(buildGraphApi(original))
-
-    expect(actual).toContain('schema @foo')
-    expect(buildGraphApi(actual).directives).toEqual({
-      foo: { definition: { $ref: '#/components/directives/foo' } },
-    })
-  })
-
   it('should print schema directives when no root operation types are defined', () => {
     const original = `
       directive @link(url: String, import: [String]) repeatable on SCHEMA

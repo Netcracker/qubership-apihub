@@ -62,7 +62,7 @@ const SYNTHETIC_VALUE_TYPE_NAME = 'LinkedDirectiveValue'
 const SYNTHETIC_ENUM_TYPE_PREFIX = 'LinkedDirectiveEnum_'
 const GRAPHQL_NAME_PATTERN = /^[_A-Za-z][_0-9A-Za-z]*$/
 const LINKED_NAME_PATTERN = /^@?[_A-Za-z][_0-9A-Za-z]*$/
-const LINK_URL_NAMESPACE_PATTERN = /\/([_A-Za-z][_0-9A-Za-z]*)\/v\d+\.\d+\/?$/
+const LINK_URL_NAMESPACE_PATTERN = /\/([_A-Za-z][_0-9A-Za-z]*)(?:\/v\d+\.\d+)?\/?$/
 
 const SDL_DIRECTIVE_LOCATIONS: Partial<Record<Kind, DirectiveLocation>> = {
   [Kind.SCHEMA_DEFINITION]: DirectiveLocation.SCHEMA,
@@ -123,8 +123,13 @@ function buildSyntheticDefinitions(
 
 function hasScalarDirectiveArgs(externalDirectives: Map<string, ExternalDirectiveUsage>): boolean {
   return [...externalDirectives.values()].some(usage =>
-    [...usage.args.values()].some(argument => argument.shape === ARGUMENT_SHAPE.SCALAR || argument.shape === undefined),
+    [...usage.args.values()].some(argument => !isSyntheticEnumArgument(argument)),
   )
+}
+
+function isSyntheticEnumArgument(argument: ExternalDirectiveArgument): boolean {
+  return (argument.shape === ARGUMENT_SHAPE.ENUM || argument.shape === ARGUMENT_SHAPE.ENUM_LIST) &&
+    argument.values.size > 0
 }
 
 function createSyntheticScalarDefinition(name: string): ScalarTypeDefinitionNode {
@@ -170,11 +175,8 @@ function buildSyntheticDirectiveArgument(
   argument: ExternalDirectiveArgument,
   context: SyntheticDefinitionContext,
 ): InputValueDefinitionNode {
-  let type: TypeNode = {
-    kind: Kind.NAMED_TYPE,
-    name: { kind: Kind.NAME, value: context.valueTypeName! },
-  }
-  if (argument.shape === ARGUMENT_SHAPE.ENUM || argument.shape === ARGUMENT_SHAPE.ENUM_LIST) {
+  let type: TypeNode
+  if (isSyntheticEnumArgument(argument)) {
     const enumTypeName = allocateSyntheticTypeName(
       `${SYNTHETIC_ENUM_TYPE_PREFIX}${directiveName}_${argName}`,
       context.takenTypeNames,
@@ -185,6 +187,8 @@ function buildSyntheticDirectiveArgument(
     if (argument.shape === ARGUMENT_SHAPE.ENUM_LIST) {
       type = { kind: Kind.LIST_TYPE, type }
     }
+  } else {
+    type = { kind: Kind.NAMED_TYPE, name: { kind: Kind.NAME, value: context.valueTypeName! } }
   }
   return {
     kind: Kind.INPUT_VALUE_DEFINITION,
@@ -219,28 +223,35 @@ function getLinkedDirectives(document: DocumentNode): LinkedDirectives {
     namespaces: new Set<string>(),
     links: new Set<DirectiveNode>(),
   }
+  let hasInvalidLink = false
   for (const definition of document.definitions) {
     if (definition.kind !== Kind.SCHEMA_DEFINITION && definition.kind !== Kind.SCHEMA_EXTENSION) {
       continue
     }
-    for (const directive of definition.directives ?? []) {
-      collectLinkDirective(directive, linked)
-    }
+    definition.directives?.forEach(directive => {
+      if (!collectLinkDirective(directive, linked)) {
+        hasInvalidLink = true
+      }
+    })
+  }
+  if (hasInvalidLink) {
+    linked.links.clear()
+    linked.names.delete('link')
   }
   return linked
 }
 
-function collectLinkDirective(directive: ConstDirectiveNode, linked: LinkedDirectives): void {
+function collectLinkDirective(directive: ConstDirectiveNode, linked: LinkedDirectives): boolean {
   if (directive.name.value !== 'link') {
-    return
+    return true
   }
   const url = getDirectiveArgumentValue(directive, 'url')
   if (url?.kind !== Kind.STRING || !url.value) {
-    return
+    return false
   }
   const alias = getDirectiveArgumentValue(directive, 'as')
   if (isInvalidLinkAlias(alias)) {
-    return
+    return false
   }
   linked.links.add(directive)
   const namespace = resolveLinkNamespace(url.value, alias)
@@ -251,6 +262,7 @@ function collectLinkDirective(directive: ConstDirectiveNode, linked: LinkedDirec
   if (imports) {
     registerLinkImports(imports, linked)
   }
+  return true
 }
 
 function getDirectiveArgumentValue(directive: ConstDirectiveNode, argName: string): ConstValueNode | undefined {
@@ -396,23 +408,20 @@ function observeExternalDirectiveArgument(argument: ExternalDirectiveArgument, v
   } else if (
     value.kind === Kind.LIST && value.values.every(item => item.kind === Kind.ENUM || item.kind === Kind.NULL)
   ) {
-    const enumValues = value.values.filter(item => item.kind === Kind.ENUM)
-    if (enumValues.length > 0) {
-      shape = ARGUMENT_SHAPE.ENUM_LIST
-      enumValues.forEach(item => argument.values.add(item.value))
-    }
+    shape = ARGUMENT_SHAPE.ENUM_LIST
+    value.values.filter(item => item.kind === Kind.ENUM).forEach(item => argument.values.add(item.value))
   }
   argument.shape = mergeArgumentShape(argument.shape, shape)
 }
 
 function mergeArgumentShape(current: ArgumentShape | undefined, next: ArgumentShape): ArgumentShape {
-  if (current === undefined || current === next) {
-    return next
+  if (current === ARGUMENT_SHAPE.SCALAR || next === ARGUMENT_SHAPE.SCALAR) {
+    return ARGUMENT_SHAPE.SCALAR
   }
-  const isEnumAndEnumList =
-    (current === ARGUMENT_SHAPE.ENUM && next === ARGUMENT_SHAPE.ENUM_LIST) ||
-    (current === ARGUMENT_SHAPE.ENUM_LIST && next === ARGUMENT_SHAPE.ENUM)
-  return isEnumAndEnumList ? ARGUMENT_SHAPE.ENUM_LIST : ARGUMENT_SHAPE.SCALAR
+  if (current === ARGUMENT_SHAPE.ENUM_LIST || next === ARGUMENT_SHAPE.ENUM_LIST) {
+    return ARGUMENT_SHAPE.ENUM_LIST
+  }
+  return next
 }
 
 function getAstNodeKind(node: unknown): Kind | undefined {

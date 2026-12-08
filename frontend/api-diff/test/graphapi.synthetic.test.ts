@@ -1,5 +1,5 @@
 import { annotation, apiDiff, breaking, CompareOptions, DiffAction } from '../src'
-import { COMPARE_SCOPE_DIRECTIVE_USAGES } from '../src/graphapi'
+import { COMPARE_SCOPE_COMPONENTS, COMPARE_SCOPE_DIRECTIVE_USAGES } from '../src/graphapi'
 import { TEST_DIFF_FLAG } from './helper'
 import { diffsMatcher } from './helper/matchers'
 import { graphapi } from './helper/utils'
@@ -79,12 +79,42 @@ describe('GraphAPI federation and synthetic definitions', () => {
     const { diffs } = apiDiff(before, after, COMPARE_OPTIONS)
 
     expect(diffs.filter(diff => diff.type === breaking)).toEqual([])
+    expect(diffs.filter(diff => diff.scope === COMPARE_SCOPE_COMPONENTS)).toEqual([])
     expect(
       diffs.filter(diff => [
         ...('beforeDeclarationPaths' in diff ? diff.beforeDeclarationPaths : []),
         ...('afterDeclarationPaths' in diff ? diff.afterDeclarationPaths : []),
       ].some(path => path.includes('synthetic'))),
     ).toEqual([])
+  })
+
+  it('suppresses synthetic component diffs when adding or removing a linked schema', () => {
+    const plain: GraphApiSchema = graphapi`
+      type Query { product: String }
+    `
+    const linked: GraphApiSchema = graphapi`
+      enum LinkedDirectiveEnum_link_for { SECURITY }
+      scalar LinkedDirectiveValue
+      directive @link(url: LinkedDirectiveValue, for: LinkedDirectiveEnum_link_for, import: LinkedDirectiveValue) repeatable on SCHEMA
+      directive @shareable repeatable on FIELD_DEFINITION
+      extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", for: SECURITY, import: ["@shareable"])
+      type Query { product: String @shareable }
+    `
+    linked.components!.directives!.link.synthetic = true
+    linked.components!.directives!.shareable.synthetic = true
+    linked.components!.scalars!.LinkedDirectiveValue.synthetic = true
+    linked.components!.enums!.LinkedDirectiveEnum_link_for.synthetic = true
+
+    for (const [before, after, expectedAction] of [
+      [plain, linked, DiffAction.add],
+      [linked, plain, DiffAction.remove],
+    ] as const) {
+      const { diffs } = apiDiff(before, after, COMPARE_OPTIONS)
+
+      expect(diffs.filter(diff => diff.scope === COMPARE_SCOPE_COMPONENTS)).toEqual([])
+      expect(diffs.filter(diff => diff.type === breaking)).toEqual([])
+      expect(diffs.some(diff => diff.scope === COMPARE_SCOPE_DIRECTIVE_USAGES && diff.action === expectedAction)).toBe(true)
+    }
   })
 
   it('reports only an annotation diff when a synthetic enum behind @link(for:) changes values', () => {

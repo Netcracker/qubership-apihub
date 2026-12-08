@@ -7,15 +7,25 @@ import { buildSchema } from 'graphql'
 describe('Directives', () => {
   it('must round-trip repeatable schema directives without overwriting their arguments', () => {
     const source = `
+      directive @base on SCHEMA
       directive @link(url: String) repeatable on SCHEMA
-      schema @link(url: "first") { query: Query }
-      extend schema @link(url: "second") @link(url: "third")
+      directive @bar on SCHEMA
+      schema @base @link(url: "first") { query: Query }
+      extend schema @link(url: "second")
+      extend schema @link(url: "third") @bar
       type Query { product: String }
     `
     const schema = buildFromSchema(buildSchema(source))
-    expect(Object.values(schema.directives ?? {}).map(directive => directive.meta?.url))
-      .toEqual(['first', 'second', 'third'])
-    expect(buildFromSchema(buildSchema(printGraphApi(schema))).directives).toEqual(schema.directives)
+    expect(schema.directives).toEqual({
+      base: { definition: { $ref: '#/components/directives/base' } },
+      link: { definition: { $ref: '#/components/directives/link' }, meta: { url: 'first' } },
+      'link#2': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'second' } },
+      'link#3': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'third' } },
+      bar: { definition: { $ref: '#/components/directives/bar' } },
+    })
+    const printed = printGraphApi(schema)
+    expect(printed).toContain('schema @base @link')
+    expect(buildFromSchema(buildSchema(printed)).directives).toEqual(schema.directives)
   })
 
   it('must apply directives on schema', () => {
@@ -36,24 +46,6 @@ describe('Directives', () => {
     })
     expect(graphApi.components).toMatchObject({
       directives: { foo: expectedDirectiveFoo }
-    })
-  })
-
-  it('must retain directives from the schema definition and each extension', () => {
-    const graphApi = graphapi`
-      directive @base on SCHEMA
-      directive @foo(value: String) on SCHEMA
-      directive @bar on SCHEMA
-      schema @base { query: Query }
-      extend schema @foo(value: "extension")
-      extend schema @bar
-      type Query { product: String }
-    `
-
-    expect(graphApi.directives).toEqual({
-      base: { definition: { $ref: '#/components/directives/base' } },
-      foo: { definition: { $ref: '#/components/directives/foo' }, meta: { value: 'extension' } },
-      bar: { definition: { $ref: '#/components/directives/bar' } },
     })
   })
 

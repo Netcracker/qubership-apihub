@@ -3,7 +3,7 @@ import { createDiffEntry, diffFactory } from '../core'
 import { CompareResolver } from '../types/rules'
 import { isObject, isString } from '../utils'
 
-const isSyntheticNode = (value: unknown): value is Record<string | symbol, unknown> =>
+export const isSyntheticNode = (value: unknown): value is Record<string | symbol, unknown> =>
   isObject(value) && value[GRAPH_API_PROPERTY_SYNTHETIC] === true
 
 export const syntheticDirectiveCompareResolver: CompareResolver = ({ before, after }) => {

@@ -22,7 +22,7 @@ import { resolveSchemaDescriptionTemplates } from '../jsonSchema'
 import type { ClassifyRule, CompareRules, DescriptionTemplates, MappingResolver } from '../types'
 import { graphApiSchemaAdapter as graphApiTypeAdapter, removeNotCorrectlySupportedInterfacesAdapter } from './graphapi.adapter'
 import { COMPARE_SCOPE_COMPONENTS, COMPARE_SCOPE_DIRECTIVE_USAGES, COMPARE_SCOPE_ARGS, COMPARE_SCOPE_OUTPUT } from './graphapi.const'
-import { complexTypeCompareResolver, syntheticDirectiveCompareResolver, syntheticTypeCompareResolver } from './graphapi.resolver'
+import { complexTypeCompareResolver, isSyntheticNode, syntheticDirectiveCompareResolver, syntheticTypeCompareResolver } from './graphapi.resolver'
 import { isObject } from '@netcracker/qubership-apihub-json-crawl'
 import { BUILT_IN_DIRECTIVE_DEPRECATED, BUILT_IN_DIRECTIVE_SPECIFIED_BY } from '@netcracker/qubership-apihub-graphapi'
 import { isRuntimeDirectiveLocations } from './graphapi.utils'
@@ -333,6 +333,13 @@ const methodRules: CompareRules = {
   },
 }
 
+const syntheticComponentRule = (baseRule: CompareRules): CompareRules => ({
+  '/*': ({ value }: { value: unknown }) => ({
+    ...baseRule,
+    ...(isSyntheticNode(value) ? { ignoreAddRemove: true } : {}),
+  }),
+})
+
 export const graphApiRules = (): CompareRules => {
   return {
     ...directivesUsagesRules,
@@ -356,12 +363,7 @@ export const graphApiRules = (): CompareRules => {
       }
     },
     '/components': {
-      '/scalars': {
-        '/*': {
-          ...typeDefinitionRules,
-          $: addNonBreaking
-        },
-      },
+      '/scalars': syntheticComponentRule({ ...typeDefinitionRules, $: addNonBreaking }),
       '/objects': {
         '/*': {
           ...typeDefinitionRules,
@@ -380,24 +382,14 @@ export const graphApiRules = (): CompareRules => {
           $: addNonBreaking
         },
       },
-      '/directives': {
-        '/*': {
-          ...directiveDefinitionRules,
-          $: directiveDefinitionClassifier
-        },
-      },
+      '/directives': syntheticComponentRule({ ...directiveDefinitionRules, $: directiveDefinitionClassifier }),
       '/unions': {
         '/*': {
           ...typeDefinitionRules,
           $: addNonBreaking
         },
       },
-      '/enums': {
-        '/*': {
-          ...typeDefinitionRules,
-          $: addNonBreaking
-        },
-      },
+      '/enums': syntheticComponentRule({ ...typeDefinitionRules, $: addNonBreaking }),
       newCompareScope: COMPARE_SCOPE_COMPONENTS,
     },
   }
