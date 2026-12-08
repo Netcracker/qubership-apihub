@@ -2637,7 +2637,7 @@ importers:
         specifier: 7.18.7
         version: 7.18.7(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-use:
-        specifier: ^17.6.0
+        specifier: ^17.6.1
         version: 17.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       ts-event-bus:
         specifier: 4.1.1
@@ -2833,7 +2833,7 @@ importers:
         specifier: 7.18.7
         version: 7.18.7(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-use:
-        specifier: ^17.6.0
+        specifier: ^17.6.1
         version: 17.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-virtualized-auto-sizer:
         specifier: 1.0.24
@@ -3092,7 +3092,7 @@ importers:
         specifier: 7.18.7
         version: 7.18.7(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-use:
-        specifier: ^17.6.0
+        specifier: ^17.6.1
         version: 17.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rehype-raw:
         specifier: 6.1.1
