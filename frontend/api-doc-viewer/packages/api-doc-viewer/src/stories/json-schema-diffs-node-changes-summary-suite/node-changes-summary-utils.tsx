@@ -7,11 +7,15 @@
  * the variant (e.g. "Expanded root"), instead of repeating the case identity in every story name.
  */
 import {
+  JSON_SCHEMA_DIFF_META_KEYS,
   createJsonSchemaDiffsViewerArgs,
   jsonSchemaDiffSampleReadonlyArgTypes,
 } from '../json-schema-diffs-suite/json-schema-diffs-utils'
+import { prepareJsonDiffSchema, RESPONSE_200_BODY_TARGET } from '../preprocess'
+import { parseYamlSource } from '../utils/parse-yaml-source'
 import { JsonSchemaDiffsViewer } from '@apihub/components/JsonSchemaViewer/JsonSchemaDiffsViewer'
 import { AUTO_SWITCH_ARG_TYPES, type AutoSwitchArgs, playAutoSwitch } from '../shared/auto-switch'
+import { isObject } from '@netcracker/qubership-apihub-next-data-model/utilities'
 
 const beforeFiles = import.meta.glob(
   '../../../../samples/json-schema-diffs/node-changes-summary/*/before.yaml',
@@ -47,9 +51,41 @@ type NodeChangesSummaryStoryArgs = AutoSwitchArgs & {
   afterYaml: string;
 };
 
+type CircularSampleFileShape = {
+  beforeSchema?: unknown;
+  beforeAdditionalComponents?: Record<PropertyKey, unknown>;
+  afterSchema?: unknown;
+  afterAdditionalComponents?: Record<PropertyKey, unknown>;
+};
+
+const isCircularSampleBefore = (value: unknown): value is Pick<CircularSampleFileShape, 'beforeSchema' | 'beforeAdditionalComponents'> =>
+  isObject(value) && 'beforeSchema' in value
+
+const isCircularSampleAfter = (value: unknown): value is Pick<CircularSampleFileShape, 'afterSchema' | 'afterAdditionalComponents'> =>
+  isObject(value) && 'afterSchema' in value
+
+const createNodeChangesSummaryViewerArgs = (beforeYaml: string, afterYaml: string) => {
+  const beforeParsed = parseYamlSource(beforeYaml)
+  const afterParsed = parseYamlSource(afterYaml)
+  if (isCircularSampleBefore(beforeParsed) && isCircularSampleAfter(afterParsed)) {
+    return {
+      schema: prepareJsonDiffSchema({
+        beforeSchema: beforeParsed.beforeSchema,
+        afterSchema: afterParsed.afterSchema,
+        beforeAdditionalComponents: beforeParsed.beforeAdditionalComponents,
+        afterAdditionalComponents: afterParsed.afterAdditionalComponents,
+        target: RESPONSE_200_BODY_TARGET,
+        circular: true,
+      }),
+      diffMetaKeys: JSON_SCHEMA_DIFF_META_KEYS,
+    }
+  }
+  return createJsonSchemaDiffsViewerArgs(beforeYaml, afterYaml)
+}
+
 /** `meta.component` for the per-case files; every story overrides `render` with its own depth. */
 export const NodeChangesSummarySampleStory = ({ beforeYaml, afterYaml }: NodeChangesSummaryStoryArgs) => (
-  <JsonSchemaDiffsViewer {...createJsonSchemaDiffsViewerArgs(beforeYaml, afterYaml)} hideUnchangedNodes={false} />
+  <JsonSchemaDiffsViewer {...createNodeChangesSummaryViewerArgs(beforeYaml, afterYaml)} hideUnchangedNodes={false} />
 )
 
 const NODE_CHANGES_SUMMARY_ARG_TYPES = {
@@ -87,7 +123,7 @@ export const createNodeChangesSummaryCaseStory = (
     args: { beforeYaml, afterYaml, autoSwitch },
     argTypes: NODE_CHANGES_SUMMARY_ARG_TYPES,
     render: (args) => {
-      const viewerArgs = createJsonSchemaDiffsViewerArgs(args.beforeYaml, args.afterYaml)
+      const viewerArgs = createNodeChangesSummaryViewerArgs(args.beforeYaml, args.afterYaml)
       return <JsonSchemaDiffsViewer {...viewerArgs} expandedDepth={expandedDepth} hideUnchangedNodes={false}/>
     },
     play: playAutoSwitch,

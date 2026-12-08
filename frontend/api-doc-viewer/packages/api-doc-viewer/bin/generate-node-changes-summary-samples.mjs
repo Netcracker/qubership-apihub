@@ -11,6 +11,7 @@ import {
   buildCase5Schema,
   buildCase6Schema,
   buildCase7Schema,
+  buildCase8Schema,
 } from "./node-changes-summary-schema-builder.mjs";
 
 exitIfInsideNodeModules(import.meta.url);
@@ -27,6 +28,7 @@ const CASES = [
   { slug: "5-oneof-properties", build: buildCase5Schema },
   { slug: "6-oneof-wrapping-object-cases", build: buildCase6Schema },
   { slug: "7-oneof-wrapping-array-cases", build: buildCase7Schema },
+  { slug: "8-multi-hop-circular-combiner-variant", build: buildCase8Schema },
 ];
 
 const serializeSchema = (schema) => `${stringifyYaml(schema, { lineWidth: 0 })}\n`;

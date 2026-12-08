@@ -22,6 +22,7 @@ of hand-editing these YAML files if the case shapes change.
 | `case-5-oneof-properties` | object, 4 `oneOf` properties | `oneOfAdded` wholly added, `oneOfRemoved` wholly removed, `oneOfNumberAdded` gains a `number` variant, `oneOfNumberRemoved` loses its `number` variant |
 | `case-6-oneof-wrapping-object-cases` | object, 2 `oneOf` properties | `variantWithCaseOne` = `oneOf(string, case 1)`, `variantWithCaseTwo` = `oneOf(string, case 2)` - string listed first (default), see Storybook and screenshot tests below |
 | `case-7-oneof-wrapping-array-cases` | object, 2 `oneOf` properties | `variantWithCaseThree` = `oneOf(string, case 3)`, `variantWithCaseFour` = `oneOf(string, case 4)` - string listed first (default) |
+| `case-8-multi-hop-circular-combiner-variant` | circular object, 2 `oneOf` variants | `Offering` -> `children` -> `items` -> `oneOf(Holder, object)`, where `Holder` -> `box` -> `offering: Offering` and the second variant changes `id` (`string` -> `integer`) |
 
 ## Storybook and screenshot tests
 
@@ -41,6 +42,7 @@ schema shape rather than a generic "Case N":
 | 5 | `case-5-one-level-object-with-primitive-combiner-variants.stories.tsx` | Case 5 — One Level Object With Primitive Combiner Variants | expanded root, collapsed root |
 | 6 | `case-6-one-level-object-with-object-combiner-variant.stories.tsx` | Case 6 — One Level Object With Object Combiner Variant | expanded root with `object` variant chosen, collapsed root |
 | 7 | `case-7-one-level-object-with-array-combiner-variant.stories.tsx` | Case 7 — One Level Object With Array Combiner Variant | expanded root + chosen `array` + expanded items, expanded root + chosen `array` + collapsed items, expanded root with default choice, collapsed root |
+| 8 | `case-8-multi-hop-circular-combiner-variant.stories.tsx` | Case 8 — Multi-Hop Circular Combiner Variant | expanded root + default choice + collapsed `box`, expanded root + default choice + collapsed `offering`, expanded root + chosen changed variant, collapsed root |
 
 IT tests mirror the same per-case split in the test-run folder
 `packages/api-doc-viewer/src/it/json-schema-diffs-node-changes-summary-suite/`:
