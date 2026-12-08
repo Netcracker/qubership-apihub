@@ -8,6 +8,7 @@ import { restComments } from '../dev/scenarios/rest.ts'
 interface CommentPage {
   comments?: { nodes: unknown[] }
   reviews?: unknown
+  files?: unknown
 }
 
 const FIXED = '2026-10-28T12:00:00Z'
@@ -79,5 +80,6 @@ test('the GraphQL mock leaves out what the query switches off and keeps the last
     }[]
   }
   assert.ok(page({ withComments: false }).every((node) => node.comments === undefined && node.reviews === undefined))
+  assert.ok(page({ withFiles: false }).every((node) => node.files === undefined))
   assert.ok(page({ commentsFetched: 1 }).every((node) => !node.comments || node.comments.nodes.length <= 1))
 })

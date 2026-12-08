@@ -34,8 +34,17 @@ function asQueried(node: FixtureEntry['node'], variables: GraphqlVariables): Fix
       next.comments = { nodes: (next.comments.nodes || []).slice(-variables.commentsFetched) }
     }
     if (next.reviews) {
-      next.reviews = { nodes: (next.reviews.nodes || []).slice(-REVIEWS_FETCHED) }
+      next.reviews = {
+        nodes: (next.reviews.nodes || []).slice(-REVIEWS_FETCHED).map((review) => (
+          review && review.comments && variables.commentsFetched
+            ? { ...review, comments: { nodes: (review.comments.nodes || []).slice(-variables.commentsFetched) } }
+            : review
+        )),
+      }
     }
+  }
+  if (variables.withFiles === false) {
+    delete next.files
   }
   if (variables.withChecks === false && next.commits) {
     next.commits = {
@@ -117,6 +126,24 @@ function forbidden(): MockResponse {
   }
 }
 
+// An enterprise policy refuses the token itself, so every repository gives the same refusal.
+export const TOKEN_LIFETIME_MESSAGE =
+  'The \'Acme Corp.\' enterprise forbids access via a fine-grained personal access tokens if the token\'s lifetime is '
+  + 'greater than 366 days. Please adjust your token\'s lifetime.'
+
+function tokenLifetimeRefused(variables: GraphqlVariables): MockResponse {
+  return {
+    status: 200,
+    body: JSON.stringify({
+      data: {
+        ...(variables.withViewer === false ? {} : { viewer: { login: DEV_VIEWER, avatarUrl: null } }),
+        repository: null,
+      },
+      errors: [{ type: 'FORBIDDEN', path: ['repository'], message: TOKEN_LIFETIME_MESSAGE }],
+    }),
+  }
+}
+
 // The scenario's PRs for the mock repository, the gadgets PRs for the second one, FORBIDDEN for the private one, and
 // NOT_FOUND for any other. Names compare without case, as on GitHub.
 function board(widgets: (now: number) => FixtureEntry[], options: Parameters<typeof graphqlPage>[2] = {}) {
@@ -175,5 +202,6 @@ export const REFRESH_SCENARIOS: RefreshScenario[] = [
   },
   { id: 'server-error', label: '502 from GitHub', respond: () => ({ status: 502, body: 'Server Error' }) },
   { id: 'repo-not-found', label: 'Repository not found', respond: notFound },
+  { id: 'token-lifetime', label: 'Token lifetime refused by the enterprise', respond: tokenLifetimeRefused },
   { id: 'network', label: 'Network failure', respond: () => ({ destroy: true }) },
 ]

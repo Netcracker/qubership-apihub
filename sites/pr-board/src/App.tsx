@@ -23,6 +23,7 @@ import {
 import type { SortKey, View } from './board/view.ts'
 import { LoadAnnouncer } from './components/common/LoadAnnouncer.tsx'
 import { LoadStatus } from './components/common/LoadStatus.tsx'
+import { LoadErrorBanner } from './components/header/LoadErrorBanner.tsx'
 import { RefreshControl } from './components/header/RefreshControl.tsx'
 import { Tiles } from './components/header/Tiles.tsx'
 import { UpdateInfo } from './components/header/UpdateInfo.tsx'
@@ -155,7 +156,11 @@ export const App: FC = () => {
       return
     }
     // Skip the heavy parts of the query that only hidden columns would show.
-    const parts = { checks: columns.some((c) => c.id === 'ci'), comments: columns.some((c) => c.id === 'comment') }
+    const parts = {
+      checks: columns.some((c) => c.id === 'ci'),
+      comments: columns.some((c) => c.id === 'comment'),
+      files: columns.some((c) => c.id === 'size'),
+    }
     const options = { token: withToken, repositories: targets.names.map(parseRepository), parts: parts }
     autoLoaded.current = { key: loadKey(targets.names, withToken), token: withToken }
     start(DEV ? { ...options, endpoint: DEV.graphqlUrl } : options, (loaded) => {
@@ -324,7 +329,7 @@ export const App: FC = () => {
               </div>
             </header>
 
-            {refreshError && <div className="banner bad" role="alert">Refresh failed. {refreshError}</div>}
+            {refreshError && <LoadErrorBanner error={refreshError} onChangeToken={() => setAskingToken(true)} />}
             {showProblem && problem && <div className="banner warn" role="alert">{problem}</div>}
             {data.status === 'error' && (
               <div className="banner bad" role="alert">
@@ -474,6 +479,7 @@ export const App: FC = () => {
                           loading: data.status === 'loading' || refreshing,
                           notLoaded: notLoaded,
                           failed: data.status === 'error',
+                          liveFailed: !!refreshError,
                           plan: plan,
                         })}
                       />

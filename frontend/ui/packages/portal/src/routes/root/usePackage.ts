@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useShowErrorNotification, useShowSuccessNotification } from './BasePage/Notification'
 import { useRefetchAllPackages, useRefetchPackages } from './usePackages'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import { useNavigation } from '../NavigationProvider'
 import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -147,7 +147,7 @@ export function useRecalculatePackageVersionGroups(): [RecalculatePackage, IsLoa
 export async function recalculatePackageVersionGroups(
   packageKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId/recalculateGroups'
   return await portalRequestVoid(generatePath(pathPattern, { packageId }), {
     method: 'POST',
@@ -171,7 +171,7 @@ export async function getPackageDetails(
   hideError?: boolean,
   signal?: AbortSignal,
 ): Promise<PackageDto> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId'
 
   return await portalRequestJson<PackageDto>(
@@ -189,7 +189,7 @@ export async function updatePackage(
   packageKey: Key,
   value: Partial<Package>,
 ): Promise<PackageDto> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId'
   return await portalRequestJson<PackageDto>(generatePath(pathPattern, { packageId }), {
     method: 'PATCH',
@@ -202,7 +202,7 @@ export async function updatePackage(
 export async function deletePackage(
   packageKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId'
   return await portalRequestVoid(generatePath(pathPattern, { packageId }), {
     method: 'DELETE',

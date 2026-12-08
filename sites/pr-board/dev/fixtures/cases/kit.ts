@@ -20,6 +20,8 @@ export function caseKit(now: number, firstNumber: number): CaseKit {
       number: ++number,
       url: PULLS_URL,
       isDraft: false,
+      additions: 18,
+      deletions: 6,
       baseRefName: 'main',
       mergeable: 'MERGEABLE',
       author: user('anna-dev'),

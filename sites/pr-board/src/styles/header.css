@@ -169,6 +169,13 @@
   color: var(--warn);
 }
 
+/* GitHub puts long URLs in its messages, so they wrap instead of widening the page. */
+.banner a {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
 .tile .again {
   color: var(--accent);
   font-weight: 600;

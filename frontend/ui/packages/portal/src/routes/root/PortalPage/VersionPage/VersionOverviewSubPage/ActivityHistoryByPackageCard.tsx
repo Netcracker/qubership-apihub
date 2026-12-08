@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import React, { memo } from 'react'
 import { usePackageActivityHistory } from '../../../useActivityHistory'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { Box, Typography } from '@mui/material'
 import { ActivityListBody } from '@portal/components/ActivityList/ActivityListBody'
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'

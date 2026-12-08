@@ -162,6 +162,19 @@ step for direct navigation to verify placeholder is displayed.
 | 3. Click "JSON" in the toggler.     | 1. Verify Editor content is JSON. 2. Active toggler button updates. |
 | 4. Click "YAML" in the toggler.     | 1. Verify Editor content is YAML. 2. Active toggler button updates. |
 
+### P-AQ-TAB-EXPORT-1-BUG-546 Verify Download and Copy preserve the displayed issue order
+
+- **Priority:** Major
+- **Automation:** automated
+- **Prerequisites:** Doc B has two issues of each severity, interleaved by document position.
+- **Regression:** [issue #546](https://github.com/Netcracker/qubership-apihub/issues/546).
+
+| Step | ER |
+| --- | --- |
+| 1. Open the API Quality tab and select Doc B. | The table contains all eight issues in display order. |
+| 2. Download the validation results. | `validation-results.json` contains the same messages in the same order as the table. |
+| 3. Copy the validation results. | The clipboard JSON contains the same messages in the same order as the table. |
+
 ### P-AQ-TAB-CONTENT-3-YAML Verify Validation Issues Sorting in YAML
 
 - **Priority:** Major

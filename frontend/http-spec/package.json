@@ -154,14 +154,14 @@
     "@stoplight/eslint-config": "^3.0.0",
     "@stoplight/scripts": "^9.2.0",
     "@types/jest": "catalog:",
-    "@types/lodash": "4.17.27",
+    "@types/lodash": "4.17.28",
     "@types/lodash.isequalwith": "4.4.9",
     "@types/lodash.pickby": "4.6.9",
     "@types/postman-collection": "^3.5.11",
     "@typescript-eslint/eslint-plugin": "^5.19.0",
     "@typescript-eslint/parser": "^5.19.0",
     "eslint": "^8.13.0",
-    "eslint-plugin-import": "^2.26.0",
+    "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-jest": "25.7.0",
     "eslint-plugin-prettier": "^4.0.0",
     "eslint-plugin-react": "^7.29.4",
@@ -173,7 +173,7 @@
     "rimraf": "^3.0.2",
     "ts-jest": "catalog:",
     "typescript": "catalog:",
-    "utility-types": "^3.10.0"
+    "utility-types": "^3.11.0"
   },
   "config": {
     "commitizen": {

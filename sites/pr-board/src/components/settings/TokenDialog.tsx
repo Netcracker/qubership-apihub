@@ -43,7 +43,11 @@ export const TokenDialog: FC<TokenDialogProps> = ({ onSave, onClose }) => {
           <li>
             Open <a href={TOKEN_HELP_URL} target="_blank" rel="noopener">Create a fine-grained token</a> on GitHub.
           </li>
-          <li>Give it any name and expiry.</li>
+          <li>
+            Give it any name, and an expiry of{' '}
+            <strong>366 days or less</strong>. Some enterprises, Netcracker among them, refuse fine-grained tokens with
+            a longer lifetime.
+          </li>
           <li>
             Under <strong>Repository access</strong>, choose{' '}
             <strong>Public repositories (read-only)</strong>. No other permissions are needed.

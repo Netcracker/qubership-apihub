@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useShowErrorNotification, useShowSuccessNotification } from '../../../../BasePage/Notification'
 import { useInvalidateVersionContent } from '../../../../usePackageVersionContent'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import type {
@@ -143,9 +143,9 @@ async function updateOperationGroupParameters(
   isTemplateUpdated: boolean | undefined,
 ): Promise<void> {
   const { groupName, description, template } = value
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const name = encodeURIComponent(oldGroupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const name = oldGroupName
 
   const formData = makeFormData(groupName, description, template, isTemplateUpdated)
 
@@ -167,8 +167,8 @@ async function createOperationGroup(
   isTemplateUpdated?: boolean,
 ): Promise<void> {
   const { groupName, description, template } = value
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const formData = makeFormData(groupName, description, template, isTemplateUpdated)
 
@@ -188,9 +188,9 @@ async function deleteOperationGroup(
   apiType: ApiType,
   groupName: string,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const name = encodeURIComponent(groupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const name = groupName
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/groups/:name'
   return await portalRequestVoid(generatePath(pathPattern, { packageId, versionId, apiType, name }), {

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useHash } from 'react-use'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { PLAYGROUND_SIDEBAR_VIEW_MODE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 

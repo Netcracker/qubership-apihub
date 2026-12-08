@@ -1,7 +1,7 @@
 import { Button, IconButton, Tooltip } from '@mui/material'
 import type { FC } from 'react'
 import { memo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { useLocation } from 'react-use'
 import { getPackageSettingsPath } from '../routes/NavigationProvider'
 import type { PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'

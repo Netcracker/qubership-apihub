@@ -40,12 +40,28 @@ export interface RawRollup {
   } | null
 }
 
+export interface RawReviewComment {
+  createdAt?: string | null
+  publishedAt?: string | null
+  body: string
+  url?: string | null
+  path?: string | null
+  author?: RawActor | null
+}
+
 export interface RawReview {
   state?: string
   submittedAt?: string | null
   body?: string | null
   url?: string | null
   author?: RawActor | null
+  comments?: Connection<RawReviewComment>
+}
+
+export interface RawChangedFile {
+  path: string
+  additions?: number | null
+  deletions?: number | null
 }
 
 export interface RawComment {
@@ -89,8 +105,14 @@ export interface RawPullRequest {
   isDraft: boolean
   createdAt: string
   updatedAt: string
+  additions?: number | null
+  deletions?: number | null
   baseRefName: string
   mergeable?: string | null
+  files?: {
+    pageInfo?: { hasNextPage: boolean } | null
+    nodes?: (RawChangedFile | null)[] | null
+  } | null
   author?: RawActor | null
   assignees?: Connection<RawActor>
   labels?: Connection<RawLabel>
@@ -136,5 +158,13 @@ export interface RestReview {
   submitted_at?: string | null
   body?: string | null
   html_url?: string | null
+  user?: RestUser | null
+}
+
+export interface RestReviewComment {
+  created_at: string
+  body?: string | null
+  html_url?: string | null
+  path?: string | null
   user?: RestUser | null
 }

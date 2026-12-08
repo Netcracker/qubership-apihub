@@ -197,6 +197,7 @@ test.describe('4.2 Group actions', () => {
         await portalPage.table.expandGroup(testGroup)
         await portalPage.table.getRow(P_GR_FAV_TITLE).link.click()
 
+        await expect(portalPage.toolbar.titleText).toHaveText(P_GR_FAV_TITLE.name)
         await expect(portalPage.toolbar.favoriteBtn).toHaveIcon(UNFAVORITE_ICON)
 
         await portalPage.toolbar.favoriteBtn.click()
@@ -262,6 +263,7 @@ test.describe('4.2 Group actions', () => {
         await portalPage.table.expandGroup(testGroup)
         await portalPage.table.getRow(P_GR_UNFAV_TITLE).link.click()
 
+        await expect(portalPage.toolbar.titleText).toHaveText(P_GR_UNFAV_TITLE.name)
         await expect(portalPage.toolbar.favoriteBtn).toHaveIcon(FAVORITE_ICON)
 
         await portalPage.toolbar.favoriteBtn.click()

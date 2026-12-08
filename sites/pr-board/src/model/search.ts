@@ -60,12 +60,17 @@ export const SEARCH_QUALIFIERS: Record<string, SearchQualifier> = {
     hint: 'review:approved, review:changes, review:none, review:requested (you), review:again',
     test: matchesReview,
   },
+  size: {
+    hint: 'size:xxs, size:m, size:xl, size:xxxxl',
+    test: (pr, v) => equals(pr.size.size, v),
+  },
   is: {
-    hint: 'is:draft, is:ready, is:bot, is:conflict, is:stale, is:attention',
+    hint: 'is:draft, is:ready, is:mergeable, is:bot, is:conflict, is:stale, is:attention',
     test: (pr, v) =>
       ({
         draft: pr.draft,
         ready: !pr.draft,
+        mergeable: pr.readyForMerge,
         bot: pr.bot,
         conflict: pr.mergeable === 'conflicts',
         conflicts: pr.mergeable === 'conflicts',

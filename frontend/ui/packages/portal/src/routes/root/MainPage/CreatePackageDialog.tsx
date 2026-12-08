@@ -9,7 +9,7 @@ import { useUser } from '@netcracker/qubership-apihub-ui-shared/hooks/authorizat
 import { toTitleCase } from '@netcracker/qubership-apihub-ui-shared/utils/strings'
 import type { FC } from 'react'
 import { memo, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useCreatePackage, usePackage } from '../usePackage'
 import { usePackages } from '../usePackages'
 import { useSelectedWorkspaceContexts } from './MainPageProvider'

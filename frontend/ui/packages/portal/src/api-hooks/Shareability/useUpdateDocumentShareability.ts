@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { ShareabilityStatus } from '@netcracker/qubership-apihub-api-processor'
 import { portalRequestVoid } from '@portal/utils/requests'
@@ -41,9 +41,9 @@ async function patchShareability(
   slug: string,
   status: ShareabilityStatus,
 ): Promise<void> {
-  const packageKey = encodeURIComponent(packageId)
-  const versionKey = encodeURIComponent(version)
-  const docSlug = encodeURIComponent(slug)
+  const packageKey = packageId
+  const versionKey = version
+  const docSlug = slug
 
   await portalRequestVoid(
     generatePath('/packages/:packageKey/versions/:versionKey/documents/:docSlug/shareability', {

@@ -8,7 +8,7 @@ import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/u
 import { onQueryUnauthorized } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { wrap, type Remote } from 'comlink'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { PackageVersionBuilderWorker } from '../package-version-builder-worker'
 import Worker from '../package-version-builder-worker?worker'
 

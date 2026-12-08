@@ -376,6 +376,68 @@
   background: var(--idle-soft);
 }
 
+.comment-path {
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--idle-soft);
+  color: var(--fg);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.size-wrap {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.size-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  max-width: 100%;
+}
+
+.size-btn:hover,
+.size-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+.size-unit-img {
+  width: 29px;
+  height: 32px;
+  flex: none;
+  border-radius: 3px;
+  border: 1px solid var(--line-strong);
+  image-rendering: auto;
+  display: block;
+}
+
+.size-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.size-loc {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .comment-body {
   font-size: 13px;
   overflow-wrap: anywhere;

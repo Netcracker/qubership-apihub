@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { ExportOperationsMenu } from '../ExportOperationsMenu'
 import { useApiKindSearchFilter } from '../useApiKindSearchFilters'
 import { useTagSearchFilter } from '../useTagSearchFilter'

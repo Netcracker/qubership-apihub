@@ -19,8 +19,8 @@ const STATUS: Record<ReviewerStatus, { icon: OcticonName; label: string }> = {
   dismissed: { icon: 'x', label: 'review dismissed' },
 }
 
-// A long list shows this many lines and puts the rest behind a "+N more" button.
-const VISIBLE_REVIEWERS = 4
+// Up to 6 reviewers show directly; when there are more than 6, the rest go behind a "+N more" button.
+const MAX_VISIBLE_REVIEWERS = 6
 const REVIEWERS_POPOVER_PX = 260
 
 // The Review column as GitHub's Reviewers list. The viewer's own line stands out when their review is due.
@@ -32,7 +32,7 @@ export const ReviewersList: FC<ReviewersListProps> = ({ pr }) => {
   const { viewer, order } = useContext(ReviewViewContext)
   const prName = useContext(PrNameContext)
   const entries = reviewerEntries(pr, viewer, order)
-  const { open, position, ref, toggle } = usePopover(REVIEWERS_POPOVER_PX, entries.length > VISIBLE_REVIEWERS)
+  const { open, position, ref, toggle } = usePopover(REVIEWERS_POPOVER_PX, entries.length > MAX_VISIBLE_REVIEWERS)
   if (!entries.length) {
     return (
       <div className="reviewers-wrap">
@@ -40,7 +40,7 @@ export const ReviewersList: FC<ReviewersListProps> = ({ pr }) => {
       </div>
     )
   }
-  const cut = entries.length > VISIBLE_REVIEWERS ? VISIBLE_REVIEWERS - 1 : entries.length
+  const cut = Math.min(entries.length, MAX_VISIBLE_REVIEWERS)
   const line = ({ actor, team, status, mine }: ReviewerEntry, index: number): ReactElement => {
     const name = team ? `@${actor.login}` : displayLogin(actor)
     const due = mine && (status === 'pending' || status === 'again')
