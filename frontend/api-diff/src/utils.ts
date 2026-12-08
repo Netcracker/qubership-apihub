@@ -239,6 +239,8 @@ export function removeExcessiveSlashes(input: string): string {
     .replace(/^\//, '')    // Remove leading slash
 }
 
+const ROLLUP_NODE_FINISHED = -1
+
 /**
  * Traverses the merged document starting from given obj to the bottom and aggregates the diffs with rollup from the bottom up.
  * Each object in the tree will have aggregatedDiffProperty only if there are diffs in the object or in the children,
@@ -253,60 +255,149 @@ export function removeExcessiveSlashes(input: string): string {
  */
 
 // TODO: generalize to other use cases (like collecting deprecated)
-export function aggregateDiffsWithRollup(obj: any, diffProperty: any, aggregatedDiffProperty: any): Set<Diff> | undefined {
-
-  const visited = new Set<any>()
-
-  function _aggregateDiffsWithRollup(obj: any): Set<Diff> | undefined {
-    if (!isObject(obj)) {
-      return undefined
-    }
-
-    if (visited.has(obj)) {
-      return obj[aggregatedDiffProperty] as Set<Diff> | undefined
-    }
-
-    visited.add(obj)
-
-    // Process all children and collect their diffs
-    const childrenDiffs = new Array<Set<Diff>>()
-    if (Array.isArray(obj)) {
-      for (const item of obj) {
-        const childDiffs = _aggregateDiffsWithRollup(item)
-        childDiffs && childDiffs.size > 0 && childrenDiffs.push(childDiffs)
-      }
-    } else {
-      for (const [_, value] of Object.entries(obj)) {
-        const childDiffs = _aggregateDiffsWithRollup(value)
-        childDiffs && childDiffs.size > 0 && childrenDiffs.push(childDiffs)
-      }
-    }
-
-    const hasOwnDiffs = diffProperty in obj
-
-    if (hasOwnDiffs || childrenDiffs.length > 1) {
-      // obj aggregated diffs are different from children diffs
-      const aggregatedDiffs = new Set<Diff>()
-      for (const childDiffs of childrenDiffs) {
-        childDiffs.forEach(diff => aggregatedDiffs.add(diff))
-      }
-      const diffs = obj[diffProperty] as Record<string, Diff>
-      for (const key in diffs) {
-        aggregatedDiffs.add(diffs[key])
-      }
-      // Store the aggregated diffs in the object
-      obj[aggregatedDiffProperty] = aggregatedDiffs
-    } else if (childrenDiffs.length === 1) {
-      // could reuse a child diffs if there is only one
-      [obj[aggregatedDiffProperty]] = childrenDiffs
-    } else {
-      // no diffs- no aggregated diffs get assigned
-    }
-
-    return obj[aggregatedDiffProperty] as Set<Diff> | undefined
+export function aggregateDiffsWithRollup(
+  obj: unknown,
+  diffProperty: PropertyKey,
+  aggregatedDiffProperty: PropertyKey,
+): Set<Diff> | undefined {
+  if (!isObject(obj)) {
+    return undefined
   }
 
-  return _aggregateDiffsWithRollup(obj)
+  let nextIndex = 0
+  // Maps visited object -> discovery index (>= 0) while on stack, or ROLLUP_NODE_FINISHED (-1) once its SCC completes.
+  const nodeIndex = new Map<Record<PropertyKey, unknown>, number>()
+  const stack: Record<PropertyKey, unknown>[] = []
+  const rolledUp = new Map<Record<PropertyKey, unknown>, Set<Diff>>()
+
+  function dfs(current: Record<PropertyKey, unknown>): number {
+    const vIndex = nextIndex++
+    let lowlink = vIndex
+    nodeIndex.set(current, vIndex)
+    stack.push(current)
+
+    const childrenDiffs: Set<Diff>[] = []
+    const childValues = Array.isArray(current) ? current : Object.values(current)
+    for (const child of childValues) {
+      if (!isObject(child)) {
+        continue
+      }
+      const childState = nodeIndex.get(child)
+      if (childState === undefined) {
+        const childLowlink = dfs(child)
+        if (childLowlink < lowlink) {
+          lowlink = childLowlink
+        }
+        if (nodeIndex.get(child) === ROLLUP_NODE_FINISHED) {
+          const childRollup = rolledUp.get(child)
+          if (childRollup && childRollup.size > 0) {
+            childrenDiffs.push(childRollup)
+          }
+        }
+      } else if (childState === ROLLUP_NODE_FINISHED) {
+        const childRollup = rolledUp.get(child)
+        if (childRollup && childRollup.size > 0) {
+          childrenDiffs.push(childRollup)
+        }
+      } else if (childState < lowlink) {
+        lowlink = childState
+      }
+    }
+
+    if (lowlink !== vIndex) {
+      return lowlink
+    }
+
+    if (stack[stack.length - 1] === current) {
+      stack.pop()
+      nodeIndex.set(current, ROLLUP_NODE_FINISHED)
+
+      const hasOwnDiffs = hasAnyOwnDiff(current, diffProperty)
+      if (hasOwnDiffs || childrenDiffs.length > 1) {
+        const aggregatedDiffs = new Set<Diff>()
+        for (const childDiffs of childrenDiffs) {
+          childDiffs.forEach(diff => aggregatedDiffs.add(diff))
+        }
+        if (hasOwnDiffs) {
+          addOwnDiffs(current, diffProperty, aggregatedDiffs)
+        }
+        if (aggregatedDiffs.size > 0) {
+          current[aggregatedDiffProperty] = aggregatedDiffs
+          rolledUp.set(current, aggregatedDiffs)
+        } else if (aggregatedDiffProperty in current) {
+          delete current[aggregatedDiffProperty]
+        }
+      } else if (childrenDiffs.length === 1) {
+        const [singleChildDiffs] = childrenDiffs
+        current[aggregatedDiffProperty] = singleChildDiffs
+        rolledUp.set(current, singleChildDiffs)
+      } else if (aggregatedDiffProperty in current) {
+        delete current[aggregatedDiffProperty]
+      }
+
+      return lowlink
+    }
+
+    let sccStart = stack.length - 1
+    while (stack[sccStart] !== current) {
+      sccStart--
+    }
+    const sccMembers = stack.splice(sccStart)
+    const sccSet = new Set<Record<PropertyKey, unknown>>(sccMembers)
+    for (const member of sccMembers) {
+      nodeIndex.set(member, ROLLUP_NODE_FINISHED)
+    }
+
+    const externalSets = new Set<Set<Diff>>()
+    let sccHasOwnDiffs = false
+    for (const member of sccMembers) {
+      if (!sccHasOwnDiffs && hasAnyOwnDiff(member, diffProperty)) {
+        sccHasOwnDiffs = true
+      }
+      const memberValues = Array.isArray(member) ? member : Object.values(member)
+      for (const child of memberValues) {
+        if (isObject(child) && !sccSet.has(child)) {
+          const childRollup = rolledUp.get(child)
+          if (childRollup && childRollup.size > 0) {
+            externalSets.add(childRollup)
+          }
+        }
+      }
+    }
+
+    let sccRollup: Set<Diff> | undefined
+    if (!sccHasOwnDiffs && externalSets.size === 1) {
+      const [singleExternalSet] = externalSets
+      sccRollup = singleExternalSet
+    } else if (sccHasOwnDiffs || externalSets.size > 1) {
+      const mergedDiffs = new Set<Diff>()
+      for (const externalSet of externalSets) {
+        externalSet.forEach(diff => mergedDiffs.add(diff))
+      }
+      if (sccHasOwnDiffs) {
+        for (const member of sccMembers) {
+          addOwnDiffs(member, diffProperty, mergedDiffs)
+        }
+      }
+      if (mergedDiffs.size > 0) {
+        sccRollup = mergedDiffs
+      }
+    }
+
+    for (const member of sccMembers) {
+      if (sccRollup) {
+        member[aggregatedDiffProperty] = sccRollup
+        rolledUp.set(member, sccRollup)
+      } else if (aggregatedDiffProperty in member) {
+        delete member[aggregatedDiffProperty]
+      }
+    }
+
+    return lowlink
+  }
+
+  dfs(obj)
+  return rolledUp.get(obj)
 }
 
 /**
@@ -344,5 +435,39 @@ const HTTP_METHODS_SET = new Set(Object.values(OpenAPIV3.HttpMethods) as string[
 
 export const isValidHttpMethod = (method: string): method is OpenAPIV3.HttpMethods => {
   return HTTP_METHODS_SET.has(method)
+}
+
+function hasAnyOwnDiff(target: Record<PropertyKey, unknown>, diffProperty: PropertyKey): boolean {
+  if (!(diffProperty in target)) {
+    return false
+  }
+  const diffs = target[diffProperty]
+  if (!isObject(diffs)) {
+    return false
+  }
+  for (const key in diffs) {
+    if (Object.prototype.hasOwnProperty.call(diffs, key) && diffs[key] !== undefined) {
+      return true
+    }
+  }
+  return false
+}
+
+function addOwnDiffs(target: Record<PropertyKey, unknown>, diffProperty: PropertyKey, out: Set<Diff>): void {
+  if (!(diffProperty in target)) {
+    return
+  }
+  const diffs = target[diffProperty]
+  if (!isObject(diffs)) {
+    return
+  }
+  for (const key in diffs) {
+    if (Object.prototype.hasOwnProperty.call(diffs, key)) {
+      const diff = diffs[key]
+      if (diff !== undefined) {
+        out.add(diff as Diff)
+      }
+    }
+  }
 }
 
