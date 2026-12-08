@@ -44,7 +44,7 @@
   "dependencies": {
     "d3": "^7.9.2",
     "elkjs": "^0.12.2",
-    "fast-equals": "^6.0.2",
+    "fast-equals": "^6.4.3",
     "fontfaceobserver": "^2.3.0",
     "lodash-es": "^4.18.1",
     "svg-round-corners": "0.4.3",
