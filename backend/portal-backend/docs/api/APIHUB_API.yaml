@@ -8752,7 +8752,7 @@ paths:
         The request is rejected with 400 if `rule` is invalid:
         * the rule holds more than 10 conditions, or a condition holds more than 10 values;
         * a condition has no values and its operator is not isPresent, or has values and its operator is isPresent;
-        * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and one of them uses `exactly` while the other uses another operator, or both use `exactly` with different values;
+        * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and no set of values can satisfy both of them. That is the case when both use `exactly` with different values, when one uses `exactly` and the other uses `anyOf` with no value in common with it, and when one uses `exactly` and the other uses `allOf` with a value that `exactly` does not list. Other pairs can be satisfied together and are not a conflict;
         * duplicate conditions: two conditions have the same extension, the same operator and the same set of values.
 
         A duplicate is reported with the code 6018, and a conflict with the code 6019. In both cases the `params.extensions` array of the error lists the names of the extensions.
