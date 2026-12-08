@@ -10,7 +10,7 @@ import { type ComponentPropsWithoutRef, type FC, memo, type MouseEvent, useCallb
 import ReactMarkdown from 'react-markdown'
 import type { CodeProps } from 'react-markdown/lib/ast-to-react'
 import type { ReactMarkdownProps } from 'react-markdown/lib/complex-types'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import type { PluggableList } from 'unified'

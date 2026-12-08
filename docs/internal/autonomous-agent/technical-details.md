@@ -25,10 +25,13 @@ code on the branch of the last phase of the stack; when the code changes, change
 [opencode](https://opencode.ai/) runs every model call. It is the only engine; the scripts never call the OpenAI API
 themselves.
 
-- **Version.** `1.19.4`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
-  `analyze`, `implement`, and `chat` (for a question only) install it with
-  `npm install --global "opencode-ai@${OPENCODE_VERSION}"`. The 2.0 line has no `github` command and may change `run`;
-  an upgrade needs a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
+- **Version.** `1.19.6`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
+  `analyze`, `ci-check`, `implement`, and `chat` (for a question only) install it with
+  `npm install --global "opencode-ai@${OPENCODE_VERSION}"` and then run
+  `OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null` so the
+  models cache on disk is populated before `opencode run` starts (otherwise a clean runner races opencode's background
+  refresh against the older bundled snapshot). The 2.0 line has no `github` command and changes `run`; an upgrade needs
+  a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
 - **Command line.** `lib/opencode.js` (`runArgs`, `logArgs`) builds:
 
   ```text
@@ -40,10 +43,14 @@ themselves.
   `AGENT_LOG_LEVEL` (`DEBUG`, `INFO` by default, `WARN`, `ERROR`).
 - **Environment of a run** (`runEnv`): the job environment without the variables that match
   `^(GITHUB_TOKEN|GH_TOKEN|AGENT_PAT|ACTIONS_.*|INPUT_.*)$` (`SECRET_ENV`), plus `OPENCODE_CONFIG`
-  (`tools/agent/opencode/opencode.json`), `OPENCODE_CONFIG_DIR` (`tools/agent/opencode/`), and
-  `OPENCODE_DISABLE_AUTOUPDATE=1`. The OpenAI key stays, because the run needs it.
+  (`tools/agent/opencode/opencode.json`), `OPENCODE_CONFIG_DIR` (`tools/agent/opencode/`),
+  `OPENCODE_DISABLE_PROJECT_CONFIG=1`, and `OPENCODE_DISABLE_AUTOUPDATE=1`. The OpenAI key stays, because the run
+  needs it. The flag makes opencode skip `opencode.json`, `opencode.jsonc`, and `.opencode/` of the working tree,
+  which a pull request can change, and the root `AGENTS.md` with them; the skills and the nested `AGENTS.md` files
+  still load.
 - **Config keys** (`tools/agent/opencode/opencode.json`): `share: "disabled"`, `autoupdate: false`,
-  `enabled_providers: ["openai"]`, `instructions: ["{env:GITHUB_WORKSPACE}/.claude/rules/*.md"]`, and a `permission`
+  `enabled_providers: ["openai"]`,
+  `instructions: ["{env:GITHUB_WORKSPACE}/AGENTS.md", "{env:GITHUB_WORKSPACE}/.claude/rules/*.md"]`, and a `permission`
   block that denies `edit`, `bash`, `webfetch`, `websearch`, `question`, `task`, and `external_directory` and allows
   `skill`. Each role file opens only what it needs; see [Roles](#roles).
 - **JSON events.** With `--format json`, opencode writes one JSON event per line. The scripts read three types
@@ -61,8 +68,8 @@ themselves.
   and `git grep*--open-files-in-pager*`, which could write a file or start a program.
 - **What the spike learned** ([spike.md](./spike.md)): skills in `.claude/skills/` load by name, and a `SKILL.md`
   without
-  `name` in its frontmatter is skipped; reading a file of a module attaches its `AGENTS.md`; a relative `instructions`
-  glob does not reach the hidden `.claude` folder, an absolute one does; the uncached prompt is reported in
+  `name` in its frontmatter is skipped; reading a file of a module attaches its `AGENTS.md`;
+  the uncached prompt is reported in
   `tokens.cache.write`, not in `tokens.input`, so `lib/usage.js` adds both; `--variant` works; `curl`, `gh`, and
   `git push` are refused also inside `bash -c` and after `&&`; the `steps` limit ends a run with exit code 0; a push
   with
@@ -75,15 +82,16 @@ Each model variable holds `provider/model[:variant]`; the variant is the reasoni
 
 | Variable | Default | Roles |
 |---|---|---|
-| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.1-sol:high` | `implementer` |
+| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.2-sol:high` | `implementer` |
 | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | `pr-reviewer`, `self-reviewer` |
-| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-sol:medium` | `verifier` |
+| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-terra:medium` | `verifier` |
 | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | `analyst`, `assistant` |
-| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-sol:medium` | `ci-triager` |
+| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-terra:medium` | `ci-triager` |
 
 `loadConfig` throws when `AGENT_MODEL_IMPLEMENT` and `AGENT_MODEL_REVIEW` have the same model id; the variants are not
 compared, so `:high` and `:max` of one model are refused too. The role files name no model, so a model change needs no
-commit. The prices that the design used to choose the set (USD per million tokens, October 23, 2026) are in
+commit. The current model selection and prices (December 7, 2026) are recorded in
+[ADR 0014](../adr/0014-autonomous-agent-openai-models.md); the initial October 2026 comparison is in
 [the design](./design.md#models). The cost records come from `part.cost` of the events, which is opencode's own price
 table; the OpenAI bill is the authority. The only key is the secret `OPENAI_API_KEY`.
 
@@ -125,11 +133,13 @@ runner image and must be 3.9 or newer.
 ### APM
 
 The playbooks are the local APM package `agent-packages/apihub-autonomous-agent` (version `0.1.0`), listed in the root
-`apm.yml` and in `apm.lock.yaml`, which pins `apm_version: 0.34.0`.
-`apm install --target cursor,claude` deploys each skill to `.agents/skills/<name>/` and
+`apm.yml` and in `apm.lock.yaml`.
+`apm install` deploys each skill to `.agents/skills/<name>/` and
 `.claude/skills/<name>/`. Both directories are committed, so a clone has the skills without APM. opencode reads
-both and prefers `.claude/skills/` when the name clashes. Use APM 0.34.0 locally
-(`pip install apm-cli==0.34.0`): an older one rewrites `.cursor/rules` in another format.
+the skill files of both concurrently, and when a name is in both, it keeps the copy that it finishes reading last,
+so the two copies must stay identical. Use the APM version that `apm.lock.yaml` records, as
+[AI assistants](../../development/ai-assistants.md#change-a-package) describes: an older one rewrites `.cursor/rules`
+in another format.
 
 ### The `yaml` package
 
@@ -354,7 +364,7 @@ calls for them. A decision that does nothing has the action `skip` (there is no 
 
 1. `AGENT_ENABLED` is not `true` -> `skip` (`AGENT_ENABLED is not true`), for every event. `gather` then makes no call.
 2. The event is not in `EVENT_HANDLERS` -> `skip`. The handled events are `pull_request`, `issue_comment`, `issues`,
-   `workflow_run`, `pull_request_review`, and `schedule`.
+   `workflow_run`, `pull_request_review`, `pull_request_review_comment`, and `schedule`.
 3. Bot: a login that ends in `[bot]` (case-insensitive) is skipped for the author of a pull request, the author of an
    issue, the author of a comment, and the author of a review. A comment of a bot also costs no GitHub call.
 4. Actor allowed (`isActorAllowed`): the login is in `AGENT_ALLOWED_ACTORS` (compared in lower case), or the variable
@@ -510,6 +520,19 @@ from a branch of this repository, and the PR body holds `ai-autonomous-agent iss
 default branch, never the pull request: without a `ref`, a `pull_request` event would check out the merge ref and a
 `pull_request_review` event the pull request itself.
 
+**Event `pull_request_review_comment`** (`created`)
+
+The workflow also accepts explicit `/agent` commands inside inline review threads. The fast filter requires a human
+commenter, a branch from this repository, and the agent marker. The router verifies write access, allowed actors, and
+the issue state that names this PR. It uses the existing PR command handlers and busy check. Ordinary inline comments
+stay passive, including replies while the issue waits for a hand-off.
+
+For an implementation command, `command.reviewCommentId` carries `comment.in_reply_to_id`, or `comment.id` for a new
+thread. Preflight finds that thread and passes the conversation to both models, even if the thread is resolved. A
+missing target fails explicitly; another thread is never substituted. `/agent update` carries no thread target.
+Reactions use `POST /repos/{repo}/pulls/comments/{id}/reactions`, with the triggering reply ID, while thread replies
+use the root comment ID. Other PR commands keep their existing behavior.
+
 - **Decisions:** see the tables above. Two filters sit in the workflow, not in the router: the `if:` of the `route` job
   (bot and Dependabot actors, forks of `workflow_run`, comments without `/agent` on a pull request that is not an agent
   pull request, and reviews that are not change requests) and the list of workflows in the `workflow_run` trigger.
@@ -538,7 +561,8 @@ concurrency group `ai-autonomous-<number>` with `cancel-in-progress: false`, and
 pending job per group and cancels older pending ones without a word. The groups stay, because they guard the state
 comment. The busy check makes the drop explicit and puts the decline where the person sees it.
 
-- **Which decisions.** `isWorkerCommand`: the event is `issue_comment` or `pull_request_review`, the decision has a
+- **Which decisions.** `isWorkerCommand`: the event is `issue_comment`, `pull_request_review`, or
+  `pull_request_review_comment`, the decision has a
   `command`, and its action is `review`, `analyze`, `implement`, `rerun`, `ci-check`, or `chat` with
   `command.name === 'chat'` (a question). That covers a parsed command, the answer to a hand-off (`answer`), and a
   change request in a review (`review-changes`). `stop`, `help`, `cost`, a `skip`, and every automatic event
@@ -927,9 +951,13 @@ Decides whether the issue may be implemented, marks the state, and saves the fac
 - **GitHub reads (`GITHUB_TOKEN`):**
   - `getIssue` (`GET /repos/{owner}/{repo}/issues/{n}`).
   - `listIssueComments` (`GET /repos/{owner}/{repo}/issues/{n}/comments`, paginated), through `loadIssue`.
-  - `getPull` (`GET /repos/{owner}/{repo}/pulls/{n}`) for the pull request named in the state, for `human` and `review`.
+  - `getPull` (`GET /repos/{owner}/{repo}/pulls/{n}`) for the pull request named in the state, including a repeated
+    `implement` command that still arrives with `kind: initial`.
   - `listReviewThreads` (GraphQL query `repository.pullRequest.reviewThreads(first: 100)` with the first 20 comments
-    of each) for `review`.
+    of each) for attempts continuing an open PR, except `update` and automatic CI fixes. An inline command selects its
+    referenced thread; other implementation commands select unresolved threads, at most 30, with the rest counted.
+    The selected threads go to both the implementer and self-reviewer. Each thread needs an outcome in the summary;
+    self-review returns a major finding for an unaddressed request or a missing outcome.
   - `publishResult` re-reads the issue comments right before the state write.
 - **GitHub reads (`AGENT_PAT`):** `getAuthenticatedUser` (`GET /user`) in `resolveIdentity`, built with
   `createClient({ token: readPat(env), repo })`. This is the only use of the PAT before `publish`. In dry-run
@@ -1087,7 +1115,11 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
      throws `The branches <a> to <b> exist on the remote; delete one of them`.
    The base is the branch point of the whole pull request, so the checks, the self-review, and the limits cover the
    whole pull request, not only this attempt.
-4. **Git identity.** `git config user.name` and `user.email` from `context.identity`.
+4. **Git identity and workspace sync.** `git config user.name` and `user.email` from `context.identity`. When a
+   continued branch has a `pnpm-lock.yaml` that differs from `origin/develop` (the checkout that installed
+   `node_modules` during runner setup), `syncDependencies` runs `pnpm install --frozen-lockfile`
+   (`PUPPETEER_SKIP_DOWNLOAD=1`, `HUSKY=0`, `cleanEnv`) before round 1; on a conflicted `update` attempt, the install
+   waits until a round commits the resolved merge before `runChecks`.
 5. **Rounds** (`implementRounds`), from round 1 up to `AGENT_MAX_REVIEW_ROUNDS` (default 2):
    1. Write `implement-input.md` (`renderImplementInput`, with the `## Attachments` section) and call `implementer`
       with the attachment files as extra `--file` arguments. If `status` is `blocked`, the attempt
@@ -1123,14 +1155,20 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
 
    | Playbook | Files | Changed lines (insertions plus deletions) |
    |----------|-------|-------------------------------------------|
-   | `bug-fix` | more than 20 | more than 600 |
-   | `task` | more than 30 | more than 1000 |
+   | `bug-fix` | more than 50 | more than 5000 |
+   | `task` | more than 50 | more than 5000 |
 
    Exceeding either number blocks. Protected paths (a match blocks):
    - `.github/workflows/` (the PAT has no Workflows permission).
-   - The agent's own files: `.claude/`, `.cursor/`, `tools/agent/`, `agent-packages/` at the start of the path, and
-     any `AGENTS.md` or `CLAUDE.md` at any depth.
-8. **Result.** `blocked` when the implementer said so, the tree was clean, or step 7 gave a reason (stop reason
+   - The agent's own files: `.agents/`, `.claude/`, `.cursor/`, `tools/agent/`, `agent-packages/` at the start of the
+     path, and any `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `opencode.jsonc`, or `.opencode/` at any depth.
+8. **Result.** `no-changes` on a continuation of an existing PR when the implementer reports that status with evidence,
+   the working tree is clean, no commit was made in this attempt, and self-review approves. No local checks, bundle,
+   or push follow. The publisher verifies that the open PR still has the reviewed head. Initial implementations,
+   CI fixes, and updates cannot use this outcome. A disputed conclusion gets another round or stops with
+   `disagreement`. A no-changes answer does not run the publication size or protected-path checks because it pushes
+   no code; those checks still apply to every result with code.
+   `blocked` when the implementer said so, a `done` answer left a clean tree, or step 7 gave a reason (stop reason
    `scope-review-required`). On an `update` attempt, conflict markers left in the conflicted files block with
    `conflict-unresolved`. `pr-opened` when
    not blocked, the checks passed, and the effective verdict is `approve`. Otherwise `draft` (checks red or changes
@@ -1274,7 +1312,7 @@ the CI gate does, after CI is green on GitHub.
       equal `branchInfo.head`, else it throws `The bundle holds <a>, but the outcome names <b>`.
    3. **Re-measure the diff** (`pushedDiffProblem`): `git merge-base origin/develop <head>`, then
       `git diff --shortstat <base> <head>` and `git diff --name-only <base> <head>` and the same `diffBlockReason`
-      as `work` (20 files or 600 lines for `bug-fix`, 30 files or 1000 lines for `task`, workflow files, agent files).
+      as `work` (50 files or 5000 lines for `bug-fix` and `task`, workflow files, agent files).
       A reason means no push, and the attempt becomes `blocked` with that `blockedReason`, the stop reason
       `scope-review-required`, and `bundle: false`.
    4. `pushBranch` with `--force-with-lease=refs/heads/<branch>:<previousSha>` when the branch of an earlier attempt
@@ -1288,8 +1326,8 @@ the CI gate does, after CI is green on GitHub.
       for a `pr-opened` attempt, so the pull request is ready for review at once, and `true` for any other result.
    6. **State.** The attempt record is appended, `implementing` is removed, and the fields below are set.
    7. Write the implementation result comment (`results.publishResult`, family `implementation`, not a new command: it
-      re-reads the comments and the cost records right before the write), apply the labels, post the mention comment,
-      and reply in review threads.
+      re-reads the comments and the cost records right before the write), reply in review threads, apply the labels,
+      and post the mention comment.
 8. A failure of the work step or of the publishing throws after the result comment is written, so the job turns red and
    the state records what exists.
 
@@ -1326,7 +1364,7 @@ request title is the first line (`commitTitle`).
 
 | Field | Value |
 |-------|-------|
-| `phase` | `waiting-ci` when the result is `pr-opened` or a rerun of an `unrelated` CI fix, and there is no error; else `needs-human` |
+| `phase` | `waiting-ci` for `pr-opened` or an `unrelated` rerun; `reviewed` for `no-changes` (or `waiting-ci` when CI was pending before the attempt); `needs-human` for a blocked or failed attempt |
 | `ciGate` | Deleted for an `unrelated` rerun, so the gate decides the commit again; kept otherwise |
 | `branch` | The pushed branch, only when the push succeeded (`progress.pushed`) |
 | `pr` | The pull request number, when one exists |
@@ -1334,7 +1372,7 @@ request title is the first line (`commitTitle`).
 | `forced` | `outcome.forced` or the earlier `forced` |
 | `attempts` | The old list plus the new record |
 | `costs` | Old cost records plus the costs of this run |
-| `stops` | A hand-off (`blocked`, `draft`, `error`) appends `{ reason, at, run, on: [<issue>] }` (`stops.recordStop`); `pr-opened` and `unrelated` close the open entry (`stops.recordResume`) |
+| `stops` | A hand-off (`blocked`, `draft`, `error`) appends `{ reason, at, run, on: [<issue>] }` (`stops.recordStop`); `pr-opened`, `no-changes`, and `unrelated` close the open entry (`stops.recordResume`) |
 | `results` | Added by `publishResult`: the result comments of the families (see [the result comments](#result-comments)) |
 
 Other phases come from other scripts. This script also leaves `analyzed` or `needs-info` (analysis stops), and
@@ -1348,7 +1386,7 @@ Other phases come from other scripts. This script also leaves `analyzed` or `nee
 | `kind` | `initial`, `ci-fix`, `human`, `review`, or `update` (`attemptKindOf`) |
 | `actor` | The person who asked (when known) |
 | `run` | `AGENT_RUN_URL` |
-| `result` | `pr-opened`, `draft`, `blocked`, `unrelated`, `error`, or `stopped` |
+| `result` | `pr-opened`, `no-changes`, `draft`, `blocked`, `unrelated`, `error`, or `stopped` |
 | `rounds` | Rounds run |
 | `checks` | `green`, `red`, or `null` |
 | `selfReview` | `approve`, `changes`, or `null` (the effective verdict) |
@@ -1363,14 +1401,14 @@ Other phases come from other scripts. This script also leaves `analyzed` or `nee
 | `blocked` | `stopReason` of the outcome: the model's `stopReason`, or the one the script chose (`stuck` for no changes after `done`, `scope-review-required` for a diff limit or a protected path, `conflict-unresolved` for conflict markers left by an `update`, `verification-blocked` for an `unrelated` result with nothing to rerun); `stuck` when the value is not a known reason |
 | `draft` | `budget-exhausted` |
 | `error` | `environment-blocked` (also a work step that left no outcome, and an untrusted outcome) |
-| `pr-opened`, `unrelated` | none |
+| `pr-opened`, `no-changes`, `unrelated` | none |
 
 **Labels** (`GITHUB_TOKEN`; the issue):
 
 - A result with a stop reason (`draft`, `blocked`, `error`): `stops.setStop` adds `needs-human:<reason>` to the issue
   and
   removes any other stop label it carries.
-- `pr-opened` and `unrelated` (with a rerun): `stops.clearStops` removes every stop label from the issue (`removeLabel`
+- `pr-opened`, `no-changes`, and `unrelated` (with a rerun): `stops.clearStops` removes every stop label (`removeLabel`
   treats a 404 as already done).
 - The labels `ai:suitable` and `ai:unsuitable` are touched only by the analysis step (step 5).
 
@@ -1411,14 +1449,16 @@ Other phases come from other scripts. This script also leaves `analyzed` or `nee
      comment on the pull request, without a mention: "CI failed in X, which this change does not cause: Y.
      I reran the failed checks; the CI gate decides again."
    - `error`: `@<actor>, the implementation failed: <message>`.
-3. Review-thread replies, only for kind `review`, a successful push, no error, and recorded threads: for each thread
-   of `implementing.threads` with a `commentId`, `replyToReviewComment(pr, commentId, text)` where `text` is
-   `The AI Autonomous agent pushed <first 7 characters of head> for this review. A person resolves the thread.` The
-   agent
-   never resolves a thread. A failed reply is logged and the others still go out; the first error is thrown at the
-   end.
+3. Review-thread replies for every recorded thread, including blocked and failed attempts with no push: for each
+   thread of `implementing.threads` with a `commentId`, `replyToReviewComment(pr, commentId, text)` posts the proposed
+   answer from `implementation.threadReplies`, followed by the actual publication result and any blocker. A missing
+   or invalid model answer produces a failure explanation. Replies run after the state write and before label
+   writes. The agent never resolves a thread. A failed reply is logged and the others still go out; the first error
+   is thrown at the end. When no inline threads were supplied, non-empty `threadReplies` are posted as a comment on
+   the pull request conversation (or included in the `no-changes` or hand-off pull request comment), and `no-changes`
+   without inline threads posts the verified explanation on the PR conversation.
 
-**Reactions** (on `AGENT_COMMENT_ID`, in a `finally` block): `rocket` when the result is `pr-opened` or an `unrelated`
+**Reactions** (on `AGENT_COMMENT_ID`, in a `finally` block): `rocket` for `pr-opened`, `no-changes`, or an `unrelated`
 with a rerun, otherwise `confused`. A failed reaction is a warning only.
 
 **Dry-run** (`AGENT_DRY_RUN` is not `false`): nothing is pushed or written. The job summary shows the result comment
@@ -1426,11 +1466,11 @@ text with its signature (`results.previewResult`, the records of this run only),
 title and body (labelled as a draft), the labels, the mention comment, the
 state as JSON, the diff stat, and the first 300 lines of the diff.
 
-**Attempt `result` values (exact strings):** `pr-opened`, `draft`, `blocked`, `unrelated`, `error` (the work or the
-publishing failed), `stopped` (written by `publishStopped`). In `outcome.json` only `pr-opened`, `draft`, `blocked`,
-`unrelated`, or `null` occur.
-**Phases written by this script:** `implementing` (`preflight`), `waiting-ci` and `needs-human` (`publish`; the
-`waiting-ci` of an `unrelated` CI fix also deletes `ciGate`). It also
+**Attempt `result` values (exact strings):** `pr-opened`, `no-changes`, `draft`, `blocked`, `unrelated`, `error`
+(the work or publishing failed), `stopped` (written by `publishStopped`). In `outcome.json` only `pr-opened`,
+`no-changes`, `draft`, `blocked`, `unrelated`, or `null` occur.
+**Phases written by this script:** `implementing` (`preflight`), `reviewed`, `waiting-ci`, and `needs-human`
+(`publish`; the `waiting-ci` of an `unrelated` CI fix also deletes `ciGate`). It also
 keeps `stopped`, and passes on `analyzed` and `needs-info` from `analyze.js` functions.
 
 - **Decisions:** summarized in the flow above (trust check, stopped run, analysis stop, blocked by re-measure, error).
@@ -1966,7 +2006,7 @@ Each one has a test file next to it (`<name>.test.js`), run with `node --test`.
 
 One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.js`, and `chat.js`.
 
-- **Exports:** `callAgent`.
+- **Exports:** `callAgent`, `failureDetail`.
 - **Flow:** `callAgent` runs `runAgent` (`lib/opencode.js`), sums the events with `usage.summarize`, and pushes the cost
   record onto the caller's `costs` array before anything can throw. It writes `<agent><suffix>.final.md` (the last
   text of the model) into `out`, next to `<agent><suffix>.jsonl` (the events). Then it parses and validates the answer.
@@ -1975,13 +2015,15 @@ One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.j
   `ContractError`), optional `suffix` (for example `-r2` for round 2), optional `files` (paths attached after
   `inputFile` as extra `--file` arguments, for the attachments of an issue), and `deps.runAgent` (injected by tests).
 - **Decisions:**
-  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <stderr tail>')` (last 500
-    characters). The cost record is already stored.
+  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <detail>')`, where `<detail>`
+    comes from `failureDetail(summary.errors, result.stderrTail)`. It prefers a specific `error` event from the JSON
+    stream, then the `error=` or `message=` field of the matching or last `level=ERROR` line in stderr, and falls back
+    to the last 500 characters of stderr. The cost record is already stored.
   - Exit code other than 0 with a final text: the text is used.
   - No parsable JSON block, or a schema violation, or a failed `check`: logs `::error::`, rethrows the
     `ContractError`. The cost record stays in `costs`.
 - **Tests:** `agent-call.test.js` covers the valid answer and the cost record, the suffix, a failed run with and without
-  an answer, a broken contract, a schema violation, and `check`.
+  an answer, structured error extraction (`failureDetail`), a broken contract, a schema violation, and `check`.
 
 ### `tools/agent/lib/attachments.js`
 
@@ -2050,11 +2092,11 @@ The configuration from the environment, with safe defaults. A bad value throws a
   | `AGENT_ENABLED` | `enabled` | `true` only for the exact value `true` |
   | `AGENT_DRY_RUN` | `dryRun` | `true` unless the value is exactly `false` |
   | `AGENT_ALLOWED_ACTORS` | `allowedActors` | comma-separated logins, trimmed and lowercased; unset or empty gives `null` (no restriction) |
-  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.1-sol:high` |
+  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.2-sol:high` |
   | `AGENT_MODEL_REVIEW` | `models.review` | `openai/gpt-6-luna:max` |
-  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MODEL_LIGHT` | `models.light` | `openai/gpt-6-luna:medium` |
-  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MAX_ATTEMPTS` | `limits.maxAttempts` | 3 |
   | `AGENT_MAX_REVIEW_ROUNDS` | `limits.maxReviewRounds` | 2 |
   | `AGENT_MAX_ANALYSES` | `limits.maxAnalyses` | 5 |
@@ -2207,7 +2249,7 @@ Logging for the job log.
 Runs one opencode agent headless and keeps its JSON event stream.
 
 - **Exports:** `CONFIG_DIR`, `SECRET_ENV`, `runEnv`, `runArgs`, `logArgs`, `runAgent`.
-- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.4`, the workflow variable
+- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.6`, the workflow variable
   `OPENCODE_VERSION`):
 
   ```text
@@ -2222,8 +2264,9 @@ Runs one opencode agent headless and keeps its JSON event stream.
   the job log shows. The last 4000 characters of stderr are kept as `stderrTail`.
 - **Environment of the run:** the parent environment minus every variable that matches
   `^(GITHUB_TOKEN|GH_TOKEN|AGENT_PAT|ACTIONS_.*|INPUT_.*)$`, plus `OPENCODE_CONFIG` (path to
-  `tools/agent/opencode/opencode.json`), `OPENCODE_CONFIG_DIR` (`tools/agent/opencode/`), and
-  `OPENCODE_DISABLE_AUTOUPDATE=1`. The OpenAI key stays; no GitHub token reaches the model.
+  `tools/agent/opencode/opencode.json`), `OPENCODE_CONFIG_DIR` (`tools/agent/opencode/`),
+  `OPENCODE_DISABLE_PROJECT_CONFIG=1` (no `opencode.json`, `opencode.jsonc`, `.opencode/`, or root `AGENTS.md` from
+  the working tree), and `OPENCODE_DISABLE_AUTOUPDATE=1`. The OpenAI key stays; no GitHub token reaches the model.
 - **Events:** stdout is written to the events file as it arrives. Each complete line that starts with `{` is parsed and
   passed to `log.modelEvent`, so a long run shows progress live. Non-JSON lines stay in the file only.
 - **Result:** resolves `{ exitCode, eventsText, stderrTail }`; a non-zero exit does not reject (the cost must still be
@@ -2291,9 +2334,12 @@ The hidden state block in one comment per issue or pull request. See "State comm
 The stop labels and the stop record. See [Stop labels and the stop record](#stop-labels-and-the-stop-record).
 
 - **Exports:** `REASONS` (the 14 reasons), `PREFIX`, `labelOf`, `isStopLabel`, `stopLabels`, `setStop`, `clearStops`,
-  `recordStop`, `recordResume`, `renderStop`.
+  `clearCompleted`, `recordStop`, `recordResume`, `renderStop`.
 - `labelOf` throws on an unknown reason. `setStop(gh, numbers, reason)` and `clearStops(gh, numbers, { keep })` read the
   labels with `gh.getIssue`, skip falsy numbers, go on after an error, and return the first error (logged) or `null`.
+- `setStop` clears `agent:completed` for every reason except `approval-required`. `clearCompleted` removes that label
+  from distinct targets when an attempt resumes, CI turns red or runs again, or a person stops work. Execution-level
+  labels are preserved. The CI gate restores completion only for a green published commit.
 - **Tests:** `stops.test.js`.
 
 ### `tools/agent/lib/text.js`
@@ -2369,7 +2415,7 @@ The base config, selected by `OPENCODE_CONFIG`.
 | `share` | `"disabled"` | no session sharing |
 | `autoupdate` | `false` | no update at run time (`OPENCODE_DISABLE_AUTOUPDATE=1` is also set) |
 | `enabled_providers` | `["openai"]` | only the OpenAI provider |
-| `instructions` | `["{env:GITHUB_WORKSPACE}/.claude/rules/*.md"]` | the rules of the working tree are loaded as instructions; an absolute path is used because the glob does not reach into the hidden folder otherwise |
+| `instructions` | `["{env:GITHUB_WORKSPACE}/AGENTS.md", "{env:GITHUB_WORKSPACE}/.claude/rules/*.md"]` | the root `AGENTS.md` and the rules of the working tree are loaded as instructions; the paths are absolute because `OPENCODE_DISABLE_PROJECT_CONFIG` makes opencode resolve a relative path in its global config folder, and the flag also skips the root `AGENTS.md` that opencode loads by itself otherwise |
 | `permission` | `edit`, `bash`, `webfetch`, `websearch`, `question`, `task`, `external_directory`: `deny`; `skill`: `allow` | deny by default; an agent file opens only what it needs |
 
 ### `tools/agent/opencode/agents/pr-reviewer.md`
@@ -2419,8 +2465,8 @@ Changes the working tree for a Bug or Task issue.
 
 - **Frontmatter:** `steps: 200`; `webfetch: deny`, `websearch: deny`, `skill: allow`.
 - **Edit:** `"*": allow`, with these denials (paths the model must not change, because a change there would steer the
-  reviewer of the same run): `*.claude/*`, `*.cursor/*`, `*tools/agent/*`, `*agent-packages/*`, `*AGENTS.md`,
-  `*CLAUDE.md`, `*.github/workflows/*`.
+  reviewer of the same run): `*.agents/*`, `*.claude/*`, `*.cursor/*`, `*tools/agent/*`, `*agent-packages/*`,
+  `*AGENTS.md`, `*CLAUDE.md`, `*opencode.json`, `*opencode.jsonc`, `*.opencode/*`, `*.github/workflows/*`.
 - **Bash:** `"*": deny`; allowed `pnpm exec nx *`, `pnpm nx *`, `go test*`, `go build*`, `go vet*`, `gofmt*`,
   `node --test*`, `git status*`, `git diff*`, `git log*`, `git show*`, `git grep*`, `ls*`. Explicitly denied:
   `git push*`, `git commit*`, `git checkout*`, `git switch*`, `git reset*`, `git rebase*`, `gh *`, `curl *`, `wget *`.
@@ -2452,7 +2498,10 @@ than the implementer (`lib/config.js` enforces that).
 - **Frontmatter:** `steps: 60`; `edit: deny`, `webfetch: deny`, `skill: allow`.
 - **Bash:** `"*": deny`; allowed `git diff*`, `git log*`, `git show*`, `git blame*`, `git grep*`; the same four denials.
 - **Input:** `self-review-input.md` (the issue inside `<untrusted>`, the plan, the implementer's summary, base and
-  head).
+  head, the implementer's verification report, and the orchestrator's local check results).
+- Both implementation and self-review inputs include the same autonomous verification policy. Available builds and
+  unit tests run in the runner; live service checks are deferred to CI. A missing local integration environment alone
+  does not block the attempt. Reports distinguish deferred checks, CI coverage gaps, and actual failures.
 - **Task:** read `git diff <base> <head>`; load `apihub-backend-self-review` for `backend/portal-backend`,
   `apihub-go-self-review` for other Go modules, and the review guidance of `apihub-pr-review` for the rest. Judge
   whether the change does what the issue asks, is correct, and stays inside the issue.
@@ -2497,10 +2546,10 @@ Five skills live in the local APM package `agent-packages/apihub-autonomous-agen
 `agent-packages/apihub-autonomous-agent/.apm/skills/<name>/SKILL.md`.
 Each skill says that people can use it the same way as the agent.
 
-**Deployment.** `apm install --target cursor,claude` copies each skill to `.agents/skills/<name>/SKILL.md` and
+**Deployment.** `apm install` copies each skill to `.agents/skills/<name>/SKILL.md` and
 `.claude/skills/<name>/SKILL.md`. `apm.lock.yaml` lists those files under `_local/apihub-autonomous-agent` with
-their hashes. The deployed trees are never edited by hand. In CI, opencode reads both trees and prefers
-`.claude/skills/` when the same name exists in both. The review job replaces `.agents/` and `.claude/` with the
+their hashes. The deployed trees are never edited by hand. In CI, opencode reads both trees and keeps the copy it
+finishes reading last when the same name exists in both. The review job replaces `.agents/` and `.claude/` with the
 copies from the workflow's own ref, so a pull request cannot change the skills or rules that review it.
 
 ### `apihub-pr-review`
@@ -2662,7 +2711,8 @@ signature. The cumulative "AI cost of this issue so far" text is gone; `/agent c
 | `analysis` | object | `analyze.js`, `implement.js publish` (analyze-first run) | last analysis: `verdict`, `reason`, `questions`, `plan`, `label` (`ai:suitable`, `ai:unsuitable`, or `null`), `labelSetBy` (`agent` or `null`), `issueUpdatedAt` (the issue's `updated_at` when analyzed), `at`, `run` |
 | `analyses` | array | `analyze.js`, `implement.js publish` | one entry per analysis run: `at`, `run`, `verdict` (`suitable`, `unsuitable`, `needs-info`, or `failed`), `trigger`. Counted against `AGENT_MAX_ANALYSES` |
 | `implementing` | object | `implement.js preflight` (initial: `run`, `actor`, `at`, `analyzeFirst`; person: `run`, `actor`, `at`, `kind`, `analyzeFirst: false`, optional `pr`, optional `threads`); `ci-gate.js` (`run`, `actor`, `at`, `kind: 'ci-fix'`) | the running attempt. Removed by `publish` and `publishStopped`. A new run within the busy window refuses with `refuse-busy` |
-| `implementing.threads` | array | `implement.js preflight` | for a `review` attempt: `{ id, commentId }` of each unresolved review thread the implementer sees, so `publish` replies only in those |
+| `implementing.threads` | array | `implement.js preflight` | `{ id, commentId }` of each review thread both models see, including repeated `implement` and inline commands, so `publish` replies only in those |
+| `implementing.previousPhase` | string or null | `implement.js preflight` | Phase before the attempt; `no-changes` preserves `waiting-ci` for pending CI |
 | `budgetFrom` | number | `implement.js preflight` (person attempts) | index in `attempts` where the CI loop budget (`AGENT_MAX_ATTEMPTS`) starts counting; `ci-gate.js` reads it |
 | `attempts` | array | `implement.js publish`, `publishStopped`; `ci-gate.js` patches the last entry | one entry per attempt, see below |
 | `branch` | string | `implement.js publish` | branch of the agent, set only once it exists on the remote (not after a dry run or a blocked attempt) |
@@ -2691,7 +2741,7 @@ Built by `attemptRecord` in `implement.js`:
 | `kind` | string | `initial`, `ci-fix`, `human`, or `review` (a second `initial` becomes `human`) |
 | `actor` | string, optional | login of the person who asked |
 | `run` | string | URL of the workflow run |
-| `result` | string | from `implement.js`: `pr-opened`, `draft`, `blocked`, `unrelated`, `error`, `stopped`; `ci-gate.js` overwrites it with `ci-green` or `ci-red` once CI decides, and then keeps `unrelated: true` on an attempt that was `unrelated` |
+| `result` | string | from `implement.js`: `pr-opened`, `no-changes`, `draft`, `blocked`, `unrelated`, `error`, `stopped`; `ci-gate.js` overwrites it with `ci-green` or `ci-red` once CI decides, and then keeps `unrelated: true` on an attempt that was `unrelated` |
 | `rounds` | number | implement and check rounds used |
 | `checks` | string or null | `green`, `red`, or `null` (no checks ran) |
 | `selfReview` | string or null | effective verdict of the self-review: `approve` or `changes`, or `null` |
@@ -2768,18 +2818,32 @@ key is allowed (`additionalProperties: false`), except the `plan` object of `ana
 
 | Field | Type and limits |
 |---|---|
-| `status` | `done`, `blocked`, `unrelated` |
+| `status` | `done`, `no-changes`, `blocked`, `unrelated` |
 | `summary` | string, at least 1 character |
+| `threadReplies` | array, at most 30 entries; each has `thread` (the supplied 1-based number), `status` (`fixed`, `already-satisfied`, `blocked`), and `body` (1 to 4000 characters) |
 | `commitType` | `fix`, `feat`, `perf`, `refactor`, `revert`, `build`, `chore`, `style`, `docs`, `test`, `ci` |
 | `scope` | string (module name, or empty for several modules) |
 | `title` | string, 1 to 72 characters |
 | `verification`, `notes`, `blockedReason` | string; `blockedReason` explains `blocked` and `unrelated`, and is empty otherwise |
 | `stopReason` | string; one of the 13 stop reasons without `approval-required` (`IMPLEMENTER_STOP_REASONS` of `lib/contract.js`), or an empty string |
 
-`checkImplementation(output, playbook, kind)`: the `bug-fix` playbook requires `commitType` `fix`; `status: blocked` and
+`checkImplementation(output, playbook, kind, threads)`: the `bug-fix` playbook requires `commitType` `fix`;
+`status: blocked` and
 `status: unrelated` require a non-blank `blockedReason`; `status: blocked` requires a `stopReason` and any other status
 requires it empty (a violation is a contract error, like the others); `status: unrelated` is allowed only when `kind` is
-`ci-fix`.
+`ci-fix`. When review threads are supplied, replies must cover each supplied thread once with a non-blank body; when
+none are supplied, `threadReplies` may be empty or carry uniquely numbered positive entries with non-blank bodies for
+pull request conversation feedback. A `done` answer cannot
+leave a thread blocked. A `no-changes` answer requires non-blank verification evidence, no blocker, and only
+`already-satisfied` replies. It is unavailable on a CI fix or update.
+
+`publish` repeats contract and thread-coverage validation against the preflight's recorded selection. It answers
+each selected thread after writing state, before label writes, whether the attempt pushed, blocked, or failed.
+The reply combines the implementer's explanation with the publisher's actual publication result and blocker.
+Missing or untrusted model output produces a failure explanation instead. A failed reply does not suppress replies
+in the other threads; the job fails after attempting them. Dry-run previews the same texts without API writes.
+`no-changes` records phase `reviewed`, or preserves `waiting-ci` from `implementing.previousPhase` for pending CI.
+It preserves existing CI decisions and never adds a completion label or resolves a thread.
 
 ### `selfReview`
 

@@ -1,5 +1,5 @@
 import { type FC, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
 import {

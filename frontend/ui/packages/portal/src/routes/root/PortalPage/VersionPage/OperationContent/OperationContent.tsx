@@ -39,7 +39,6 @@ import {
   isAsyncApiOperation,
   isGraphQlOperation,
 } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
-import { useSystemInfo } from '@netcracker/qubership-apihub-ui-shared/features/system-info'
 import {
   useSeverityFiltersSearchParam,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/change-severities/useSeverityFiltersSearchParam'
@@ -54,7 +53,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/hooks/operations/useOperationsPairAsStrings'
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useVersionsComparisonGlobalParams } from '../../../PortalPage/VersionPage/VersionsComparisonGlobalParams'
 import { useOperationNavigationDetails } from '../../../OperationNavigationDataProvider'
 import { useSetChangesLoadingStatus } from '../ChangesLoadingStatusProvider'
@@ -187,8 +186,6 @@ export const OperationContent: FC<OperationContentProps> = wrapOperationContentE
       slug: changedOperation?.documentId ?? '',
       enabled: isRawViewMode && isGraphQLOperation,
     })
-
-    const { productionMode } = useSystemInfo()
 
     const setChangesLoadingStatus = useSetChangesLoadingStatus()
     useEffect(() => {
@@ -327,9 +324,7 @@ export const OperationContent: FC<OperationContentProps> = wrapOperationContentE
           {isDocViewMode && !!mergedDocument && (
             <OperationView
               apiType={apiType as ApiType}
-              displayMode={displayMode}
               comparisonMode={comparisonMode}
-              productionMode={productionMode}
               mergedDocument={mergedDocument}
               // diffs specific
               filters={filters}
@@ -367,10 +362,7 @@ export const OperationContent: FC<OperationContentProps> = wrapOperationContentE
               <OperationView
                 apiType={apiType as ApiType}
                 schemaViewMode={schemaViewMode}
-                hideTryIt
-                hideExamples
                 comparisonMode={comparisonMode}
-                productionMode={productionMode}
                 navigationDetails={navigationDetails}
                 operationModels={operationModels}
                 mergedDocument={mergedDocument}

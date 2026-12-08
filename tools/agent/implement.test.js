@@ -30,6 +30,7 @@ const {
   actorComment,
   attemptRecord,
   defaultExec,
+  syncDependencies,
   runChecks,
   pushBranch,
   resolveIdentity,
@@ -63,6 +64,7 @@ const fresh = (analysis = {}) => ({
 const withLabels = (...labels) => ({ ...issue, labels: labels.map((name) => ({ name })) })
 const implementation = {
   status: 'done',
+  threadReplies: [],
   summary: 'Guards the nil changelog in the builder. A test covers it.',
   commitType: 'fix',
   scope: 'portal-backend',
@@ -265,15 +267,19 @@ test('parseShortstat: all parts, singular forms, missing parts, and an empty dif
 
 test('diffTooLarge: the limits are inclusive, per playbook, and lines are insertions plus deletions', () => {
   const stat = (files, insertions, deletions = 0) => ({ files, insertions, deletions })
-  assert.equal(diffTooLarge(stat(20, 600), 'bug-fix'), false)
-  assert.equal(diffTooLarge(stat(21, 1), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 601), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 300, 301), 'bug-fix'), true)
-  assert.equal(diffTooLarge(stat(1, 300, 300), 'bug-fix'), false)
-  assert.equal(diffTooLarge(stat(30, 1000), 'task'), false)
-  assert.equal(diffTooLarge(stat(31, 0), 'task'), true)
-  assert.equal(diffTooLarge(stat(1, 1001), 'task'), true)
-  assert.equal(diffTooLarge(stat(21, 10), 'task'), false)
+  assert.equal(diffTooLarge(stat(22, 717), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(50, 5000), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(51, 1), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 5001), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 2500, 2501), 'bug-fix'), true)
+  assert.equal(diffTooLarge(stat(1, 2500, 2500), 'bug-fix'), false)
+  assert.equal(diffTooLarge(stat(15, 1238), 'task'), false)
+  assert.equal(diffTooLarge(stat(50, 5000), 'task'), false)
+  assert.equal(diffTooLarge(stat(51, 0), 'task'), true)
+  assert.equal(diffTooLarge(stat(1, 5001), 'task'), true)
+  assert.equal(diffTooLarge(stat(1, 2500, 2500), 'task'), false)
+  assert.equal(diffTooLarge(stat(1, 2500, 2501), 'task'), true)
+  assert.equal(diffTooLarge(stat(31, 10), 'task'), false)
   assert.throws(() => diffTooLarge(stat(1, 1), 'story'), /No diff limit/)
 })
 
@@ -341,6 +347,57 @@ test('checkImplementation: a blocked answer names a stop reason, and no other an
       return true
     })
   }
+})
+
+test('checkImplementation: replies must cover exactly the supplied threads with evidence', () => {
+  const threads = [{ id: 'T1' }, { id: 'T2' }]
+  const replies = [1, 2].map((thread) => ({ thread, status: 'already-satisfied', body: `Evidence for ${thread}.` }))
+  const answer = { ...implementation, status: 'no-changes', threadReplies: replies }
+  assert.equal(checkImplementation(answer, 'task', 'review', threads), answer)
+  for (const kind of ['ci-fix', 'update']) {
+    assert.throws(() => checkImplementation(answer, 'task', kind, threads), /no-changes is not allowed/)
+  }
+  assert.throws(() => checkImplementation({ ...answer, verification: ' ' }, 'task', 'review', threads), /evidence/)
+  assert.throws(() => checkImplementation({ ...answer, threadReplies: [] }, 'task', 'review', threads), /missing thread/)
+  assert.throws(() => checkImplementation({ ...answer, threadReplies: [replies[0], replies[0]] },
+    'task', 'review', threads), /duplicate thread/)
+  assert.throws(() => checkImplementation({ ...answer, threadReplies: [{ ...replies[0], thread: 3 }, replies[1]] },
+    'task', 'review', threads), /unknown thread 3/)
+  assert.throws(() => checkImplementation({ ...answer, threadReplies: [{ ...replies[0], body: ' ' }, replies[1]] },
+    'task', 'review', threads), /needs an explanation/)
+  assert.throws(() => checkImplementation({ ...answer, threadReplies: [{ ...replies[0], status: 'fixed' }, replies[1]] },
+    'task', 'review', threads), /requires every thread to be already-satisfied/)
+  assert.throws(() => checkImplementation({ ...implementation, threadReplies: [{ ...replies[0], status: 'blocked' }] },
+    'task', 'review', [threads[0]]), /done cannot leave a supplied thread blocked/)
+})
+
+test('checkImplementation: threadReplies are allowed without supplied threads and validated for consistency', () => {
+  const replies = [1, 2, 3, 4, 5].map((thread) => ({ thread, status: 'fixed', body: `Fixed item ${thread}.` }))
+  const empty = { ...implementation, threadReplies: [] }
+  assert.equal(checkImplementation(empty, 'bug-fix', 'human', []), empty)
+  const withReplies = { ...implementation, threadReplies: replies }
+  assert.equal(checkImplementation(withReplies, 'bug-fix', 'human', []), withReplies)
+  const satisfied = {
+    ...implementation,
+    status: 'no-changes',
+    threadReplies: replies.map((r) => ({ ...r, status: 'already-satisfied' })),
+  }
+  assert.equal(checkImplementation(satisfied, 'bug-fix', 'human', []), satisfied)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ thread: 0, status: 'fixed', body: 'Bad index.' }],
+  }, 'bug-fix', 'human', []), /unknown thread 0/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [replies[0], replies[0]],
+  }, 'bug-fix', 'human', []), /duplicate thread 1/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ ...replies[0], body: ' ' }],
+  }, 'bug-fix', 'human', []), /needs an explanation/)
+  assert.throws(() => checkImplementation({
+    ...implementation, threadReplies: [{ ...replies[0], status: 'blocked' }],
+  }, 'bug-fix', 'human', []), /done cannot leave a supplied thread blocked/)
+  assert.throws(() => checkImplementation({
+    ...satisfied, threadReplies: [replies[0]],
+  }, 'bug-fix', 'human', []), /requires every thread to be already-satisfied/)
 })
 
 test('checkImplementation: unrelated needs a reason and is allowed only on a CI fix', () => {
@@ -562,7 +619,7 @@ test('renderSelfReviewInput: the commits, the issue in untrusted, the plan, and 
   assert.match(text, /## The issue\n\n<untrusted>\nTitle: Changelog is empty/)
   assert.match(text, /## Notes of the maintainer\n\n<untrusted>\nMind it\.\n<\/untrusted>/)
   assert.match(text, /- Approach: Guard the nil changelog\./)
-  assert.match(text, /## The implementer's summary\n\n<untrusted>\nGuards the nil\.\n<\/untrusted>\n$/)
+  assert.match(text, /## The implementer's summary\n\n<untrusted>\nGuards the nil\.\n<\/untrusted>\n/)
   assert.doesNotMatch(
     renderSelfReviewInput({ issue, plan, analysis: null, notes: '', summary: 's', base: 'a', head: 'b' }),
     /Notes of the maintainer/,
@@ -1164,7 +1221,7 @@ test('outcomeProblems: a good outcome has none; a foreign branch, bad ids, and m
   assert.ok(has({ result: null, stopped: null, analysis: { ...analysis, verdict: 'great' } }, /analysis: /))
 })
 
-test('touchedAgentFiles lists changes to the agent instructions and tools, at any depth for AGENTS.md', () => {
+test('touchedAgentFiles lists changes to the agent instructions, tools, and opencode config, at any depth', () => {
   const { touchedAgentFiles } = require('./implement')
   const out = [
     '.agents/skills/x/SKILL.md',
@@ -1174,10 +1231,14 @@ test('touchedAgentFiles lists changes to the agent instructions and tools, at an
     'agent-packages/apihub-autonomous-agent/apm.yml',
     'backend/portal-backend/AGENTS.md',
     'backend/portal-backend/CLAUDE.md',
+    'opencode.json',
+    'frontend/ui/opencode.jsonc',
+    '.opencode/agents/frontend-verifier.md',
     'backend/portal-backend/service/x.go',
     'tools/ci/ci-verdict.js',
+    'docs/opencode.json.md',
   ].join('\n')
-  assert.deepEqual(touchedAgentFiles(out), out.split('\n').slice(0, 7))
+  assert.deepEqual(touchedAgentFiles(out), out.split('\n').slice(0, 10))
 })
 
 // ---------------------------------------------------------------------------------------------- /agent update
@@ -1255,6 +1316,22 @@ test('renderSelfReviewInput: an update points at the merge commit and lists the 
     '## Files with conflicts\n\n<untrusted>\n- `a/b.go`\n</untrusted>\n\n## The issue\n',
   )
   assert.doesNotMatch(renderSelfReviewInput({ ...input, kind: 'human' }), /merge commit|Files with conflicts/)
+})
+
+test('all attempt kinds give the implementer and reviewer the same CI verification policy', () => {
+  const getPolicy = (text) => text.split('## Verification policy for the autonomous runner\n\n')[1]
+    .split('still needs a hand-off.')[0]
+  for (const kind of ['initial', 'human', 'review', 'ci-fix', 'update']) {
+    const implementer = renderImplementInput({ ...baseInput, kind })
+    const reviewer = renderSelfReviewInput({ issue, plan, summary: 'Done.', base: 'a', head: 'b', kind })
+    const policy = getPolicy(implementer)
+    assert.ok(policy)
+    assert.equal(getPolicy(reviewer), policy)
+    assert.match(policy, /CI on the published head commit is the final verification gate/)
+    assert.match(policy, /unavailable local integration environment alone is not a blocker/)
+    assert.match(policy, /Never claim those checks passed/)
+    assert.match(policy, /verification unavailable both here and in CI /)
+  }
 })
 
 test('conflictMarkers: real git finds every marker line and nothing that only looks like one', async () => {
@@ -1451,4 +1528,61 @@ test('pushBranch: a refusal for workflow files says that AGENT_PAT has no Workfl
     pushBranch({ env: { AGENT_PAT: PAT }, repo: 'o/r', branch: 'b', previousSha: null, exec: denied }),
     /git push to b failed with 1: remote: Permission denied$/,
   )
+})
+
+test('syncDependencies: reinstalls only when pnpm-lock.yaml differs from baseRef and has no conflicts', async () => {
+  const makeExec = ({ diff = '', installCode = 0, timedOut = false } = {}) => {
+    const calls = []
+    const exec = async (file, args, options) => {
+      calls.push({ file, args, options })
+      if (file === 'git') return { exitCode: 0, stdout: diff, stderr: '', timedOut: false }
+      return {
+        exitCode: installCode,
+        stdout: installCode ? '' : 'Done\n',
+        stderr: installCode ? 'ERR_PNPM_OUTDATED_LOCKFILE' : '',
+        timedOut,
+      }
+    }
+    exec.calls = calls
+    return exec
+  }
+
+  const unchanged = makeExec({ diff: '' })
+  assert.equal(await syncDependencies({ exec: unchanged }), false)
+  assert.equal(unchanged.calls.filter((c) => c.file === 'pnpm').length, 0)
+
+  const skippedConflict = makeExec({ diff: 'pnpm-lock.yaml\n' })
+  assert.equal(
+    await syncDependencies({ exec: skippedConflict, conflicts: ['frontend/ui/package.json'] }),
+    false,
+  )
+  assert.equal(skippedConflict.calls.length, 0)
+
+  const changed = makeExec({ diff: 'pnpm-lock.yaml\n' })
+  assert.equal(await syncDependencies({ exec: changed }), true)
+  assert.deepEqual(changed.calls[0].args, ['diff', '--name-only', 'origin/develop', '--', 'pnpm-lock.yaml'])
+  const install = changed.calls.find((c) => c.file === 'pnpm')
+  assert.deepEqual(install.args, ['install', '--frozen-lockfile'])
+  assert.deepEqual(install.options.env, { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' })
+
+  const failed = makeExec({ diff: 'pnpm-lock.yaml\n', installCode: 1 })
+  await assert.rejects(
+    syncDependencies({ exec: failed }),
+    /pnpm install --frozen-lockfile failed with 1: ERR_PNPM_OUTDATED_LOCKFILE/,
+  )
+})
+
+test('defaultExec: merges extra env options while still stripping secret variables', async () => {
+  process.env.OPENAI_API_KEY = 'sk-test-secret'
+  try {
+    const r = await defaultExec(
+      process.execPath,
+      ['-e', 'console.log(JSON.stringify({ p: process.env.PUPPETEER_SKIP_DOWNLOAD, k: process.env.OPENAI_API_KEY ?? null, t: process.env.GITHUB_TOKEN ?? null }))'],
+      { env: { PUPPETEER_SKIP_DOWNLOAD: '1', GITHUB_TOKEN: 'ghp_smuggled' } },
+    )
+    assert.equal(r.exitCode, 0)
+    assert.deepEqual(JSON.parse(r.stdout.trim()), { p: '1', k: null, t: null })
+  } finally {
+    delete process.env.OPENAI_API_KEY
+  }
 })

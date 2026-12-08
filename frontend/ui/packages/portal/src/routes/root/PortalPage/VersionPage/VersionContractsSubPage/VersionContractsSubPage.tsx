@@ -1,7 +1,7 @@
 import type { NumberSize, ResizeDirection } from 're-resizable'
 import type { FC, MutableRefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import type { Key } from '@portal/entities/keys'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
@@ -48,6 +48,8 @@ import { DdlTableListWithPreview } from './DdlTableListWithPreview'
 import { McpEntityListView } from './McpEntityListView'
 import { McpEntityListWithPreview } from './McpEntityListWithPreview'
 import { McpOverview } from './McpOverview'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
+import { useVersionPageTitle } from '@portal/routes/useVersionPageTitle'
 
 export const VersionContractsSubPage: FC = memo(() => {
   const [searchValue, setSearchValue] = useState('')
@@ -57,6 +59,7 @@ export const VersionContractsSubPage: FC = memo(() => {
     apiType?: ApiType | ContractType
   }>()
   const routeApiType = toRouteApiType(apiType)
+  useVersionPageTitle(PAGE_TITLES.contracts(routeApiType))
   const bodyRef: MutableRefObject<HTMLDivElement | null> = useRef(null)
 
   const [summaryPackageKey, summaryVersionKey] = usePackageParamsWithRef()

@@ -1,5 +1,7 @@
 import type { PackageKind } from '../entities/packages'
 import type { PackageVersion } from '../entities/versions'
+import type { PackageVersionsSortBy } from '../types/sorting'
+import { SORT_BY_CREATED_AT } from '../types/sorting'
 import type { FC } from 'react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { ColumnModel } from '../hooks/table-resizing/useColumnResizing'
@@ -25,23 +27,23 @@ import { CustomChip } from './CustomChip'
 import { ColumnDelimiter } from './ColumnDelimiter'
 import { createComponents } from '../utils/components'
 import { DEFAULT_NUMBER_SKELETON_ROWS } from '../utils/constants'
-import type { VersionStatus } from '../entities/version-status'
-import { DRAFT_VERSION_STATUS, RELEASE_VERSION_STATUS } from '../entities/version-status'
-import { ArrowDown } from '../icons/ArrowDown'
+
+const LAST_REVISION_DATE_COLUMN_TITLE = 'Last Revision Date'
+const FIRST_PUBLICATION_DATE_COLUMN_TITLE = 'First Publication Date'
 
 type VersionsTableProps = {
   value: ReadonlyArray<PackageVersion>
-  versionStatus: VersionStatus
   onClickVersion: (version: PackageVersion | undefined) => void
   isLoading: boolean
+  sortBy: PackageVersionsSortBy
   kind?: PackageKind
 }
 
 export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
   value,
-  versionStatus,
   onClickVersion,
   isLoading,
+  sortBy,
   kind,
 }) => {
   const [containerWidth, setContainerWidth] = useState(DEFAULT_CONTAINER_WIDTH)
@@ -58,13 +60,11 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
     defaultMinColumnSize: 60,
   })
 
+  const isLastRevisionDateSort = sortBy === SORT_BY_CREATED_AT
   const columns: ColumnDef<TableData>[] = useMemo(() => [
     {
       id: VERSION_COLUMN_ID,
-      header: () => <Box display="flex" gap="4px">
-        <CustomTableHeadCell title="Version" />
-        {versionStatus === RELEASE_VERSION_STATUS && <ArrowDown />}
-      </Box>,
+      header: () => <CustomTableHeadCell title="Version" />,
       cell: ({ row: { original: { version } } }) => {
         const { versionKey } = getSplittedVersionKey(version?.key)
         return (
@@ -86,12 +86,13 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
     },
     {
       id: PUBLICATION_DATE_COLUMN_ID,
-      header: () => <Box display="flex" gap="4px">
-        <CustomTableHeadCell title="Publication Date" />
-        {versionStatus === DRAFT_VERSION_STATUS && <ArrowDown />}
-      </Box>,
+      header: () => (
+        <CustomTableHeadCell
+          title={isLastRevisionDateSort ? LAST_REVISION_DATE_COLUMN_TITLE : FIRST_PUBLICATION_DATE_COLUMN_TITLE}
+        />
+      ),
       cell: ({ row: { original: { version } } }) => (
-        <FormattedDate value={version?.createdAt} />
+        <FormattedDate value={isLastRevisionDateSort ? version?.createdAt : version?.firstPublishedAt} />
       ),
     },
     {
@@ -121,7 +122,7 @@ export const VersionsTable: FC<VersionsTableProps> = memo<VersionsTableProps>(({
         )
       },
     },
-  ], [kind, versionStatus])
+  ], [isLastRevisionDateSort, kind])
 
   const data: TableData[] = useMemo(() => value.map(version => ({
     version: version,

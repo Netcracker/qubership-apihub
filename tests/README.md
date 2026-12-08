@@ -4,7 +4,7 @@ The end-to-end suites of APIHUB. They hold no product code and run against a dep
 
 | Suite | What it covers | Runner |
 |-------|----------------|--------|
-| [`postman-collections`](postman-collections/README.md) | The REST API of the portal backend and the agent | Newman 6.2.3 |
+| [`postman-collections`](postman-collections/README.md) | REST APIs and the MCP server | Newman 6.2.3 |
 | [`ui-tests`](ui-tests/README.md) | The Portal and Agents SPAs in a browser | Playwright |
 
 `ui-tests` is part of the pnpm workspace as an Nx project. `postman-collections` is not an Nx project.
@@ -21,6 +21,8 @@ The end-to-end suites of APIHUB. They hold no product code and run against a dep
 | `2_1_Negative_Portal`, `2_2_Negative_Agent` | Negative cases of the Portal API and the agent |
 | `3_1_Stories_Bugs`, `3_2_Stories_Bugs` | Regression cases of stories and bugs |
 | `4_Access_control` | Roles and permissions |
+| `5_Migration` | Independent operations migration tests, including scoped rebuilds |
+| `6_MCP` | MCP transport, discovery, tools, prompts, resources, and authorization against published fixtures |
 
 Other files:
 
@@ -53,7 +55,9 @@ The `plan` job of `ci.yml` picks an E2E tier once per commit:
 
 The `full` tier installs the Helm charts on Kind, runs the default Newman collections, and then the Playwright
 `Portal` project without `@flaky` tests. Both suites run even when one fails, and every report is uploaded as an
-artifact. The Kind run takes about 45 minutes. The workflows and the artifacts are in [CI](../docs/development/ci.md).
+artifact. Kind and both Compose stacks include `5_Migration` and `6_MCP` by default, including manual and nightly
+runs. The Kind run takes about 45 minutes. The workflows and the artifacts are in
+[CI](../docs/development/ci.md).
 
 ## Manual runs
 
@@ -81,10 +85,12 @@ Start a stack as described in [Run APIHUB locally](../docs/development/local-run
 [Debugging](../docs/development/debugging.md): it shows how to run one Newman collection and how to open Playwright in
 UI mode. The environment variables of `ui-tests` are in its [README](ui-tests/README.md#environment-variables).
 
-## Manual regression cases
+## Regression cases
 
-[`ui-tests/docs/regression/`](ui-tests/docs/regression/) holds the regression cases that people run by hand for
-features without an automated test, such as the linter, personal access tokens, and the playground.
+[`ui-tests/docs/regression/`](ui-tests/docs/regression/) holds the regression cases of UI features, one file per
+feature. A case with an **Automation** line says whether a Playwright test runs it, skips it, or whether people run it
+by hand (`manual`), as in the API Quality files. The older files, such as personal access tokens and the playground,
+hold manual cases only.
 
 ## When to update the suites
 

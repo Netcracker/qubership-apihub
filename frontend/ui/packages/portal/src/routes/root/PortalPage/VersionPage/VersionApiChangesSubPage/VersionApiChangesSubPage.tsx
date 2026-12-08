@@ -1,5 +1,5 @@
 import { type FC, memo, useMemo, useState } from 'react'
-import { NavLink, useParams } from 'react-router-dom'
+import { NavLink, useParams } from 'react-router'
 import { Box, Link, styled } from '@mui/material'
 
 import { CATEGORY_OPERATION } from '@netcracker/qubership-apihub-ui-shared/components/ChangesTooltip'
@@ -45,6 +45,8 @@ import { useVersionTabApiTypes } from '../useVersionTabApiTypes'
 import { VersionErrorIndicatorWithFetch } from '../VersionErrorIndicatorWithFetch'
 import { ApiChangesCard } from './ApiChangesCard'
 import { ApiChangesNavigation } from './ApiChangesNavigation'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
+import { useVersionPageTitle } from '@portal/routes/useVersionPageTitle'
 
 // High Order Component //
 export const VersionApiChangesSubPage: FC = memo(() => {
@@ -53,6 +55,7 @@ export const VersionApiChangesSubPage: FC = memo(() => {
     apiType?: ApiType | ContractType
   }>()
   const routeApiType = toRouteApiType(apiType)
+  useVersionPageTitle(PAGE_TITLES.apiChanges(routeApiType))
   const [apiKindFilter] = useApiKindSearchFilter()
   const [apiAudienceFilter] = useApiAudienceSearchFilter()
   const [selectedTag] = useTagSearchFilter()

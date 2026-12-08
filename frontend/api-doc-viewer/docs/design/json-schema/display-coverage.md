@@ -31,8 +31,13 @@ JSON Schema stack also renders AsyncAPI headers, payload and channel parameters.
 
 | Viewer | Props |
 | --- | --- |
-| `JsonSchemaViewer` | `schema`, `expandedDepth`, `displayMode`, `devMode`, `initialLevel`, `customizationOptions`, `topLevelPropsMediaTypes` |
+| `JsonSchemaViewer` | `schema`, `expandedDepth`, `displayMode`, `devMode`, `initialLevel`, `customizationOptions`, `topLevelPropsMediaTypes`, `firstRowPrecededBy` |
 | `JsonSchemaDiffsViewer` | same except `topLevelPropsMediaTypes`, plus `diffMetaKeys`, `diffTypes` (placeholder — accepted, ignored), `hideUnchangedNodes` (default `true`) |
+
+`firstRowPrecededBy` is an opt-in hook for embedding viewers (OpenAPI): the `data-precededby` of the
+first rendered row — the root title row, or with `suppressRootNestingIndicator` the root's first
+child. Without it every row keeps its own spacing (a `data-precededby` attribute on the viewer itself
+is ignored).
 
 `customizationOptions.headerRowTitle` replaces the root title; `suppressRootNestingIndicator`
 flattens a synthetic wrapper schema into a top-level property list (used by AsyncAPI).
@@ -82,9 +87,12 @@ A `Properties` / `Items` header row (`NestingIndicatorTitleRow`) precedes a node
 Hidden for the root when `suppressRootNestingIndicator` is set, and for boolean
 `additionalProperties`.
 
-### Content rows (detailed display mode only)
+### Content rows
 
 Order follows `SchemaNodePlainContent`; visibility comes from `resolvePlainPropertyNodeVisibility`.
+Every row except **Extensions** is an annotation and shows in `detailed` display mode only;
+Extensions show in both modes (`JSON_SCHEMA_PROPERTY_CONTENT_ROW_CATEGORIES`,
+[../shared/features/display-mode-annotations.md](../shared/features/display-mode-annotations.md)).
 
 | UI element | Condition | Visibility flag |
 | --- | --- | --- |
@@ -131,6 +139,20 @@ state is precomputed by next-data-model; the viewer reads it through `JsonSchema
 | Hiding unchanged nodes | runs of unchanged siblings behind `Show N unchanged node(s)` | [features/hiding-unchanged-nodes.md](features/hiding-unchanged-nodes.md) |
 | Extensions | diffs continue inside the embedded `JsoDiffsViewer` | [../jso/features/diffs.md](../jso/features/diffs.md) |
 
+### Known limitation — circular references and the changes summary
+
+For a merged document with an object-identity cycle (YAML aliases / resolved `$ref`s), an object
+whose subtree loops back to an ancestor that api-diff's `aggregateDiffsWithRollup` has not
+finished yet receives **no** aggregated-diffs rollup. Its tree node then builds an empty changes
+summary, so collapsed-node markers and combiner-option round markers can be missing. The
+combiner option button compensates at read time
+(`JsonSchemaCombinerSelectorRowResolver.resolveDirectNodeChangesSummary` — unions the summaries
+of the option's direct children/nested nodes); this covers a back-edge one level below the
+option (sample `013-one-of-variant-properties-changed`) but not a deeper one. Root cause and a
+proper fix are tracked in
+[qubership-apihub#1140](https://github.com/Netcracker/qubership-apihub/issues/1140) — once the
+rollup is complete in api-diff, the fallback is to be removed.
+
 ## Not displayed
 
 | Item | Tag | Notes |
@@ -151,10 +173,10 @@ state is precomputed by next-data-model; the viewer reads it through `JsonSchema
 
 | Suite | Stories | Fixtures |
 | --- | ---: | --- |
-| `JSON Schema Suite` (types, validations, value range, combiners, circular, description) | 515 | `packages/samples/json-schema/` |
+| `JSON Schema Suite` (types, validations, value range, combiners, circular, description) | 520 | `packages/samples/json-schema/` |
 | `JSON Schema Suite (Extensions)` | 13 | `packages/samples/json-schema/extensions/` |
 | `JSON Schema Suite (Performance)` | 1 | `packages/samples/json-schema/performance-tests/` |
-| `JSON Schema Diffs Suite` | 1148 | `packages/samples/json-schema-diffs/` |
+| `JSON Schema Diffs Suite` | 1149 | `packages/samples/json-schema-diffs/` |
 | `JSON Schema Diffs Suite (Extensions)` | 104 | `packages/samples/json-schema-diffs/extensions/` |
 | `JSON Schema Diffs Suite (Hiding Unchanged Nodes)` | 18 | `packages/samples/json-schema-diffs/hiding-unchanged-rows/` |
 | `JSON Schema Diffs Suite (Node Changes Summary)` | 18 | `packages/samples/json-schema-diffs/node-changes-summary/` |

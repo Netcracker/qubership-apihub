@@ -5,11 +5,13 @@ import { PackageSettingsNavigation } from './PackageSettingsNavigation'
 import { PackageSettingsBody } from './PackageSettingsBody'
 import type { PackageSettingsPageRoute } from '../../../../routes'
 import { GENERAL_PAGE } from '../../../../routes'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackage } from '../../usePackage'
 import { NoPackagePlaceholder } from '../../NoPackagePlaceholder'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 
 export const PackageSettingsPage: FC = memo(() => {
   const [menuItem] = useActiveTabs()
@@ -17,6 +19,7 @@ export const PackageSettingsPage: FC = memo(() => {
 
   const { packageId, groupId } = useParams()
   const [packageObject, isPackageLoading] = usePackage({ packageKey: packageId ?? groupId ?? '', showParents: true })
+  useDocumentTitle(PAGE_TITLES.packageSettings(menuItem, packageObject?.name))
 
   return (
     <ActiveTabContentContext.Provider value={menuItem as PackageSettingsPageRoute}>

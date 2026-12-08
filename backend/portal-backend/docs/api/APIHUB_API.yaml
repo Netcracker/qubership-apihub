@@ -3220,16 +3220,22 @@ paths:
             example: "app.kubernetes.io/version:release-2022.4-20230228.094427-171"
         - name: sortBy
           in: query
-          description: Sort versions by version name or creation date
+          description: |
+            Sort key for the version list.
+            * `version` — version name (lexicographic order).
+            * `createdAt` — publication time of the latest revision (same meaning as `createdAt` on each list item).
+            * `firstPublishedAt` — publication time of the first revision of each version name; publishing a new
+              revision does not change this sort key.
           schema:
             type: string
             enum:
               - version
               - createdAt
+              - firstPublishedAt
             default: version
         - name: sortOrder
           in: query
-          description: Sorting order
+          description: Sorting order (`asc` or `desc`).
           schema:
             type: string
             enum:
@@ -13768,6 +13774,7 @@ components:
         - version
         - status
         - createdAt
+        - firstPublishedAt
         - createdBy
       properties:
         version:
@@ -13780,8 +13787,13 @@ components:
           $ref: "#/components/schemas/Principal"
         createdAt:
           type: string
-          description: Date of package creation.
+          description: Publication time of the returned revision.
           format: datetime
+        firstPublishedAt:
+          type: string
+          description: |
+            Publication time of the first revision of the version. Publishing a new revision does not change it.
+          format: date-time
         versionLabels:
           description: List of version labels.
           type: array

@@ -110,7 +110,7 @@ http {
 
         # Long-lived backend streams (MCP streamable HTTP, AI chat SSE).
         # Keep this location before the generic /api proxy below.
-        location ~ ^/api/v1/(?:mcp/|ai-chat/chats/[^/]+/messages/stream$) {
+        location ~ ^/api/v1/(?:mcp(?:/|$)|ai-chat/chats/[^/]+/messages/stream$) {
             add_header Cache-Control "no-store" always;
             add_header X-Accel-Buffering       "no"                              always;
             add_header X-Content-Type-Options  "nosniff"                         always;

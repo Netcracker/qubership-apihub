@@ -19,7 +19,7 @@ import { usePackage } from '@portal/routes/root/usePackage'
 import { useAgents } from '../hooks/api/useAgents'
 import { useNamespaces } from '../hooks/api/useNamespaces'
 import { type PlaygroundCustomServer, useCustomServersPackageMap } from '../hooks/useCustomServersPackageMap'
-import { generatePath, useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useServiceNames } from '../hooks/api/useServiceNames'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PopupProps } from '@netcracker/qubership-apihub-ui-shared/components/PopupDelegate'
@@ -166,9 +166,7 @@ const buildAgentProxyUrl = (
   service: string,
   additionalPath: string,
 ): string => {
-  return generatePath(`:baseUrl/${getAgentProxyServerUrl(prefixPath, service, cloud, namespace, additionalPath)}`, {
-    baseUrl,
-  })
+  return `${baseUrl}${getAgentProxyServerUrl(prefixPath, service, cloud, namespace, additionalPath)}`
 }
 
 const isUrlAlreadyExist = (urls: readonly string[], url: string | undefined): boolean => {

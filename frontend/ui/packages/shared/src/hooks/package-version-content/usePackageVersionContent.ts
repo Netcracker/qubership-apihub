@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '../../utils/types'
 import {
   toVersionContractsSummary,
@@ -42,8 +42,8 @@ export async function getPackageVersionContent(
   includeOperations: boolean = false,
   includeGroups: boolean = false,
 ): Promise<PackageVersionContentDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     includeSummary: { value: includeSummary },

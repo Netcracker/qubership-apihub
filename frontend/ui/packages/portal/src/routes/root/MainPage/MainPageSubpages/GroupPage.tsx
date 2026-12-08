@@ -3,7 +3,7 @@ import React, { memo, useMemo } from 'react'
 import { usePackage } from '../../usePackage'
 import { Box, IconButton } from '@mui/material'
 import { PackageBreadcrumbs } from '../../PackageBreadcrumbs'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useFavorPackage } from '../useFavorPackage'
 import { useDisfavorPackage } from '../useDisfavorPackage'
 import { FavoriteIconButton } from '../FavoriteIconButton'
@@ -17,11 +17,14 @@ import { usePackageActivityHistory } from '../../useActivityHistory'
 import { MainPageCard } from '@portal/routes/root/MainPage/MainPageCard'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 import { isBoolean } from '@netcracker/qubership-apihub-ui-shared/utils/types'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 
 export const GroupPage: FC = memo(() => {
   const { groupId: groupKey = '' } = useParams()
 
   const [groupPackage] = usePackage({ packageKey: groupKey, showParents: true, cacheTime: 1000 })
+  useDocumentTitle(PAGE_TITLES.group(groupPackage?.name))
 
   const [favorPackage] = useFavorPackage(groupKey)
   const [disfavorPackage] = useDisfavorPackage(groupKey)

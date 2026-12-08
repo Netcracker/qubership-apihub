@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type {
   McpCollection,
@@ -70,9 +70,9 @@ async function getMcpEntityDetails(
   collection: McpCollection,
   mcpEntityId: Key,
 ): Promise<McpContractEntityDetailsDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const encodedMcpEntityId = encodeURIComponent(mcpEntityId)
+  const packageId = packageKey
+  const versionId = versionKey
+  const encodedMcpEntityId = mcpEntityId
 
   const pathPattern = '/packages/:packageId/versions/:versionId/mcp/:apiEntity/:mcpEntityId'
   return requestJson<McpContractEntityDetailsDto>(

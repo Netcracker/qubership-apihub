@@ -1,5 +1,5 @@
 import { type FC, memo, type ReactNode } from 'react'
-import { type RouteObject, createBrowserRouter, createRoutesFromElements, Navigate, Route, useParams } from 'react-router-dom'
+import { type RouteObject, createBrowserRouter, createRoutesFromElements, Navigate, Route, useParams } from 'react-router'
 
 import { ErrorPage, NOT_FOUND_TITLE } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'

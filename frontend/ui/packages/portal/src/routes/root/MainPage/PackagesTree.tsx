@@ -24,7 +24,7 @@ import type { ColumnDef, ColumnSizingInfoState, ColumnSizingState, OnChangeFn } 
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { getGroupPath } from '../../NavigationProvider'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'

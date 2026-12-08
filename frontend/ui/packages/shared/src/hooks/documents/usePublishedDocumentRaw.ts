@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import type { IsLoading } from '../../utils/aliases'
 import { toFormattedJsonString } from '../../utils/strings'
 import { getPackageRedirectDetails } from '../../utils/redirects'
@@ -48,9 +48,9 @@ export async function getPublishedDocumentRawBlob(
   versionKey: Key,
   slug: Key,
 ): Promise<Response> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const fileId = encodeURIComponent(slug)
+  const packageId = packageKey
+  const versionId = versionKey
+  const fileId = slug
 
   const pathPattern = '/packages/:packageId/versions/:versionId/files/:fileId/raw'
   return await requestBlob(

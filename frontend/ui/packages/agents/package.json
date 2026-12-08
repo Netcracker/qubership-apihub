@@ -1,6 +1,6 @@
 {
   "name": "@netcracker/qubership-apihub-ui-agents",
-  "version": "3.12.0",
+  "version": "4.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Netcracker/qubership-apihub.git",
@@ -36,35 +36,34 @@
     "@mui/system": "5.18.0",
     "@mui/x-date-pickers": "5.0.9",
     "@netcracker/qubership-apihub-api-processor": "workspace:^",
-    "@remix-run/router": "1.23.4",
     "@tanstack/query-core": "^4.43.0",
     "@tanstack/react-query": "^4.43.0",
     "@tanstack/react-query-devtools": "^4.43.0",
     "@tanstack/react-table": "8.8.0",
     "@tanstack/table-core": "8.8.0",
     "@types/lodash-es": "^4.17.12",
-    "comlink": "4.4.1",
-    "dayjs": "^1.11.21",
+    "comlink": "4.4.2",
+    "dayjs": "^1.11.23",
     "graphql": "^16.6.0",
     "js-file-download": "0.4.12",
     "lodash-es": "^4.18.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "7.39.7",
-    "react-router-dom": "6.30.6",
+    "react-router": "7.18.7",
     "react-use": "^17.6.0",
     "ts-event-bus": "4.1.1",
     "uuid": "^11.1.0"
   },
   "devDependencies": {
     "@netcracker/qubership-apihub-ui-shared": "workspace:*",
-    "@types/cors": "2.8.13",
+    "@types/cors": "2.8.19",
     "@types/express": "4.17.17",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "catalog:",
     "buffer": "5.7.1",
-    "cors": "2.8.5",
+    "cors": "2.8.6",
     "eslint": "8.57.1",
     "express": "5.2.1",
     "nodemon": "2.0.20",
@@ -72,8 +71,7 @@
     "rollup-plugin-visualizer": "5.9.0",
     "typescript": "catalog:",
     "unplugin-fonts": "^2.0.0",
-    "vite": "catalog:",
-    "vite-plugin-monaco-editor": "1.1.0"
+    "vite": "catalog:"
   },
   "nx": {
     "name": "ui-agents"

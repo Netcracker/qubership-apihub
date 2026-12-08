@@ -13,7 +13,7 @@ import {
 } from '@mui/material'
 import type { FC, RefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { useFavorPackage } from './useFavorPackage'
 import { useDisfavorPackage } from './useDisfavorPackage'
 import { useTextSearchParam } from '../useTextSearchParam'

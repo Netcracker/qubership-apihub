@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { ContractError } = require('./contract')
-const { callAgent } = require('./agent-call')
+const { callAgent, failureDetail } = require('./agent-call')
 const log = require('./log')
 
 const lines = []
@@ -149,4 +149,80 @@ test('callAgent: check runs on the valid output and its ContractError fails the 
     { check: () => { ran = true } },
   )
   assert.equal(ran, false)
+})
+
+test('callAgent: a failed run with a generic server error event extracts the matching level=ERROR from stderr', async () => {
+  const stack = Array.from({ length: 12 }, (_, i) => `    at frame${i} (/$bunfs/root/chunk-${i}.js:50:${i})`).join('\\n')
+  const stderrTail = [
+    'timestamp=2026-12-08T08:16:01.601Z level=ERROR run=c0448c72 message="failed to read file" error="ProviderModelNotFoundError: earlier"',
+    `timestamp=2026-12-08T08:16:01.620Z level=ERROR run=c0448c72 message=failed ref=err_81e48ad2 error="ProviderModelNotFoundError: Model not found: openai/gpt-6.2-sol." cause="ProviderModelNotFoundError: Model not found: openai/gpt-6.2-sol.\\n${stack}"`,
+    'timestamp=2026-12-08T08:16:01.621Z level=INFO run=c0448c72 message="disposing instance" directory=/work',
+  ].join('\n')
+  const eventsText = [
+    { type: 'error', error: { name: 'UnknownError', data: { message: 'Model not found: openai/gpt-6.2-sol.' } } },
+    {
+      type: 'error',
+      error: {
+        name: 'UnknownError',
+        data: { message: 'Unexpected server error. Check server logs for details.', ref: 'err_81e48ad2' },
+      },
+    },
+  ]
+    .map((e) => JSON.stringify(e))
+    .join('\n')
+
+  const { error } = await call({ exitCode: 1, eventsText, stderrTail })
+  assert.equal(error.message, 'verifier exited with 1: ProviderModelNotFoundError: Model not found: openai/gpt-6.2-sol.')
+})
+
+test('callAgent: a failed run prefers a specific error event from the JSON stream over info stderr', async () => {
+  const eventsText = JSON.stringify({
+    type: 'error',
+    error: { name: 'APIError', data: { message: 'Rate limit reached for gpt-6.2-sol' } },
+  })
+  const stderrTail = 'timestamp=2026-12-08T08:16:01.621Z level=INFO run=c0448c72 message="disposing instance"'
+  const { error } = await call({ exitCode: 1, eventsText, stderrTail })
+  assert.equal(error.message, 'verifier exited with 1: APIError: Rate limit reached for gpt-6.2-sol')
+})
+
+test('failureDetail: handles stderr-only level=ERROR, ref lookup, fallback to earlier specific event, and clipping', () => {
+  // No JSON events: reads the last level=ERROR line and ignores trailing stack traces and INFO lines.
+  const stderrOnly = [
+    'timestamp=2026-12-08T08:16:01.000Z level=ERROR message="first failure"',
+    'timestamp=2026-12-08T08:16:01.500Z level=ERROR message=failed error="ConfigInvalidError: bad config" cause="trace\\n  at x"',
+    'timestamp=2026-12-08T08:16:01.600Z level=INFO message="disposing instance"',
+  ].join('\n')
+  assert.equal(failureDetail([], stderrOnly), 'ConfigInvalidError: bad config')
+
+  // Matches the ref on an earlier level=ERROR line when a later unrelated level=ERROR appears after it.
+  const multiRef = [
+    'timestamp=2026-12-08T08:16:01.100Z level=ERROR ref=err_1 error="FirstError: matched by ref"',
+    'timestamp=2026-12-08T08:16:01.200Z level=ERROR ref=err_2 error="SecondError: different ref"',
+  ].join('\n')
+  assert.equal(
+    failureDetail(
+      [{ name: 'UnknownError', data: { message: 'Unexpected server error. Check server logs for details.', ref: 'err_1' } }],
+      multiRef,
+    ),
+    'FirstError: matched by ref',
+  )
+
+  // When stderr has no level=ERROR line and the last event is generic, falls back to an earlier specific event.
+  assert.equal(
+    failureDetail(
+      [
+        { name: 'UnknownError', data: { message: 'Model not found: openai/gpt-6.2-sol.' } },
+        { name: 'UnknownError', data: { message: 'Unexpected server error. Check server logs for details.' } },
+      ],
+      'level=INFO message="disposing instance"',
+    ),
+    'Model not found: openai/gpt-6.2-sol.',
+  )
+
+  // Long extracted error messages are clipped from the start (not from the end).
+  const longMessage = 'Start of the error: ' + 'x'.repeat(600)
+  const clipped = failureDetail([{ name: 'APIError', data: { message: longMessage } }], '')
+  assert.equal(clipped.length, 500)
+  assert.ok(clipped.startsWith('APIError: Start of the error: '))
+  assert.ok(clipped.endsWith('…'))
 })

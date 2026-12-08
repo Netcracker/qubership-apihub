@@ -21,7 +21,7 @@ import { isEmpty, isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/util
 import { REF_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import type { ListChildComponentProps } from 'react-window'
 import { FixedSizeList } from 'react-window'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import InfiniteLoader from 'react-window-infinite-loader'
 import type { Size } from 'react-virtualized-auto-sizer'
 import AutoSizer from 'react-virtualized-auto-sizer'

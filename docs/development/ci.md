@@ -56,7 +56,7 @@ half-way.
 | `charts` | always | lints and validates the product chart and the agent chart |
 | `go` | a Go module is affected | builds and tests the affected Go modules and checks that the binaries exist |
 | `java` | a Java project is affected | builds and tests the Maven reactor through `nx run java-task-consumer:build` |
-| `screenshot-tests` | `api-doc-viewer`, `apispec-view`, or `class-view` is affected | builds the Storybook and compares screenshots in a Chrome container |
+| `screenshot-tests` | `api-doc-viewer` or `class-view` is affected | builds the Storybook and compares screenshots in a Chrome container |
 | `js-images`, `go-images`, `java-images` | the run may publish | build or retag the eight images after the tests of their language pass |
 | `e2e` | the E2E tier is not `none` | runs `e2e-tests-kind.yml` against this run's images |
 | `storybooks` | push (not a pull request) that may publish | stores the six Storybooks in `ghcr.io` |
@@ -137,8 +137,9 @@ The `smoke` tier (the `1_1_Smoke_Portal` collection and the `@smoke` Playwright 
 but `plan` does not select it.
 
 The default collections come from [`tools/ci/e2e-collections.sh`](../../tools/ci/e2e-collections.sh):
-`1_1_Smoke_Portal`, `1_3_Linter_Portal`, `2_1_Negative_Portal`, `3_1_Stories_Bugs`, `3_2_Stories_Bugs`, and
-`4_Access_control`, plus `1_2_Smoke_Agent` on Kind when the agent is deployed. Print the list for a runtime with:
+`1_1_Smoke_Portal`, `1_3_Linter_Portal`, `2_1_Negative_Portal`, `3_1_Stories_Bugs`, `3_2_Stories_Bugs`,
+`4_Access_control`, `5_Migration`, and `6_MCP`, plus `1_2_Smoke_Agent` on Kind when the agent is deployed.
+Print the list for a runtime with:
 
 ```bash
 bash tools/ci/e2e-collections.sh kind "" full true

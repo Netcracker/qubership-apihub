@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -48,7 +47,7 @@ func init() {
 func main() {
 	systemInfoService, err := service.NewSystemInfoService()
 	if err != nil {
-		panic(err)
+		log.Fatalf("Failed to load configuration: %v", err)
 	}
 	resp := responder.NewResponder(systemInfoService.ShowDebugInResponse())
 	if err := utils.ValidateTLSAtStartup(); err != nil {
@@ -151,6 +150,7 @@ func main() {
 	versionResultRepository := repository.NewVersionResultRepository(cp)
 	lintResultRepository := repository.NewLintResultRepository(cp)
 	scoringRepository := repository.NewScoringRepository(cp)
+	aiLintStatsRepository := repository.NewAiLintStatsRepository(cp)
 
 	linterConfigService := service.NewLinterConfigService(systemInfoService)
 	linterSelectorService := service.NewLinterSelectorService(ruleSetRepository, linterConfigService)
@@ -169,7 +169,7 @@ func main() {
 		log.Fatalf("Failed to create AiOas executor: %s", err.Error())
 	}
 
-	docTaskProcessor := service.NewDocTaskProcessor(docLintTaskRepository, ruleSetRepository, docResultRepository, lintResultRepository, apihubClient, spectralExecutor, aiOasExecutor, executorId, systemInfoService.GetSpectralLinterWorkers(), systemInfoService.GetAiLinterWorkers(), docTaskNotify)
+	docTaskProcessor := service.NewDocTaskProcessor(docLintTaskRepository, ruleSetRepository, docResultRepository, lintResultRepository, aiLintStatsRepository, apihubClient, spectralExecutor, aiOasExecutor, executorId, systemInfoService.GetSpectralLinterWorkers(), systemInfoService.GetAiLinterWorkers(), docTaskNotify)
 
 	validationService := service.NewValidationService(versionLintTaskRepository, versionResultRepository, lintResultRepository, ruleSetRepository, docLintTaskRepository, versionTaskProcessor, apihubClient, executorId, versionTaskNotify)
 	publishEventListener := service.NewPublishEventListener(olricProvider, validationService)
@@ -180,7 +180,7 @@ func main() {
 	mcpService := service.NewMCPService(validationService, authorizationService)
 	mcpController := controller.NewMCPController(mcpService)
 	mcpHandler := mcpController.MakeMCPServer()
-	r.Handle("/api/v1/mcp/", authenticator.SecureMCP(mcpHandler))
+	registerMCPRoutes(r, authenticator.SecureMCP(mcpHandler))
 
 	validationController := controller.NewValidationController(validationService, authorizationService, resp)
 	validationResultController := controller.NewValidationResultController(validationService, authorizationService, resp)
@@ -341,7 +341,7 @@ func makeServer(systemInfoService service.SystemInfoService, r *mux.Router) *htt
 	corsHandler := handlers.CORS(corsOptions...)(r)
 	compressedHandler := handlers.CompressHandler(corsHandler)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/v1/mcp/") {
+		if midldleware.IsMCPPath(r.URL.Path) {
 			corsHandler.ServeHTTP(w, r)
 			return
 		}
@@ -353,4 +353,10 @@ func makeServer(systemInfoService service.SystemInfoService, r *mux.Router) *htt
 		Addr:        listenAddr,
 		ReadTimeout: 60 * time.Second,
 	}
+}
+
+func registerMCPRoutes(r *mux.Router, handler http.Handler) {
+	// Some MCP clients strip the trailing slash before sending requests, so both forms are registered.
+	r.Handle("/api/v1/mcp", handler)
+	r.Handle("/api/v1/mcp/", handler)
 }
