@@ -63,10 +63,12 @@ function printTypedValue(
       `${field}: ${printTypedValue(fieldValue, properties[field]?.typeDef, components)}`))
   }
 
-  // A list type is inline (`type.kind === 'list'`) — recurse with the item type.
-  if (isGraphApiListDefinition(typeDef) && Array.isArray(value)) {
+  // A list type is inline (`type.kind === 'list'`) — recurse with the item type (including singleton-list coercion).
+  if (isGraphApiListDefinition(typeDef)) {
     const itemTypeDef = typeDef.type.items?.typeDef
-    return printListLiteral(value.map(item => printTypedValue(item, itemTypeDef, components)))
+    return Array.isArray(value)
+      ? printListLiteral(value.map(item => printTypedValue(item, itemTypeDef, components)))
+      : printTypedValue(value, itemTypeDef, components)
   }
 
   return printValueLiteral(value)

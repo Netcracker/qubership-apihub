@@ -238,8 +238,12 @@ function collectLinkDirective(directive: ConstDirectiveNode, linked: LinkedDirec
   if (url?.kind !== Kind.STRING || !url.value) {
     return
   }
+  const alias = getDirectiveArgumentValue(directive, 'as')
+  if (isInvalidLinkAlias(alias)) {
+    return
+  }
   linked.links.add(directive)
-  const namespace = resolveLinkNamespace(url.value, getDirectiveArgumentValue(directive, 'as'))
+  const namespace = resolveLinkNamespace(url.value, alias)
   if (namespace && GRAPHQL_NAME_PATTERN.test(namespace)) {
     linked.namespaces.add(`${namespace}__`)
   }
@@ -253,11 +257,15 @@ function getDirectiveArgumentValue(directive: ConstDirectiveNode, argName: strin
   return directive.arguments?.find(argument => argument.name.value === argName)?.value
 }
 
-function resolveLinkNamespace(url: string, alias: ValueNode | undefined): string | undefined {
-  if (alias) {
-    return alias.kind === Kind.STRING ? alias.value : undefined
+function isInvalidLinkAlias(alias: ConstValueNode | undefined): boolean {
+  if (!alias || alias.kind === Kind.NULL) {
+    return false
   }
-  return extractNamespaceFromUrl(url)
+  return alias.kind !== Kind.STRING || !GRAPHQL_NAME_PATTERN.test(alias.value)
+}
+
+function resolveLinkNamespace(url: string, alias: ConstValueNode | undefined): string | undefined {
+  return alias?.kind === Kind.STRING ? alias.value : extractNamespaceFromUrl(url)
 }
 
 function registerLinkImports(imports: ConstValueNode, linked: LinkedDirectives): void {
@@ -394,7 +402,17 @@ function observeExternalDirectiveArgument(argument: ExternalDirectiveArgument, v
       enumValues.forEach(item => argument.values.add(item.value))
     }
   }
-  argument.shape = argument.shape === undefined || argument.shape === shape ? shape : ARGUMENT_SHAPE.SCALAR
+  argument.shape = mergeArgumentShape(argument.shape, shape)
+}
+
+function mergeArgumentShape(current: ArgumentShape | undefined, next: ArgumentShape): ArgumentShape {
+  if (current === undefined || current === next) {
+    return next
+  }
+  const isEnumAndEnumList =
+    (current === ARGUMENT_SHAPE.ENUM && next === ARGUMENT_SHAPE.ENUM_LIST) ||
+    (current === ARGUMENT_SHAPE.ENUM_LIST && next === ARGUMENT_SHAPE.ENUM)
+  return isEnumAndEnumList ? ARGUMENT_SHAPE.ENUM_LIST : ARGUMENT_SHAPE.SCALAR
 }
 
 function getAstNodeKind(node: unknown): Kind | undefined {

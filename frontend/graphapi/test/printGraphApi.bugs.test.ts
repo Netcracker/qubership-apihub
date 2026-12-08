@@ -69,6 +69,22 @@ describe('bugs in printing GraphAPI', () => {
     })
   })
 
+  it('should print a singleton enum argument for a list type unquoted and round-trip it', () => {
+    const original = `
+      enum Mode { UPPER LOWER }
+      directive @format(values: [Mode]) on FIELD_DEFINITION
+      type Query { product: String @format(values: UPPER) }
+    `
+    const actual = printGraphApi(buildGraphApi(original))
+
+    expect(actual).toContain('values: UPPER')
+    expect(actual).not.toContain('values: "UPPER"')
+
+    const reparsed = buildSchema(actual)
+    const fieldNode = reparsed.getQueryType()!.getFields().product.astNode!
+    expect(getDirectiveValues(reparsed.getDirective('format')!, fieldNode)).toEqual({ values: ['UPPER'] })
+  })
+
   it('should omit synthetic enum definitions while printing their directive arguments unquoted', () => {
     const schema = buildGraphApi(`
       enum SyntheticPurpose {

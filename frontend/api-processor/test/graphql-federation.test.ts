@@ -71,6 +71,8 @@ describe('GraphQL federation SDL', () => {
     ['an invalid import alias', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: [{ name: "@shareable", as: { name: "@shared" } }])\ntype Query @shared { product: String }', '@shared'],
     ['the default namespace after aliasing', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", as: "fed")\ntype Query @federation__shareable { product: String }', '@federation__shareable'],
     ['a non-string link alias falling back to default namespace', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", as: 123)\ntype Query @federation__shareable { product: String }', '@federation__shareable'],
+    ['an unused non-string link alias', 'extend schema @link(url: "https://example.com/custom/v1.0", as: 123)\ntype Query { product: String }', '@link'],
+    ['an unused invalid-name link alias', 'extend schema @link(url: "https://example.com/custom/v1.0", as: "123-bad")\ntype Query { product: String }', '@link'],
   ])('should reject %s', (_, source, directive) => {
     expect(() => parseGraphQLSource(source)).toThrow(`Unknown directive "${directive}".`)
   })
@@ -166,6 +168,7 @@ describe('GraphQL federation SDL', () => {
 
   test.each([
     ['', 'federation', '"FieldSet"', 'FieldSet'],
+    [', as: null', 'federation', '"FieldSet"', 'FieldSet'],
     [', as: "fed"', 'fed', '{ name: "FieldSet", as: "MyFieldSet" }', 'MyFieldSet'],
   ])('should accept namespace directives and imported types with link options %s', (alias, namespace, importedType, typeName) => {
     const source = `
@@ -299,7 +302,39 @@ describe('GraphQL federation SDL', () => {
     expect(printGraphApi(normalizeGraphQL(schema))).toBe(printed)
   })
 
-  test.each(['"UPPER"', '[UPPER]', '[]', '[null]', '[UPPER, "LOWER"]', '{ mode: UPPER }'])(
+  test('should infer a sorted synthetic list enum for mixed singleton and list enum usages', () => {
+    const source = `
+      extend schema @link(url: "https://example.com/custom/v1.0", import: ["@custom"])
+      type Query {
+        first: String @custom(mode: UPPER)
+        second: String @custom(mode: [LOWER])
+        third: String @custom(mode: [LOWER, UPPER])
+      }
+    `
+    const schema = parseGraphQLSource(source)
+    const definition = schema.components?.enums?.LinkedDirectiveEnum_custom_mode
+    expect(definition?.synthetic).toBe(true)
+    expect(Object.keys(definition?.type.values ?? {})).toEqual(['LOWER', 'UPPER'])
+    expect(schema.components?.directives?.custom.args?.mode.typeDef).toEqual({
+      type: {
+        kind: 'list',
+        items: { typeDef: { $ref: '#/components/enums/LinkedDirectiveEnum_custom_mode' } },
+      },
+    })
+
+    const printed = printGraphApi(schema)
+    expect(printed).toContain('mode: UPPER')
+    expect(printed).toContain('mode: [LOWER]')
+    expect(printed).toContain('mode: [LOWER, UPPER]')
+    expect(printed).not.toContain('"UPPER"')
+    expect(printed).not.toContain('"LOWER"')
+    expect(printed).not.toContain('enum ')
+    const roundTripped = parseGraphQLSource(printed)
+    expect(roundTripped).toEqual(schema)
+    expect(printGraphApi(normalizeGraphQL(schema))).toBe(printed)
+  })
+
+  test.each(['"UPPER"', '[]', '[null]', '[UPPER, "LOWER"]', '{ mode: UPPER }'])(
     'should fall back to an opaque scalar for mixed enum and %s argument usages', (value) => {
       const source = `
         extend schema @link(url: "https://example.com/custom/v1.0", import: ["@custom"])
