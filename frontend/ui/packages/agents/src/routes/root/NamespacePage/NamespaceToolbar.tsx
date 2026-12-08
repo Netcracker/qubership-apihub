@@ -10,15 +10,21 @@ import { GREY_LONDON_FOG_COLOR, GREY_NIAGARA_COLOR } from '@netcracker/qubership
 import {
   useIsCreateSnapshotStepRunning,
 } from './ServicesPage/ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
+import {
+  useIsPromoteVersionStepRunning,
+} from './ServicesPage/ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
 
 const FIELD_HEIGHT = 44
 
 // The large toolbar is 72px high, as in the design, and leaves 14px above and below the 44px fields; the design pads
 // it by 16px on the sides
 export const NamespaceToolbar: FC = memo(() => {
-  // Another cloud, namespace, or workspace clears the snapshots of the wizard: the outcome of a running publication
-  // would show nowhere, and a create request answered later would lose its snapshot or add it to another workspace
-  const areSelectorsLocked = useIsCreateSnapshotStepRunning()
+  // Another cloud, namespace, or workspace clears the snapshots and the promotions of the wizard: the outcome of a
+  // running publication would show nowhere, and a request answered later would lose its section or add it to another
+  // workspace
+  const isCreateSnapshotStepRunning = useIsCreateSnapshotStepRunning()
+  const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
+  const areSelectorsLocked = isCreateSnapshotStepRunning || isPromoteVersionStepRunning
 
   return (
     <Toolbar

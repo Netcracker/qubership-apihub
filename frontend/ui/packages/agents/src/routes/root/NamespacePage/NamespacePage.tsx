@@ -14,6 +14,7 @@ import { ServicesPageProvider } from './ServicesPage/ServicesPageProvider/Servic
 import { LayoutWithToolbar } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithToolbar'
 import { ServicesPage } from './ServicesPage/ServicesPage'
 import { SnapshotPublisher } from './ServicesPage/ServicesPageBody/CreateSnapshotStep/SnapshotPublisher'
+import { PromotionPublisher } from './ServicesPage/ServicesPageBody/PromoteVersionStep/PromotionPublisher'
 import { LayoutWithTabs } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithTabs'
 import { WelcomePage } from '../WelcomePage'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
@@ -35,6 +36,7 @@ export const NamespacePage: FC = memo(() => {
           <IdpUrlContextProvider>
             {/* The publications go on while another page of the namespace is open */}
             <SnapshotPublisher />
+            <PromotionPublisher />
             <LayoutWithToolbar
               toolbar={<NamespaceToolbar />}
               body={<NamespacePageBody menuItem={namespaceMode as NamespacePageRoute} />}

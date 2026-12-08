@@ -38,14 +38,14 @@ type CreateSnapshotActions = Readonly<{
   onFailed: (options: CreateSnapshotPublicationOptions) => void
 }>
 
-type CreateSnapshotTarget = Readonly<{
+export type SnapshotRequestTarget = Readonly<{
   agentId: AgentKey | undefined
   namespaceKey: NamespaceKey | undefined
   workspaceKey: WorkspaceKey | undefined
 }>
 
 export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapshot {
-  const target = useCreateSnapshotTarget()
+  const target = useSnapshotRequestTarget()
   const prefix = useGetAgentPrefix()
   const client = useQueryClient()
   const invalidateSnapshots = useInvalidateSnapshots()
@@ -67,17 +67,17 @@ export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapsho
 
 /** Whether a create request of the open namespace and workspace runs, whichever step sent it. */
 export function useIsCreatingSnapshot(): boolean {
-  return useIsMutating({ mutationKey: getCreateSnapshotMutationKey(useCreateSnapshotTarget()) }) > 0
+  return useIsMutating({ mutationKey: getCreateSnapshotMutationKey(useSnapshotRequestTarget()) }) > 0
 }
 
-function useCreateSnapshotTarget(): CreateSnapshotTarget {
+export function useSnapshotRequestTarget(): SnapshotRequestTarget {
   const { agentId, namespaceKey } = useParams()
   const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
   return { agentId: agentId, namespaceKey: namespaceKey, workspaceKey: workspaceKey }
 }
 
 function getCreateSnapshotMutationOptions(
-  target: CreateSnapshotTarget,
+  target: SnapshotRequestTarget,
   prefix: string,
   client: QueryClient,
   invalidateSnapshots: InvalidateQuery<void>,
@@ -109,6 +109,6 @@ function getCreateSnapshotMutationOptions(
   }
 }
 
-function getCreateSnapshotMutationKey({ agentId, namespaceKey, workspaceKey }: CreateSnapshotTarget): MutationKey {
+function getCreateSnapshotMutationKey({ agentId, namespaceKey, workspaceKey }: SnapshotRequestTarget): MutationKey {
   return [CREATE_SNAPSHOT_MUTATION_KEY, agentId, namespaceKey, workspaceKey]
 }

@@ -6,7 +6,6 @@ import {
   memo,
   type SyntheticEvent,
   useCallback,
-  useEffect,
   useMemo,
 } from 'react'
 
@@ -20,16 +19,9 @@ import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 import type { VersionKey } from '@agents/entities/keys'
 import {
-  useLastSnapshotPublication,
+  usePromotedVersions,
   usePromoteVersionFormData,
-  usePromoteVersionPublicationOptions,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import {
-  COMPLETE_STEP_STATUS,
-  PROMOTE_VERSION_STEP_KEY,
-  RUNNING_STEP_STATUS,
-} from '../../ServicesPageProvider/servicesSteps'
-import { useSetStepStatus } from '../../ServicesPageProvider/ServicesStepsProvider'
 import { StepToolbar, StepToolbarFields } from '../StepToolbar'
 import { BwcStatusFilter } from './BwcStatusFilter'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
@@ -37,11 +29,13 @@ import {
   type BwcStatus,
   getBwcStatusCounts,
   getPromotionVersionError,
+  getServiceKeysByBaselineVersion,
+  getServicesOutsidePromotedVersions,
   type ServiceToPromote,
   splitByVersionPattern,
 } from './servicesToPromote'
 import { usePromoteVersion } from './usePromoteVersion'
-import { usePromoteVersionStepStatus } from './usePromoteVersionStepStatus'
+import { useIsPromoteVersionStepRunning } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'
 
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
@@ -53,28 +47,26 @@ export const PromoteVersionStep: FC = memo(() => {
     promoteVersionFormData: { status, version, serviceKeys, searchValue, bwcStatusFilter },
     setPromoteVersionFormData,
   } = usePromoteVersionFormData()
-  const {
-    promotePublicationOptions: { isPromoted },
-    setPromotePublicationOptions,
-  } = usePromoteVersionPublicationOptions()
-  const lastSnapshotPublication = useLastSnapshotPublication()
-  const [promoteVersion, isPromoting] = usePromoteVersion()
+  const { promotedVersions, addPromotedVersion } = usePromotedVersions()
+  const promoteVersion = usePromoteVersion({
+    onPromoted: promotedVersion => {
+      addPromotedVersion(promotedVersion)
+      setPromoteVersionFormData(formData => ({ ...formData, status: undefined, version: '', serviceKeys: [] }))
+    },
+  })
+  const isRunning = useIsPromoteVersionStepRunning()
   const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
 
-  const setStepStatus = useSetStepStatus()
-  const publishStatus = usePromoteVersionStepStatus()
-  // The promote request counts as the run, so the tab spins and the controls stay disabled from the click on
-  const stepStatus = isPromoting ? RUNNING_STEP_STATUS : publishStatus
-  useEffect(() => setStepStatus(PROMOTE_VERSION_STEP_KEY, stepStatus), [setStepStatus, stepStatus])
-  const isRunning = stepStatus === RUNNING_STEP_STATUS
-  const isRepromotion = !!isPromoted || stepStatus === COMPLETE_STEP_STATUS
-
   const listedServicesToPromote = areServicesToPromoteLoading ? EMPTY_SERVICES_TO_PROMOTE : servicesToPromote
+  const servicesOutsidePromotedVersions = useMemo(
+    () => getServicesOutsidePromotedVersions(listedServicesToPromote, promotedVersions),
+    [listedServicesToPromote, promotedVersions],
+  )
   const versionPatternSplit = useMemo(
     () => (status !== undefined && version !== ''
-      ? splitByVersionPattern(listedServicesToPromote, version, status)
+      ? splitByVersionPattern(servicesOutsidePromotedVersions, version, status)
       : undefined),
-    [listedServicesToPromote, status, version],
+    [servicesOutsidePromotedVersions, status, version],
   )
   // A selected service that cannot be promoted with the status and the version keeps its key in the form data and is
   // not sent
@@ -112,16 +104,10 @@ export const PromoteVersionStep: FC = memo(() => {
     if (status === undefined) {
       return
     }
-    // Once this promotion starts, the step status no longer shows that the last one completed, so the options keep it
-    if (stepStatus === COMPLETE_STEP_STATUS) {
-      setPromotePublicationOptions(options => ({ ...options, isPromoted: true }))
-    }
-    // TODO(ui): send one request per baseline version of the selected services
     promoteVersion({
       version: version,
-      previousVersion: lastSnapshotPublication?.baseline ?? '',
       status: status,
-      serviceKeys: selectedServiceKeys,
+      serviceKeysByBaselineVersion: getServiceKeysByBaselineVersion(listedServicesToPromote, selectedServiceKeys),
     })
   }
 
@@ -166,15 +152,14 @@ export const PromoteVersionStep: FC = memo(() => {
           />
         </StepToolbarFields>
 
-        <Button
-          data-testid={isRepromotion ? 'RePromoteVersionButton' : 'PromoteVersionButton'}
-          sx={{ width: isRepromotion ? 180 : 160 }}
+        <PromoteVersionButton
+          data-testid="PromoteVersionButton"
           disabled={!isPromoteEnabled}
-          variant={isRepromotion ? 'outlined' : 'contained'}
+          variant="contained"
           type="submit"
         >
-          {isRepromotion ? 'Re-promote Version' : 'Promote Version'}
-        </Button>
+          Promote Version
+        </PromoteVersionButton>
 
         <SearchAndFilter>
           <BwcStatusFilter
@@ -188,6 +173,7 @@ export const PromoteVersionStep: FC = memo(() => {
 
       <PromoteVersionStepSections
         servicesToPromote={listedServicesToPromote}
+        servicesOutsidePromotedVersions={servicesOutsidePromotedVersions}
         versionPatternSplit={versionPatternSplit}
         promoteStatus={status}
         selectable={!isRunning}
@@ -208,6 +194,10 @@ const Form = styled('form')({
   flexDirection: 'column',
   flex: 1,
   minHeight: 0,
+})
+
+const PromoteVersionButton = styled(Button)({
+  width: 160,
 })
 
 const SearchAndFilter = styled(Box)(({ theme }) => ({

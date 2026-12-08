@@ -21,13 +21,19 @@ import type { ServiceConfig } from '@agents/entities/publish-config'
 import type { Service } from '@agents/entities/services'
 import type { SnapshotPublicationInfo } from '@agents/entities/snapshot-publication-info'
 import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
-import type { SnapshotPublication } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import type {
+  PromotedVersion,
+  SnapshotPublication,
+} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import {
   BACKWARD_COMPATIBLE_BWC_STATUS,
   BACKWARD_INCOMPATIBLE_BWC_STATUS,
   getPromotionVersionError,
+  getServiceKeysByBaselineVersion,
+  getServicesOutsidePromotedVersions,
   getServicesToPromote,
   getSnapshotsToPromote,
+  isEveryServicePublished,
   PROMOTION_VERSION_EQUALS_BASELINE_ERROR,
   PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR,
   type ServiceToPromote,
@@ -219,6 +225,54 @@ describe('servicesToPromote', () => {
     expect([...draftSplit.promotableServiceKeys]).toEqual(['draft-only'])
     expect([...releaseSplit.promotableServiceKeys]).toEqual([])
   })
+
+  test('groups the selected services by baseline version for the promote requests', () => {
+    const servicesToPromote = [
+      createServiceToPromote('service-a', { baselineVersion: '2025.3' }),
+      createServiceToPromote('service-b', { baselineVersion: '1.2.3' }),
+      createServiceToPromote('service-c', { baselineVersion: '2025.3' }),
+      createServiceToPromote('service-d', { baselineVersion: '' }),
+    ]
+
+    expect(getServiceKeysByBaselineVersion(servicesToPromote, ['service-a', 'service-b', 'service-c'])).toEqual({
+      '2025.3': ['service-a', 'service-c'],
+      '1.2.3': ['service-b'],
+    })
+  })
+
+  test('lists only the services of no promoted version, also those whose request failed', () => {
+    const servicesToPromote = ['service-a', 'service-b', 'service-c'].map(key => createServiceToPromote(key))
+    const promotedVersions = [createPromotedVersion(['service-a', 'service-c'], ['service-a'])]
+
+    expect(getServiceKeys(getServicesOutsidePromotedVersions(servicesToPromote, promotedVersions)))
+      .toEqual(['service-b', 'service-c'])
+  })
+
+  test('takes a promotion as successful when every selected service was published, with errors or without', () => {
+    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a', 'service-b'])
+
+    expect(isEveryServicePublished(promotedVersion, [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS, { hasErrors: true }),
+      createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
+    ])).toBe(true)
+  })
+
+  test('takes a promotion as unsuccessful when the publication of a selected service failed', () => {
+    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a', 'service-b'])
+
+    expect(isEveryServicePublished(promotedVersion, [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
+    ])).toBe(false)
+  })
+
+  test('takes a promotion as unsuccessful when the request of a selected service failed', () => {
+    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a'])
+
+    expect(isEveryServicePublished(promotedVersion, [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
+    ])).toBe(false)
+  })
 })
 
 function createCompleteSnapshotSource(
@@ -342,6 +396,18 @@ function createServiceToPromote(
     snapshotChangelogHasErrors: snapshotChangelogHasErrors,
     snapshotPackageKey: `${serviceKey}-package`,
     snapshotVersionKey: 'snapshot-1',
+  }
+}
+
+function createPromotedVersion(
+  serviceKeys: ReadonlyArray<string>,
+  promotedServiceKeys: ReadonlyArray<string>,
+): PromotedVersion {
+  return {
+    version: '2026.1',
+    status: RELEASE_VERSION_STATUS,
+    serviceKeys: serviceKeys,
+    configs: [{ serviceConfigs: promotedServiceKeys.map(createServiceConfig), builderId: 'builder' }],
   }
 }
 

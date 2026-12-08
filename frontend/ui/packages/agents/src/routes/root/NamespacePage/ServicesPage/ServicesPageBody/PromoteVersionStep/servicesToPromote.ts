@@ -1,3 +1,6 @@
+import groupBy from 'lodash-es/groupBy'
+import mapValues from 'lodash-es/mapValues'
+
 import {
   BREAKING_CHANGE_SEVERITY,
   type ChangesSummary,
@@ -22,8 +25,12 @@ import type { ServiceConfig } from '@agents/entities/publish-config'
 import type { Service } from '@agents/entities/services'
 import type { SnapshotPublicationInfo } from '@agents/entities/snapshot-publication-info'
 import { calculatePreviousVersion } from '@agents/entities/snapshots'
-import type { SnapshotPublication } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import type {
+  PromotedVersion,
+  SnapshotPublication,
+} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import {
+  getPublishedServiceConfigs,
   getServicePublishDetails,
   getSnapshotPublishDetails,
   isSnapshotCreated,
@@ -142,6 +149,22 @@ export function getServicesToPromote({
   })
 }
 
+/**
+ * Returns the services that went into no promoted version: the services of a promote request that failed stay, and a
+ * service whose publication failed stays in its promoted version.
+ */
+export function getServicesOutsidePromotedVersions(
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
+  promotedVersions: ReadonlyArray<PromotedVersion>,
+): ReadonlyArray<ServiceToPromote> {
+  const promotedServiceKeys = new Set(
+    promotedVersions.flatMap(({ configs }) =>
+      configs.flatMap(({ serviceConfigs }) => serviceConfigs.map(({ serviceId }) => serviceId)),
+    ),
+  )
+  return servicesToPromote.filter(({ service }) => !promotedServiceKeys.has(service.key))
+}
+
 export function filterByBwcStatus(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   bwcStatus: BwcStatus | undefined,
@@ -200,8 +223,30 @@ export function splitByVersionPattern(
   }
 }
 
+export function getServiceKeysByBaselineVersion(
+  servicesToPromote: ReadonlyArray<ServiceToPromote>,
+  serviceKeys: ReadonlyArray<ServiceKey>,
+): Record<VersionKey, ServiceKey[]> {
+  const selectedServicesToPromote = servicesToPromote.filter(({ service }) => serviceKeys.includes(service.key))
+  return mapValues(
+    groupBy(selectedServicesToPromote, ({ baselineVersion }) => baselineVersion),
+    group => group.map(({ service }) => service.key),
+  )
+}
+
 export function hasPromotionGrant(service: Service, status: VersionStatus): boolean {
   return service.availablePromoteStatuses?.includes(status) ?? false
+}
+
+/** Whether every service selected for the promoted version was published, with errors or without. */
+export function isEveryServicePublished(
+  { serviceKeys, configs }: PromotedVersion,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): boolean {
+  const publishedServiceKeys = new Set(
+    getPublishedServiceConfigs(configs, allPublishDetails).map(({ serviceId }) => serviceId),
+  )
+  return serviceKeys.every(key => publishedServiceKeys.has(key))
 }
 
 function getBwcStatus(changeSummary: ChangesSummary | undefined): BwcStatus | undefined {

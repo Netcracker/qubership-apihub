@@ -38,8 +38,6 @@ import {
   useCreateSnapshotFormData,
   useSnapshotPublications,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { CREATE_SNAPSHOT_STEP_KEY } from '../../ServicesPageProvider/servicesSteps'
-import { useResetStepsAfter } from '../../ServicesPageProvider/ServicesStepsProvider'
 import { StepToolbar, StepToolbarFields } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
@@ -77,7 +75,6 @@ export const CreateSnapshotStep: FC = memo(() => {
     onFailed: setFailedCreateSnapshotOptions,
   })
   const isRunning = useIsCreateSnapshotStepRunning()
-  const resetStepsAfter = useResetStepsAfter()
   const snapshotNameOptions = useVersionOptions()
   const baselineHintId = useId()
 
@@ -159,7 +156,6 @@ export const CreateSnapshotStep: FC = memo(() => {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    resetStepsAfter(CREATE_SNAPSHOT_STEP_KEY)
     createSnapshot({ name: name, baseline: baseline, serviceKeys: selectedServiceKeys })
   }
 

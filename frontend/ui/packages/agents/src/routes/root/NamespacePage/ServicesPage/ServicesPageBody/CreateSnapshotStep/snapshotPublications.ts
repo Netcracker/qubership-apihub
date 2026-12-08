@@ -5,7 +5,7 @@ import {
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import type { ServiceConfig } from '@agents/entities/publish-config'
+import type { PublishConfig, ServiceConfig } from '@agents/entities/publish-config'
 import { EMPTY_PUBLISH_DETAILS } from '@agents/entities/publish-details'
 import type { Service } from '@agents/entities/services'
 import type { SnapshotPublication } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
@@ -42,7 +42,7 @@ export function getServicesOutsideSnapshots(
   return services.filter(({ key }) => !snapshotServiceKeys.has(key))
 }
 
-/** Returns the publication of a service of a snapshot, empty until the poll lists it. */
+/** Returns the publication of a service, empty until the poll lists it. */
 export function getServicePublishDetails(
   allPublishDetails: ReadonlyArray<PublishDetails>,
   { publishId }: ServiceConfig,
@@ -71,8 +71,8 @@ export function getSnapshotPublishDetails(
 }
 
 /**
- * Returns the status of Create Snapshot: running while a create request or a publication runs, failed while the last
- * create request failed or when no service of any snapshot was published, and complete once a service was published.
+ * Returns the status of Create Snapshot: running while a create request runs, failed while the last create request
+ * failed, and otherwise the status of the publications of its snapshots.
  */
 export function getCreateSnapshotStepStatus({
   snapshotPublications,
@@ -86,16 +86,27 @@ export function getCreateSnapshotStepStatus({
   if (isCreationFailed) {
     return ERROR_STEP_STATUS
   }
-  if (isEmpty(snapshotPublications)) {
+  return getPublicationsStepStatus(snapshotPublications.map(({ config }) => config), allPublishDetails)
+}
+
+/**
+ * Returns the status of a step from the configs of its publications: none without a config, running while one of
+ * them publishes, complete once a service of any of them was published, and failed otherwise.
+ */
+export function getPublicationsStepStatus(
+  configs: ReadonlyArray<PublishConfig>,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): StepStatus {
+  if (isEmpty(configs)) {
     return NONE_STEP_STATUS
   }
-  const isPublishing = snapshotPublications.some(
-    ({ config }) => getCombinedPublishStatus(allPublishDetails, getPublishIds(config)) === RUNNING_PUBLISH_STATUS,
+  const isPublishing = configs.some(
+    config => getCombinedPublishStatus(allPublishDetails, getPublishIds(config)) === RUNNING_PUBLISH_STATUS,
   )
   if (isPublishing) {
     return RUNNING_STEP_STATUS
   }
-  return isNotEmpty(getPublishedServiceConfigs(snapshotPublications, allPublishDetails))
+  return isNotEmpty(getPublishedServiceConfigs(configs, allPublishDetails))
     ? COMPLETE_STEP_STATUS
     : ERROR_STEP_STATUS
 }
@@ -105,7 +116,7 @@ export function isSnapshotCreated(
   snapshotPublication: SnapshotPublication,
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): boolean {
-  return isNotEmpty(getPublishedServiceConfigs([snapshotPublication], allPublishDetails))
+  return isNotEmpty(getPublishedServiceConfigs([snapshotPublication.config], allPublishDetails))
 }
 
 /** Whether a published service of the snapshots has a baseline package, which Promote Version needs. */
@@ -117,15 +128,16 @@ export function hasPromotableService(
   const serviceKeysWithBaseline = new Set(
     services.filter(({ baseline }) => baseline !== undefined).map(({ key }) => key),
   )
-  return getPublishedServiceConfigs(snapshotPublications, allPublishDetails)
+  return getPublishedServiceConfigs(snapshotPublications.map(({ config }) => config), allPublishDetails)
     .some(({ serviceId }) => serviceKeysWithBaseline.has(serviceId))
 }
 
-function getPublishedServiceConfigs(
-  snapshotPublications: ReadonlyArray<SnapshotPublication>,
+export function getPublishedServiceConfigs(
+  configs: ReadonlyArray<PublishConfig>,
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): ReadonlyArray<ServiceConfig> {
-  return getSnapshotServiceConfigs(snapshotPublications)
+  return configs
+    .flatMap(({ serviceConfigs }) => serviceConfigs)
     .filter(serviceConfig =>
       getServicePublishDetails(allPublishDetails, serviceConfig).status === COMPLETE_PUBLISH_STATUS,
     )

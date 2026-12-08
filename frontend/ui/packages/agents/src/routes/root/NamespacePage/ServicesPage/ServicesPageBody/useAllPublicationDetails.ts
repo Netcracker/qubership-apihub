@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useInvalidateSnapshotPublicationInfo } from '../../useSnapshotPublicationInfo'
-import {
-  type SnapshotPublication,
-  useLastSnapshotPublication,
-} from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { useInvalidateSnapshots, useSnapshots } from '../../useSnapshots'
+import type { PromotedVersion, SnapshotPublication } from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshots } from '../../useSnapshots'
 import { isEmpty, isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import {
   EMPTY_ALL_PUBLISH_DETAILS,
@@ -26,36 +22,6 @@ import { STATUS_REFETCH_INTERVAL } from '@netcracker/qubership-apihub-ui-shared/
 const ALL_PUBLISH_DETAILS_QUERY_KEY = 'all-publish-details-query-key'
 const FINAL_PUBLISH_STATUSES: PublishStatus[] = [COMPLETE_PUBLISH_STATUS, ERROR_PUBLISH_STATUS]
 
-export function useAllPublicationDetails(options?: Partial<{
-  config: PublishConfig
-}>): [PublishDetails[]] {
-  const { config } = options ?? {}
-  const publishIds = getPublishIds(config)
-
-  return [useAllPublicationDetailsQuery(publishIds)]
-}
-
-export function useAllPublishDetailsStatus(options?: Partial<{
-  config: PublishConfig
-}>): PublishStatus {
-  const { config } = options ?? {}
-  const lastSnapshotPublication = useLastSnapshotPublication()
-  const invalidateSnapshotPublishInfo = useInvalidateSnapshotPublicationInfo()
-  const invalidateSnapshots = useInvalidateSnapshots()
-  const publishIds = getPublishIds(config)
-
-  // Only the step status invalidates on completion. React Query calls onSuccess for each observer,
-  // and the step tables observe the same poll.
-  const allPublishDetails = useAllPublicationDetailsQuery(publishIds, data => {
-    if (getCombinedPublishStatus(data, publishIds) === COMPLETE_PUBLISH_STATUS) {
-      invalidateSnapshotPublishInfo({ snapshotPublicationName: lastSnapshotPublication?.name })
-      invalidateSnapshots()
-    }
-  })
-
-  return getCombinedPublishStatus(allPublishDetails, publishIds)
-}
-
 /**
  * The publications of the snapshots created on Create Snapshot, polled together until each one is final. `onFinal`
  * runs when the poll ends; React Query calls it for each observer that passes it.
@@ -64,18 +30,26 @@ export function useSnapshotPublicationDetails(
   snapshotPublications: ReadonlyArray<SnapshotPublication>,
   onFinal?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,
 ): ReadonlyArray<PublishDetails> {
-  const publishIds = snapshotPublications.flatMap(({ config }) => getPublishIds(config))
+  return useAllPublicationDetailsQuery(snapshotPublications.flatMap(({ config }) => getPublishIds(config)), onFinal)
+}
 
-  return useAllPublicationDetailsQuery(publishIds, data => {
-    if (getCombinedPublishStatus(data, publishIds) !== RUNNING_PUBLISH_STATUS) {
-      onFinal?.(data)
-    }
-  })
+/**
+ * The publications of the versions promoted on Promote Version, polled together until each one is final, as
+ * `useSnapshotPublicationDetails` polls the snapshots.
+ */
+export function usePromotedVersionPublicationDetails(
+  promotedVersions: ReadonlyArray<PromotedVersion>,
+  onFinal?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,
+): ReadonlyArray<PublishDetails> {
+  return useAllPublicationDetailsQuery(
+    promotedVersions.flatMap(({ configs }) => configs.flatMap(config => getPublishIds(config))),
+    onFinal,
+  )
 }
 
 function useAllPublicationDetailsQuery(
   publishIds: ReadonlyArray<PublishKey>,
-  onSuccess?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,
+  onFinal?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,
 ): PublishDetails[] {
   const [snapshots, isLoading] = useSnapshots()
 
@@ -91,7 +65,11 @@ function useAllPublicationDetailsQuery(
     // The key grows with each run, so the statuses already polled stay on screen until the first answer for the
     // longer list; a publish id that they lack still counts as running
     keepPreviousData: true,
-    onSuccess: onSuccess,
+    onSuccess: allPublishDetails => {
+      if (getCombinedPublishStatus(allPublishDetails, publishIds) !== RUNNING_PUBLISH_STATUS) {
+        onFinal?.(allPublishDetails)
+      }
+    },
     enabled: isNotEmpty(publishIds) && !isLoading,
   })
 

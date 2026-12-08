@@ -10,8 +10,8 @@ import type { QueryFilters } from '@tanstack/query-core'
 import { useIsFetching, useQuery } from '@tanstack/react-query'
 import { wrap, type Remote } from 'comlink'
 import { useParams } from 'react-router'
-import type { PackageVersionBuilderWorker } from '../package-version-builder-worker'
-import Worker from '../package-version-builder-worker?worker'
+import type { PackageVersionBuilderWorker } from './package-version-builder-worker'
+import Worker from './package-version-builder-worker?worker'
 
 const SERVICE_PUBLISH_DETAILS_QUERY_KEY = 'service-publish-details-query-key'
 

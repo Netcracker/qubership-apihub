@@ -5,20 +5,26 @@ import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Chang
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
-import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
-import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
+import { PUBLISH_STATUSES, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import {
+  ERROR_PUBLISH_STATUS,
+  type PublishDetails,
+} from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import type { PublishConfig, ServiceConfig } from '@agents/entities/publish-config'
+import type { ServiceConfig } from '@agents/entities/publish-config'
 import { EMPTY_PUBLISH_DETAILS } from '@agents/entities/publish-details'
 import type { Service } from '@agents/entities/services'
-import { usePromoteVersionPublicationOptions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import {
+  type PromotedVersion,
+  usePromotedVersions,
+} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { BaselinePackageTableCell } from '../BaselinePackageTableCell'
 import { BwcStatusTableCell } from '../BwcStatusTableCell'
 import { getServicePublishDetails } from '../CreateSnapshotStep/snapshotPublications'
 import { PublicationActionTableCell } from '../PublicationActionTableCell'
 import { PublicationStatusIndicator } from '../PublicationStatusIndicator'
 import { ServiceOrDocumentationTableCell } from '../ServiceOrDocumentationTableCell'
-import type { ServiceSectionModel } from '../ServiceSections/ServiceSection'
+import type { ServiceSectionModel, ServiceSectionSummaryItem } from '../ServiceSections/ServiceSection'
 import { ServiceSections } from '../ServiceSections/ServiceSections'
 import {
   BASELINE_PACKAGE_COLUMN_ID,
@@ -26,7 +32,7 @@ import {
   type ServiceTableColumn,
   type ServiceTableLink,
 } from '../ServiceSections/ServiceTable'
-import { useAllPublicationDetails } from '../useAllPublicationDetails'
+import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { ViewDocumentDetailsTableCell } from '../ViewDocumentDetailsTableCell'
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
@@ -36,7 +42,6 @@ import {
   type ServiceToPromote,
   type VersionPatternSplit,
 } from './servicesToPromote'
-import { useServicePromoteDetails } from './useServicePromoteDetails'
 
 const SERVICES_TO_PROMOTE_SECTION_ID = 'services-to-promote'
 const MATCHING_PROMOTION_VERSION_SECTION_ID = 'matching-promotion-version'
@@ -52,6 +57,10 @@ const CHANGES_COLUMN_ID = 'changes'
 const VERSION_PATTERN_COLUMN_ID = 'version-pattern'
 const BWC_STATUS_COLUMN_ID = 'bwc-status'
 const PUBLISH_STATUS_COLUMN_ID = 'publish-status'
+const PROMOTED_VERSION_SECTION_ID_PREFIX = 'promoted-version-'
+const PROMOTED_VERSION_SUMMARY_VERSION_LABEL = 'Promoted Version:'
+const PROMOTED_VERSION_SUMMARY_STATUS_LABEL = 'Status:'
+const PROMOTED_VERSION_SUMMARY_SERVICES_LABEL = 'Services:'
 
 type PromotionServiceRow = Partial<
   & ServiceToPromote
@@ -60,7 +69,7 @@ type PromotionServiceRow = Partial<
     children: PromotionServiceRow[]
     serviceConfig: ServiceConfig
     publishDetails: PublishDetails
-    builderId: string
+    publicationFailed: boolean
   }
 >
 
@@ -98,9 +107,33 @@ const BWC_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
 
 const PUBLISH_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
   id: PUBLISH_STATUS_COLUMN_ID,
-  header: 'Publish Status',
-  cell: ({ original }) => original.serviceConfig && <PromoteVersionDetailsTableCell value={original} />,
+  header: 'Publication Status',
+  // A document row has no publication of its own
+  cell: ({ original: { publishDetails } }) =>
+    publishDetails && <PublicationStatusIndicator publishDetails={publishDetails} />,
 }
+
+const COMMON_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+  BASELINE_PACKAGE_COLUMN,
+  BASELINE_VERSION_COLUMN,
+  CHANGES_COLUMN,
+  VERSION_PATTERN_COLUMN,
+  BWC_STATUS_COLUMN,
+]
+
+const PROMOTE_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+  {
+    id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
+    header: 'Service / Documentation',
+    cell: row => <ServiceOrDocumentationTableCell value={row} />,
+  },
+  ...COMMON_SERVICE_COLUMNS,
+]
+
+const PROMOTED_VERSION_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+  ...PROMOTE_SERVICE_COLUMNS,
+  PUBLISH_STATUS_COLUMN,
+]
 
 const serviceLink: ServiceTableLink<PromotionServiceRow> = row => {
   const { spec, serviceConfig, publishDetails } = row.original
@@ -122,6 +155,7 @@ const serviceLink: ServiceTableLink<PromotionServiceRow> = row => {
 
 type PromoteVersionStepSectionsProps = {
   servicesToPromote: ReadonlyArray<ServiceToPromote>
+  servicesOutsidePromotedVersions: ReadonlyArray<ServiceToPromote>
   versionPatternSplit: VersionPatternSplit | undefined
   promoteStatus: VersionStatus | undefined
   selectable: boolean
@@ -134,6 +168,7 @@ type PromoteVersionStepSectionsProps = {
 
 export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = memo<PromoteVersionStepSectionsProps>(({
   servicesToPromote,
+  servicesOutsidePromotedVersions,
   versionPatternSplit,
   promoteStatus,
   selectable,
@@ -143,11 +178,10 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   bwcStatusFilter,
   isLoading,
 }) => {
-  const { promotePublicationOptions: { config } } = usePromoteVersionPublicationOptions()
-  const [allPublishDetails] = useAllPublicationDetails({ config })
+  const { promotedVersions } = usePromotedVersions()
+  const allPublishDetails = usePromotedVersionPublicationDetails(promotedVersions)
 
-  const columns = useMemo(() => getColumns(undefined, config), [config])
-  const matchingColumns = useMemo(() => getColumns(promoteStatus, config), [config, promoteStatus])
+  const matchingColumns = useMemo(() => getMatchingColumns(promoteStatus), [promoteStatus])
 
   const isSelectable = useCallback(
     (service: Service) => selectable && (versionPatternSplit?.promotableServiceKeys.has(service.key) ?? false),
@@ -156,19 +190,35 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
 
   const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => {
     const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
-      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter)
-        .map(serviceToPromote => toPromotionServiceRow(serviceToPromote, config, allPublishDetails))
+      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(toServiceRowWithDocuments)
+    const promotedVersionSections = promotedVersions.map((promotedVersion, index) => ({
+      id: `${PROMOTED_VERSION_SECTION_ID_PREFIX}${index + 1}`,
+      title: toPromotedVersionSummary(promotedVersion),
+      // No status, as in the design; the empty place keeps the summary where the header of a snapshot has it
+      status: null,
+      columns: PROMOTED_VERSION_COLUMNS,
+      link: serviceLink,
+      rows: getPromotedVersionSectionRows(
+        promotedVersion,
+        filterByBwcStatus(servicesToPromote, bwcStatusFilter),
+        allPublishDetails,
+      ),
+    }))
     if (!versionPatternSplit) {
-      return [{
-        id: SERVICES_TO_PROMOTE_SECTION_ID,
-        title: 'Services to Promote',
-        tooltip: SERVICES_TO_PROMOTE_TOOLTIP,
-        columns: columns,
-        link: serviceLink,
-        rows: toRows(servicesToPromote),
-      }]
+      return [
+        ...promotedVersionSections,
+        {
+          id: SERVICES_TO_PROMOTE_SECTION_ID,
+          title: 'Services to Promote',
+          tooltip: SERVICES_TO_PROMOTE_TOOLTIP,
+          columns: PROMOTE_SERVICE_COLUMNS,
+          link: serviceLink,
+          rows: toRows(servicesOutsidePromotedVersions),
+        },
+      ]
     }
     return [
+      ...promotedVersionSections,
       {
         id: MATCHING_PROMOTION_VERSION_SECTION_ID,
         title: 'Matching Promotion Version',
@@ -182,7 +232,7 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
         id: NOT_MATCHING_PROMOTION_VERSION_SECTION_ID,
         title: 'Not Matching Promotion Version',
         tooltip: NOT_MATCHING_PROMOTION_VERSION_TOOLTIP,
-        columns: columns,
+        columns: PROMOTE_SERVICE_COLUMNS,
         link: serviceLink,
         rows: toRows(versionPatternSplit.notMatching),
       },
@@ -190,12 +240,12 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   }, [
     allPublishDetails,
     bwcStatusFilter,
-    columns,
-    config,
     isSelectable,
     matchingColumns,
     onSelect,
+    promotedVersions,
     selected,
+    servicesOutsidePromotedVersions,
     servicesToPromote,
     versionPatternSplit,
   ])
@@ -204,31 +254,6 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
 })
 
 PromoteVersionStepSections.displayName = 'PromoteVersionStepSections'
-
-type PromoteVersionDetailsTableCellProps = {
-  value: PromotionServiceRow
-}
-
-const PromoteVersionDetailsTableCell: FC<PromoteVersionDetailsTableCellProps> = memo<
-  PromoteVersionDetailsTableCellProps
->(({
-  value: {
-    serviceConfig,
-    builderId,
-    publishDetails = EMPTY_PUBLISH_DETAILS,
-  },
-}) => {
-  // Starts the build in the browser; its outcome reaches the cell through the statuses poll of the table
-  useServicePromoteDetails({ serviceConfig, builderId })
-
-  if (!serviceConfig) {
-    return null
-  }
-
-  return <PublicationStatusIndicator publishDetails={publishDetails} />
-})
-
-PromoteVersionDetailsTableCell.displayName = 'PromoteVersionDetailsTableCell'
 
 type TextTableCellProps = {
   text: string
@@ -242,36 +267,54 @@ const TextTableCell: FC<TextTableCellProps> = ({ text }) => (
 
 TextTableCell.displayName = 'TextTableCell'
 
-function toPromotionServiceRow(
-  serviceToPromote: ServiceToPromote,
-  config: PublishConfig | undefined,
-  allPublishDetails: ReadonlyArray<PublishDetails>,
-): PromotionServiceRow {
-  const serviceConfig = config?.serviceConfigs.find(({ serviceId }) => serviceId === serviceToPromote.service.key)
+function toServiceRowWithDocuments(serviceToPromote: ServiceToPromote): PromotionServiceRow {
   return {
     ...serviceToPromote,
     children: serviceToPromote.service.specs.map(spec => ({ spec })),
-    serviceConfig: serviceConfig,
-    publishDetails: serviceConfig ? getServicePublishDetails(allPublishDetails, serviceConfig) : EMPTY_PUBLISH_DETAILS,
-    builderId: config?.builderId,
   }
 }
 
-function getColumns(
+function toPromotedVersionSummary(
+  { version, status, configs }: PromotedVersion,
+): ReadonlyArray<ServiceSectionSummaryItem> {
+  const serviceCount = configs.flatMap(config => config.serviceConfigs).length
+  return [
+    { label: PROMOTED_VERSION_SUMMARY_VERSION_LABEL, value: version },
+    { label: PROMOTED_VERSION_SUMMARY_STATUS_LABEL, value: PUBLISH_STATUSES.get(status) ?? status },
+    { label: PROMOTED_VERSION_SUMMARY_SERVICES_LABEL, value: String(serviceCount) },
+  ]
+}
+
+function getPromotedVersionSectionRows(
+  { configs }: PromotedVersion,
+  shownServicesToPromote: ReadonlyArray<ServiceToPromote>,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): PromotionServiceRow[] {
+  const serviceConfigs = configs.flatMap(config => config.serviceConfigs)
+  return shownServicesToPromote.flatMap(serviceToPromote => {
+    const serviceConfig = serviceConfigs.find(({ serviceId }) => serviceId === serviceToPromote.service.key)
+    if (!serviceConfig) {
+      return []
+    }
+    const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
+    return [{
+      ...toServiceRowWithDocuments(serviceToPromote),
+      serviceConfig: serviceConfig,
+      publishDetails: publishDetails,
+      publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
+    }]
+  })
+}
+
+function getMatchingColumns(
   promoteStatus: VersionStatus | undefined,
-  config: PublishConfig | undefined,
 ): ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> {
-  const serviceColumns: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+  return [
     {
       id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
       header: 'Service / Documentation',
       cell: row => <ServiceOrDocumentationTableCell value={row} promoteStatus={promoteStatus} />,
     },
-    BASELINE_PACKAGE_COLUMN,
-    BASELINE_VERSION_COLUMN,
-    CHANGES_COLUMN,
-    VERSION_PATTERN_COLUMN,
-    BWC_STATUS_COLUMN,
+    ...COMMON_SERVICE_COLUMNS,
   ]
-  return config ? [...serviceColumns, PUBLISH_STATUS_COLUMN] : serviceColumns
 }

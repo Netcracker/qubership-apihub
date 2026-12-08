@@ -12,9 +12,11 @@ import {
 } from 'react'
 
 import { useCreateSnapshotStepStatus } from '../ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
+import { usePromoteVersionStepStatus } from '../ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
   INITIAL_STEPS_STATE,
+  PROMOTE_VERSION_STEP_KEY,
   type Step,
   type StepKey,
   type StepsState,
@@ -46,11 +48,17 @@ const SetStepsStateContext = createContext<Dispatch<SetStateAction<StepsState>>>
 
 export function useSteps(): ReadonlyArray<Step> {
   const state = useContext(StepsStateContext)
-  // The status of Create Snapshot comes from its queries, so the tabs show it whichever step is open
+  // The statuses of Create Snapshot and Promote Version come from their queries, so the tabs show them whichever step
+  // is open
   const createSnapshotStepStatus = useCreateSnapshotStepStatus()
+  const promoteVersionStepStatus = usePromoteVersionStepStatus()
   return useMemo(
-    () => toSteps(withStepStatus(state, CREATE_SNAPSHOT_STEP_KEY, createSnapshotStepStatus)),
-    [createSnapshotStepStatus, state],
+    () => toSteps(withStepStatus(
+      withStepStatus(state, CREATE_SNAPSHOT_STEP_KEY, createSnapshotStepStatus),
+      PROMOTE_VERSION_STEP_KEY,
+      promoteVersionStepStatus,
+    )),
+    [createSnapshotStepStatus, promoteVersionStepStatus, state],
   )
 }
 

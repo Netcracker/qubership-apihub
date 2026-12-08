@@ -2,14 +2,13 @@ import { type FC, memo } from 'react'
 
 import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import type { ServiceConfig } from '@agents/entities/publish-config'
 import { useShowSuccessNotification } from '../../../../BasePage/NotificationHandler'
 import { useInvalidateSnapshotPublicationInfo } from '../../../useSnapshotPublicationInfo'
 import { useInvalidateSnapshots } from '../../../useSnapshots'
 import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { ServiceBuild } from '../ServiceBuild'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
 import { isSnapshotCreated } from './snapshotPublications'
-import { useServicePublishDetails } from './useServicePublishDetails'
 
 const SNAPSHOT_CREATED_TITLE = 'A Snapshot was created'
 
@@ -50,16 +49,3 @@ export const SnapshotPublisher: FC = memo(() => {
 })
 
 SnapshotPublisher.displayName = 'SnapshotPublisher'
-
-type ServiceBuildProps = {
-  serviceConfig: ServiceConfig
-  builderId: string
-}
-
-// The outcome of the build reaches the sections through the statuses poll
-const ServiceBuild: FC<ServiceBuildProps> = memo<ServiceBuildProps>(({ serviceConfig, builderId }) => {
-  useServicePublishDetails({ serviceConfig, builderId })
-  return null
-})
-
-ServiceBuild.displayName = 'ServiceBuild'

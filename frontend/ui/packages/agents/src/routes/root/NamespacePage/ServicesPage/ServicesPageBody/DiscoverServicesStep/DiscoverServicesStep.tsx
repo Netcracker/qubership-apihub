@@ -17,6 +17,7 @@ import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPubl
 import { DISCOVER_SERVICES_STEP_KEY } from '../../ServicesPageProvider/servicesSteps'
 import { useResetStepsAfter, useSetStepStatus } from '../../ServicesPageProvider/ServicesStepsProvider'
 import { useIsCreateSnapshotStepRunning } from '../CreateSnapshotStep/useCreateSnapshotStepStatus'
+import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
 import { DiscoveredServices } from './DiscoveredServices'
 import {
   type DiscoveryView,
@@ -37,6 +38,7 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
   const setStepStatus = useSetStepStatus()
   const [startDiscovery, isStarting] = useStartDiscovery(view)
   const isCreateSnapshotStepRunning = useIsCreateSnapshotStepRunning()
+  const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
 
   // The start request counts as the run, so the tab spins and the buttons stay disabled from the click on
   const isDiscoveryRunning = isStarting || status === RUNNING_DISCOVERY_STATUS
@@ -103,10 +105,10 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
       return (
         <DiscoveredServices
           services={services}
-          // A new discovery clears the snapshots of the wizard, so it waits until Create Snapshot stops running: the
-          // outcome of a running publication would show nowhere, and a create request answered later would add its
-          // snapshot to the new discovery
-          isRestartDiscoveryDisabled={isDiscoveryRunning || isCreateSnapshotStepRunning}
+          // A new discovery clears the snapshots and the promotions of the wizard, so it waits until Create Snapshot
+          // and Promote Version stop running: the outcome of a running publication would show nowhere, and a request
+          // answered later would add its section to the new discovery
+          isRestartDiscoveryDisabled={isDiscoveryRunning || isCreateSnapshotStepRunning || isPromoteVersionStepRunning}
           onRestartDiscovery={startDiscovery}
         />
       )
