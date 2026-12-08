@@ -2,7 +2,7 @@ import { Box } from '@mui/material'
 import type { Row } from '@tanstack/react-table'
 import type { FC } from 'react'
 import { memo, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { DdlTableTitleWithMeta } from '../../../components/Ddl/DdlTableTitleWithMeta'
 import { ExpandableItem } from '../../../components/ExpandableItem'

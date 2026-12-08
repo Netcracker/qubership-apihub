@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import {
   AUTHENTICATION_REPORTS_PAGE,

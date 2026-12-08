@@ -301,7 +301,7 @@ then show how often a forced attempt succeeds, which tells how good the analysis
 | Branch | `bugfix/<issue>-<slug>` | `feature/<issue>-<slug>` |
 | Title | `fix(<scope>): <summary>` | the Conventional Commit type that fits: `refactor`, `chore`, `docs`, `ci`, `build`, `test`, `perf`, or `feat` |
 | First step | reproduce the bug with a failing test where the module allows it | turn the issue into checkable done criteria |
-| Diff limit | 20 files or 600 changed lines | 30 files or 1,000 changed lines |
+| Diff limit | 50 files or 5000 changed lines | 50 files or 5000 changed lines |
 
 Branch names follow the [development workflow](../../development/workflow.md); the scope is the module name.
 

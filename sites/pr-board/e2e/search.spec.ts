@@ -38,7 +38,7 @@ test.describe('search', () => {
 
   const QUALIFIERS: [string, (row: Element) => boolean][] = [
     ['author:anna-dev', (tr) => tr.querySelector('td:nth-child(4) .login')?.textContent === 'anna-dev'],
-    ['assignee:none', (tr) => tr.querySelector('td:nth-child(9)')!.textContent === 'Unassigned'],
+    ['assignee:none', (tr) => tr.querySelector('td:nth-child(11)')!.textContent === 'Unassigned'],
     ['label:bug', (tr) => [...tr.querySelectorAll('td.c-title .label-chip')].some((c) => c.textContent === 'bug')],
     ['label:none', (tr) => tr.querySelectorAll('td.c-title .label-chip').length === 0],
     ['base:develop', (tr) => tr.querySelector('.chip.branch')?.textContent === '→ develop'],
@@ -46,15 +46,17 @@ test.describe('search', () => {
     ['ci:none', (tr) => tr.classList.contains('ci-none')],
     ['review:approved', (tr) => tr.querySelector('.review-wrap > button')!.textContent!.startsWith('✓')],
     ['review:changes', (tr) => tr.querySelector('.review-wrap > button')!.textContent!.startsWith('CR')],
+    ['size:xxs', (tr) => tr.querySelector('td.c-size .pill')?.textContent === 'XXS'],
     ['is:draft', (tr) => !!tr.querySelector('.chip.draft')],
     ['is:ready', (tr) => !tr.querySelector('.chip.draft')],
+    ['is:mergeable', (tr) => tr.querySelector('td:nth-child(8) .pill')?.textContent === 'Yes'],
     ['is:bot', (tr) => !!tr.querySelector('.chip.bot')],
     ['is:conflict', (tr) => tr.querySelector('td:nth-child(7)')!.textContent === 'C'],
     ['is:stale', (tr) => !!tr.querySelector('.age.over')],
     ['is:attention', (tr) => !!tr.querySelector('.attn-icon')],
     ['no:issue', (tr) => !tr.querySelector('.issue-ref')],
     ['no:label', (tr) => tr.querySelectorAll('td.c-title .label-chip').length === 0],
-    ['no:assignee', (tr) => tr.querySelector('td:nth-child(9)')!.textContent === 'Unassigned'],
+    ['no:assignee', (tr) => tr.querySelector('td:nth-child(11)')!.textContent === 'Unassigned'],
   ]
   for (const [text, check] of QUALIFIERS) {
     test(`${text} keeps only matching PRs`, async ({ page }) => {

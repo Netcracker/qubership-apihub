@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
 import { Box, Button } from '@mui/material'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { PackageBreadcrumbs } from '../../PackageBreadcrumbs'
 import { useFiles, useFilesLoading } from '../FilesProvider'
 import { useMcpPublishValidation } from '@portal/routes/root/PortalPage/PackagePage/useMcpPublishValidation'

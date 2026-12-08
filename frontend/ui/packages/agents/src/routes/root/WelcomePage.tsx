@@ -1,6 +1,5 @@
 import { type FC, memo } from 'react'
-import { useParams } from 'react-router-dom'
-
+import { useParams } from 'react-router'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 

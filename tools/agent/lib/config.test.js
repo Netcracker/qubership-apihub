@@ -9,11 +9,11 @@ test('an empty environment gives the safe defaults', () => {
     dryRun: true,
     allowedActors: null,
     models: {
-      implement: { id: 'openai/gpt-6.1-sol', variant: 'high' },
+      implement: { id: 'openai/gpt-6.2-sol', variant: 'high' },
       review: { id: 'openai/gpt-6-luna', variant: 'max' },
-      verify: { id: 'openai/gpt-6.1-sol', variant: 'medium' },
+      verify: { id: 'openai/gpt-6.1-terra', variant: 'medium' },
       light: { id: 'openai/gpt-6-luna', variant: 'medium' },
-      triage: { id: 'openai/gpt-6.1-sol', variant: 'medium' },
+      triage: { id: 'openai/gpt-6.1-terra', variant: 'medium' },
     },
     limits: {
       maxAttempts: 3,
@@ -64,7 +64,7 @@ test('models and limits come from the environment', () => {
 })
 
 test('the triage model has a default and comes from AGENT_MODEL_TRIAGE', () => {
-  assert.deepEqual(loadConfig({}).models.triage, { id: 'openai/gpt-6.1-sol', variant: 'medium' })
+  assert.deepEqual(loadConfig({}).models.triage, { id: 'openai/gpt-6.1-terra', variant: 'medium' })
   assert.deepEqual(loadConfig({ AGENT_MODEL_TRIAGE: 'openai/mini:low' }).models.triage, {
     id: 'openai/mini',
     variant: 'low',
@@ -75,7 +75,7 @@ test('the triage model has a default and comes from AGENT_MODEL_TRIAGE', () => {
 test('a blank variable falls back to the default', () => {
   const config = loadConfig({ AGENT_MAX_ATTEMPTS: '  ', AGENT_MODEL_VERIFY: '' })
   assert.equal(config.limits.maxAttempts, 3)
-  assert.deepEqual(config.models.verify, { id: 'openai/gpt-6.1-sol', variant: 'medium' })
+  assert.deepEqual(config.models.verify, { id: 'openai/gpt-6.1-terra', variant: 'medium' })
 })
 
 test('parseModel splits the variant at the last colon', () => {

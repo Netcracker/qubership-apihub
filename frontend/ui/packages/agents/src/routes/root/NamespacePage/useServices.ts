@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Services, ServicesDto } from '@agents/entities/services'
 import { EMPTY_SERVICES, getServices, toServices } from '@agents/entities/services'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { InvalidateQuery, IsError, IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { RUNNING_DISCOVERY_STATUS } from '@agents/entities/statuses'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'

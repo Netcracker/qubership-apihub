@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { NamespaceToolbar } from './NamespaceToolbar'
 import { IdpUrlContextProvider } from './IdpUrlContextProvider'
 import type { NamespacePageRoute } from '../../routes'

@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import * as React from 'react'
 import { memo, useCallback, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDashboardReferences, useSetDashboardReferences } from './DashboardReferencesProvider'
 import { useHandleRemovedReferences } from '../useHandleReferences'
 import { useSetRecursiveDashboardName } from './RecursiveDashboardNameContextProvider'

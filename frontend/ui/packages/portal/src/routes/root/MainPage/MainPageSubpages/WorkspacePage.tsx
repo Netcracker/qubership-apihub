@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import React, { memo, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackage } from '../../usePackage'
 import { Box, IconButton } from '@mui/material'
 import { FavoriteIconButton } from '../FavoriteIconButton'

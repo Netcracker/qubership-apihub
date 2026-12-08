@@ -4,7 +4,7 @@ import { LINK_PARAMS } from '../../board/link.ts'
 import type { TableMessageKind } from '../../board/repositories.ts'
 
 // What the table body says when it has no rows: loading, no repositories chosen, no group checked, nothing loaded
-// yet, or no match.
+// yet, a failed load, or no match.
 
 interface TableMessageProps {
   kind: TableMessageKind
@@ -52,6 +52,13 @@ const MessageContent: FC<Omit<TableMessageProps, 'colSpan'>> = ({ kind, onResetV
       )
     case 'not-loaded':
       return <strong>No pull requests loaded yet</strong>
+    case 'load-failed':
+      return (
+        <>
+          <strong>Pull requests could not be loaded</strong>
+          <span>The last load failed. The message above says why.</span>
+        </>
+      )
     case 'no-match':
       return (
         <>

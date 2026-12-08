@@ -12,7 +12,7 @@ import type { OperationData, OptionalOperationPair } from '@netcracker/qubership
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'
 import { ChangesLoadingStatusProvider } from '../ChangesLoadingStatusProvider'
 import { ComparedOperationsContext } from '../ComparedOperationsContext'

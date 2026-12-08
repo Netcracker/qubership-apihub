@@ -1,7 +1,7 @@
 import { Box, Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import { type FC, memo, useCallback, useEffect, useMemo } from 'react'
-import { createPath, useParams } from 'react-router-dom'
+import { createPath, useParams } from 'react-router'
 
 import type { DiffMetaKeys } from '@portal/entities/diff-meta-keys'
 import {

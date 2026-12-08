@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { Key, PackageKey, VersionKey } from '../../entities/keys'
 import type { IsLoading } from '../../utils/aliases'
@@ -39,8 +39,8 @@ async function exportDocumentNotifications(
   documentId?: Key,
   emptyDocumentId?: boolean,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     documentId: { value: documentId },

@@ -5,7 +5,7 @@ import type { ChangesSummary } from '@netcracker/qubership-apihub-ui-shared/enti
 import { API_V2, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { useQuery } from '@tanstack/react-query'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import { usePackageKind } from '@portal/routes/root/PortalPage/usePackageKind'
 import { DASHBOARD_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { useVersionSearchParam } from '@portal/routes/root/useVersionSearchParam'
@@ -113,10 +113,10 @@ function getOperationChangesSummary(options: Options): Promise<ChangesSummaryDto
   const endpoint = generatePath(
     endpointPattern,
     {
-      packageId: encodeURIComponent(packageKey),
-      versionId: encodeURIComponent(versionKey),
+      packageId: packageKey,
+      versionId: versionKey,
       apiType: apiType,
-      operationId: encodeURIComponent(operationId),
+      operationId: operationId,
     },
   )
   return requestJson<ChangesSummaryDto>(

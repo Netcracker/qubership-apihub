@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { PackageBreadcrumbs } from '../../PackageBreadcrumbs'
 import { Box, Button } from '@mui/material'
 import { useDashboardReferences } from './DashboardReferencesProvider'

@@ -18,6 +18,8 @@ interface CommentCellProps {
   now: number
 }
 
+const shortPath = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
 export const CommentCell: FC<CommentCellProps> = ({ pr, now }) => {
   const prName = useContext(PrNameContext)
   const latest = pr.latestComment
@@ -54,6 +56,9 @@ export const CommentCell: FC<CommentCellProps> = ({ pr, now }) => {
             )
             : null}
           <span>· {formatAgo(latest.at, now)}</span>
+          {latest.path
+            ? <span className="comment-path mono" title={latest.path}>{shortPath(latest.path)}</span>
+            : null}
           {pr.comments.length > 1 ? <span className="comment-more">+{pr.comments.length - 1}</span> : null}
         </span>
         <span className="comment-body">{markdownText(latest.body)}</span>
@@ -90,6 +95,7 @@ export const CommentCell: FC<CommentCellProps> = ({ pr, now }) => {
                     )
                     : <span className="who">Unknown author</span>}
                   <span className="when" title={new Date(comment.at).toUTCString()}>{formatAgo(comment.at, now)}</span>
+                  {comment.path ? <code className="comment-file">{comment.path}</code> : null}
                   {comment.url ? <a href={comment.url} target="_blank" rel="noopener">Open on GitHub</a> : null}
                 </header>
                 {/* Sanitized by DOMPurify in renderMarkdown. */}

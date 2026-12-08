@@ -26,6 +26,21 @@ function pr(number: number, fields: Partial<DerivedPullRequest> = {}): DerivedPu
     ci: 'passing',
     review: 'none',
     mergeable: 'clean',
+    readyForMerge: false,
+    size: {
+      size: 'XS',
+      level: '1+',
+      tone: 'good',
+      loc: number * 10,
+      additions: number * 6,
+      deletions: number * 4,
+      totalLoc: number * 10,
+      totalAdditions: number * 6,
+      totalDeletions: number * 4,
+      excludedLoc: 0,
+      unit: { id: 'halberdier', name: 'Halberdier', tooltip: 'Rank-and-file soldier of the bugfix army.' },
+      achievements: [],
+    },
     createdAt: '2026-10-01T00:00:00Z',
     attention: [],
     searchText: `pr ${number}`,
@@ -91,6 +106,8 @@ test('text columns sort A to Z first, the others highest first', () => {
   assert.equal(firstDirection('author'), 'asc')
   assert.equal(firstDirection('age'), 'desc')
   assert.equal(firstDirection('number'), 'desc')
+  assert.equal(firstDirection('ready'), 'desc')
+  assert.equal(firstDirection('size'), 'desc')
   assert.equal(firstDirection('repo'), 'asc')
 })
 

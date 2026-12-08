@@ -3,14 +3,21 @@ import { applyProgress, LOAD_SUMMARY_MS, startProgress } from '../board/progress
 import type { LoadState } from '../board/progress.ts'
 import { fetchOpenPullRequests, LoadAborted } from '../github/graphql.ts'
 import type { FetchOptions } from '../github/graphql.ts'
+import { GitHubError } from '../github/http.ts'
 import { repositoryName } from '../repository.ts'
 import type { Report } from '../types.ts'
+
+// Why the last load failed. tokenRefused says a new or changed token is the fix.
+export interface LoadError {
+  message: string
+  tokenRefused: boolean
+}
 
 interface LiveLoad {
   start: (options: Omit<FetchOptions, 'onProgress' | 'signal'>, onLoaded: (report: Report) => void) => void
   refreshing: boolean
   load: LoadState | null
-  error: string | null
+  error: LoadError | null
   lastAttempt: number
 }
 
@@ -20,7 +27,7 @@ interface LiveLoad {
 export function useLiveLoad(): LiveLoad {
   const [refreshing, setRefreshing] = useState(false)
   const [load, setLoad] = useState<LoadState | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<LoadError | null>(null)
   const [lastAttempt, setLastAttempt] = useState(0)
   const loadId = useRef(0)
   const controller = useRef<AbortController | null>(null)
@@ -63,7 +70,10 @@ export function useLiveLoad(): LiveLoad {
         if (!isCurrentLoad() || failure instanceof LoadAborted) {
           return
         }
-        setError(failure.message)
+        setError({
+          message: failure.message,
+          tokenRefused: failure instanceof GitHubError && failure.tokenRefused,
+        })
         updateLoad(() => null)
       })
       .finally(() => {

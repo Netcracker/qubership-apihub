@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQueries, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type {
   SnapshotPublicationInfo,
   SnapshotPublicationInfoDto,

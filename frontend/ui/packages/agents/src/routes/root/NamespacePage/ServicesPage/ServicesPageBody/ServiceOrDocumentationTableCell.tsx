@@ -6,7 +6,7 @@ import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDown
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
 import type { Service } from '@agents/entities/services'
 import { useEventBus } from '../../../../EventBusProvider'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { RELEASE_VERSION_STATUS, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
