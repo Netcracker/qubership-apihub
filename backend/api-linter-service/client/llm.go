@@ -44,8 +44,8 @@ func (s stubLlmClient) Model() string {
 func (s stubLlmClient) LintOasDocument(ctx context.Context, docStr string, prompt string, maxCompletionTokens int) ([]view.AiValidationIssue, RequestReport, error) {
 	return nil, RequestReport{}, &exception.CustomError{
 		Status:  http.StatusBadGateway,
-		Code:    exception.AiProviderClientError,
-		Message: exception.AiProviderClientErrorMsg,
+		Code:    exception.AiProviderRequestFailed,
+		Message: exception.AiProviderRequestFailedMsg,
 		Debug:   "LLM client is not configured, using stub instead of implementation",
 	}
 }
@@ -53,8 +53,8 @@ func (s stubLlmClient) LintOasDocument(ctx context.Context, docStr string, promp
 func (s stubLlmClient) DeduplicateIssues(ctx context.Context, systemPrompt string, request view.AiDeduplicationRequest, maxCompletionTokens int) ([]view.AiDuplicatePair, RequestReport, error) {
 	return nil, RequestReport{}, &exception.CustomError{
 		Status:  http.StatusBadGateway,
-		Code:    exception.AiProviderClientError,
-		Message: exception.AiProviderClientErrorMsg,
+		Code:    exception.AiProviderRequestFailed,
+		Message: exception.AiProviderRequestFailedMsg,
 		Debug:   "LLM client is not configured, using stub instead of implementation",
 	}
 }

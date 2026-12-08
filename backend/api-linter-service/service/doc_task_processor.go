@@ -218,10 +218,11 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 
 	if data == nil {
 		d.handleError(ctx, task, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   fmt.Sprintf("document %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("document %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+			Retriable: true,
 		}, time.Since(start).Milliseconds())
 		return
 	}
@@ -373,10 +374,11 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 		} else if doc == nil {
 			status = view.StatusError
 			taskErr = &exception.CustomError{
-				Status:  http.StatusNotFound,
-				Code:    exception.ApihubResourceNotFound,
-				Message: exception.ApihubResourceNotFoundMsg,
-				Debug:   fmt.Sprintf("document details for %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+				Status:    http.StatusNotFound,
+				Code:      exception.ApihubResourceNotFound,
+				Message:   exception.ApihubResourceNotFoundMsg,
+				Debug:     fmt.Sprintf("document details for %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+				Retriable: true,
 			}
 		}
 

@@ -193,10 +193,11 @@ func (p *scoringTaskProcessorImpl) processTick(ctx context.Context) {
 			if attemptErrors, err := p.runAttempt(attemptCtx, task.Id); err != nil {
 				if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
 					err = errors.Join(&exception.CustomError{
-						Status:  http.StatusGatewayTimeout,
-						Code:    exception.ScoringAttemptTimeout,
-						Message: exception.ScoringAttemptTimeoutMsg,
-						Debug:   fmt.Sprintf("task %s exceeded %s", task.Id, p.attemptTimeout),
+						Status:    http.StatusGatewayTimeout,
+						Code:      exception.ScoringAttemptTimeout,
+						Message:   exception.ScoringAttemptTimeoutMsg,
+						Debug:     fmt.Sprintf("task %s exceeded %s", task.Id, p.attemptTimeout),
+						Retriable: true,
 					}, err)
 				}
 				p.attemptFailed(ctx, task.Id, err, attemptErrors)
@@ -502,10 +503,11 @@ func (p *scoringTaskProcessorImpl) fetchVersionContent(ctx context.Context, task
 	versionContent, err = p.apihubClient.GetVersion(ctx, task.PackageId, version, true, true)
 	if err == nil && versionContent == nil {
 		err = &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   fmt.Sprintf("version %s not found for package %s", version, task.PackageId),
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("version %s not found for package %s", version, task.PackageId),
+			Retriable: true,
 		}
 	}
 	if err != nil {
@@ -825,10 +827,11 @@ func (p *scoringTaskProcessorImpl) calculateBackwardsCompatibility(ctx context.C
 
 	if versionContent == nil {
 		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   fmt.Sprintf("version %s not found for package %s", version, packageId),
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("version %s not found for package %s", version, packageId),
+			Retriable: true,
 		}
 	}
 
@@ -846,10 +849,11 @@ func (p *scoringTaskProcessorImpl) calculateBackwardsCompatibility(ctx context.C
 	}
 	if previousVersionContent == nil {
 		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   fmt.Sprintf("(previous) version %s not found for package %s", versionContent.PreviousVersion, versionContent.PreviousVersionPackageId),
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("(previous) version %s not found for package %s", versionContent.PreviousVersion, versionContent.PreviousVersionPackageId),
+			Retriable: true,
 		}
 	}
 
@@ -1086,10 +1090,11 @@ func (p *scoringTaskProcessorImpl) makeOperationMap(ctx context.Context, package
 		// The client turns a 404 into a nil response; only a non-nil empty page ends the list.
 		if operations == nil {
 			return nil, &exception.CustomError{
-				Status:  http.StatusNotFound,
-				Code:    exception.ApihubResourceNotFound,
-				Message: exception.ApihubResourceNotFoundMsg,
-				Debug:   fmt.Sprintf("page %d of the %s operations of package %s version %s not found", opLisReq.Page, apiType, packageId, version),
+				Status:    http.StatusNotFound,
+				Code:      exception.ApihubResourceNotFound,
+				Message:   exception.ApihubResourceNotFoundMsg,
+				Debug:     fmt.Sprintf("page %d of the %s operations of package %s version %s not found", opLisReq.Page, apiType, packageId, version),
+				Retriable: true,
 			}
 		}
 		if len(operations.Operations) == 0 {

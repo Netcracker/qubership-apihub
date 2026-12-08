@@ -279,8 +279,8 @@ func (o *oaiClientImpl) complete(ctx context.Context, systemPrompt string, userM
 	if choice.FinishReason != finishReasonStop && !(choice.FinishReason == "" && o.provider.allowEmptyFinishReason) {
 		return report, &exception.CustomError{
 			Status:  http.StatusBadGateway,
-			Code:    exception.AiProviderClientError,
-			Message: exception.AiProviderClientErrorMsg,
+			Code:    exception.AiProviderRequestFailed,
+			Message: exception.AiProviderRequestFailedMsg,
 			Debug:   fmt.Sprintf("%s: unexpected finish reason '%s'", o.provider.name, choice.FinishReason),
 		}
 	}
@@ -370,21 +370,12 @@ func (o *oaiClientImpl) classifyProviderError(ctx context.Context, err error) er
 			}
 			return err
 		}
-		permanent := isPermanentTransportError(err) || strings.Contains(err.Error(), "exceeds limiter's burst")
-		masked := o.maskSecrets(err.Error())
-		if permanent {
-			return &exception.CustomError{
-				Status:  http.StatusBadGateway,
-				Code:    exception.AiProviderClientError,
-				Message: exception.AiProviderClientErrorMsg,
-				Debug:   masked,
-			}
-		}
 		return &exception.CustomError{
-			Status:  http.StatusBadGateway,
-			Code:    exception.AiProviderTransientError,
-			Message: exception.AiProviderTransientErrorMsg,
-			Debug:   masked,
+			Status:    http.StatusBadGateway,
+			Code:      exception.AiProviderRequestFailed,
+			Message:   exception.AiProviderRequestFailedMsg,
+			Debug:     o.maskSecrets(err.Error()),
+			Retriable: !isPermanentTransportError(err),
 		}
 	}
 	detail := o.formatDiagnosticText(apiErr.Message)
@@ -396,50 +387,40 @@ func (o *oaiClientImpl) classifyProviderError(ctx context.Context, err error) er
 	if detail != "" {
 		summary += ": " + detail
 	}
-	if apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode == http.StatusBadRequest {
-		errText := strings.ToLower(apiErr.Type + " " + apiErr.Code + " " + apiErr.Message)
-		if strings.Contains(errText, "insufficient_quota") ||
-			strings.Contains(errText, "budget_exceeded") ||
-			strings.Contains(errText, "exceededbudget") {
-			return &exception.CustomError{
-				Status:  http.StatusBadGateway,
-				Code:    exception.AiQuotaExceeded,
-				Message: exception.AiQuotaExceededMsg,
-				Debug:   summary,
-			}
+	if apiErr.Type == "insufficient_quota" || apiErr.Code == "insufficient_quota" ||
+		apiErr.Type == "budget_exceeded" || apiErr.Code == "budget_exceeded" {
+		return &exception.CustomError{
+			Status:  http.StatusBadGateway,
+			Code:    exception.AiQuotaExceeded,
+			Message: exception.AiQuotaExceededMsg,
+			Debug:   summary,
 		}
 	}
 	switch apiErr.StatusCode {
 	case http.StatusTooManyRequests:
-		return fmt.Errorf("%w: %s", aiError(exception.AiRateLimitExceeded, exception.AiRateLimitExceededMsg), summary)
+		var rateLimitErr error = &exception.CustomError{
+			Status:    http.StatusBadGateway,
+			Code:      exception.AiRateLimitExceeded,
+			Message:   exception.AiRateLimitExceededMsg,
+			Retriable: true,
+		}
+		return fmt.Errorf("%w: %s", rateLimitErr, summary)
 	case http.StatusBadRequest:
 		if o.isContextLengthError(apiErr) {
 			return fmt.Errorf("%w: %s", aiError(exception.AiContextLengthExceeded, exception.AiContextLengthExceededMsg), summary)
 		}
-	case http.StatusRequestTimeout, http.StatusConflict:
-		return &exception.CustomError{
-			Status:  http.StatusBadGateway,
-			Code:    exception.AiProviderTransientError,
-			Message: exception.AiProviderTransientErrorMsg,
-			Debug:   summary,
-		}
-	default:
-		if apiErr.StatusCode >= http.StatusInternalServerError &&
-			apiErr.StatusCode != http.StatusNotImplemented &&
-			apiErr.StatusCode != http.StatusHTTPVersionNotSupported {
-			return &exception.CustomError{
-				Status:  http.StatusBadGateway,
-				Code:    exception.AiProviderTransientError,
-				Message: exception.AiProviderTransientErrorMsg,
-				Debug:   summary,
-			}
-		}
 	}
+	retriable := apiErr.StatusCode == http.StatusRequestTimeout ||
+		apiErr.StatusCode == http.StatusConflict ||
+		(apiErr.StatusCode >= http.StatusInternalServerError &&
+			apiErr.StatusCode != http.StatusNotImplemented &&
+			apiErr.StatusCode != http.StatusHTTPVersionNotSupported)
 	return &exception.CustomError{
-		Status:  http.StatusBadGateway,
-		Code:    exception.AiProviderClientError,
-		Message: exception.AiProviderClientErrorMsg,
-		Debug:   summary,
+		Status:    http.StatusBadGateway,
+		Code:      exception.AiProviderRequestFailed,
+		Message:   exception.AiProviderRequestFailedMsg,
+		Debug:     summary,
+		Retriable: retriable,
 	}
 }
 

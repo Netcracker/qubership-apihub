@@ -2,8 +2,6 @@ package client
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,7 +69,20 @@ func NewApihubClient(apihubUrl, accessToken string) (ApihubClient, error) {
 	}
 	client := resty.NewWithClient(cl)
 	if apihubHost != "" {
-		client.SetRedirectPolicy(resty.DomainCheckRedirectPolicy(apihubHost))
+		// resty.DomainCheckRedirectPolicy refuses a redirect with an error that can be recognized only by
+		// its text. This policy returns a CustomError instead, which apihubTransportError returns as is,
+		// so the refusal is not retried.
+		client.SetRedirectPolicy(resty.RedirectPolicyFunc(func(req *http.Request, _ []*http.Request) error {
+			if !strings.EqualFold(req.URL.Hostname(), apihubHost) {
+				return &exception.CustomError{
+					Status:  http.StatusBadGateway,
+					Code:    exception.ApihubRequestFailed,
+					Message: exception.ApihubRequestFailedMsg,
+					Debug:   fmt.Sprintf("redirect to host %s is not allowed", req.URL.Hostname()),
+				}
+			}
+			return nil
+		}))
 	}
 
 	return &apihubClientImpl{apihubUrl: apihubUrl, accessToken: accessToken, apiHubHost: apihubHost, client: client}, nil
@@ -410,10 +421,11 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 			compareTimeoutErr := func() error {
 				log.Warnf("VersionChanges timed out for package %s version %s!", packageId, version)
 				var timeoutErr error = &exception.CustomError{
-					Status:  http.StatusGatewayTimeout,
-					Code:    exception.ApihubCompareTimeout,
-					Message: exception.ApihubCompareTimeoutMsg,
-					Debug:   fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion),
+					Status:    http.StatusGatewayTimeout,
+					Code:      exception.ApihubCompareTimeout,
+					Message:   exception.ApihubCompareTimeoutMsg,
+					Debug:     fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion),
+					Retriable: true,
 				}
 				return fmt.Errorf("failed to get version changes for package id %s, version %s: %w", packageId, version, timeoutErr)
 			}
@@ -469,8 +481,8 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 						default:
 							var statusErr error = &exception.CustomError{
 								Status:  http.StatusBadGateway,
-								Code:    exception.ApihubClientError,
-								Message: exception.ApihubClientErrorMsg,
+								Code:    exception.ApihubRequestFailed,
+								Message: exception.ApihubRequestFailedMsg,
 								Debug:   fmt.Sprintf("unexpected compare status %q", compareStatus.Status),
 							}
 							return nil, fmt.Errorf("failed to compare version %s for package id %s: %w", version, packageId, statusErr)
@@ -714,81 +726,62 @@ func apihubTransportError(err error) error {
 	if errors.Is(err, context.Canceled) {
 		return err
 	}
-	if isPermanentTransportError(err) {
-		return &exception.CustomError{
-			Status:  http.StatusBadGateway,
-			Code:    exception.ApihubClientError,
-			Message: exception.ApihubClientErrorMsg,
-			Debug:   err.Error(),
+	// The Go HTTP client returns the error of a failed request as *url.Error, with the cause in Err.
+	// Err is a CustomError only when the redirect policy above refuses a redirect; it is returned as is.
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		if customErr, ok := urlErr.Err.(*exception.CustomError); ok {
+			return customErr
 		}
 	}
 	return &exception.CustomError{
-		Status:  http.StatusBadGateway,
-		Code:    exception.ApihubTransientError,
-		Message: exception.ApihubTransientErrorMsg,
-		Debug:   err.Error(),
+		Status:    http.StatusBadGateway,
+		Code:      exception.ApihubRequestFailed,
+		Message:   exception.ApihubRequestFailedMsg,
+		Debug:     err.Error(),
+		Retriable: !isPermanentTransportError(err),
 	}
 }
 
 func isPermanentTransportError(err error) bool {
-	var unknownAuth x509.UnknownAuthorityError
-	var hostnameErr x509.HostnameError
-	var certInvalid x509.CertificateInvalidError
-	var sysRoots x509.SystemRootsError
-	var certVerify *tls.CertificateVerificationError
-	var recHeader tls.RecordHeaderError
-	if errors.As(err, &unknownAuth) ||
-		errors.As(err, &hostnameErr) ||
-		errors.As(err, &certInvalid) ||
-		errors.As(err, &sysRoots) ||
-		errors.As(err, &certVerify) ||
-		errors.As(err, &recHeader) ||
-		errors.Is(err, http.ErrSchemeMismatch) {
+	if utils.IsTLSError(err) || errors.Is(err, http.ErrSchemeMismatch) {
 		return true
 	}
 	var urlErr *url.Error
-	if errors.As(err, &urlErr) && (urlErr.Op == "parse" || strings.Contains(urlErr.Error(), "unsupported protocol scheme")) {
-		return true
-	}
-	return strings.Contains(err.Error(), "redirect is not allowed") || strings.Contains(err.Error(), "auto redirect is disabled")
+	return errors.As(err, &urlErr) && urlErr.Op == "parse"
 }
 
 func apihubStatusError(statusCode int) error {
 	details := fmt.Sprintf("status code %d", statusCode)
 	if statusCode == http.StatusNotFound {
 		return &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   details,
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     details,
+			Retriable: true,
 		}
 	}
-	if statusCode == http.StatusRequestTimeout ||
+	retriable := statusCode == http.StatusRequestTimeout ||
 		statusCode == http.StatusTooEarly ||
 		statusCode == http.StatusTooManyRequests ||
 		(statusCode >= http.StatusInternalServerError &&
 			statusCode != http.StatusNotImplemented &&
-			statusCode != http.StatusHTTPVersionNotSupported) {
-		return &exception.CustomError{
-			Status:  http.StatusBadGateway,
-			Code:    exception.ApihubTransientError,
-			Message: exception.ApihubTransientErrorMsg,
-			Debug:   details,
-		}
-	}
+			statusCode != http.StatusHTTPVersionNotSupported)
 	return &exception.CustomError{
-		Status:  http.StatusBadGateway,
-		Code:    exception.ApihubClientError,
-		Message: exception.ApihubClientErrorMsg,
-		Debug:   details,
+		Status:    http.StatusBadGateway,
+		Code:      exception.ApihubRequestFailed,
+		Message:   exception.ApihubRequestFailedMsg,
+		Debug:     details,
+		Retriable: retriable,
 	}
 }
 
 func apihubUnmarshalError(err error) error {
 	return &exception.CustomError{
 		Status:  http.StatusBadGateway,
-		Code:    exception.ApihubClientError,
-		Message: exception.ApihubClientErrorMsg,
+		Code:    exception.ApihubRequestFailed,
+		Message: exception.ApihubRequestFailedMsg,
 		Debug:   fmt.Sprintf("invalid JSON response: %s", err.Error()),
 	}
 }

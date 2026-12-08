@@ -223,12 +223,12 @@ When a change affects REST contracts or integration behaviour, update the neighb
    `error` or failed only from retriable lint failures by the same rule. `StartProcessRetry` resets the lint and its
    failed `retriable` required document lint tasks when the lint failed, resets the failed sections of `version_score`
    (keeping checks in `success` intact, including `qualityCheck` when the lint is not reset), and resets the scoring
-   task. Clients, executors, and worker boundaries wrap failures in `*exception.CustomError` codes (`2600`–`2614`
-   alongside `200` and `2300`–`2305`) with technical details in `CustomError.Debug`, and `ClassifyError`
-   (`service/error_classifier.go`) walks wrapped and joined errors so any non-retriable branch marks the result
-   `not_retriable`. `FinishCompletedProcesses` sets `finished_at` and marks a failed process `retriable` only when
-   every blocking failure of the lint and scoring tasks is `retriable`. Optional linters do not fail the process, do
-   not block retries, and are not reset on retry.
+   task. Clients, executors, and worker boundaries wrap failures in `*exception.CustomError` codes (`2600`–`2610`
+   alongside `200` and `2300`–`2305`) with technical details in `CustomError.Debug`. The code that creates the error
+   sets `CustomError.Retriable`, and `ClassifyError` (`service/error_classifier.go`) reads it in wrapped and joined
+   errors, so any non-retriable branch marks the result `not_retriable`. `FinishCompletedProcesses` sets `finished_at`
+   and marks a failed process `retriable` only when every blocking failure of the lint and scoring tasks is
+   `retriable`. Optional linters do not fail the process, do not block retries, and are not reset on retry.
 
    When `validationRetry.enabled` is true, `RetryValidationProcessor` (`service/retry_validation_processor.go`) polls
    every minute for failed `retriable` processes younger than 7 days with `retry_count < maxAttempts` whose

@@ -126,10 +126,11 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 	}
 	if docs == nil {
 		v.handleOwnedTaskFailed(ctx, *task, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.ApihubResourceNotFound,
-			Message: exception.ApihubResourceNotFoundMsg,
-			Debug:   fmt.Sprintf("version documents not found for package %s, version %s", task.PackageId, version),
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("version documents not found for package %s, version %s", task.PackageId, version),
+			Retriable: true,
 		})
 		return
 	}

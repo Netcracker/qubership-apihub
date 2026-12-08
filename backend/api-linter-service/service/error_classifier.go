@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"io"
 	"net"
@@ -12,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
 	"github.com/go-pg/pg/v10"
 )
@@ -41,31 +40,18 @@ func ClassifyError(err error) view.ErrorKind {
 		return ""
 	}
 
-	if customErr, ok := err.(*exception.CustomError); ok && customErr != nil && customErr.Code != "" {
-		// The listed codes mark failures with a temporary cause: an upstream, the database, or a local resource was
-		// unavailable or not ready yet. A later attempt on the same revision and ruleset can succeed with no change
-		// to the specification or to the service configuration. Every other code marks a failure that the next
-		// attempt would repeat, such as an invalid document or ruleset, a rejected credential, or a broken invariant.
-		switch customErr.Code {
-		case exception.AiRateLimitExceeded,
-			exception.ApihubTransientError,
-			exception.ApihubResourceNotFound,
-			exception.ApihubCompareTimeout,
-			exception.AiProviderTransientError,
-			exception.LocalResourceTransientError,
-			exception.ScoringAttemptTimeout,
-			exception.DatabaseTransientError:
+	if customErr, ok := err.(*exception.CustomError); ok && customErr != nil {
+		if customErr.Retriable {
 			return view.ErrorKindRetriable
-		default:
-			return view.ErrorKindNotRetriable
 		}
+		return view.ErrorKindNotRetriable
 	}
 
 	if inner := errors.Unwrap(err); inner != nil {
 		return ClassifyError(inner)
 	}
 
-	if errors.Is(err, context.DeadlineExceeded) || isTransientPostgresError(err) {
+	if errors.Is(err, context.DeadlineExceeded) {
 		return view.ErrorKindRetriable
 	}
 
@@ -80,48 +66,35 @@ func wrapDBError(err error) error {
 	if errors.As(err, &customErr) {
 		return err
 	}
-	if !errors.Is(err, context.Canceled) && (errors.Is(err, context.DeadlineExceeded) || isTransientPostgresError(err)) {
-		return &exception.CustomError{
-			Status:  http.StatusInternalServerError,
-			Code:    exception.DatabaseTransientError,
-			Message: exception.DatabaseTransientErrorMsg,
-			Debug:   err.Error(),
-		}
-	}
 	return &exception.CustomError{
-		Status:  http.StatusInternalServerError,
-		Code:    exception.DatabaseError,
-		Message: exception.DatabaseErrorMsg,
-		Debug:   err.Error(),
+		Status:    http.StatusInternalServerError,
+		Code:      exception.DatabaseError,
+		Message:   exception.DatabaseErrorMsg,
+		Debug:     err.Error(),
+		Retriable: !errors.Is(err, context.Canceled) && (errors.Is(err, context.DeadlineExceeded) || isTransientPostgresError(err)),
 	}
 }
 
-func wrapLocalFSError(err error, fallbackCode string, fallbackMsg string) error {
+func wrapLocalFSError(err error, code string, message string) error {
 	if err == nil {
 		return nil
 	}
 	// These errno values report that the process or its host is out of a resource (disk space or quota, file
 	// descriptors, processes, memory) or that the device failed an I/O operation. They do not depend on the document or
 	// the ruleset, so a later attempt can succeed.
-	if errors.Is(err, syscall.ENOSPC) ||
+	retriable := errors.Is(err, syscall.ENOSPC) ||
 		errors.Is(err, syscall.EDQUOT) ||
 		errors.Is(err, syscall.EMFILE) ||
 		errors.Is(err, syscall.ENFILE) ||
 		errors.Is(err, syscall.EAGAIN) ||
 		errors.Is(err, syscall.ENOMEM) ||
-		errors.Is(err, syscall.EIO) {
-		return &exception.CustomError{
-			Status:  http.StatusInternalServerError,
-			Code:    exception.LocalResourceTransientError,
-			Message: exception.LocalResourceTransientErrorMsg,
-			Debug:   err.Error(),
-		}
-	}
+		errors.Is(err, syscall.EIO)
 	return &exception.CustomError{
-		Status:  http.StatusInternalServerError,
-		Code:    fallbackCode,
-		Message: fallbackMsg,
-		Debug:   err.Error(),
+		Status:    http.StatusInternalServerError,
+		Code:      code,
+		Message:   message,
+		Debug:     err.Error(),
+		Retriable: retriable,
 	}
 }
 
@@ -134,18 +107,7 @@ func isTransientPostgresError(err error) bool {
 		return false
 	}
 
-	var unknownAuth x509.UnknownAuthorityError
-	var hostnameErr x509.HostnameError
-	var certInvalid x509.CertificateInvalidError
-	var sysRoots x509.SystemRootsError
-	var certVerify *tls.CertificateVerificationError
-	var recHeader tls.RecordHeaderError
-	if errors.As(err, &unknownAuth) ||
-		errors.As(err, &hostnameErr) ||
-		errors.As(err, &certInvalid) ||
-		errors.As(err, &sysRoots) ||
-		errors.As(err, &certVerify) ||
-		errors.As(err, &recHeader) {
+	if utils.IsTLSError(err) {
 		return false
 	}
 
@@ -184,6 +146,8 @@ func isTransientPostgresError(err error) bool {
 		}
 	}
 
+	// These are pool.ErrPoolTimeout and pool.ErrClosed of go-pg/pg/v10/internal/pool. Go forbids importing an
+	// internal package, so errors.Is cannot match them; TestTransientPostgresPoolErrors pins the text.
 	msg := err.Error()
 	if strings.Contains(msg, "pg: connection pool timeout") || strings.Contains(msg, "pg: database is closed") {
 		return true

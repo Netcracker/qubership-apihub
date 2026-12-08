@@ -7,11 +7,12 @@ import (
 )
 
 type CustomError struct {
-	Status  int                    `json:"status"`
-	Code    string                 `json:"code,omitempty"`
-	Message string                 `json:"message,omitempty"`
-	Params  map[string]interface{} `json:"params,omitempty"`
-	Debug   string                 `json:"debug,omitempty"`
+	Status    int                    `json:"status"`
+	Code      string                 `json:"code,omitempty"`
+	Message   string                 `json:"message,omitempty"`
+	Params    map[string]interface{} `json:"params,omitempty"`
+	Debug     string                 `json:"debug,omitempty"`
+	Retriable bool                   `json:"-"`
 }
 
 func (c CustomError) Error() string {
@@ -144,13 +145,8 @@ const AiInvalidDeduplicationResponseMsg = "Deduplication response is invalid: $r
 const VersionScoreNotFound = "2400"
 const VersionScoreNotFoundMsg = "Score not found for packageId $packageId and version $version: the version has never been validated"
 
-// Codes 2600-2614 classify validation failures for automatic retries in service.ClassifyError.
-// Retriable and non-retriable pairs keep distinct codes for classification, while messages stay
-// user-facing and technical details live in CustomError.Debug.
-
-// ApihubTransientError reports retriable APIHUB failures: network or timeout errors and HTTP 408, 425, 429, or 5xx (except 501 and 505).
-const ApihubTransientError = "2600"
-const ApihubTransientErrorMsg = "Temporary APIHUB error"
+const ApihubRequestFailed = "2600"
+const ApihubRequestFailedMsg = "APIHUB request failed"
 
 const ApihubResourceNotFound = "2601"
 const ApihubResourceNotFoundMsg = "Resource not found in APIHUB"
@@ -158,43 +154,26 @@ const ApihubResourceNotFoundMsg = "Resource not found in APIHUB"
 const ApihubCompareTimeout = "2602"
 const ApihubCompareTimeoutMsg = "Timed out waiting for version changes comparison in APIHUB"
 
-// ApihubClientError reports non-retriable APIHUB failures: other HTTP 4xx, 501, or 505 responses, TLS or URL errors, and invalid responses.
-const ApihubClientError = "2603"
-const ApihubClientErrorMsg = "APIHUB request failed"
-
-const ApihubCompareFailed = "2604"
+const ApihubCompareFailed = "2603"
 const ApihubCompareFailedMsg = "Version changes comparison failed in APIHUB"
 
-// AiProviderTransientError reports retriable AI provider failures: network or timeout errors and HTTP 408, 409, or 5xx (except 501 and 505).
-const AiProviderTransientError = "2605"
-const AiProviderTransientErrorMsg = "Temporary AI provider error"
+const AiProviderRequestFailed = "2604"
+const AiProviderRequestFailedMsg = "AI provider request failed"
 
-const AiQuotaExceeded = "2606"
+const AiQuotaExceeded = "2605"
 const AiQuotaExceededMsg = "AI provider quota or budget exceeded"
 
-// AiProviderClientError reports non-retriable AI provider failures: other HTTP 4xx, 501, or 505 responses, TLS or URL errors, and invalid configuration.
-const AiProviderClientError = "2607"
-const AiProviderClientErrorMsg = "AI provider request failed"
-
-const SpectralLintTimeout = "2608"
+const SpectralLintTimeout = "2606"
 const SpectralLintTimeoutMsg = "Spectral lint timed out"
 
-const SpectralExecutionError = "2609"
+const SpectralExecutionError = "2607"
 const SpectralExecutionErrorMsg = "Spectral execution failed"
 
-const LocalResourceTransientError = "2610"
-const LocalResourceTransientErrorMsg = "System resource error"
-
-const ScoringAttemptTimeout = "2611"
+const ScoringAttemptTimeout = "2608"
 const ScoringAttemptTimeoutMsg = "Scoring timed out"
 
-// DatabaseTransientError reports retriable database failures: timeouts, connection drops, deadlocks, and lock or resource contention.
-const DatabaseTransientError = "2612"
-const DatabaseTransientErrorMsg = "Temporary database error"
-
-// DatabaseError reports non-retriable database failures: constraint violations, schema errors, and other permanent database errors.
-const DatabaseError = "2613"
+const DatabaseError = "2609"
 const DatabaseErrorMsg = "Database error"
 
-const ValidationInternalError = "2614"
+const ValidationInternalError = "2610"
 const ValidationInternalErrorMsg = "Internal validation error"

@@ -865,8 +865,41 @@ func TestProviderErrorWithoutDetailKeepsStatus(t *testing.T) {
 			if !errors.As(err, &customErr) || customErr.Debug != tt.wantErr || errors.As(err, new(*openai.Error)) {
 				t.Fatalf("expected CustomError with debug %q, got %s", tt.wantErr, exception.FormatErrorWithDebug(err))
 			}
-			if customErr.Error() != exception.AiProviderTransientErrorMsg {
-				t.Fatalf("expected user-facing message %q, got %q", exception.AiProviderTransientErrorMsg, customErr.Error())
+			if customErr.Error() != exception.AiProviderRequestFailedMsg {
+				t.Fatalf("expected user-facing message %q, got %q", exception.AiProviderRequestFailedMsg, customErr.Error())
+			}
+			if !customErr.Retriable {
+				t.Fatalf("expected retriable error for status %d", tt.status)
+			}
+		})
+	}
+}
+
+func TestProviderQuotaError(t *testing.T) {
+	tests := []struct {
+		name          string
+		status        int
+		body          string
+		wantCode      string
+		wantRetriable bool
+	}{
+		{name: "insufficient_quota type", status: http.StatusTooManyRequests, body: `{"error":{"message":"You exceeded your current quota","type":"insufficient_quota"}}`, wantCode: exception.AiQuotaExceeded},
+		{name: "budget_exceeded code", status: http.StatusUnprocessableEntity, body: `{"error":{"message":"Budget has been exceeded","code":"budget_exceeded"}}`, wantCode: exception.AiQuotaExceeded},
+		{name: "insufficient_quota only in message", status: http.StatusTooManyRequests, body: `{"error":{"message":"insufficient_quota","type":"","code":""}}`, wantCode: exception.AiRateLimitExceeded, wantRetriable: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				_, _ = io.WriteString(w, tt.body)
+			}, testMaxConcurrent, 0, "")
+
+			_, _, err := cl.DeduplicateIssues(context.Background(), "system prompt", testDeduplicationRequest, testMaxCompletionToken)
+
+			var customErr *exception.CustomError
+			if !errors.As(err, &customErr) || customErr.Code != tt.wantCode || customErr.Retriable != tt.wantRetriable {
+				t.Fatalf("expected code %s with retriable %t, got %s", tt.wantCode, tt.wantRetriable, exception.FormatErrorWithDebug(err))
 			}
 		})
 	}

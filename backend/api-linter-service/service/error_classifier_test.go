@@ -9,8 +9,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
@@ -31,8 +33,8 @@ func (e pgErrorStub) Field(field byte) string {
 func (e pgErrorStub) IntegrityViolation() bool { return false }
 
 func TestClassifyError(t *testing.T) {
-	customErr := func(code string) error {
-		return &exception.CustomError{Status: http.StatusInternalServerError, Code: code, Message: "msg"}
+	customErr := func(retriable bool) error {
+		return &exception.CustomError{Status: http.StatusInternalServerError, Code: exception.ValidationInternalError, Message: "msg", Retriable: retriable}
 	}
 
 	tests := []struct {
@@ -42,66 +44,44 @@ func TestClassifyError(t *testing.T) {
 	}{
 		{name: "nil error", err: nil, want: ""},
 
-		// Retriable CustomError codes
-		{name: "AiRateLimitExceeded", err: customErr(exception.AiRateLimitExceeded), want: view.ErrorKindRetriable},
-		{name: "ApihubTransientError", err: customErr(exception.ApihubTransientError), want: view.ErrorKindRetriable},
-		{name: "ApihubResourceNotFound", err: customErr(exception.ApihubResourceNotFound), want: view.ErrorKindRetriable},
-		{name: "ApihubCompareTimeout", err: customErr(exception.ApihubCompareTimeout), want: view.ErrorKindRetriable},
-		{name: "AiProviderTransientError", err: customErr(exception.AiProviderTransientError), want: view.ErrorKindRetriable},
-		{name: "LocalResourceTransientError", err: customErr(exception.LocalResourceTransientError), want: view.ErrorKindRetriable},
-		{name: "ScoringAttemptTimeout", err: customErr(exception.ScoringAttemptTimeout), want: view.ErrorKindRetriable},
-		{name: "DatabaseTransientError", err: customErr(exception.DatabaseTransientError), want: view.ErrorKindRetriable},
-		{name: "wrapped retriable CustomError", err: fmt.Errorf("outer: %w", customErr(exception.ApihubTransientError)), want: view.ErrorKindRetriable},
-
-		// Non-retriable CustomError codes
-		{name: "NoApihubAccess", err: customErr(exception.NoApihubAccess), want: view.ErrorKindNotRetriable},
-		{name: "AiContextLengthExceeded", err: customErr(exception.AiContextLengthExceeded), want: view.ErrorKindNotRetriable},
-		{name: "AiOutputLengthExceeded", err: customErr(exception.AiOutputLengthExceeded), want: view.ErrorKindNotRetriable},
-		{name: "AiRequestRefused", err: customErr(exception.AiRequestRefused), want: view.ErrorKindNotRetriable},
-		{name: "AiMalformedOutput", err: customErr(exception.AiMalformedOutput), want: view.ErrorKindNotRetriable},
-		{name: "AiInvalidDeduplicationResponse", err: customErr(exception.AiInvalidDeduplicationResponse), want: view.ErrorKindNotRetriable},
-		{name: "ApihubClientError", err: customErr(exception.ApihubClientError), want: view.ErrorKindNotRetriable},
-		{name: "ApihubCompareFailed", err: customErr(exception.ApihubCompareFailed), want: view.ErrorKindNotRetriable},
-		{name: "AiQuotaExceeded", err: customErr(exception.AiQuotaExceeded), want: view.ErrorKindNotRetriable},
-		{name: "AiProviderClientError", err: customErr(exception.AiProviderClientError), want: view.ErrorKindNotRetriable},
-		{name: "SpectralLintTimeout", err: customErr(exception.SpectralLintTimeout), want: view.ErrorKindNotRetriable},
-		{name: "SpectralExecutionError", err: customErr(exception.SpectralExecutionError), want: view.ErrorKindNotRetriable},
-		{name: "DatabaseError", err: customErr(exception.DatabaseError), want: view.ErrorKindNotRetriable},
-		{name: "ValidationInternalError", err: customErr(exception.ValidationInternalError), want: view.ErrorKindNotRetriable},
+		{name: "retriable CustomError", err: customErr(true), want: view.ErrorKindRetriable},
+		{name: "not retriable CustomError", err: customErr(false), want: view.ErrorKindNotRetriable},
+		{name: "wrapped retriable CustomError", err: fmt.Errorf("outer: %w", customErr(true)), want: view.ErrorKindRetriable},
+		{name: "retriable CustomError without code", err: &exception.CustomError{Retriable: true}, want: view.ErrorKindRetriable},
 
 		// Joined errors (including wrapped errors.Join)
 		{
 			name: "joined retriable and retriable",
-			err:  errors.Join(customErr(exception.ScoringAttemptTimeout), customErr(exception.DatabaseTransientError)),
+			err:  errors.Join(customErr(true), customErr(true)),
 			want: view.ErrorKindRetriable,
 		},
 		{
 			name: "joined retriable and not_retriable blocks retry",
-			err:  errors.Join(customErr(exception.ScoringAttemptTimeout), customErr(exception.ApihubClientError)),
+			err:  errors.Join(customErr(true), customErr(false)),
 			want: view.ErrorKindNotRetriable,
 		},
 		{
 			name: "wrapped joined retriable and not_retriable blocks retry",
-			err:  fmt.Errorf("attempt failed: %w", errors.Join(customErr(exception.ApihubTransientError), customErr(exception.ValidationInternalError))),
+			err:  fmt.Errorf("attempt failed: %w", errors.Join(customErr(true), customErr(false))),
 			want: view.ErrorKindNotRetriable,
 		},
 
 		// Leaf fallbacks without CustomError
 		{name: "context deadline exceeded", err: context.DeadlineExceeded, want: view.ErrorKindRetriable},
 		{name: "context canceled", err: context.Canceled, want: view.ErrorKindNotRetriable},
-		{name: "pg pool timeout", err: errors.New("pg: connection pool timeout"), want: view.ErrorKindRetriable},
-		{name: "pg database closed", err: errors.New("pg: database is closed"), want: view.ErrorKindRetriable},
-		{name: "pg transient sqlstate 40001", err: pgErrorStub{code: "40001"}, want: view.ErrorKindRetriable},
-		{name: "pg transient sqlstate 08006", err: pgErrorStub{code: "08006"}, want: view.ErrorKindRetriable},
-		{name: "pg protocol violation 08P01", err: pgErrorStub{code: "08P01"}, want: view.ErrorKindNotRetriable},
-		{name: "pg permanent sqlstate 23505", err: pgErrorStub{code: "23505"}, want: view.ErrorKindNotRetriable},
-		{name: "pg permanent sqlstate 53400", err: pgErrorStub{code: "53400"}, want: view.ErrorKindNotRetriable},
-		{name: "pg ErrNoRows", err: pg.ErrNoRows, want: view.ErrorKindNotRetriable},
-		{name: "EOF", err: io.EOF, want: view.ErrorKindRetriable},
-		{name: "net OpError", err: &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}, want: view.ErrorKindRetriable},
-		{name: "TLS unknown authority", err: x509.UnknownAuthorityError{}, want: view.ErrorKindNotRetriable},
-		{name: "TLS record header error", err: tls.RecordHeaderError{}, want: view.ErrorKindNotRetriable},
+		{name: "EOF", err: io.EOF, want: view.ErrorKindNotRetriable},
 		{name: "unknown plain error", err: errors.New("unexpected failure"), want: view.ErrorKindNotRetriable},
+
+		{name: "wrapDBError pg transient sqlstate 40001", err: wrapDBError(pgErrorStub{code: "40001"}), want: view.ErrorKindRetriable},
+		{name: "wrapDBError pg transient sqlstate 08006", err: wrapDBError(pgErrorStub{code: "08006"}), want: view.ErrorKindRetriable},
+		{name: "wrapDBError pg protocol violation 08P01", err: wrapDBError(pgErrorStub{code: "08P01"}), want: view.ErrorKindNotRetriable},
+		{name: "wrapDBError pg permanent sqlstate 23505", err: wrapDBError(pgErrorStub{code: "23505"}), want: view.ErrorKindNotRetriable},
+		{name: "wrapDBError pg permanent sqlstate 53400", err: wrapDBError(pgErrorStub{code: "53400"}), want: view.ErrorKindNotRetriable},
+		{name: "wrapDBError pg ErrNoRows", err: wrapDBError(pg.ErrNoRows), want: view.ErrorKindNotRetriable},
+		{name: "wrapDBError EOF", err: wrapDBError(io.EOF), want: view.ErrorKindRetriable},
+		{name: "wrapDBError net OpError", err: wrapDBError(&net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}), want: view.ErrorKindRetriable},
+		{name: "wrapDBError TLS unknown authority in net OpError", err: wrapDBError(&net.OpError{Op: "read", Err: x509.UnknownAuthorityError{}}), want: view.ErrorKindNotRetriable},
+		{name: "wrapDBError TLS record header error", err: wrapDBError(tls.RecordHeaderError{}), want: view.ErrorKindNotRetriable},
 		{name: "wrapDBError deadline", err: wrapDBError(context.DeadlineExceeded), want: view.ErrorKindRetriable},
 		{name: "wrapDBError canceled", err: wrapDBError(context.Canceled), want: view.ErrorKindNotRetriable},
 		{name: "wrapLocalFSError ENOSPC", err: wrapLocalFSError(syscall.ENOSPC, exception.ValidationInternalError, exception.ValidationInternalErrorMsg), want: view.ErrorKindRetriable},
@@ -134,8 +114,8 @@ func TestWrappedErrorsKeepInternalDetailsInDebug(t *testing.T) {
 
 	t.Run("wrapDBError transient hides postgres code from user-facing Error", func(t *testing.T) {
 		err := wrapDBError(pgErrorStub{code: "40001"})
-		if err.Error() != exception.DatabaseTransientErrorMsg {
-			t.Fatalf("Error() = %q, want %q", err.Error(), exception.DatabaseTransientErrorMsg)
+		if err.Error() != exception.DatabaseErrorMsg {
+			t.Fatalf("Error() = %q, want %q", err.Error(), exception.DatabaseErrorMsg)
 		}
 		var ce *exception.CustomError
 		if !errors.As(err, &ce) || ce.Debug != "ERROR #40001" {
@@ -145,12 +125,66 @@ func TestWrappedErrorsKeepInternalDetailsInDebug(t *testing.T) {
 
 	t.Run("wrapLocalFSError hides OS errno from user-facing Error", func(t *testing.T) {
 		err := wrapLocalFSError(syscall.ENOSPC, exception.ValidationInternalError, exception.ValidationInternalErrorMsg)
-		if err.Error() != exception.LocalResourceTransientErrorMsg {
-			t.Fatalf("Error() = %q, want %q", err.Error(), exception.LocalResourceTransientErrorMsg)
+		if err.Error() != exception.ValidationInternalErrorMsg {
+			t.Fatalf("Error() = %q, want %q", err.Error(), exception.ValidationInternalErrorMsg)
 		}
 		var ce *exception.CustomError
 		if !errors.As(err, &ce) || ce.Debug != syscall.ENOSPC.Error() {
 			t.Fatalf("CustomError.Debug = %q, want %q", ce.Debug, syscall.ENOSPC.Error())
 		}
 	})
+}
+
+func TestTransientPostgresPoolErrors(t *testing.T) {
+	var dialed atomic.Bool
+	dialing := make(chan struct{})
+	releaseDial := make(chan struct{})
+	db := pg.Connect(&pg.Options{
+		PoolSize:    1,
+		PoolTimeout: 50 * time.Millisecond,
+		Dialer: func(context.Context, string, string) (net.Conn, error) {
+			if dialed.Swap(true) {
+				return nil, errors.New("unexpected second dial")
+			}
+			close(dialing)
+			<-releaseDial
+			return nil, errors.New("dial released")
+		},
+	})
+	firstQueryDone := make(chan struct{})
+	go func() {
+		defer close(firstQueryDone)
+		_, _ = db.Exec("SELECT 1")
+	}()
+	t.Cleanup(func() {
+		// Close the pool before the dial fails: with PoolSize 1, a failed dial on an open pool starts a background
+		// redial loop.
+		_ = db.Close()
+		close(releaseDial)
+		<-firstQueryDone
+	})
+	select {
+	case <-dialing:
+	case <-firstQueryDone:
+		t.Fatal("first query finished without dialing")
+	}
+
+	_, err := db.Exec("SELECT 1")
+	if err == nil || err.Error() != "pg: connection pool timeout" {
+		t.Fatalf("Exec() error = %v, want pg: connection pool timeout", err)
+	}
+	if got := ClassifyError(wrapDBError(err)); got != view.ErrorKindRetriable {
+		t.Fatalf("ClassifyError(wrapDBError(%v)) = %q, want %q", err, got, view.ErrorKindRetriable)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	_, err = db.Exec("SELECT 1")
+	if err == nil || err.Error() != "pg: database is closed" {
+		t.Fatalf("Exec() error = %v, want pg: database is closed", err)
+	}
+	if got := ClassifyError(wrapDBError(err)); got != view.ErrorKindRetriable {
+		t.Fatalf("ClassifyError(wrapDBError(%v)) = %q, want %q", err, got, view.ErrorKindRetriable)
+	}
 }
