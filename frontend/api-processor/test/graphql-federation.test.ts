@@ -96,6 +96,7 @@ describe('GraphQL federation SDL', () => {
     ['an unimported namespaced type', 'type Query { product: federation__Missing }', 'Unknown type "federation__Missing".'],
     ['an invalid built-in directive location', 'type Query @deprecated { product: String }', 'Directive "@deprecated" may not be used on OBJECT.'],
     ['an invalid local directive location', 'directive @local on FIELD_DEFINITION\ntype Query @local { product: String }', 'Directive "@local" may not be used on OBJECT.'],
+    ['@link used outside schema definitions', 'type Query @link(url: "https://specs.apollo.dev/federation/v2.3") { product: String }', 'Directive "@link" may not be used on OBJECT.'],
     ['duplicate arguments on an external directive', 'type Query @external(value: 1, value: 2) { product: String }', 'There can be only one argument named "value".'],
   ])('should reject %s even with external directives', (_, source, message) => {
     expect(() => parseGraphQLSource(`extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external"])\n${source}`))

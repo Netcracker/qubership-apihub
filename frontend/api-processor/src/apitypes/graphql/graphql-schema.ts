@@ -1,25 +1,19 @@
 import {
-  type ASTVisitor,
   buildASTSchema,
   type ConstValueNode,
-  type DirectiveNode,
+  type DefinitionNode,
+  type DirectiveDefinitionNode,
   DirectiveLocation,
+  type DirectiveNode,
   type DocumentNode,
-  getEnterLeaveForKind,
-  GraphQLDirective,
-  GraphQLScalarType,
-  GraphQLSchema,
+  type GraphQLSchema,
   isTypeDefinitionNode,
   Kind,
-  KnownDirectivesRule,
   parse,
   specifiedDirectives,
   specifiedScalarTypes,
   visit,
 } from 'graphql'
-import { specifiedSDLRules } from 'graphql/validation/specifiedRules.js'
-import { validateSDL } from 'graphql/validation/validate.js'
-import type { SDLValidationContext } from 'graphql/validation/ValidationContext.js'
 
 type LinkedDirectives = {
   names: Set<string>
@@ -33,7 +27,6 @@ type ExternalDirectiveUsage = {
   locations: Set<DirectiveLocation>
 }
 
-const SDL_RULES = specifiedSDLRules.map(rule => rule === KnownDirectivesRule ? validateDefinedDirectives : rule)
 const SDL_DIRECTIVE_LOCATIONS: Partial<Record<Kind, DirectiveLocation>> = {
   [Kind.SCHEMA_DEFINITION]: DirectiveLocation.SCHEMA,
   [Kind.SCHEMA_EXTENSION]: DirectiveLocation.SCHEMA,
@@ -56,49 +49,63 @@ const SDL_DIRECTIVE_LOCATIONS: Partial<Record<Kind, DirectiveLocation>> = {
 export function buildGraphQLSchema(source: string): GraphQLSchema {
   const sourceDocument = parse(source, { noLocation: true })
   const linked = getLinkedDirectives(sourceDocument)
-  const externalTypes = getExternalTypes(sourceDocument, linked)
-  // Linked type contracts are unavailable locally, so represent referenced imports as opaque scalars.
-  const document: DocumentNode = {
-    ...sourceDocument,
-    definitions: [...sourceDocument.definitions, ...externalTypes.map(name => ({
-      kind: Kind.SCALAR_TYPE_DEFINITION as const,
-      name: { kind: Kind.NAME as const, value: name },
-    }))],
-  }
-  const errors = validateSDL(document, undefined, SDL_RULES)
-  if (errors.length) {
-    throw new Error(errors.map(error => error.message).join('\n\n'))
+  const definedTypes = getDefinedTypeNames(sourceDocument)
+  const externalTypes = getExternalTypes(sourceDocument, linked, definedTypes)
+  const externalDirectives = getExternalDirectives(sourceDocument, linked)
+
+  const syntheticTypes = [...externalTypes]
+  const hasDirectiveArgs = [...externalDirectives.values()].some(usage => usage.args.size > 0)
+  let valueTypeName: string | undefined
+  if (hasDirectiveArgs) {
+    const takenTypeNames = new Set([...definedTypes, ...externalTypes])
+    valueTypeName = 'LinkedDirectiveValue'
+    while (takenTypeNames.has(valueTypeName)) { valueTypeName += '_' }
+    syntheticTypes.push(valueTypeName)
   }
 
-  const schema = buildASTSchema(document, { assumeValidSDL: true })
-  for (const name of externalTypes) {
+  // Linked contracts are unavailable locally, so inject opaque AST definitions before standard SDL validation.
+  const syntheticDefinitions: DefinitionNode[] = [
+    ...syntheticTypes.map(name => ({
+      kind: Kind.SCALAR_TYPE_DEFINITION as const,
+      name: { kind: Kind.NAME as const, value: name },
+    })),
+    ...[...externalDirectives].map(([name, usage]): DirectiveDefinitionNode => ({
+      kind: Kind.DIRECTIVE_DEFINITION,
+      name: { kind: Kind.NAME, value: name },
+      repeatable: true,
+      arguments: [...usage.args].map(argName => ({
+        kind: Kind.INPUT_VALUE_DEFINITION,
+        name: { kind: Kind.NAME, value: argName },
+        type: {
+          kind: Kind.NAMED_TYPE,
+          name: { kind: Kind.NAME, value: valueTypeName! },
+        },
+      })),
+      locations: [...usage.locations].map(location => ({
+        kind: Kind.NAME,
+        value: location,
+      })),
+    })),
+  ]
+
+  const document: DocumentNode = syntheticDefinitions.length
+    ? { ...sourceDocument, definitions: [...sourceDocument.definitions, ...syntheticDefinitions] }
+    : sourceDocument
+
+  const schema = buildASTSchema(document)
+  for (const name of syntheticTypes) {
     const type = schema.getType(name)
     if (type) {
       type.extensions = { ...type.extensions, synthetic: true }
     }
   }
-  return addExternalDirectives(schema, sourceDocument)
-}
-
-function validateDefinedDirectives(context: SDLValidationContext): ASTVisitor {
-  const linked = getLinkedDirectives(context.getDocument())
-  const definedNames = new Set([
-    ...specifiedDirectives.map(directive => directive.name),
-    ...context.getDocument().definitions
-      .filter(definition => definition.kind === Kind.DIRECTIVE_DEFINITION)
-      .map(definition => definition.name.value),
-  ])
-  const { enter } = getEnterLeaveForKind(KnownDirectivesRule(context), Kind.DIRECTIVE)
-
-  return {
-    Directive(node, key, parent, path, ancestors): void {
-      // @link imports need no local definitions; all other usages retain GraphQL's directive validation.
-      const isExternal = isLinkedName(node.name.value, linked.names, linked.namespaces) || linked.links.has(node)
-      if (definedNames.has(node.name.value) || !isExternal) {
-        enter?.(node, key, parent, path, ancestors)
-      }
-    },
+  for (const name of externalDirectives.keys()) {
+    const directive = schema.getDirective(name)
+    if (directive) {
+      directive.extensions = { ...directive.extensions, synthetic: true }
+    }
   }
+  return schema
 }
 
 function getLinkedDirectives(document: DocumentNode): LinkedDirectives {
@@ -169,15 +176,18 @@ function isLinkedName(name: string, names: Set<string>, namespaces: Set<string>)
   return names.has(name) || [...namespaces].some(prefix => name.startsWith(prefix) && name.length > prefix.length)
 }
 
-function getExternalTypes(document: DocumentNode, linked: LinkedDirectives): string[] {
-  const definedNames = new Set([
+function getDefinedTypeNames(document: DocumentNode): Set<string> {
+  return new Set([
     ...specifiedScalarTypes.map(type => type.name),
     ...document.definitions.filter(isTypeDefinitionNode).map(definition => definition.name.value),
   ])
+}
+
+function getExternalTypes(document: DocumentNode, linked: LinkedDirectives, definedTypes: Set<string>): string[] {
   const names = new Set<string>()
   visit(document, {
     NamedType(node): void {
-      if (!definedNames.has(node.name.value) && linked.types.has(node.name.value)) {
+      if (!definedTypes.has(node.name.value) && linked.types.has(node.name.value)) {
         names.add(node.name.value)
       }
     },
@@ -185,39 +195,42 @@ function getExternalTypes(document: DocumentNode, linked: LinkedDirectives): str
   return [...names]
 }
 
-function addExternalDirectives(schema: GraphQLSchema, document: DocumentNode): GraphQLSchema {
+function getExternalDirectives(document: DocumentNode, linked: LinkedDirectives): Map<string, ExternalDirectiveUsage> {
+  const definedDirectives = new Set([
+    ...specifiedDirectives.map(directive => directive.name),
+    ...document.definitions
+      .filter(definition => definition.kind === Kind.DIRECTIVE_DEFINITION)
+      .map(definition => definition.name.value),
+  ])
   const usages = new Map<string, ExternalDirectiveUsage>()
   visit(document, {
     Directive(node, _key, _parent, _path, ancestors): void {
-      if (schema.getDirective(node.name.value)) { return }
-      const usage = usages.get(node.name.value) ?? { args: new Set<string>(), locations: new Set<DirectiveLocation>() }
+      const name = node.name.value
+      if (definedDirectives.has(name)) { return }
+      const isExternal = isLinkedName(name, linked.names, linked.namespaces) || linked.links.has(node)
+      if (!isExternal) { return }
+      const location = getDirectiveLocation(ancestors)
+      if (!location) { return }
+      const usage = usages.get(name) ?? { args: new Set<string>(), locations: new Set<DirectiveLocation>() }
       node.arguments?.forEach(argument => usage.args.add(argument.name.value))
-      const parent = ancestors[ancestors.length - 1]
-      const container = ancestors[ancestors.length - 3]
-      if (!Array.isArray(parent) && 'kind' in parent) {
-        let location = SDL_DIRECTIVE_LOCATIONS[parent.kind]
-        if (parent.kind === Kind.INPUT_VALUE_DEFINITION) {
-          const isInputField = !Array.isArray(container) && 'kind' in container &&
-            (container.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION || container.kind === Kind.INPUT_OBJECT_TYPE_EXTENSION)
-          location = isInputField ? DirectiveLocation.INPUT_FIELD_DEFINITION : DirectiveLocation.ARGUMENT_DEFINITION
-        }
-        if (location) { usage.locations.add(location) }
-      }
-      usages.set(node.name.value, usage)
+      usage.locations.add(location)
+      usages.set(name, usage)
     },
   })
-  if (!usages.size) { return schema }
+  return usages
+}
 
-  let valueTypeName = 'LinkedDirectiveValue'
-  while (schema.getType(valueTypeName)) { valueTypeName += '_' }
-  const valueType = new GraphQLScalarType({ name: valueTypeName, extensions: { synthetic: true } })
-  const directives = [...usages].map(([name, usage]) => new GraphQLDirective({
-    name: name,
-    locations: [...usage.locations],
-    // Remote contracts are opaque: retain every usage without inventing argument or repeatability constraints.
-    args: Object.fromEntries([...usage.args].map(name => [name, { type: valueType }])),
-    isRepeatable: true,
-    extensions: { synthetic: true },
-  }))
-  return new GraphQLSchema({ ...schema.toConfig(), directives: [...schema.getDirectives(), ...directives] })
+function getDirectiveLocation(ancestors: ReadonlyArray<unknown>): DirectiveLocation | undefined {
+  const parent = ancestors[ancestors.length - 1]
+  if (!parent || Array.isArray(parent) || typeof parent !== 'object' || !('kind' in parent)) {
+    return undefined
+  }
+  const parentKind = parent.kind as Kind
+  if (parentKind !== Kind.INPUT_VALUE_DEFINITION) {
+    return SDL_DIRECTIVE_LOCATIONS[parentKind]
+  }
+  const container = ancestors[ancestors.length - 3]
+  const isInputField = !!container && !Array.isArray(container) && typeof container === 'object' && 'kind' in container &&
+    (container.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION || container.kind === Kind.INPUT_OBJECT_TYPE_EXTENSION)
+  return isInputField ? DirectiveLocation.INPUT_FIELD_DEFINITION : DirectiveLocation.ARGUMENT_DEFINITION
 }
