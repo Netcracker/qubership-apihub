@@ -1450,8 +1450,8 @@ importers:
         specifier: ^7.9.2
         version: 7.9.2
       elkjs:
-        specifier: ^0.8.2
-        version: 0.8.2
+        specifier: ^0.12.2
+        version: 0.12.2
       fast-equals:
         specifier: ^6.0.2
         version: 6.0.2
@@ -13349,8 +13349,8 @@ packages:
     resolution: {integrity: sha512-B+ZM+RXvRqQaAmkMlO/oSe5nMUOaUnyfGYCEHoR8wrXsZR2mA0XVibsxV1bvTwxdRWah1PkQqso2EzhILGHtEQ==}
     engines: {node: '>=0.10.0'}
 
-  elkjs@0.8.2:
-    resolution: {integrity: sha512-L6uRgvZTH+4OF5NE/MBbzQx/WYpru1xCBE9respNj6qznEewGUIfhzmm7horWWxbNO2M0WckQypGctR8lH79xQ==}
+  elkjs@0.12.2:
+    resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
 
   elliptic@6.6.1:
     resolution: {integrity: sha512-RaddvvMatK2LJHqFJ+YA4WysVN5Ita9E35botqIYspQ4TkRAlCicdzKOjlyv/1Za5RyTNn7di//eEV0uTAfe3g==}
@@ -38180,7 +38180,7 @@ snapshots:
 
   elegant-spinner@1.0.1: {}
 
-  elkjs@0.8.2: {}
+  elkjs@0.12.2: {}
 
   elliptic@6.6.1:
     dependencies:
