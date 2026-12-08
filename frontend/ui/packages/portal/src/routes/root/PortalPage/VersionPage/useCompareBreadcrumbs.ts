@@ -1,6 +1,6 @@
 import type { OperationsApiType } from '@netcracker/qubership-apihub-api-processor'
 import { useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { REVISION_DELIMITER } from '@netcracker/qubership-apihub-ui-shared/entities/versions'

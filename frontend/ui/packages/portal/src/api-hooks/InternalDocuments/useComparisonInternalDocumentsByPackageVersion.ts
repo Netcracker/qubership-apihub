@@ -1,7 +1,7 @@
 import type { PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { API_V1, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { useQuery } from '@tanstack/react-query'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import type { InternalDocuments, QueryResult } from './shared-types'
 import { useVersionSearchParam } from '@portal/routes/root/useVersionSearchParam'
 import {
@@ -85,8 +85,8 @@ function getComparisonInternalDocumentsByPackageVersion({
   const endpoint = generatePath(
     endpointPattern,
     {
-      packageId: encodeURIComponent(currentPackageId ?? ''),
-      versionId: encodeURIComponent(currentVersionId ?? ''),
+      packageId: currentPackageId ?? '',
+      versionId: currentVersionId ?? '',
     },
   )
   return requestJson<InternalDocuments>(

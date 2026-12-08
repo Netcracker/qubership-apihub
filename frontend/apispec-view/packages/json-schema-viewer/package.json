@@ -1,6 +1,6 @@
 {
   "name": "@netcracker/qubership-apihub-apispec-view-json-schema-viewer",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Netcracker/qubership-apihub.git",
@@ -31,9 +31,9 @@
     "@stoplight/react-error-boundary": "^2.0.0",
     "@stoplight/types": "^13.0.0",
     "@types/json-schema": "^7.0.15",
-    "classnames": "^2.2.6",
+    "classnames": "^2.5.1",
     "jotai": "1.6.3",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "react": "^18.3.1"
   },
   "nx": {

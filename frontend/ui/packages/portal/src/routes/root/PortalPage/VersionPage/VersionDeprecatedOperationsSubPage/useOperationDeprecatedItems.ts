@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { DeprecatedItem, DeprecatedItems, DeprecatedItemsDto } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
 import { DEFAULT_API_TYPE } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
@@ -36,9 +36,9 @@ export async function getOperationDeprecatedItems(
   operationKey: Key,
   apiType: ApiType = DEFAULT_API_TYPE,
 ): Promise<DeprecatedItemsDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const operationId = operationKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/operations/:operationId/deprecatedItems'
   return await portalRequestJson(generatePath(pathPattern, { packageId, versionId, apiType, operationId }), {

@@ -2,7 +2,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert'
 import { Box, List, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader } from '@mui/material'
 import { styled, type CSSObject, type Theme } from '@mui/material/styles'
 import { type FC, memo, useCallback, useMemo, type MouseEvent } from 'react'
-import { type To, useNavigate, useParams } from 'react-router-dom'
+import { type To, useNavigate, useParams } from 'react-router'
 
 import { DocumentErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/DocumentErrorIndicator'
 import { NAVIGATION_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'

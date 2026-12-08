@@ -10,11 +10,11 @@
  *   AGENT_ENABLED             `true` turns the agent on
  *   AGENT_DRY_RUN             `false` lets the agent write to GitHub; anything else keeps dry-run
  *   AGENT_ALLOWED_ACTORS      comma-separated logins; unset or empty means no restriction
- *   AGENT_MODEL_IMPLEMENT     `provider/model[:variant]`, default `openai/gpt-6.1-sol:high`
+ *   AGENT_MODEL_IMPLEMENT     `provider/model[:variant]`, default `openai/gpt-6.2-sol:high`
  *   AGENT_MODEL_REVIEW        default `openai/gpt-6-luna:max`
- *   AGENT_MODEL_VERIFY        default `openai/gpt-6.1-sol:medium`
+ *   AGENT_MODEL_VERIFY        default `openai/gpt-6.1-terra:medium`
  *   AGENT_MODEL_LIGHT         default `openai/gpt-6-luna:medium`
- *   AGENT_MODEL_TRIAGE        default `openai/gpt-6.1-sol:medium`
+ *   AGENT_MODEL_TRIAGE        default `openai/gpt-6.1-terra:medium`
  *   AGENT_MAX_ATTEMPTS        positive integer, default 3
  *   AGENT_MAX_REVIEW_ROUNDS   positive integer, default 2
  *   AGENT_MAX_ANALYSES        positive integer, default 5
@@ -26,11 +26,11 @@
  */
 
 const DEFAULT_MODELS = {
-  implement: 'openai/gpt-6.1-sol:high',
+  implement: 'openai/gpt-6.2-sol:high',
   review: 'openai/gpt-6-luna:max',
-  verify: 'openai/gpt-6.1-sol:medium',
+  verify: 'openai/gpt-6.1-terra:medium',
   light: 'openai/gpt-6-luna:medium',
-  triage: 'openai/gpt-6.1-sol:medium',
+  triage: 'openai/gpt-6.1-terra:medium',
 }
 
 const DEFAULT_LIMITS = {

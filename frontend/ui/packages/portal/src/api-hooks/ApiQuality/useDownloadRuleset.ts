@@ -11,7 +11,7 @@ type CallbackOptionsDownloadRuleset = { rulesetId: Key }
 type CallbackDownloadRuleset = (options: CallbackOptionsDownloadRuleset) => void
 
 function getEndpoint(rulesetId: Key): string {
-  const rulesetKey = encodeURIComponent(rulesetId)
+  const rulesetKey = rulesetId
   const pattern = '/rulesets/:rulesetId/data'
   return generatePath(pattern, { rulesetId: rulesetKey })
 }

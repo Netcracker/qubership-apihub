@@ -2,7 +2,7 @@ import type { Key } from '@portal/entities/keys'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { useMutation } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { API_LINTER_API_V1 } from './constants'
 import { useInvalidateValidationSummaryByPackageVersion } from './useValidationSummaryByPackageVersion'
 
@@ -27,8 +27,8 @@ export function useManualRunApiQualityValidation(): [ManualRunApiQualityValidati
 }
 
 function manualRunApiQualityValidation(packageId: Key, versionId: Key): Promise<void> {
-  const packageKey = encodeURIComponent(packageId)
-  const versionKey = encodeURIComponent(versionId)
+  const packageKey = packageId
+  const versionKey = versionId
 
   const pattern = '/packages/:packageId/versions/:versionId/validation'
   const endpoint = generatePath(pattern, { packageId: packageKey, versionId: versionKey })

@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { usePackageParamsWithRef } from '../usePackageParamsWithRef'
 import { portalRequestJson } from '@portal/utils/requests'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type {
   ApiAudience,
   ApiKind,
@@ -147,8 +147,8 @@ async function getTags(options: {
     signal,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     textFilter: { value: textFilter },

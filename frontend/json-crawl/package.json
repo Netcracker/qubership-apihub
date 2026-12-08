@@ -50,8 +50,8 @@
     "rollup-plugin-filesize": "^9.1.0",
     "rollup-plugin-progress": "^1.1.2",
     "ts-jest": "catalog:",
-    "ts-node": "^10.7.0",
-    "tslint": "^6.1.2",
+    "ts-node": "^10.9.2",
+    "tslint": "^6.1.3",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-dts": "catalog:"

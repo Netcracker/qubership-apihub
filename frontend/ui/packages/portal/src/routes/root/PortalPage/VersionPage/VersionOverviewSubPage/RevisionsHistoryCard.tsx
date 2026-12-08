@@ -1,7 +1,7 @@
 import type { Dispatch, FC, SetStateAction } from 'react'
 import React, { memo, useRef, useState } from 'react'
 import { usePagedRevisions } from '../usePagedRevisions'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { VersionHistoryTable } from '../../VersionHistoryTable'
 import { Box, Tooltip, Typography } from '@mui/material'
 import { useFullMainVersion } from '../../FullMainVersionProvider'

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useInvalidateServices } from '../../../useServices'
 import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { runServiceDiscovery } from '@agents/entities/services'

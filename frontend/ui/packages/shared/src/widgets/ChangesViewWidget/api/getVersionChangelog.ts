@@ -1,5 +1,5 @@
 import type { DiffType } from '@netcracker/qubership-apihub-api-diff'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { ApiType } from '../../../entities/api-types'
 import type { ContractType } from '../../../entities/contract-types'
 import { DEFAULT_API_TYPE } from '../../../entities/operations'
@@ -59,9 +59,9 @@ export async function getVersionChangelog(
     limit = 100,
   } = options
 
-  const packageId = encodeURIComponent(packageKey!)
+  const packageId = packageKey!
   const fullVersion = await getFullVersion({ packageKey, versionKey }, signal)
-  const versionId = encodeURIComponent(fullVersion.version)
+  const versionId = fullVersion.version
   const severityDto = replaceStringDiffTypeForDTO(severityFilters)
 
   const queryParams = optionalSearchParams({
