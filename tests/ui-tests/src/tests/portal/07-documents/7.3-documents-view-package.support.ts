@@ -1,0 +1,49 @@
+/* eslint-disable ui-testing/no-browser-commands-in-tests */
+import { test } from '@fixtures'
+import type { Page } from '@playwright/test'
+import type { Version } from '@test-data/props'
+
+type SidebarDocument = {
+  fileId: string
+  slug: string
+  filename: string
+  title: string
+}
+
+const EXTRA_DOCUMENT_COUNT = 30
+
+export const mockLongDocumentList = async (
+  page: Page,
+  { pkg, version }: Version,
+  targetSlug: string,
+): Promise<void> => {
+  await test.step('Add rows to the document sidebar response', async () => {
+    const versionPath = `/api/v2/packages/${encodeURIComponent(pkg.packageId)}/versions/${encodeURIComponent(version)}`
+    await page.route(`**${versionPath}*/documents?**`, async route => {
+      const response = await route.fetch()
+      if (!response.ok()) {
+        await route.fulfill({ response })
+        return
+      }
+
+      const list: { documents: SidebarDocument[] } = await response.json()
+      const target = list.documents.find(document => document.slug === targetSlug)
+      if (!target) {
+        throw new Error(`Document ${targetSlug} is missing from the sidebar response`)
+      }
+
+      // Sort the extra rows between the initial Petstore 2.0 and target Petstore 3.0 documents.
+      const extraDocuments = Array.from({ length: EXTRA_DOCUMENT_COUNT }, (_, index) => {
+        const slug = `sidebar-extra-${index + 1}`
+        return {
+          ...target,
+          fileId: `${slug}.yaml`,
+          slug: slug,
+          filename: `${slug}.yaml`,
+          title: `ATUI Petstore 2.5 Sample ${index + 1}`,
+        }
+      })
+      await route.fulfill({ json: { ...list, documents: [...list.documents, ...extraDocuments] } })
+    })
+  })
+}

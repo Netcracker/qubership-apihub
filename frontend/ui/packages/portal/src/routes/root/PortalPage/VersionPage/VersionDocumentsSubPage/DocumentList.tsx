@@ -1,7 +1,7 @@
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import { Box, List, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader } from '@mui/material'
 import { styled, type CSSObject, type Theme } from '@mui/material/styles'
-import { type FC, memo, useCallback, useMemo, type MouseEvent } from 'react'
+import { type FC, memo, type MouseEvent, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { type To, useNavigate, useParams } from 'react-router-dom'
 
 import { DocumentErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/DocumentErrorIndicator'
@@ -59,6 +59,13 @@ export const DocumentList: FC<DocumentListProps> = memo<DocumentListProps>(({ do
     [documents, mcpEndpointByFileKey],
   )
 
+  const selectedDocumentRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!isLoading) {
+      selectedDocumentRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [documentId, isLoading])
+
   const handleDocumentErrorIndicatorClick = useCallback((
     event: MouseEvent<HTMLButtonElement>,
     { slug, title }: Document,
@@ -85,6 +92,7 @@ export const DocumentList: FC<DocumentListProps> = memo<DocumentListProps>(({ do
         sx={{ p: 0 }}
       >
         <ListItemButton
+          ref={documentId === slug ? selectedDocumentRef : undefined}
           sx={{
             flexDirection: 'unset',
             height: '36px',

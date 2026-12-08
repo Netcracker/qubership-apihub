@@ -1,4 +1,4 @@
-import { registerVersionFiles, test } from '@fixtures'
+import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { FILE_ICON, GRAPHQL_ICON, MARKDOWN_ICON, OPENAPI_ICON, SWAGGER_ICON } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
@@ -22,6 +22,7 @@ import {
   V_P_PKG_DOCUMENTS_R,
 } from '@test-data/portal'
 import { TICKET_BASE_URL } from '@test-setup'
+import { mockLongDocumentList } from './7.3-documents-view-package.support'
 
 test.describe('7.3 Documents viewing (Package)', () => {
 
@@ -351,30 +352,53 @@ test.describe('7.3 Documents viewing (Package)', () => {
       })
     })
 
-  test('P-DCPVW-8-BUG-23 Returning from an operation restores the document and Operations mode',
+  test('[P-DCPVW-8] Opening the Operations details page from the Document details page',
     {
       tag: '@smoke',
-      annotation: [
-        { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4524` },
-        { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/23' },
-      ],
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4524` },
     },
-    async ({ sysadminPage: page, usedResources }) => {
+    async ({ sysadminPage: page }) => {
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
       const { operationPage } = portalPage
       const { documentsTab } = versionPage
+      const { slug } = FILE_P_PETSTORE30
+
+      await portalPage.gotoDocument(testVersion, slug)
+
+      await documentsTab.toolbar.operationsBtn.click()
+
+      await documentsTab.oasView.table.openOperation(DEL_PET_V1)
+
+      await expect.soft(operationPage.toolbar.title).toContainText(DEL_PET_V1.title)
+    })
+
+  test('P-DCPVW-8-BUG-23-M Returning from an operation restores the document and Operations mode',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/23' },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const portalPage = new PortalPage(page)
+      const { documentsTab } = portalPage.versionPackagePage
+      const { operationPage } = portalPage
       const { docName, docTitle, docVersion } = FILE_P_PETSTORE30.testMeta!
       const selectedDocument = documentsTab.sidebar.getFileButton(docName)
 
-      registerVersionFiles(usedResources, testVersion)
+      await mockLongDocumentList(page, testVersion, FILE_P_PETSTORE30.slug)
 
       await portalPage.gotoDocument(testVersion, FILE_P_PETSTORE20.slug)
 
       await expect(documentsTab.toolbar.overviewBtn).toBePressed()
 
       await documentsTab.toolbar.operationsBtn.click()
+
+      await test.step('Verify the target document starts below the visible rows', async () => {
+        await expect(selectedDocument).toBeVisible()
+        await expect(selectedDocument).not.toBeInViewport()
+      })
 
       await selectedDocument.click()
 
