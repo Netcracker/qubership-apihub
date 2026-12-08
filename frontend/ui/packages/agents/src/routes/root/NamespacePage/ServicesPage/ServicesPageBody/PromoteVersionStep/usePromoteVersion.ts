@@ -6,13 +6,13 @@ import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entit
 import {
   useGetAgentPrefix,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
-import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 import type { VersionKey } from '@agents/entities/keys'
 import { toPublishConfig } from '@agents/entities/publish-config'
 import { publishSnapshot } from '@agents/entities/snapshots'
 import type { PromotedVersion } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { type SnapshotRequestTarget, useSnapshotRequestTarget } from '../CreateSnapshotStep/useCreateSnapshot'
+import { toPromotedVersion } from './servicesToPromote'
 
 const PROMOTE_VERSION_MUTATION_KEY = 'promote-version-mutation-key'
 
@@ -74,19 +74,10 @@ function getPromoteVersionMutationOptions(
           return toPublishConfig(publishConfigDto, builderId)
         }),
       )
-      const configs = results.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
-      const rejection = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
-      // The backend runs the publications of the requests that succeeded, so the promotion keeps them and fails only
-      // when every request failed
-      if (rejection && isEmpty(configs)) {
-        throw rejection.reason
-      }
-      return {
-        version: version,
-        status: status,
-        serviceKeys: Object.values(serviceKeysByBaselineVersion).flat(),
-        configs: configs,
-      }
+      return toPromotedVersion(
+        { version: version, status: status, serviceKeys: Object.values(serviceKeysByBaselineVersion).flat() },
+        results,
+      )
     },
   }
 }

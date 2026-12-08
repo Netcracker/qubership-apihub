@@ -38,6 +38,7 @@ import {
   PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR,
   type ServiceToPromote,
   splitByVersionPattern,
+  toPromotedVersion,
 } from './servicesToPromote'
 
 const BASELINE_VERSION = '2025.4'
@@ -272,6 +273,31 @@ describe('servicesToPromote', () => {
     expect(isEveryServicePublished(promotedVersion, [
       createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
     ])).toBe(false)
+  })
+
+  test('keeps the configs of the promote requests that succeeded when another one failed', () => {
+    const promotion: Omit<PromotedVersion, 'configs'> = {
+      version: '2026.1',
+      status: RELEASE_VERSION_STATUS,
+      serviceKeys: ['service-a', 'service-b'],
+    }
+    const config = { serviceConfigs: [createServiceConfig('service-a')], builderId: 'builder' }
+
+    expect(toPromotedVersion(promotion, [
+      { status: 'fulfilled', value: config },
+      { status: 'rejected', reason: new Error('Request failed') },
+    ]).configs).toEqual([config])
+  })
+
+  test('fails the promotion when every promote request failed', () => {
+    const promotion: Omit<PromotedVersion, 'configs'> = {
+      version: '2026.1',
+      status: RELEASE_VERSION_STATUS,
+      serviceKeys: ['service-a'],
+    }
+    const error = new Error('Request failed')
+
+    expect(() => toPromotedVersion(promotion, [{ status: 'rejected', reason: error }])).toThrow(error)
   })
 })
 

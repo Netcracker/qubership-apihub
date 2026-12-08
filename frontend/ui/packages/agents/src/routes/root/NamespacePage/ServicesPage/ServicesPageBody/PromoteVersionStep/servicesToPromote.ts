@@ -10,6 +10,7 @@ import {
   RELEASE_VERSION_STATUS,
   type VersionStatus,
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import {
   COMPLETE_PUBLISH_STATUS,
   type PublishDetails,
@@ -21,7 +22,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/utils/validations'
 
 import type { VersionKey } from '@agents/entities/keys'
-import type { ServiceConfig } from '@agents/entities/publish-config'
+import type { PublishConfig, ServiceConfig } from '@agents/entities/publish-config'
 import type { Service } from '@agents/entities/services'
 import type { SnapshotPublicationInfo } from '@agents/entities/snapshot-publication-info'
 import { calculatePreviousVersion } from '@agents/entities/snapshots'
@@ -232,6 +233,23 @@ export function getServiceKeysByBaselineVersion(
     groupBy(selectedServicesToPromote, ({ baselineVersion }) => baselineVersion),
     group => group.map(({ service }) => service.key),
   )
+}
+
+/**
+ * Returns the promoted version of one click from the results of its promote requests. The backend runs the
+ * publications of the requests that succeeded, so the promoted version keeps their configs, and the function throws
+ * the reason of a failed request only when every request failed.
+ */
+export function toPromotedVersion(
+  { version, status, serviceKeys }: Omit<PromotedVersion, 'configs'>,
+  results: ReadonlyArray<PromiseSettledResult<PublishConfig>>,
+): PromotedVersion {
+  const configs = results.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
+  const rejection = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+  if (rejection && isEmpty(configs)) {
+    throw rejection.reason
+  }
+  return { version: version, status: status, serviceKeys: serviceKeys, configs: configs }
 }
 
 export function hasPromotionGrant(service: Service, status: VersionStatus): boolean {
