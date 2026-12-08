@@ -1,4 +1,4 @@
-import { GRAPH_API_PROPERTY_DEFAULT, GRAPH_API_PROPERTY_NULLABLE, GRAPH_API_PROPERTY_TITLE, GRAPH_API_PROPERTY_LOCATIONS, GRAPH_API_PROPERTY_DEFINITION } from '@netcracker/qubership-apihub-api-unifier'
+import { GRAPH_API_PROPERTY_DEFAULT, GRAPH_API_PROPERTY_NULLABLE, GRAPH_API_PROPERTY_TITLE, GRAPH_API_PROPERTY_LOCATIONS, GRAPH_API_PROPERTY_DEFINITION, GRAPH_API_PROPERTY_SYNTHETIC } from '@netcracker/qubership-apihub-api-unifier'
 import {
   addNonBreaking,
   allAnnotation,
@@ -22,7 +22,7 @@ import { resolveSchemaDescriptionTemplates } from '../jsonSchema'
 import type { ClassifyRule, CompareRules, DescriptionTemplates, MappingResolver } from '../types'
 import { graphApiSchemaAdapter as graphApiTypeAdapter, removeNotCorrectlySupportedInterfacesAdapter } from './graphapi.adapter'
 import { COMPARE_SCOPE_COMPONENTS, COMPARE_SCOPE_DIRECTIVE_USAGES, COMPARE_SCOPE_ARGS, COMPARE_SCOPE_OUTPUT } from './graphapi.const'
-import { complexTypeCompareResolver } from './graphapi.resolver'
+import { complexTypeCompareResolver, syntheticDirectiveCompareResolver, syntheticTypeCompareResolver } from './graphapi.resolver'
 import { isObject } from '@netcracker/qubership-apihub-json-crawl'
 import { BUILT_IN_DIRECTIVE_DEPRECATED, BUILT_IN_DIRECTIVE_SPECIFIED_BY } from '@netcracker/qubership-apihub-graphapi'
 import { isRuntimeDirectiveLocations } from './graphapi.utils'
@@ -223,10 +223,12 @@ const baseRules: CompareRules = {
 const selfNamedBaseRules: CompareRules = {
   ...baseRules,
   '/title': simpleRule(allUnclassified, resolveSchemaDescriptionTemplates('title')),
+  [`/${GRAPH_API_PROPERTY_SYNTHETIC}`]: { ignoreAddRemove: true, ignoreDifference: true },
 }
 
 const directiveDefinitionRules: CompareRules = {
   ...selfNamedBaseRules,
+  compare: syntheticDirectiveCompareResolver,
   '/args': {
     '/*': () => ({
       ...typeUsageRules,
@@ -245,6 +247,7 @@ const directiveDefinitionRules: CompareRules = {
 
 const typeDefinitionRules: CompareRules = {
   ...selfNamedBaseRules,
+  compare: syntheticTypeCompareResolver,
   '/type': {
     // '/kind': // checked inside complexTypeCompareResolver
     compare: complexTypeCompareResolver,
@@ -332,6 +335,7 @@ const methodRules: CompareRules = {
 
 export const graphApiRules = (): CompareRules => {
   return {
+    ...directivesUsagesRules,
     '/graphapi': { $: allAnnotation },
     '/queries': {
       '/*': {

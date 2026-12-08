@@ -1,3 +1,4 @@
+import { buildSchema, getDirectiveValues } from "graphql"
 import { printGraphApi } from "../src/print-graph-api"
 import { buildGraphApi, GRAPH_API_BUILD_MODE_INTROSPECTION, GRAPH_API_BUILD_MODE_SCHEMA } from "./helpers/build-graphApi"
 
@@ -14,6 +15,79 @@ describe('bugs in printing GraphAPI', () => {
     expect(buildGraphApi(actual).directives).toEqual({
       foo: { definition: { $ref: '#/components/directives/foo' } },
     })
+  })
+
+  it('should print schema directives when no root operation types are defined', () => {
+    const original = `
+      directive @link(url: String, import: [String]) repeatable on SCHEMA
+      directive @key(fields: String) repeatable on OBJECT
+      extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@key"])
+      type Product @key(fields: "id") { id: ID! }
+    `
+    const actual = printGraphApi(buildGraphApi(original))
+
+    expect(actual).toContain('extend schema @link')
+    expect(buildGraphApi(actual).directives).toEqual({
+      link: {
+        definition: { $ref: '#/components/directives/link' },
+        meta: { url: 'https://specs.apollo.dev/federation/v2.9', import: ['@key'] },
+      },
+    })
+  })
+
+  it('should print enum, enum list, and nested input-object enum directive arguments unquoted while keeping strings quoted', () => {
+    const original = `
+      enum Mode {
+        UPPER
+        LOWER
+      }
+      input FormatOptions {
+        mode: Mode
+        label: String
+      }
+      directive @format(value: Mode, values: [Mode], options: FormatOptions, text: String) on FIELD_DEFINITION
+      type Query {
+        product: String @format(value: UPPER, values: [UPPER, LOWER], options: { mode: UPPER, label: "hello" }, text: "UPPER")
+      }
+    `
+    const actual = printGraphApi(buildGraphApi(original))
+
+    expect(actual).toContain('value: UPPER')
+    expect(actual).not.toContain('value: "UPPER"')
+    expect(actual).toContain('values: [UPPER, LOWER]')
+    expect(actual).toContain('options: {mode: UPPER, label: "hello"}')
+    expect(actual).toContain('text: "UPPER"')
+
+    const reparsed = buildSchema(actual)
+    const fieldNode = reparsed.getQueryType()!.getFields().product.astNode!
+    const directiveDef = reparsed.getDirective('format')!
+    expect(getDirectiveValues(directiveDef, fieldNode)).toEqual({
+      value: 'UPPER',
+      values: ['UPPER', 'LOWER'],
+      options: { mode: 'UPPER', label: 'hello' },
+      text: 'UPPER',
+    })
+  })
+
+  it('should omit synthetic enum definitions while printing their directive arguments unquoted', () => {
+    const schema = buildGraphApi(`
+      enum SyntheticPurpose {
+        SECURITY
+        EXECUTION
+      }
+      directive @link(url: String, for: SyntheticPurpose) repeatable on SCHEMA
+      extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", for: SECURITY)
+      type Query { product: String }
+    `)
+    schema.components!.enums!.SyntheticPurpose.synthetic = true
+    schema.components!.directives!.link.synthetic = true
+
+    const actual = printGraphApi(schema)
+
+    expect(actual).not.toContain('enum SyntheticPurpose')
+    expect(actual).toContain('for: SECURITY')
+    expect(actual).not.toContain('for: "SECURITY"')
+    expect(actual).toContain('url: "https://specs.apollo.dev/federation/v2.9"')
   })
 
   it('directive "specifiedBy" is not duplicated when other directives are present', () => {

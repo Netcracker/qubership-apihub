@@ -6,7 +6,7 @@ import {
   ConstValueNode,
   GraphQLArgument
 } from "graphql"
-import { BUILT_IN_DIRECTIVES_SET, GRAPH_API_NODE_KIND_LIST } from "../../constants"
+import { BUILT_IN_DIRECTIVES_SET, DIRECTIVE_OCCURRENCE_SEPARATOR, GRAPH_API_NODE_KIND_LIST } from "../../constants"
 import { getScalarType } from "../utils"
 import { GraphApiRef, GraphApiScalarDefinition, GraphApiListDefinition, GraphApiAnyUsage, GraphApiUsage, GraphApiDirective, GraphApiArgs, GraphApiArgument, GraphApiInputUsage } from "../../types"
 import { transformBaseType } from "./atomics.transformer"
@@ -61,7 +61,7 @@ export function transformUsedDirectives(
       let key = name
       let occurrence = 1
       // GraphQL names cannot contain '#', so occurrence keys cannot collide with directive names.
-      while (key in result) { key = `${name}#${++occurrence}` }
+      while (key in result) { key = `${name}${DIRECTIVE_OCCURRENCE_SEPARATOR}${++occurrence}` }
       result[key] = transformUsedDirective(value)
       return result
     }, {})

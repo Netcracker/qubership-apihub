@@ -132,6 +132,7 @@ export function transformEnumType2Definition(
 
   return {
     ...transformNamedType(enumType),
+    ...enumType.extensions.synthetic ? { synthetic: true } : {},
     type: {
       kind: GRAPH_API_NODE_KIND_ENUM,
       ...Object.keys(enumValues).length ? { values: enumValues } : {}

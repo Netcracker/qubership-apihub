@@ -1,6 +1,16 @@
 import { describe, expect, test } from '@jest/globals'
 import { calculateDeprecatedItems, normalize } from '@netcracker/qubership-apihub-api-unifier'
 import { type GraphApiSchema, isGraphApiDirective, isGraphApiDirectives, printGraphApi } from '@netcracker/qubership-apihub-graphapi'
+import {
+  DirectiveLocation,
+  getDirectiveValues,
+  GraphQLDirective,
+  GraphQLEnumType,
+  GraphQLList,
+  GraphQLString,
+  Kind,
+  parse,
+} from 'graphql'
 
 import {
   cropRawGraphQlDocumentToRawSingleOperationGraphQlDocument,
@@ -51,18 +61,6 @@ describe('GraphQL federation SDL', () => {
     })
   })
 
-  test('should crop a federation document to one operation', () => {
-    const result = cropRawGraphQlDocumentToRawSingleOperationGraphQlDocument(FEDERATION_SCHEMA, 'queries', 'product')
-    const schema = parseGraphQLSource(result)
-
-    expect(Object.keys(schema.queries ?? {})).toEqual(['product'])
-    expect(schema.components?.objects?.Product.directives?.shareable).toBeDefined()
-    expect(schema.directives?.link.meta).toEqual({
-      url: 'https://specs.apollo.dev/federation/v2.3',
-      import: ['@shareable'],
-    })
-  })
-
   test.each([
     ['an unlinked unknown directive', 'type Query { product: String @unknown }', '@unknown'],
     ['an unlinked federation directive', 'type Query @shareable { product: String }', '@shareable'],
@@ -72,6 +70,7 @@ describe('GraphQL federation SDL', () => {
     ['the original name of an aliased import', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: [{ name: "@shareable", as: "@shared" }])\ntype Query @shareable { product: String }', '@shareable'],
     ['an invalid import alias', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: [{ name: "@shareable", as: { name: "@shared" } }])\ntype Query @shared { product: String }', '@shared'],
     ['the default namespace after aliasing', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", as: "fed")\ntype Query @federation__shareable { product: String }', '@federation__shareable'],
+    ['a non-string link alias falling back to default namespace', 'extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", as: 123)\ntype Query @federation__shareable { product: String }', '@federation__shareable'],
   ])('should reject %s', (_, source, directive) => {
     expect(() => parseGraphQLSource(source)).toThrow(`Unknown directive "${directive}".`)
   })
@@ -146,14 +145,23 @@ describe('GraphQL federation SDL', () => {
     ])
     const normalized = normalizeGraphQL(schema)
     expect(isGraphApiDirectives(normalized.directives)).toBe(true)
+    const croppedSource = cropRawGraphQlDocumentToRawSingleOperationGraphQlDocument(source, 'queries', 'product')
     for (const printed of [
       printGraphApi(schema),
-      cropRawGraphQlDocumentToRawSingleOperationGraphQlDocument(source, 'queries', 'product'),
+      croppedSource,
     ]) {
       const roundTripped = parseGraphQLSource(printed)
       expect(Object.values(roundTripped.directives ?? {}).map(directive => directive.meta?.url))
         .toEqual(Object.values(schema.directives ?? {}).map(directive => directive.meta?.url))
     }
+    const cropped = parseGraphQLSource(croppedSource)
+    expect(Object.keys(cropped.queries ?? {})).toEqual(['product'])
+    expect(cropped.components?.objects?.Product.directives?.custom).toBeDefined()
+    expect(cropped.components?.objects?.Product.type.methods?.name.directives?.shareable).toBeDefined()
+    expect(Object.values(cropped.directives ?? {}).map(directive => directive.meta)).toEqual([
+      { url: 'https://specs.apollo.dev/federation/v2.9', import: ['@shareable'] },
+      { url: 'https://example.com/custom/v1.0', import: ['@custom'] },
+    ])
   })
 
   test.each([
@@ -173,4 +181,140 @@ describe('GraphQL federation SDL', () => {
     expect(() => parseGraphQLSource(`extend schema @link(url: "https://specs.apollo.dev/federation/v2.9"${alias})
       type Query { product: String @${namespace}__shareable }`)).not.toThrow()
   })
+
+  test('should round-trip a rootless federation subgraph through printGraphApi', () => {
+    const source = `
+      extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@key", "@shareable"])
+      type Product @key(fields: "id") {
+        id: ID!
+        name: String @shareable
+      }
+    `
+    const schema = parseGraphQLSource(source)
+    const printed = printGraphApi(schema)
+
+    expect(printed).toContain('extend schema @link')
+    const roundTripped = parseGraphQLSource(printed)
+    expect(roundTripped.directives?.link.meta?.url).toBe('https://specs.apollo.dev/federation/v2.9')
+    expect(roundTripped.components?.objects?.Product.directives?.key).toBeDefined()
+  })
+
+  test.each([
+    '?key=value',
+    '#fragment',
+    '/?key=value#fragment',
+  ])('should infer default namespace from @link URL ignoring suffix %s', (suffix) => {
+    const source = `
+      extend schema @link(url: "https://specs.apollo.dev/federation/v2.9${suffix}")
+      type Query { product: String @federation__shareable }
+    `
+    const schema = parseGraphQLSource(source)
+
+    expect(schema.queries?.product.directives?.federation__shareable).toBeDefined()
+  })
+
+  test.each(['SECURITY', 'EXECUTION'] as const)(
+    'should preserve unquoted enum @link(for: %s) in full-document export and single-operation crop',
+    (purpose) => {
+      const source = `
+        extend schema
+          @link(
+            url: "https://specs.apollo.dev/federation/v2.9"
+            for: ${purpose}
+            import: ["@shareable"]
+          )
+        type Query {
+          product: String @shareable
+          other: String
+        }
+      `
+      const linkPurposeEnum = new GraphQLEnumType({
+        name: 'Purpose',
+        values: { SECURITY: {}, EXECUTION: {} },
+      })
+      const linkDirective = new GraphQLDirective({
+        name: 'link',
+        locations: [DirectiveLocation.SCHEMA],
+        args: {
+          url: { type: GraphQLString },
+          for: { type: linkPurposeEnum },
+          import: { type: new GraphQLList(GraphQLString) },
+        },
+      })
+
+      for (const printed of [
+        printGraphApi(parseGraphQLSource(source)),
+        cropRawGraphQlDocumentToRawSingleOperationGraphQlDocument(source, 'queries', 'product'),
+      ]) {
+        expect(printed).not.toContain('enum ')
+        const ast = parse(printed)
+        const schemaNode = ast.definitions.find(
+          definition => definition.kind === Kind.SCHEMA_DEFINITION || definition.kind === Kind.SCHEMA_EXTENSION,
+        )
+        expect(schemaNode).toBeDefined()
+        if (!schemaNode || (schemaNode.kind !== Kind.SCHEMA_DEFINITION && schemaNode.kind !== Kind.SCHEMA_EXTENSION)) {
+          throw new Error('Expected schema definition or extension in printed SDL')
+        }
+        const linkUsage = schemaNode.directives?.find(directive => directive.name.value === 'link')
+        expect(linkUsage?.arguments?.find(arg => arg.name.value === 'for')?.value).toMatchObject({
+          kind: Kind.ENUM,
+          value: purpose,
+        })
+        expect(linkUsage?.arguments?.find(arg => arg.name.value === 'url')?.value).toMatchObject({
+          kind: Kind.STRING,
+          value: 'https://specs.apollo.dev/federation/v2.9',
+        })
+        expect(getDirectiveValues(linkDirective, schemaNode)).toEqual({
+          url: 'https://specs.apollo.dev/federation/v2.9',
+          for: purpose,
+          import: ['@shareable'],
+        })
+      }
+    },
+  )
+
+  test('should infer sorted synthetic enums across nullable usages without colliding with local types', () => {
+    const source = `
+      extend schema @link(url: "https://example.com/custom/v1.0", import: ["@custom"])
+      scalar LinkedDirectiveEnum_custom_mode
+      scalar LinkedDirectiveEnum_custom_mode_
+      type Query {
+        first: String @custom(mode: UPPER, modes: [UPPER, null], label: "UPPER")
+        second: String @custom(mode: LOWER, modes: [UPPER, LOWER])
+        third: String @custom(mode: null, modes: null)
+      }
+    `
+    const schema = parseGraphQLSource(source)
+    for (const name of ['LinkedDirectiveEnum_custom_mode__', 'LinkedDirectiveEnum_custom_modes']) {
+      const definition = schema.components?.enums?.[name]
+      expect(definition?.synthetic).toBe(true)
+      expect(Object.keys(definition?.type.values ?? {})).toEqual(['LOWER', 'UPPER'])
+    }
+    const printed = printGraphApi(schema)
+    expect(printed).toContain('modes: [UPPER, LOWER]')
+    expect(printed).toContain('label: "UPPER"')
+    expect(printed).toContain('@custom(mode: UPPER, modes: [UPPER, null], label: "UPPER")')
+    expect(printed).toContain('@custom(mode: null, modes: null)')
+    expect(printed).not.toContain('enum ')
+    expect(printGraphApi(normalizeGraphQL(schema))).toBe(printed)
+  })
+
+  test.each(['"UPPER"', '[UPPER]', '[]', '[null]', '[UPPER, "LOWER"]', '{ mode: UPPER }'])(
+    'should fall back to an opaque scalar for mixed enum and %s argument usages', (value) => {
+      const source = `
+        extend schema @link(url: "https://example.com/custom/v1.0", import: ["@custom"])
+        type Query {
+          first: String @custom(mode: UPPER)
+          second: String @custom(mode: ${value})
+        }
+      `
+      const schema = parseGraphQLSource(source)
+      expect(schema.components?.enums).toBeUndefined()
+      expect(schema.components?.directives?.custom.args?.mode.typeDef).toEqual({
+        $ref: '#/components/scalars/LinkedDirectiveValue',
+      })
+      expect(schema.queries?.first.directives?.custom.meta?.mode).toBe('UPPER')
+      expect(() => parseGraphQLSource(printGraphApi(schema))).not.toThrow()
+    },
+  )
 })

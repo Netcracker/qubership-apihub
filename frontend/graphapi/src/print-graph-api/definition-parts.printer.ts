@@ -2,7 +2,8 @@ import { GraphApiAnyDefinition, GraphApiArgs, GraphApiArgument, GraphApiComponen
 import { printString } from "./atomics.printer"
 import { printBlock, printDescription, printOriginalType, typeName } from "./atomics.printer"
 import { GRAPH_API_DEFAULT_INDENT } from "./declarations"
-import { isGraphApiListDefinition, isGraphApiRef, isObject } from "../guards"
+import { isGraphApiDirectiveDefinition, isGraphApiEnumDefinition, isGraphApiInputObjectDefinition, isGraphApiListDefinition, isGraphApiRef, isObject } from "../guards"
+import { getDirectiveName } from "../utils"
 
 export function printImplementedInterfaces(interfaces: GraphApiRef[] = []): string {
   return interfaces.length
@@ -49,10 +50,17 @@ function printTypedValue(
       return value
     }
     if (section === 'inputObjects' && isObject(value) && !Array.isArray(value)) {
-      const properties = components.inputObjects?.[name]?.type.properties ?? {}
-      return printObjectLiteral(Object.entries(value).map(([field, fieldValue]) =>
-        `${field}: ${printTypedValue(fieldValue, properties[field]?.typeDef, components)}`))
+      return printTypedValue(value, components.inputObjects?.[name], components)
     }
+  }
+
+  if (isGraphApiEnumDefinition(typeDef) && typeof value === 'string') {
+    return value
+  }
+  if (isGraphApiInputObjectDefinition(typeDef) && isObject(value) && !Array.isArray(value)) {
+    const properties = typeDef.type.properties ?? {}
+    return printObjectLiteral(Object.entries(value).map(([field, fieldValue]) =>
+      `${field}: ${printTypedValue(fieldValue, properties[field]?.typeDef, components)}`))
   }
 
   // A list type is inline (`type.kind === 'list'`) — recurse with the item type.
@@ -84,7 +92,7 @@ export function printFields(
       printArgsDefinition(field.args, GRAPH_API_DEFAULT_INDENT, components) +
       ': ' +
       printOriginalType(field.output.typeDef, field.output.nullable === undefined) +
-      printUsedDirectives(field.directives)
+      printUsedDirectives(field.directives, components)
     )
   })
   return printBlock(fields)
@@ -105,7 +113,7 @@ export function printInputFields(
       ': ' +
       printOriginalType(field.typeDef, field.nullable === undefined) +
       (printedDefault !== undefined ? ` = ${printedDefault}` : '') +
-      printUsedDirectives(field.directives)
+      printUsedDirectives(field.directives, components)
     )
   })
   return printBlock(fields)
@@ -159,26 +167,42 @@ export function printArgDefinition(
     ': ' +
     printOriginalType(arg.typeDef, arg.nullable !== false) +
     (printedDefault !== undefined ? ` = ${printedDefault}` : '') +
-    printUsedDirectives(arg.directives)
+    printUsedDirectives(arg.directives, components)
   )
 }
 
-export function printUsedDirectiveArgs(argsMeta: Record<string, any> = {}) {
+export function printUsedDirectiveArgs(
+  argsMeta: Record<string, unknown> = {},
+  directiveArgs?: GraphApiArgs,
+  components: GraphApiComponents = {}
+) {
   const argList = Object.entries(argsMeta)
   if (!argList.length) { return "" }
-  return '(' + argList.map(([name, value]) => `${name}: ${printProvidedArgValue(value)}`).join(', ') + ')'
+  return '(' + argList.map(([name, value]) =>
+    `${name}: ${printProvidedArgValue(value, directiveArgs?.[name]?.typeDef, components)}`
+  ).join(', ') + ')'
 }
 
-export function printProvidedArgValue(value: unknown): string {
-  return value === undefined ? '' : printValueLiteral(value)
+export function printProvidedArgValue(
+  value: unknown,
+  typeDef?: GraphApiRef | GraphApiAnyDefinition,
+  components: GraphApiComponents = {}
+): string {
+  return value === undefined ? '' : printTypedValue(value, typeDef, components)
 }
 
-export function printUsedDirectives(directives?: Record<string, GraphApiDirective>): string {
+export function printUsedDirectives(
+  directives?: Record<string, GraphApiDirective>,
+  components: GraphApiComponents = {}
+): string {
   if (!directives) { return '' }
   const printedDirectives = []
   for (const [name, directive] of Object.entries(directives)) {
-    const [directiveName] = name.split('#')
-    printedDirectives.push(`@${directiveName}${printUsedDirectiveArgs(directive.meta)}`)
+    const directiveName = getDirectiveName(name)
+    const definition = isGraphApiDirectiveDefinition(directive.definition)
+      ? directive.definition
+      : components.directives?.[directiveName]
+    printedDirectives.push(`@${directiveName}${printUsedDirectiveArgs(directive.meta, definition?.args, components)}`)
   }
   return printedDirectives.length ? ' ' + printedDirectives.join(' ') : ''
 }

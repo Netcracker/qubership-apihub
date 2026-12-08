@@ -16,7 +16,12 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
   const mutationionsCount = Object.keys(schema.mutations || {}).length
   const subscriptionsCount = Object.keys(schema.subscriptions || {}).length
 
-  if (!queriesCount && !mutationionsCount && !subscriptionsCount) { return }
+  if (!queriesCount && !mutationionsCount && !subscriptionsCount) {
+    // GraphQL SDL requires at least one root operation type in a `schema` block, so emit `extend schema` to keep schema directives.
+    return Object.keys(schema.directives ?? {}).length > 0
+      ? `extend schema${printUsedDirectives(schema.directives, schema.components)}`
+      : undefined
+  }
 
   // Use the original root type names if available, otherwise fall back to standard names
   const queryTypeName = schema.queryTypeName || GRAPH_QL_QUERY_TYPE_NAME_DEFAULT
@@ -40,7 +45,7 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
     return (
       printDescription(schema.description) +
       'schema' +
-      printUsedDirectives(schema.directives) +
+      printUsedDirectives(schema.directives, schema.components) +
       printBlock(block)
     )
   }
@@ -90,8 +95,7 @@ export function printTypeDefinitions(components: GraphApiComponents = {}): strin
     if (!definitions) { continue }
 
     for (const [name, definition] of Object.entries(definitions)) {
-      // `components` is passed so type-aware default printing can resolve `$ref`s; printers that
-      // have no default values (scalar, union, enum) simply ignore it.
+      // Resolve `$ref`s when printing default values and directive arguments.
       const printed = printType(name, definition, components)
       if (printed) {
         printedTypes.push(printed)
