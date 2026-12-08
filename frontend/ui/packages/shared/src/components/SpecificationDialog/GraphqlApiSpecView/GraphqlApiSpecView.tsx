@@ -3,7 +3,8 @@ import { Box } from '@mui/material'
 import type { FC } from 'react'
 import { memo } from 'react'
 import type { GraphQLSchemaExtensions, IntrospectionQuery } from 'graphql'
-import { buildSchema, introspectionFromSchema } from 'graphql'
+import { introspectionFromSchema } from 'graphql'
+import { buildGraphQLSchema } from '@netcracker/qubership-apihub-api-processor'
 import { ErrorBoundary } from './ErrorBoundary'
 import { GraphiQL } from 'graphiql'
 import { explorerPlugin } from '@graphiql/plugin-explorer'
@@ -75,7 +76,7 @@ function toIntrospection(value: string): GraphqlIntrospection | null {
     return value.startsWith('{')
       ? JSON.parse(value)
       : {
-        data: introspectionFromSchema(buildSchema(value)),
+        data: introspectionFromSchema(buildGraphQLSchema(value)),
         dataPresent: true,
         errors: [],
         extensions: {},
