@@ -1,0 +1,20 @@
+version = "1.0"
+
+[metadata]
+author_name = "APIHUB Team"
+difficulty = "easy"
+category = "skill-validation"
+tags = ["apihub-adr", "path-a", "negative-guardrail"]
+
+[agent]
+timeout_sec = 120.0
+
+[verifier]
+timeout_sec = 30.0
+
+[environment]
+docker_image = "ghcr.io/alagishev/sandbox-base-polyglot:latest"
+cpus = 1
+memory = "1G"
+storage = "2G"
+allow_internet = false

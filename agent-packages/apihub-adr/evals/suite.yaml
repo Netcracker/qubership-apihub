@@ -1,0 +1,36 @@
+apiVersion: skill-eval.qubership.org/v1alpha1
+kind: SkillEvalSuite
+metadata:
+  package: apihub-adr
+  skill: apihub-adr
+  owner: apihub-team
+
+companionSkills: []
+
+profiles:
+  smoke:
+    includeNoSkillBaseline: false
+    nSamples: 1
+    matrix:
+      - harness: opencode
+        model: openai/gpt-4.1-mini
+  openai-demo:
+    includeNoSkillBaseline: true
+    nSamples: 1
+    matrix:
+      - harness: opencode
+        model: openai/gpt-4.1-mini
+      - harness: codex
+        model: openai/gpt-4.1-mini
+  full-openai:
+    includeNoSkillBaseline: true
+    nSamples: 1
+    matrix:
+      - harness: opencode
+        model: openai/gpt-4.1-mini
+      - harness: opencode
+        model: openai/gpt-4o
+      - harness: codex
+        model: openai/gpt-4.1-mini
+      - harness: codex
+        model: openai/gpt-4o

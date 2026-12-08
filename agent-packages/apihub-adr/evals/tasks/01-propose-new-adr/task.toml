@@ -1,0 +1,19 @@
+version = "1.0"
+
+[metadata]
+author_name = "APIHUB Team"
+difficulty = "medium"
+category = "skill-validation"
+tags = ["apihub-adr", "path-b", "buildkit"]
+
+[agent]
+timeout_sec = 240.0
+
+[verifier]
+timeout_sec = 60.0
+
+[environment]
+cpus = 1
+memory = "2G"
+storage = "4G"
+allow_internet = false
