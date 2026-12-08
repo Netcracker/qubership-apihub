@@ -178,19 +178,18 @@ When a change affects REST contracts or integration behaviour, update the neighb
    `scoring task failed: <details>` to `process_details.debug` when a check was aborted without a local error or when
    all checks were already terminal. `VersionScore.FlattenDebug()` deterministically flattens `process_details`
    (prefixed section lines in order `publicationIntegrity`, `backwardsCompatibility`, `qualityCheck`, followed by
-   verbatim `process_details.debug`) for v1, `CompleteScoring`, and error logs. A task that ends through
-   `CompleteScoring` writes `strings.Join(score.FlattenDebug(), "; ")` to its `details`: empty on `success`. A task
-   given up after the restart limit keeps the restart diagnostic (`restart count exceeded limit, last error: ...`, or
+   verbatim `process_details.debug`) for v1, completion task `details`, and error logs. Completion passes
+   `strings.Join(score.FlattenDebug(), "; ")` as `details` to `CompleteScoring` (empty on `success`). A task given up
+   after the restart limit keeps the restart diagnostic (`restart count exceeded limit, last error: ...`, or
    `restart count exceeded limit` when `details` is empty) in its `details`, and its error log adds `FlattenDebug()`. A
    give-up ends the score in `error` even when the three checks are in `success`, with the verdict computed from the
    checks.
 
-   `recomputeOverallStatus` (`service/scoring_task_processor.go`) recomputes `status` and `reasons` from the row on
-   every write; the row keeps an empty `status` until the overall status is `success` or `error`, and the v2 body
-   omits the field until then. A check in `error` sets `not_passed` and adds a fixed sentence in the order BWC,
-   quality, integrity, before the reasons of the details. The quality sentence is left out when the details hold an
-   unavailable required result, whose entry reason already says what failed. Integrity in `error` has no details in
-   the row or in v2.
+   `recomputeOverallStatus` (`service/scoring_task_processor.go`) computes `status` and `reasons` on completion and
+   failure; until then the row keeps the empty `status` and `reasons` written at launch, and the v2 body omits
+   `status`. A check in `error` sets `not_passed` and adds a fixed sentence in the order BWC, quality, integrity,
+   before the reasons of the details. The quality sentence is left out when the details hold an unavailable required
+   result, whose entry reason already says what failed. Integrity in `error` has no details in the row or in v2.
 
    `GET /api/v2/.../scoring` returns the row once it exists, during processing too; before the first queued run of
    the revision starts, it returns 404. The deprecated `GET /api/v1/.../scoring` returns 404 until the overall status
@@ -201,12 +200,15 @@ When a change affects REST contracts or integration behaviour, update the neighb
    `reasons`; migration 6 classifies their checks by legacy markers and unavailable required quality entries, moves
    legacy `debug` into `process_details.debug`, and drops `version_score.debug`.
 
-   Part updates and the completion or failure of the score go through `withOwnedScoreTx` (`repository/scoring_task.go`):
-   it updates the task only while `executor_id` is this executor and the status is `processing`, then locks the score
-   row and checks that its `validation_process_id` is the one of the task. A refused write returns no score and does
-   not count as a failed attempt; a later attempt closes a task whose score row was replaced or deleted. The claim,
-   the lease refresh, the retry increment, and `CloseLostTask` are separate statements, each fenced by its own
-   condition on the task row. The score row is reset by the start of the validation process.
+   Score writes (`UpdatePublicationIntegrity`, `UpdateBackwardsCompatibility`, `UpdateQualityCheck`,
+   `CompleteScoring`, and `ScoringFailed` in `repository/scoring_task.go`) run in a transaction that first refreshes
+   the task lease only while `executor_id`, `status` (`processing`), and `restart_count` match the claim, then updates
+   the `version_score` row matching the task revision key and `validation_process_id`. Part writes replace only their
+   own section of `process_details` with `jsonb_set`; `CompleteScoring` and `ScoringFailed` write `status`, `reasons`,
+   and `process_details` and close the task by `id`. A refused write returns `false` and does not count as a failed
+   attempt; a later attempt closes a task whose score row was replaced or deleted. `ClaimFreeScoringTask`,
+   `RefreshLeases`, `RecordAttemptFailure`, and `CloseLostTask` keep their own task-row predicates (without
+   `restart_count`). The score row is reset by the start of the validation process.
 
    The deprecated v1 and v2 validation summaries show `inProgress` with empty details while the validation process
    named by the `linted_version` row is in `processing`, so a final lint status means that the score of the same run

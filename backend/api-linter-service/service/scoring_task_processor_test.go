@@ -15,7 +15,6 @@ import (
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/entity"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/repository"
-	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
 )
 
@@ -140,11 +139,18 @@ func newProcessorFixture() *processorFixture {
 		executorId:                testExecutorId,
 		runningTasks:              make(map[string]bool),
 		attemptSlots:              make(chan struct{}, maxConcurrentScoringAttempts),
-		startRun:                  func(run func()) { run() },
 		attemptTimeout:            scoringAttemptTimeout,
 		restartCountRetryInterval: testRestartCountRetryInterval,
 	}
 	return f
+}
+
+func (f *processorFixture) runTask(ctx context.Context) {
+	f.processor.runningTasksMu.Lock()
+	f.processor.runningTasks[testScoringTaskId] = true
+	f.processor.runningTasksMu.Unlock()
+	f.processor.attemptSlots <- struct{}{}
+	f.processor.runTask(ctx, testScoringTaskId)
 }
 
 func (f *processorFixture) task() entity.VersionScoringTask {
@@ -176,7 +182,7 @@ func TestProcessTick_IntegrityIsPersistedBeforeBwcStarts(t *testing.T) {
 		return &view.VersionChangesView{}, nil
 	}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	if len(integrityAtBwcStart) == 0 {
 		t.Fatal("BWC did not request the changes")
@@ -192,7 +198,7 @@ func TestProcessTick_BwcAttemptErrorIsRetriedOnTheNextTick(t *testing.T) {
 	f := newProcessorFixture()
 	f.previousVersionErr = errors.New("APIHUB unavailable")
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	row := f.score.get()
 	if row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessNotStarted || row.ProcessDetails.BackwardsCompatibility.Details != nil {
@@ -203,7 +209,7 @@ func TestProcessTick_BwcAttemptErrorIsRetriedOnTheNextTick(t *testing.T) {
 	}
 
 	f.previousVersionErr = nil
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	row = f.score.get()
 	if row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess || row.ProcessDetails.BackwardsCompatibility.Details == nil {
@@ -243,7 +249,7 @@ func TestProcessTick_OperationListErrorIsAnAttemptError(t *testing.T) {
 				}}, nil
 			}
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			row := f.score.get()
 			if row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessNotStarted || row.ProcessDetails.BackwardsCompatibility.Details != nil {
@@ -280,7 +286,7 @@ func TestProcessTick_MissingChangesPageIsAnAttemptError(t *testing.T) {
 				return &view.VersionChangesView{Operations: fullPage}, nil
 			}
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			row := f.score.get()
 			if row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessNotStarted || row.ProcessDetails.BackwardsCompatibility.Details != nil {
@@ -335,7 +341,7 @@ func TestProcessTick_ExhaustedTaskFailsUnfinishedPartsAndKeepsTerminalOnes(t *te
 	f.score.row.ProcessDetails.QualityCheck.ProcessStatus = view.ScoringProcessSuccess
 	f.score.row.ProcessDetails.QualityCheck.Details = qualityDetails
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	task := f.task()
 	wantDetails := "restart count exceeded limit, last error: failed to get version content: timeout"
@@ -406,7 +412,7 @@ func TestProcessTick_ExhaustedTaskWithFinishedPartsEndsInError(t *testing.T) {
 			f.score.row.ProcessDetails.QualityCheck.Details = finished.ProcessDetails.QualityCheck.Details
 			tt.modify(f.score.row)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			if task := f.task(); task.Status != view.TaskStatusError {
 				t.Fatalf("task status = %s, want error", task.Status)
@@ -433,12 +439,12 @@ func TestProcessTick_ScoringFailedIsRetriedOnTheNextTick(t *testing.T) {
 	f.tasks.tasks[testScoringTaskId].RestartCount = repository.MaxScoringTaskRestarts
 	f.tasks.scoringFailedErrs = []error{errors.New("connection reset")}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 	if f.task().Status != view.TaskStatusProcessing {
 		t.Fatalf("task status = %s, want processing after a failed finalisation", f.task().Status)
 	}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 	if f.task().Status != view.TaskStatusError {
 		t.Fatalf("task status = %s, want error after the retry", f.task().Status)
 	}
@@ -463,7 +469,7 @@ func TestProcessTick_CompletesScoringWhenAllPartsAreTerminal(t *testing.T) {
 			f.tasks.tasks[testScoringTaskId].RestartCount = 1
 			f.tasks.tasks[testScoringTaskId].Details = tt.retryDetails
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			if task := f.task(); task.Status != view.TaskStatusSuccess || task.Details != "" {
 				t.Fatalf("task = %s %q, want success with empty details", task.Status, task.Details)
@@ -512,7 +518,7 @@ func TestProcessTick_ClosesLostTasks(t *testing.T) {
 			f.tasks.tasks[testScoringTaskId].RestartCount = tt.restartCount
 			tt.modify(f.score)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			task := f.task()
 			if task.Status != view.TaskStatusError || task.Details != tt.wantDetails {
@@ -570,7 +576,7 @@ func TestProcessTick_RefusedWriteIsNotCountedAndTheNextTickClosesTheTask(t *test
 			f.score.row.ValidationProcessId = testSupersedingProcessId
 			newer := *f.score.get()
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			task := f.task()
 			if task.Status != view.TaskStatusProcessing || task.RestartCount != wantRestarts {
@@ -584,7 +590,7 @@ func TestProcessTick_RefusedWriteIsNotCountedAndTheNextTickClosesTheTask(t *test
 			}
 
 			f.processor.scoringRepo = currentReads
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			task = f.task()
 			if task.Status != view.TaskStatusError || task.Details != testSupersededDetails {
@@ -617,7 +623,7 @@ func TestRunIntegrityAndBwc_RefusedIntegrityWriteStopsAndTheNextTickClosesTheTas
 		t.Fatalf("task = %s with %d restarts, want processing with 0", task.Status, task.RestartCount)
 	}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	task = f.task()
 	if task.Status != view.TaskStatusError || task.Details != testSupersededDetails {
@@ -667,13 +673,16 @@ func TestRunIntegrityAndBwc_LostOwnershipWritesNothing(t *testing.T) {
 
 func TestRunIntegrityAndBwc_TerminalPartIsNeverRewritten(t *testing.T) {
 	f := newProcessorFixture()
+	task := f.task()
 	stale := *f.score.get()
 	written := &view.PublicationIntegrityDetails{Status: view.ScoringNotPassed, Reason: "written first"}
+	f.tasks.tasks[testScoringTaskId].RestartCount++
 	f.score.row.ProcessDetails.PublicationIntegrity.ProcessStatus = view.ScoringProcessSuccess
 	f.score.row.ProcessDetails.PublicationIntegrity.Details = written
 
-	if _, err, _ := f.processor.runIntegrityAndBwcChecks(context.Background(), f.task(), stale); err != nil {
-		t.Fatalf("unexpected error: %s", err)
+	refused, err, _ := f.processor.runIntegrityAndBwcChecks(context.Background(), task, stale)
+	if !refused || err != nil {
+		t.Fatalf("refused = %t, err = %v, want a refusal", refused, err)
 	}
 
 	if f.score.get().ProcessDetails.PublicationIntegrity.Details.Reason != written.Reason {
@@ -707,7 +716,7 @@ func TestProcessTick_ScoresEachDocTaskOnce(t *testing.T) {
 	f := newQualityFixture()
 	ctx := context.Background()
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	row := f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessProcessing || row.ProcessDetails.QualityCheck.Details == nil || len(row.ProcessDetails.QualityCheck.Details) != 0 {
 		t.Fatalf("tick 1: quality = %s %#v, want processing with an empty map", row.ProcessDetails.QualityCheck.ProcessStatus, row.ProcessDetails.QualityCheck.Details)
@@ -717,7 +726,7 @@ func TestProcessTick_ScoresEachDocTaskOnce(t *testing.T) {
 	}
 	assertQualityReads(t, f, 0, 0, 0)
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	if f.score.writes != 1 {
 		t.Fatalf("tick 2: score written %d times, want 1", f.score.writes)
 	}
@@ -728,7 +737,7 @@ func TestProcessTick_ScoresEachDocTaskOnce(t *testing.T) {
 		docTask("d2", "b.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusProcessing),
 	}
 	f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 1)
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	row = f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessProcessing || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 1 {
 		t.Fatalf("tick 3: quality = %s %#v, want processing with one entry", row.ProcessDetails.QualityCheck.ProcessStatus, row.ProcessDetails.QualityCheck.Details)
@@ -742,7 +751,7 @@ func TestProcessTick_ScoresEachDocTaskOnce(t *testing.T) {
 	assertHandledIds(t, f, "d1")
 	assertQualityReads(t, f, 1, 1, 1)
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	if f.score.writes != 2 {
 		t.Fatalf("tick 4: score written %d times, want 2", f.score.writes)
 	}
@@ -752,7 +761,7 @@ func TestProcessTick_ScoresEachDocTaskOnce(t *testing.T) {
 	f.docTasks.tasks[1].Status = view.TaskStatusError
 	f.docTasks.tasks[1].Details = "spectral crashed"
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	row = f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessError || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 2 {
 		t.Fatalf("tick 5: quality = %s %#v, want error with two entries: the failed required task has no result", row.ProcessDetails.QualityCheck.ProcessStatus, row.ProcessDetails.QualityCheck.Details)
@@ -771,9 +780,9 @@ func TestProcessTick_LintSuccessWithNoNewDocumentWritesTheStatusOnly(t *testing.
 	f := newQualityFixture()
 	ctx := context.Background()
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	row := f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessSuccess || row.ProcessDetails.QualityCheck.Details == nil || len(row.ProcessDetails.QualityCheck.Details) != 0 {
@@ -794,10 +803,10 @@ func TestProcessTick_LintErrorKeepsStoredEntries(t *testing.T) {
 	f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
 	f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 0)
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusError
 	f.lintTasks.tasks[testLintTaskId].Details = "restart count exceeded"
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	const wantSectionLine = "lint task failed: restart count exceeded"
 	const wantFlatLine = "qualityCheck: " + wantSectionLine
@@ -831,14 +840,14 @@ func TestProcessTick_LintErrorOnTheTickOfTheLastDocumentsScoresThemAndEndsInErro
 	f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 0)
 	f.addLintedDocument("b.yaml", testSpectralRuleset, "hash-b", 0, 1)
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	f.docTasks.setTasks([]entity.DocumentLintTask{
 		docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess),
 		docTask("d2", "b.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess),
 	})
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusError
 	f.lintTasks.tasks[testLintTaskId].Details = "restart count exceeded"
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	const wantSectionLine = "lint task failed: restart count exceeded"
 	const wantFlatLine = "qualityCheck: " + wantSectionLine
@@ -908,14 +917,14 @@ func TestProcessTick_LintFailureWithNoEntryStoresNullDetails(t *testing.T) {
 			f := newQualityFixture()
 			ctx := context.Background()
 			if tt.runningTick {
-				f.processor.processTick(ctx)
+				f.runTask(ctx)
 				if f.score.get().ProcessDetails.QualityCheck.Details == nil {
 					t.Fatal("the running tick must store an empty map")
 				}
 			}
 
 			tt.fail(f)
-			f.processor.processTick(ctx)
+			f.runTask(ctx)
 
 			row := f.score.get()
 			if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessError || !slices.Equal(row.ProcessDetails.QualityCheck.Debug, []string{tt.wantLine}) {
@@ -938,7 +947,7 @@ func TestProcessTick_AttemptErrorStoresNothingAndTheNextTickScoresTheBatchOnce(t
 	ctx := context.Background()
 	f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
 	f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 0)
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 	writes := f.score.writes
 
 	f.docTasks.tasks = append(f.docTasks.tasks,
@@ -951,7 +960,7 @@ func TestProcessTick_AttemptErrorStoresNothingAndTheNextTickScoresTheBatchOnce(t
 	storedSummary := f.lintResults.summaries[missingSummary]
 	delete(f.lintResults.summaries, missingSummary)
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	row := f.score.get()
 	if f.score.writes != writes || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 1 {
@@ -963,7 +972,7 @@ func TestProcessTick_AttemptErrorStoresNothingAndTheNextTickScoresTheBatchOnce(t
 	}
 
 	f.lintResults.summaries[missingSummary] = storedSummary
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	row = f.score.get()
 	if f.score.writes != writes+1 || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 3 {
@@ -980,7 +989,7 @@ func TestProcessTick_ReclaimedTaskScoresOnlyTheUnhandledDocuments(t *testing.T) 
 	ctx := context.Background()
 	f.docTasks.tasks = []entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)}
 	f.addLintedDocument("a.yaml", testSpectralRuleset, "hash-a", 0, 0)
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	f.processor.executorId = testOtherExecutorId
 	f.tasks.free = []string{testScoringTaskId}
@@ -989,7 +998,7 @@ func TestProcessTick_ReclaimedTaskScoresOnlyTheUnhandledDocuments(t *testing.T) 
 	f.addLintedDocument("b.yaml", testSpectralRuleset, "hash-b", 0, 0)
 	lintSummaryReads := f.lintResults.reads
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	if f.task().ExecutorId != testOtherExecutorId {
 		t.Fatalf("executor = %s, want %s", f.task().ExecutorId, testOtherExecutorId)
@@ -1092,7 +1101,7 @@ func TestAcquireTasks_ExhaustedLostTaskIsClosedByTheNextTick(t *testing.T) {
 		t.Fatalf("task status = %s, want processing after a refused failure", f.task().Status)
 	}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	if got := f.task(); got.Status != view.TaskStatusError || got.Details != testSupersededDetails {
 		t.Fatalf("task = %s %q, want error %q", got.Status, got.Details, testSupersededDetails)
@@ -1120,12 +1129,10 @@ func TestWorkLoop_ContinuesAfterAPanickingTick(t *testing.T) {
 	f := newProcessorFixture()
 	repo := &panickingScoringTaskRepoStub{scoringTaskRepoStub: f.tasks}
 	f.processor.scoringTaskRepo = repo
-	ticks := make(chan time.Time, 2)
-	ticks <- time.Now()
-	ticks <- time.Now()
-	close(ticks)
 
-	f.processor.workLoop(context.Background(), ticks)
+	f.processor.processTick(context.Background())
+	f.processor.processTick(context.Background())
+	f.waitIdle(t)
 
 	if repo.calls != 2 {
 		t.Fatalf("processTick ran %d times, want 2", repo.calls)
@@ -1155,14 +1162,15 @@ func TestProcessTick_TaskPanicIsCountedAndOtherTasksContinue(t *testing.T) {
 	otherScore := f.addOtherTask()
 
 	for tick := 1; tick <= repository.MaxScoringTaskRestarts+1; tick++ {
-		otherWrites := otherScore.writes
+		otherWrites := otherScore.writeCount()
 		otherDocTask := docTask(fmt.Sprintf("other-%d", tick), "a.yaml", view.SpectralLinter, "", view.TaskStatusError)
 		otherDocTask.VersionLintTaskId = testOtherLintTaskId
 		f.docTasks.tasks = append(f.docTasks.tasks, otherDocTask)
 
 		f.processor.processTick(context.Background())
+		f.waitIdle(t)
 
-		if otherScore.writes == otherWrites {
+		if otherScore.writeCount() == otherWrites {
 			t.Fatalf("tick %d: the task after the panicking one was not processed", tick)
 		}
 		task := f.task()
@@ -1626,7 +1634,7 @@ func TestProcessTick_UnavailableRequiredResultEndsQualityInError(t *testing.T) {
 			f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
 			tt.arrange(f)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			row := f.score.get()
 			quality := row.ProcessDetails.QualityCheck
@@ -1658,7 +1666,7 @@ func TestProcessTick_UnavailableResultScoredWhileTheLintRunsIsCountedWhenTheLint
 	ctx := context.Background()
 	f.docTasks.tasks = []entity.DocumentLintTask{failedDocTask("d1", "a.yaml", view.SpectralLinter, "spectral crashed")}
 
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	row := f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessProcessing || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 1 || len(row.FlattenDebug()) != 0 {
@@ -1668,7 +1676,7 @@ func TestProcessTick_UnavailableResultScoredWhileTheLintRunsIsCountedWhenTheLint
 	assertHandledIds(t, f, "d1")
 
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
-	f.processor.processTick(ctx)
+	f.runTask(ctx)
 
 	row = f.score.get()
 	if row.ProcessDetails.QualityCheck.ProcessStatus != view.ScoringProcessError || len(row.ProcessDetails.QualityCheck.Details[view.RestApiType]) != 1 {
@@ -1732,7 +1740,7 @@ func TestFailScoringTask_LinesAndReasonsOfAGiveUp(t *testing.T) {
 			f.tasks.tasks[testScoringTaskId].Details = lastError
 			tt.arrange(f.score.row)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			row := f.score.get()
 			if !slices.Equal(row.FlattenDebug(), tt.wantDebug) {
@@ -1752,7 +1760,7 @@ func TestFailScoringTask_IntegrityErrorHasNoDetailsAndV1GetsTheLegacySection(t *
 	f := newProcessorFixture()
 	f.tasks.tasks[testScoringTaskId].RestartCount = repository.MaxScoringTaskRestarts
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	row := f.score.get()
 	if integrity := row.ProcessDetails.PublicationIntegrity; integrity.ProcessStatus != view.ScoringProcessError || integrity.Details != nil {
@@ -1798,18 +1806,16 @@ func (f *processorFixture) addOtherTask() *inMemoryScore {
 	return otherScore
 }
 
-// startRunsInBackground starts the attempts with utils.SafeAsync, as production does, so a panic after the attempt
-// is recovered instead of crashing the test binary.
-func (f *processorFixture) startRunsInBackground() (join func()) {
-	var runs sync.WaitGroup
-	f.processor.startRun = func(run func()) {
-		runs.Add(1)
-		utils.SafeAsync(func() {
-			defer runs.Done()
-			run()
-		})
+func (f *processorFixture) waitIdle(t *testing.T) {
+	t.Helper()
+	if !waitFor(t, "running attempts to end", func() bool {
+		f.processor.runningTasksMu.Lock()
+		empty := len(f.processor.runningTasks) == 0
+		f.processor.runningTasksMu.Unlock()
+		return empty && len(f.processor.attemptSlots) == 0
+	}) {
+		t.FailNow()
 	}
-	return runs.Wait
 }
 
 func (f *processorFixture) startTick() (done <-chan struct{}) {
@@ -1846,16 +1852,17 @@ func (f *processorFixture) slotTaken(taskId string) bool {
 }
 
 // waitFor reports a timeout with Errorf because the part goroutines call it too.
-func waitFor(t *testing.T, what string, condition func() bool) {
+func waitFor(t *testing.T, what string, condition func() bool) bool {
 	t.Helper()
 	deadline := time.Now().Add(testWaitTimeout)
 	for !condition() {
 		if time.Now().After(deadline) {
 			t.Errorf("timed out waiting for %s", what)
-			return
+			return false
 		}
 		time.Sleep(testPollInterval)
 	}
+	return true
 }
 
 func assertAttemptEnded(t *testing.T, f *processorFixture, wantStatus view.TaskStatus, wantRestarts int) {
@@ -1908,7 +1915,7 @@ func TestAttempt_TwoPartFailuresCountOnceAndTheNextAttemptRetriesBoth(t *testing
 					return failure.qualityFails()
 				}
 
-				f.processor.processTick(context.Background())
+				f.runTask(context.Background())
 
 				assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 				for _, want := range failure.wantDetails {
@@ -1923,7 +1930,7 @@ func TestAttempt_TwoPartFailuresCountOnceAndTheNextAttemptRetriesBoth(t *testing
 				f.beforeBwc = nil
 				f.lintTasks.beforeRead = nil
 				f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
-				f.processor.processTick(context.Background())
+				f.runTask(context.Background())
 
 				assertAttemptEnded(t, f, view.TaskStatusSuccess, 1)
 				if row := f.score.get(); !row.PartsFinished() || row.ProcessDetails.ProcessStatus != view.ScoringProcessSuccess {
@@ -1945,7 +1952,6 @@ func TestAttempt_BlockedBwcHoldsNeitherQualityNorOtherTasks(t *testing.T) {
 		<-release
 		return nil
 	}
-	join := f.startRunsInBackground()
 	ctx := context.Background()
 
 	f.processor.processTick(ctx)
@@ -1970,13 +1976,13 @@ func TestAttempt_BlockedBwcHoldsNeitherQualityNorOtherTasks(t *testing.T) {
 
 	f.docTasks.setTasks([]entity.DocumentLintTask{docTask("d1", "a.yaml", view.SpectralLinter, testSpectralRuleset, view.TaskStatusSuccess)})
 	close(release)
-	join()
+	f.waitIdle(t)
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 	assertHandledIds(t, f)
 
 	for range 2 {
 		f.processor.processTick(ctx)
-		join()
+		f.waitIdle(t)
 		if entries := f.score.get().ProcessDetails.QualityCheck.Details[view.RestApiType]; len(entries) != 1 {
 			t.Fatalf("got %d entries, want the finished document once: %#v", len(entries), entries)
 		}
@@ -1992,7 +1998,6 @@ func TestAttempt_BlockedQualityHoldsCompletionAndTheSlot(t *testing.T) {
 		<-release
 		return nil
 	}
-	join := f.startRunsInBackground()
 
 	f.processor.processTick(context.Background())
 
@@ -2005,7 +2010,7 @@ func TestAttempt_BlockedQualityHoldsCompletionAndTheSlot(t *testing.T) {
 	}
 
 	close(release)
-	join()
+	f.waitIdle(t)
 	assertAttemptEnded(t, f, view.TaskStatusSuccess, 0)
 }
 
@@ -2030,7 +2035,6 @@ func TestAttempt_EarlyQualityFailureWaitsForTheBlockedBwc(t *testing.T) {
 				defer close(qualityFailed)
 				return tt.fails()
 			}
-			join := f.startRunsInBackground()
 
 			f.processor.processTick(context.Background())
 
@@ -2041,7 +2045,7 @@ func TestAttempt_EarlyQualityFailureWaitsForTheBlockedBwc(t *testing.T) {
 			}
 
 			close(release)
-			join()
+			f.waitIdle(t)
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 			if row := f.score.get(); row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess {
 				t.Fatalf("BWC = %s, want the part of the child kept", row.ProcessDetails.BackwardsCompatibility.ProcessStatus)
@@ -2093,7 +2097,7 @@ func TestAttempt_EveryPartWriteOrderKeepsAllPartsAndCompletes(t *testing.T) {
 				func() bool { return f.score.get().ProcessDetails.QualityCheck.ProcessStatus.IsTerminal() },
 				func() bool { return f.score.get().ProcessDetails.BackwardsCompatibility.ProcessStatus.IsTerminal() })
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusSuccess, 0)
 			assertHandledIds(t, f, "d1")
@@ -2119,7 +2123,9 @@ func TestAttempt_ATickWithAStaleListReadsTheFreshRow(t *testing.T) {
 	f.tasks.listedTasks = []entity.VersionScoringTask{f.task()}
 
 	f.processor.processTick(ctx)
+	f.waitIdle(t)
 	f.processor.processTick(ctx)
+	f.waitIdle(t)
 
 	if entries := f.score.get().ProcessDetails.QualityCheck.Details[view.RestApiType]; len(entries) != 1 {
 		t.Fatalf("got %d entries, want the document once: %#v", len(entries), entries)
@@ -2130,6 +2136,7 @@ func TestAttempt_ATickWithAStaleListReadsTheFreshRow(t *testing.T) {
 	reads := f.lintTasks.readCount(testValidationProcessId)
 
 	f.processor.processTick(ctx)
+	f.waitIdle(t)
 
 	assertAttemptEnded(t, f, view.TaskStatusError, repository.MaxScoringTaskRestarts)
 	if f.lintTasks.readCount(testValidationProcessId) != reads {
@@ -2159,7 +2166,7 @@ func TestAttempt_FailedReadsCountOnceAndRunNoPart(t *testing.T) {
 			}
 			tt.arrange(f)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 			if bwcStarted || f.lintTasks.readCount(testValidationProcessId) != 0 || f.score.writes != 0 {
@@ -2175,6 +2182,7 @@ func TestAttempt_TaskNoLongerOwnedEndsWithoutARestart(t *testing.T) {
 	f.tasks.setOwner(testScoringTaskId, testOtherExecutorId)
 
 	f.processor.processTick(context.Background())
+	f.waitIdle(t)
 
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 	if f.scoreReads.reads != 0 || f.score.writes != 0 {
@@ -2196,12 +2204,12 @@ func TestAttempt_CompletionFailureIsCountedAndTheNextAttemptCompletes(t *testing
 			f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
 			f.tasks.beforeComplete = tt.fails
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 
 			f.tasks.beforeComplete = nil
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusSuccess, 1)
 		})
@@ -2217,10 +2225,10 @@ func TestAttempt_CompletionFailureIsCountedAndTheNextAttemptCompletes(t *testing
 		f.tasks.beforeComplete = returning(errors.New("connection reset"))
 
 		for attempt := 1; attempt <= repository.MaxScoringTaskRestarts; attempt++ {
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, attempt)
 		}
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 
 		assertAttemptEnded(t, f, view.TaskStatusError, repository.MaxScoringTaskRestarts)
 		if task := f.task(); task.Details != restartDiagnostic {
@@ -2276,7 +2284,6 @@ func TestAttempt_FailedIncrementHoldsTheSlotUntilItIsWritten(t *testing.T) {
 		<-gate
 		return nil
 	}
-	join := f.startRunsInBackground()
 
 	tickDone := f.startTick()
 
@@ -2295,7 +2302,7 @@ func TestAttempt_FailedIncrementHoldsTheSlotUntilItIsWritten(t *testing.T) {
 
 	release()
 	waitClosed(t, "the tick", tickDone)
-	join()
+	f.waitIdle(t)
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 	if row := otherScore.get(); row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess {
 		t.Fatalf("other BWC = %s, want the other task to run after the increment is written", row.ProcessDetails.BackwardsCompatibility.ProcessStatus)
@@ -2350,7 +2357,7 @@ func TestAttempt_RefusedIncrementEndsTheAttempt(t *testing.T) {
 			}
 			tt.arrange(f)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 			if increments.Load() != tt.wantIncrements {
@@ -2407,7 +2414,7 @@ func TestAttempt_RefusedWriteIsNeverCounted(t *testing.T) {
 				return nil
 			}
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 			if increments.Load() != 0 {
@@ -2434,7 +2441,7 @@ func TestAttempt_PartDatabaseErrorIsNotARefusal(t *testing.T) {
 			f := newProcessorFixture()
 			tt.arrange(f)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 		})
@@ -2446,7 +2453,7 @@ func TestAttempt_QualityWithNothingNewKeepsTheScoreAndTheAttemptContinues(t *tes
 	f.score.row.ProcessDetails.QualityCheck.ProcessStatus = view.ScoringProcessProcessing
 	f.score.row.ProcessDetails.QualityCheck.Details = map[view.OpApiType][]view.QualityCheckDetails{view.RestApiType: {{Linter: view.SpectralLinter, Status: view.ScoringPassed}}}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 	row := f.score.get()
@@ -2536,13 +2543,13 @@ func TestAttempt_ScoreReadAfterTheParts(t *testing.T) {
 			f := newProcessorFixture()
 			tt.arrange(f)
 
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 
 			assertAttemptEnded(t, f, tt.wantStatus, tt.wantRestarts)
 			if tt.wantNextDetails == "" {
 				return
 			}
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 			assertAttemptEnded(t, f, view.TaskStatusError, tt.wantRestarts)
 			if f.task().Details != tt.wantNextDetails {
 				t.Fatalf("details = %q, want %q", f.task().Details, tt.wantNextDetails)
@@ -2559,11 +2566,11 @@ func TestAttempt_SupersededWhileRunningIsCountedAndClosedByTheNextAttempt(t *tes
 		return errors.New("APIHUB unavailable")
 	}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	assertAttemptEnded(t, f, view.TaskStatusError, 1)
 	if f.task().Details != testSupersededDetails {
@@ -2613,22 +2620,21 @@ func TestAttempt_TaskExhaustedByATakeoverWhileAlive(t *testing.T) {
 			},
 		},
 	}
-	arrange := func(block func(f *processorFixture, release <-chan struct{}) func() bool) (*processorFixture, chan struct{}, func()) {
+	arrange := func(block func(f *processorFixture, release <-chan struct{}) func() bool) (*processorFixture, chan struct{}) {
 		f := newProcessorFixture()
 		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
 		f.tasks.tasks[testScoringTaskId].RestartCount = repository.MaxScoringTaskRestarts - 1
 		f.tasks.free = []string{testScoringTaskId}
 		release := make(chan struct{})
 		terminalWritten := block(f, release)
-		join := f.startRunsInBackground()
 		f.processor.processTick(context.Background())
 		waitFor(t, "the part that is not blocked", terminalWritten)
-		return f, release, join
+		return f, release
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name+", failure committed", func(t *testing.T) {
-			f, release, join := arrange(tt.block)
+			f, release := arrange(tt.block)
 
 			f.processor.acquireTasks(context.Background())
 
@@ -2639,7 +2645,7 @@ func TestAttempt_TaskExhaustedByATakeoverWhileAlive(t *testing.T) {
 			writes := f.score.writeCount()
 
 			close(release)
-			join()
+			f.waitIdle(t)
 
 			assertAttemptEnded(t, f, view.TaskStatusError, repository.MaxScoringTaskRestarts)
 			if f.score.writeCount() != writes || !reflect.DeepEqual(f.score.get(), row) {
@@ -2647,8 +2653,8 @@ func TestAttempt_TaskExhaustedByATakeoverWhileAlive(t *testing.T) {
 			}
 		})
 
-		t.Run(tt.name+", failure write fails and the attempt completes", func(t *testing.T) {
-			f, release, join := arrange(tt.block)
+		t.Run(tt.name+", failure write fails and the old attempt is fenced", func(t *testing.T) {
+			f, release := arrange(tt.block)
 			f.tasks.scoringFailedErrs = []error{errors.New("connection reset")}
 
 			f.processor.acquireTasks(context.Background())
@@ -2656,41 +2662,25 @@ func TestAttempt_TaskExhaustedByATakeoverWhileAlive(t *testing.T) {
 			if f.task().Status != view.TaskStatusProcessing {
 				t.Fatalf("task status = %s, want processing after a failed failure write", f.task().Status)
 			}
+			writes := f.score.writeCount()
 
 			close(release)
-			join()
+			f.waitIdle(t)
 
-			assertAttemptEnded(t, f, view.TaskStatusSuccess, repository.MaxScoringTaskRestarts)
-			if row := f.score.get(); tt.terminalPart(row) != view.ScoringProcessSuccess || tt.blockedPart(row) != view.ScoringProcessSuccess {
-				t.Fatalf("terminal part = %s, blocked part = %s, want both success", tt.terminalPart(row), tt.blockedPart(row))
+			assertAttemptEnded(t, f, view.TaskStatusProcessing, repository.MaxScoringTaskRestarts)
+			if f.score.writeCount() != writes || tt.blockedPart(f.score.get()) != view.ScoringProcessNotStarted {
+				t.Fatalf("stale write must be refused, writes = %d (want %d), blocked part = %s", f.score.writeCount(), writes, tt.blockedPart(f.score.get()))
+			}
+
+			f.processor.processTick(context.Background())
+			f.waitIdle(t)
+
+			assertAttemptEnded(t, f, view.TaskStatusError, repository.MaxScoringTaskRestarts)
+			if row := f.score.get(); tt.terminalPart(row) != view.ScoringProcessSuccess || tt.blockedPart(row) != view.ScoringProcessError {
+				t.Fatalf("terminal part = %s, blocked part = %s, want success and error", tt.terminalPart(row), tt.blockedPart(row))
 			}
 		})
 	}
-
-	t.Run("failure write fails and the next attempt retries it", func(t *testing.T) {
-		f, release, join := arrange(blockChild)
-		f.lintTasks.mu.Lock()
-		f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusWaitingForDocs
-		f.lintTasks.mu.Unlock()
-		f.score.mu.Lock()
-		f.score.row.ProcessDetails.QualityCheck.ProcessStatus = view.ScoringProcessProcessing
-		f.score.mu.Unlock()
-		f.tasks.scoringFailedErrs = []error{errors.New("connection reset")}
-
-		f.processor.acquireTasks(context.Background())
-
-		close(release)
-		join()
-		assertAttemptEnded(t, f, view.TaskStatusProcessing, repository.MaxScoringTaskRestarts)
-		if row := f.score.get(); row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess {
-			t.Fatalf("BWC = %s, want the surviving attempt to write it", row.ProcessDetails.BackwardsCompatibility.ProcessStatus)
-		}
-
-		f.processor.processTick(context.Background())
-		join()
-
-		assertAttemptEnded(t, f, view.TaskStatusError, repository.MaxScoringTaskRestarts)
-	})
 }
 
 func TestAcquireTasks_ExpiredLeaseCountsAsAnAttempt(t *testing.T) {
@@ -2779,7 +2769,6 @@ func TestProcessTick_WaitsForAFreeAttemptSlot(t *testing.T) {
 		<-gate
 		return nil
 	}
-	join := f.startRunsInBackground()
 
 	tickDone := f.startTick()
 
@@ -2792,7 +2781,7 @@ func TestProcessTick_WaitsForAFreeAttemptSlot(t *testing.T) {
 
 	release()
 	waitClosed(t, "the tick", tickDone)
-	join()
+	f.waitIdle(t)
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 	if row := otherScore.get(); row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess {
 		t.Fatalf("other BWC = %s, want the other task scored after the release", row.ProcessDetails.BackwardsCompatibility.ProcessStatus)
@@ -2816,10 +2805,9 @@ func TestProcessTick_FailedAttemptFreesItsSlot(t *testing.T) {
 			f.processor.attemptSlots = make(chan struct{}, 1)
 			otherScore := f.addOtherTask()
 			f.beforeBwc = tt.fails
-			join := f.startRunsInBackground()
 
 			waitClosed(t, "the tick", f.startTick())
-			join()
+			f.waitIdle(t)
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 			if row := otherScore.get(); row.ProcessDetails.BackwardsCompatibility.ProcessStatus != view.ScoringProcessSuccess {
@@ -2827,7 +2815,7 @@ func TestProcessTick_FailedAttemptFreesItsSlot(t *testing.T) {
 			}
 
 			waitClosed(t, "the second tick", f.startTick())
-			join()
+			f.waitIdle(t)
 
 			assertAttemptEnded(t, f, view.TaskStatusProcessing, repository.MaxScoringTaskRestarts)
 			if taken := len(f.processor.attemptSlots); taken != 0 {
@@ -2843,10 +2831,9 @@ func TestProcessTick_PanicAfterTheAttemptFreesItsSlot(t *testing.T) {
 	otherScore := f.addOtherTask()
 	f.beforeBwc = returning(errors.New("APIHUB unavailable"))
 	f.tasks.beforeInc = panicking("unexpected nil row")
-	join := f.startRunsInBackground()
 
 	waitClosed(t, "the tick", f.startTick())
-	join()
+	f.waitIdle(t)
 
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 0)
 	if incs := f.tasks.incCallCount(testScoringTaskId); incs != 1 {
@@ -2873,7 +2860,6 @@ func TestProcessTick_TaskLostWhileItWaitsForASlot(t *testing.T) {
 		<-gate
 		return nil
 	}
-	join := f.startRunsInBackground()
 
 	tickDone := f.startTick()
 	waitClosed(t, "the BWC of the first task", bwcStarted)
@@ -2889,7 +2875,7 @@ func TestProcessTick_TaskLostWhileItWaitsForASlot(t *testing.T) {
 
 	release()
 	waitClosed(t, "the tick", tickDone)
-	join()
+	f.waitIdle(t)
 
 	if reads := f.tasks.taskReadCount(testOtherScoringTaskId); reads != 1 {
 		t.Fatalf("other task read %d times, want one fresh read after the move", reads)
@@ -2925,6 +2911,7 @@ func TestAttempt_DeadlineCountsAsAFailedAttempt(t *testing.T) {
 	}
 
 	waitClosed(t, "the tick", f.startTick())
+	f.waitIdle(t)
 
 	assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 	if details := f.task().Details; !strings.Contains(details, context.DeadlineExceeded.Error()) {
@@ -2942,9 +2929,9 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		f.beforeBwc = returning(errors.New("503 Service Unavailable"))
 
 		for range repository.MaxScoringTaskRestarts {
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 		}
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 
 		row := f.score.get()
 		const wantErr = "failed to get version content: 503 Service Unavailable"
@@ -2979,9 +2966,9 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		}
 
 		for range repository.MaxScoringTaskRestarts {
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 		}
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 
 		row := f.score.get()
 		if row.ProcessDetails.PublicationIntegrity.ProcessStatus != view.ScoringProcessSuccess || len(row.ProcessDetails.PublicationIntegrity.Debug) != 0 {
@@ -3010,9 +2997,9 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		f.lintTasks.beforeRead = returning(errors.New("db connection refused"))
 
 		for range repository.MaxScoringTaskRestarts {
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 		}
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 
 		row := f.score.get()
 		if len(row.ProcessDetails.BackwardsCompatibility.Debug) != 1 || !strings.Contains(row.ProcessDetails.BackwardsCompatibility.Debug[0], "apihub 502") {
@@ -3031,9 +3018,9 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		f.tasks.updateScoreFault = func() (bool, error) { panic("integrity write panic") }
 
 		for range repository.MaxScoringTaskRestarts {
-			f.processor.processTick(context.Background())
+			f.runTask(context.Background())
 		}
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 
 		row := f.score.get()
 		if !slices.Equal(row.ProcessDetails.PublicationIntegrity.Debug, []string{"panic: integrity write panic"}) {
@@ -3059,7 +3046,7 @@ func TestFailScoringTask_PerSectionAttribution(t *testing.T) {
 		}
 		f.lintTasks.beforeRead = returning(errors.New("temporary db hiccup"))
 
-		f.processor.processTick(context.Background())
+		f.runTask(context.Background())
 		assertAttemptEnded(t, f, view.TaskStatusProcessing, 1)
 
 		f.lintTasks.beforeRead = nil
@@ -3081,7 +3068,7 @@ func TestProcessTick_UnexpectedLintTaskStatusEndsQualityInError(t *testing.T) {
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatus("unknown_state")
 	f.docTasks.tasks = []entity.DocumentLintTask{failedDocTask("d1", "a.yaml", view.SpectralLinter, "spectral crashed")}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	row := f.score.get()
 	wantDebug := []string{"unexpected lint task status: unknown_state", "1 required lint result(s) unavailable"}
@@ -3102,7 +3089,7 @@ func TestProcessTick_FailedOptionalLinterWithEmptyDetailsSetsFallbackInternalErr
 	f.lintTasks.tasks[testLintTaskId].Status = view.TaskStatusSuccess
 	f.docTasks.tasks = []entity.DocumentLintTask{failedDocTask("d1", "a.yaml", view.AiLinter, "")}
 
-	f.processor.processTick(context.Background())
+	f.runTask(context.Background())
 
 	row := f.score.get()
 	entry := row.ProcessDetails.QualityCheck.Details[view.RestApiType][0]

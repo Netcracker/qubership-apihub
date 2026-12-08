@@ -33,15 +33,7 @@ func NewValidationProcessWorker(
 			case <-t.C:
 			case <-validationProcessNotify:
 			}
-			// Only this loop starts validation processes, so a panic in one pass must not stop it.
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						log.Errorf("Validation process pass failed with panic: %v\n%s", r, debug.Stack())
-					}
-				}()
-				w.runPass(ctx)
-			}()
+			w.runPass(ctx)
 		}
 	})
 }
@@ -53,6 +45,13 @@ type validationProcessWorker struct {
 }
 
 func (w *validationProcessWorker) runPass(ctx context.Context) {
+	// Recovers here so that a panic in one pass is logged and the next pass still runs; otherwise it would end the
+	// goroutine that calls runPass and no queued validation process would start again.
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("Validation process pass failed with panic: %v\n%s", r, debug.Stack())
+		}
+	}()
 	if err := w.processRepo.FinishCompletedProcesses(ctx); err != nil {
 		log.Errorf("Failed to finish completed validation processes: %s", err)
 	}
