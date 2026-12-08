@@ -85,7 +85,7 @@
     "@typescript-eslint/parser": "^5.47.1",
     "cross-env": "^10.1.0",
     "eslint": "^8.22.0",
-    "eslint-plugin-sort-exports": "^0.8.0",
+    "eslint-plugin-sort-exports": "^0.9.1",
     "jest": "catalog:",
     "jest-extended": "^4.0.2",
     "jest-util": "catalog:",
