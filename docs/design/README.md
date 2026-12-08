@@ -143,6 +143,8 @@ Use `-` after `Related Design Items:` and `Related API:` when there is nothing t
 - Manage REST Path Prefix Group ([PKGVER-010](./package-version/di-portal-pkgver-010-manage-rest-path-prefix-group.md))
 - List of Operations ([PKGVER-011](./package-version/di-portal-pkgver-011-list-of-operations.md))
 - Activity History ([PKGVER-012](./package-version/di-portal-pkgver-012-activity-history.md))
+- [Publication notifications](./package-version/publication-notifications.md) (backend SSE; UI in
+  [GF-011](./general/di-portal-gf-011-new-version-notification-in-ui.md))
 - Export List of Changes in Excel
   ([PKGVER-013](./package-version/di-portal-pkgver-013-export-list-of-changes-in-excel.md))
 - List of Deprecated Operations ([PKGVER-014](./package-version/di-portal-pkgver-014-list-of-deprecated-operations.md))
