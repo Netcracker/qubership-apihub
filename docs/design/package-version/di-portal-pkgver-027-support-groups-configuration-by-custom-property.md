@@ -327,7 +327,11 @@ Needed for the Auto group, from the contract in APIHUB_API.yaml:
 The contract is in backend/portal-backend/docs/api/APIHUB_API.yaml.
 
 - Package, GET and PATCH /api/v2/packages/{packageId}: the new read-only boolean hasAutoGroups. PATCH with a non-empty restGroupingPrefix returns 400 if the package has an Auto group.
-- Create group, POST /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups: the new form fields isAutoGroup and rule. An Auto group is allowed only for rest and asyncapi, not in a package with a path prefix, and not in a version without operations of the type. The 400 responses carry the code 6018 for a duplicate condition and 6019 for conflicting conditions, with params.extensions.
+- Create group, POST /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups: the new form field
+  rule. The request has no isAutoGroup: an Auto group is created when rule is sent. An Auto group is allowed
+  only for rest and asyncapi, not in a package with a path prefix, and not in a version without operations of
+  the type. The 400 responses carry the code 6018 for a duplicate condition and 6019 for conflicting
+  conditions, with params.extensions.
 - Update group, PATCH /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}: the new
   form field rule. For an Auto group groupName, description and rule can be changed and operations are not
   allowed (400). rule for a group that is not an Auto group returns 400. The group that is being updated is
