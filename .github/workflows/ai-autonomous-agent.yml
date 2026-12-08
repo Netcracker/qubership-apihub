@@ -204,10 +204,12 @@ jobs:
         with:
           node-version: '24'
 
-      # The tools' only dependency besides opencode: the YAML parser for .github/labeler.yml.
+      # The tools' only dependency besides opencode: the YAML parser for .github/labeler.yml. Refreshing the models
+      # cache synchronously avoids the cold-start race against opencode's bundled snapshot on a clean runner.
       - name: Install opencode
         run: |
           npm install --global "opencode-ai@${OPENCODE_VERSION}"
+          OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null
           npm install --no-save --prefix .agent-tools yaml@2.9.1
 
       - name: Review
@@ -263,7 +265,9 @@ jobs:
 
       # The analysis needs no YAML parser, unlike the review, so opencode is the only install.
       - name: Install opencode
-        run: npm install --global "opencode-ai@${OPENCODE_VERSION}"
+        run: |
+          npm install --global "opencode-ai@${OPENCODE_VERSION}"
+          OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null
 
       - name: Analyze
         env:
@@ -446,7 +450,9 @@ jobs:
           node-version: '24'
 
       - name: Install opencode
-        run: npm install --global "opencode-ai@${OPENCODE_VERSION}"
+        run: |
+          npm install --global "opencode-ai@${OPENCODE_VERSION}"
+          OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null
 
       - name: Check CI
         env:
@@ -519,7 +525,9 @@ jobs:
           node-version: '24'
 
       - name: Install opencode
-        run: npm install --global "opencode-ai@${OPENCODE_VERSION}"
+        run: |
+          npm install --global "opencode-ai@${OPENCODE_VERSION}"
+          OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null
 
       # The only step with tokens. No model code has run yet. AGENT_PAT is read once, for the Git identity of its owner.
       - name: Preflight
@@ -738,7 +746,9 @@ jobs:
       # Only a question needs the model.
       - name: Install opencode
         if: fromJSON(needs.route.outputs.command).name == 'chat'
-        run: npm install --global "opencode-ai@${OPENCODE_VERSION}"
+        run: |
+          npm install --global "opencode-ai@${OPENCODE_VERSION}"
+          OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null
 
       - name: Answer
         env:
