@@ -3041,8 +3041,8 @@ importers:
         specifier: ^6.1.1
         version: 6.1.1
       csstype:
-        specifier: 3.1.3
-        version: 3.1.3
+        specifier: 3.2.4
+        version: 3.2.4
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
@@ -12661,11 +12661,8 @@ packages:
     resolution: {integrity: sha512-2z+rWdzbbSZv6/rhtvzvqeZQHrBaqgogqt85sqFNbabZOuFbCVFb8kPeEtZjiKkbrm395irpNKiYeFeLiQnFPg==}
     engines: {node: '>=18'}
 
-  csstype@3.1.3:
-    resolution: {integrity: sha512-M1uQkMl8rQK/szD0LNhtqxIPLpimGm8sOBwU7lLnCpSbTyY3yeU1Vc7l4KT5zT4s/yOxHH5O7tIuuLOCnLADRw==}
-
-  csstype@3.2.3:
-    resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   current-module-paths@1.1.3:
     resolution: {integrity: sha512-7AH+ZTRKikdK4s1RmY0l6067UD/NZc7p3zZVZxvmnH80G31kr0y0W0E6ibYM4IS01MEm8DiC5FnTcgcgkbFHoA==}
@@ -26571,7 +26568,7 @@ snapshots:
       '@emotion/memoize': 0.9.0
       '@emotion/unitless': 0.10.0
       '@emotion/utils': 1.4.2
-      csstype: 3.1.3
+      csstype: 3.2.4
 
   '@emotion/sheet@1.4.0': {}
 
@@ -28413,7 +28410,7 @@ snapshots:
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       '@types/react-transition-group': 4.4.12(@types/react@18.3.31)
       clsx: 1.2.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
@@ -28434,7 +28431,7 @@ snapshots:
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       '@types/react-transition-group': 4.4.12(@types/react@18.3.31)
       clsx: 1.2.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
@@ -28455,7 +28452,7 @@ snapshots:
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       '@types/react-transition-group': 4.4.12(@types/react@18.3.31)
       clsx: 1.2.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
@@ -28489,7 +28486,7 @@ snapshots:
       '@babel/runtime': 7.29.7
       '@emotion/cache': 11.14.0
       '@emotion/serialize': 1.3.3
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -28501,7 +28498,7 @@ snapshots:
       '@babel/runtime': 7.29.7
       '@emotion/cache': 11.14.0
       '@emotion/serialize': 1.3.3
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -28513,7 +28510,7 @@ snapshots:
       '@babel/runtime': 7.29.7
       '@emotion/cache': 11.14.0
       '@emotion/serialize': 1.3.3
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -28528,7 +28525,7 @@ snapshots:
       '@mui/types': 7.2.24(@types/react@18.3.31)
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       clsx: 2.1.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -28544,7 +28541,7 @@ snapshots:
       '@mui/types': 7.2.24(@types/react@18.3.31)
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       clsx: 2.1.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -28560,7 +28557,7 @@ snapshots:
       '@mui/types': 7.2.24(@types/react@18.3.31)
       '@mui/utils': 5.17.1(@types/react@18.3.31)(react@18.3.1)
       clsx: 2.1.1
-      csstype: 3.1.3
+      csstype: 3.2.4
       prop-types: 15.8.1
       react: 18.3.1
     optionalDependencies:
@@ -33572,7 +33569,7 @@ snapshots:
   '@types/react@18.3.31':
     dependencies:
       '@types/prop-types': 15.7.15
-      csstype: 3.2.3
+      csstype: 3.2.4
 
   '@types/resolve@1.17.1':
     dependencies:
@@ -37472,9 +37469,7 @@ snapshots:
       '@asamuzakjp/css-color': 3.2.0
       rrweb-cssom: 0.8.0
 
-  csstype@3.1.3: {}
-
-  csstype@3.2.3: {}
+  csstype@3.2.4: {}
 
   current-module-paths@1.1.3: {}
 
@@ -38053,7 +38048,7 @@ snapshots:
   dom-helpers@5.2.1:
     dependencies:
       '@babel/runtime': 7.29.7
-      csstype: 3.1.3
+      csstype: 3.2.4
 
   dom-serializer@1.4.1:
     dependencies:
@@ -45288,7 +45283,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
       css-tree: 1.1.3
-      csstype: 3.2.3
+      csstype: 3.2.4
       fastest-stable-stringify: 2.0.2
       inline-style-prefixer: 7.0.1
       react: 18.3.1
