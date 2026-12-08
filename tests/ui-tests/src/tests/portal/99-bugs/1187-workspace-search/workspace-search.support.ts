@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import type { Autocomplete } from '@shared/components/base'
 
-export const searchWorkspace = async (
+// Checks the request because finding a workspace past the first page of 100 would need over 100 workspaces on the stand.
+export const searchWorkspaceOnServer = async (
   page: Page,
   autocomplete: Autocomplete,
   workspaceName: string,

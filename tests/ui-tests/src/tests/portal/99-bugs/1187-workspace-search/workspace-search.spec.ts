@@ -6,7 +6,7 @@ import {
   P_DSH_DIFF_444_R,
   V_DSH_DIFF_1111_1_R,
 } from '@test-data/portal'
-import { searchWorkspace } from './workspace-search.support'
+import { searchWorkspaceOnServer } from './workspace-search.support'
 
 test.describe('Server-side workspace search in the Compare Versions dialog', () => {
   test('P-BUG-1187 Search workspaces on the server and restore the unfiltered list after selection', {
@@ -27,18 +27,35 @@ test.describe('Server-side workspace search in the Compare Versions dialog', () 
       await expect(compareDialog.previousWorkspaceAc).toHaveValue(initialWorkspace.name)
     })
 
-    await searchWorkspace(page, compareDialog.previousWorkspaceAc, searchedWorkspace.name)
+    await searchWorkspaceOnServer(page, compareDialog.previousWorkspaceAc, searchedWorkspace.name)
 
-    await test.step('Verify the server search returns the requested workspace', async () => {
+    await test.step('Verify the Previous field lists only the found workspace', async () => {
       await expect(compareDialog.previousWorkspaceAc.getListItem(searchedWorkspace.name)).toBeVisible()
+      await expect(compareDialog.previousWorkspaceAc.getListItem(initialWorkspace.name)).toBeHidden()
     })
 
     await compareDialog.previousWorkspaceAc.getListItem(searchedWorkspace.name).click()
 
-    await test.step('Verify selection resets the search filter', async () => {
+    await test.step('Verify selection resets the search filter of the Previous field', async () => {
       await expect(compareDialog.previousWorkspaceAc).toHaveValue(searchedWorkspace.name)
       await compareDialog.previousWorkspaceAc.click()
       await expect(compareDialog.previousWorkspaceAc.getListItem(initialWorkspace.name)).toBeVisible()
+    })
+
+    const currentFieldSearch = searchedWorkspace.name.toLowerCase()
+    await searchWorkspaceOnServer(page, compareDialog.currentWorkspaceAc, currentFieldSearch)
+
+    await test.step('Verify the Current field lists only the found workspace', async () => {
+      await expect(compareDialog.currentWorkspaceAc.getListItem(searchedWorkspace.name)).toBeVisible()
+      await expect(compareDialog.currentWorkspaceAc.getListItem(initialWorkspace.name)).toBeHidden()
+    })
+
+    await compareDialog.currentWorkspaceAc.getListItem(searchedWorkspace.name).click()
+
+    await test.step('Verify selection resets the search filter of the Current field', async () => {
+      await expect(compareDialog.currentWorkspaceAc).toHaveValue(searchedWorkspace.name)
+      await compareDialog.currentWorkspaceAc.click()
+      await expect(compareDialog.currentWorkspaceAc.getListItem(initialWorkspace.name)).toBeVisible()
     })
   })
 })
