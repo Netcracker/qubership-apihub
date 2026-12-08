@@ -151,8 +151,8 @@ export function getServicesToPromote({
 }
 
 /**
- * Returns the services that went into no promoted version: the services of a promote request that failed stay, and a
- * service whose publication failed stays in its promoted version.
+ * The services of a promote request that failed are returned; a service whose publication failed is not, since it
+ * stays in its promoted version.
  */
 export function getServicesOutsidePromotedVersions(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
@@ -205,13 +205,13 @@ export function getPromotionVersionError(
   return undefined
 }
 
-/** Splits the services by the version pattern alone; the status decides which matching services can be promoted. */
 export function splitByVersionPattern(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   version: VersionKey,
   status: VersionStatus,
 ): VersionPatternSplit {
-  const isMatching = (serviceToPromote: ServiceToPromote): boolean => matchesVersionPattern(serviceToPromote, version)
+  const isMatching = (serviceToPromote: ServiceToPromote): boolean =>
+    status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version)
   const matching = servicesToPromote.filter(isMatching)
   return {
     matching: matching,
@@ -236,9 +236,8 @@ export function getServiceKeysByBaselineVersion(
 }
 
 /**
- * Returns the promoted version of one click from the results of its promote requests. The backend runs the
- * publications of the requests that succeeded, so the promoted version keeps their configs, and the function throws
- * the reason of a failed request only when every request failed.
+ * The backend runs the publications of the promote requests that succeeded, so the promoted version keeps their
+ * configs, and the function throws the reason of a failed request only when every request failed.
  */
 export function toPromotedVersion(
   { version, status, serviceKeys }: Omit<PromotedVersion, 'configs'>,

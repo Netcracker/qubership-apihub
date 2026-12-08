@@ -175,21 +175,19 @@ describe('servicesToPromote', () => {
     expect(getPromotionVersionError('', servicesToPromote, ['service-a'])).toBeUndefined()
   })
 
-  test('splits the services by the version pattern of their baseline package', () => {
+  test('splits the services by the version pattern of their baseline package for a release version only', () => {
     const servicesToPromote = [
       createServiceToPromote('semantic', { releaseVersionPattern: String.raw`^\d+\.\d+\.\d+$` }),
       createServiceToPromote('year-quarter', { releaseVersionPattern: String.raw`^\d{4}\.[1-4]$` }),
     ]
 
-    const { matching, notMatching, promotableServiceKeys } = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      DRAFT_VERSION_STATUS,
-    )
+    const releaseSplit = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
+    const draftSplit = splitByVersionPattern(servicesToPromote, '2026.1', DRAFT_VERSION_STATUS)
 
-    expect(getServiceKeys(matching)).toEqual(['year-quarter'])
-    expect(getServiceKeys(notMatching)).toEqual(['semantic'])
-    expect([...promotableServiceKeys]).toEqual(['year-quarter'])
+    expect(getServiceKeys(releaseSplit.matching)).toEqual(['year-quarter'])
+    expect(getServiceKeys(releaseSplit.notMatching)).toEqual(['semantic'])
+    expect([...releaseSplit.promotableServiceKeys]).toEqual(['year-quarter'])
+    expect(getServiceKeys(draftSplit.matching)).toEqual(['semantic', 'year-quarter'])
   })
 
   test('matches a version against a pattern that the browser cannot compile', () => {
@@ -283,10 +281,12 @@ describe('servicesToPromote', () => {
     }
     const config = { serviceConfigs: [createServiceConfig('service-a')], builderId: 'builder' }
 
-    expect(toPromotedVersion(promotion, [
-      { status: 'fulfilled', value: config },
-      { status: 'rejected', reason: new Error('Request failed') },
-    ]).configs).toEqual([config])
+    expect(
+      toPromotedVersion(promotion, [
+        { status: 'fulfilled', value: config },
+        { status: 'rejected', reason: new Error('Request failed') },
+      ]).configs,
+    ).toEqual([config])
   })
 
   test('fails the promotion when every promote request failed', () => {

@@ -152,14 +152,14 @@ export const PromoteVersionStep: FC = memo(() => {
           />
         </StepToolbarFields>
 
-        <PromoteVersionButton
+        <Button
           data-testid="PromoteVersionButton"
           disabled={!isPromoteEnabled}
           variant="contained"
           type="submit"
         >
           Promote Version
-        </PromoteVersionButton>
+        </Button>
 
         <SearchAndFilter>
           <BwcStatusFilter
@@ -196,14 +196,9 @@ const Form = styled('form')({
   minHeight: 0,
 })
 
-const PromoteVersionButton = styled(Button)({
-  width: 160,
-})
-
 const SearchAndFilter = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  alignSelf: 'center',
   gap: theme.spacing(1),
   marginLeft: 'auto',
 }))

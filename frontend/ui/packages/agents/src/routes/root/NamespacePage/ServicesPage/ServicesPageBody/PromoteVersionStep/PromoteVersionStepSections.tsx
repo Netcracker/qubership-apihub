@@ -108,7 +108,6 @@ const BWC_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
 const PUBLISH_STATUS_COLUMN: ServiceTableColumn<PromotionServiceRow> = {
   id: PUBLISH_STATUS_COLUMN_ID,
   header: 'Publication Status',
-  // A document row has no publication of its own
   cell: ({ original: { publishDetails } }) =>
     publishDetails && <PublicationStatusIndicator publishDetails={publishDetails} />,
 }

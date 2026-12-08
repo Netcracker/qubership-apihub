@@ -70,10 +70,6 @@ export function getSnapshotPublishDetails(
   }
 }
 
-/**
- * Returns the status of Create Snapshot: running while a create request runs, failed while the last create request
- * failed, and otherwise the status of the publications of its snapshots.
- */
 export function getCreateSnapshotStepStatus({
   snapshotPublications,
   allPublishDetails,
@@ -89,10 +85,6 @@ export function getCreateSnapshotStepStatus({
   return getPublicationsStepStatus(snapshotPublications.map(({ config }) => config), allPublishDetails)
 }
 
-/**
- * Returns the status of a step from the configs of its publications: none without a config, running while one of
- * them publishes, complete once a service of any of them was published, and failed otherwise.
- */
 export function getPublicationsStepStatus(
   configs: ReadonlyArray<PublishConfig>,
   allPublishDetails: ReadonlyArray<PublishDetails>,

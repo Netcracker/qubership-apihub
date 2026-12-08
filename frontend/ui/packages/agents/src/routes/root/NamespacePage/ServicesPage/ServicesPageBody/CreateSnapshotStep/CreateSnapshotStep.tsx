@@ -258,14 +258,14 @@ export const CreateSnapshotStep: FC = memo(() => {
           />
         </StepToolbarFields>
 
-        <CreateSnapshotButton
+        <Button
           data-testid="CreateSnapshotButton"
           type="submit"
           variant="contained"
           disabled={!isCreateSnapshotEnabled}
         >
           Create Snapshot
-        </CreateSnapshotButton>
+        </Button>
 
         <Search>
           <SearchBar value={searchValue} onValueChange={handleSearchValueChange} />
@@ -362,12 +362,6 @@ const Form = styled('form')({
   minHeight: 0,
 })
 
-const CreateSnapshotButton = styled(Button)({
-  width: 156,
-  alignSelf: 'center',
-})
-
 const Search = styled(Box)({
-  alignSelf: 'center',
   marginLeft: 'auto',
 })

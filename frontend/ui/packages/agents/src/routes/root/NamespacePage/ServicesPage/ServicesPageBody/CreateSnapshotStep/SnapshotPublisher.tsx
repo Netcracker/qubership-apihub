@@ -6,8 +6,8 @@ import { useShowSuccessNotification } from '../../../../BasePage/NotificationHan
 import { useInvalidateSnapshotPublicationInfo } from '../../../useSnapshotPublicationInfo'
 import { useInvalidateSnapshots } from '../../../useSnapshots'
 import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { ServiceBuild } from '../ServiceBuild'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
+import { useServiceBuilds } from '../useServiceBuilds'
 import { isSnapshotCreated } from './snapshotPublications'
 
 const SNAPSHOT_CREATED_TITLE = 'A Snapshot was created'
@@ -36,16 +36,9 @@ export const SnapshotPublisher: FC = memo(() => {
   }
   // The only observer of the poll that passes the callback, since React Query calls it for each observer that does
   useSnapshotPublicationDetails(snapshotPublications, handlePublicationsFinal)
+  useServiceBuilds(snapshotPublications.map(({ config }) => config))
 
-  return (
-    <>
-      {snapshotPublications.flatMap(({ config: { serviceConfigs, builderId } }) =>
-        serviceConfigs.map(serviceConfig => (
-          <ServiceBuild key={serviceConfig.publishId} serviceConfig={serviceConfig} builderId={builderId} />
-        )),
-      )}
-    </>
-  )
+  return null
 })
 
 SnapshotPublisher.displayName = 'SnapshotPublisher'

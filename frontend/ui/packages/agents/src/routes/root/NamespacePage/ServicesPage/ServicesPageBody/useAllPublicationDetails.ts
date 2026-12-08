@@ -33,10 +33,6 @@ export function useSnapshotPublicationDetails(
   return useAllPublicationDetailsQuery(snapshotPublications.flatMap(({ config }) => getPublishIds(config)), onFinal)
 }
 
-/**
- * The publications of the versions promoted on Promote Version, polled together until each one is final, as
- * `useSnapshotPublicationDetails` polls the snapshots.
- */
 export function usePromotedVersionPublicationDetails(
   promotedVersions: ReadonlyArray<PromotedVersion>,
   onFinal?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,

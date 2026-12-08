@@ -3,7 +3,7 @@ import type { FC } from 'react'
 
 import { CustomToggleButtonGroup } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/CustomToggleButtonGroup'
 
-import { BWC_STATUS_ICONS } from '../bwcStatusIcons'
+import { BWC_STATUS_FILTER_ICONS } from '../bwcStatusIcons'
 import { BWC_STATUS_MESSAGES } from '../validationMessages'
 import { BWC_STATUSES, type BwcStatus, type BwcStatusCounts } from './servicesToPromote'
 
@@ -27,7 +27,7 @@ export const BwcStatusFilter: FC<BwcStatusFilterProps> = ({ counts, value, onCha
           data-testid={`BwcStatusFilterButton-${bwcStatus}`}
         >
           <BwcStatusCount>
-            {BWC_STATUS_ICONS[bwcStatus]}
+            {BWC_STATUS_FILTER_ICONS[bwcStatus]}
             <Typography variant="body2" data-testid="BwcStatusCount">{counts[bwcStatus]}</Typography>
           </BwcStatusCount>
         </ToggleButton>
