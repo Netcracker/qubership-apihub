@@ -26,9 +26,12 @@ code on the branch of the last phase of the stack; when the code changes, change
 themselves.
 
 - **Version.** `1.19.6`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
-  `analyze`, `implement`, and `chat` (for a question only) install it with
-  `npm install --global "opencode-ai@${OPENCODE_VERSION}"`. The 2.0 line has no `github` command and may change `run`;
-  an upgrade needs a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
+  `analyze`, `ci-check`, `implement`, and `chat` (for a question only) install it with
+  `npm install --global "opencode-ai@${OPENCODE_VERSION}"` and then run
+  `OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null` so the
+  models cache on disk is populated before `opencode run` starts (otherwise a clean runner races opencode's background
+  refresh against the older bundled snapshot). The 2.0 line has no `github` command and changes `run`; an upgrade needs
+  a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
 - **Command line.** `lib/opencode.js` (`runArgs`, `logArgs`) builds:
 
   ```text
@@ -2003,7 +2006,7 @@ Each one has a test file next to it (`<name>.test.js`), run with `node --test`.
 
 One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.js`, and `chat.js`.
 
-- **Exports:** `callAgent`.
+- **Exports:** `callAgent`, `failureDetail`.
 - **Flow:** `callAgent` runs `runAgent` (`lib/opencode.js`), sums the events with `usage.summarize`, and pushes the cost
   record onto the caller's `costs` array before anything can throw. It writes `<agent><suffix>.final.md` (the last
   text of the model) into `out`, next to `<agent><suffix>.jsonl` (the events). Then it parses and validates the answer.
@@ -2012,13 +2015,15 @@ One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.j
   `ContractError`), optional `suffix` (for example `-r2` for round 2), optional `files` (paths attached after
   `inputFile` as extra `--file` arguments, for the attachments of an issue), and `deps.runAgent` (injected by tests).
 - **Decisions:**
-  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <stderr tail>')` (last 500
-    characters). The cost record is already stored.
+  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <detail>')`, where `<detail>`
+    comes from `failureDetail(summary.errors, result.stderrTail)`. It prefers a specific `error` event from the JSON
+    stream, then the `error=` or `message=` field of the matching or last `level=ERROR` line in stderr, and falls back
+    to the last 500 characters of stderr. The cost record is already stored.
   - Exit code other than 0 with a final text: the text is used.
   - No parsable JSON block, or a schema violation, or a failed `check`: logs `::error::`, rethrows the
     `ContractError`. The cost record stays in `costs`.
 - **Tests:** `agent-call.test.js` covers the valid answer and the cost record, the suffix, a failed run with and without
-  an answer, a broken contract, a schema violation, and `check`.
+  an answer, structured error extraction (`failureDetail`), a broken contract, a schema violation, and `check`.
 
 ### `tools/agent/lib/attachments.js`
 
