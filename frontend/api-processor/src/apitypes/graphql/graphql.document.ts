@@ -4,13 +4,14 @@ import {
   GraphApiSchema,
   printGraphApi,
 } from '@netcracker/qubership-apihub-graphapi'
-import { buildSchema, type GraphQLSchema, type IntrospectionQuery } from 'graphql'
+import type { GraphQLSchema, IntrospectionQuery } from 'graphql'
 import { loadYaml } from '@netcracker/qubership-apihub-api-unifier'
 
 import { BuildConfigFile, DocumentDumper, FileFormat, TextFile, VersionDocument } from '../../types'
 import { GRAPHQL_DOCUMENT_TYPE, GRAPHQL_FILE_FORMAT } from './graphql.consts'
 import { FILE_FORMAT } from '../../consts'
 import { createVersionInternalDocument, isObject } from '../../utils'
+import { buildGraphQLSchema } from './graphql-schema'
 
 function toGraphApiSchema(data: unknown, type: string): GraphApiSchema {
   switch (type) {
@@ -39,7 +40,7 @@ function parseDocumentSource(source: string, format: FileFormat): unknown {
   switch (format) {
     case GRAPHQL_FILE_FORMAT.GRAPHQL:
     case GRAPHQL_FILE_FORMAT.GQL:
-      return buildSchema(source, { noLocation: true })
+      return buildGraphQLSchema(source)
     case GRAPHQL_FILE_FORMAT.JSON:
       return JSON.parse(source)
     case GRAPHQL_FILE_FORMAT.YAML:

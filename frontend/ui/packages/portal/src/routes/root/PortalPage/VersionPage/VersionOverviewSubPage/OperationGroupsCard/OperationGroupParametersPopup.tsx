@@ -21,7 +21,7 @@ import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/Di
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined'
 import { TemplateUpload } from './TemplateUpload'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
 import {
   API_TYPE_ASYNCAPI,
@@ -218,7 +218,7 @@ export const OperationGroupParametersPopup: FC<OperationGroupParametersPopupProp
                 placement="right"
                 title={TOOLTIP_TITLE}
               >
-                <InfoContextIcon fontSize="extra-small"/>
+                <InfoIcon color="action" fontSize="extra-small"/>
               </Tooltip>
             </Box>
             <TemplateUpload

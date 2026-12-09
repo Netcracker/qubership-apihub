@@ -17,7 +17,7 @@ import {
   ISSUE_SEVERITIES_LIST,
   ISSUE_SEVERITY_COLOR_MAP,
 } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { DefaultWarningIcon, RedWarningIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningIcon'
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useMemo } from 'react'
@@ -381,7 +381,7 @@ function buildOperationValidationMetrics({
               }
               placement="right"
             >
-              <InfoContextIcon fontSize='extra-small' />
+              <InfoIcon color='action' fontSize='extra-small' />
             </Tooltip>
           </Box>
         ),

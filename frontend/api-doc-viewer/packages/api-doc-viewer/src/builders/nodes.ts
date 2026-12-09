@@ -2,7 +2,9 @@ import {
   GraphApiDiffNodeMeta,
   GraphSchemaDiffNodeValue,
   ISchemaStringType,
+  isString,
 } from '@netcracker/qubership-apihub-api-data-model'
+import { getDirectiveName } from '@netcracker/qubership-apihub-graphapi'
 import { BADGE_KIND_ALTERNATIVE_INFO, BADGE_KIND_INFO } from '../components/kit/ux/UxBadge/types'
 import { UNKNOWN_TYPE_TEXT } from '../consts/types'
 import { GraphNodeTitleDataOptions, NodeTitleData, } from '../types/NodeTitleData'
@@ -51,6 +53,10 @@ export function buildNodeTitleData(
     badgeKind: BADGE_KIND_INFO,
     isIndex: item,
     isDirective: directive,
+  }
+
+  if (directive && isString(data.title)) {
+    data.title = getDirectiveName(data.title)
   }
 
   // TODO 06.09.24 // Remove it

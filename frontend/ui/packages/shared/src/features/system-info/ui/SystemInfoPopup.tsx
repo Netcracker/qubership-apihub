@@ -9,7 +9,7 @@ import { useExtensionVersions } from '../api/useExtensionVersions'
 import type { ExtensionVersionState, VersionedExtensionName } from '../api/useExtensionVersions'
 import { useSystemInfo } from '../api/useSystemInfo'
 import { isNotEmpty } from '../../../utils/arrays'
-import { InfoContextIcon } from '../../../icons/InfoContextIcon'
+import { InfoIcon } from '../../../icons/InfoIcon'
 
 type SystemInfoPopupProps = {
   frontendVersionKey: string
@@ -80,7 +80,7 @@ export const SystemInfoPopup: FC<SystemInfoPopupProps> = memo(({
                 <Typography  marginRight="4px" variant="subtitle2">
                   Data migration is in progress
                 </Typography>
-                <InfoContextIcon />
+                <InfoIcon color="action" fontSize="small" />
               </Box>)
             }
 

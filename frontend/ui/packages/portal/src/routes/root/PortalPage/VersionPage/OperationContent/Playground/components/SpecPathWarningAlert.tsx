@@ -1,6 +1,6 @@
 import { type FC, memo } from 'react'
 import { Alert } from '@mui/material'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 
 type SpecPathWarningAlertProps = {
   path: string
@@ -18,7 +18,7 @@ export const SpecPathWarningAlert: FC<SpecPathWarningAlertProps> = memo(({ path 
         lineHeight: '16px',
       },
     }}
-    icon={<InfoContextIcon color="action" />}
+    icon={<InfoIcon color="action" fontSize="small" />}
   >
     {`Servers specified directly in the OpenAPI specification contain a path to a specific resource. Make sure the URL you enter is correct, and you may need to add an additional path (e.g. ${path}).`}
   </Alert>
