@@ -1,16 +1,18 @@
 package exception
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
 
 type CustomError struct {
-	Status  int                    `json:"status"`
-	Code    string                 `json:"code,omitempty"`
-	Message string                 `json:"message,omitempty"`
-	Params  map[string]interface{} `json:"params,omitempty"`
-	Debug   string                 `json:"debug,omitempty"`
+	Status    int                    `json:"status"`
+	Code      string                 `json:"code,omitempty"`
+	Message   string                 `json:"message,omitempty"`
+	Params    map[string]interface{} `json:"params,omitempty"`
+	Debug     string                 `json:"debug,omitempty"`
+	Retriable bool                   `json:"-"`
 }
 
 func (c CustomError) Error() string {
@@ -31,6 +33,49 @@ func (c CustomError) Is(target error) bool {
 		return t.Code == c.Code
 	}
 	return false
+}
+
+// FormatErrorWithDebug appends any CustomError.Debug values found in err or its wrapped causes.
+// Use it for server logs and debug fields; use err.Error() for user-facing messages.
+func FormatErrorWithDebug(err error) string {
+	if err == nil {
+		return ""
+	}
+	var debugs []string
+	collectDebugDetails(err, &debugs)
+	if len(debugs) == 0 {
+		return err.Error()
+	}
+	return err.Error() + ": " + strings.Join(debugs, "; ")
+}
+
+func collectDebugDetails(err error, out *[]string) {
+	if err == nil {
+		return
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, sub := range joined.Unwrap() {
+			collectDebugDetails(sub, out)
+		}
+		return
+	}
+	if ce, ok := err.(*CustomError); ok && ce != nil && ce.Debug != "" {
+		appendUnique(out, ce.Debug)
+	} else if ce, ok := err.(CustomError); ok && ce.Debug != "" {
+		appendUnique(out, ce.Debug)
+	}
+	if inner := errors.Unwrap(err); inner != nil {
+		collectDebugDetails(inner, out)
+	}
+}
+
+func appendUnique(out *[]string, value string) {
+	for _, existing := range *out {
+		if existing == value {
+			return
+		}
+	}
+	*out = append(*out, value)
 }
 
 const IncorrectParamType = "5"
@@ -99,3 +144,36 @@ const AiInvalidDeduplicationResponseMsg = "Deduplication response is invalid: $r
 
 const VersionScoreNotFound = "2400"
 const VersionScoreNotFoundMsg = "Score not found for packageId $packageId and version $version: the version has never been validated"
+
+const ApihubRequestFailed = "2600"
+const ApihubRequestFailedMsg = "APIHUB request failed"
+
+const ApihubResourceNotFound = "2601"
+const ApihubResourceNotFoundMsg = "Resource not found in APIHUB"
+
+const ApihubCompareTimeout = "2602"
+const ApihubCompareTimeoutMsg = "Timed out waiting for version changes comparison in APIHUB"
+
+const ApihubCompareFailed = "2603"
+const ApihubCompareFailedMsg = "Version changes comparison failed in APIHUB"
+
+const AiProviderRequestFailed = "2604"
+const AiProviderRequestFailedMsg = "AI provider request failed"
+
+const AiQuotaExceeded = "2605"
+const AiQuotaExceededMsg = "AI provider quota or budget exceeded"
+
+const SpectralLintTimeout = "2606"
+const SpectralLintTimeoutMsg = "Spectral lint timed out"
+
+const SpectralExecutionError = "2607"
+const SpectralExecutionErrorMsg = "Spectral execution failed"
+
+const ScoringAttemptTimeout = "2608"
+const ScoringAttemptTimeoutMsg = "Scoring timed out"
+
+const DatabaseError = "2609"
+const DatabaseErrorMsg = "Database error"
+
+const ValidationInternalError = "2610"
+const ValidationInternalErrorMsg = "Internal validation error"

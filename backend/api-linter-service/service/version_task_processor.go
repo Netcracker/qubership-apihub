@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"runtime/debug"
 	"sync/atomic"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/client"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/entity"
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/repository"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
@@ -74,10 +77,26 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 		log.Errorf("Failed to get task by id %s: %s", taskId, err)
 		return
 	}
+	if task == nil {
+		log.Warnf("Version lint task %s not found", taskId)
+		return
+	}
 	if task.ExecutorId != v.executorId {
 		log.Errorf("Version lint task id=%s executorId=%s does not match current executorId=%s", taskId, task.ExecutorId, v.executorId)
 		return
 	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("Version lint task %s failed with panic: %v\n%s", taskId, r, debug.Stack())
+			v.handleOwnedTaskFailed(ctx, *task, &exception.CustomError{
+				Status:  http.StatusInternalServerError,
+				Code:    exception.ValidationInternalError,
+				Message: exception.ValidationInternalErrorMsg,
+				Debug:   fmt.Sprintf("panic: %v", r),
+			})
+		}
+	}()
 
 	// Keeps the lease while the documents are loaded, so another executor does not claim the task and fan out
 	// a second set of document tasks.
@@ -102,11 +121,17 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 
 	docs, err := v.cl.GetVersionDocuments(ctx, task.PackageId, version)
 	if err != nil {
-		v.handleOwnedTaskFailed(ctx, *task, fmt.Errorf("failed to get version documents: %s", err))
+		v.handleOwnedTaskFailed(ctx, *task, fmt.Errorf("failed to get version documents: %w", err))
 		return
 	}
 	if docs == nil {
-		v.handleOwnedTaskFailed(ctx, *task, fmt.Errorf("failed to get version documents: not found"))
+		v.handleOwnedTaskFailed(ctx, *task, &exception.CustomError{
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("version documents not found for package %s, version %s", task.PackageId, version),
+			Retriable: true,
+		})
 		return
 	}
 
@@ -133,11 +158,13 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 			status := view.TaskStatusNotStarted
 			details := ""
 			executorId := ""
+			var errorKind view.ErrorKind
 
 			if lr.Err != nil {
 				status = view.TaskStatusError
-				details = lr.Err.Error()
+				details = exception.FormatErrorWithDebug(lr.Err)
 				executorId = v.executorId
+				errorKind = ClassifyError(lr.Err)
 			}
 
 			if lr.Linter == view.UnknownLinter {
@@ -153,6 +180,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 				status = view.TaskStatusError
 				details = fmt.Sprintf("No suitable ruleset was found. Linter=%s", lr.Linter)
 				executorId = v.executorId
+				errorKind = view.ErrorKindNotRetriable
 			}
 
 			docTaskEnt := entity.DocumentLintTask{
@@ -175,6 +203,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 				Priority:          0,
 				LintTimeMs:        0,
 				Recalculate:       task.Recalculate,
+				ErrorKind:         errorKind,
 			}
 
 			docTasks = append(docTasks, docTaskEnt)
@@ -184,7 +213,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 	if len(docTasks) == 0 {
 		completed, err := v.verRepo.CompleteOwnedLint(ctx, task.Id, v.executorId, view.VersionStatusSuccess, "No linted documents")
 		if err != nil {
-			v.handleOwnedTaskFailed(ctx, *task, err)
+			v.handleOwnedTaskFailed(ctx, *task, wrapDBError(err))
 			return
 		}
 		if !completed {
@@ -198,7 +227,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 
 	saved, err := v.docRepo.SaveDocTasksAndUpdVer(ctx, docTasks, taskId, v.executorId)
 	if err != nil {
-		v.handleOwnedTaskFailed(ctx, *task, fmt.Errorf("failed to save doc tasks: %s", err))
+		v.handleOwnedTaskFailed(ctx, *task, fmt.Errorf("failed to save doc tasks: %w", wrapDBError(err)))
 		return
 	}
 	if !saved {
@@ -239,6 +268,7 @@ func (v versionTaskProcessorImpl) acquireFreeTasks() {
 		// Set before the goroutine starts, so a second signal does not start a second loop.
 		running.Store(true)
 		utils.SafeAsync(func() {
+			defer running.Store(false)
 			for {
 				moreWork := v.processTask()
 				if moreWork == false {
@@ -246,7 +276,6 @@ func (v versionTaskProcessorImpl) acquireFreeTasks() {
 				}
 				log.Tracef("versionTaskProcessorImpl: keep on running")
 			}
-			running.Store(false)
 		})
 	}
 }
@@ -294,6 +323,7 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 		for _, verLintTask := range verLintTasks {
 			var numSucceed int
 			var numFailed int
+			var numFailedRetriable int
 			var numFailedOptional int
 			var numNotReady int
 			for _, docLintTask := range docLintTasks {
@@ -311,6 +341,9 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 						numFailedOptional++
 					} else {
 						numFailed++
+						if docLintTask.ErrorKind == view.ErrorKindRetriable {
+							numFailedRetriable++
+						}
 					}
 					break
 				case view.TaskStatusNotStarted, view.TaskStatusProcessing:
@@ -336,14 +369,20 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 
 				lintStatus := view.VersionStatusSuccess
 				lintDetails := ""
+				var lintErrorKind view.ErrorKind
 				if numFailed > 0 {
 					lintStatus = view.VersionStatusError
 					lintDetails = fmt.Sprintf("%d doc task(s) failed", numFailed)
+					if numFailed == numFailedRetriable {
+						lintErrorKind = view.ErrorKindRetriable
+					} else {
+						lintErrorKind = view.ErrorKindNotRetriable
+					}
 				}
 
-				completed, err := v.verRepo.CompleteWaitingLint(ctx, verLintTask.Id, lintStatus, lintDetails)
+				completed, err := v.verRepo.CompleteWaitingLint(ctx, verLintTask.Id, lintStatus, lintDetails, lintErrorKind)
 				if err != nil {
-					v.handleWaitingTaskFailed(ctx, verLintTask, err)
+					v.handleWaitingTaskFailed(ctx, verLintTask, wrapDBError(err), numFailed != numFailedRetriable)
 					continue
 				}
 				if !completed {
@@ -361,9 +400,11 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 }
 
 func (v versionTaskProcessorImpl) handleOwnedTaskFailed(ctx context.Context, verLintTask entity.VersionLintTask, taskErr error) {
+	errorKind := ClassifyError(taskErr)
+	detailed := exception.FormatErrorWithDebug(taskErr)
 	if verLintTask.RestartCount >= 2 {
-		log.Errorf("Failed to process version task %s with status = %s: %s. No more retries.", verLintTask.Id, verLintTask.Status, taskErr)
-		failed, updErr := v.verRepo.FailOwnedLint(ctx, verLintTask.Id, v.executorId, fmt.Sprintf("failed to save version lint finished status: %s", taskErr))
+		log.Errorf("Failed to process version task %s with status = %s: %s. No more retries.", verLintTask.Id, verLintTask.Status, detailed)
+		failed, updErr := v.verRepo.FailOwnedLint(ctx, verLintTask.Id, v.executorId, fmt.Sprintf("failed to save version lint finished status: %s", detailed), fmt.Sprintf("failed to save version lint finished status: %s", taskErr), errorKind)
 		if updErr != nil {
 			log.Errorf("Failed to update version lint task %s status to %s: %v", verLintTask.Id, view.TaskStatusError, updErr)
 			return
@@ -373,8 +414,8 @@ func (v versionTaskProcessorImpl) handleOwnedTaskFailed(ctx context.Context, ver
 		}
 		return
 	}
-	log.Errorf("Failed to process version task %s with status = %s: %s. Going to retry.", verLintTask.Id, verLintTask.Status, taskErr)
-	owned, updErr := v.verRepo.IncOwnedRestartCount(ctx, verLintTask.Id, v.executorId)
+	log.Errorf("Failed to process version task %s with status = %s: %s. Going to retry.", verLintTask.Id, verLintTask.Status, detailed)
+	owned, updErr := v.verRepo.RestartOwnedLint(ctx, verLintTask.Id, v.executorId, detailed, errorKind)
 	if updErr != nil {
 		log.Errorf("Failed to increment version lint task %s restart count : %v", verLintTask.Id, updErr)
 		return
@@ -384,10 +425,15 @@ func (v versionTaskProcessorImpl) handleOwnedTaskFailed(ctx context.Context, ver
 	}
 }
 
-func (v versionTaskProcessorImpl) handleWaitingTaskFailed(ctx context.Context, verLintTask entity.VersionLintTask, taskErr error) {
+func (v versionTaskProcessorImpl) handleWaitingTaskFailed(ctx context.Context, verLintTask entity.VersionLintTask, taskErr error, hasNonRetriableRequiredFailure bool) {
+	errorKind := ClassifyError(taskErr)
+	if hasNonRetriableRequiredFailure {
+		errorKind = view.ErrorKindNotRetriable
+	}
+	detailed := exception.FormatErrorWithDebug(taskErr)
 	if verLintTask.RestartCount >= 2 {
-		log.Errorf("Failed to process version task %s with status = %s: %s. No more retries.", verLintTask.Id, verLintTask.Status, taskErr)
-		failed, updErr := v.verRepo.FailWaitingLint(ctx, verLintTask.Id, fmt.Sprintf("failed to save version lint finished status: %s", taskErr))
+		log.Errorf("Failed to process version task %s with status = %s: %s. No more retries.", verLintTask.Id, verLintTask.Status, detailed)
+		failed, updErr := v.verRepo.FailWaitingLint(ctx, verLintTask.Id, fmt.Sprintf("failed to save version lint finished status: %s", detailed), fmt.Sprintf("failed to save version lint finished status: %s", taskErr), errorKind)
 		if updErr != nil {
 			log.Errorf("Failed to update version lint task %s status to %s: %v", verLintTask.Id, view.TaskStatusError, updErr)
 			return
@@ -397,7 +443,7 @@ func (v versionTaskProcessorImpl) handleWaitingTaskFailed(ctx context.Context, v
 		}
 		return
 	}
-	log.Errorf("Failed to process version task %s with status = %s: %s. Going to retry.", verLintTask.Id, verLintTask.Status, taskErr)
+	log.Errorf("Failed to process version task %s with status = %s: %s. Going to retry.", verLintTask.Id, verLintTask.Status, detailed)
 	waiting, updErr := v.verRepo.IncWaitingRestartCount(ctx, verLintTask.Id)
 	if updErr != nil {
 		log.Errorf("Failed to increment version lint task %s restart count : %v", verLintTask.Id, updErr)

@@ -518,6 +518,15 @@ qubershipApiLinterService:
           # Optional; Maximum number of completion tokens for one deduplication request (max_completion_tokens); Minimum: 1000; If not set, default value: 12000; Example: 24000
           maxCompletionTokens: 12000
 
+    # Automatic retry configuration for failed validations
+    validationRetry:
+      # Optional; Enable automatic retry of failed validations with retriable errors; If not set, default value: true; Example: true
+      enabled: true
+      # Optional; Maximum number of automatic retries per validation process; If not set, default value: 3; Example: 3
+      maxAttempts: 3
+      # Optional; Delay before the first retry, doubled for each next attempt (minimum 1s; e.g. 5m, 10m, 20m); If not set, default value: 5m; Example: 5m
+      retryDelay: '5m'
+
     # Section with Olric configuration.
     olric:
       # Optional; Discovery mode for Olric. If not set, default value: local; Example: local
