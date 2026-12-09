@@ -74,6 +74,9 @@ func NewSystemInfoService() (SystemInfoService, error) {
 	if err := viper.Unmarshal(&cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
+	if err := applyDbaasCredentials(&cfg); err != nil {
+		return nil, err
+	}
 	utils.PrintConfig(cfg)
 	if err := utils.ValidateConfig(cfg); err != nil {
 		return nil, err

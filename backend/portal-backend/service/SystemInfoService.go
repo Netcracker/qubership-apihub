@@ -180,6 +180,9 @@ func (g *systemInfoServiceImpl) Init() error {
 		return fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 	g.postProcessConfig()
+	if err := applyDbaasCredentials(&g.config); err != nil {
+		return err
+	}
 
 	utils.PrintConfig(g.config)
 
