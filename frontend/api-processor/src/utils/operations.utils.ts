@@ -19,7 +19,7 @@ import {
   OPEN_API_PROPERTY_PATHS,
   PREDICATE_ANY_VALUE,
 } from '@netcracker/qubership-apihub-api-unifier'
-import { DirectiveLocation } from 'graphql/language'
+import { DirectiveLocation } from 'graphql'
 import { HTTP_METHODS_SET, INLINE_REFS_FLAG } from '../consts'
 import { syncCrawl } from '@netcracker/qubership-apihub-json-crawl'
 import { RestOperationData } from '../apitypes/rest/rest.types'

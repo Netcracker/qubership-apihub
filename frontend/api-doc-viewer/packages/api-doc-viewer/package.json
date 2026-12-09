@@ -80,7 +80,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "catalog:",
-    "autoprefixer": "10.4.15",
+    "autoprefixer": "10.7.1",
     "fontfaceobserver": "^2.3.0",
     "graphql": "16.12.0",
     "jest": "catalog:",
