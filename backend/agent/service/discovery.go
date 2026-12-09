@@ -23,6 +23,8 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+const versionsPageSize = 100
+
 type DiscoveryService interface {
 	StartDiscovery(ctx secctx.SecurityContext, namespace string, workspaceId string, failOnError bool, req view.DiscoveryRequest) error
 	GetServiceUrl(namespace string, serviceId string) (string, error)
@@ -253,7 +255,7 @@ func (d discoveryServiceImpl) runDiscovery(secCtx secctx.SecurityContext, namesp
 					versions := make([]view.BaselineVersion, 0)
 
 					defaultVersion := baselinePackage.DefaultReleaseVersion
-					versionsResp, err := d.apihubClient.GetVersions(secCtx, baselinePackage.Id, 0, 100)
+					versionsResp, err := d.getAllVersions(secCtx, baselinePackage.Id, view.ReleaseVersionStatus)
 					if err != nil {
 						log.Warnf("failed to get baseline %s versions: %s", baselinePackage.Id, err)
 					} else {
@@ -273,10 +275,11 @@ func (d discoveryServiceImpl) runDiscovery(secCtx secctx.SecurityContext, namesp
 					}
 
 					baselineObj = &view.Baseline{
-						PackageId: baselinePackage.Id,
-						Name:      baselinePackage.Name,
-						Url:       fmt.Sprintf("%s/portal/packages/%s/%s?mode=overview&item=summary", d.apihubUrl, baselinePackage.Id, url.PathEscape(defaultVersion)),
-						Versions:  versions,
+						PackageId:             baselinePackage.Id,
+						Name:                  baselinePackage.Name,
+						Url:                   fmt.Sprintf("%s/portal/packages/%s/%s?mode=overview&item=summary", d.apihubUrl, baselinePackage.Id, url.PathEscape(defaultVersion)),
+						ReleaseVersionPattern: baselinePackage.ReleaseVersionPattern,
+						Versions:              versions,
 					}
 				}
 			})
@@ -333,6 +336,24 @@ func (d discoveryServiceImpl) runDiscovery(secCtx secctx.SecurityContext, namesp
 	log.Infof("Discovery for namespace %s took %dms", namespace, time.Since(start).Milliseconds())
 
 	d.serviceListCache.setResultStatus(namespace, workspaceId, requestedServices, view.StatusComplete, "")
+}
+
+func (d discoveryServiceImpl) getAllVersions(ctx secctx.SecurityContext, packageId, status string) (*view.PublishedVersionsView, error) {
+	result := make([]view.PublishedVersionListView, 0)
+	for page := 0; ; page++ {
+		resp, err := d.apihubClient.GetVersions(ctx, packageId, status, page, versionsPageSize)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get versions page %d for %s: %w", page, packageId, err)
+		}
+		if resp == nil {
+			return &view.PublishedVersionsView{Versions: result}, nil
+		}
+
+		result = append(result, resp.Versions...)
+		if len(resp.Versions) < versionsPageSize {
+			return &view.PublishedVersionsView{Versions: result}, nil
+		}
+	}
 }
 
 func getPodsForSelector(allPods []entity.Pod, selector map[string]string) []entity.Pod {
