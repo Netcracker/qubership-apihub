@@ -12,7 +12,12 @@ export function transformBaseType(
 ): GraphApiDefinition {
   return {
     ...baseType.description ? { description: baseType.description } : {},
-    ...transformUsedDirectives(baseType.astNode),
+    ...transformUsedDirectives({
+      directives: [
+        ...baseType.astNode?.directives ?? [],
+        ...'extensionASTNodes' in baseType ? baseType.extensionASTNodes.flatMap(node => node.directives ?? []) : [],
+      ],
+    }),
   }
 }
 
