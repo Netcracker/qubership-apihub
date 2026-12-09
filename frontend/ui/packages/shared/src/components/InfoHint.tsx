@@ -5,7 +5,7 @@ import type { SvgIconProps } from '@mui/material/SvgIcon'
 import Tooltip from '@mui/material/Tooltip'
 import { type FC, memo, type SyntheticEvent } from 'react'
 
-import { InfoContextIcon } from '../icons/InfoContextIcon'
+import { InfoIcon } from '../icons/InfoIcon'
 import type { TestableProps } from './Testable'
 
 // The class the theme shows inside a hovered table row
@@ -71,7 +71,7 @@ export const InfoHint: FC<InfoHintProps> = memo<InfoHintProps>(({
 
 InfoHint.displayName = 'InfoHint'
 
-const HintIcon = styled(InfoContextIcon, {
+const HintIcon = styled(InfoIcon, {
   shouldForwardProp: prop => prop !== 'alwaysVisible',
 })<{ alwaysVisible: boolean }>(({ alwaysVisible }) => ({
   visibility: alwaysVisible ? 'visible' : 'hidden',
