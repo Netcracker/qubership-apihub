@@ -32,14 +32,12 @@
   },
   "dependencies": {
     "@netcracker/qubership-apihub-api-diff": "workspace:^",
-    "@netcracker/qubership-apihub-api-unifier": "workspace:^",
     "@netcracker/qubership-apihub-ddlapi": "workspace:^",
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^"
   },
   "devDependencies": {
     "@netcracker/qubership-apihub-compatibility-suites": "workspace:^",
-    "@netcracker/qubership-apihub-jest-chrome-in-docker-environment": "workspace:^",
     "@types/jest": "catalog:",
     "@types/jest-image-snapshot": "6.4.2",
     "@types/lodash-es": "^4.17.12",
@@ -52,20 +50,18 @@
     "eslint-plugin-react-hooks": "4.6.0",
     "eslint-plugin-react-refresh": "0.4.3",
     "eslint-plugin-storybook": "catalog:",
-    "lodash-es": "^4.18.1",
     "typescript": "catalog:",
     "yaml": "2.9.1"
   },
   "eslintConfig": {
     "extends": ".eslintrc.json"
   },
-  "overrides": {
-    "jest-environment-node": "30.4.1",
-    "jest-mock": "30.4.1"
-  },
   "nx": {
     "name": "api-doc-viewer-root",
-    "includedScripts": ["lint:check", "lint:fix"]
+    "includedScripts": [
+      "lint:check",
+      "lint:fix"
+    ]
   },
   "version": "5.0.0"
 }
