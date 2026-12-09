@@ -395,6 +395,8 @@ test.describe('7.3 Documents viewing (Package)', () => {
 
       await documentsTab.toolbar.operationsBtn.click()
 
+      await expect(documentsTab.toolbar.operationsBtn).toBePressed()
+
       await test.step('Verify the target document starts below the visible rows', async () => {
         await expect(selectedDocument).toBeVisible()
         await expect(selectedDocument).not.toBeInViewport()
