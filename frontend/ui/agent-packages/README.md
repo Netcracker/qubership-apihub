@@ -12,7 +12,7 @@ of the frontend are the skills in these packages.
 | `apihub-typescript-coding` | Types, naming, functions, imports, file organization | TypeScript in `frontend/` and `tests/ui-tests/` |
 | `apihub-react-coding` | React 18 components, rendering, styling per module, test IDs, accessibility | `*.tsx` and `use*.ts` hooks in `frontend/` |
 | `apihub-mui-coding` | MUI 5 styling, composition, icons, and buttons | `frontend/ui`, `frontend/rest-playground` |
-| `apihub-unit-testing` | When a change owes unit tests and how few are enough, independent of the test tool | `frontend/` |
+| `apihub-unit-testing` | When a change owes unit tests and how few are enough, independent of the test tool | `frontend/`, the framework code of `tests/ui-tests/src/` |
 | `apihub-frontend-gates` | Rule to validate a change; skill `apihub-frontend-gates` with `scripts/validate.mjs` | `frontend/`, `tests/ui-tests/` |
 | `apihub-agents-claude`, `apihub-agents-cursor`, `apihub-agents-opencode` | `frontend-verifier` on `haiku` (Claude Code), on `composer-2.5` (Cursor), or on the model of the session (OpenCode) | |
 

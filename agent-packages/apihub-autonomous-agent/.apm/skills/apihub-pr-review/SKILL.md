@@ -32,6 +32,7 @@ guesses.
 | `backend/portal-backend/**` | `apihub-backend-self-review` (it starts from `apihub-go-self-review`), `apihub-backend-developer` | error codes, `main.go` wiring, SQL migrations, OpenAPI files under `docs/api/` |
 | `backend/portal-backend/**` with config, env, ports, or startup changes | `apihub-deployment-followup` | Helm, Compose, and `docs/configuration-reference.md` updated in the same pull request |
 | REST contract changes (`docs/api/*.yaml`, controllers) | `postman-e2e-followup` | Newman collections that need new or changed requests |
+| `backend/*/docs/api/*.yaml` | `apihub-openapi-authoring` | descriptions that break the rules in `docs/development/api-guidelines.md` |
 | `backend/agent/**` | `apihub-agent-developer`, `apihub-go-self-review` | discovery runners, no database |
 | other Go modules under `backend/` | `apihub-go-developer`, `apihub-go-self-review` | the same Go rules |
 | a new module under `backend/` | `apihub-add-go-service` | every place that lists services |
@@ -41,8 +42,9 @@ guesses.
 | `frontend/api-unifier/**` | `api-unifier-authoring`, `api-unifier-testing` | |
 | `frontend/ddlapi/**` | `ddlapi-authoring`, `ddlapi-testing` | |
 | `frontend/json-crawl/**` | `json-crawl-authoring`, `json-crawl-testing` | |
-| `frontend/ui/**` | the rule `apihub-ui-authoring` and `frontend/ui/docs/dev/CODING_GUIDELINES.md` | |
+| `frontend/ui/**` | `apihub-ui-authoring`, `apihub-react-coding` | a renamed or removed `data-testid`, or changed visible behavior, without the matching change in `tests/ui-tests` |
 | `tests/postman-collections/**` | `postman-e2e-authoring` | |
+| `tests/ui-tests/**` | `ui-tests-authoring`, and `ui-tests-testing` for the framework code outside `src/tests/` | test data that a retry cannot create twice, expected texts not taken from the UI code, legacy page object patterns, a test whose case in `docs/regression/` did not change with it |
 | `deploy/**`, `docs/configuration-reference.md` | `apihub-deployment-authoring` | values, templates, Compose, and the reference agree |
 | `sites/landing/**` | `apihub-landing-refresh` | |
 | any Markdown or English text | `english-developer-style`, `markdown-line-length-120` | only real problems: wrong facts, broken links, unreadable text |

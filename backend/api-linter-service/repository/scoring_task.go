@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/db"
@@ -23,10 +22,11 @@ type ScoringTaskRepository interface {
 	RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind, lastErrors *entity.ScoringAttemptErrors) (owned bool, err error)
 	CloseLostTask(ctx context.Context, taskId string, executorId string, details string) error
 
-	UpdateScore(ctx context.Context, task entity.VersionScoringTask, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
-	UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, apply func(score *entity.VersionScore)) (*entity.VersionScore, error)
-	CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error)
-	ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (failed bool, err error)
+	UpdatePublicationIntegrity(ctx context.Context, task entity.VersionScoringTask, check view.PublicationIntegrityCheck) (bool, error)
+	UpdateBackwardsCompatibility(ctx context.Context, task entity.VersionScoringTask, check view.BackwardsCompatibilityCheck) (bool, error)
+	UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, check view.QualityCheck) (bool, error)
+	CompleteScoring(ctx context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error)
+	ScoringFailed(ctx context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error)
 }
 
 func NewScoringTaskRepository(cp db.ConnectionProvider) ScoringTaskRepository {
@@ -130,101 +130,177 @@ func (r *scoringTaskRepositoryImpl) CloseLostTask(ctx context.Context, taskId st
 	return err
 }
 
-func (r *scoringTaskRepositoryImpl) UpdateScore(ctx context.Context, task entity.VersionScoringTask, apply func(score *entity.VersionScore)) (*entity.VersionScore, error) {
-	return r.withOwnedScoreTx(ctx, task, func(_ *pg.Tx, score *entity.VersionScore) error {
-		apply(score)
-		return nil
-	})
-}
-
-func (r *scoringTaskRepositoryImpl) UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, apply func(score *entity.VersionScore)) (*entity.VersionScore, error) {
-	return r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
-		apply(score)
-		if _, err := tx.Exec("update version_scoring_task set handled_doc_task_ids = ? where id = ?", pg.Array(handledDocTaskIds), task.Id); err != nil {
-			return fmt.Errorf("failed to store the handled document tasks of scoring task %s: %w", task.Id, err)
-		}
-		return nil
-	})
-}
-
-func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error) {
-	var status view.ScoringProcessStatus
-	_, err := r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
-		if !score.PartsFinished() {
-			return nil
-		}
-		errorKind := complete(score)
-		if score.ProcessDetails.ProcessStatus == view.ScoringProcessSuccess {
-			errorKind = ""
-		} else if errorKind != view.ErrorKindRetriable {
-			errorKind = view.ErrorKindNotRetriable
-		}
-		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now() where id = ? and executor_id = ? and status = ?",
-			view.TaskStatus(score.ProcessDetails.ProcessStatus), strings.Join(score.FlattenDebug(), "; "), errorKind, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
-			return fmt.Errorf("failed to complete scoring task %s: %w", task.Id, err)
-		}
-		status = score.ProcessDetails.ProcessStatus
-		return nil
-	})
-	if err != nil {
-		return "", err
-	}
-	return status, nil
-}
-
-func (r *scoringTaskRepositoryImpl) ScoringFailed(ctx context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (bool, error) {
-	score, err := r.withOwnedScoreTx(ctx, task, func(tx *pg.Tx, score *entity.VersionScore) error {
-		errorKind := apply(score)
-		if errorKind != view.ErrorKindRetriable {
-			errorKind = view.ErrorKindNotRetriable
-		}
-		if _, err := tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = ?, last_active = now() where id = ? and executor_id = ? and status = ?",
-			view.TaskStatusError, details, errorKind, task.Id, task.ExecutorId, view.TaskStatusProcessing); err != nil {
-			return fmt.Errorf("failed to fail scoring task %s: %w", task.Id, err)
-		}
-		return nil
-	})
-	return score != nil, err
-}
-
-// withOwnedScoreTx locks the task row, then the score row, and runs write only while the task is still
-// owned by this executor and the score row still names its validation process. Otherwise it writes nothing and returns nil.
-func (r *scoringTaskRepositoryImpl) withOwnedScoreTx(ctx context.Context, task entity.VersionScoringTask, write func(tx *pg.Tx, score *entity.VersionScore) error) (*entity.VersionScore, error) {
-	var result *entity.VersionScore
+// Score writes check restart_count so an attempt whose lease was reclaimed cannot overwrite the new claim.
+func (r *scoringTaskRepositoryImpl) UpdatePublicationIntegrity(ctx context.Context, task entity.VersionScoringTask, check view.PublicationIntegrityCheck) (bool, error) {
+	written := false
 	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		res, err := tx.Exec("update version_scoring_task set last_active = now() where id = ? and executor_id = ? and status = ?",
-			task.Id, task.ExecutorId, view.TaskStatusProcessing)
+		res, err := tx.Exec(`update version_scoring_task
+			set last_active = now()
+			where id = ? and executor_id = ? and status = ? and restart_count = ?`,
+			task.Id, task.ExecutorId, view.TaskStatusProcessing, task.RestartCount)
 		if err != nil {
 			return fmt.Errorf("failed to fence scoring task %s: %w", task.Id, err)
 		}
 		if res.RowsAffected() == 0 {
 			return nil
 		}
-
-		var score entity.VersionScore
-		if _, err = tx.QueryOne(&score, "select * from version_score where package_id = ? and version = ? and revision = ? for update",
-			task.PackageId, task.Version, task.Revision); err != nil {
-			if errors.Is(err, pg.ErrNoRows) {
-				return nil
-			}
-			return fmt.Errorf("failed to lock score row: %w", err)
-		}
-		if score.ValidationProcessId != task.ValidationProcessId {
-			return nil
-		}
-
-		if err = write(tx, &score); err != nil {
-			return err
-		}
-		score.ScoredAt = time.Now()
-		if _, err = tx.Model(&score).WherePK().Update(); err != nil {
+		res, err = tx.Exec(`update version_score
+			set process_details = jsonb_set(process_details, '{publicationIntegrity}', ?), scored_at = ?
+			where package_id = ? and version = ? and revision = ? and validation_process_id = ?`,
+			check, time.Now(), task.PackageId, task.Version, task.Revision, task.ValidationProcessId)
+		if err != nil {
 			return fmt.Errorf("failed to update score row: %w", err)
 		}
-		result = &score
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		written = true
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	return result, nil
+	return written, nil
+}
+
+func (r *scoringTaskRepositoryImpl) UpdateBackwardsCompatibility(ctx context.Context, task entity.VersionScoringTask, check view.BackwardsCompatibilityCheck) (bool, error) {
+	written := false
+	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		res, err := tx.Exec(`update version_scoring_task
+			set last_active = now()
+			where id = ? and executor_id = ? and status = ? and restart_count = ?`,
+			task.Id, task.ExecutorId, view.TaskStatusProcessing, task.RestartCount)
+		if err != nil {
+			return fmt.Errorf("failed to fence scoring task %s: %w", task.Id, err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		res, err = tx.Exec(`update version_score
+			set process_details = jsonb_set(process_details, '{backwardsCompatibility}', ?), scored_at = ?
+			where package_id = ? and version = ? and revision = ? and validation_process_id = ?`,
+			check, time.Now(), task.PackageId, task.Version, task.Revision, task.ValidationProcessId)
+		if err != nil {
+			return fmt.Errorf("failed to update score row: %w", err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		written = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return written, nil
+}
+
+func (r *scoringTaskRepositoryImpl) UpdateQualityCheck(ctx context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, check view.QualityCheck) (bool, error) {
+	written := false
+	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		res, err := tx.Exec(`update version_scoring_task
+			set last_active = now()
+			where id = ? and executor_id = ? and status = ? and restart_count = ?`,
+			task.Id, task.ExecutorId, view.TaskStatusProcessing, task.RestartCount)
+		if err != nil {
+			return fmt.Errorf("failed to fence scoring task %s: %w", task.Id, err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		res, err = tx.Exec(`update version_score
+			set process_details = jsonb_set(process_details, '{qualityCheck}', ?), scored_at = ?
+			where package_id = ? and version = ? and revision = ? and validation_process_id = ?`,
+			check, time.Now(), task.PackageId, task.Version, task.Revision, task.ValidationProcessId)
+		if err != nil {
+			return fmt.Errorf("failed to update score row: %w", err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		if _, err = tx.Exec("update version_scoring_task set handled_doc_task_ids = ? where id = ?",
+			pg.Array(handledDocTaskIds), task.Id); err != nil {
+			return fmt.Errorf("failed to store the handled document tasks of scoring task %s: %w", task.Id, err)
+		}
+		written = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return written, nil
+}
+
+func (r *scoringTaskRepositoryImpl) CompleteScoring(ctx context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
+	written := false
+	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		res, err := tx.Exec(`update version_scoring_task
+			set last_active = now()
+			where id = ? and executor_id = ? and status = ? and restart_count = ?`,
+			task.Id, task.ExecutorId, view.TaskStatusProcessing, task.RestartCount)
+		if err != nil {
+			return fmt.Errorf("failed to fence scoring task %s: %w", task.Id, err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		res, err = tx.Exec(`update version_score
+			set status = ?, reasons = ?, process_details = ?, scored_at = ?
+			where package_id = ? and version = ? and revision = ? and validation_process_id = ?`,
+			score.Status, pg.Array(score.Reasons), score.ProcessDetails, time.Now(),
+			task.PackageId, task.Version, task.Revision, task.ValidationProcessId)
+		if err != nil {
+			return fmt.Errorf("failed to update score row: %w", err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		if _, err = tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now() where id = ?",
+			view.TaskStatus(score.ProcessDetails.ProcessStatus), details, errorKind, task.Id); err != nil {
+			return fmt.Errorf("failed to complete scoring task %s: %w", task.Id, err)
+		}
+		written = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return written, nil
+}
+
+func (r *scoringTaskRepositoryImpl) ScoringFailed(ctx context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
+	written := false
+	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		res, err := tx.Exec(`update version_scoring_task
+			set last_active = now()
+			where id = ? and executor_id = ? and status = ? and restart_count = ?`,
+			task.Id, task.ExecutorId, view.TaskStatusProcessing, task.RestartCount)
+		if err != nil {
+			return fmt.Errorf("failed to fence scoring task %s: %w", task.Id, err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		res, err = tx.Exec(`update version_score
+			set status = ?, reasons = ?, process_details = ?, scored_at = ?
+			where package_id = ? and version = ? and revision = ? and validation_process_id = ?`,
+			score.Status, pg.Array(score.Reasons), score.ProcessDetails, time.Now(),
+			task.PackageId, task.Version, task.Revision, task.ValidationProcessId)
+		if err != nil {
+			return fmt.Errorf("failed to update score row: %w", err)
+		}
+		if res.RowsAffected() == 0 {
+			return nil
+		}
+		if _, err = tx.Exec("update version_scoring_task set status = ?, details = ?, error_kind = ?, last_active = now() where id = ?",
+			view.TaskStatusError, details, errorKind, task.Id); err != nil {
+			return fmt.Errorf("failed to fail scoring task %s: %w", task.Id, err)
+		}
+		written = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return written, nil
 }

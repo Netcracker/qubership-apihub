@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-11-25T10:52:30.459372+00:00'
-apm_version: 0.38.1
+generated_at: '2026-12-08T11:57:14.174876+00:00'
+apm_version: 0.39.2
 manifest_targets:
 - claude
 - cursor
@@ -18,13 +18,13 @@ dependencies:
   - .claude/skills/advanced-verification/SKILL.md
   - .claude/skills/advanced-verification/reference.md
   deployed_file_hashes:
-    .agents/skills/advanced-verification/SKILL.md: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
-    .agents/skills/advanced-verification/reference.md: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
-    .claude/skills/advanced-verification/SKILL.md: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
-    .claude/skills/advanced-verification/reference.md: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
+    .agents/skills/advanced-verification/SKILL.md: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
+    .agents/skills/advanced-verification/reference.md: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
+    .claude/skills/advanced-verification/SKILL.md: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
+    .claude/skills/advanced-verification/reference.md: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
   source: local
   local_path: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:990615a6f40b426741819b76d914882803ba36c54317141de61d8aa3630d7d63
+  content_hash: sha256:c65ce0c7a68e0504f81f4f6c99bceb38fa79f7d16820baeaa83cf32a60973d6d
 - repo_url: _local/agent-conventions
   name: agent-conventions
   version: 0.1.0
@@ -788,19 +788,19 @@ dependencies:
   - .claude/skills/apihub-task
   - .claude/skills/apihub-task/SKILL.md
   deployed_file_hashes:
-    .agents/skills/apihub-bug-fix/SKILL.md: sha256:1ca79fce52fe3b9998a27112f10271cd9304f7d0c35c48b86af8acd5daabd158
+    .agents/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
     .agents/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
     .agents/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .agents/skills/apihub-pr-review/SKILL.md: sha256:f0d1dd7eb77bcb96247fe5b24be1fae886d4a5cf3ecf157e141616d9bfaf0fc5
+    .agents/skills/apihub-pr-review/SKILL.md: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
     .agents/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
-    .claude/skills/apihub-bug-fix/SKILL.md: sha256:1ca79fce52fe3b9998a27112f10271cd9304f7d0c35c48b86af8acd5daabd158
+    .claude/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
     .claude/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
     .claude/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .claude/skills/apihub-pr-review/SKILL.md: sha256:f0d1dd7eb77bcb96247fe5b24be1fae886d4a5cf3ecf157e141616d9bfaf0fc5
+    .claude/skills/apihub-pr-review/SKILL.md: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
     .claude/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
   source: local
   local_path: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:66e11a8effa64f85ee50feefce99621249370cfa5e23c597dd51129381ce06d5
+  content_hash: sha256:d09441955d600aa5218ba2b5d87318d6c2a3fadbbbc84434f0e5a818511a7735
 - repo_url: _local/apihub-backend-developer
   name: apihub-backend-developer
   version: 0.2.0
@@ -1005,13 +1005,13 @@ dependencies:
   - .claude/skills/apihub-landing-refresh/SKILL.md
   - .cursor/rules/apihub-landing-refresh.mdc
   deployed_file_hashes:
-    .agents/skills/apihub-landing-refresh/SKILL.md: sha256:4652b932a8baee821757e5c4cff7f493e94c4156a873aeba34845f1966854b0b
+    .agents/skills/apihub-landing-refresh/SKILL.md: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
     .claude/rules/apihub-landing-refresh.md: sha256:ad2428617463404ff12a67d1d38530fbcc9e957d77c99369425f41db32556def
-    .claude/skills/apihub-landing-refresh/SKILL.md: sha256:4652b932a8baee821757e5c4cff7f493e94c4156a873aeba34845f1966854b0b
+    .claude/skills/apihub-landing-refresh/SKILL.md: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
     .cursor/rules/apihub-landing-refresh.mdc: sha256:e536fa41894ad36c834f14712ae8605ae1428b78a8f9e873c9eaf30318ebfb51
   source: local
   local_path: ./agent-packages/apihub-landing-refresh
-  content_hash: sha256:5990f2988e4e446c120e33dc5db237e6588352536c0ebc6b09b9b3ad5826fa02
+  content_hash: sha256:7e0930a63b8b33780246f3dcddc1a24b2cbb62b5dd170df45dfb7abf2b63fdc2
 - repo_url: _local/apihub-mui-coding
   name: apihub-mui-coding
   version: 1.0.0
@@ -1031,6 +1031,25 @@ dependencies:
   source: local
   local_path: ./frontend/ui/agent-packages/apihub-mui-coding
   content_hash: sha256:095ab605301077e822138244d9c3c9d6dadef062082d3025f739339cd0e1df8e
+- repo_url: _local/apihub-openapi-authoring
+  name: apihub-openapi-authoring
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/apihub-openapi-authoring
+  - .agents/skills/apihub-openapi-authoring/SKILL.md
+  - .claude/rules/apihub-openapi-authoring.md
+  - .claude/skills/apihub-openapi-authoring
+  - .claude/skills/apihub-openapi-authoring/SKILL.md
+  - .cursor/rules/apihub-openapi-authoring.mdc
+  deployed_file_hashes:
+    .agents/skills/apihub-openapi-authoring/SKILL.md: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+    .claude/rules/apihub-openapi-authoring.md: sha256:43d565a6a7a47e382bf4440a94823a1233900962311c8801de2fac4177f4683c
+    .claude/skills/apihub-openapi-authoring/SKILL.md: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+    .cursor/rules/apihub-openapi-authoring.mdc: sha256:58c5f38dbf98159f42b1122c6da6e0c5e572ef9272e697c962a118889f88b86e
+  source: local
+  local_path: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:848f5be22e231a334f6505738b0ec501d48e671994312f5dc224b001b20b42a3
 - repo_url: _local/apihub-react-coding
   name: apihub-react-coding
   version: 1.0.0
@@ -1050,6 +1069,21 @@ dependencies:
   source: local
   local_path: ./frontend/ui/agent-packages/apihub-react-coding
   content_hash: sha256:a3ab4f4d9318ca7045711796e303274b9183c9a648f92201d8046bf23997937a
+- repo_url: _local/apihub-release-announce
+  name: apihub-release-announce
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/apihub-release-announce
+  - .agents/skills/apihub-release-announce/SKILL.md
+  - .claude/skills/apihub-release-announce
+  - .claude/skills/apihub-release-announce/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/apihub-release-announce/SKILL.md: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
+    .claude/skills/apihub-release-announce/SKILL.md: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
+  source: local
+  local_path: ./agent-packages/apihub-release-announce
+  content_hash: sha256:3958d3010205e775b85f7d48555519594fa57accf1d2e72dd2a7e7cb1b922ec3
 - repo_url: _local/apihub-typescript-coding
   name: apihub-typescript-coding
   version: 1.0.0
@@ -1062,13 +1096,13 @@ dependencies:
   - .claude/skills/apihub-typescript-coding/SKILL.md
   - .cursor/rules/apihub-typescript-coding.mdc
   deployed_file_hashes:
-    .agents/skills/apihub-typescript-coding/SKILL.md: sha256:75ba9af21aa2a9dc158ca6868b8b64753bb118400eb54f45a0918c221339829d
+    .agents/skills/apihub-typescript-coding/SKILL.md: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
     .claude/rules/apihub-typescript-coding.md: sha256:7b6e24e39ea9257c4c892c809cd116c5a14290acb6d4a45dc84f7b64c56963e3
-    .claude/skills/apihub-typescript-coding/SKILL.md: sha256:75ba9af21aa2a9dc158ca6868b8b64753bb118400eb54f45a0918c221339829d
+    .claude/skills/apihub-typescript-coding/SKILL.md: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
     .cursor/rules/apihub-typescript-coding.mdc: sha256:6b662aa87f2cd45d42c3a39211ef38ee930a71fe4b57fe926d2c222e6e775eed
   source: local
   local_path: ./frontend/ui/agent-packages/apihub-typescript-coding
-  content_hash: sha256:c02c155d9244ed8e3011f0fd663561f2b386f9fc0aaba27dcc6edd07ec286012
+  content_hash: sha256:d35aa442f85933b0716ace931ea225bd7f9b78777a08af89d19263a1ac88118f
 - repo_url: _local/apihub-ui-authoring
   name: apihub-ui-authoring
   version: 1.2.0
@@ -1100,13 +1134,13 @@ dependencies:
   - .claude/skills/apihub-unit-testing/SKILL.md
   - .cursor/rules/apihub-unit-testing.mdc
   deployed_file_hashes:
-    .agents/skills/apihub-unit-testing/SKILL.md: sha256:4991f89f62e47e6ed3fa136f1974331dcd04311d837eedadb95c26345587faa4
-    .claude/rules/apihub-unit-testing.md: sha256:53412577f978a56b09d24e6cd0ff404fc19063cb70d100505f649de59d9eec38
-    .claude/skills/apihub-unit-testing/SKILL.md: sha256:4991f89f62e47e6ed3fa136f1974331dcd04311d837eedadb95c26345587faa4
-    .cursor/rules/apihub-unit-testing.mdc: sha256:fba862077a2901db9c6c12f7e114782fa1486d8fcc4c956e96d5663d39bbc002
+    .agents/skills/apihub-unit-testing/SKILL.md: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
+    .claude/rules/apihub-unit-testing.md: sha256:bcfde5121ad66e8ed57521e5a03c86082ab22ebc8f6a3ec199fddf28490c3889
+    .claude/skills/apihub-unit-testing/SKILL.md: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
+    .cursor/rules/apihub-unit-testing.mdc: sha256:81ab36c16eb521d55fd97fb0189b12c7343598b73ad8a8b5f780cc747844eedf
   source: local
   local_path: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:ff608885df8dfe0dd69a855206dd359082e651e1a431b1a0209a30633e2b6e35
+  content_hash: sha256:93b39acde6a90d3c783f98c74ed5a9534ee7ce00d738289cd8c866694f4b3cf4
 - repo_url: _local/backend-conventions
   name: backend-conventions
   version: 0.2.0
@@ -1354,86 +1388,171 @@ dependencies:
   source: local
   local_path: ./tests/postman-collections/agent-packages/postman-e2e-followup
   content_hash: sha256:b6694a580fc37f8978a1b7822236b3089abbd12d150fed57c6dc92e6b387f814
+- repo_url: _local/ui-tests-authoring
+  name: ui-tests-authoring
+  version: 1.0.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/ui-tests-authoring
+  - .agents/skills/ui-tests-authoring/SKILL.md
+  - .agents/skills/ui-tests-authoring/pom.md
+  - .agents/skills/ui-tests-test-plan
+  - .agents/skills/ui-tests-test-plan/SKILL.md
+  - .claude/rules/ui-tests-authoring.md
+  - .claude/skills/ui-tests-authoring
+  - .claude/skills/ui-tests-authoring/SKILL.md
+  - .claude/skills/ui-tests-authoring/pom.md
+  - .claude/skills/ui-tests-test-plan
+  - .claude/skills/ui-tests-test-plan/SKILL.md
+  - .cursor/rules/ui-tests-authoring.mdc
+  deployed_file_hashes:
+    .agents/skills/ui-tests-authoring/SKILL.md: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+    .agents/skills/ui-tests-authoring/pom.md: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
+    .agents/skills/ui-tests-test-plan/SKILL.md: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
+    .claude/rules/ui-tests-authoring.md: sha256:2b970c283063211652575dc8dcc9951a869d7167ee90bbc1019bec33d6e41cfc
+    .claude/skills/ui-tests-authoring/SKILL.md: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+    .claude/skills/ui-tests-authoring/pom.md: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
+    .claude/skills/ui-tests-test-plan/SKILL.md: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
+    .cursor/rules/ui-tests-authoring.mdc: sha256:f750aab942c30d5db5ad3f51e5e30b1f6c7bee84071a5b6ebf74bebab19f700f
+  source: local
+  local_path: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:9240325cf3a585e2d1e89013e573875d18ad8849e3a242d40233aeea3fa9e025
+- repo_url: _local/ui-tests-testing
+  name: ui-tests-testing
+  version: 1.0.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/ui-tests-testing
+  - .agents/skills/ui-tests-testing/SKILL.md
+  - .claude/rules/ui-tests-testing.md
+  - .claude/skills/ui-tests-testing
+  - .claude/skills/ui-tests-testing/SKILL.md
+  - .cursor/rules/ui-tests-testing.mdc
+  deployed_file_hashes:
+    .agents/skills/ui-tests-testing/SKILL.md: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
+    .claude/rules/ui-tests-testing.md: sha256:3b3a0897f66eddc2d7ac1aca8390845839dc13d8722fb7d31299c9fe18354287
+    .claude/skills/ui-tests-testing/SKILL.md: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
+    .cursor/rules/ui-tests-testing.mdc: sha256:690cdfe7a43ee40a05573a2b3abc3ea3ecce5efa5c3054c2193a81f0888144d8
+  source: local
+  local_path: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:d3fedb3e1a7eaa2f7bb47f25cf2312cac641dd6544d0b4debdc6335c1be6f2dc
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-developer-style
   host: github.com
-  resolved_commit: 4ef3f8c1fb16f7b90255f56bf5d940ed2dd0872f
-  version: 2.1.0
+  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
+  version: 2.2.0
   virtual_path: agent-packages/english-developer-style
   is_virtual: true
   package_type: apm_package
-  content_hash: sha256:f31999c091271a570439c98f8d9fecb3abddc111ddb91d23c46db95616a823ab
+  content_hash: sha256:b1fe35a67fc16814afe1828af8e46a55c6dbabad226319fe381ddbbe87453ba9
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: markdown-line-length-120
   host: github.com
-  resolved_commit: 4ef3f8c1fb16f7b90255f56bf5d940ed2dd0872f
+  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
   version: 1.0.1
   virtual_path: agent-packages/markdown-line-length-120
   is_virtual: true
   package_type: apm_package
   deployed_files:
   - .agents/skills/markdown-line-length-120
+  - .agents/skills/markdown-line-length-120/LICENSE
   - .agents/skills/markdown-line-length-120/SKILL.md
   - .claude/rules/markdown-line-length-120.md
   - .claude/skills/markdown-line-length-120
+  - .claude/skills/markdown-line-length-120/LICENSE
   - .claude/skills/markdown-line-length-120/SKILL.md
   - .cursor/rules/markdown-line-length-120.mdc
   deployed_file_hashes:
+    .agents/skills/markdown-line-length-120/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
     .agents/skills/markdown-line-length-120/SKILL.md: sha256:cf4d9f61dfbf07b8b86145e07710ba008016294db891c574f2ec876a5a7a972f
     .claude/rules/markdown-line-length-120.md: sha256:c8aca12283eb04c1cada89c4ecf4be1a499514ec806e2a5c42628927cfafc431
+    .claude/skills/markdown-line-length-120/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
     .claude/skills/markdown-line-length-120/SKILL.md: sha256:cf4d9f61dfbf07b8b86145e07710ba008016294db891c574f2ec876a5a7a972f
     .cursor/rules/markdown-line-length-120.mdc: sha256:c84876600d6c8c3adfe6843760904e405a0f2661fb57952689c8dd42cb7512ad
   content_hash: sha256:b5638c0685e78f695c9976f1fc14ae3676fea1c1af3b027d005799afe15bf7ab
+  carried_licenses:
+  - path: .apm/skills/markdown-line-length-120/LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 - repo_url: netcracker/qubership-apihub-ci
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: apihub-go-developer
   host: github.com
-  resolved_commit: d2c1160d9b05ecf8d0190396c6eee3f120c9dd14
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
   version: 0.2.0
   virtual_path: agent-packages/apihub-go-developer
   is_virtual: true
   package_type: apm_package
   deployed_files:
   - .agents/skills/apihub-go-developer
+  - .agents/skills/apihub-go-developer/LICENSE
   - .agents/skills/apihub-go-developer/SKILL.md
   - .agents/skills/apihub-go-developer/reference.md
   - .claude/rules/apihub-go-developer.md
   - .claude/skills/apihub-go-developer
+  - .claude/skills/apihub-go-developer/LICENSE
   - .claude/skills/apihub-go-developer/SKILL.md
   - .claude/skills/apihub-go-developer/reference.md
   - .cursor/rules/apihub-go-developer.mdc
   deployed_file_hashes:
+    .agents/skills/apihub-go-developer/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/apihub-go-developer/SKILL.md: sha256:b33cb676a0226642857bf44259ed4569bcc412fd7eef72b168e8a5de19bac3cc
     .agents/skills/apihub-go-developer/reference.md: sha256:57d60a8f737dc69687dbd21ae2616295e9a37ad90c77455f0d2c443def01542b
     .claude/rules/apihub-go-developer.md: sha256:e3f68418fd6db0cc4f012a01d639adcd6eb96eeb69dcb64a1afdb1fa8f80fbd4
+    .claude/skills/apihub-go-developer/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/apihub-go-developer/SKILL.md: sha256:b33cb676a0226642857bf44259ed4569bcc412fd7eef72b168e8a5de19bac3cc
     .claude/skills/apihub-go-developer/reference.md: sha256:57d60a8f737dc69687dbd21ae2616295e9a37ad90c77455f0d2c443def01542b
     .cursor/rules/apihub-go-developer.mdc: sha256:368f12209ffb738a493f6430ec4d34e3a477e459f5a5a5b1e224795accec4873
   content_hash: sha256:9d4bec670441ec1c79271b32ce76623af5a7722a00b825973aa00b86444b21d2
+  carried_licenses:
+  - path: .apm/skills/apihub-go-developer/LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-apihub-ci
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: apihub-go-self-review
   host: github.com
-  resolved_commit: d2c1160d9b05ecf8d0190396c6eee3f120c9dd14
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
   version: 0.2.0
   virtual_path: agent-packages/apihub-go-self-review
   is_virtual: true
   package_type: apm_package
   deployed_files:
   - .agents/skills/apihub-go-self-review
+  - .agents/skills/apihub-go-self-review/LICENSE
   - .agents/skills/apihub-go-self-review/SKILL.md
   - .claude/rules/apihub-go-self-review.md
   - .claude/skills/apihub-go-self-review
+  - .claude/skills/apihub-go-self-review/LICENSE
   - .claude/skills/apihub-go-self-review/SKILL.md
   - .cursor/rules/apihub-go-self-review.mdc
   deployed_file_hashes:
+    .agents/skills/apihub-go-self-review/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/apihub-go-self-review/SKILL.md: sha256:0a4914ca688a5cadfa0c8d046c1bcf620a4f78835ac3217b1e5c0fdeb31f65f2
     .claude/rules/apihub-go-self-review.md: sha256:ec7bf6eb48bab91936bba45bebceae11daeeeb066f3a90be018436e7a32cbe28
+    .claude/skills/apihub-go-self-review/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/apihub-go-self-review/SKILL.md: sha256:0a4914ca688a5cadfa0c8d046c1bcf620a4f78835ac3217b1e5c0fdeb31f65f2
     .cursor/rules/apihub-go-self-review.mdc: sha256:f2ec34fb818e3e3d410aac9950088d4d670777b42f4638831b47224c67c97d50
   content_hash: sha256:81903b17ddeb6e72ba611112a937bd372675963541f5043bd8d3be32453defa9
+  carried_licenses:
+  - path: .apm/skills/apihub-go-self-review/LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-apihub-ci
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: development-conventions
@@ -1462,29 +1581,40 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: github-ticket-implementation-planner
   host: github.com
-  resolved_commit: d2c1160d9b05ecf8d0190396c6eee3f120c9dd14
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
   version: 0.2.0
   virtual_path: agent-packages/github-ticket-implementation-planner
   is_virtual: true
   package_type: apm_package
   deployed_files:
   - .agents/skills/github-ticket-implementation-planner
+  - .agents/skills/github-ticket-implementation-planner/LICENSE
   - .agents/skills/github-ticket-implementation-planner/SKILL.md
   - .claude/rules/github-ticket-implementation-planner.md
   - .claude/skills/github-ticket-implementation-planner
+  - .claude/skills/github-ticket-implementation-planner/LICENSE
   - .claude/skills/github-ticket-implementation-planner/SKILL.md
   - .cursor/rules/github-ticket-implementation-planner.mdc
   deployed_file_hashes:
+    .agents/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
     .claude/rules/github-ticket-implementation-planner.md: sha256:bbfac186585f3dbe958ae351fb13ee6cb9378108128916c47a9efcf215319d78
+    .claude/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
     .cursor/rules/github-ticket-implementation-planner.mdc: sha256:e411974ca3391606e442fc2494eec270fdad0bfbc971fb599512a68da4d10d36
   content_hash: sha256:adbfa06988974087690e9701beaa4762f7adf2879321d014518687311748e027
+  carried_licenses:
+  - path: .apm/skills/github-ticket-implementation-planner/LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-apihub-ci
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: go-conventions
   host: github.com
-  resolved_commit: d2c1160d9b05ecf8d0190396c6eee3f120c9dd14
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
   version: 0.3.0
   virtual_path: agent-packages/go-conventions
   is_virtual: true
@@ -1516,12 +1646,17 @@ dependencies:
     .cursor/rules/go-migrations.mdc: sha256:dd605fec7a44303f13f3327e213525afcc53d2b6612e43f29b1d7b2a2d95acc6
     .cursor/rules/sql-performance.mdc: sha256:df38408f6cd2e5550ed3340eaaa4cf706a2a1ceca5b44b1f02adc50942eaba61
   content_hash: sha256:296ca62c45fb908913a36116d003fbd4572c3a554d80497ee0b2760b1d5d5322
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-us-developer-style
   host: github.com
-  resolved_commit: 4ef3f8c1fb16f7b90255f56bf5d940ed2dd0872f
-  version: 2.1.0
+  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
+  resolved_ref: 88e6e7a882e58527979d6c9e280b5071501007e6
+  version: 2.2.0
   virtual_path: agent-packages/english-us-developer-style
   is_virtual: true
   depth: 2
@@ -1529,17 +1664,28 @@ dependencies:
   package_type: apm_package
   deployed_files:
   - .agents/skills/english-developer-style
+  - .agents/skills/english-developer-style/LICENSE
   - .agents/skills/english-developer-style/SKILL.md
   - .claude/rules/english-developer-style.md
   - .claude/skills/english-developer-style
+  - .claude/skills/english-developer-style/LICENSE
   - .claude/skills/english-developer-style/SKILL.md
   - .cursor/rules/english-developer-style.mdc
   deployed_file_hashes:
-    .agents/skills/english-developer-style/SKILL.md: sha256:9fa75b769c101eb4f90927c80414e96c41ba6db1b10937dc612ebffaba8043fc
+    .agents/skills/english-developer-style/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+    .agents/skills/english-developer-style/SKILL.md: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
     .claude/rules/english-developer-style.md: sha256:2da9f6889756beb319a6395f3f363826d144b9b48c97d742cfd1a89ce0017d58
-    .claude/skills/english-developer-style/SKILL.md: sha256:9fa75b769c101eb4f90927c80414e96c41ba6db1b10937dc612ebffaba8043fc
+    .claude/skills/english-developer-style/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+    .claude/skills/english-developer-style/SKILL.md: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
     .cursor/rules/english-developer-style.mdc: sha256:396ac43bf9e12c18dea727a4117ed8cf4ba149c8738d0843749a77225f6d446a
-  content_hash: sha256:a95c02d373f9a57a427818b75b5337f4fab60009340f7c76fbf88a1bec102d9c
+  content_hash: sha256:eb4f7ae1ccbd14b9a3931253f1a868de78cf1a561905509b869aebed8eabf310
+  carried_licenses:
+  - path: .apm/skills/english-developer-style/LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 deployments:
 - kind: project-relative
   target: claude
@@ -1885,6 +2031,15 @@ deployments:
   content_hash: sha256:3605889b95377c851e1ae8a40db668d5f7768bc714bd278c9266a3c95ba6e3fb
 - kind: project-relative
   target: claude
+  value: .claude/rules/apihub-openapi-authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:43d565a6a7a47e382bf4440a94823a1233900962311c8801de2fac4177f4683c
+- kind: project-relative
+  target: claude
   value: .claude/rules/apihub-react-coding.md
   runtime: null
   scope: project
@@ -1918,7 +2073,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-unit-testing
   active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:53412577f978a56b09d24e6cd0ff404fc19063cb70d100505f649de59d9eec38
+  content_hash: sha256:bcfde5121ad66e8ed57521e5a03c86082ab22ebc8f6a3ec199fddf28490c3889
 - kind: project-relative
   target: claude
   value: .claude/rules/backend-config-defaults.md
@@ -2146,6 +2301,24 @@ deployments:
   content_hash: sha256:6fdc93b24c0b0dee7dcab20124dc494d7eb158c7a3ef430637e74d441fd8f6dc
 - kind: project-relative
   target: claude
+  value: .claude/rules/ui-tests-authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:2b970c283063211652575dc8dcc9951a869d7167ee90bbc1019bec33d6e41cfc
+- kind: project-relative
+  target: claude
+  value: .claude/rules/ui-tests-testing.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:3b3a0897f66eddc2d7ac1aca8390845839dc13d8722fb7d31299c9fe18354287
+- kind: project-relative
+  target: claude
   value: .claude/skills/advanced-verification
   runtime: null
   scope: project
@@ -2161,7 +2334,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
+  content_hash: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
 - kind: project-relative
   target: claude
   value: .claude/skills/advanced-verification/reference.md
@@ -2170,7 +2343,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
+  content_hash: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
 - kind: project-relative
   target: claude
   value: .claude/skills/analyze-migration
@@ -3304,7 +3477,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:1ca79fce52fe3b9998a27112f10271cd9304f7d0c35c48b86af8acd5daabd158
+  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-ci-failure-triage
@@ -3532,6 +3705,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/apihub-go-developer/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: claude
   value: .claude/skills/apihub-go-developer/SKILL.md
   runtime: null
   scope: project
@@ -3557,6 +3739,15 @@ deployments:
   - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
   active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-go-self-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-go-self-review/SKILL.md
@@ -3601,7 +3792,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-landing-refresh
   active_owner: ./agent-packages/apihub-landing-refresh
-  content_hash: sha256:4652b932a8baee821757e5c4cff7f493e94c4156a873aeba34845f1966854b0b
+  content_hash: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-mui-coding
@@ -3622,6 +3813,24 @@ deployments:
   content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
 - kind: project-relative
   target: claude
+  value: .claude/skills/apihub-openapi-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-openapi-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+- kind: project-relative
+  target: claude
   value: .claude/skills/apihub-pr-review
   runtime: null
   scope: project
@@ -3637,7 +3846,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f0d1dd7eb77bcb96247fe5b24be1fae886d4a5cf3ecf157e141616d9bfaf0fc5
+  content_hash: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-react-coding
@@ -3656,6 +3865,24 @@ deployments:
   - ./frontend/ui/agent-packages/apihub-react-coding
   active_owner: ./frontend/ui/agent-packages/apihub-react-coding
   content_hash: sha256:f42afce4d303b7732a8bf9fe9381e2e9c1d1a476b30c8443dc57d3803ca51e92
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-release-announce
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-release-announce/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-task
@@ -3691,7 +3918,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-typescript-coding
   active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
-  content_hash: sha256:75ba9af21aa2a9dc158ca6868b8b64753bb118400eb54f45a0918c221339829d
+  content_hash: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-ui-authoring
@@ -3727,7 +3954,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-unit-testing
   active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:4991f89f62e47e6ed3fa136f1974331dcd04311d837eedadb95c26345587faa4
+  content_hash: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
 - kind: project-relative
   target: claude
   value: .claude/skills/ddlapi-authoring
@@ -3793,13 +4020,22 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/english-developer-style/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: claude
   value: .claude/skills/english-developer-style/SKILL.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
   active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  content_hash: sha256:9fa75b769c101eb4f90927c80414e96c41ba6db1b10937dc612ebffaba8043fc
+  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
 - kind: project-relative
   target: claude
   value: .claude/skills/github-ticket-implementation-planner
@@ -3809,6 +4045,15 @@ deployments:
   - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
   active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/github-ticket-implementation-planner/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: claude
   value: .claude/skills/github-ticket-implementation-planner/SKILL.md
@@ -3881,6 +4126,15 @@ deployments:
   - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
   active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/markdown-line-length-120/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 - kind: project-relative
   target: claude
   value: .claude/skills/markdown-line-length-120/SKILL.md
@@ -4026,6 +4280,69 @@ deployments:
   active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
   content_hash: sha256:86015d721b3f518ac64716b035d93c536d1ea4bb2f811935048d37d067d56bfd
 - kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-authoring/pom.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-test-plan
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-test-plan/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ui-tests-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
+- kind: project-relative
   target: cursor
   value: .agents/skills/advanced-verification
   runtime: null
@@ -4042,7 +4359,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:83aedd90b8fd81d3b91a074f302d4b1a60b0acb1da0a7a000d4284e9ca2b0e7c
+  content_hash: sha256:4934b6343c63a1bf6a432a3259cafa5deba115aed2fec5c06e21cdf512b10dd5
 - kind: project-relative
   target: cursor
   value: .agents/skills/advanced-verification/reference.md
@@ -4051,7 +4368,7 @@ deployments:
   owners:
   - ./backend/portal-backend/agent-packages/advanced-verification
   active_owner: ./backend/portal-backend/agent-packages/advanced-verification
-  content_hash: sha256:52dda12e1ed635e22428195bda1e30158663998a904cf0127cfbc42ddab7fb4e
+  content_hash: sha256:8b326de7a2b3dead33486b96177ba933d46cb2638b72a1cabee49f7e953cca7e
 - kind: project-relative
   target: cursor
   value: .agents/skills/analyze-migration
@@ -5185,7 +5502,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:1ca79fce52fe3b9998a27112f10271cd9304f7d0c35c48b86af8acd5daabd158
+  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-ci-failure-triage
@@ -5413,6 +5730,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: cursor
+  value: .agents/skills/apihub-go-developer/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-developer
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: cursor
   value: .agents/skills/apihub-go-developer/SKILL.md
   runtime: null
   scope: project
@@ -5438,6 +5764,15 @@ deployments:
   - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
   active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
   content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/apihub-go-self-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/apihub-go-self-review
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-go-self-review/SKILL.md
@@ -5482,7 +5817,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-landing-refresh
   active_owner: ./agent-packages/apihub-landing-refresh
-  content_hash: sha256:4652b932a8baee821757e5c4cff7f493e94c4156a873aeba34845f1966854b0b
+  content_hash: sha256:c3b3935bff8c1ade6137b17d7053309eb39c9dc46910a0ec44d59eb62d26484d
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-mui-coding
@@ -5503,6 +5838,24 @@ deployments:
   content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
 - kind: project-relative
   target: cursor
+  value: .agents/skills/apihub-openapi-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/apihub-openapi-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+- kind: project-relative
+  target: cursor
   value: .agents/skills/apihub-pr-review
   runtime: null
   scope: project
@@ -5518,7 +5871,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f0d1dd7eb77bcb96247fe5b24be1fae886d4a5cf3ecf157e141616d9bfaf0fc5
+  content_hash: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-react-coding
@@ -5537,6 +5890,24 @@ deployments:
   - ./frontend/ui/agent-packages/apihub-react-coding
   active_owner: ./frontend/ui/agent-packages/apihub-react-coding
   content_hash: sha256:f42afce4d303b7732a8bf9fe9381e2e9c1d1a476b30c8443dc57d3803ca51e92
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/apihub-release-announce
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/apihub-release-announce/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-release-announce
+  active_owner: ./agent-packages/apihub-release-announce
+  content_hash: sha256:9206021296d018a99e60e0395d117186abf259c8c8aae22bdb25f0cfc5d6040a
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-task
@@ -5572,7 +5943,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-typescript-coding
   active_owner: ./frontend/ui/agent-packages/apihub-typescript-coding
-  content_hash: sha256:75ba9af21aa2a9dc158ca6868b8b64753bb118400eb54f45a0918c221339829d
+  content_hash: sha256:c2016813ad3d159b436c6aea75ab27d289a7aa78a48d79a95228d0ece30cf23a
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-ui-authoring
@@ -5608,7 +5979,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-unit-testing
   active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:4991f89f62e47e6ed3fa136f1974331dcd04311d837eedadb95c26345587faa4
+  content_hash: sha256:47faa352762c78b927d072fc27e137843b4235c9f7d9c506a92b0c59b3b3e862
 - kind: project-relative
   target: cursor
   value: .agents/skills/ddlapi-authoring
@@ -5674,13 +6045,22 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: cursor
+  value: .agents/skills/english-developer-style/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: cursor
   value: .agents/skills/english-developer-style/SKILL.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
   active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
-  content_hash: sha256:9fa75b769c101eb4f90927c80414e96c41ba6db1b10937dc612ebffaba8043fc
+  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
 - kind: project-relative
   target: cursor
   value: .agents/skills/github-ticket-implementation-planner
@@ -5690,6 +6070,15 @@ deployments:
   - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
   active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
   content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/github-ticket-implementation-planner/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  active_owner: netcracker/qubership-apihub-ci/agent-packages/github-ticket-implementation-planner
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: cursor
   value: .agents/skills/github-ticket-implementation-planner/SKILL.md
@@ -5762,6 +6151,15 @@ deployments:
   - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
   active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
   content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/markdown-line-length-120/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  active_owner: netcracker/qubership-ai-packages/agent-packages/markdown-line-length-120
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 - kind: project-relative
   target: cursor
   value: .agents/skills/markdown-line-length-120/SKILL.md
@@ -5906,6 +6304,69 @@ deployments:
   - ./tests/postman-collections/agent-packages/postman-e2e-followup
   active_owner: ./tests/postman-collections/agent-packages/postman-e2e-followup
   content_hash: sha256:86015d721b3f518ac64716b035d93c536d1ea4bb2f811935048d37d067d56bfd
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-authoring/pom.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-test-plan
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-test-plan/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-testing
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: null
+- kind: project-relative
+  target: cursor
+  value: .agents/skills/ui-tests-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:0ff719dbb26daf48425c9481ca35643fae3123710b74c008a25e06b9ce77116f
 - kind: project-relative
   target: cursor
   value: .cursor/agents/frontend-verifier.md
@@ -6250,6 +6711,15 @@ deployments:
   content_hash: sha256:8660a9a963537dd903bdaa1c494831dc3a98a54fd277b35e8fc8b0fe1322ed90
 - kind: project-relative
   target: cursor
+  value: .cursor/rules/apihub-openapi-authoring.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:58c5f38dbf98159f42b1122c6da6e0c5e572ef9272e697c962a118889f88b86e
+- kind: project-relative
+  target: cursor
   value: .cursor/rules/apihub-react-coding.mdc
   runtime: null
   scope: project
@@ -6283,7 +6753,7 @@ deployments:
   owners:
   - ./frontend/ui/agent-packages/apihub-unit-testing
   active_owner: ./frontend/ui/agent-packages/apihub-unit-testing
-  content_hash: sha256:fba862077a2901db9c6c12f7e114782fa1486d8fcc4c956e96d5663d39bbc002
+  content_hash: sha256:81ab36c16eb521d55fd97fb0189b12c7343598b73ad8a8b5f780cc747844eedf
 - kind: project-relative
   target: cursor
   value: .cursor/rules/backend-config-defaults.mdc
@@ -6509,6 +6979,24 @@ deployments:
   - netcracker/qubership-apihub-ci/agent-packages/go-conventions
   active_owner: netcracker/qubership-apihub-ci/agent-packages/go-conventions
   content_hash: sha256:df38408f6cd2e5550ed3340eaaa4cf706a2a1ceca5b44b1f02adc50942eaba61
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/ui-tests-authoring.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-authoring
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
+  content_hash: sha256:f750aab942c30d5db5ad3f51e5e30b1f6c7bee84071a5b6ebf74bebab19f700f
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/ui-tests-testing.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./tests/ui-tests/agent-packages/ui-tests-testing
+  active_owner: ./tests/ui-tests/agent-packages/ui-tests-testing
+  content_hash: sha256:690cdfe7a43ee40a05573a2b3abc3ea3ecce5efa5c3054c2193a81f0888144d8
 - kind: project-relative
   target: opencode
   value: .opencode/agents/frontend-verifier.md

@@ -18,6 +18,10 @@ needed a meeting to settle, record it. ADRs are written for maintainers who were
 | [0008](./0008-documentation-architecture-and-docs-site.md) | Documentation architecture and the docs site | Accepted |
 | [0009](./0009-pages-published-from-develop.md) | Pages, except the Storybooks, are published from `develop` | Accepted |
 | [0010](./0010-renovate-for-dependency-updates.md) | Renovate for dependency updates | Accepted |
+| [0011](./0011-pr-board-test-stack.md) | PR board test stack | Proposed |
+| [0012](./0012-pr-board-replaces-pr-report.md) | PR board replaces the CI repository's PR report | Proposed |
+| [0013](./0013-monaco-workers-from-vite-worker-imports.md) | Monaco workers from the Vite worker imports | Proposed |
+| [0014](./0014-autonomous-agent-openai-models.md) | OpenAI default models for the AI Autonomous agent | Accepted |
 
 ## Add an ADR
 

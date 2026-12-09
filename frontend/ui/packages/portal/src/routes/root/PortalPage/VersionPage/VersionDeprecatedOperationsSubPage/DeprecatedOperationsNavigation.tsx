@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import * as React from 'react'
 import { memo, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { SelfManagedOperationFilters } from '../SelfManagedOperationFilters'
 import { useDeprecatedSummary } from './useDeprecatedSummary'
 import { useDefaultOperationFilterControllers } from '../useDefaultOperationFilterControllers'

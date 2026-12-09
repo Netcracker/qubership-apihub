@@ -22,7 +22,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import type { Dispatch, FC } from 'react'
 import React, { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { GroupsOperationsComparisonSearchParams, OperationsComparisonSearchParams } from '../../../../NavigationProvider'
 import { useNavigation } from '../../../../NavigationProvider'
 import { useTextSearchParam } from '../../../useTextSearchParam'

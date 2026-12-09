@@ -1,6 +1,6 @@
 import { type FC, memo, useCallback, useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useLocation, useSearchParam } from 'react-use'
 
 import {

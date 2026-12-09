@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -72,7 +73,6 @@ func NewScoringTaskProcessor(
 		executorId:                executorId,
 		runningTasks:              make(map[string]bool),
 		attemptSlots:              make(chan struct{}, maxConcurrentScoringAttempts),
-		startRun:                  func(run func()) { utils.SafeAsync(run) },
 		attemptTimeout:            scoringAttemptTimeout,
 		restartCountRetryInterval: scoringTaskWorkInterval,
 		scoringTaskNotify:         scoringTaskNotify,
@@ -104,23 +104,10 @@ func NewScoringTaskProcessor(
 	utils.SafeAsync(func() {
 		t := time.NewTicker(scoringTaskWorkInterval)
 		defer t.Stop()
-		p.workLoop(ctx, t.C)
-	})
-}
-
-// workLoop recovers every tick on its own, for a panic before any attempt starts; each attempt recovers itself. The
-// loop must keep running while the heartbeat keeps the leases alive.
-func (p *scoringTaskProcessorImpl) workLoop(ctx context.Context, ticks <-chan time.Time) {
-	for range ticks {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Errorf("Scoring work tick failed with panic: %v\n%s", r, debug.Stack())
-				}
-			}()
+		for range t.C {
 			p.processTick(ctx)
-		}()
-	}
+		}
+	})
 }
 
 type scoringTaskProcessorImpl struct {
@@ -138,7 +125,6 @@ type scoringTaskProcessorImpl struct {
 	runningTasksMu            sync.Mutex
 	runningTasks              map[string]bool
 	attemptSlots              chan struct{}
-	startRun                  func(run func())
 	attemptTimeout            time.Duration
 	restartCountRetryInterval time.Duration
 
@@ -156,7 +142,12 @@ func (p *scoringTaskProcessorImpl) acquireTasks(ctx context.Context) {
 			return
 		}
 		if exhausted {
-			p.failScoringTask(ctx, *task, nil, exhaustedTaskDetails(task.Details))
+			score, err := p.scoringRepo.GetScoringForVersion(ctx, task.PackageId, task.Version, task.Revision)
+			if err != nil {
+				log.Errorf("Failed to mark scoring task %s as failed, retrying on the next tick: %s", task.Id, err)
+				continue
+			}
+			p.failScoringTask(ctx, *task, score, exhaustedTaskDetails(task.Details))
 			continue
 		}
 		log.Debugf("Scoring task %s for [ %s | %s@%d ] is claimed", task.Id, task.PackageId, task.Version, task.Revision)
@@ -164,6 +155,13 @@ func (p *scoringTaskProcessorImpl) acquireTasks(ctx context.Context) {
 }
 
 func (p *scoringTaskProcessorImpl) processTick(ctx context.Context) {
+	// Recovers here so that a panic in one tick is logged and the next tick still runs; otherwise it would end the
+	// goroutine that calls processTick, and the owned tasks would keep their leases through the heartbeat but never run.
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("Scoring work tick failed with panic: %v\n%s", r, debug.Stack())
+		}
+	}()
 	tasks, err := p.scoringTaskRepo.GetProcessingTasks(ctx, p.executorId)
 	if err != nil {
 		log.Errorf("Failed to get owned scoring tasks: %s", err)
@@ -179,30 +177,34 @@ func (p *scoringTaskProcessorImpl) processTick(ctx context.Context) {
 		}
 		// Waits for a free slot: the attempts share the connection pool with the lease refreshes of all task types.
 		p.attemptSlots <- struct{}{}
-		p.startRun(func() {
-			// The slot stays taken until the restart count is updated, so no attempt of this task starts while a failure is unrecorded.
-			defer func() {
-				p.runningTasksMu.Lock()
-				delete(p.runningTasks, task.Id)
-				p.runningTasksMu.Unlock()
-				<-p.attemptSlots
-			}()
-			attemptCtx, cancel := context.WithTimeout(ctx, p.attemptTimeout)
-			defer cancel()
-			// attemptFailed gets the context without the deadline, so an attempt that timed out still records its failure.
-			if attemptErrors, err := p.runAttempt(attemptCtx, task.Id); err != nil {
-				if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
-					err = errors.Join(&exception.CustomError{
-						Status:    http.StatusGatewayTimeout,
-						Code:      exception.ScoringAttemptTimeout,
-						Message:   exception.ScoringAttemptTimeoutMsg,
-						Debug:     fmt.Sprintf("task %s exceeded %s", task.Id, p.attemptTimeout),
-						Retriable: true,
-					}, err)
-				}
-				p.attemptFailed(ctx, task.Id, err, attemptErrors)
-			}
+		utils.SafeAsync(func() {
+			p.runTask(ctx, task.Id)
 		})
+	}
+}
+
+func (p *scoringTaskProcessorImpl) runTask(ctx context.Context, taskId string) {
+	// The slot stays taken until the restart count is updated, so no attempt of this task starts while a failure is unrecorded.
+	defer func() {
+		p.runningTasksMu.Lock()
+		delete(p.runningTasks, taskId)
+		p.runningTasksMu.Unlock()
+		<-p.attemptSlots
+	}()
+	attemptCtx, cancel := context.WithTimeout(ctx, p.attemptTimeout)
+	defer cancel()
+	// attemptFailed gets the context without the deadline, so an attempt that timed out still records its failure.
+	if attemptErrors, err := p.runAttempt(attemptCtx, taskId); err != nil {
+		if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
+			err = errors.Join(&exception.CustomError{
+				Status:    http.StatusGatewayTimeout,
+				Code:      exception.ScoringAttemptTimeout,
+				Message:   exception.ScoringAttemptTimeoutMsg,
+				Debug:     fmt.Sprintf("task %s exceeded %s", taskId, p.attemptTimeout),
+				Retriable: true,
+			}, err)
+		}
+		p.attemptFailed(ctx, taskId, err, attemptErrors)
 	}
 }
 
@@ -279,40 +281,38 @@ func (p *scoringTaskProcessorImpl) runAttempt(ctx context.Context, taskId string
 	if score == nil || score.ValidationProcessId != task.ValidationProcessId || !score.PartsFinished() {
 		return nil, nil
 	}
-	// Load lint state before CompleteScoring opens its transaction, so completedErrorKind can
-	// classify a QualityCheck-only failure without querying the database while holding row locks.
-	var lintTask *entity.VersionLintTask
-	var docTasks []entity.DocumentLintTask
-	if onlyQualityCheckFailed(&score.ProcessDetails) {
-		lintTask, docTasks, err = p.loadLintState(ctx, task.ValidationProcessId)
-		if err != nil {
-			return nil, err
-		}
+	checks := &score.ProcessDetails
+	checks.ProcessStatus = view.ScoringProcessSuccess
+	if checks.PublicationIntegrity.ProcessStatus == view.ScoringProcessError ||
+		checks.BackwardsCompatibility.ProcessStatus == view.ScoringProcessError ||
+		checks.QualityCheck.ProcessStatus == view.ScoringProcessError {
+		checks.ProcessStatus = view.ScoringProcessError
 	}
-	var debugLines []string
-	status, err := p.scoringTaskRepo.CompleteScoring(ctx, *task, func(row *entity.VersionScore) view.ErrorKind {
-		checks := &row.ProcessDetails
-		checks.ProcessStatus = view.ScoringProcessSuccess
-		if checks.PublicationIntegrity.ProcessStatus == view.ScoringProcessError ||
-			checks.BackwardsCompatibility.ProcessStatus == view.ScoringProcessError ||
-			checks.QualityCheck.ProcessStatus == view.ScoringProcessError {
-			checks.ProcessStatus = view.ScoringProcessError
+	recomputeOverallStatus(score)
+	details := strings.Join(score.FlattenDebug(), "; ")
+	var errorKind view.ErrorKind
+	if checks.ProcessStatus == view.ScoringProcessError {
+		var lintTask *entity.VersionLintTask
+		var docTasks []entity.DocumentLintTask
+		if onlyQualityCheckFailed(checks) {
+			lintTask, docTasks, err = p.loadLintState(ctx, task.ValidationProcessId)
+			if err != nil {
+				return nil, err
+			}
 		}
-		recomputeOverallStatus(row)
-		debugLines = row.FlattenDebug()
-		if checks.ProcessStatus == view.ScoringProcessSuccess {
-			return ""
-		}
-		return p.completedErrorKind(checks, lintTask, docTasks)
-	})
+		errorKind = p.completedErrorKind(checks, lintTask, docTasks)
+	}
+	written, err := p.scoringTaskRepo.CompleteScoring(ctx, *task, *score, details, errorKind)
 	if err != nil {
 		return nil, wrapDBError(err)
 	}
-	switch status {
-	case view.ScoringProcessSuccess:
-		log.Infof("Scoring task %s for [ %s | %s@%d ] is completed", task.Id, task.PackageId, task.Version, task.Revision)
-	case view.ScoringProcessError:
-		log.Errorf("Scoring task %s for [ %s | %s@%d ] failed: %s", task.Id, task.PackageId, task.Version, task.Revision, strings.Join(debugLines, "; "))
+	if written {
+		switch score.ProcessDetails.ProcessStatus {
+		case view.ScoringProcessSuccess:
+			log.Infof("Scoring task %s for [ %s | %s@%d ] is completed", task.Id, task.PackageId, task.Version, task.Revision)
+		case view.ScoringProcessError:
+			log.Errorf("Scoring task %s for [ %s | %s@%d ] failed: %s", task.Id, task.PackageId, task.Version, task.Revision, details)
+		}
 	}
 	return nil, nil
 }
@@ -423,36 +423,34 @@ func (p *scoringTaskProcessorImpl) runQualityCheck(ctx context.Context, task ent
 	if len(newTasks) == 0 && status == score.ProcessDetails.QualityCheck.ProcessStatus {
 		return false, nil
 	}
-	lintFinished := lintTask != nil && status.IsTerminal()
-	written, err := p.scoringTaskRepo.UpdateQualityCheck(ctx, task, handledIds, func(row *entity.VersionScore) {
-		quality := &row.ProcessDetails.QualityCheck
-		if !quality.ProcessStatus.IsTerminal() {
-			if quality.Details == nil {
-				quality.Details = map[view.OpApiType][]view.QualityCheckDetails{}
-			}
-			for apiType, entries := range details {
-				quality.Details[apiType] = append(quality.Details[apiType], entries...)
-			}
-			quality.ProcessStatus = status
-			if status == view.ScoringProcessError {
-				quality.Debug = append(quality.Debug, cause)
-			}
-			if lintFinished {
-				if unavailable := unavailableRequiredResults(quality.Details); unavailable > 0 {
-					quality.ProcessStatus = view.ScoringProcessError
-					quality.Debug = append(quality.Debug, fmt.Sprintf("%d required lint result(s) unavailable", unavailable))
-				}
-			}
-			if quality.ProcessStatus == view.ScoringProcessError && len(quality.Details) == 0 {
-				quality.Details = nil
-			}
+	quality := score.ProcessDetails.QualityCheck
+	if quality.Details == nil {
+		quality.Details = map[view.OpApiType][]view.QualityCheckDetails{}
+	} else {
+		quality.Details = maps.Clone(quality.Details)
+	}
+	for apiType, entries := range details {
+		quality.Details[apiType] = append(slices.Clip(quality.Details[apiType]), entries...)
+	}
+	quality.ProcessStatus = status
+	quality.Debug = slices.Clip(quality.Debug)
+	if status == view.ScoringProcessError {
+		quality.Debug = append(quality.Debug, cause)
+	}
+	if lintTask != nil && status.IsTerminal() {
+		if unavailable := unavailableRequiredResults(quality.Details); unavailable > 0 {
+			quality.ProcessStatus = view.ScoringProcessError
+			quality.Debug = append(quality.Debug, fmt.Sprintf("%d required lint result(s) unavailable", unavailable))
 		}
-		recomputeOverallStatus(row)
-	})
+	}
+	if quality.ProcessStatus == view.ScoringProcessError && len(quality.Details) == 0 {
+		quality.Details = nil
+	}
+	written, err := p.scoringTaskRepo.UpdateQualityCheck(ctx, task, handledIds, quality)
 	if err != nil {
 		return false, wrapDBError(err)
 	}
-	if written == nil {
+	if !written {
 		log.Infof("Scoring task %s: quality check write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
 		return true, nil
 	}
@@ -520,17 +518,14 @@ func (p *scoringTaskProcessorImpl) runPublicationIntegrityCheck(ctx context.Cont
 	defer recoverPanicAsError(task.Id, &err)
 
 	integrity := calculatePublicationIntegrity(versionContent)
-	written, err := p.scoringTaskRepo.UpdateScore(ctx, task, func(row *entity.VersionScore) {
-		if check := &row.ProcessDetails.PublicationIntegrity; !check.ProcessStatus.IsTerminal() {
-			check.Details = &integrity
-			check.ProcessStatus = view.ScoringProcessSuccess
-		}
-		recomputeOverallStatus(row)
+	written, err := p.scoringTaskRepo.UpdatePublicationIntegrity(ctx, task, view.PublicationIntegrityCheck{
+		ProcessStatus: view.ScoringProcessSuccess,
+		Details:       &integrity,
 	})
 	if err != nil {
 		return false, wrapDBError(err)
 	}
-	if written == nil {
+	if !written {
 		log.Infof("Scoring task %s: publication integrity write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
 		return true, nil
 	}
@@ -544,17 +539,14 @@ func (p *scoringTaskProcessorImpl) runBackwardsCompatibilityCheck(ctx context.Co
 	if err != nil {
 		return false, err
 	}
-	written, err := p.scoringTaskRepo.UpdateScore(ctx, task, func(row *entity.VersionScore) {
-		if check := &row.ProcessDetails.BackwardsCompatibility; !check.ProcessStatus.IsTerminal() {
-			check.Details = bwc
-			check.ProcessStatus = view.ScoringProcessSuccess
-		}
-		recomputeOverallStatus(row)
+	written, err := p.scoringTaskRepo.UpdateBackwardsCompatibility(ctx, task, view.BackwardsCompatibilityCheck{
+		ProcessStatus: view.ScoringProcessSuccess,
+		Details:       bwc,
 	})
 	if err != nil {
 		return false, wrapDBError(err)
 	}
-	if written == nil {
+	if !written {
 		log.Infof("Scoring task %s: backwards compatibility write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
 		return true, nil
 	}
@@ -562,66 +554,59 @@ func (p *scoringTaskProcessorImpl) runBackwardsCompatibilityCheck(ctx context.Co
 }
 
 func (p *scoringTaskProcessorImpl) failScoringTask(ctx context.Context, task entity.VersionScoringTask, score *entity.VersionScore, details string) {
-	var lintTask *entity.VersionLintTask
-	var docTasks []entity.DocumentLintTask
+	if score == nil || score.ValidationProcessId != task.ValidationProcessId {
+		log.Infof("Scoring task %s: failure write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
+		return
+	}
+	checks := &score.ProcessDetails
+	errorKind := view.ErrorKindNotRetriable
 	if task.ErrorKind == view.ErrorKindRetriable {
-		if score == nil {
-			var err error
-			score, err = p.scoringRepo.GetScoringForVersion(ctx, task.PackageId, task.Version, task.Revision)
-			if err != nil {
-				log.Errorf("Failed to get score for scoring task %s, retrying on the next tick: %s", task.Id, err)
-				return
-			}
-		}
-		if score != nil && score.ValidationProcessId == task.ValidationProcessId &&
-			score.ProcessDetails.QualityCheck.ProcessStatus == view.ScoringProcessError {
-			var err error
-			lintTask, docTasks, err = p.loadLintState(ctx, task.ValidationProcessId)
+		errorKind = view.ErrorKindRetriable
+		if checks.QualityCheck.ProcessStatus == view.ScoringProcessError {
+			lintTask, docTasks, err := p.loadLintState(ctx, task.ValidationProcessId)
 			if err != nil {
 				log.Errorf("Failed to load lint state for scoring task %s, retrying on the next tick: %s", task.Id, err)
 				return
 			}
+			errorKind = p.qualityCheckErrorKind(&checks.QualityCheck, lintTask, docTasks)
 		}
 	}
-
-	var debugLines []string
-	failed, err := p.scoringTaskRepo.ScoringFailed(ctx, task, details, func(row *entity.VersionScore) view.ErrorKind {
-		checks := &row.ProcessDetails
-		qualityAlreadyFailed := checks.QualityCheck.ProcessStatus == view.ScoringProcessError
-		var errs entity.ScoringAttemptErrors
-		if task.LastAttemptErrors != nil {
-			errs = *task.LastAttemptErrors
+	var errs entity.ScoringAttemptErrors
+	if task.LastAttemptErrors != nil {
+		errs = *task.LastAttemptErrors
+	}
+	failedSections := 0
+	sectionsWithError := 0
+	if !checks.PublicationIntegrity.ProcessStatus.IsTerminal() {
+		checks.PublicationIntegrity.ProcessStatus = view.ScoringProcessError
+		failedSections++
+		if errs.PublicationIntegrity != "" {
+			checks.PublicationIntegrity.Debug = append(checks.PublicationIntegrity.Debug, errs.PublicationIntegrity)
+			sectionsWithError++
 		}
-		failedSections := 0
-		sectionsWithError := 0
-		failSection := func(status *view.ScoringProcessStatus, sectionDebug *[]string, sectionErr string) {
-			if status.IsTerminal() {
-				return
-			}
-			*status = view.ScoringProcessError
-			failedSections++
-			if sectionErr != "" {
-				*sectionDebug = append(*sectionDebug, sectionErr)
-				sectionsWithError++
-			}
+	}
+	if !checks.BackwardsCompatibility.ProcessStatus.IsTerminal() {
+		checks.BackwardsCompatibility.ProcessStatus = view.ScoringProcessError
+		failedSections++
+		if errs.BackwardsCompatibility != "" {
+			checks.BackwardsCompatibility.Debug = append(checks.BackwardsCompatibility.Debug, errs.BackwardsCompatibility)
+			sectionsWithError++
 		}
-		failSection(&checks.PublicationIntegrity.ProcessStatus, &checks.PublicationIntegrity.Debug, errs.PublicationIntegrity)
-		failSection(&checks.BackwardsCompatibility.ProcessStatus, &checks.BackwardsCompatibility.Debug, errs.BackwardsCompatibility)
-		failSection(&checks.QualityCheck.ProcessStatus, &checks.QualityCheck.Debug, errs.QualityCheck)
-		if failedSections == 0 || sectionsWithError < failedSections {
-			checks.Debug = append(checks.Debug, scoringTaskFailedDebugPrefix+details)
+	}
+	if !checks.QualityCheck.ProcessStatus.IsTerminal() {
+		checks.QualityCheck.ProcessStatus = view.ScoringProcessError
+		failedSections++
+		if errs.QualityCheck != "" {
+			checks.QualityCheck.Debug = append(checks.QualityCheck.Debug, errs.QualityCheck)
+			sectionsWithError++
 		}
-		checks.ProcessStatus = view.ScoringProcessError
-		recomputeOverallStatus(row)
-		debugLines = row.FlattenDebug()
-		if task.ErrorKind != view.ErrorKindRetriable {
-			return view.ErrorKindNotRetriable
-		}
-		if qualityAlreadyFailed {
-			return p.qualityCheckErrorKind(&checks.QualityCheck, lintTask, docTasks)
-		}
-		return view.ErrorKindRetriable
-	})
+	}
+	if failedSections == 0 || sectionsWithError < failedSections {
+		checks.Debug = append(checks.Debug, scoringTaskFailedDebugPrefix+details)
+	}
+	checks.ProcessStatus = view.ScoringProcessError
+	recomputeOverallStatus(score)
+	failed, err := p.scoringTaskRepo.ScoringFailed(ctx, task, *score, details, errorKind)
 	if err != nil {
 		log.Errorf("Failed to mark scoring task %s as failed, retrying on the next tick: %s", task.Id, err)
 		return
@@ -630,7 +615,7 @@ func (p *scoringTaskProcessorImpl) failScoringTask(ctx context.Context, task ent
 		log.Infof("Scoring task %s: failure write refused; task ownership was lost or the score row was replaced or deleted", task.Id)
 		return
 	}
-	log.Errorf("Scoring task %s for [ %s | %s@%d ] failed: %s; debug: %s", task.Id, task.PackageId, task.Version, task.Revision, details, strings.Join(debugLines, "; "))
+	log.Errorf("Scoring task %s for [ %s | %s@%d ] failed: %s; debug: %s", task.Id, task.PackageId, task.Version, task.Revision, details, strings.Join(score.FlattenDebug(), "; "))
 }
 
 func exhaustedTaskDetails(lastError string) string {

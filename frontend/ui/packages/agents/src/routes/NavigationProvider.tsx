@@ -2,8 +2,8 @@ import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useContext, useState } from 'react'
 import { createEventBus, slot } from 'ts-event-bus'
 import { useEvent } from 'react-use'
-import { generatePath, useNavigate } from 'react-router-dom'
-import type { Path } from '@remix-run/router'
+import { generatePath, useNavigate } from 'react-router'
+import type { Path } from 'react-router'
 import { AGENT_PAGE_PATH_PATTERN, NAMESPACE_PAGE_PATH_PATTERN } from './routes'
 import type { SearchParam, WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -91,7 +91,7 @@ export function getNamespacePath({
   mode,
   search,
 }: NamespaceDetail): Partial<Path> {
-  const namespaceId = encodeURIComponent(namespaceKey)
+  const namespaceId = namespaceKey
   return {
     pathname: `${generatePath(NAMESPACE_PAGE_PATH_PATTERN, { agentId, namespaceId })}/${mode}`,
     search: search ? `${optionalSearchParams(search)}` : undefined,

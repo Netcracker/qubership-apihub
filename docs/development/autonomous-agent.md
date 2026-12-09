@@ -483,7 +483,7 @@ uses. Answers to questions and the replies of `/agent ci_check` are always new c
 ### Signatures
 
 A comment that reports the result of an AI run ends with one line, for example
-`<sub>🤖 gpt-6.1-sol high in=12k cached=40k out=3k usd=0.083</sub>`: the model without its provider prefix, the
+`<sub>🤖 gpt-6.2-sol high in=12k cached=40k out=3k usd=0.083</sub>`: the model without its provider prefix, the
 effort, the input, cached, and output tokens (`k` for thousands), and the cost in USD. A comment that shows the results
 of several runs signs the sum of all of them. A comment without a cost record has no signature. The inline comments of
 a review have none. The comments do not show a running total any more; `/agent cost` shows the full table.
@@ -547,7 +547,8 @@ the scripts are in [`tools/agent/`](../../tools/agent/).
 | `AGENT_LOG_LEVEL` | variable | opencode's own log level in the job log: `DEBUG`, `INFO` (default), `WARN`, or `ERROR` |
 
 The review model and the implement model must differ: the agent refuses to start otherwise. `AGENT_MODEL_TRIAGE` is the
-model of `/agent ci_check`; its default is `openai/gpt-6.1-sol:medium`.
+model of `/agent ci_check`; its default is `openai/gpt-6.1-terra:medium`. The default model selection is recorded in
+[ADR 0014](../internal/adr/0014-autonomous-agent-openai-models.md).
 
 ## When something goes wrong
 

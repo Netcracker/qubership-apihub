@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/client"
@@ -261,99 +260,100 @@ func (r *scoringTaskRepoStub) CloseLostTask(_ context.Context, taskId string, ex
 	return nil
 }
 
-func (r *scoringTaskRepoStub) withOwnedScore(task entity.VersionScoringTask, write func(row *entity.VersionScore, owned *entity.VersionScoringTask) error) (*entity.VersionScore, error) {
+func (r *scoringTaskRepoStub) withOwnedScore(task entity.VersionScoringTask, write func(row *entity.VersionScore, owned *entity.VersionScoringTask) error) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	owned := r.ownedLocked(task.Id, task.ExecutorId)
-	if owned == nil {
-		return nil, nil
+	if owned == nil || owned.RestartCount != task.RestartCount {
+		return false, nil
 	}
 	score, ok := r.scores[task.Revision]
 	if !ok {
-		return nil, nil
+		return false, nil
 	}
 	score.mu.Lock()
 	defer score.mu.Unlock()
 	if score.row == nil || score.row.ValidationProcessId != task.ValidationProcessId {
-		return nil, nil
+		return false, nil
 	}
 	row := detachedScore(score.row)
 	if err := write(row, owned); err != nil {
-		return nil, err
+		return false, err
 	}
-	score.row = row
+	score.row = detachedScore(row)
 	score.writes++
-	return detachedScore(row), nil
+	return true, nil
 }
 
-func (r *scoringTaskRepoStub) UpdateScore(_ context.Context, task entity.VersionScoringTask, apply func(score *entity.VersionScore)) (*entity.VersionScore, error) {
+func (r *scoringTaskRepoStub) UpdatePublicationIntegrity(_ context.Context, task entity.VersionScoringTask, check view.PublicationIntegrityCheck) (bool, error) {
 	if r.updateScoreFault != nil {
 		if refused, err := r.updateScoreFault(); refused || err != nil {
-			return nil, err
+			return false, err
 		}
 	}
 	return r.withOwnedScore(task, func(row *entity.VersionScore, _ *entity.VersionScoringTask) error {
-		apply(row)
+		row.ProcessDetails.PublicationIntegrity = check
 		return nil
 	})
 }
 
-func (r *scoringTaskRepoStub) UpdateQualityCheck(_ context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, apply func(score *entity.VersionScore)) (*entity.VersionScore, error) {
+func (r *scoringTaskRepoStub) UpdateBackwardsCompatibility(_ context.Context, task entity.VersionScoringTask, check view.BackwardsCompatibilityCheck) (bool, error) {
+	if r.updateScoreFault != nil {
+		if refused, err := r.updateScoreFault(); refused || err != nil {
+			return false, err
+		}
+	}
+	return r.withOwnedScore(task, func(row *entity.VersionScore, _ *entity.VersionScoringTask) error {
+		row.ProcessDetails.BackwardsCompatibility = check
+		return nil
+	})
+}
+
+func (r *scoringTaskRepoStub) UpdateQualityCheck(_ context.Context, task entity.VersionScoringTask, handledDocTaskIds []string, check view.QualityCheck) (bool, error) {
 	if r.updateQualityFault != nil {
 		if refused, err := r.updateQualityFault(); refused || err != nil {
-			return nil, err
+			return false, err
 		}
 	}
 	return r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
-		apply(row)
+		row.ProcessDetails.QualityCheck = check
 		owned.HandledDocTaskIds = slices.Clone(handledDocTaskIds)
 		return nil
 	})
 }
 
-func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, complete func(score *entity.VersionScore) view.ErrorKind) (view.ScoringProcessStatus, error) {
+func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
 	if r.beforeComplete != nil {
 		if err := r.beforeComplete(); err != nil {
-			return "", err
+			return false, err
 		}
 	}
-	var status view.ScoringProcessStatus
-	_, err := r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
-		if !row.PartsFinished() {
-			return nil
-		}
-		errorKind := complete(row)
-		if row.ProcessDetails.ProcessStatus == view.ScoringProcessSuccess {
-			errorKind = ""
-		} else if errorKind != view.ErrorKindRetriable {
-			errorKind = view.ErrorKindNotRetriable
-		}
-		owned.Status = view.TaskStatus(row.ProcessDetails.ProcessStatus)
-		owned.Details = strings.Join(row.FlattenDebug(), "; ")
+	return r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
+		row.Status = score.Status
+		row.Reasons = score.Reasons
+		row.ProcessDetails = score.ProcessDetails
+		owned.Status = view.TaskStatus(score.ProcessDetails.ProcessStatus)
+		owned.Details = details
 		owned.ErrorKind = errorKind
-		status = row.ProcessDetails.ProcessStatus
 		return nil
 	})
-	return status, err
 }
 
-func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, details string, apply func(score *entity.VersionScore) view.ErrorKind) (bool, error) {
-	score, err := r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
+func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
+	return r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
 		if len(r.scoringFailedErrs) > 0 {
 			err := r.scoringFailedErrs[0]
 			r.scoringFailedErrs = r.scoringFailedErrs[1:]
 			return err
 		}
-		errorKind := apply(row)
-		if errorKind != view.ErrorKindRetriable {
-			errorKind = view.ErrorKindNotRetriable
-		}
+		row.Status = score.Status
+		row.Reasons = score.Reasons
+		row.ProcessDetails = score.ProcessDetails
 		owned.Status = view.TaskStatusError
 		owned.Details = details
 		owned.ErrorKind = errorKind
 		return nil
 	})
-	return score != nil, err
 }
 
 type apihubClientStub struct {

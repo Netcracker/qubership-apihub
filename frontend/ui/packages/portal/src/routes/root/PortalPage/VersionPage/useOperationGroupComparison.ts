@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useState } from 'react'
 import { getOperationGroups } from './useOperationGroups'
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'

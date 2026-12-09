@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import {
   type McpCollection,
@@ -40,8 +40,8 @@ async function downloadMcpEntitiesAsExcel(
   const response = await portalRequestBlob(
     `${
       generatePath(pathPattern, {
-        packageId: encodeURIComponent(packageKey),
-        versionId: encodeURIComponent(version),
+        packageId: packageKey,
+        versionId: version,
         entity: mcpCollectionToApiSegment(collection),
       })
     }?${queryParams}`,

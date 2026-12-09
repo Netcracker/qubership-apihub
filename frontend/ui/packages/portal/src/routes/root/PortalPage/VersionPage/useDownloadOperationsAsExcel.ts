@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
 import type { Key } from '@portal/entities/keys'
 import { useShowErrorNotification } from '../../BasePage/Notification'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { portalRequestBlob } from '@portal/utils/requests'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import type { ApiAudience, ApiKind } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
@@ -69,8 +69,8 @@ export const downloadOperationsAsExcel = async (
   const response = await portalRequestBlob(
     `${
       generatePath(pathPattern, {
-        packageId: encodeURIComponent(packageId),
-        versionId: encodeURIComponent(versionId),
+        packageId: packageId,
+        versionId: versionId,
         apiType: apiType,
       })
     }${deprecatedPath}?${queryParams}`,

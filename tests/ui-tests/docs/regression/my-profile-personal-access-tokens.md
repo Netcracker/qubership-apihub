@@ -2,6 +2,8 @@
 
 ## [PAT-1] PAT page overview
 
+- **Automation:** automated (`P-PRF-1`; direct `/portal/profile/personal-access-tokens` deep link and Exit fallback in `P-PRF-2`)
+
 | Step    | ER |
 | ----------- | ----------- |
 |1. Navigate to package in Portal |Summary of package is shown|
