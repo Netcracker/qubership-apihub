@@ -35,7 +35,7 @@ public class JapicmpJarComparator implements JarComparator {
         runner.compare(oldJar, newJar, outputXml, options);
 
         try {
-            JapicmpResult result = JapicmpXmlParser.parse(outputXml, fullApi);
+            JapicmpResult result = JapicmpXmlParser.parse(outputXml, fullApi, newJar);
             LOG.info("Parsed {} changes", result.changes().size());
             return result;
         } finally {

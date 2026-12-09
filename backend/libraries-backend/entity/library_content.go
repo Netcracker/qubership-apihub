@@ -83,7 +83,7 @@ func MakeLibraryClassView(ent LibraryClassEntity) view.LibraryClass {
 		Kind:             view.ClassKind(ent.Kind),
 		QualifiedName:    ent.QualifiedName,
 		PackageName:      ent.PackageName,
-		Modifiers:        ent.Modifiers,
+		Modifiers:        nonNilStrings(ent.Modifiers),
 		Deprecated:       ent.Deprecated,
 		MethodCount:      ent.MethodCount,
 		ConstructorCount: ent.ConstructorCount,
@@ -97,7 +97,14 @@ func MakeLibraryMethodView(ent LibraryMethodEntity) view.LibraryMethod {
 		MethodId:   ent.MethodId,
 		Name:       ent.Name,
 		Signature:  ent.Signature,
-		Modifiers:  ent.Modifiers,
+		Modifiers:  nonNilStrings(ent.Modifiers),
 		Deprecated: ent.Deprecated,
 	}
+}
+
+func nonNilStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }

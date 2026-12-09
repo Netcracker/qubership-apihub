@@ -48,6 +48,25 @@ class JapicmpXmlParserTest {
             assertThat(change.changeTypes()).contains("ANNOTATION_DEPRECATED_ADDED");
             assertThat(change.breaking()).isFalse();
             assertThat(change.semver()).isEqualTo("PATCH");
+            assertThat(change.name()).isEqualTo("US_ASCII");
+            assertThat(change.type()).isEqualTo("java.nio.charset.Charset");
+            assertThat(change.modifiers()).containsExactly("public", "static", "final");
+            assertThat(change.deprecated()).isTrue();
+            assertThat(change.enumConstant()).isFalse();
+        });
+    }
+
+    @Test
+    void parsesGuavaFixtureClassModifiersAndSuperclass() {
+        JapicmpResult result = JapicmpXmlParser.parse(guavaFixture(), false);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.google.common.base.Joiner");
+            assertThat(change.member()).isNull();
+            assertThat(change.modifiers()).contains("public");
+            assertThat(change.superclass()).isNull();
+            assertThat(change.interfaces()).isEmpty();
+            assertThat(change.deprecated()).isFalse();
         });
     }
 
@@ -202,6 +221,37 @@ class JapicmpXmlParserTest {
 
     private static Path miniFixture() {
         return resource("/japicmp/mini-report.xml");
+    }
+
+    private static Path inventoryFixture() {
+        return resource("/japicmp/inventory-report.xml");
+    }
+
+    @Test
+    void inventoryFixtureEmitsHierarchyModifiersAndDefaultMethod() {
+        JapicmpResult result = JapicmpXmlParser.parse(inventoryFixture(), true);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Color");
+            assertThat(change.member()).isNull();
+            assertThat(change.modifiers()).containsExactly("public", "final");
+            assertThat(change.superclass()).isEqualTo("java.lang.Enum");
+            assertThat(change.interfaces()).isEmpty();
+        });
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Repository");
+            assertThat(change.member()).isNull();
+            assertThat(change.deprecated()).isTrue();
+            assertThat(change.interfaces()).containsExactly("java.io.Serializable", "java.lang.AutoCloseable");
+        });
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Repository");
+            assertThat(change.elementType()).isEqualTo("METHOD");
+            assertThat(change.name()).isEqualTo("find");
+            assertThat(change.modifiers()).containsExactly("public", "default");
+        });
+        assertThat(result.changes()).filteredOn(change -> "FIELD".equals(change.elementType()))
+                .allSatisfy(change -> assertThat(change.enumConstant()).isFalse());
     }
 
     private static Path resource(String name) {

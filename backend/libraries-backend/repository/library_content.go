@@ -36,8 +36,9 @@ type LibraryContentRepository interface {
 	GetClassData(ctx context.Context, dataHash string) ([]byte, error)
 	// ListMethodData returns the stored method bodies by data hash in one query.
 	ListMethodData(ctx context.Context, dataHashes []string) (map[string][]byte, error)
-	// ListClassIds returns every class id indexed for one library version, for resolving type links in signatures.
-	ListClassIds(ctx context.Context, libraryId, version string) (map[string]struct{}, error)
+	// ListClassKinds returns every class id of one library version mapped to its kind, for resolving type
+	// links in signatures and hierarchy fields.
+	ListClassKinds(ctx context.Context, libraryId, version string) (map[string]view.ClassKind, error)
 }
 
 func NewLibraryContentRepository(cp db.ConnectionProvider) LibraryContentRepository {
@@ -260,19 +261,19 @@ func (l libraryContentRepositoryImpl) ListClasses(ctx context.Context, libraryId
 	return result, nil
 }
 
-func (l libraryContentRepositoryImpl) ListClassIds(ctx context.Context, libraryId, version string) (map[string]struct{}, error) {
+func (l libraryContentRepositoryImpl) ListClassKinds(ctx context.Context, libraryId, version string) (map[string]view.ClassKind, error) {
 	rows := make([]entity.LibraryClassEntity, 0)
 	err := l.cp.GetConnection().ModelContext(ctx, &rows).
-		Column("class_id").
+		Column("class_id", "kind").
 		Where("library_id = ?", libraryId).
 		Where("version = ?", version).
 		Select()
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err
 	}
-	inventory := make(map[string]struct{}, len(rows))
+	inventory := make(map[string]view.ClassKind, len(rows))
 	for _, ent := range rows {
-		inventory[ent.ClassId] = struct{}{}
+		inventory[ent.ClassId] = view.ClassKind(ent.Kind)
 	}
 	return inventory, nil
 }

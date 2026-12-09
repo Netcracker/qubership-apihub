@@ -429,12 +429,17 @@ func TestInventoryBuilder(t *testing.T) {
 		ElementType:      view.ElementTypeInterface,
 		Status:           view.ChangeStatusUnchanged,
 		BinaryCompatible: boolPtr(true),
+		Modifiers:        []string{"public", "abstract"},
+		Interfaces:       []string{"java.io.Closeable"},
+		DeprecatedFlag:   boolPtr(true),
 	})
 	builder.add(view.ApiChange{
 		ClassName:   "com.example.Service",
 		ElementType: view.ElementTypeMethod,
 		Member:      "void run(int)",
+		Name:        "run",
 		Status:      view.ChangeStatusUnchanged,
+		Modifiers:   []string{"public", "default"},
 	})
 	builder.add(view.ApiChange{
 		ClassName:   "com.example.Service",
@@ -443,10 +448,15 @@ func TestInventoryBuilder(t *testing.T) {
 		Status:      view.ChangeStatusUnchanged,
 	})
 	builder.add(view.ApiChange{
-		ClassName:   "com.example.Service",
-		ElementType: view.ElementTypeField,
-		Member:      "int retries",
-		Status:      view.ChangeStatusUnchanged,
+		ClassName:      "com.example.Service",
+		ElementType:    view.ElementTypeField,
+		Member:         "int retries",
+		Name:           "retries",
+		Type:           "int",
+		Status:         view.ChangeStatusUnchanged,
+		Modifiers:      []string{"public"},
+		DeprecatedFlag: boolPtr(false),
+		EnumConstant:   boolPtr(false),
 	})
 	builder.add(view.ApiChange{
 		ClassName:   "com.example.Service",
@@ -485,6 +495,32 @@ func TestInventoryBuilder(t *testing.T) {
 	}
 	if service.PackageName != "com.example" {
 		t.Errorf("got package name %q, want %q", service.PackageName, "com.example")
+	}
+	if len(service.Modifiers) != 2 || service.Modifiers[0] != "public" || !service.Deprecated {
+		t.Errorf("class modifiers/deprecated: %+v", service)
+	}
+	var classBody struct {
+		Interfaces []string `json:"interfaces"`
+		Fields     []struct {
+			Name         string   `json:"name"`
+			Type         string   `json:"type"`
+			Modifiers    []string `json:"modifiers"`
+			EnumConstant *bool    `json:"enumConstant"`
+		} `json:"fields"`
+	}
+	for _, data := range content.ClassData {
+		if data.DataHash == service.DataHash {
+			if err := json.Unmarshal(data.Data, &classBody); err != nil {
+				t.Fatalf("class body: %v", err)
+			}
+			break
+		}
+	}
+	if len(classBody.Interfaces) != 1 || classBody.Interfaces[0] != "java.io.Closeable" {
+		t.Errorf("class body interfaces: %+v", classBody.Interfaces)
+	}
+	if len(classBody.Fields) != 1 || classBody.Fields[0].Name != "retries" || classBody.Fields[0].Type != "int" {
+		t.Errorf("class body fields: %+v", classBody.Fields)
 	}
 	if content.Classes[1].Kind != string(view.ClassKindClass) {
 		t.Errorf("a class without a class-level entry should default to 'class', got %q", content.Classes[1].Kind)

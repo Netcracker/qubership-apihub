@@ -50,6 +50,21 @@ type ApiChange struct {
 	Breaking         bool       `json:"breaking"`
 	Semver           string     `json:"semver,omitempty"`
 	UsedBy           []UsageRef `json:"usedBy,omitempty"`
+	// Modifiers are the effective modifiers jdiff emits for the element (public, static, …).
+	Modifiers []string `json:"modifiers,omitempty"`
+	// DeprecatedFlag is set when the report carries an explicit @Deprecated presence flag. Prefer
+	// Deprecated() over reading this field.
+	DeprecatedFlag *bool `json:"deprecated,omitempty"`
+	// Superclass is the fully-qualified superclass of a class-level entry; empty when absent.
+	Superclass string `json:"superclass,omitempty"`
+	// Interfaces are the fully-qualified interfaces a class implements (or an interface extends).
+	Interfaces []string `json:"interfaces,omitempty"`
+	// Name is the simple name of a field, method, or constructor.
+	Name string `json:"name,omitempty"`
+	// Type is the fully-qualified erased field type.
+	Type string `json:"type,omitempty"`
+	// EnumConstant is set on field entries when the report knows the ACC_ENUM flag.
+	EnumConstant *bool `json:"enumConstant,omitempty"`
 }
 
 type UsageRef struct {
@@ -116,12 +131,21 @@ func classKindOf(classType string) ClassKind {
 	return ClassKindClass
 }
 
-// Deprecated reports whether this entry marks the element as newly deprecated.
+// Deprecated reports whether this entry marks the element as deprecated. An explicit report flag wins;
+// otherwise the legacy ANNOTATION_DEPRECATED_ADDED change type is used.
 func (c ApiChange) Deprecated() bool {
+	if c.DeprecatedFlag != nil {
+		return *c.DeprecatedFlag
+	}
 	for _, changeType := range c.ChangeTypes {
 		if changeType == DeprecatedChangeType {
 			return true
 		}
 	}
 	return false
+}
+
+// IsEnumConstant reports whether a field entry is an enum constant.
+func (c ApiChange) IsEnumConstant() bool {
+	return c.EnumConstant != nil && *c.EnumConstant
 }

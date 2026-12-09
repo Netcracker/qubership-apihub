@@ -503,9 +503,8 @@ paths:
       description: |
         Queue an `import` build for a version of an already-tracked library and return its `buildId`.
         The library's existing `repository` and `coordinates` resolve the artifact to pull. This request supplies
-        the version string, the `status` the version is created with (`draft` or `release`), and the
-        `previousVersion` the comparison is computed against. An empty `previousVersion` imports the version
-        with no comparison.
+        the version string, the `status` the version is created with (`draft` or `release`), and, optionally, the
+        `previousVersion` the comparison is computed against.
         The build runs asynchronously through the [java build worker loop](#tag/Builders). When it completes, the
         service creates the version, its classes, its methods, and its comparison, in one transaction. Until then
         the version does not exist: poll `GET /api/v1/builds/{buildId}/status` until `status` is `complete` or
@@ -717,13 +716,20 @@ paths:
         - Versions
       summary: Update library version
       description: |
-        Update the status and the labels of an imported version.
-        A field that is omitted stays unchanged. An empty `labels` array replaces the labels with none.
-        The array is replaced as a whole.
+        Partially update a version's status and labels, as `portal-backend`'s
+        `PATCH /api/v2/packages/{packageId}/versions/{version}` does (there the labels field is `versionLabels`; the
+        library API uses `labels` everywhere). An omitted field stays unchanged; `labels` replaces the whole list,
+        and `[]` clears it. The comparison and the content are not rebuilt.
 
-        Changing `status` requires the manage permission of the new status: `manage_draft_version` for
-        `draft`, and `manage_release_version` for `release`. Changing `labels` requires the manage permission
-        of the version's current status. A request that changes both requires both permissions.
+        Permissions follow the package rule: `status` requires the permission of the new status
+        (`manage_draft_version` for `draft`, `manage_release_version` for `release`), and `labels` requires the
+        permission of the current status; a request with both needs both.
+
+        Unlike a package release, releasing a library version has no extra checks: a library version exists only
+        after a successful import, so it has no build errors; there is no release name pattern; and the previous
+        version may be a draft.
+
+        Errors: an empty body answers `400` `10`; an unknown `status` answers `400` `7`.
       operationId: patchLibraryVersion
       requestBody:
         required: true
@@ -1261,10 +1267,7 @@ paths:
       summary: Search libraries
       description: |
         Full-text search over library name, alias, description, and coordinates inside one workspace.
-        `workspace` is the top-level package id and must not contain a dot. A library is returned only when
-        its parent package is one of the visibility roots portal-backend computes for that workspace, or a
-        descendant of one. A workspace whose default role is `none` stays out of the result for a caller
-        who cannot read it.
+        A library is returned only when its parent package is visible in that workspace.
       operationId: searchLibraries
       parameters:
         - name: workspace
@@ -1315,9 +1318,7 @@ paths:
       summary: Search classes and methods
       description: |
         Full-text search over `library_class_search` / `library_method_search` inside one workspace (see
-        data model). `workspace` is required and is the same top-level package id as
-        `GET /api/v1/search/libraries`. A class is returned only when that library's parent is visible in
-        the workspace. It does not federate with `portal-backend`'s operation search.
+        data model). It does not federate with `portal-backend`'s operation search.
       operationId: searchClasses
       parameters:
         - name: workspace
@@ -1714,10 +1715,9 @@ components:
           $ref: "#/components/schemas/LibraryCoordinates"
         defaultRole:
           description: |
-            Role id from the portal-backend catalogue, stored in lowercase the same way a package stores it
-            (`viewer`, `editor`, `admin`, `none`, or a custom role id). Every authenticated user holds this
-            role on the library; an API key does not. The caller must be allowed to assign the role, and an
-            unknown id is rejected. Omitted means `viewer`.
+            Role id from the portal-backend catalogue, stored in lowercase (`viewer`, `editor`, `admin`,
+            `none`, or a custom role id). Every authenticated user holds this role on the library; an API key
+            does not. Omitted means `viewer`.
           type: string
           default: "viewer"
     LibraryUpdate:
@@ -1729,9 +1729,7 @@ components:
         description:
           type: string
         defaultRole:
-          description: |
-            Role id from the portal-backend catalogue, stored in lowercase. Every authenticated user holds
-            this role on the library; an API key does not. The caller must be allowed to assign the role.
+          description: Role id from the portal-backend catalogue, stored in lowercase.
           type: string
     Library:
       allOf:
@@ -1848,9 +1846,14 @@ components:
             type: string
         previousVersion:
           description: |
-            Version of this library the comparison is computed against. An empty value imports the version with no
-            comparison. A non-empty value must be an imported version other than `version`; its status does not
-            matter, because the diff build resolves both artifacts from the registry.
+            Version of this library the comparison is computed against, as in `portal-backend`'s publish
+            (`previousVersion` in its build config):
+
+            - **omitted or `""`**: no comparison. The service does not pick a predecessor itself; a caller that wants
+              the latest release sends it (the UI preselects it and sends `""` for "No previous version");
+            - **a version**: that version. It must be an imported version other than `version`; its status does not
+              matter, because the diff build resolves both artifacts from the registry. An unknown version answers
+              `400` `3105`, and `version` itself answers `400` `9`.
           type: string
           example: "2.17.0"
     LibraryVersionPatch:
@@ -1980,7 +1983,6 @@ components:
         - version
         - previousLibraryId
         - previousVersion
-        - changeCounts
       properties:
         comparisonId:
           type: string
@@ -1993,20 +1995,8 @@ components:
         previousVersion:
           type: string
         changeCounts:
-          description: >-
-            Counts per change type (`added`, `removed`, `changed`, `deprecated`) and severity
-            (`breaking`, `non-breaking`, `annotation`). Every key is present. A key with no changes is 0.
+          description: Counts per `changeType`/`severity`.
           type: object
-          additionalProperties:
-            type: integer
-          example:
-            added: 0
-            removed: 0
-            changed: 0
-            deprecated: 0
-            breaking: 0
-            non-breaking: 0
-            annotation: 0
         openCount:
           type: integer
         noContent:
@@ -2228,12 +2218,50 @@ components:
           type: string
         coordinatesKey:
           type: string
+    JavaModifier:
+      type: string
+      description: |
+        A Java modifier of a class, method, or field: the effective modifiers from the class file, as `javap`
+        prints them. Implicit modifiers are included: interface methods are `public abstract`, interface fields
+        and enum constants are `public static final`, and an enum is `final`. `default` is derived for an
+        interface method that is neither `abstract` nor `static`. Only public and protected API is listed, so
+        `private` and package-private never occur.
+      enum:
+        - public
+        - protected
+        - abstract
+        - static
+        - final
+        - default
+        - synchronized
+        - transient
+        - volatile
+    TypeLink:
+      type: object
+      description: |
+        A reference to a class by name, for fields that point at another class (superclass, interfaces).
+        `classId` and `kind` are present together when the class is in this version, so the UI can link it and
+        show its kind; a class outside the version (for example `java.lang.Object`) has only `qualifiedName`.
+      required:
+        - qualifiedName
+      properties:
+        qualifiedName:
+          description: Fully qualified, erased name, for example `java.util.AbstractList`.
+          type: string
+        classId:
+          description: Present when the class is in this version; the UI links to `classes/{classId}`.
+          type: string
+        kind:
+          description: Kind of the class, present exactly when `classId` is present.
+          allOf:
+            - $ref: "#/components/schemas/ClassKindEnum"
     LibraryClass:
       type: object
       required:
         - classId
         - kind
         - qualifiedName
+        - modifiers
         - deprecated
         - methodCount
         - constructorCount
@@ -2248,9 +2276,13 @@ components:
         packageName:
           type: string
         modifiers:
+          description: |
+            Modifiers of the class, for example `["public", "abstract"]`. Always present and always includes
+            the access modifier (`public` or `protected`). The UI shows them in API Reference and uses them to
+            explain breaking changes such as "class became final".
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/JavaModifier"
         deprecated:
           type: boolean
         methodCount:
@@ -2283,6 +2315,13 @@ components:
             Present when the same fully-qualified name exists in this version's class inventory (`GET .../classes`);
             the UI can link to `classes/{classId}`.
           type: string
+        kind:
+          description: |
+            Kind of the linked class, present exactly when `classId` is present. The UI shows the type with the
+            right kind (interface, enum, annotation, record) in signatures; without it every linked type is
+            shown as a class until its page opens.
+          allOf:
+            - $ref: "#/components/schemas/ClassKindEnum"
     LibraryMethod:
       type: object
       required:
@@ -2290,6 +2329,7 @@ components:
         - methodId
         - name
         - signature
+        - modifiers
         - deprecated
       properties:
         classId:
@@ -2306,9 +2346,13 @@ components:
           items:
             $ref: "#/components/schemas/SignatureTypeRef"
         modifiers:
+          description: |
+            Modifiers of the method or constructor, for example `["public", "static"]`. Always present and
+            always includes the access modifier. Tells the user how to call the member (static or instance) and
+            whether it can be overridden (`final`) or must be implemented (`abstract`, not `default`).
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/JavaModifier"
         deprecated:
           type: boolean
     LibraryClassDetails:
@@ -2320,7 +2364,23 @@ components:
             - constructors
             - fields
             - nestedClasses
+            - interfaces
           properties:
+            superclass:
+              description: |
+                Direct superclass. Absent for `java.lang.Object`, interfaces, and annotations. For an enum or a
+                record it is `java.lang.Enum` or `java.lang.Record`. The class header shows and links it as
+                `extends`.
+              allOf:
+                - $ref: "#/components/schemas/TypeLink"
+            interfaces:
+              type: array
+              description: |
+                Interfaces the class implements directly (for an interface: the interfaces it extends), in
+                declaration order. Always present; `[]` when there are none. The class header shows and links
+                them as `implements` or `extends`.
+              items:
+                $ref: "#/components/schemas/TypeLink"
             nestedClasses:
               type: array
               description: Classes declared directly inside the class. Deeper levels are listed by their own class.
@@ -2353,12 +2413,43 @@ components:
       type: object
       required:
         - classId
+        - name
+        - type
         - signature
+        - modifiers
+        - deprecated
+        - enumConstant
       properties:
         classId:
           type: string
-        signature:
+        name:
+          description: Simple name of the field, for example `RUNTIME`. The UI must not parse it from `signature`.
           type: string
+        type:
+          description: |
+            Declared type of the field, fully qualified and erased (no generics), with array brackets, exactly as
+            in `signature`, for example `java.util.Map` or `java.lang.String[]`.
+          type: string
+        signature:
+          description: Display form `<type> <name>`. Kept for display and for `typeRefs` offsets.
+          type: string
+        modifiers:
+          description: |
+            Modifiers of the field, for example `["public", "static", "final"]`. Always present and always
+            includes the access modifier.
+          type: array
+          items:
+            $ref: "#/components/schemas/JavaModifier"
+        deprecated:
+          description: |
+            True when the field is marked `@Deprecated` (or has the Deprecated class file attribute), as for
+            classes and methods. Keeps API Reference consistent with a `deprecated` change on the Changes tab.
+          type: boolean
+        enumConstant:
+          description: |
+            True when the field is an enum constant (the `ACC_ENUM` flag). False for every other field, including
+            a static field of the enum's own type such as `public static final Color DEFAULT = RED`.
+          type: boolean
         typeRefs:
           description: Java type tokens from the field signature and whether each type can be linked in this version.
           type: array

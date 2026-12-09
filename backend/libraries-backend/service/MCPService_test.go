@@ -179,11 +179,11 @@ func (singleClassRepository) ListMethodData(_ context.Context, _ []string) (map[
 }
 
 func (singleClassRepository) GetClassData(_ context.Context, _ string) ([]byte, error) {
-	return []byte(`{"fields":[{"className":"a.B","elementType":"FIELD","member":"int count"}]}`), nil
+	return []byte(`{"interfaces":[],"fields":[{"className":"a.B","elementType":"FIELD","member":"int count","name":"count","type":"int","modifiers":["public"],"deprecated":false,"enumConstant":false}]}`), nil
 }
 
-func (singleClassRepository) ListClassIds(_ context.Context, _, _ string) (map[string]struct{}, error) {
-	return map[string]struct{}{}, nil
+func (singleClassRepository) ListClassKinds(_ context.Context, _, _ string) (map[string]view.ClassKind, error) {
+	return map[string]view.ClassKind{}, nil
 }
 
 func TestContentServiceGetClass(t *testing.T) {
@@ -204,8 +204,11 @@ func TestContentServiceGetClass(t *testing.T) {
 	if len(class.Constructors) != 1 || class.Constructors[0].Signature != "B()" {
 		t.Errorf("constructors: got %+v", class.Constructors)
 	}
-	if len(class.Fields) != 1 || class.Fields[0].Signature != "int count" {
+	if len(class.Fields) != 1 || class.Fields[0].Signature != "int count" || class.Fields[0].Name != "count" || class.Fields[0].Type != "int" {
 		t.Errorf("fields: got %+v", class.Fields)
+	}
+	if class.Interfaces == nil {
+		t.Errorf("interfaces must be present, got nil")
 	}
 	if len(class.NestedClasses) != 1 || class.NestedClasses[0].ClassId != "cls-1$Inner" || class.NestedClasses[0].Kind != view.ClassKindInterface {
 		t.Errorf("nested classes: got %+v", class.NestedClasses)

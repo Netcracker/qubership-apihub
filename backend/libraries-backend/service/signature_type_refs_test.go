@@ -1,12 +1,16 @@
 package service
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
+)
 
 func TestSignatureTypeRefsMarksInventoryHits(t *testing.T) {
-	inventory := map[string]struct{}{
-		"com.fasterxml.jackson.databind.node.JsonNodeFactory":       {},
-		"com.fasterxml.jackson.databind.DeserializationContext":     {},
-		"com.fasterxml.jackson.core.JsonParser$Feature":           {},
+	inventory := map[string]view.ClassKind{
+		"com.fasterxml.jackson.databind.node.JsonNodeFactory":   view.ClassKindClass,
+		"com.fasterxml.jackson.databind.DeserializationContext": view.ClassKindClass,
+		"com.fasterxml.jackson.core.JsonParser$Feature":         view.ClassKindEnum,
 	}
 	signature := "com.fasterxml.jackson.core.JsonParser getParser()"
 	refs := signatureTypeRefs(signature, inventory)
@@ -21,5 +25,8 @@ func TestSignatureTypeRefsMarksInventoryHits(t *testing.T) {
 	refs = signatureTypeRefs(signature, inventory)
 	if len(refs) != 1 || refs[0].ClassId != "com.fasterxml.jackson.databind.node.JsonNodeFactory" {
 		t.Fatalf("got %+v", refs)
+	}
+	if refs[0].Kind != view.ClassKindClass {
+		t.Fatalf("kind = %q, want class", refs[0].Kind)
 	}
 }

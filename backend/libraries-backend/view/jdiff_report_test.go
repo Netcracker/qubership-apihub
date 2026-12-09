@@ -35,3 +35,18 @@ func TestApiChangeKindFallsBackToClass(t *testing.T) {
 		t.Errorf("got kind %q, want %q", got, ClassKindClass)
 	}
 }
+
+func TestApiChangeDeprecatedPrefersExplicitFlag(t *testing.T) {
+	flag := false
+	change := ApiChange{
+		ChangeTypes:    []string{DeprecatedChangeType},
+		DeprecatedFlag: &flag,
+	}
+	if change.Deprecated() {
+		t.Fatal("explicit false must win over ANNOTATION_DEPRECATED_ADDED")
+	}
+	flag = true
+	if !change.Deprecated() {
+		t.Fatal("explicit true must be deprecated")
+	}
+}

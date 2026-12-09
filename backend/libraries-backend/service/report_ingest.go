@@ -328,14 +328,19 @@ func (b *inventoryBuilder) build() (repository.LibraryContent, error) {
 	for _, className := range b.order {
 		class := b.classes[className]
 
-		classBody, err := json.Marshal(map[string]interface{}{
+		classBodyMap := map[string]interface{}{
 			"qualifiedName": className,
 			"kind":          class.entry.Kind(),
 			"elementType":   class.entry.ElementType,
 			"details":       class.entry.Details,
 			"changeTypes":   class.entry.ChangeTypes,
+			"interfaces":    nonNilStringList(class.entry.Interfaces),
 			"fields":        class.fields,
-		})
+		}
+		if class.entry.Superclass != "" {
+			classBodyMap["superclass"] = class.entry.Superclass
+		}
+		classBody, err := json.Marshal(classBodyMap)
 		if err != nil {
 			return content, fmt.Errorf("failed to encode the body of class %s: %w", className, err)
 		}
@@ -364,6 +369,7 @@ func (b *inventoryBuilder) build() (repository.LibraryContent, error) {
 			Kind:             string(class.entry.Kind()),
 			QualifiedName:    className,
 			PackageName:      packageNameOf(className),
+			Modifiers:        nonNilStringList(class.entry.Modifiers),
 			Deprecated:       class.entry.Deprecated(),
 			MethodCount:      methodCount,
 			ConstructorCount: constructorCount,
@@ -384,14 +390,19 @@ func (b *inventoryBuilder) build() (repository.LibraryContent, error) {
 				})
 			}
 
+			methodName := method.Name
+			if methodName == "" {
+				methodName = methodNameOf(method.Member)
+			}
 			content.Methods = append(content.Methods, entity.LibraryMethodEntity{
 				LibraryId:  b.libraryId,
 				Version:    b.version,
 				ClassId:    className,
 				MethodId:   erasedMethodId(method.Member),
 				DataHash:   methodDataHash,
-				Name:       methodNameOf(method.Member),
+				Name:       methodName,
 				Signature:  method.Member,
+				Modifiers:  nonNilStringList(method.Modifiers),
 				Deprecated: method.Deprecated(),
 			})
 		}
@@ -422,7 +433,17 @@ func methodBodyOf(method view.ApiChange) map[string]interface{} {
 	if method.SourceCompatible != nil {
 		body["sourceCompatible"] = *method.SourceCompatible
 	}
+	if len(method.Modifiers) > 0 {
+		body["modifiers"] = method.Modifiers
+	}
 	return body
+}
+
+func nonNilStringList(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 func packageNameOf(qualifiedName string) string {

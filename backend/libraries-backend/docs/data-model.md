@@ -408,9 +408,10 @@ Two columns are kept for shape but carry less meaning than in `portal-backend`:
 
 - **`library_version_comparison.open_count`** equals the total number of changes. Nothing in this service reviews a
   change, so every change counts as open.
-- **`library_class.modifiers` and `library_method.modifiers` stay null.** The jdiff report carries modifier changes
-  only as prose in its `details` field, never as a list, so there is nothing to populate them from. The prose is kept
-  in the content-addressed body.
+- **`library_class.modifiers` and `library_method.modifiers` are filled on import** from the jdiff report's
+  structured `modifiers` list (effective modifiers as `javap` prints them). Versions imported before that report
+  field existed keep an empty array until they are imported again. Modifier *changes* still also appear as prose in
+  `details` for the Changes tab.
 
 Fields of a class have no normalised row: the data model has classes and methods only, so a `FIELD` entry is stored
 inside the class body and a field-level change is recorded as a class-level change with the member named in

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
@@ -60,7 +61,7 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 		return nil, err
 	}
 
-	inventory, err := c.contentRepository.ListClassIds(ctx, libraryId, version)
+	inventory, err := c.contentRepository.ListClassKinds(ctx, libraryId, version)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +94,7 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 
 	result := view.LibraryClassDetails{
 		LibraryClass: entity.MakeLibraryClassView(*classEnt),
+		Interfaces:   []view.TypeLink{},
 		Methods:      make([]view.LibraryMethod, 0, len(methodEnts)),
 		Constructors: make([]view.LibraryMethod, 0),
 		Fields:       make([]view.LibraryField, 0, classEnt.FieldCount),
@@ -118,17 +120,25 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 		return nil, err
 	}
 	var classBody struct {
-		Fields []view.ApiChange `json:"fields"`
+		Superclass string           `json:"superclass"`
+		Interfaces []string         `json:"interfaces"`
+		Fields     []view.ApiChange `json:"fields"`
 	}
 	if err := json.Unmarshal(classData, &classBody); err != nil {
 		return nil, fmt.Errorf("failed to decode the body of class %s: %w", classId, err)
 	}
+	if classBody.Superclass != "" {
+		link := typeLinkOf(classBody.Superclass, inventory)
+		result.Superclass = &link
+	}
+	if classBody.Interfaces != nil {
+		result.Interfaces = make([]view.TypeLink, 0, len(classBody.Interfaces))
+		for _, iface := range classBody.Interfaces {
+			result.Interfaces = append(result.Interfaces, typeLinkOf(iface, inventory))
+		}
+	}
 	for _, field := range classBody.Fields {
-		result.Fields = append(result.Fields, view.LibraryField{
-			ClassId:   classId,
-			Signature: field.Member,
-			TypeRefs:  signatureTypeRefs(field.Member, inventory),
-		})
+		result.Fields = append(result.Fields, libraryFieldOf(classId, field, inventory))
 	}
 
 	nestedEnts, err := c.contentRepository.ListNestedClasses(ctx, libraryId, version, classId)
@@ -143,6 +153,53 @@ func (c contentServiceImpl) GetClass(ctx context.Context, libraryId, version, cl
 		})
 	}
 	return &result, nil
+}
+
+func libraryFieldOf(classId string, field view.ApiChange, inventory map[string]view.ClassKind) view.LibraryField {
+	name := field.Name
+	fieldType := field.Type
+	if name == "" || fieldType == "" {
+		parsedName, parsedType := splitFieldSignature(field.Member)
+		if name == "" {
+			name = parsedName
+		}
+		if fieldType == "" {
+			fieldType = parsedType
+		}
+	}
+	signature := field.Member
+	if signature == "" && fieldType != "" && name != "" {
+		signature = fieldType + " " + name
+	}
+	return view.LibraryField{
+		ClassId:      classId,
+		Name:         name,
+		Type:         fieldType,
+		Signature:    signature,
+		Modifiers:    nonNilModifiers(field.Modifiers),
+		Deprecated:   field.Deprecated(),
+		EnumConstant: field.IsEnumConstant(),
+		TypeRefs:     signatureTypeRefs(signature, inventory),
+	}
+}
+
+func splitFieldSignature(signature string) (name, fieldType string) {
+	signature = strings.TrimSpace(signature)
+	if signature == "" {
+		return "", ""
+	}
+	lastSpace := strings.LastIndex(signature, " ")
+	if lastSpace < 0 {
+		return signature, ""
+	}
+	return signature[lastSpace+1:], signature[:lastSpace]
+}
+
+func nonNilModifiers(modifiers []string) []string {
+	if modifiers == nil {
+		return []string{}
+	}
+	return modifiers
 }
 
 func (c contentServiceImpl) checkVersionExists(ctx context.Context, libraryId, version string) error {
