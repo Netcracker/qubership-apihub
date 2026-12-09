@@ -1,12 +1,16 @@
-import type { FC } from 'react'
-import { memo } from 'react'
+import { type FC, memo, type ReactElement } from 'react'
 import { Box, IconButton, Link, Slide, Snackbar, SnackbarContent, Typography } from '@mui/material'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import InfoIcon from '@mui/icons-material/Info'
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
-import type { INFO_NOTIFICATION_TYPE } from '../../utils/notifications'
-import { ERROR_NOTIFICATION_TYPE, SUCCESS_NOTIFICATION_TYPE } from '../../utils/notifications'
+import {
+  ERROR_NOTIFICATION_TYPE,
+  INFO_NOTIFICATION_TYPE,
+  SUCCESS_NOTIFICATION_TYPE,
+  WARNING_NOTIFICATION_TYPE,
+} from '../../utils/notifications'
 import { CheckCircleIcon } from '../../icons/CheckCircleIcon'
+import { WarningFilledIcon } from '../../icons/WarningFilledIcon'
 
 export type NotificationData = {
   title: string
@@ -25,11 +29,19 @@ export type NotificationType =
   | typeof SUCCESS_NOTIFICATION_TYPE
   | typeof ERROR_NOTIFICATION_TYPE
   | typeof INFO_NOTIFICATION_TYPE
+  | typeof WARNING_NOTIFICATION_TYPE
 
 export type NotificationProps = NotificationData & Readonly<{
   open: boolean
   setOpen: (value: boolean) => void
 }>
+
+const NOTIFICATION_TYPE_ICON_MAP: Record<NotificationType, ReactElement> = {
+  [SUCCESS_NOTIFICATION_TYPE]: <CheckCircleIcon color="secondary" data-testid="SuccessIcon"/>,
+  [ERROR_NOTIFICATION_TYPE]: <ErrorOutlinedIcon color="error" data-testid="ErrorIcon"/>,
+  [INFO_NOTIFICATION_TYPE]: <InfoIcon color="primary"/>,
+  [WARNING_NOTIFICATION_TYPE]: <WarningFilledIcon color="warning"/>,
+}
 
 export const Notification: FC<NotificationProps> = memo<NotificationProps>((props) => {
   const {
@@ -56,13 +68,7 @@ export const Notification: FC<NotificationProps> = memo<NotificationProps>((prop
       <SnackbarContent
         message={
           <Box sx={{ display: 'flex' }}>
-            {
-              type === SUCCESS_NOTIFICATION_TYPE
-                ? <CheckCircleIcon color="secondary" data-testid="SuccessIcon"/>
-                : type === ERROR_NOTIFICATION_TYPE
-                  ? <ErrorOutlinedIcon color="error" data-testid="ErrorIcon"/>
-                  : <InfoIcon color="primary" data-testid="InfoIcon"/>
-            }
+            {NOTIFICATION_TYPE_ICON_MAP[type]}
             <Box sx={{ display: 'flex', flexDirection: 'column', ml: 1, pr: 3, overflow: 'hidden' }}>
               <Typography variant="subtitle1">{title}</Typography>
               {message && <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>{message}</Typography>}

@@ -11,6 +11,7 @@ import {
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
 import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
+import type { NotificationDetail } from '@netcracker/qubership-apihub-ui-shared/components/ExceptionSituationHandler'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -18,17 +19,20 @@ import { PUBLISH_STATUSES, VERSION_STATUSES } from '@netcracker/qubership-apihub
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 import type { VersionKey } from '@agents/entities/keys'
+import { useShowErrorNotification } from '../../../../BasePage/NotificationHandler'
 import {
   usePromotedVersions,
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { StepToolbar, StepToolbarFields } from '../StepToolbar'
+import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { BwcStatusFilter } from './BwcStatusFilter'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
 import {
   type BwcStatus,
   getBwcStatusCounts,
   getPromotionVersionError,
+  getPublicationFailedServiceKeys,
   getServiceKeysByBaselineVersion,
   getServicesOutsidePromotedVersions,
   type ServiceToPromote,
@@ -41,6 +45,11 @@ import { useServicesToPromote } from './useServicesToPromote'
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
+const VERSION_PROMOTION_FAILED_TITLE = 'Version promotion failed'
+const DISCOVERY_EXPIRED_MESSAGE =
+  'The discovery results have expired. Run the discovery again on the Discover Services step.'
+const PROMOTION_NOT_STARTED_MESSAGE =
+  'The promotion could not be started. Check that the agent is available in the selected cloud and namespace, then try again.'
 
 export const PromoteVersionStep: FC = memo(() => {
   const {
@@ -48,25 +57,32 @@ export const PromoteVersionStep: FC = memo(() => {
     setPromoteVersionFormData,
   } = usePromoteVersionFormData()
   const { promotedVersions, addPromotedVersion } = usePromotedVersions()
+  const showErrorNotification = useShowErrorNotification()
   const promoteVersion = usePromoteVersion({
     onPromoted: promotedVersion => {
       addPromotedVersion(promotedVersion)
       setPromoteVersionFormData(formData => ({ ...formData, status: undefined, version: '', serviceKeys: [] }))
     },
+    onFailed: isDiscoveryExpired => showErrorNotification(getPromotionFailedNotification(isDiscoveryExpired)),
   })
   const isRunning = useIsPromoteVersionStepRunning()
   const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
+  const allPublishDetails = usePromotedVersionPublicationDetails(promotedVersions)
 
   const listedServicesToPromote = areServicesToPromoteLoading ? EMPTY_SERVICES_TO_PROMOTE : servicesToPromote
   const servicesOutsidePromotedVersions = useMemo(
-    () => getServicesOutsidePromotedVersions(listedServicesToPromote, promotedVersions),
-    [listedServicesToPromote, promotedVersions],
+    () => getServicesOutsidePromotedVersions(listedServicesToPromote, promotedVersions, allPublishDetails),
+    [allPublishDetails, listedServicesToPromote, promotedVersions],
+  )
+  const publicationFailedServiceKeys = useMemo(
+    () => getPublicationFailedServiceKeys(promotedVersions, allPublishDetails),
+    [allPublishDetails, promotedVersions],
   )
   const versionPatternSplit = useMemo(
     () => (status !== undefined && version !== ''
-      ? splitByVersionPattern(servicesOutsidePromotedVersions, version, status)
+      ? splitByVersionPattern(servicesOutsidePromotedVersions, version, status, publicationFailedServiceKeys)
       : undefined),
-    [servicesOutsidePromotedVersions, status, version],
+    [publicationFailedServiceKeys, servicesOutsidePromotedVersions, status, version],
   )
   // A selected service that cannot be promoted with the status and the version keeps its key in the form data and is
   // not sent
@@ -202,3 +218,10 @@ const SearchAndFilter = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
   marginLeft: 'auto',
 }))
+
+function getPromotionFailedNotification(isDiscoveryExpired: boolean): NotificationDetail {
+  return {
+    title: VERSION_PROMOTION_FAILED_TITLE,
+    message: isDiscoveryExpired ? DISCOVERY_EXPIRED_MESSAGE : PROMOTION_NOT_STARTED_MESSAGE,
+  }
+}

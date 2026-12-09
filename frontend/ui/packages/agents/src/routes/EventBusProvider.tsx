@@ -13,6 +13,7 @@ import type { Service } from '@agents/entities/services'
 
 export const SHOW_SUCCESS_NOTIFICATION = 'show-success-notification'
 export const SHOW_ERROR_NOTIFICATION = 'show-error-notification'
+export const SHOW_WARNING_NOTIFICATION = 'show-warning-notification'
 export const SHOW_SPECIFICATION_DIALOG = 'show-specification-dialog'
 export const RUN_ROUTING_REPORT_DIALOG = 'run-routing-report-dialog'
 export const SHOW_PUBLICATION_ERROR_REPORT_DIALOG = 'show-publication-error-report-dialog'
@@ -34,6 +35,7 @@ export type ShowDocumentNotificationsDetail = {
 type EventBus = {
   showSuccessNotification: (detail: NotificationDetail) => void
   showErrorNotification: (detail: NotificationDetail) => void
+  showWarningNotification: (detail: NotificationDetail) => void
   showSpecificationDialog: (detail: AgentSpecificationDialogDetail) => void
   showChangeViewDialog: (detail: ChangeViewDialogDetail) => void
   showRunRoutingReportDialog: () => void
@@ -46,6 +48,7 @@ function eventBusProvider(): EventBus {
     events: {
       showSuccessNotification: slot<NotificationDetail>(),
       showErrorNotification: slot<NotificationDetail>(),
+      showWarningNotification: slot<NotificationDetail>(),
       showSpecificationDialog: slot<AgentSpecificationDialogDetail>(),
       showChangeViewDialog: slot<ChangeViewDialogDetail>(),
       showRunRoutingReportDialog: slot(),
@@ -60,6 +63,10 @@ function eventBusProvider(): EventBus {
 
   eventBus.showErrorNotification.on((detail: NotificationDetail) => {
     dispatchEvent(new CustomEvent(SHOW_ERROR_NOTIFICATION, { detail }))
+  })
+
+  eventBus.showWarningNotification.on((detail: NotificationDetail) => {
+    dispatchEvent(new CustomEvent(SHOW_WARNING_NOTIFICATION, { detail }))
   })
 
   eventBus.showSpecificationDialog.on((detail: AgentSpecificationDialogDetail) => {

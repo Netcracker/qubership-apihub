@@ -6,7 +6,7 @@ import { Box } from '@mui/material'
 import { UserPanel } from './UserPanel'
 import type { Theme } from '@mui/material/styles'
 import type { SystemStyleObject } from '@mui/system/styleFunctionSx/styleFunctionSx'
-import { ErrorNotificationHandler, SuccessNotificationHandler } from './NotificationHandler'
+import { ErrorNotificationHandler, SuccessNotificationHandler, WarningNotificationHandler } from './NotificationHandler'
 import { cutViewPortStyleCalculator } from '@netcracker/qubership-apihub-ui-shared/utils/themes'
 import { LogoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LogoIcon'
 import { AppHeader } from '@netcracker/qubership-apihub-ui-shared/components/AppHeader'
@@ -77,6 +77,7 @@ export const BasePage: FC = memo(() => {
           <Outlet/>
           <ErrorNotificationHandler/>
           <SuccessNotificationHandler/>
+          <WarningNotificationHandler/>
         </Box>
         {systemNotification && <MaintenanceNotification value={systemNotification}/>}
       </Box>

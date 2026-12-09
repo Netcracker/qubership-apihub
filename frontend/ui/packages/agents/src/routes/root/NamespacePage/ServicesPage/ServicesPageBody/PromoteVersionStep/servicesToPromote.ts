@@ -13,6 +13,7 @@ import {
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import {
   COMPLETE_PUBLISH_STATUS,
+  ERROR_PUBLISH_STATUS,
   type PublishDetails,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
@@ -151,19 +152,42 @@ export function getServicesToPromote({
 }
 
 /**
- * The services of a promote request that failed are returned; a service whose publication failed is not, since it
- * stays in its promoted version.
+ * Also returns the services of a promote request that failed and those whose publication failed, which leave their
+ * promoted version.
  */
 export function getServicesOutsidePromotedVersions(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   promotedVersions: ReadonlyArray<PromotedVersion>,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
 ): ReadonlyArray<ServiceToPromote> {
   const promotedServiceKeys = new Set(
-    promotedVersions.flatMap(({ configs }) =>
-      configs.flatMap(({ serviceConfigs }) => serviceConfigs.map(({ serviceId }) => serviceId)),
+    promotedVersions.flatMap(promotedVersion =>
+      getPromotedVersionServiceConfigs(promotedVersion, allPublishDetails).map(({ serviceId }) => serviceId),
     ),
   )
   return servicesToPromote.filter(({ service }) => !promotedServiceKeys.has(service.key))
+}
+
+/** Leaves out the configs of the services whose publication failed. */
+export function getPromotedVersionServiceConfigs(
+  { configs }: PromotedVersion,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): ReadonlyArray<ServiceConfig> {
+  return configs
+    .flatMap(({ serviceConfigs }) => serviceConfigs)
+    .filter(serviceConfig => !isPublicationFailed(allPublishDetails, serviceConfig))
+}
+
+export function getPublicationFailedServiceKeys(
+  promotedVersions: ReadonlyArray<PromotedVersion>,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): ReadonlySet<ServiceKey> {
+  return new Set(
+    promotedVersions
+      .flatMap(({ configs }) => configs.flatMap(({ serviceConfigs }) => serviceConfigs))
+      .filter(serviceConfig => isPublicationFailed(allPublishDetails, serviceConfig))
+      .map(({ serviceId }) => serviceId),
+  )
 }
 
 export function filterByBwcStatus(
@@ -205,13 +229,19 @@ export function getPromotionVersionError(
   return undefined
 }
 
+/**
+ * A service of `publicationFailedServiceKeys` stands among the not matching services whatever the status and the
+ * version.
+ */
 export function splitByVersionPattern(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   version: VersionKey,
   status: VersionStatus,
+  publicationFailedServiceKeys: ReadonlySet<ServiceKey>,
 ): VersionPatternSplit {
   const isMatching = (serviceToPromote: ServiceToPromote): boolean =>
-    status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version)
+    !publicationFailedServiceKeys.has(serviceToPromote.service.key) &&
+    (status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version))
   const matching = servicesToPromote.filter(isMatching)
   return {
     matching: matching,
@@ -295,4 +325,8 @@ function isPromotable(
 ): boolean {
   const hasSnapshotErrors = snapshotHasErrors || snapshotChangelogHasErrors
   return hasPromotionGrant(service, status) && (status !== RELEASE_VERSION_STATUS || !hasSnapshotErrors)
+}
+
+function isPublicationFailed(allPublishDetails: ReadonlyArray<PublishDetails>, serviceConfig: ServiceConfig): boolean {
+  return getServicePublishDetails(allPublishDetails, serviceConfig).status === ERROR_PUBLISH_STATUS
 }

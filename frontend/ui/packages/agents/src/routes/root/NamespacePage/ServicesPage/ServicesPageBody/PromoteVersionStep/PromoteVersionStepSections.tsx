@@ -38,6 +38,7 @@ import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
   type BwcStatus,
   filterByBwcStatus,
+  getPromotedVersionServiceConfigs,
   getVersionPatternName,
   type ServiceToPromote,
   type VersionPatternSplit,
@@ -129,7 +130,7 @@ const PROMOTE_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionService
   ...COMMON_SERVICE_COLUMNS,
 ]
 
-const PROMOTED_VERSION_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
+const PUBLICATION_COLUMNS: ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> = [
   ...PROMOTE_SERVICE_COLUMNS,
   PUBLISH_STATUS_COLUMN,
 ]
@@ -188,14 +189,23 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   )
 
   const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => {
+    const promotedServiceConfigs = promotedVersions.flatMap(({ configs }) =>
+      configs.flatMap(({ serviceConfigs }) => serviceConfigs),
+    )
+    // Below the promoted sections, only a service whose publication failed has a config
     const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
-      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(toServiceRowWithDocuments)
+      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(serviceToPromote => {
+        const serviceConfig = getServiceConfig(promotedServiceConfigs, serviceToPromote)
+        return serviceConfig
+          ? toServiceRowWithPublication(serviceToPromote, serviceConfig, allPublishDetails)
+          : toServiceRowWithDocuments(serviceToPromote)
+      })
     const promotedVersionSections = promotedVersions.map((promotedVersion, index) => ({
       id: `${PROMOTED_VERSION_SECTION_ID_PREFIX}${index + 1}`,
-      title: toPromotedVersionSummary(promotedVersion),
+      title: toPromotedVersionSummary(promotedVersion, allPublishDetails),
       // No status, as in the design; the empty place keeps the summary where the header of a snapshot has it
       status: null,
-      columns: PROMOTED_VERSION_COLUMNS,
+      columns: PUBLICATION_COLUMNS,
       link: serviceLink,
       rows: getPromotedVersionSectionRows(
         promotedVersion,
@@ -204,18 +214,20 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
       ),
     }))
     if (!versionPatternSplit) {
+      const servicesToPromoteRows = toRows(servicesOutsidePromotedVersions)
       return [
         ...promotedVersionSections,
         {
           id: SERVICES_TO_PROMOTE_SECTION_ID,
           title: 'Services to Promote',
           tooltip: SERVICES_TO_PROMOTE_TOOLTIP,
-          columns: PROMOTE_SERVICE_COLUMNS,
+          columns: getPromoteServiceColumns(servicesToPromoteRows),
           link: serviceLink,
-          rows: toRows(servicesOutsidePromotedVersions),
+          rows: servicesToPromoteRows,
         },
       ]
     }
+    const notMatchingRows = toRows(versionPatternSplit.notMatching)
     return [
       ...promotedVersionSections,
       {
@@ -231,9 +243,9 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
         id: NOT_MATCHING_PROMOTION_VERSION_SECTION_ID,
         title: 'Not Matching Promotion Version',
         tooltip: NOT_MATCHING_PROMOTION_VERSION_TOOLTIP,
-        columns: PROMOTE_SERVICE_COLUMNS,
+        columns: getPromoteServiceColumns(notMatchingRows),
         link: serviceLink,
-        rows: toRows(versionPatternSplit.notMatching),
+        rows: notMatchingRows,
       },
     ]
   }, [
@@ -274,9 +286,11 @@ function toServiceRowWithDocuments(serviceToPromote: ServiceToPromote): Promotio
 }
 
 function toPromotedVersionSummary(
-  { version, status, configs }: PromotedVersion,
+  promotedVersion: PromotedVersion,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
 ): ReadonlyArray<ServiceSectionSummaryItem> {
-  const serviceCount = configs.flatMap(config => config.serviceConfigs).length
+  const { version, status } = promotedVersion
+  const serviceCount = getPromotedVersionServiceConfigs(promotedVersion, allPublishDetails).length
   return [
     { label: PROMOTED_VERSION_SUMMARY_VERSION_LABEL, value: version },
     { label: PROMOTED_VERSION_SUMMARY_STATUS_LABEL, value: PUBLISH_STATUSES.get(status) ?? status },
@@ -285,24 +299,44 @@ function toPromotedVersionSummary(
 }
 
 function getPromotedVersionSectionRows(
-  { configs }: PromotedVersion,
+  promotedVersion: PromotedVersion,
   shownServicesToPromote: ReadonlyArray<ServiceToPromote>,
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): PromotionServiceRow[] {
-  const serviceConfigs = configs.flatMap(config => config.serviceConfigs)
+  const serviceConfigs = getPromotedVersionServiceConfigs(promotedVersion, allPublishDetails)
   return shownServicesToPromote.flatMap(serviceToPromote => {
-    const serviceConfig = serviceConfigs.find(({ serviceId }) => serviceId === serviceToPromote.service.key)
-    if (!serviceConfig) {
-      return []
-    }
-    const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
-    return [{
-      ...toServiceRowWithDocuments(serviceToPromote),
-      serviceConfig: serviceConfig,
-      publishDetails: publishDetails,
-      publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
-    }]
+    const serviceConfig = getServiceConfig(serviceConfigs, serviceToPromote)
+    return serviceConfig ? [toServiceRowWithPublication(serviceToPromote, serviceConfig, allPublishDetails)] : []
   })
+}
+
+function toServiceRowWithPublication(
+  serviceToPromote: ServiceToPromote,
+  serviceConfig: ServiceConfig,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): PromotionServiceRow {
+  const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
+  return {
+    ...toServiceRowWithDocuments(serviceToPromote),
+    serviceConfig: serviceConfig,
+    publishDetails: publishDetails,
+    publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
+  }
+}
+
+function getServiceConfig(
+  serviceConfigs: ReadonlyArray<ServiceConfig>,
+  { service }: ServiceToPromote,
+): ServiceConfig | undefined {
+  return serviceConfigs.find(({ serviceId }) => serviceId === service.key)
+}
+
+function getPromoteServiceColumns(
+  rows: ReadonlyArray<PromotionServiceRow>,
+): ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> {
+  return rows.some(({ publicationFailed }) => publicationFailed ?? false)
+    ? PUBLICATION_COLUMNS
+    : PROMOTE_SERVICE_COLUMNS
 }
 
 function getMatchingColumns(

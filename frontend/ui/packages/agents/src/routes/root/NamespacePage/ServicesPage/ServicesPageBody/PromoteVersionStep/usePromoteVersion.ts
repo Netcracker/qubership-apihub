@@ -9,7 +9,9 @@ import {
 
 import type { VersionKey } from '@agents/entities/keys'
 import { toPublishConfig } from '@agents/entities/publish-config'
+import { getServices } from '@agents/entities/services'
 import { publishSnapshot } from '@agents/entities/snapshots'
+import { NONE_DISCOVERY_STATUS } from '@agents/entities/statuses'
 import type { PromotedVersion } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { type SnapshotRequestTarget, useSnapshotRequestTarget } from '../CreateSnapshotStep/useCreateSnapshot'
 import { toPromotedVersion } from './servicesToPromote'
@@ -26,6 +28,8 @@ type PromoteVersionOptions = Readonly<{
 
 type PromoteVersionActions = Readonly<{
   onPromoted: (promotedVersion: PromotedVersion) => void
+  /** Runs when every promote request of the click failed. */
+  onFailed: (isDiscoveryExpired: boolean) => void
 }>
 
 export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersion {
@@ -34,9 +38,11 @@ export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersio
 
   const { mutate } = useMutation({
     ...getPromoteVersionMutationOptions(target, prefix),
-    // The mutation runs the callback also after the step unmounts, so a promotion answered after "Back" still gets
-    // its section
+    // The mutation runs the callbacks also after the step unmounts, so a promotion answered after "Back" still gets
+    // its section or its message
     onSuccess: actions.onPromoted,
+    // Awaited, so the step keeps its lock while the discovery is read
+    onError: async () => actions.onFailed(await isDiscoveryExpired(target, prefix)),
   })
 
   return mutate
@@ -84,4 +90,18 @@ function getPromoteVersionMutationOptions(
 
 function getPromoteVersionMutationKey({ agentId, namespaceKey, workspaceKey }: SnapshotRequestTarget): MutationKey {
   return [PROMOTE_VERSION_MUTATION_KEY, agentId, namespaceKey, workspaceKey]
+}
+
+// The agents-backend returns the same error for an expired discovery as for any other failure, so the status of the
+// discovery decides the message
+async function isDiscoveryExpired(
+  { agentId, namespaceKey, workspaceKey }: SnapshotRequestTarget,
+  prefix: string,
+): Promise<boolean> {
+  try {
+    const { status } = await getServices(agentId!, namespaceKey!, workspaceKey!, false, prefix)
+    return status === NONE_DISCOVERY_STATUS
+  } catch {
+    return false
+  }
 }
