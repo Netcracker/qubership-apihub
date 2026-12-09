@@ -39,6 +39,7 @@ import {
   type BwcStatus,
   filterByBwcStatus,
   getPromotedVersionServiceConfigs,
+  getPromotionServiceConfigs,
   getVersionPatternName,
   type ServiceToPromote,
   type VersionPatternSplit,
@@ -189,9 +190,7 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   )
 
   const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => {
-    const promotedServiceConfigs = promotedVersions.flatMap(({ configs }) =>
-      configs.flatMap(({ serviceConfigs }) => serviceConfigs),
-    )
+    const promotedServiceConfigs = getPromotionServiceConfigs(promotedVersions)
     // Below the promoted sections, only a service whose publication failed has a config
     const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
       filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(serviceToPromote => {

@@ -168,6 +168,12 @@ export function getServicesOutsidePromotedVersions(
   return servicesToPromote.filter(({ service }) => !promotedServiceKeys.has(service.key))
 }
 
+export function getPromotionServiceConfigs(
+  promotedVersions: ReadonlyArray<PromotedVersion>,
+): ReadonlyArray<ServiceConfig> {
+  return promotedVersions.flatMap(({ configs }) => configs.flatMap(({ serviceConfigs }) => serviceConfigs))
+}
+
 /** Leaves out the configs of the services whose publication failed. */
 export function getPromotedVersionServiceConfigs(
   { configs }: PromotedVersion,
@@ -183,8 +189,7 @@ export function getPublicationFailedServiceKeys(
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): ReadonlySet<ServiceKey> {
   return new Set(
-    promotedVersions
-      .flatMap(({ configs }) => configs.flatMap(({ serviceConfigs }) => serviceConfigs))
+    getPromotionServiceConfigs(promotedVersions)
       .filter(serviceConfig => isPublicationFailed(allPublishDetails, serviceConfig))
       .map(({ serviceId }) => serviceId),
   )
