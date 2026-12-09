@@ -115,23 +115,38 @@ When a change affects REST contracts or integration behaviour, update the neighb
    expired does, must set `last_attempt_errors` to `NULL`; otherwise `failScoringTask` copies the error of an earlier
    attempt to a check.
 
-6. **Delayed retry** — `service/retry_validation_processor.go` retries a failed validation process when every
-   blocking failure of its lint and scoring tasks is `retriable`. The retry contract is in
-   `docs/api/linter_service_api.yaml`.
+6. **Delayed retry** — `service/retry_validation_processor.go` retries a failed validation process.
 
-   Code that ends a task in `error` must set `error_kind` to `retriable` or `not_retriable`: a failed process with a
-   task without `error_kind` is never retried.
-
-   Code that creates an error for a failure of APIHUB, the database, the file system, or a linter must return
-   `*exception.CustomError` with `Retriable` set, because only that code knows whether the cause is temporary.
-   `ClassifyError` (`service/error_classifier.go`) reads `Retriable` in wrapped and joined errors and counts any other
-   error as `not_retriable`, so a temporary failure returned as a plain error is never retried.
+   Code that ends a lint or scoring task in `error` must set `error_kind` to `retriable` or `not_retriable`: the retry
+   decides from `error_kind` alone whether to retry the process and which tasks to run again.
 
    A transaction that moves a validation process to `processing` must lock the process row, then the `version_score`
    row, then take the processing slot of the revision; another order can deadlock with the start or the retry of a
    process.
 
-   A failure of an optional linter must not fail the process or block its retry, and a retry must not reset it.
+   A failure of an optional linter must not fail the process or make it `not_retriable`, and a retry must not run the
+   failed optional linter again.
+
+### Errors and retries
+
+The error kind of a task decides whether its validation is retried, and it comes from the error that failed the task.
+
+- **Where the kind is decided.** The code that calls APIHUB, the database, the file system, a linter process, or the
+  AI provider turns the failure into an `*exception.CustomError` and sets `Retriable`. Only that code knows whether
+  the cause is temporary. The layers above wrap the error with `%w` and do not decide the kind again: `ClassifyError`
+  (`service/error_classifier.go`) reads `Retriable` from the chain, and it counts a plain error as `not_retriable`,
+  except `context.DeadlineExceeded`. Formatting the cause with `%s` or `err.Error()` drops `Retriable`, and the
+  validation is not retried.
+- **When an error is retriable.** `Retriable` is `true` when the same request can succeed later with the same
+  version, documents, ruleset, and configuration: the dependency is unavailable, overloaded, or timed out, or the
+  host is out of a resource. It is `false` when the same input fails again: an invalid document or response, a TLS or
+  authentication failure, a refused redirect, or a defect of the service. When the cause cannot be told, use `false`:
+  a missed retry leaves a failed validation that a user can run again, and a wrong retry repeats a failure.
+- **How to recognize a cause.** Recognize the cause by its type or code: `errors.Is`, `errors.As`, an HTTP status, a
+  SQLSTATE, or an errno. Do not match the error text; the go-pg pool errors are the only exception, because their
+  types are internal to go-pg. Add one test case for each new cause.
+- **When to add an error code.** Add a code to `exception/errors.go` only for a new kind of failure. The code does
+  not depend on the kind: one code covers both, because the kind is in `Retriable`.
 
 ### Linter engines
 

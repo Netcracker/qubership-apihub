@@ -418,21 +418,10 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 			log.Infof("Missing changes detected for packageId = %s, version = %s, prev version = %s. Trying to build it.", packageId, version, prevVersion)
 			compareCtx, cancel := context.WithTimeout(ctx, apihubCompareTimeout)
 			defer cancel()
-			compareTimeoutErr := func() error {
-				log.Warnf("VersionChanges timed out for package %s version %s!", packageId, version)
-				var timeoutErr error = &exception.CustomError{
-					Status:    http.StatusGatewayTimeout,
-					Code:      exception.ApihubCompareTimeout,
-					Message:   exception.ApihubCompareTimeoutMsg,
-					Debug:     fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion),
-					Retriable: true,
-				}
-				return fmt.Errorf("failed to get version changes for package id %s, version %s: %w", packageId, version, timeoutErr)
-			}
 			for {
 				if compareCtx.Err() != nil {
 					if ctx.Err() == nil {
-						return nil, compareTimeoutErr()
+						return nil, apihubCompareTimeoutError(packageId, version, prevVersion)
 					}
 					return nil, fmt.Errorf("failed to wait for %s version comparison for package id %s: %w", version, packageId, apihubTransportError(ctx.Err()))
 				}
@@ -451,7 +440,7 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 						return nil, authErr
 					}
 					if ctx.Err() == nil && errors.Is(compareCtx.Err(), context.DeadlineExceeded) {
-						return nil, compareTimeoutErr()
+						return nil, apihubCompareTimeoutError(packageId, version, prevVersion)
 					}
 					return nil, fmt.Errorf("failed to start %s version comparison for package id %s: %w", version, packageId, apihubTransportError(err))
 				}
@@ -493,7 +482,7 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 					case <-compareCtx.Done():
 						timer.Stop()
 						if ctx.Err() == nil {
-							return nil, compareTimeoutErr()
+							return nil, apihubCompareTimeoutError(packageId, version, prevVersion)
 						}
 						return nil, fmt.Errorf("failed to wait for %s version comparison for package id %s: %w", version, packageId, apihubTransportError(ctx.Err()))
 					case <-timer.C:
@@ -504,7 +493,7 @@ func (a apihubClientImpl) GetVersionChanges(ctx context.Context, packageId strin
 					resp, err = req.SetContext(compareCtx).Get(changesUrl)
 					if err != nil {
 						if ctx.Err() == nil && errors.Is(compareCtx.Err(), context.DeadlineExceeded) {
-							return nil, compareTimeoutErr()
+							return nil, apihubCompareTimeoutError(packageId, version, prevVersion)
 						}
 						return nil, fmt.Errorf("failed to get version %s changes after generate for package id %s: %w", version, packageId, apihubTransportError(err))
 					}
@@ -775,6 +764,18 @@ func apihubStatusError(statusCode int) error {
 		Debug:     details,
 		Retriable: retriable,
 	}
+}
+
+func apihubCompareTimeoutError(packageId string, version string, prevVersion string) error {
+	log.Warnf("VersionChanges timed out for package %s version %s!", packageId, version)
+	var timeoutErr error = &exception.CustomError{
+		Status:    http.StatusGatewayTimeout,
+		Code:      exception.ApihubCompareTimeout,
+		Message:   exception.ApihubCompareTimeoutMsg,
+		Debug:     fmt.Sprintf("package %s, version %s, previous version %s", packageId, version, prevVersion),
+		Retriable: true,
+	}
+	return fmt.Errorf("failed to get version changes for package id %s, version %s: %w", packageId, version, timeoutErr)
 }
 
 func apihubUnmarshalError(err error) error {

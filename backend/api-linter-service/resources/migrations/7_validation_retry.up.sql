@@ -1,3 +1,6 @@
+-- TODO: Processes and tasks that failed before this migration keep error_kind NULL, and those processes keep
+-- finished_at NULL, so the automatic retry never selects them. Decide whether to retry them, which needs both
+-- columns filled, or to retry only failures after the upgrade and set their error_kind to 'not_retriable'.
 alter table version_validation_process
     add column finished_at timestamp without time zone,
     add column retry_count integer default 0 not null,

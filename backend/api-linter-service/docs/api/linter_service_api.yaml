@@ -243,9 +243,11 @@ paths:
         The status stays inProgress until both the lint and the score calculation of the validation have ended,
         so the final lint result is returned only after the score is calculated. A success or error status
         therefore also means that the score of the same validation is calculated.
-        The service can retry a failed validation automatically. Until the retry starts, the status is error when
-        the lint failed, and success when only the score calculation failed. When the retry starts, the status
-        returns to inProgress until both the lint and the score calculation of the retry have ended.
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. When the retry starts, the status returns to inProgress until both the lint and the score
+        calculation of the retry have ended. This also happens after a success status, when only the score calculation
+        failed.
 
         #### Upgrade details
 
@@ -303,9 +305,11 @@ paths:
         The status stays inProgress until both the lint and the score calculation of the validation have ended,
         so the final lint result is returned only after the score is calculated. A success or error status
         therefore also means that the score of the same validation is calculated.
-        The service can retry a failed validation automatically. Until the retry starts, the status is error when
-        the lint failed, and success when only the score calculation failed. When the retry starts, the status
-        returns to inProgress until both the lint and the score calculation of the retry have ended.
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. When the retry starts, the status returns to inProgress until both the lint and the score
+        calculation of the retry have ended. This also happens after a success status, when only the score calculation
+        failed.
 
         #### Upgrade details
 
@@ -362,9 +366,11 @@ paths:
         Supports multiple linters (Spectral, ai_linter) per document.
         The status and the details show the lint result as soon as the lint ends. The score of the version is
         returned by GET /api/v2/packages/{packageId}/versions/{version}/scoring.
-        The service can retry a failed validation automatically. The retry lints the version again only when the
-        lint failed: the status then returns to inProgress until the new lint ends. When only the score
-        calculation failed, the status and the details keep the lint result.
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. The retry lints the version again only when the lint failed: the status then returns to
+        inProgress until the new lint ends. When only the score calculation failed, the status and the details keep
+        the lint result.
       operationId: getPackageVersionValidationSummaryV3
       parameters:
         - name: packageId
@@ -419,9 +425,10 @@ paths:
         Returns the score only when its calculation has ended. While the score is being calculated, the operation
         returns 404; this includes a recalculation, from the moment a new validation of the version starts until
         its score is calculated.
-        The service can retry a failed validation automatically. Until the retry starts, the operation returns
-        the score of the failed calculation; from the moment the retry starts until its score is calculated, it
-        returns 404.
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. Until the retry starts, the operation returns the score of the failed calculation; from the
+        moment the retry starts until its score is calculated, it returns 404.
 
         #### Upgrade details
 
@@ -500,11 +507,10 @@ paths:
         entries are added while the documents of the version are being linted, and quality is final when the
         lint of the version ends. When a new validation of the version starts, the score is calculated again
         from the beginning.
-        The service can retry a failed validation automatically. Until the retry starts, processDetails.processStatus
-        stays error. When the retry starts, processDetails.processStatus returns to processing, status is absent,
-        reason is an empty array, and processDetails.debug is cleared. A check in error returns to not_started and
-        is calculated again, while a check in success keeps its result; the quality check also returns to
-        not_started when the retry lints the version again.
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. The retry runs again only the checks that ended in error, and processDetails.processStatus
+        returns from error to processing until the score is calculated.
         The version parameter may include revision (e.g., 1.0.0@1) or omit it to resolve the latest revision.
       operationId: getScoringForVersionV2
       parameters:
@@ -730,9 +736,11 @@ paths:
         forces a fresh run. Validations of the same revision run one after another, in the order they were
         requested. Until a queued validation starts, the summary and the score keep showing the results of the
         previous one.
-        When automatic retries are enabled for the service, it retries a validation that failed for a temporary
-        cause, such as an unavailable APIHUB, after a delay that grows with each retry, up to a configured number
-        of retries. A validation of the same revision requested later cancels a pending retry. No response field
+        The service retries a failed validation automatically only when it failed for a temporary cause, such as an
+        unavailable APIHUB. A validation that failed for another cause, such as an error in the active ruleset, is
+        not retried. It retries a limited number of times and waits longer before each next retry. A
+        validation that is not retried, or whose retries all failed, stays failed until a new validation of the
+        version is requested. A validation of the same revision requested later cancels a pending retry. No response
         shows whether a retry is pending.
         Requires the manage_draft_version permission on the target package (or system administrator access).
       operationId: runPackageVersionValidation
@@ -1529,8 +1537,8 @@ components:
           description: >
             The value is processing until every check has ended, even when a check has already ended in error.
             Then the value becomes success when every check ended in success, or error when a check ended in error
-            or the calculation failed. The value does not change until a new validation of the version starts, or
-            until the service retries a failed validation automatically: the value then returns to processing.
+            or the calculation failed. The value does not change until a new validation of the version starts.
+            error also returns to processing when the service retries the failed validation automatically.
             status and reason of the score are set when processStatus becomes success or error.
           type: string
           enum:
@@ -1540,7 +1548,8 @@ components:
         debug:
           description: >
             Diagnostic lines of internal failures that are not in the debug of a check, such as a failure of the
-            whole calculation. Omitted when empty.
+            whole calculation. Cleared when the service retries the failed validation automatically. Omitted when
+            empty.
           type: array
           items:
             type: string
@@ -1558,9 +1567,9 @@ components:
       properties:
         processStatus:
           description: >
-            not_started until the check ends, then success or error. When the service retries a failed validation
-            automatically, a check in error returns to not_started and its debug is cleared, while a check in
-            success keeps its result.
+            not_started until the check ends, then success or error. When the service retries the failed validation
+            automatically, a check in error returns to not_started, without details and debug, and runs again. A
+            check in success keeps its result.
           type: string
           enum:
             - not_started
@@ -1586,9 +1595,9 @@ components:
       properties:
         processStatus:
           description: >
-            not_started until the check ends, then success or error. When the service retries a failed validation
-            automatically, a check in error returns to not_started and its debug is cleared, while a check in
-            success keeps its result.
+            not_started until the check ends, then success or error. When the service retries the failed validation
+            automatically, a check in error returns to not_started, without details and debug, and runs again. A
+            check in success keeps its result.
           type: string
           enum:
             - not_started
@@ -1627,9 +1636,9 @@ components:
           description: >
             processing while the documents of the version are being linted. error when the lint of the version
             failed, when a required linter failed internally on a document (see internalErrors of the entries), or
-            when the calculation failed before the check ended; the cause is in debug. When the service retries a
-            failed validation automatically, a check in error, or any check when the retry lints the version again,
-            returns to not_started with its details and debug cleared; otherwise the check keeps its result.
+            when the calculation failed before the check ended; the cause is in debug. When the service retries the
+            failed validation automatically, a check in error returns to not_started, without details and debug, and
+            runs again. A check in success keeps its result.
           type: string
           enum:
             - not_started

@@ -45,14 +45,7 @@ func NewRetryValidationProcessor(
 		t := time.NewTicker(validationRetryPollInterval)
 		defer t.Stop()
 		for range t.C {
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						log.Errorf("Validation retry processor failed with panic: %v\n%s", r, debug.Stack())
-					}
-				}()
-				p.retryProcesses(ctx)
-			}()
+			p.retryProcesses(ctx)
 		}
 	})
 }
@@ -92,6 +85,13 @@ type retryValidationProcessor struct {
 }
 
 func (p *retryValidationProcessor) retryProcesses(ctx context.Context) {
+	// Recovers here so that a panic in one pass is logged and the next pass still runs; otherwise it would end the
+	// goroutine that calls retryProcesses and no failed validation process would be retried again.
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("Validation retry processor failed with panic: %v\n%s", r, debug.Stack())
+		}
+	}()
 	ids, err := p.processRepo.FindRetryCandidateProcessIds(ctx, p.cfg.MaxAttempts, p.cfg.RetryDelay, validationRetryMaxAge, validationRetryBatchSize)
 	if err != nil {
 		log.Errorf("Failed to find retry candidate validation processes: %s", err)
