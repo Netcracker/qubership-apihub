@@ -17,18 +17,10 @@
     "lint:fix": "pnpm run lint:check -- --fix"
   },
   "dependencies": {
-    "@asyncapi/parser": "3.6.0",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
-    "@mui/icons-material": "5.11.9",
-    "@mui/material": "5.11.10",
     "comlink": "4.4.2",
-    "graphql": "^16.6.0",
-    "js-file-download": "0.4.12",
-    "jszip": "3.10.2",
-    "mark.js": "8.11.1",
-    "monaco-editor": "0.52.2",
-    "yaml": "2.9.1"
+    "mark.js": "8.11.1"
   },
   "devDependencies": {
     "@netcracker/qubership-apihub-build-id": "workspace:^",
