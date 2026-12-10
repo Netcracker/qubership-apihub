@@ -1081,16 +1081,17 @@ type publishedNotificationCall struct {
 	createdBy string
 }
 
-type publishNotificationStub struct {
-	PublishNotificationService
-	calls         *[]string
-	notifications []publishedNotificationCall
-	err           error
+type packageNotificationStub struct {
+	PackageNotificationService
+	calls                  *[]string
+	notifications          []publishedNotificationCall
+	lifecycleNotifications []view.PackageLifecycleNotification
+	err                    error
 }
 
-func (s *publishNotificationStub) SendNotification(_ context.Context, packageId string, version string, revision int, status string, createdBy string) error {
+func (s *packageNotificationStub) SendVersionPublishedNotification(_ context.Context, packageId string, version string, revision int, status string, createdBy string) error {
 	if s.calls != nil {
-		*s.calls = append(*s.calls, "SendNotification")
+		*s.calls = append(*s.calls, "SendVersionPublishedNotification")
 	}
 	s.notifications = append(s.notifications, publishedNotificationCall{
 		packageId: packageId,
@@ -1100,6 +1101,13 @@ func (s *publishNotificationStub) SendNotification(_ context.Context, packageId 
 		createdBy: createdBy,
 	})
 	return s.err
+}
+
+func (s *packageNotificationStub) SendPackageLifecycleNotification(packageId string, eventType view.PackageLifecycleEventType) {
+	s.lifecycleNotifications = append(s.lifecycleNotifications, view.PackageLifecycleNotification{
+		PackageId: packageId,
+		EventType: eventType,
+	})
 }
 
 type publishValidatorStub struct {
@@ -1257,7 +1265,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 		{
 			name:                 "dependent versions lookup fails after commit",
 			dependentVersionsErr: errDependentLookup,
-			wantCalls:            []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion"},
+			wantCalls:            []string{"CreateVersionWithData", "TrackEvent", "SendVersionPublishedNotification", "GetVersionsByPreviousVersion"},
 			wantEventType:        view.ATETPublishNewVersion,
 			wantRevision:         1,
 		},
@@ -1266,7 +1274,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 			existingVersion:   &entity.PublishedVersionEntity{PackageId: packageId, Version: version, Revision: 1, Status: string(view.Draft)},
 			dependentVersions: []entity.PublishedVersionEntity{dependentVersion},
 			storeBuildErr:     errStoreBuild,
-			wantCalls:         []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
+			wantCalls:         []string{"CreateVersionWithData", "TrackEvent", "SendVersionPublishedNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
 			wantEventType:     view.ATETPublishNewRevision,
 			wantRevision:      2,
 		},
@@ -1274,7 +1282,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 			name:                "notification error does not block dependent changelog scheduling",
 			dependentVersions:   []entity.PublishedVersionEntity{dependentVersion},
 			sendNotificationErr: errSendNotification,
-			wantCalls:           []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
+			wantCalls:           []string{"CreateVersionWithData", "TrackEvent", "SendVersionPublishedNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
 			wantEventType:       view.ATETPublishNewVersion,
 			wantRevision:        1,
 		},
@@ -1305,7 +1313,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 				}
 			}
 			atStub := &publishActivityTrackingStub{calls: &calls}
-			notifStub := &publishNotificationStub{calls: &calls, err: tt.sendNotificationErr}
+			notifStub := &packageNotificationStub{calls: &calls, err: tt.sendNotificationErr}
 
 			service := publishedServiceImpl{
 				publishedRepo:              publishedRepo,
@@ -1313,7 +1321,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 				atService:                  atStub,
 				systemInfoService:          publishSystemInfoStub{},
 				publishedValidator:         publishValidatorStub{},
-				publishNotificationService: notifStub,
+				packageNotificationService: notifStub,
 			}
 
 			buildArc, buildSrcEnt, buildConfig, existingPackage := minimalPublishFixtures(t, packageId, version, string(view.Draft))
@@ -1353,7 +1361,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 				createdBy: testPublisherId,
 			}
 			if !reflect.DeepEqual(notifStub.notifications, []publishedNotificationCall{wantNotif}) {
-				t.Errorf("SendNotification calls = %+v, want [%+v]", notifStub.notifications, wantNotif)
+				t.Errorf("SendVersionPublishedNotification calls = %+v, want [%+v]", notifStub.notifications, wantNotif)
 			}
 		})
 	}

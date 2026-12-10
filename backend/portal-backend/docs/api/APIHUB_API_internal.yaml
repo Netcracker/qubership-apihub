@@ -588,7 +588,7 @@ paths:
 
         Delivery is best effort: events published while the client is not connected are not replayed, and an event can be missed.
 
-        The server closes the stream when it reaches its maximum lifetime of 30 minutes, when the JWT that opened it expires, or when the backend instance stops. It also closes the stream before sending an event if the caller lost read permission or the credential is no longer valid (a revoked JWT, a revoked API key, or a deleted or expired personal access token). For an idle stream, lost permission or an invalid credential is detected at the next event. When a stream closes, the client reconnects.
+        The server closes the stream when it reaches its maximum lifetime of 30 minutes, when the JWT that opened it expires, when the package is moved or renamed, when it is deleted (directly or together with its parent group or workspace), or when the backend instance stops. It also closes the stream before sending an event if the caller lost read permission or the credential is no longer valid (a revoked JWT, a revoked API key, or a deleted or expired personal access token). For an idle stream, lost permission or an invalid credential is detected at the next event. When a stream closes, the client reconnects.
 
         Backend errors (`401`, `403`, `404`, `500`) are returned before the stream starts as a regular JSON `ErrorResponse`. `301` is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body.
       operationId: streamPackageEvents

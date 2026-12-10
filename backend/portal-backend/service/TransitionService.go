@@ -23,20 +23,31 @@ type TransitionService interface {
 	ListPackageTransitions(ctx context.Context) ([]view.PackageTransition, error)
 }
 
-func NewTransitionService(transRepo repository.TransitionRepository, pubRepo repository.PublishedRepository, systemInfoService SystemInfoService) TransitionService {
-	return &transitionServiceImpl{transRepo: transRepo, pubRepo: pubRepo, systemInfoService: systemInfoService}
+func NewTransitionService(
+	transRepo repository.TransitionRepository,
+	pubRepo repository.PublishedRepository,
+	systemInfoService SystemInfoService,
+	packageNotificationService PackageNotificationService,
+) TransitionService {
+	return &transitionServiceImpl{
+		transRepo:                  transRepo,
+		pubRepo:                    pubRepo,
+		systemInfoService:          systemInfoService,
+		packageNotificationService: packageNotificationService,
+	}
 }
 
 type transitionServiceImpl struct {
-	transRepo         repository.TransitionRepository
-	pubRepo           repository.PublishedRepository
-	systemInfoService SystemInfoService
+	transRepo                  repository.TransitionRepository
+	pubRepo                    repository.PublishedRepository
+	systemInfoService          SystemInfoService
+	packageNotificationService PackageNotificationService
 }
 
 // runTransitionMove runs a transition move under a safety-net bound, then persists the terminal
 // status on an independent short-lived context so a timed-out move can't leave the transition
 // stuck at 'running'
-func (p transitionServiceImpl) runTransitionMove(ctx context.Context, id string, move func(ctx context.Context) (int, error), onSuccess func()) {
+func (p transitionServiceImpl) runTransitionMove(ctx context.Context, id string, fromId string, move func(ctx context.Context) (int, error)) {
 	bgCtx, cancel := context.WithTimeout(secctx.Detach(ctx), p.systemInfoService.GetTransitionMoveTimeout())
 	defer cancel()
 	objAffected, err := move(bgCtx)
@@ -50,9 +61,7 @@ func (p transitionServiceImpl) runTransitionMove(ctx context.Context, id string,
 		}
 		return
 	}
-	if onSuccess != nil {
-		onSuccess()
-	}
+	p.packageNotificationService.SendPackageLifecycleNotification(fromId, view.PackageMoved)
 	if terr := p.transRepo.TrackTransitionCompleted(finCtx, id, objAffected); terr != nil {
 		log.Errorf("failed to track transition action: %s", terr)
 	}
@@ -195,9 +204,9 @@ func (p transitionServiceImpl) MoveOrRenamePackage(ctx context.Context, fromId s
 		}
 		// TODO: implement async job that will take non-finished transition tasks from DB instead of a direct call
 		utils.SafeAsync(func() {
-			p.runTransitionMove(ctx, id, func(ctx context.Context) (int, error) {
+			p.runTransitionMove(ctx, id, fromId, func(ctx context.Context) (int, error) {
 				return p.transRepo.MoveGroupingPackage(ctx, fromId, toId)
-			}, nil)
+			})
 		})
 		return id, nil
 	case entity.KIND_PACKAGE:
@@ -217,9 +226,9 @@ func (p transitionServiceImpl) MoveOrRenamePackage(ctx context.Context, fromId s
 			}
 			// TODO: implement async job that will take non-finished transition tasks from DB instead of a direct call
 			utils.SafeAsync(func() {
-				p.runTransitionMove(ctx, id, func(ctx context.Context) (int, error) {
+				p.runTransitionMove(ctx, id, fromId, func(ctx context.Context) (int, error) {
 					return p.transRepo.MovePackage(ctx, fromId, toId, overwriteHistory)
-				}, nil)
+				})
 			})
 			return id, nil
 		}
@@ -241,9 +250,9 @@ func (p transitionServiceImpl) MoveOrRenamePackage(ctx context.Context, fromId s
 		}
 		// TODO: implement async job that will take non-finished transition tasks from DB instead of a direct call
 		utils.SafeAsync(func() {
-			p.runTransitionMove(ctx, id, func(ctx context.Context) (int, error) {
+			p.runTransitionMove(ctx, id, fromId, func(ctx context.Context) (int, error) {
 				return p.transRepo.MoveGroupingPackage(ctx, fromId, toId)
-			}, nil)
+			})
 		})
 		return id, nil
 	case entity.KIND_DASHBOARD:
@@ -263,9 +272,9 @@ func (p transitionServiceImpl) MoveOrRenamePackage(ctx context.Context, fromId s
 			}
 			// TODO: implement async job that will take non-finished transition tasks from DB instead of a direct call
 			utils.SafeAsync(func() {
-				p.runTransitionMove(ctx, id, func(ctx context.Context) (int, error) {
+				p.runTransitionMove(ctx, id, fromId, func(ctx context.Context) (int, error) {
 					return p.transRepo.MovePackage(ctx, fromId, toId, overwriteHistory)
-				}, nil)
+				})
 			})
 			return id, nil
 		}

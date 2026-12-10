@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -307,7 +309,7 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 		_ = olricProvider.Shutdown(shutdownCtx)
 	}()
 
-	publishSvc := service.NewPublishNotificationService(olricProvider)
+	notifSvc := service.NewPackageNotificationService(olricProvider)
 	eventsSvc := service.NewPackageEventsService(
 		olricProvider,
 		&fakePackageService{exists: true},
@@ -373,8 +375,8 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 	var first string
 	const maxPublishAttempts = 40
 	for attempt := 0; attempt < maxPublishAttempts && first == ""; attempt++ {
-		if err := publishSvc.SendNotification(reqCtx, "pkg-1", "2026.4", 1, string(view.Draft), "user-2"); err != nil {
-			t.Fatalf("SendNotification failed: %v", err)
+		if err := notifSvc.SendVersionPublishedNotification(reqCtx, "pkg-1", "2026.4", 1, string(view.Draft), "user-2"); err != nil {
+			t.Fatalf("SendVersionPublishedNotification failed: %v", err)
 		}
 		select {
 		case first = <-received:
@@ -388,11 +390,11 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 		t.Fatalf("first event:\ngot:\n%s\nwant:\n%s", first, wantFirst)
 	}
 
-	if err := publishSvc.SendNotification(reqCtx, "pkg-1", "2026.4", 2, string(view.Draft), "user-1"); err != nil {
-		t.Fatalf("SendNotification for revision 2 failed: %v", err)
+	if err := notifSvc.SendVersionPublishedNotification(reqCtx, "pkg-1", "2026.4", 2, string(view.Draft), "user-1"); err != nil {
+		t.Fatalf("SendVersionPublishedNotification for revision 2 failed: %v", err)
 	}
-	if err := publishSvc.SendNotification(reqCtx, "pkg-1", "2026.4", 3, string(view.Release), "user-2"); err != nil {
-		t.Fatalf("SendNotification for revision 3 failed: %v", err)
+	if err := notifSvc.SendVersionPublishedNotification(reqCtx, "pkg-1", "2026.4", 3, string(view.Release), "user-2"); err != nil {
+		t.Fatalf("SendVersionPublishedNotification for revision 3 failed: %v", err)
 	}
 	var second string
 	for {
@@ -408,6 +410,12 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 	wantSecond := "event: new-revision\ndata: {\"version\":\"2026.4\",\"revision\":3,\"status\":\"release\"}\n"
 	if second != wantSecond {
 		t.Fatalf("second event:\ngot:\n%s\nwant:\n%s", second, wantSecond)
+	}
+
+	// PackageEventsService registers the package-lifecycle listener before version-published, so it is ready here.
+	notifSvc.SendPackageLifecycleNotification("pkg-1", view.PackageMoved)
+	if block, err := readSSEBlock(reader); !errors.Is(err, io.EOF) {
+		t.Fatalf("expected EOF after package moved, got block=%q err=%v", block, err)
 	}
 
 	cancel()

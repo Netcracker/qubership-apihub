@@ -168,7 +168,7 @@ fullDiagramSlide('APIHUB Backend — components', 'backend/portal-backend · Go 
   const groups = [
     ['Security', 'go-guardian union of Cookie / Bearer / Refresh JWT, api-key, PAT, ephemeral-file token strategies; IDPManager with SAMLProvider and OIDCProvider; RoleService for system, package and custom roles', 'DC2626'],
     ['Catalog domain', 'PackageService, VersionService / PublishedService, OperationService / OperationGroupService, ComparisonService, DDL & MCP contract services, SearchController v3/v4', BLUE],
-    ['Build & export', 'BuildService (DB task queue, GetFreeBuild, ownership), BuildResultService (result ZIP → operations/docs/changes), ExportService / ExcelService, TransformationService, PublishNotificationService (Olric DTopic)', BLUE],
+    ['Build & export', 'BuildService (DB task queue, GetFreeBuild, ownership), BuildResultService (result ZIP → operations/docs/changes), ExportService / ExcelService, TransformationService, PackageNotificationService (Olric DTopic)', BLUE],
     ['AI & integration', 'MCPService + MCPController (mcp-go Streamable HTTP, /api/v1/mcp/, 4 tools + legacy aliases, api-packages resource, IDS prompt), AiChatTurnService (openai-go, SSE, tool loop ≤ 10), PlaygroundProxyController', '7C3AED'],
     ['Operations & maintenance', 'CleanupService with robfig/cron jobs (revisions, comparisons, soft-deleted, unreferenced, builds, ephemeral files, VACUUM, AI chat), migration framework with operations-migration FSM, ActivityTracking / BusinessMetrics, MinioStorageService', SLATE],
     ['Data access', '~26 go-pg repositories over the apihub database, entity structs, LockService for distributed job locks', SLATE],

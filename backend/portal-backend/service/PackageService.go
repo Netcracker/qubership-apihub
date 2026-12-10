@@ -46,32 +46,35 @@ func NewPackageService(favoritesRepo repository.FavoritesRepository,
 	operationGroupService OperationGroupService,
 	userRepo repository.UserRepository,
 	ptHandler PackageTransitionHandler,
-	systemInfoService SystemInfoService) PackageService {
+	systemInfoService SystemInfoService,
+	packageNotificationService PackageNotificationService) PackageService {
 	return &packageServiceImpl{
-		favoritesRepo:         favoritesRepo,
-		publishedRepo:         publishedRepo,
-		versionService:        versionService,
-		roleService:           roleService,
-		atService:             atService,
-		monitoringService:     monitoringService,
-		operationGroupService: operationGroupService,
-		userRepo:              userRepo,
-		ptHandler:             ptHandler,
-		systemInfoService:     systemInfoService,
+		favoritesRepo:              favoritesRepo,
+		publishedRepo:              publishedRepo,
+		versionService:             versionService,
+		roleService:                roleService,
+		atService:                  atService,
+		monitoringService:          monitoringService,
+		operationGroupService:      operationGroupService,
+		userRepo:                   userRepo,
+		ptHandler:                  ptHandler,
+		systemInfoService:          systemInfoService,
+		packageNotificationService: packageNotificationService,
 	}
 }
 
 type packageServiceImpl struct {
-	favoritesRepo         repository.FavoritesRepository
-	publishedRepo         repository.PublishedRepository
-	versionService        VersionService
-	roleService           RoleService
-	atService             ActivityTrackingService
-	monitoringService     MonitoringService
-	operationGroupService OperationGroupService
-	userRepo              repository.UserRepository
-	ptHandler             PackageTransitionHandler
-	systemInfoService     SystemInfoService
+	favoritesRepo              repository.FavoritesRepository
+	publishedRepo              repository.PublishedRepository
+	versionService             VersionService
+	roleService                RoleService
+	atService                  ActivityTrackingService
+	monitoringService          MonitoringService
+	operationGroupService      OperationGroupService
+	userRepo                   repository.UserRepository
+	ptHandler                  PackageTransitionHandler
+	systemInfoService          SystemInfoService
+	packageNotificationService PackageNotificationService
 }
 
 func (p packageServiceImpl) CreatePackage(ctx context.Context, packg view.SimplePackage) (*view.SimplePackage, error) {
@@ -721,6 +724,7 @@ func (p packageServiceImpl) DeletePackage(ctx context.Context, id string) error 
 	if err != nil {
 		return err
 	}
+	p.packageNotificationService.SendPackageLifecycleNotification(id, view.PackageDeleted)
 
 	if deletedReleaseCount > 0 {
 		for i := 0; i < deletedReleaseCount; i++ {

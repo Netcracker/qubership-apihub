@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -528,5 +529,72 @@ func TestPackageEventsService_ConcurrentUnsubscribeAndDelivery(t *testing.T) {
 	wg.Wait()
 	if got := subscriberCount(svc); got != 0 {
 		t.Fatalf("subscriber count = %d, want 0", got)
+	}
+}
+
+func TestPackageEventsService_LifecycleEventClosesPackageAndDescendants(t *testing.T) {
+	for _, eventType := range []view.PackageLifecycleEventType{view.PackageMoved, view.PackageDeleted} {
+		t.Run(string(eventType), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				svc := newTestPackageEventsService()
+				before := testutil.ToFloat64(metrics.PackageEventsOpenStreams)
+
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+
+				targetCh, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "AB.CD")
+				if err != nil {
+					t.Fatalf("Subscribe AB.CD: %v", err)
+				}
+				childCh, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "AB.CD.EF")
+				if err != nil {
+					t.Fatalf("Subscribe AB.CD.EF: %v", err)
+				}
+				siblingCh, err := svc.Subscribe(newTestUserContext(ctx, 0, 0), "AB.CDE")
+				if err != nil {
+					t.Fatalf("Subscribe AB.CDE: %v", err)
+				}
+
+				raw, err := json.Marshal(view.PackageLifecycleNotification{
+					PackageId: "AB.CD",
+					EventType: eventType,
+				})
+				if err != nil {
+					t.Fatalf("marshal lifecycle event: %v", err)
+				}
+				svc.onPackageLifecycleEvent(olric.DTopicMessage{Message: string(raw)})
+
+				for name, ch := range map[string]<-chan PackageEvent{"AB.CD": targetCh, "AB.CD.EF": childCh} {
+					if ev, ok := <-ch; ok {
+						t.Fatalf("expected %s stream to close without event, got %+v", name, ev)
+					}
+				}
+
+				if got := subscriberCount(svc); got != 1 {
+					t.Fatalf("subscriber count = %d, want 1", got)
+				}
+				if got := testutil.ToFloat64(metrics.PackageEventsOpenStreams); got != before+1 {
+					t.Fatalf("open streams gauge = %v, want %v", got, before+1)
+				}
+
+				svc.deliver("AB.CD", "user-2", view.PackageVersionPublishedEvent{Version: "1.0", Revision: 1, Status: "draft"})
+
+				want := view.PackageVersionPublishedEvent{Version: "1.0", Revision: 1, Status: "draft"}
+				svc.deliver("AB.CDE", "user-2", want)
+				if got, ok := <-siblingCh; !ok || got.Data != want {
+					t.Fatalf("AB.CDE stream got (%+v, ok=%v), want open with %+v", got, ok, want)
+				}
+
+				cancel()
+				for range siblingCh {
+				}
+				if got := subscriberCount(svc); got != 0 {
+					t.Fatalf("subscriber count after cancel = %d, want 0", got)
+				}
+				if got := testutil.ToFloat64(metrics.PackageEventsOpenStreams); got != before {
+					t.Fatalf("open streams gauge after cancel = %v, want %v", got, before)
+				}
+			})
+		})
 	}
 }

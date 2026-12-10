@@ -65,7 +65,7 @@ func NewPublishedService(versionRepo repository.PublishedRepository,
 	monitoringService MonitoringService,
 	minioStorageService MinioStorageService,
 	systemInfoService SystemInfoService,
-	publishNotificationService PublishNotificationService,
+	packageNotificationService PackageNotificationService,
 	roleService RoleService) PublishedService {
 	return &publishedServiceImpl{
 		publishedRepo:              versionRepo,
@@ -78,7 +78,7 @@ func NewPublishedService(versionRepo repository.PublishedRepository,
 		minioStorageService:        minioStorageService,
 		systemInfoService:          systemInfoService,
 		publishedValidator:         validation.NewPublishedValidator(versionRepo),
-		publishNotificationService: publishNotificationService,
+		packageNotificationService: packageNotificationService,
 		roleService:                roleService,
 	}
 }
@@ -94,7 +94,7 @@ type publishedServiceImpl struct {
 	minioStorageService        MinioStorageService
 	systemInfoService          SystemInfoService
 	publishedValidator         validation.PublishedValidator
-	publishNotificationService PublishNotificationService
+	packageNotificationService PackageNotificationService
 	roleService                RoleService
 }
 
@@ -956,7 +956,7 @@ func (p publishedServiceImpl) PublishPackage(ctx context.Context, buildArc *arch
 			UserId:    versionEnt.CreatedBy,
 		})
 
-		err = p.publishNotificationService.SendNotification(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, versionEnt.Status, versionEnt.CreatedBy)
+		err = p.packageNotificationService.SendVersionPublishedNotification(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, versionEnt.Status, versionEnt.CreatedBy)
 		if err != nil {
 			log.Errorf("failed to send published version notification: %v", err)
 		}

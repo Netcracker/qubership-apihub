@@ -23,11 +23,12 @@ The backend delivers these notifications over Server-Sent Events (SSE):
   each instance keeps in memory only the subscriptions of the streams it holds.
 - **Two event types.** A stream emits `new-version` when revision `1` of a version is published and `new-revision`
   when a higher revision is published, matching Activity history (`publish_new_version` and `publish_new_revision`).
-- **Delivery through the existing Olric topic `version-published`.** Olric is the in-memory cluster library that
-  `portal-backend` and `api-linter-service` already use. After a publication succeeds, the backend publishes one
-  message to this topic, and Olric attempts to send it to the cluster members the publisher knows at that moment (a
-  member can miss it). Each backend instance that receives the message forwards the event to that package's open
-  streams, except those of the publisher.
+- **Delivery through Olric topics.** Olric is the in-memory cluster library that `portal-backend` and
+  `api-linter-service` already use. After a publication succeeds, the backend publishes one message on
+  `version-published`, and each backend instance that receives it forwards the event to that package's open streams,
+  except those of the publisher. After a package or dashboard is moved or renamed, or a package, dashboard, group, or
+  workspace is deleted, the backend publishes a message on `package-lifecycle`, and each backend instance closes open
+  streams for that package ID and its descendants so clients reconnect and receive `301` or `404`.
 - **Best-effort delivery.** The toast is a convenience, so a missed or late notification is acceptable. The backend
   uses Olric DTopic as is: a message is published once and is not stored for replay.
 
@@ -53,15 +54,15 @@ The backend delivers these notifications over Server-Sent Events (SSE):
 │  Events controller      checks read permission, writes SSE frames/pings  │
 │  Events service         checks existence, enforces access and lifetime   │
 │  Subscription registry  package ID → stream channels and principal IDs   │
-│  Topic listener         forwards publications to subscribed channels     │
-│  Publication sender     publishes the message after a version is saved   │
+│  Topic listeners        forward publications, close streams on lifecycle │
+│  Notification sender    publishes version and lifecycle messages         │
 └───────┬──────────────────────────────────────┬───────────────────────────┘
         │ permissions, package check           │ publish and receive
         ▼                                      ▼
 ┌───────────────────┐        ┌─────────────────────────────────────────────┐
-│ PostgreSQL        │        │ Olric cluster, topic "version-published"    │
-└───────────────────┘        │ sends the message to the backend instances  │
-                             │ it knows (best effort)                      │
+│ PostgreSQL        │        │ Olric cluster                               │
+└───────────────────┘        │ topics "version-published" and              │
+                             │ "package-lifecycle" (best effort)           │
                              └─────────────────────────────────────────────┘
 ```
 
@@ -74,13 +75,17 @@ Responsibilities:
   an event to the controller.
 - **Subscription registry.** An in-memory map on each backend instance from package ID to the buffered channels of its
   open streams and each stream's authenticated principal ID.
-- **Topic listener.** One listener per backend instance registered on `version-published`. For each message, it finds
-  the subscribed channels for that package, skips streams whose principal ID matches `CreatedBy`, and performs a
-  non-blocking send to the rest. If a channel buffer is full, it drops the event for that slow stream so the listener
-  never blocks.
-- **Publication sender.** Attempts to publish the `version-published` message synchronously after the version is
-  saved, before scheduling dependent changelog builds. The message includes the `Status` and `CreatedBy` fields;
-  `api-linter-service` unmarshals into its own struct and ignores unknown fields.
+- **Topic listeners.** Two listeners per backend instance: one on `version-published` and one on `package-lifecycle`.
+  For each `version-published` message, the listener finds the subscribed channels for that package, skips streams
+  whose principal ID matches `CreatedBy`, and performs a non-blocking send to the rest. If a channel buffer is full,
+  it drops the event for that slow stream so the listener never blocks. For each `package-lifecycle` message, the
+  listener closes and removes all subscribed channels for that package ID and any descendant whose ID starts with
+  `<packageId>.`.
+- **Notification sender.** Attempts to publish `version-published` messages synchronously after a version is saved,
+  before scheduling dependent changelog builds. The message includes the `Status` and `CreatedBy` fields;
+  `api-linter-service` unmarshals into its own struct and ignores unknown fields. Also publishes `package-lifecycle`
+  messages asynchronously after a package or dashboard move succeeds or a package, dashboard, group, or workspace is
+  deleted.
 - **UI nginx.** Proxies the endpoint without compression or buffering and limits concurrent streams per UI replica.
 
 ## 3. Flows
@@ -155,6 +160,8 @@ The server closes a stream in the cases below. After that, the client reconnects
 | The JWT that opened the stream expired | `401`; after the session refreshes, `200` and a new stream |
 | The JWT or API key was revoked, or the personal access token was deleted or expired (checked on the next event) | `401` |
 | The user lost read permission for the package (checked on the next event) | `404` |
+| The package or dashboard was moved or renamed | `301` to the new package ID |
+| The package or dashboard was deleted, directly or together with its parent group or workspace | `404` |
 | The backend instance stopped or restarted | `200` and a new stream from another instance |
 
 ## 4. HTTP contract
@@ -206,24 +213,36 @@ is a redirect without a body, and `503` comes from the UI proxy stream limit wit
 
 ## 5. Event delivery between instances
 
-When a `version-published` message is published, Olric attempts to send it to the cluster members the publisher knows
-at that moment, and each receiving member invokes its local listeners.
+`portal-backend` uses two Olric DTopics to fan out events across instances:
+
+- `version-published`: carries version and revision publications. `portal-backend` forwards them to open SSE streams,
+  and `api-linter-service` creates a lint task for each message.
+- `package-lifecycle`: carries package lifecycle notifications with two event types, `package-moved` and
+  `package-deleted`. Each `portal-backend` instance closes open streams for the notified package ID and its
+  descendants. `api-linter-service` registers a listener on this topic that does nothing because Olric returns an
+  error to the publisher if any cluster member has no listener for the topic.
+
+When a message is published on either topic, Olric attempts to send it to the cluster members the publisher knows at
+that moment, and each receiving member invokes its local listeners.
 
 Two rules follow from how Olric DTopic works:
 
-- **The backend listener returns immediately.** The publisher waits until all member listeners return, so the
-  listener only performs non-blocking sends into bounded in-memory channels. Permission checks happen in the events
-  service, network writes in the controller.
-- **Only publication events go to this topic.** `api-linter-service` creates a lint task for every message on
-  `version-published`. Other event types require a separate topic.
+- **Backend listeners return immediately.** The publisher waits until all member listeners return, so the
+  `version-published` listener only performs non-blocking sends into bounded in-memory channels, and the
+  `package-lifecycle` listener only closes channels and removes them from the in-memory registry. Permission checks
+  happen in the events service, network writes in the controller.
+- **Lifecycle publishes run asynchronously.** Olric waits for every cluster member and takes no context, so
+  `package-lifecycle` messages are published in a background goroutine. Delete requests and transition status updates
+  do not wait for cluster delivery.
 
 Delivery is best effort. Olric does not store messages and sends only to the cluster members the publisher knows at
 the moment of publication:
 
-- A backend instance that has just started (before its listener is registered or before peers learn about it), did
+- A backend instance that has just started (before its listeners are registered or before peers learn about it), did
   not answer the publisher's request, or was removed from the cluster misses the message.
 - The publisher logs a publish error and does not retry.
-- A missed notification is accepted by design.
+- A missed notification is accepted by design: for `version-published`, the user misses a toast; for
+  `package-lifecycle`, an open stream stays open until its 30-minute lifetime or JWT expiry.
 
 ## 6. Security
 
@@ -279,16 +298,14 @@ The backend exposes two Prometheus metrics:
 
 Upgrade `portal-backend` in a maintenance window with no publication running. The feature has no mixed-version
 compatibility mode between instances with and without the `Status` and `CreatedBy` fields in `PublishNotification`.
+Upgrade `api-linter-service` in the same window, because an instance without the `package-lifecycle` listener causes
+every publish to that topic to log an error.
 
 ## 8. Limitations
 
 - **No replay on reconnect.** Publications that happen while a client is disconnected or reconnecting are not
   replayed.
 - **Deleted versions are not signaled.** Only version and revision publications emit events.
-- **Moved packages.** When a package, group, or workspace is moved or renamed, streams already open under the old
-  package ID stay open and receive no events until they expire (new requests to the old ID receive `301`). Closing
-  existing streams on move requires a cluster-wide signal outside `version-published` and is tracked as a `TODO` in
-  `PackageEventsService`.
 
 ## 9. References
 

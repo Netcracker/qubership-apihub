@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,12 +19,11 @@ import (
 )
 
 const (
-	versionPublishedTopicConcurrency = 10000
-	topicInitRetryDelay              = 10 * time.Second
-	packageEventsChannelBuffer       = 10
-	packageEventsMaxLifetime         = 30 * time.Minute
-	packageEventNewVersion           = "new-version"
-	packageEventNewRevision          = "new-revision"
+	topicInitRetryDelay        = 10 * time.Second
+	packageEventsChannelBuffer = 10
+	packageEventsMaxLifetime   = 30 * time.Minute
+	packageEventNewVersion     = "new-version"
+	packageEventNewRevision    = "new-revision"
 )
 
 type PackageEvent struct {
@@ -67,12 +67,6 @@ func NewPackageEventsService(
 	return svc
 }
 
-// TODO: close the streams of a package when it is moved or renamed, together with the streams of its child
-// packages when a group or a workspace is moved. Until then such a stream stays open under the old package ID
-// and receives no events, while a new request with the old ID returns 301.
-// The signal has to reach every backend instance. The version-published topic cannot carry it, because the
-// linter creates a lint task from every message. A new topic needs a listener in api-linter-service as well:
-// Olric v0.4.7 returns "topic not found" to the publisher for a member that has no listener.
 func (s *packageEventsServiceImpl) Subscribe(ctx context.Context, packageId string) (<-chan PackageEvent, error) {
 	exists, err := s.packageService.PackageExists(ctx, packageId)
 	if err != nil {
@@ -120,7 +114,10 @@ func (s *packageEventsServiceImpl) streamEvents(
 		select {
 		case <-ctx.Done():
 			return
-		case event := <-regCh:
+		case event, ok := <-regCh:
+			if !ok {
+				return
+			}
 			if !s.hasStreamAccess(ctx, packageId) || ctx.Err() != nil {
 				return
 			}
@@ -250,18 +247,51 @@ func (s *packageEventsServiceImpl) listen(message olric.DTopicMessage) {
 	})
 }
 
+func (s *packageEventsServiceImpl) onPackageLifecycleEvent(message olric.DTopicMessage) {
+	str, ok := message.Message.(string)
+	if !ok {
+		log.Warnf("PackageEventsService: unexpected %s event %+v, skipping", PackageLifecycleTopicName, message.Message)
+		return
+	}
+
+	var notification view.PackageLifecycleNotification
+	if err := json.Unmarshal([]byte(str), &notification); err != nil {
+		log.Errorf("PackageEventsService: failed to unmarshal %s event: %v", PackageLifecycleTopicName, err)
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for packageId, subs := range s.subscribers {
+		if packageId != notification.PackageId && !strings.HasPrefix(packageId, notification.PackageId+".") {
+			continue
+		}
+		for ch := range subs {
+			close(ch)
+		}
+		delete(s.subscribers, packageId)
+		metrics.PackageEventsOpenStreams.Sub(float64(len(subs)))
+	}
+}
+
 func (s *packageEventsServiceImpl) start() {
+	s.addTopicListener(PackageLifecycleTopicName, s.onPackageLifecycleEvent)
+	s.addTopicListener(VersionPublishedTopicName, s.listen)
+}
+
+func (s *packageEventsServiceImpl) addTopicListener(topicName string, listener func(olric.DTopicMessage)) {
 	olricC := s.op.Get()
 
 	for attempt := 1; ; attempt++ {
-		topic, err := olricC.NewDTopic(VersionPublishedTopicName, versionPublishedTopicConcurrency, olric.UnorderedDelivery)
+		topic, err := olricC.NewDTopic(topicName, topicConcurrency, olric.UnorderedDelivery)
 		if err != nil {
-			log.Errorf("PackageEventsService: failed to create DTopic %s (attempt %d): %v", VersionPublishedTopicName, attempt, err)
+			log.Errorf("PackageEventsService: failed to create DTopic %s (attempt %d): %v", topicName, attempt, err)
 			time.Sleep(topicInitRetryDelay)
 			continue
 		}
-		if _, err = topic.AddListener(s.listen); err != nil {
-			log.Errorf("PackageEventsService: failed to register listener on DTopic %s (attempt %d): %v", VersionPublishedTopicName, attempt, err)
+		if _, err = topic.AddListener(listener); err != nil {
+			log.Errorf("PackageEventsService: failed to register listener on DTopic %s (attempt %d): %v", topicName, attempt, err)
 			time.Sleep(topicInitRetryDelay)
 			continue
 		}
