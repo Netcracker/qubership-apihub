@@ -1,5 +1,5 @@
 import type { PaletteOptions } from '@mui/material/styles/createPalette'
-import { DEFAULT_TEXT_COLOR, HINT_COLOR, SECONDARY_TEXT_COLOR } from './colors'
+import { BLUE_SONIC_COLOR, DEFAULT_TEXT_COLOR, HINT_COLOR, SECONDARY_TEXT_COLOR } from './colors'
 
 export function createPalette(): PaletteOptions {
   return {
@@ -16,7 +16,7 @@ export function createPalette(): PaletteOptions {
       light: '#FFEAE9',
     },
     primary: {
-      main: '#0068FF',
+      main: BLUE_SONIC_COLOR,
       light: '#E1F0FE',
       dark: '#0052EE',
     },
