@@ -20,8 +20,6 @@
   "scripts": {
     "lint:check": "eslint -c .eslintrc.json . --ext .js,.cjs,.ts,.json --ignore-path .gitignore --max-warnings 0 --report-unused-disable-directives",
     "lint:fix": "pnpm run lint:check -- --fix",
-    "build": "pnpm exec nx run-many -t build -p \"api-doc-viewer*\"",
-    "test": "pnpm exec nx run-many -t test -p \"api-doc-viewer*\"",
     "build:showcase": "pnpm exec nx run-many -t build:showcase -p api-doc-viewer",
     "screenshot-test": "pnpm exec nx run api-doc-viewer:screenshot-test",
     "generate-compatibility-suite": "pnpm --filter @netcracker/qubership-apihub-api-doc-viewer run generate-stories && pnpm --filter @netcracker/qubership-apihub-api-doc-viewer run generate-tests",
