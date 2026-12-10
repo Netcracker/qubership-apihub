@@ -25,6 +25,7 @@
 | ---------- | ----------- |
 | 17.11.2026 | Initial version. |
 | 08.12.2026 | Publication signal uses package events SSE (PR #1192) instead of polling activity or version content. |
+| 10.12.2026 | Publication info toast is not shown to the user who initiated that publish in the Portal. |
 
 ***
 
@@ -46,6 +47,13 @@ version** or **new revision** in that same entity. The Portal shows an **info** 
 for such publishes only when the event belongs to the **entity the user is in now**. Toast header and body
 follow Activity history wording, with an extra header line for publication toasts. Version and revision names in
 the body are **inline links**, same targets as Activity history.
+
+### Who sees the publication toast
+
+The publication **info** toast is for **collaborators** in the same package or dashboard. The Portal **does not**
+show it to the user who **initiated** that publication in the Portal (the publish flow that produced the same
+`version` and `revision` as the SSE event). For that user, a successful publish already navigates to the new
+version or revision Overview; a separate success toast for publish is out of scope for this design item.
 
 ### Global toast dismiss behaviour
 
@@ -83,7 +91,7 @@ retire or narrow that polling path as part of the same work; until then both mec
 3. The toast does **not** close after a timeout.
 4. The toast does **not** close when the user clicks outside the toast (**click-away** is ignored).
 5. User closes the toast with **X** on the toast, unless a specific toast defines another explicit dismiss (Flow
-   2, step 10, for publication links).
+   3, step 7, for publication links).
 
 ## Flow 2 — Package events stream in the Portal
 
@@ -114,8 +122,10 @@ retire or narrow that polling path as part of the same work; until then both mec
    **N**.
 6. Events for other packages never arrive on this stream; no extra client-side filter by entity is required
    beyond subscribing to the correct `packageId`.
-7. For each accepted event, the Portal enqueues **one** publication toast (steps 8–10). Duplicate events for the
-   same publication are not expected from the backend; if they occur, the Portal may collapse or ignore
+7. If the current user initiated that publication in the Portal, the Portal **does not** enqueue a publication
+   toast for the matching event (see [Who sees the publication toast](#who-sees-the-publication-toast)).
+8. For each other accepted event, the Portal enqueues **one** publication toast (Flow 3). Duplicate events for
+   the same publication are not expected from the backend; if they occur, the Portal may collapse or ignore
    duplicates (implementation detail).
 
 ## Flow 3 — Publication toast content and queue
