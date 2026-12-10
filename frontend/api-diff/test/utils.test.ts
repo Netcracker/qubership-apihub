@@ -157,6 +157,30 @@ describe('aggregateDiffsWithRollup', () => {
     expect(getAggregatedDiffs(document.operationB)).toEqual(new Set([fieldDiff]))
   })
 
+  test('shares the own diffs of cycle members and their external children with every member of the cycle', () => {
+    const descriptionDiff = createTestDiff('schema-a-description-changed')
+    const fieldDiff = createTestDiff('schema-b-field-changed')
+    const field: Record<string | symbol, unknown> = {
+      type: 'integer',
+      [TEST_DIFF_META_KEY]: { type: fieldDiff },
+    }
+    const schemaA: Record<string | symbol, unknown> = {
+      type: 'object',
+      description: 'after',
+      [TEST_DIFF_META_KEY]: { description: descriptionDiff },
+    }
+    const schemaB: Record<string | symbol, unknown> = {
+      type: 'object',
+      properties: { a: schemaA, field },
+    }
+    schemaA.properties = { b: schemaB }
+
+    aggregateDiffsWithRollup({ response: schemaA }, TEST_DIFF_META_KEY, DIFFS_AGGREGATED_META_KEY)
+
+    expect(getAggregatedDiffs(schemaA)).toEqual(new Set([descriptionDiff, fieldDiff]))
+    expect(getAggregatedDiffs(schemaB)).toBe(getAggregatedDiffs(schemaA))
+  })
+
   test('leaves zero-diff cycles unmarked and ignores stale pre-existing rollups on re-run', () => {
     const staleDiff = createTestDiff('stale-diff')
     const nodeA: Record<string | symbol, unknown> = { name: 'a' }
