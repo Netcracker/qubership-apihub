@@ -59,7 +59,7 @@ func newTestPackageEventsService() *packageEventsServiceImpl {
 		packageService:         &fakePackageEventsPackageService{exists: true},
 		roleService:            &fakePackageEventsRoleService{},
 		tokenRevocationService: &fakePackageEventsTokenRevocationService{},
-		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]struct{}),
+		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]string),
 	}
 }
 
@@ -168,14 +168,81 @@ func TestPackageEventsService_DeliversToMatchingPackageWithEventType(t *testing.
 	})
 }
 
+func TestPackageEventsService_SkipsInitiatorStreams(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newTestPackageEventsService()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		user1Ch1, err := svc.Subscribe(secctx.CreateFromId(ctx, "user-1"), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe user-1 #1: %v", err)
+		}
+		user1Ch2, err := svc.Subscribe(secctx.CreateFromId(ctx, "user-1"), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe user-1 #2: %v", err)
+		}
+		user2Ch, err := svc.Subscribe(secctx.CreateFromId(ctx, "user-2"), "pkg-1")
+		if err != nil {
+			t.Fatalf("Subscribe user-2: %v", err)
+		}
+
+		wantByUser1 := PackageEvent{
+			EventName: packageEventNewVersion,
+			Data:      view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"},
+		}
+		svc.listen(olric.DTopicMessage{
+			Message: `{"EventId":"evt-1","PackageId":"pkg-1","Version":"2026.4","Revision":1,"Status":"draft","CreatedBy":"user-1"}`,
+		})
+		if got, ok := <-user2Ch; !ok || got != wantByUser1 {
+			t.Fatalf("user-2 got (%+v, ok=%v), want %+v", got, ok, wantByUser1)
+		}
+		synctest.Wait()
+		for i, ch := range []<-chan PackageEvent{user1Ch1, user1Ch2} {
+			select {
+			case got, ok := <-ch:
+				t.Errorf("user-1 stream %d got (%+v, ok=%v), want no event", i+1, got, ok)
+			default:
+			}
+		}
+
+		wantByUser2 := PackageEvent{
+			EventName: packageEventNewRevision,
+			Data:      view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 2, Status: "release"},
+		}
+		svc.listen(olric.DTopicMessage{
+			Message: `{"EventId":"evt-2","PackageId":"pkg-1","Version":"2026.4","Revision":2,"Status":"release","CreatedBy":"user-2"}`,
+		})
+		for i, ch := range []<-chan PackageEvent{user1Ch1, user1Ch2} {
+			if got, ok := <-ch; !ok || got != wantByUser2 {
+				t.Errorf("user-1 stream %d got (%+v, ok=%v), want %+v", i+1, got, ok, wantByUser2)
+			}
+		}
+		synctest.Wait()
+		select {
+		case got, ok := <-user2Ch:
+			t.Errorf("user-2 got (%+v, ok=%v), want no event", got, ok)
+		default:
+		}
+
+		cancel()
+		for range user1Ch1 {
+		}
+		for range user1Ch2 {
+		}
+		for range user2Ch {
+		}
+	})
+}
+
 func TestPackageEventsService_FullBufferDropsEventWithoutBlocking(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		svc := newTestPackageEventsService()
-		ch := svc.register("pkg-1")
+		ch := svc.register("pkg-1", "user-1")
 		defer svc.unsubscribe("pkg-1", ch)
 
 		for i := 1; i <= packageEventsChannelBuffer+1; i++ {
-			svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: i, Status: "draft"})
+			svc.deliver("pkg-1", "user-2", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: i, Status: "draft"})
 		}
 
 		for i := 1; i <= packageEventsChannelBuffer; i++ {
@@ -313,7 +380,7 @@ func TestPackageEventsService_StreamEndsWithoutEvent(t *testing.T) {
 					t.Fatalf("Subscribe: %v", err)
 				}
 				if tc.deliver {
-					svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"})
+					svc.deliver("pkg-1", "user-2", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"})
 				}
 
 				if ev, ok := <-ch; ok {
@@ -347,7 +414,7 @@ func TestPackageEventsService_ConcurrentUnsubscribeAndDelivery(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iterations; j++ {
-				ch := svc.register("pkg-1")
+				ch := svc.register("pkg-1", "user-1")
 				select {
 				case <-ch:
 				default:
@@ -361,7 +428,7 @@ func TestPackageEventsService_ConcurrentUnsubscribeAndDelivery(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for j := 0; j < workers*iterations; j++ {
-			svc.deliver("pkg-1", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: j + 1, Status: "draft"})
+			svc.deliver("pkg-1", "user-2", view.PackageVersionPublishedEvent{Version: "2026.4", Revision: j + 1, Status: "draft"})
 		}
 	}()
 

@@ -573,7 +573,7 @@ paths:
         - Packages
       summary: Stream package events (SSE)
       description: |
-        Opens a Server-Sent Events stream that reports version and revision publications in a package. The Portal uses it to notify users when someone publishes in the package or dashboard they are viewing.
+        Opens a Server-Sent Events stream that reports version and revision publications in a package. The Portal uses it to notify users when someone else publishes in the package or dashboard they are viewing.
 
         Request semantics:
           * the caller needs read permission for the package, as for `GET /api/v2/packages/{packageId}`;
@@ -583,6 +583,7 @@ paths:
           * `Content-Type: text/event-stream; charset=utf-8`;
           * each event is framed as `event: <type>\n` + `data: <json>\n\n`;
           * there are two event types: `new-version` when the published revision is `1`, and `new-revision` when the published revision is greater than `1`; both carry a `PackageVersionPublishedEvent` JSON payload;
+          * a stream does not receive publications made by the user or API key that opened it; a publication made with a personal access token counts as made by the token's owner;
           * every 25 seconds without an event the server sends the comment line `: ping`.
 
         Delivery is best effort: events published while the client is not connected are not replayed, and an event can be missed.

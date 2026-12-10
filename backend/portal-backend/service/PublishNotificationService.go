@@ -29,7 +29,7 @@ func NewPublishNotificationService(op cache.OlricProvider) PublishNotificationSe
 }
 
 type PublishNotificationService interface {
-	SendNotification(ctx context.Context, packageId string, version string, revision int, status string) error
+	SendNotification(ctx context.Context, packageId string, version string, revision int, status string, createdBy string) error
 }
 
 type publishNotificationServiceImpl struct {
@@ -41,7 +41,7 @@ type publishNotificationServiceImpl struct {
 
 const VersionPublishedTopicName = "version-published"
 
-func (t *publishNotificationServiceImpl) SendNotification(ctx context.Context, packageId string, version string, revision int, status string) error {
+func (t *publishNotificationServiceImpl) SendNotification(ctx context.Context, packageId string, version string, revision int, status string, createdBy string) error {
 	select {
 	case <-t.ready:
 	case <-ctx.Done():
@@ -58,6 +58,7 @@ func (t *publishNotificationServiceImpl) SendNotification(ctx context.Context, p
 		Version:   version,
 		Revision:  revision,
 		Status:    status,
+		CreatedBy: createdBy,
 	}
 
 	jsonMsg, err := json.Marshal(msg)

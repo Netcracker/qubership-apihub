@@ -11,7 +11,7 @@ toast notification is covered separately in functional design `DI-Portal-GF-011`
 
 ## 1. Problem and solution
 
-A user has a package or dashboard open in the Portal. Someone publishes a new version or a new revision in that
+A user has a package or dashboard open in the Portal. Someone else publishes a new version or a new revision in that
 package. The UI shows an info toast notification without waiting for the user to reload or for a periodic poll.
 
 The backend delivers these notifications over Server-Sent Events (SSE):
@@ -26,8 +26,8 @@ The backend delivers these notifications over Server-Sent Events (SSE):
 - **Delivery through the existing Olric topic `version-published`.** Olric is the in-memory cluster library that
   `portal-backend` and `api-linter-service` already use. After a publication succeeds, the backend publishes one
   message to this topic, and Olric attempts to send it to the cluster members the publisher knows at that moment (a
-  member can miss it). Each backend instance that receives the message forwards the event to the open streams of that
-  package.
+  member can miss it). Each backend instance that receives the message forwards the event to that package's open
+  streams, except those of the publisher.
 - **Best-effort delivery.** The toast is a convenience, so a missed or late notification is acceptable. The backend
   uses Olric DTopic as is: a message is published once and is not stored for replay.
 
@@ -52,7 +52,7 @@ The backend delivers these notifications over Server-Sent Events (SSE):
 │                                                                          │
 │  Events controller      checks read permission, writes SSE frames/pings  │
 │  Events service         checks existence, enforces access and lifetime   │
-│  Subscription registry  package ID → open stream channels                │
+│  Subscription registry  package ID → stream channels and principal IDs   │
 │  Topic listener         forwards publications to subscribed channels     │
 │  Publication sender     publishes the message after a version is saved   │
 └───────┬──────────────────────────────────────┬───────────────────────────┘
@@ -72,14 +72,15 @@ Responsibilities:
 - **Events service.** Checks that the package exists, enforces the stream lifetime and JWT expiry, maps each
   publication to `new-version` or `new-revision`, and checks read permission and JWT revocation before forwarding an
   event to the controller.
-- **Subscription registry.** An in-memory map on each backend instance from package ID to buffered channels for the
-  open streams of that package.
-- **Topic listener.** One listener per backend instance registered on `version-published`. For each message it finds
-  the subscribed channels for that package and performs a non-blocking send. If a channel buffer is full, it drops
-  the event for that slow stream so the listener never blocks.
+- **Subscription registry.** An in-memory map on each backend instance from package ID to the buffered channels of its
+  open streams and each stream's authenticated principal ID.
+- **Topic listener.** One listener per backend instance registered on `version-published`. For each message, it finds
+  the subscribed channels for that package, skips streams whose principal ID matches `CreatedBy`, and performs a
+  non-blocking send to the rest. If a channel buffer is full, it drops the event for that slow stream so the listener
+  never blocks.
 - **Publication sender.** Attempts to publish the `version-published` message synchronously after the version is
-  saved, before scheduling dependent changelog builds. The message includes the version `Status` field;
-  `api-linter-service` unmarshals into its own struct and ignores the added field.
+  saved, before scheduling dependent changelog builds. The message includes the `Status` and `CreatedBy` fields;
+  `api-linter-service` unmarshals into its own struct and ignores unknown fields.
 - **UI nginx.** Proxies the endpoint without compression or buffering and limits concurrent streams per UI replica.
 
 ## 3. Flows
@@ -125,7 +126,7 @@ sequenceDiagram
     S--)DB: schedule async activity history write
     S->>O: publish message on version-published (best effort)
     O->>T: message (before publish returns)
-    T--)E: enqueue event on package subscribers
+    T--)E: enqueue event on package subscribers (skipping publisher streams)
     par Backend 1 finishes request
         S->>DB: enqueue dependent changelog builds (best effort)
         S-->>B: 204 No Content
@@ -180,6 +181,8 @@ data: {"version":"2026.3","revision":4,"status":"release"}
   greater than `1`.
 - Each `data:` line is a JSON object with `version` (string), `revision` (integer, at least 1), and `status`
   (`draft` or `release`).
+- A stream does not receive publications made by the user or API key that opened it. A publication made with a personal
+  access token counts as made by the token's owner; publications made with an API key still reach user sessions.
 - No initial event is sent on connect; headers are flushed immediately.
 - `: ping` is a keep-alive comment sent every 25 seconds without an event. It keeps proxies from closing an idle
   stream and lets the client detect a broken connection.
@@ -225,7 +228,8 @@ the moment of publication:
   `22`, or `301` if moved, for a missing package). A regular user without read permission gets `404` code `22`, so
   private packages are not revealed and no subscription is created.
 - **Delivery by subscription.** Events are routed only to streams subscribed to that `packageId`. There is no global
-  firehose stream that clients filter.
+  firehose stream that clients filter. Skipping the publishing principal's streams suppresses redundant notifications
+  and is not an access control.
 - **Before every event.** The events service checks read permission and, for JWT sessions, checks that the token has
   not been revoked. If a check fails, it closes the stream without forwarding the event. An idle stream discovers
   lost permission or a revoked JWT when the next event arrives.
@@ -270,7 +274,7 @@ The backend exposes two Prometheus metrics:
 ### 7.4 Upgrade
 
 Upgrade `portal-backend` in a maintenance window with no publication running. The feature has no mixed-version
-compatibility mode between instances with and without the `Status` field in `PublishNotification`.
+compatibility mode between instances with and without the `Status` and `CreatedBy` fields in `PublishNotification`.
 
 ## 8. Limitations
 

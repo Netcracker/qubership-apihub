@@ -1078,6 +1078,7 @@ type publishedNotificationCall struct {
 	version   string
 	revision  int
 	status    string
+	createdBy string
 }
 
 type publishNotificationStub struct {
@@ -1087,7 +1088,7 @@ type publishNotificationStub struct {
 	err           error
 }
 
-func (s *publishNotificationStub) SendNotification(_ context.Context, packageId string, version string, revision int, status string) error {
+func (s *publishNotificationStub) SendNotification(_ context.Context, packageId string, version string, revision int, status string, createdBy string) error {
 	if s.calls != nil {
 		*s.calls = append(*s.calls, "SendNotification")
 	}
@@ -1096,6 +1097,7 @@ func (s *publishNotificationStub) SendNotification(_ context.Context, packageId 
 		version:   version,
 		revision:  revision,
 		status:    status,
+		createdBy: createdBy,
 	})
 	return s.err
 }
@@ -1348,6 +1350,7 @@ func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
 				version:   version,
 				revision:  tt.wantRevision,
 				status:    string(view.Draft),
+				createdBy: testPublisherId,
 			}
 			if !reflect.DeepEqual(notifStub.notifications, []publishedNotificationCall{wantNotif}) {
 				t.Errorf("SendNotification calls = %+v, want [%+v]", notifStub.notifications, wantNotif)

@@ -956,7 +956,7 @@ func (p publishedServiceImpl) PublishPackage(ctx context.Context, buildArc *arch
 			UserId:    versionEnt.CreatedBy,
 		})
 
-		err = p.publishNotificationService.SendNotification(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, versionEnt.Status)
+		err = p.publishNotificationService.SendNotification(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, versionEnt.Status, versionEnt.CreatedBy)
 		if err != nil {
 			log.Errorf("failed to send published version notification: %v", err)
 		}

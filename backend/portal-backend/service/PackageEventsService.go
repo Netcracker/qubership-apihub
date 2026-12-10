@@ -41,7 +41,7 @@ type packageEventsServiceImpl struct {
 	roleService            RoleService
 	tokenRevocationService TokenRevocationService
 	mu                     sync.Mutex
-	subscribers            map[string]map[chan view.PackageVersionPublishedEvent]struct{}
+	subscribers            map[string]map[chan view.PackageVersionPublishedEvent]string
 }
 
 func NewPackageEventsService(
@@ -55,7 +55,7 @@ func NewPackageEventsService(
 		packageService:         packageService,
 		roleService:            roleService,
 		tokenRevocationService: tokenRevocationService,
-		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]struct{}),
+		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]string),
 	}
 	utils.SafeAsync(svc.start)
 	return svc
@@ -89,7 +89,7 @@ func (s *packageEventsServiceImpl) Subscribe(ctx context.Context, packageId stri
 	}
 	streamCtx, cancel := context.WithDeadline(ctx, deadline)
 
-	regCh := s.register(packageId)
+	regCh := s.register(packageId, secctx.GetUserId(ctx))
 	out := make(chan PackageEvent)
 	utils.SafeAsync(func() {
 		s.streamEvents(streamCtx, cancel, packageId, regCh, out)
@@ -131,16 +131,16 @@ func (s *packageEventsServiceImpl) streamEvents(
 	}
 }
 
-func (s *packageEventsServiceImpl) register(packageId string) chan view.PackageVersionPublishedEvent {
+func (s *packageEventsServiceImpl) register(packageId, userId string) chan view.PackageVersionPublishedEvent {
 	ch := make(chan view.PackageVersionPublishedEvent, packageEventsChannelBuffer)
 
 	s.mu.Lock()
 	subs := s.subscribers[packageId]
 	if subs == nil {
-		subs = make(map[chan view.PackageVersionPublishedEvent]struct{})
+		subs = make(map[chan view.PackageVersionPublishedEvent]string)
 		s.subscribers[packageId] = subs
 	}
-	subs[ch] = struct{}{}
+	subs[ch] = userId
 	metrics.PackageEventsOpenStreams.Inc()
 	s.mu.Unlock()
 
@@ -193,10 +193,13 @@ func (s *packageEventsServiceImpl) hasStreamAccess(ctx context.Context, packageI
 	return true
 }
 
-func (s *packageEventsServiceImpl) deliver(packageId string, event view.PackageVersionPublishedEvent) {
+func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event view.PackageVersionPublishedEvent) {
 	dropped := 0
 	s.mu.Lock()
-	for ch := range s.subscribers[packageId] {
+	for ch, userId := range s.subscribers[packageId] {
+		if userId == createdBy {
+			continue
+		}
 		select {
 		case ch <- event:
 		default:
@@ -223,7 +226,7 @@ func (s *packageEventsServiceImpl) listen(message olric.DTopicMessage) {
 		return
 	}
 
-	s.deliver(notification.PackageId, view.PackageVersionPublishedEvent{
+	s.deliver(notification.PackageId, notification.CreatedBy, view.PackageVersionPublishedEvent{
 		Version:  notification.Version,
 		Revision: notification.Revision,
 		Status:   notification.Status,

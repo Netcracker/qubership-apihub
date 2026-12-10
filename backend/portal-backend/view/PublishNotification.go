@@ -6,4 +6,5 @@ type PublishNotification struct {
 	Version   string
 	Revision  int
 	Status    string
+	CreatedBy string
 }
