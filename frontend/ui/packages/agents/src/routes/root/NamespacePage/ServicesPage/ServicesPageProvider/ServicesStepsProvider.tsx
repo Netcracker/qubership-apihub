@@ -30,7 +30,6 @@ import {
 } from './servicesSteps'
 
 type OpenStep = (key: StepKey) => void
-type ResetStepsAfter = (key: StepKey) => void
 type SetStepStatus = (key: StepKey, status: StepStatus) => void
 type StartStepsOver = () => void
 
@@ -76,18 +75,13 @@ export function useOpenStep(): OpenStep {
   return useCallback<OpenStep>(key => setState(state => withStepOpened(state, key)), [setState])
 }
 
-function useResetStepsAfter(): ResetStepsAfter {
-  const setState = useContext(SetStepsStateContext)
-  return useCallback<ResetStepsAfter>(key => setState(state => withStepsResetAfter(state, key)), [setState])
-}
-
 export function useStartStepsOver(): StartStepsOver {
   const { resetSnapshotPublications } = useSnapshotPublications()
-  const resetStepsAfter = useResetStepsAfter()
+  const setState = useContext(SetStepsStateContext)
   return useCallback<StartStepsOver>(() => {
     resetSnapshotPublications()
-    resetStepsAfter(DISCOVER_SERVICES_STEP_KEY)
-  }, [resetSnapshotPublications, resetStepsAfter])
+    setState(state => withStepsResetAfter(state, DISCOVER_SERVICES_STEP_KEY))
+  }, [resetSnapshotPublications, setState])
 }
 
 export function useSetStepStatus(): SetStepStatus {
