@@ -10,7 +10,7 @@ import { BUILT_IN_DIRECTIVES_SET, DIRECTIVE_OCCURRENCE_SEPARATOR, GRAPH_API_NODE
 import { getScalarType } from "../utils"
 import { GraphApiRef, GraphApiScalarDefinition, GraphApiListDefinition, GraphApiAnyUsage, GraphApiUsage, GraphApiDirective, GraphApiArgs, GraphApiArgument, GraphApiInputUsage } from "../../types"
 import { transformBaseType } from "./atomics.transformer"
-import { USED_BUILT_IN_DIRECTIVES } from "./declarations"
+import { UsedBuiltInDirectives } from "./declarations"
 import { createRef, getTypeKind } from "./utils"
 import { isListType, isNonNullType, isScalarType } from "../../guards"
 
@@ -53,7 +53,8 @@ export function transformType2Usage(
 }
 
 export function transformUsedDirectives(
-  astNode?: Pick<SchemaDefinitionNode, 'directives'> | null
+  astNode?: Pick<SchemaDefinitionNode, 'directives'> | null,
+  usedBuiltInDirectives?: UsedBuiltInDirectives
 ) {
   const directives = (astNode?.directives ?? [])
     .reduce((result: Record<string, GraphApiDirective>, value: ConstDirectiveNode) => {
@@ -62,13 +63,13 @@ export function transformUsedDirectives(
       let occurrence = 1
       // GraphQL names cannot contain '#', so occurrence keys cannot collide with directive names.
       while (key in result) { key = `${name}${DIRECTIVE_OCCURRENCE_SEPARATOR}${++occurrence}` }
-      result[key] = transformUsedDirective(value)
+      result[key] = transformUsedDirective(value, usedBuiltInDirectives)
       return result
     }, {})
   return Object.keys(directives).length > 0 ? { directives } : {}
 }
 
-export function transformUsedDirective(node: ConstDirectiveNode): any {
+export function transformUsedDirective(node: ConstDirectiveNode, usedBuiltInDirectives?: UsedBuiltInDirectives): any {
   const meta = node.arguments?.reduce((args: Record<string, any>, arg) => {
     args[arg.name.value] = transformUsedDirectiveArgValue(arg.value)
     return args
@@ -82,7 +83,7 @@ export function transformUsedDirective(node: ConstDirectiveNode): any {
 
   const directiveName = node.name.value
   if (BUILT_IN_DIRECTIVES_SET.has(directiveName)) {
-    USED_BUILT_IN_DIRECTIVES.add(node.name.value)
+    usedBuiltInDirectives?.add(directiveName)
   }
   return {
     definition: { $ref: createRef('DirectiveDefinition', directiveName) },
@@ -112,12 +113,12 @@ export function transformUsedDirectiveArgValue(arg: ConstValueNode): any {
   }
 }
 
-export function transformArgs(args: ReadonlyArray<GraphQLArgument>): GraphApiArgs {
+export function transformArgs(args: ReadonlyArray<GraphQLArgument>, usedBuiltInDirectives?: UsedBuiltInDirectives): GraphApiArgs {
   const transformedArgs: Record<string, GraphApiArgument> = {}
 
   for (const arg of args) {
     transformedArgs[arg.name] = {
-      ...transformBaseType(arg),
+      ...transformBaseType(arg, usedBuiltInDirectives),
       ...transformType2Usage(arg.type, false, arg.defaultValue),
     } as GraphApiInputUsage
   }
