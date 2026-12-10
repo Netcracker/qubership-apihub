@@ -8,7 +8,7 @@ import { transformStringValue } from '@netcracker/qubership-apihub-ui-shared/uti
 import { GROUP_TYPE_REST_PATH_PREFIX } from '@netcracker/qubership-apihub-ui-shared/entities/operation-groups'
 import { SettingsEditableParameter } from '../SettingsEditableParameter/SettingsEditableParameter'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 
 export const SpecificConfigurationPackageSettingsTab: FC<PackageSettingsTabProps> = memo<PackageSettingsTabProps>(({ packageObject }) => {
   const { showEditPackagePrefixDialog } = useEventBus()
@@ -46,7 +46,7 @@ export const SpecificConfigurationPackageSettingsTab: FC<PackageSettingsTabProps
                 title="The parameter allows you to define custom regular expression, which will be applied to the paths of REST operations. This expression must begin and end with a / character and contain the {group} keyword. For example: /api/{group}/. The system will look for the {group} entry in the REST operation paths during the publication of the package version. All found matches will form a list of groups that will include the corresponding operations."
                 placement="right"
               >
-                <InfoContextIcon fontSize="extra-small"/>
+                <InfoIcon color="action" fontSize="extra-small"/>
               </Tooltip>
             </Box>
           </Box>

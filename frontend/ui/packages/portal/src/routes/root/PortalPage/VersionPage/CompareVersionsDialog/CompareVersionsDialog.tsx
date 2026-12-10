@@ -1,4 +1,5 @@
 import type { FC, SyntheticEvent } from 'react'
+import type { AutocompleteInputChangeReason } from '@mui/material'
 import * as React from 'react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -42,6 +43,8 @@ export const CompareVersionsDialog: FC = memo(() => {
 })
 
 const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }) => {
+  const [originalWorkspaceInputValue, setOriginalWorkspaceInputValue] = useState('')
+  const [changedWorkspaceInputValue, setChangedWorkspaceInputValue] = useState('')
   const [originalPackageInputValue, setOriginalPackageInputValue] = useState('')
   const [changedPackageInputValue, setChangedPackageInputValue] = useState('')
 
@@ -51,7 +54,8 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
   const {
     control,
     setValue,
-    workspaces,
+    originalWorkspaceOptions,
+    changedWorkspaceOptions,
     originalPackageOptions,
     changedPackageOptions,
     originalVersionOptions,
@@ -59,6 +63,8 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
     onSubmit,
     onSwap,
     isApiTypeFetching,
+    isOriginalWorkspacesLoading,
+    isChangedWorkspacesLoading,
     isOriginalPackagesLoading,
     isChangedPackagesLoading,
     isOriginalPackageVersionsLoading,
@@ -66,8 +72,18 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
     isDefaultOriginalPackageLoading,
     isDashboard,
     arePackagesDifferent,
-  } = useDialogData(setOpen, originalPackageInputValue, changedPackageInputValue, originalPackageVersionInputValue, changedPackageVersionInputValue)
+  } = useDialogData(setOpen, originalWorkspaceInputValue, changedWorkspaceInputValue, originalPackageInputValue, changedPackageInputValue, originalPackageVersionInputValue, changedPackageVersionInputValue)
 
+  const onOriginalWorkspaceInputChange = useCallback(
+    (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) =>
+      setOriginalWorkspaceInputValue(reason === 'input' ? value : ''),
+    [],
+  )
+  const onChangedWorkspaceInputChange = useCallback(
+    (event: SyntheticEvent, value: string, reason: AutocompleteInputChangeReason) =>
+      setChangedWorkspaceInputValue(reason === 'input' ? value : ''),
+    [],
+  )
   const onOriginalPackageInputChange = useCallback((event: SyntheticEvent, value: string) => setOriginalPackageInputValue(value), [])
   const onChangedPackageInputChange = useCallback((event: SyntheticEvent, value: string) => setChangedPackageInputValue(value), [])
 
@@ -80,7 +96,8 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
       setOpen={setOpen}
       control={control}
       setValue={setValue}
-      workspaces={workspaces}
+      originalWorkspaceOptions={originalWorkspaceOptions}
+      changedWorkspaceOptions={changedWorkspaceOptions}
       originalPackageOptions={originalPackageOptions}
       changedPackageOptions={changedPackageOptions}
       originalVersionOptions={originalVersionOptions}
@@ -88,9 +105,13 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
       onSubmit={onSubmit}
       onSwap={onSwap}
       isApiTypeFetching={isApiTypeFetching}
+      isOriginalWorkspacesLoading={isOriginalWorkspacesLoading}
+      isChangedWorkspacesLoading={isChangedWorkspacesLoading}
       isOriginalPackagesLoading={isOriginalPackagesLoading}
       isChangedPackagesLoading={isChangedPackagesLoading}
       isDashboard={isDashboard}
+      onOriginalWorkspaceInputChange={onOriginalWorkspaceInputChange}
+      onChangedWorkspaceInputChange={onChangedWorkspaceInputChange}
       onOriginalPackageInputChange={onOriginalPackageInputChange}
       onChangedPackageInputChange={onChangedPackageInputChange}
       onOriginalPackageVersionInputChange={onOriginalPackageVersionInputChange}
@@ -105,6 +126,8 @@ const CompareVersionsPopup: FC<PopupProps> = memo<PopupProps>(({ open, setOpen }
 
 function useDialogData(
   setOpen: (value: boolean) => void,
+  originalWorkspaceInputValue: string,
+  changedWorkspaceInputValue: string,
   originalPackageInputValue: string,
   changedPackageInputValue: string,
   originalPackageVersionInputValue: string,
@@ -128,23 +151,25 @@ function useDialogData(
     showParents: true,
   })
 
-  const [workspaces, isWorkspacesLoading] = usePackages({ kind: WORKSPACE_KIND })
+  const [allWorkspaces, isAllWorkspacesLoading] = usePackages({ kind: WORKSPACE_KIND })
+  const [originalWorkspaces, isOriginalWorkspacesLoading] = usePackages({ kind: WORKSPACE_KIND, textFilter: originalWorkspaceInputValue })
+  const [changedWorkspaces, isChangedWorkspacesLoading] = usePackages({ kind: WORKSPACE_KIND, textFilter: changedWorkspaceInputValue })
 
   const defaultWorkspace = useMemo(() => {
-    if (!isWorkspacesLoading && !isDefaultWorkspacePackageLoading && workspaces && defaultWorkspacePackage) {
+    if (!isAllWorkspacesLoading && !isDefaultWorkspacePackageLoading && allWorkspaces && defaultWorkspacePackage) {
       const searchItem = defaultWorkspacePackage.parents?.find(item => item.kind === WORKSPACE_KIND)
-      return workspaces.find(item => item.key === searchItem?.key) ?? null
+      return allWorkspaces.find(item => item.key === searchItem?.key) ?? null
     }
     return null
-  }, [defaultWorkspacePackage, workspaces, isDefaultWorkspacePackageLoading, isWorkspacesLoading])
+  }, [defaultWorkspacePackage, allWorkspaces, isDefaultWorkspacePackageLoading, isAllWorkspacesLoading])
 
   const searchWorkspace = useMemo(() => {
-    if (!isWorkspacesLoading && !isSearchWorkspacePackageLoading && workspaces && searchWorkspacePackage) {
+    if (!isAllWorkspacesLoading && !isSearchWorkspacePackageLoading && allWorkspaces && searchWorkspacePackage) {
       const searchItem = searchWorkspacePackage.parents?.find(item => item.kind === WORKSPACE_KIND)
-      return workspaces.find(item => item.key === searchItem?.key) ?? null
+      return allWorkspaces.find(item => item.key === searchItem?.key) ?? null
     }
     return null
-  }, [isWorkspacesLoading, isSearchWorkspacePackageLoading, workspaces, searchWorkspacePackage])
+  }, [isAllWorkspacesLoading, isSearchWorkspacePackageLoading, allWorkspaces, searchWorkspacePackage])
 
   const { versionContent: defaultVersionContent } = usePackageVersionContent({
     packageKey: defaultPackageKey,
@@ -320,7 +345,8 @@ function useDialogData(
   return {
     control: form.control,
     setValue: form.setValue,
-    workspaces: workspaces,
+    originalWorkspaceOptions: originalWorkspaces,
+    changedWorkspaceOptions: changedWorkspaces,
     originalPackageOptions: originalPackages,
     changedPackageOptions: changedPackages,
     originalVersionOptions: originalVersionOptions,
@@ -328,6 +354,8 @@ function useDialogData(
     onSubmit: onSubmit,
     onSwap: onSwap,
     isApiTypeFetching: false,
+    isOriginalWorkspacesLoading: isOriginalWorkspacesLoading,
+    isChangedWorkspacesLoading: isChangedWorkspacesLoading,
     isOriginalPackagesLoading: isOriginalPackagesLoading,
     isChangedPackagesLoading: isChangedPackagesLoading,
     isOriginalPackageVersionsLoading: isOriginalPackageVersionsLoading,

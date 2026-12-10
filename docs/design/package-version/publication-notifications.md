@@ -1,4 +1,4 @@
-# Publication notifications
+﻿# Publication notifications
 
 Audience: backend engineers who implement or maintain the feature, and frontend engineers who integrate the Portal
 with it.

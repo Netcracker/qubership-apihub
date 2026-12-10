@@ -1,7 +1,6 @@
 import type { Components } from '@mui/material/styles/components'
 import type { Theme } from '@mui/material/styles'
 import type { CSSObject } from '@mui/system'
-import { SECONDARY_TEXT_COLOR } from './colors'
 
 export const APP_HEADER_HEIGHT = '44px'
 
@@ -833,13 +832,6 @@ export function createComponents(): Components<Theme> {
     },
     MuiSvgIcon: {
       variants: [
-        {
-          props: { color: 'muted' },
-          style: {
-            color: SECONDARY_TEXT_COLOR,
-            opacity: 0.9,
-          },
-        },
         {
           props: { fontSize: 'extra-small' },
           style: {

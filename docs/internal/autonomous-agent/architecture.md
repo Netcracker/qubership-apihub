@@ -69,17 +69,18 @@ flowchart LR
 | Playbooks | `agent-packages/apihub-autonomous-agent/` | Skills that tell a role how to do its work in this repository |
 
 The roles and the models that play them by default (the variables are in
-[the technical details](./technical-details.md#openai-models)):
+[the technical details](./technical-details.md#openai-models), and the selection rationale is in
+[ADR 0014](../adr/0014-autonomous-agent-openai-models.md)):
 
 | Role | Flow | Model variable | Default | Edits files |
 |---|---|---|---|---|
 | `pr-reviewer` | A | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | no |
-| `verifier` | A | `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-sol:medium` | no |
+| `verifier` | A | `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-terra:medium` | no |
 | `analyst` | B, C | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | no |
-| `implementer` | C | `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.1-sol:high` | yes |
+| `implementer` | C | `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.2-sol:high` | yes |
 | `self-reviewer` | C | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | no |
 | `assistant` | D | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | no |
-| `ci-triager` | D | `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-sol:medium` | no |
+| `ci-triager` | D | `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-terra:medium` | no |
 
 The rule behind the choice: a better model writes, a different and cheaper one reviews. `lib/config.js` refuses to
 start when `AGENT_MODEL_IMPLEMENT` and `AGENT_MODEL_REVIEW` name the same model.

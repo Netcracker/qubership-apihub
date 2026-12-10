@@ -40,7 +40,7 @@
   },
   "scripts": {
     "build": "tsc --module commonjs --outDir dist/cjs && node scripts/stamp-cjs-version.mjs && vite build",
-    "postbuild": "node scripts/assert-light-entry-parser-free.mjs && node scripts/assert-version-stamped.mjs",
+    "postbuild": "node scripts/assert-light-entry-parser-free.mjs && node scripts/assert-version-stamped.mjs && node scripts/assert-graphql-schema-interoperability.mjs",
     "assert:light-entry": "node scripts/assert-light-entry-parser-free.mjs",
     "build:web": "vite build",
     "performance:build": "vite build --sourcemap=inline -c=vite.performance.config.ts",
@@ -85,7 +85,7 @@
     "@typescript-eslint/parser": "^5.47.1",
     "cross-env": "^10.1.0",
     "eslint": "^8.22.0",
-    "eslint-plugin-sort-exports": "^0.8.0",
+    "eslint-plugin-sort-exports": "^0.9.1",
     "jest": "catalog:",
     "jest-extended": "^4.0.2",
     "jest-util": "catalog:",
@@ -106,9 +106,6 @@
   },
   "engines": {
     "node": ">=24.0.0"
-  },
-  "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.30.1"
   },
   "nx": {
     "name": "api-processor"

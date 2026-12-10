@@ -1,6 +1,7 @@
 import { cn } from '@apihub/utils/common/cn'
 import { DiffRecord, isDiff, isDiffMetaRecord } from "@netcracker/qubership-apihub-api-data-model"
 import { DiffAction } from '@netcracker/qubership-apihub-api-diff'
+import { getDirectiveName } from '@netcracker/qubership-apihub-graphapi'
 import type { FC, ReactNode } from 'react'
 import { INLINE_CONTENT_DIFF_COLOR_SCHEMAS } from '../../../../../consts/changes'
 import { useChangeSeverityFilters } from '../../../../../contexts/ChangeSeverityFiltersContext'
@@ -49,7 +50,8 @@ export const DirectivesSubtitle: FC<DirectivesSubtitleProps> = (props) => {
           removed: diffActionForDirective === DiffAction.remove,
         }
 
-        let result: ReactNode | null = <Value key={directive} value={directive} />
+        const directiveName = getDirectiveName(directive)
+        let result: ReactNode | null = <Value key={directive} value={directiveName} />
 
         // TODO 23.11.23 // Attempt to de-duplicate with ArgumentsSubtitle, DirectiveLocations
         if (sideBySide) {
@@ -60,7 +62,7 @@ export const DirectivesSubtitle: FC<DirectivesSubtitleProps> = (props) => {
               result =
                 <Value
                   key={directive}
-                  value={directive}
+                  value={directiveName}
                   colorSchema={diffTypeForDirectiveIncluded ? diffColorSchema : ''}
                 />
             }
@@ -78,7 +80,7 @@ export const DirectivesSubtitle: FC<DirectivesSubtitleProps> = (props) => {
               result =
                 <Value
                   key={directive}
-                  value={directive}
+                  value={directiveName}
                   colorSchema={diffTypeForDirectiveIncluded ? diffColorSchema : ''}
                 />
             }
@@ -92,7 +94,7 @@ export const DirectivesSubtitle: FC<DirectivesSubtitleProps> = (props) => {
             result =
               <Value
                 key={directive}
-                value={directive}
+                value={directiveName}
                 colorSchema={diffTypeForDirectiveIncluded ? diffColorSchema : ''}
               />
           }

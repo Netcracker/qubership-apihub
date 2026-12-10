@@ -178,6 +178,8 @@ function fakeExec({
   mergeFails = 0,
   markers = [],
   initialHead = BASE,
+  lockfileChanged = null,
+  installExitCode = 0,
 } = {}) {
   const calls = []
   const markerAnswers = [...markers]
@@ -190,6 +192,14 @@ function fakeExec({
   const exec = async (file, args, options = {}) => {
     calls.push({ file, args, options })
     if (file === 'pnpm') {
+      if (args[0] === 'install') {
+        return {
+          exitCode: installExitCode,
+          stdout: installExitCode ? '' : 'Done\n',
+          stderr: installExitCode ? 'ERR_PNPM_LOCKFILE' : '',
+          timedOut: false,
+        }
+      }
       const code = checks[checkCalls++] ?? 0
       const stdout = code ? 'FAIL packages/x\n' : 'ok\n'
       return { exitCode: code, stdout, stderr: code ? 'Error: tests failed' : '', timedOut: false }
@@ -222,6 +232,9 @@ function fakeExec({
       case 'diff':
         if (args.includes('--diff-filter=U')) return ok(conflicts.join('\n'))
         if (args.includes('--shortstat')) return ok(shortstat)
+        if (args.includes('--name-only') && args.at(-1) === 'pnpm-lock.yaml' && lockfileChanged !== null) {
+          return ok(lockfileChanged ? 'pnpm-lock.yaml\n' : '')
+        }
         if (args.includes('--name-only')) return ok(changed)
         if (args.includes('--stat')) return ok(' backend/x.go | 2 +-')
         return ok('diff --git a/backend/x.go b/backend/x.go\n+changed\n')
@@ -565,7 +578,7 @@ test('run, green path: branch, identity, implement, checks, self-review, push, P
 
     // The models: the implementer and the reviewer differ, and each sees its input.
     assert.deepEqual(ctx.runAgent.runs.map((r) => [r.agent, r.model.id]), [
-      ['implementer', 'openai/gpt-6.1-sol'],
+      ['implementer', 'openai/gpt-6.2-sol'],
       ['self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.match(ctx.runAgent.runs[0].inputText, /- Playbook: bug-fix\n/)
@@ -1305,7 +1318,7 @@ test('publish without outcome.json records the failure and the costs found in th
     const saved = savedState(ctx.gh)
     assert.deepEqual([saved.phase, saved.attempts[0].result], ['needs-human', 'error'])
     assert.deepEqual(saved.costs.map((c) => [c.flow, c.role, c.model, c.usd]), [
-      ['implement', 'implementer', 'openai/gpt-6.1-sol', 0.01],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol', 0.01],
     ])
     assert.deepEqual(ctx.gh.calls.map((c) => c[0]), ['updateIssueComment', 'removeLabel', 'addLabels', 'createIssueComment'])
     assert.match(ctx.gh.calls[3][2], /^@carol, the implementation failed: The work step left no outcome/)
@@ -1324,8 +1337,8 @@ test('recoverCosts reads every kind of event file and ignores the rest', () => {
     const records = recoverCosts(dir, config, RUN)
     assert.deepEqual(records.map((r) => [r.flow, r.role, r.model]), [
       ['analyze', 'analyst', 'openai/gpt-6-luna'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
       ['implement', 'self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.deepEqual(recoverCosts(path.join(dir, 'missing'), config, RUN), [])
@@ -3304,7 +3317,7 @@ test('a new implementation comment follows an analysis comment, and publish edit
     assert.equal(ctx.gh.calls.filter((c) => c[0] === 'createIssueComment').length, 0)
     const edited = ctx.gh.store.find((c) => c.id === resultId)
     assert.match(edited.body, /### AI implementation: pull request #77 is open/)
-    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
+    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
     assert.doesNotMatch(ctx.gh.store[0].body, /AI implementation/)
     assert.deepEqual(savedState(ctx.gh).results.map((r) => r.family), ['analysis', 'implementation'])
   })
@@ -3330,7 +3343,65 @@ test('publishing a dry run shows the signed text of the run and writes nothing',
   await withContext({ ...options, env: { AGENT_DRY_RUN: 'true' } }, async (ctx) => {
     await run(ctx.env, ctx.deps)
     assert.match(ctx.summary(), /### AI implementation: pull request #\(dry run\)|ready for a pull request/)
-    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
+    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
     assert.deepEqual(ctx.gh.calls, [])
+  })
+})
+
+test('continuing a PR branch whose pnpm-lock.yaml differs from develop reinstalls dependencies before round 1', async () => {
+  const events = []
+  const baseExec = fakeExec({ remote: REMOTE, initialHead: sha(777), lockfileChanged: true })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  const command = { name: 'retry', force: false, notes: 'Fix prettier formatting.' }
+  await withContext(personOptions('human', { command, env: { AGENT_PR: '70' }, exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    const installs = exec.calls.filter((c) => c.file === 'pnpm' && c.args[0] === 'install')
+    assert.equal(installs.length, 1)
+    assert.deepEqual(installs[0].args, ['install', '--frozen-lockfile'])
+    assert.deepEqual(installs[0].options.env, { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' })
+    const lockDiff = exec.git('diff').find((c) => c.args.at(-1) === 'pnpm-lock.yaml')
+    assert.deepEqual(lockDiff.args, ['diff', '--name-only', 'origin/develop', '--', 'pnpm-lock.yaml'])
+    // Install ran before the implementer, and local checks ran after the implementer.
+    assert.deepEqual(events, ['pnpm:install', 'agent:implementer', 'pnpm:exec', 'agent:self-reviewer'])
+  })
+})
+
+test('an update with any merge conflict defers pnpm install until the conflict commit is created', async () => {
+  const events = []
+  const baseExec = fakeExec({
+    remote: REMOTE,
+    initialHead: sha(777),
+    conflicts: ['frontend/ui/package.json'],
+    lockfileChanged: true,
+  })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    if (file === 'git' && args[0] === 'commit') events.push('git:commit')
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  await withContext(updateOptions({ exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    assert.deepEqual(events, ['agent:implementer', 'git:commit', 'pnpm:install', 'pnpm:exec', 'agent:self-reviewer'])
   })
 })

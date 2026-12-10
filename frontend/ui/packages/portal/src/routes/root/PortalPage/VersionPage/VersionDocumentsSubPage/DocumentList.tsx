@@ -1,7 +1,7 @@
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import { Box, List, ListItem, ListItemButton, ListItemIcon, ListItemText, ListSubheader } from '@mui/material'
 import { styled, type CSSObject, type Theme } from '@mui/material/styles'
-import { type FC, memo, useCallback, useMemo, type MouseEvent } from 'react'
+import { type FC, memo, type MouseEvent, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { type To, useNavigate, useParams } from 'react-router'
 
 import { DocumentErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/DocumentErrorIndicator'
@@ -11,7 +11,7 @@ import { SpecLogo } from '@netcracker/qubership-apihub-ui-shared/components/Spec
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { ICON_BUTTON_HOVER_BACKGROUND_COLOR } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 import { isEmpty, isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
-import { optionalSearchParams, REF_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
+import { MODE_SEARCH_PARAM, optionalSearchParams, REF_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
 import type { Document } from '@portal/entities/documents'
 import { useEventBus } from '@portal/routes/EventBusProvider'
@@ -31,10 +31,12 @@ export type DocumentListProps = Readonly<{
 export const DocumentList: FC<DocumentListProps> = memo<DocumentListProps>(({ documents, isLoading }) => {
   const { packageId: packageKey, versionId: versionKey, documentId } = useParams()
   const ref = useSearchParam(REF_SEARCH_PARAM)
+  const mode = useSearchParam(MODE_SEARCH_PARAM)
   const [versionConfig] = usePackageVersionConfig(packageKey, versionKey)
 
   const search = optionalSearchParams({
     [REF_SEARCH_PARAM]: { value: ref ?? '' },
+    [MODE_SEARCH_PARAM]: { value: mode },
   })
 
   const navigate = useNavigate()
@@ -56,6 +58,13 @@ export const DocumentList: FC<DocumentListProps> = memo<DocumentListProps>(({ do
     () => groupDocumentsForSidebar(documents, mcpEndpointByFileKey),
     [documents, mcpEndpointByFileKey],
   )
+
+  const selectedDocumentRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!isLoading) {
+      selectedDocumentRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [documentId, isLoading])
 
   const handleDocumentErrorIndicatorClick = useCallback((
     event: MouseEvent<HTMLButtonElement>,
@@ -83,6 +92,7 @@ export const DocumentList: FC<DocumentListProps> = memo<DocumentListProps>(({ do
         sx={{ p: 0 }}
       >
         <ListItemButton
+          ref={documentId === slug ? selectedDocumentRef : undefined}
           sx={{
             flexDirection: 'unset',
             height: '36px',
