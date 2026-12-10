@@ -162,6 +162,9 @@ func (s *packageEventsServiceImpl) unsubscribe(packageId string, ch chan view.Pa
 	metrics.PackageEventsOpenStreams.Dec()
 }
 
+// TODO: every stream checks access on its own, so one publication in a package with N open streams runs up to N
+// permission queries at once. Consider a bulk check: one query per event for all subscribed users. It has to run
+// outside the topic listener, because the publisher waits until the listener returns.
 func (s *packageEventsServiceImpl) hasStreamAccess(ctx context.Context, packageId string) bool {
 	sufficientPrivileges, err := s.roleService.HasRequiredPermissions(ctx, packageId, view.ReadPermission)
 	if err != nil {
@@ -175,6 +178,8 @@ func (s *packageEventsServiceImpl) hasStreamAccess(ctx context.Context, packageI
 	if !sufficientPrivileges {
 		return false
 	}
+	// TODO: check API keys and personal access tokens here too. A stream opened with one of them keeps receiving
+	// events after the key or the token is revoked, until packageEventsMaxLifetime ends the stream.
 	if secctx.GetTokenExpirationTimestamp(ctx) != 0 {
 		revoked, err := s.tokenRevocationService.IsTokenRevoked(ctx, secctx.GetUserId(ctx), secctx.GetTokenIssuedAtTimestamp(ctx))
 		if err != nil {

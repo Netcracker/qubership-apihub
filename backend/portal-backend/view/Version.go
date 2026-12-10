@@ -222,6 +222,9 @@ type CSVDashboardPublishStatusResponse struct {
 	Message string `json:"message"`
 }
 
+// TODO: the GF-011 design (PR #1107) requires the Portal to show no publication toast to the user who initiated the
+// publication in the Portal. The event does not identify that user, so the Portal can only compare the version and
+// the revision with its own publish flow. Agree with the frontend team whether the event must identify the initiator.
 type PackageVersionPublishedEvent struct {
 	Version  string `json:"version"`
 	Revision int    `json:"revision"`

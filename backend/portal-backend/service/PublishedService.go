@@ -935,10 +935,7 @@ func (p publishedServiceImpl) PublishPackage(ctx context.Context, buildArc *arch
 		if versionEnt.Status == string(view.Release) {
 			p.monitoringService.IncreaseBusinessMetricCounter(buildArc.PackageInfo.CreatedBy, metrics.ReleaseVersionsPublished, versionEnt.PackageId)
 		}
-		err = p.reCalculateChangelogs(ctx, buildArc.PackageInfo)
-		if err != nil {
-			return err
-		}
+
 		dataMap := map[string]interface{}{}
 		dataMap["version"] = versionEnt.Version
 		dataMap["status"] = versionEnt.Status
@@ -963,6 +960,10 @@ func (p publishedServiceImpl) PublishPackage(ctx context.Context, buildArc *arch
 		if err != nil {
 			log.Errorf("failed to send published version notification: %v", err)
 		}
+
+		// The version is already committed and its build is complete, so dependent changelog
+		// scheduling logs failures instead of failing the publish.
+		p.reCalculateChangelogs(ctx, buildArc.PackageInfo)
 	}
 
 	utils.PerfLog(time.Since(publishStart).Milliseconds(), 10000, "publishPackage: total package publishing")
@@ -1116,18 +1117,24 @@ func mergeUniqueStrings(a []string, b []string) []string {
 	return merged
 }
 
-func (p publishedServiceImpl) reCalculateChangelogs(ctx context.Context, packageInfo view.PackageInfoFile) error {
+func (p publishedServiceImpl) reCalculateChangelogs(ctx context.Context, packageInfo view.PackageInfoFile) {
 	versions, err := p.publishedRepo.GetVersionsByPreviousVersion(ctx, packageInfo.PackageId, packageInfo.Version)
 	if err != nil {
-		return err
+		log.Errorf("failed to get dependent versions for changelog recalculation (packageId=%s version=%s revision=%d): %v",
+			packageInfo.PackageId, packageInfo.Version, packageInfo.Revision, err)
+		return
 	}
-	var buildConfig view.BuildConfig
-	for _, version := range versions {
+	for i, version := range versions {
+		if err := ctx.Err(); err != nil {
+			log.Errorf("stopped scheduling changelog builds for packageId=%s version=%s revision=%d (%d of %d remaining): %v",
+				packageInfo.PackageId, packageInfo.Version, packageInfo.Revision, len(versions)-i, len(versions), err)
+			return
+		}
 		previousVersionPackageId := version.PreviousVersionPackageId
 		if previousVersionPackageId == "" {
 			previousVersionPackageId = version.PackageId
 		}
-		buildConfig = view.BuildConfig{
+		buildConfig := view.BuildConfig{
 			PackageId:                version.PackageId,
 			Version:                  fmt.Sprintf("%v@%v", version.Version, version.Revision),
 			PreviousVersion:          fmt.Sprintf("%v@%v", packageInfo.Version, packageInfo.Revision),
@@ -1136,12 +1143,16 @@ func (p publishedServiceImpl) reCalculateChangelogs(ctx context.Context, package
 			CreatedBy:                packageInfo.CreatedBy,
 			PublishedAt:              time.Now(),
 		}
-		err := p.createChangelogBuild(ctx, buildConfig)
-		if err != nil {
-			return err
+		if err := p.createChangelogBuild(ctx, buildConfig); err != nil {
+			if ctx.Err() != nil {
+				log.Errorf("stopped scheduling changelog builds for packageId=%s version=%s revision=%d while creating build for %s@%s (%d of %d remaining): %v",
+					packageInfo.PackageId, packageInfo.Version, packageInfo.Revision, buildConfig.PackageId, buildConfig.Version, len(versions)-i, len(versions), err)
+				return
+			}
+			log.Errorf("failed to create changelog build for packageId=%s version=%s (previous packageId=%s version=%s): %v",
+				buildConfig.PackageId, buildConfig.Version, buildConfig.PreviousVersionPackageId, buildConfig.PreviousVersion, err)
 		}
 	}
-	return nil
 }
 
 func (p publishedServiceImpl) PublishChanges(ctx context.Context, buildArc *archive.BuildResultArchive, publishId string) error {

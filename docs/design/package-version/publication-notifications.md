@@ -77,9 +77,9 @@ Responsibilities:
 - **Topic listener.** One listener per backend instance registered on `version-published`. For each message it finds
   the subscribed channels for that package and performs a non-blocking send. If a channel buffer is full, it drops
   the event for that slow stream so the listener never blocks.
-- **Publication sender.** Publishes the `version-published` message synchronously after the version and changelog
-  recalculation succeed. The message includes the version `Status` field; `api-linter-service` unmarshals into its
-  own struct and ignores the added field.
+- **Publication sender.** Attempts to publish the `version-published` message synchronously after the version is
+  saved, before scheduling dependent changelog builds. The message includes the version `Status` field;
+  `api-linter-service` unmarshals into its own struct and ignores the added field.
 - **UI nginx.** Proxies the endpoint without compression or buffering and limits concurrent streams per UI replica.
 
 ## 3. Flows
@@ -121,15 +121,20 @@ sequenceDiagram
     participant P as Portal
 
     B->>S: build result
-    S->>DB: save version and recalculate changelogs
-    S->>O: publish message on version-published
-    S-->>B: response
-    O->>T: message
-    T->>E: enqueue event on package subscribers
-    E->>DB: check read permission
-    E->>O: check JWT revocation
-    E->>C: send new-version or new-revision event
-    C-->>P: SSE frame
+    S->>DB: save version and its comparison data
+    S--)DB: schedule async activity history write
+    S->>O: publish message on version-published (best effort)
+    O->>T: message (before publish returns)
+    T--)E: enqueue event on package subscribers
+    par Backend 1 finishes request
+        S->>DB: enqueue dependent changelog builds (best effort)
+        S-->>B: 204 No Content
+    and Backend 2 forwards SSE event
+        E->>DB: check read permission
+        E->>O: check JWT revocation
+        E->>C: send new-version or new-revision event
+        C-->>P: SSE frame
+    end
 ```
 
 Olric also delivers the message to the publishing instance, so streams attached to Backend 1 receive the event the
@@ -277,15 +282,7 @@ compatibility mode between instances with and without the `Status` field in `Pub
   existing streams on move requires a cluster-wide signal outside `version-published` and is tracked as a `TODO` in
   `PackageEventsService`.
 
-## 9. Open questions
-
-- **Message after a failed changelog step.** After a revision is saved, `PublishPackage` runs
-  `reCalculateChangelogs` and sends the `version-published` message only if that step succeeds. If changelog
-  recalculation fails, the revision exists in the database, but neither open streams nor the linter receive the
-  notification. Sending the message before that step would change what `api-linter-service` receives, so it is
-  decided separately.
-
-## 10. References
+## 9. References
 
 - Issue: [#1060](https://github.com/Netcracker/qubership-apihub/issues/1060)
 - Functional design (UI): `DI-Portal-GF-011` ([PR #1107](https://github.com/Netcracker/qubership-apihub/pull/1107))

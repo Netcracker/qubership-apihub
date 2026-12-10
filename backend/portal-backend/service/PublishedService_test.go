@@ -1,17 +1,22 @@
 package service
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/archive"
-	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
-
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/repository"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/service/validation"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
+	log "github.com/sirupsen/logrus"
 )
 
 func pv(version string, revision int, previousVersion string) entity.PackageVersionRevisionEntity {
@@ -985,5 +990,515 @@ func TestMakePublishedReferencesEntitiesAcceptsSoundReferences(t *testing.T) {
 	}
 	if refEntities[0].RefPackageId != "QS.SVC1" || refEntities[0].RefRevision != 2 {
 		t.Fatalf("expected the reference to be resolved to its latest revision, got %+v", refEntities[0])
+	}
+}
+
+type publishPackageRepoStub struct {
+	repository.PublishedRepository
+	calls                *[]string
+	existingVersion      *entity.PublishedVersionEntity
+	revisionContent      []entity.PublishedContentEntity
+	createVersionErr     error
+	dependentVersions    []entity.PublishedVersionEntity
+	dependentVersionsErr error
+}
+
+func (s *publishPackageRepoStub) GetVersionIncludingDeleted(_ context.Context, _ string, _ string) (*entity.PublishedVersionEntity, error) {
+	return s.existingVersion, nil
+}
+
+func (s *publishPackageRepoStub) GetRevisionContent(_ context.Context, _ string, _ string, _ int) ([]entity.PublishedContentEntity, error) {
+	return s.revisionContent, nil
+}
+
+func (s *publishPackageRepoStub) CreateVersionWithData(context.Context, view.PackageInfoFile, string, *entity.PublishedVersionEntity, []*entity.PublishedContentEntity,
+	[]*entity.PublishedContentDataEntity, []*entity.PublishedReferenceEntity, *entity.PublishedSrcEntity, *entity.PublishedSrcArchiveEntity,
+	[]*entity.OperationEntity, []*entity.OperationDataEntity, []*entity.OperationComparisonEntity, []*entity.PublishedVersionNotificationEntity,
+	[]*entity.VersionComparisonNotificationEntity, []*entity.VersionComparisonEntity, string, *entity.PackageEntity, map[string]struct{},
+	[]*entity.VersionInternalDocumentEntity, []*entity.VersionInternalDocumentDataEntity,
+	[]*entity.ComparisonInternalDocumentEntity, []*entity.ComparisonInternalDocumentDataEntity, []*entity.OperationSearchTextEntity,
+	[]*entity.DDLContractEntity, []*entity.DDLContractDataEntity, []*entity.DDLContractSearchTextEntity, []*entity.DDLContractComparisonEntity,
+	[]*entity.MCPContractEntity, []*entity.MCPContractDataEntity, []*entity.MCPContractSearchTextEntity, view.BuildErrorFlags) error {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, "CreateVersionWithData")
+	}
+	return s.createVersionErr
+}
+
+func (s *publishPackageRepoStub) RecalculateOperationGroups(context.Context, string, string, int, string, string) error {
+	return nil
+}
+
+func (s *publishPackageRepoStub) GetVersionsByPreviousVersion(context.Context, string, string) ([]entity.PublishedVersionEntity, error) {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, "GetVersionsByPreviousVersion")
+	}
+	if s.dependentVersionsErr != nil {
+		return nil, s.dependentVersionsErr
+	}
+	return s.dependentVersions, nil
+}
+
+type publishBuildRepoStub struct {
+	repository.BuildRepository
+	calls         *[]string
+	storedBuilds  []entity.BuildEntity
+	storedSources []entity.BuildSourceEntity
+	storeBuildErr func(callIndex int, build entity.BuildEntity) error
+}
+
+func (s *publishBuildRepoStub) StoreBuild(_ context.Context, buildEntity entity.BuildEntity, sourceEntity entity.BuildSourceEntity, _ []entity.BuildDependencyEntity) error {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, "StoreBuild")
+	}
+	callIndex := len(s.storedBuilds)
+	s.storedBuilds = append(s.storedBuilds, buildEntity)
+	s.storedSources = append(s.storedSources, sourceEntity)
+	if s.storeBuildErr != nil {
+		return s.storeBuildErr(callIndex, buildEntity)
+	}
+	return nil
+}
+
+type publishActivityTrackingStub struct {
+	ActivityTrackingService
+	calls  *[]string
+	events []view.ActivityTrackingEvent
+}
+
+func (s *publishActivityTrackingStub) TrackEvent(_ context.Context, event view.ActivityTrackingEvent) {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, "TrackEvent")
+	}
+	s.events = append(s.events, event)
+}
+
+type publishedNotificationCall struct {
+	packageId string
+	version   string
+	revision  int
+	status    string
+}
+
+type publishNotificationStub struct {
+	PublishNotificationService
+	calls         *[]string
+	notifications []publishedNotificationCall
+	err           error
+}
+
+func (s *publishNotificationStub) SendNotification(_ context.Context, packageId string, version string, revision int, status string) error {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, "SendNotification")
+	}
+	s.notifications = append(s.notifications, publishedNotificationCall{
+		packageId: packageId,
+		version:   version,
+		revision:  revision,
+		status:    status,
+	})
+	return s.err
+}
+
+type publishValidatorStub struct {
+	validation.PublishedValidator
+}
+
+func (publishValidatorStub) ValidatePackage(context.Context, *archive.BuildResultArchive, *view.BuildConfig) error {
+	return nil
+}
+
+func (publishValidatorStub) ValidateBuildNotifications(*archive.BuildResultArchive) error {
+	return nil
+}
+
+func (publishValidatorStub) ValidateComparisonNotifications(*archive.BuildResultArchive) error {
+	return nil
+}
+
+func (publishValidatorStub) ValidateErroredVersionNotPublishedAsRelease(*archive.BuildResultArchive) error {
+	return nil
+}
+
+type publishSystemInfoStub struct {
+	SystemInfoService
+}
+
+func (publishSystemInfoStub) IsMinioStorageActive() bool {
+	return false
+}
+
+func minimalPublishFixtures(t *testing.T, packageId string, version string, status string) (*archive.BuildResultArchive, *entity.BuildSourceEntity, *view.BuildConfig, *entity.PackageEntity) {
+	t.Helper()
+
+	const docFileId = "spec.yaml"
+	docContent := []byte("openapi: 3.0.0\ninfo:\n  title: Sample\n  version: 1.0.0\npaths: {}\n")
+
+	infoBytes, err := json.Marshal(view.PackageInfoFile{
+		PackageId: packageId,
+		BuildType: view.PublishType,
+		Version:   version,
+		Status:    status,
+		CreatedBy: testPublisherId,
+	})
+	if err != nil {
+		t.Fatalf("failed to marshal package info: %v", err)
+	}
+
+	docsBytes, err := json.Marshal(view.PackageDocumentsFile{
+		Documents: []view.PackageDocument{
+			{
+				FileId:       docFileId,
+				Type:         view.OpenAPI30Type,
+				Slug:         "spec-yaml",
+				Title:        "Sample",
+				OperationIds: []string{},
+				Filename:     docFileId,
+				Format:       view.YamlFormat,
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("failed to marshal documents index: %v", err)
+	}
+
+	var arcBuf bytes.Buffer
+	arcZip := zip.NewWriter(&arcBuf)
+	for name, data := range map[string][]byte{
+		archive.InfoFilePath:                    infoBytes,
+		archive.DocumentsFilePath:               docsBytes,
+		archive.DocumentsRootFolder + docFileId: docContent,
+	} {
+		if err := archive.AddFileToZip(arcZip, name, data); err != nil {
+			t.Fatalf("failed to add %s to build archive: %v", name, err)
+		}
+	}
+	if err := arcZip.Close(); err != nil {
+		t.Fatalf("failed to close build archive: %v", err)
+	}
+
+	arcReader, err := zip.NewReader(bytes.NewReader(arcBuf.Bytes()), int64(arcBuf.Len()))
+	if err != nil {
+		t.Fatalf("failed to open build archive: %v", err)
+	}
+	buildArc := archive.NewBuildResultArchive(arcReader)
+	if err := buildArc.ReadPackageInfo(); err != nil {
+		t.Fatalf("failed to read package info from build archive: %v", err)
+	}
+
+	var srcBuf bytes.Buffer
+	srcZip := zip.NewWriter(&srcBuf)
+	if err := archive.AddFileToZip(srcZip, docFileId, docContent); err != nil {
+		t.Fatalf("failed to add %s to sources archive: %v", docFileId, err)
+	}
+	if err := srcZip.Close(); err != nil {
+		t.Fatalf("failed to close sources archive: %v", err)
+	}
+
+	publishFile := true
+	buildConfig := &view.BuildConfig{
+		PackageId: packageId,
+		Version:   version,
+		BuildType: view.PublishType,
+		Status:    status,
+		CreatedBy: testPublisherId,
+		Files:     []view.BCFile{{FileId: docFileId, Publish: &publishFile}},
+	}
+	confMap, err := view.BuildConfigToMap(*buildConfig)
+	if err != nil {
+		t.Fatalf("failed to encode build config: %v", err)
+	}
+
+	buildSrcEnt := &entity.BuildSourceEntity{
+		BuildId: "build-1",
+		Source:  srcBuf.Bytes(),
+		Config:  *confMap,
+	}
+	existingPackage := &entity.PackageEntity{
+		Id:   packageId,
+		Kind: entity.KIND_PACKAGE,
+	}
+	return buildArc, buildSrcEnt, buildConfig, existingPackage
+}
+
+func TestPublishPackagePostCommitOrderAndBestEffortChangelog(t *testing.T) {
+	const (
+		packageId = "QS.PKG"
+		version   = "2026.1"
+	)
+
+	errCreateVersion := errors.New("create version failed")
+	errDependentLookup := errors.New("dependent lookup failed")
+	errStoreBuild := errors.New("store build failed")
+	errSendNotification := errors.New("olric unavailable")
+
+	dependentVersion := entity.PublishedVersionEntity{
+		PackageId:                "QS.DEP",
+		Version:                  "2.0",
+		Revision:                 1,
+		PreviousVersionPackageId: packageId,
+	}
+
+	tests := []struct {
+		name                 string
+		existingVersion      *entity.PublishedVersionEntity
+		createVersionErr     error
+		dependentVersions    []entity.PublishedVersionEntity
+		dependentVersionsErr error
+		storeBuildErr        error
+		sendNotificationErr  error
+		wantErr              error
+		wantCalls            []string
+		wantEventType        view.ATEventType
+		wantRevision         int
+	}{
+		{
+			name:                 "dependent versions lookup fails after commit",
+			dependentVersionsErr: errDependentLookup,
+			wantCalls:            []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion"},
+			wantEventType:        view.ATETPublishNewVersion,
+			wantRevision:         1,
+		},
+		{
+			name:              "changelog build storage fails for revision 2",
+			existingVersion:   &entity.PublishedVersionEntity{PackageId: packageId, Version: version, Revision: 1, Status: string(view.Draft)},
+			dependentVersions: []entity.PublishedVersionEntity{dependentVersion},
+			storeBuildErr:     errStoreBuild,
+			wantCalls:         []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
+			wantEventType:     view.ATETPublishNewRevision,
+			wantRevision:      2,
+		},
+		{
+			name:                "notification error does not block dependent changelog scheduling",
+			dependentVersions:   []entity.PublishedVersionEntity{dependentVersion},
+			sendNotificationErr: errSendNotification,
+			wantCalls:           []string{"CreateVersionWithData", "TrackEvent", "SendNotification", "GetVersionsByPreviousVersion", "StoreBuild"},
+			wantEventType:       view.ATETPublishNewVersion,
+			wantRevision:        1,
+		},
+		{
+			name:             "version persistence error aborts before post-commit steps",
+			createVersionErr: errCreateVersion,
+			wantErr:          errCreateVersion,
+			wantCalls:        []string{"CreateVersionWithData"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls []string
+			publishedRepo := &publishPackageRepoStub{
+				calls:                &calls,
+				existingVersion:      tt.existingVersion,
+				dependentVersions:    tt.dependentVersions,
+				dependentVersionsErr: tt.dependentVersionsErr,
+				createVersionErr:     tt.createVersionErr,
+			}
+			buildRepo := &publishBuildRepoStub{
+				calls: &calls,
+			}
+			if tt.storeBuildErr != nil {
+				buildRepo.storeBuildErr = func(int, entity.BuildEntity) error {
+					return tt.storeBuildErr
+				}
+			}
+			atStub := &publishActivityTrackingStub{calls: &calls}
+			notifStub := &publishNotificationStub{calls: &calls, err: tt.sendNotificationErr}
+
+			service := publishedServiceImpl{
+				publishedRepo:              publishedRepo,
+				buildRepository:            buildRepo,
+				atService:                  atStub,
+				systemInfoService:          publishSystemInfoStub{},
+				publishedValidator:         publishValidatorStub{},
+				publishNotificationService: notifStub,
+			}
+
+			buildArc, buildSrcEnt, buildConfig, existingPackage := minimalPublishFixtures(t, packageId, version, string(view.Draft))
+			err := service.PublishPackage(context.Background(), buildArc, buildSrcEnt, buildConfig, existingPackage)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("PublishPackage() error = %v, want %v", err, tt.wantErr)
+			}
+			if !reflect.DeepEqual(calls, tt.wantCalls) {
+				t.Fatalf("call order = %v, want %v", calls, tt.wantCalls)
+			}
+
+			if tt.wantErr != nil {
+				if len(atStub.events) != 0 || len(notifStub.notifications) != 0 || len(buildRepo.storedBuilds) != 0 {
+					t.Fatalf("expected no post-commit calls on error, got events=%d notifications=%d builds=%d",
+						len(atStub.events), len(notifStub.notifications), len(buildRepo.storedBuilds))
+				}
+				return
+			}
+
+			if len(atStub.events) != 1 {
+				t.Fatalf("TrackEvent calls = %d, want 1", len(atStub.events))
+			}
+			event := atStub.events[0]
+			if event.Type != tt.wantEventType || event.PackageId != packageId || event.UserId != testPublisherId {
+				t.Errorf("TrackEvent = %+v, want type=%s packageId=%s userId=%s", event, tt.wantEventType, packageId, testPublisherId)
+			}
+			if event.Data["version"] != version || event.Data["status"] != string(view.Draft) || event.Data["revision"] != tt.wantRevision {
+				t.Errorf("TrackEvent.Data = %v, want version=%s status=%s revision=%d", event.Data, version, view.Draft, tt.wantRevision)
+			}
+
+			wantNotif := publishedNotificationCall{
+				packageId: packageId,
+				version:   version,
+				revision:  tt.wantRevision,
+				status:    string(view.Draft),
+			}
+			if !reflect.DeepEqual(notifStub.notifications, []publishedNotificationCall{wantNotif}) {
+				t.Errorf("SendNotification calls = %+v, want [%+v]", notifStub.notifications, wantNotif)
+			}
+		})
+	}
+}
+
+func TestReCalculateChangelogsContinuesAfterBuildCreationError(t *testing.T) {
+	packageInfo := view.PackageInfoFile{
+		PackageId: "QS.BASE",
+		Version:   "2026.1",
+		Revision:  3,
+		CreatedBy: testPublisherId,
+	}
+	dependents := []entity.PublishedVersionEntity{
+		{PackageId: "QS.DEP1", Version: "1.0", Revision: 2, PreviousVersionPackageId: "QS.BASE"},
+		{PackageId: "QS.DEP2", Version: "2.0", Revision: 1, PreviousVersionPackageId: "QS.BASE"},
+		{PackageId: "QS.BASE", Version: "2026.2", Revision: 4, PreviousVersionPackageId: ""},
+	}
+	errStoreBuild := errors.New("store build failed")
+
+	buildRepo := &publishBuildRepoStub{
+		storeBuildErr: func(callIndex int, _ entity.BuildEntity) error {
+			if callIndex == 1 {
+				return errStoreBuild
+			}
+			return nil
+		},
+	}
+	service := publishedServiceImpl{
+		publishedRepo:   &publishPackageRepoStub{dependentVersions: dependents},
+		buildRepository: buildRepo,
+	}
+
+	service.reCalculateChangelogs(context.Background(), packageInfo)
+
+	if len(buildRepo.storedBuilds) != 3 {
+		t.Fatalf("StoreBuild calls = %d, want 3", len(buildRepo.storedBuilds))
+	}
+
+	wantEntries := []struct {
+		index                    int
+		packageId                string
+		version                  string
+		previousVersionPackageId string
+	}{
+		{index: 0, packageId: "QS.DEP1", version: "1.0@2", previousVersionPackageId: "QS.BASE"},
+		{index: 2, packageId: "QS.BASE", version: "2026.2@4", previousVersionPackageId: "QS.BASE"},
+	}
+
+	for _, want := range wantEntries {
+		buildEnt := buildRepo.storedBuilds[want.index]
+		sourceEnt := buildRepo.storedSources[want.index]
+
+		if buildEnt.BuildId == "" || sourceEnt.BuildId != buildEnt.BuildId {
+			t.Errorf("entry %d build/source IDs mismatch: buildId=%q sourceBuildId=%q", want.index, buildEnt.BuildId, sourceEnt.BuildId)
+		}
+		if buildEnt.Status != string(view.StatusNotStarted) || buildEnt.PackageId != want.packageId ||
+			buildEnt.Version != want.version || buildEnt.CreatedBy != testPublisherId || buildEnt.Priority != -1 {
+			t.Errorf("entry %d BuildEntity = %+v, want packageId=%s version=%s status=%s createdBy=%s priority=-1",
+				want.index, buildEnt, want.packageId, want.version, view.StatusNotStarted, testPublisherId)
+		}
+
+		cfg, err := view.BuildConfigFromMap(sourceEnt.Config, buildEnt.BuildId)
+		if err != nil {
+			t.Fatalf("entry %d BuildConfigFromMap() failed: %v", want.index, err)
+		}
+		if cfg.PackageId != want.packageId || cfg.Version != want.version ||
+			cfg.PreviousVersion != "2026.1@3" || cfg.PreviousVersionPackageId != want.previousVersionPackageId ||
+			cfg.BuildType != view.ChangelogType || cfg.CreatedBy != testPublisherId {
+			t.Errorf("entry %d BuildConfig = %+v, want packageId=%s version=%s previousVersion=2026.1@3 previousVersionPackageId=%s buildType=%s createdBy=%s",
+				want.index, cfg, want.packageId, want.version, want.previousVersionPackageId, view.ChangelogType, testPublisherId)
+		}
+	}
+}
+
+func TestReCalculateChangelogsStopsOnCanceledContext(t *testing.T) {
+	packageInfo := view.PackageInfoFile{
+		PackageId: "QS.BASE",
+		Version:   "2026.1",
+		Revision:  1,
+		CreatedBy: testPublisherId,
+	}
+	dependents := []entity.PublishedVersionEntity{
+		{PackageId: "QS.DEP1", Version: "1.0", Revision: 1, PreviousVersionPackageId: "QS.BASE"},
+		{PackageId: "QS.DEP2", Version: "2.0", Revision: 1, PreviousVersionPackageId: "QS.BASE"},
+		{PackageId: "QS.DEP3", Version: "3.0", Revision: 1, PreviousVersionPackageId: "QS.BASE"},
+	}
+
+	tests := []struct {
+		name            string
+		returnCtxErr    bool
+		wantLogFragment string
+	}{
+		{
+			name:            "canceled during build without returned error",
+			returnCtxErr:    false,
+			wantLogFragment: "2 of 3 remaining",
+		},
+		{
+			name:            "canceled during build returning context error",
+			returnCtxErr:    true,
+			wantLogFragment: "while creating build for QS.DEP1@1.0@1 (3 of 3 remaining)",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			prevOut := log.StandardLogger().Out
+			prevLevel := log.GetLevel()
+			t.Cleanup(func() {
+				log.SetOutput(prevOut)
+				log.SetLevel(prevLevel)
+			})
+			log.SetOutput(&buf)
+			log.SetLevel(log.ErrorLevel)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			buildRepo := &publishBuildRepoStub{
+				storeBuildErr: func(int, entity.BuildEntity) error {
+					cancel()
+					if tt.returnCtxErr {
+						return ctx.Err()
+					}
+					return nil
+				},
+			}
+			service := publishedServiceImpl{
+				publishedRepo:   &publishPackageRepoStub{dependentVersions: dependents},
+				buildRepository: buildRepo,
+			}
+
+			service.reCalculateChangelogs(ctx, packageInfo)
+
+			if len(buildRepo.storedBuilds) != 1 {
+				t.Fatalf("StoreBuild calls = %d, want 1", len(buildRepo.storedBuilds))
+			}
+
+			logOutput := strings.TrimSpace(buf.String())
+			if logOutput == "" {
+				t.Fatalf("expected 1 error log line, got none")
+			}
+			logLines := strings.Split(logOutput, "\n")
+			if len(logLines) != 1 {
+				t.Fatalf("error log lines = %d, want 1; output:\n%s", len(logLines), logOutput)
+			}
+			if !strings.Contains(logLines[0], tt.wantLogFragment) {
+				t.Errorf("error log = %q, want fragment %q", logLines[0], tt.wantLogFragment)
+			}
+		})
 	}
 }
