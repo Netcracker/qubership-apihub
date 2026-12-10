@@ -44,7 +44,7 @@
     "@types/lodash-es": "^4.17.12",
     "comlink": "4.4.2",
     "dayjs": "^1.11.23",
-    "graphql": "16.12.0",
+    "graphql": "^16.6.0",
     "js-file-download": "0.4.12",
     "lodash-es": "^4.18.1",
     "react": "^18.3.1",

@@ -35,7 +35,6 @@
     "build": "vite build",
     "test": "jest --maxWorkers 3 --verbose",
     "test:coverage": "jest --verbose --coverage",
-    "build:web": "webpack",
     "feature-start": "feature-start --featureName",
     "feature-finish": "feature-finish",
     "build-storybook": "storybook build"
