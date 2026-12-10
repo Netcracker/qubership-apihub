@@ -151,6 +151,11 @@ func main() {
 	healthController := controller.NewHealthController(readyChan)
 	versionController := controller.NewVersionController(service.BackendVersionFromEnv(), resp)
 
+	mcpService := service.NewMCPService(agentService)
+	mcpController := controller.NewMCPController(mcpService)
+	mcpHandler := mcpController.MakeMCPServer()
+	registerMCPRoutes(r, mcpHandler)
+
 	//TODO: it is necessary to add a new permission for the entire agent’s functionality after adding the ability to extend permissions in qubership-apihub-backend
 	r.HandleFunc("/api/v2/agents", authenticator.Secure(agentController.ListAgents)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/agents", authenticator.Secure(agentController.ProcessAgentSignal)).Methods(http.MethodPost)
@@ -290,4 +295,10 @@ func setLogLevel(logLevelStr string) {
 		logLevel = log.InfoLevel
 	}
 	log.SetLevel(logLevel)
+}
+
+func registerMCPRoutes(r *mux.Router, handler http.Handler) {
+	// Some MCP clients strip the trailing slash before sending requests, so both forms are registered.
+	r.Handle("/api/v1/mcp", handler)
+	r.Handle("/api/v1/mcp/", handler)
 }
