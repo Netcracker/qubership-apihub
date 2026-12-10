@@ -1,6 +1,7 @@
 import type { Components } from '@mui/material/styles/components'
 import type { Theme } from '@mui/material/styles'
 import type { CSSObject } from '@mui/system'
+import { BLUE_HOVER_COLOR, FIELD_BACKGROUND_COLOR, GREY_NIAGARA_COLOR, HINT_COLOR } from './colors'
 
 export const APP_HEADER_HEIGHT = '44px'
 
@@ -276,13 +277,12 @@ export function createComponents(): Components<Theme> {
         disableRipple: true,
         icon: (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" />
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" stroke="#B4BFCF" />
+            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke="#B4BFCF" />
           </svg>
         ),
         checkedIcon: (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="16" height="16" rx="4" fill="#0068FF" />
+            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#0068FF" stroke="#0068FF" />
             <path
               fillRule="evenodd"
               clipRule="evenodd"
@@ -293,14 +293,13 @@ export function createComponents(): Components<Theme> {
         ),
         indeterminateIcon: (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" />
+            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke="#B4BFCF" />
             <path
               fillRule="evenodd"
               clipRule="evenodd"
               d="M4 8C4 6.89543 4.89543 6 6 6H10C11.1046 6 12 6.89543 12 8C12 9.10457 11.1046 10 10 10H6C4.89543 10 4 9.10457 4 8Z"
               fill="#0068FF"
             />
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" stroke="#B4BFCF" />
           </svg>
         ),
       },
@@ -310,6 +309,27 @@ export function createComponents(): Components<Theme> {
           paddingRight: 8,
           paddingTop: 4,
           paddingBottom: 4,
+          // The icons above have fixed colors, so the hover and the disabled state recolor the box (`rect`) and the
+          // mark (`path`) of each icon
+          '&:not(.Mui-disabled):hover, .MuiFormControlLabel-root:hover > &:not(.Mui-disabled)': {
+            '& rect': {
+              fill: FIELD_BACKGROUND_COLOR,
+            },
+            '&.Mui-checked:not(.MuiCheckbox-indeterminate) rect': {
+              fill: BLUE_HOVER_COLOR,
+              stroke: BLUE_HOVER_COLOR,
+            },
+          },
+          '&.Mui-disabled svg': {
+            opacity: 0.5,
+            '& rect': {
+              fill: FIELD_BACKGROUND_COLOR,
+              stroke: HINT_COLOR,
+            },
+            '& path': {
+              fill: GREY_NIAGARA_COLOR,
+            },
+          },
         },
       },
     },

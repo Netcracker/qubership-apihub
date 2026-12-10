@@ -17,10 +17,6 @@ import { AutomationIcon } from '../icons/AutomationIcon'
 import { CalendarIcon } from '../icons/CalendarIcon'
 import { CancelCircleIcon } from '../icons/CancelCircleIcon'
 import { CertifiedFileIcon } from '../icons/CertifiedFileIcon'
-import { CheckboxCheckedIcon } from '../icons/CheckboxCheckedIcon'
-import { CheckboxDisabledCheckedIcon } from '../icons/CheckboxDisabledCheckedIcon'
-import { CheckboxDisabledIcon } from '../icons/CheckboxDisabledIcon'
-import { CheckboxIcon } from '../icons/CheckboxIcon'
 import { CheckCircleIcon } from '../icons/CheckCircleIcon'
 import { CheckIcon } from '../icons/CheckIcon'
 import { CheckIconMui } from '../icons/CheckIconMui'
@@ -139,10 +135,6 @@ const CUSTOM_ICONS_REGISTRY: readonly IconItem<CustomIconComponent>[] = [
   { name: 'CalendarIcon', component: CalendarIcon },
   { name: 'CertifiedFileIcon', component: CertifiedFileIcon },
   { name: 'CheckIcon', component: CheckIcon },
-  { name: 'CheckboxCheckedIcon', component: CheckboxCheckedIcon },
-  { name: 'CheckboxDisabledCheckedIcon', component: CheckboxDisabledCheckedIcon },
-  { name: 'CheckboxDisabledIcon', component: CheckboxDisabledIcon },
-  { name: 'CheckboxIcon', component: CheckboxIcon },
   { name: 'CloudIcon', component: CloudIcon },
   { name: 'CloudSettingsIcon', component: CloudSettingsIcon },
   { name: 'ComparisonIcon', component: ComparisonIcon },

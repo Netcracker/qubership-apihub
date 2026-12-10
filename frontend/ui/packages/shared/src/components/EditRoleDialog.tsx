@@ -20,8 +20,6 @@ import type { ControllerRenderProps } from 'react-hook-form'
 import { Controller, useForm } from 'react-hook-form'
 import { DialogForm } from './DialogForm'
 import type { Role } from '../types/roles'
-import { CheckboxCheckedIcon } from '../icons/CheckboxCheckedIcon'
-import { CheckboxDisabledCheckedIcon } from '../icons/CheckboxDisabledCheckedIcon'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import { READ_PERMISSION } from '../entities/package-permissions'
 
@@ -196,7 +194,6 @@ export const PermissionControl: FC<{
           disabled={disabled}
           checked={checked}
           onChange={handleToggle}
-          checkedIcon={disabled ? <CheckboxDisabledCheckedIcon/> : <CheckboxCheckedIcon/>}
           data-testid={`${permission.permission}Checkbox`}
         />
       }

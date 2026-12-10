@@ -40,4 +40,7 @@ export const GREY_NIAGARA_COLOR = '#8F9EB4'
 // "For Elements/Grey Transp./Hover" of the design library, which has no solid color of this shade
 export const GREY_TRANSPARENT_HOVER_COLOR = 'rgba(46, 58, 82, 0.09)'
 
+// "For Elements/.Blue/Hover" of the design library
+export const BLUE_HOVER_COLOR = '#0053F1'
+
 export const DROPDOWN_SHADOW = '0px 6px 20px rgba(0, 0, 0, 0.15), 0px 0px 2px rgba(0, 0, 0, 0.2)'
