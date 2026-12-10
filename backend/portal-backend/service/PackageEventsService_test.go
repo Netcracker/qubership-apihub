@@ -54,12 +54,34 @@ func (f *fakePackageEventsTokenRevocationService) IsTokenRevoked(ctx context.Con
 	return false, nil
 }
 
+type fakePackageEventsApiKeyService struct {
+	ApihubApiKeyService
+	fn func(ctx context.Context, apiKeyId string) (*view.ApihubApiKeyExtAuthView, error)
+}
+
+func (f *fakePackageEventsApiKeyService) GetApiKeyById(ctx context.Context, apiKeyId string) (*view.ApihubApiKeyExtAuthView, error) {
+	return f.fn(ctx, apiKeyId)
+}
+
+type fakePackageEventsPATService struct {
+	PersonalAccessTokenService
+	fn func(ctx context.Context, pat string) (*view.PersonalAccessTokenItem, *view.User, string, error)
+}
+
+func (f *fakePackageEventsPATService) GetPATByToken(ctx context.Context, pat string) (*view.PersonalAccessTokenItem, *view.User, string, error) {
+	if f.fn != nil {
+		return f.fn(ctx, pat)
+	}
+	return &view.PersonalAccessTokenItem{Status: view.PersonaAccessTokenActive}, nil, "", nil
+}
+
 func newTestPackageEventsService() *packageEventsServiceImpl {
 	return &packageEventsServiceImpl{
-		packageService:         &fakePackageEventsPackageService{exists: true},
-		roleService:            &fakePackageEventsRoleService{},
-		tokenRevocationService: &fakePackageEventsTokenRevocationService{},
-		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]string),
+		packageService:             &fakePackageEventsPackageService{exists: true},
+		roleService:                &fakePackageEventsRoleService{},
+		tokenRevocationService:     &fakePackageEventsTokenRevocationService{},
+		personalAccessTokenService: &fakePackageEventsPATService{},
+		subscribers:                make(map[string]map[chan view.PackageVersionPublishedEvent]string),
 	}
 }
 
@@ -398,6 +420,77 @@ func TestPackageEventsService_StreamEndsWithoutEvent(t *testing.T) {
 					t.Fatalf("subscriber count = %d, want 0", got)
 				}
 			})
+		})
+	}
+}
+
+func TestPackageEventsService_HasStreamAccessChecksCredential(t *testing.T) {
+	const (
+		principalId = "principal-1"
+		patHeader   = "pat-secret"
+	)
+	checkErr := errors.New("db error")
+
+	tests := []struct {
+		name         string
+		jwt          bool
+		apiKeyPkgId  string
+		apiKey       *view.ApihubApiKeyExtAuthView
+		pat          *view.PersonalAccessTokenItem
+		err          error
+		want         bool
+		wantApiKeyId string
+		wantPat      string
+	}{
+		{name: "API key active", apiKeyPkgId: "pkg-1", apiKey: &view.ApihubApiKeyExtAuthView{}, want: true, wantApiKeyId: principalId},
+		{name: "API key revoked", apiKeyPkgId: "pkg-1", apiKey: &view.ApihubApiKeyExtAuthView{Revoked: true}, wantApiKeyId: principalId},
+		{name: "API key not found", apiKeyPkgId: "pkg-1", wantApiKeyId: principalId},
+		{name: "API key check error", apiKeyPkgId: "pkg-1", err: checkErr, wantApiKeyId: principalId},
+		{name: "PAT active", pat: &view.PersonalAccessTokenItem{Status: view.PersonaAccessTokenActive}, want: true, wantPat: patHeader},
+		{name: "PAT deleted", wantPat: patHeader},
+		{name: "PAT expired", pat: &view.PersonalAccessTokenItem{Status: view.PersonaAccessTokenExpired}, wantPat: patHeader},
+		{name: "PAT check error", err: checkErr, wantPat: patHeader},
+		{name: "JWT with API key and PAT headers", jwt: true, want: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := newTestPackageEventsService()
+			var gotApiKeyId, gotPat string
+			svc.apihubApiKeyService = &fakePackageEventsApiKeyService{
+				fn: func(_ context.Context, apiKeyId string) (*view.ApihubApiKeyExtAuthView, error) {
+					gotApiKeyId = apiKeyId
+					return tc.apiKey, tc.err
+				},
+			}
+			svc.personalAccessTokenService = &fakePackageEventsPATService{
+				fn: func(_ context.Context, pat string) (*view.PersonalAccessTokenItem, *view.User, string, error) {
+					gotPat = pat
+					return tc.pat, nil, "", tc.err
+				},
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("api-key", "raw-api-key")
+			req.Header.Set("X-Personal-Access-Token", patHeader)
+			ext := make(auth.Extensions)
+			if tc.jwt {
+				ext.Set(secctx.TokenExpiresAtExt, strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
+			}
+			if tc.apiKeyPkgId != "" {
+				ext.Set(secctx.ApikeyPackageIdExt, tc.apiKeyPkgId)
+			}
+			ctx := secctx.MakeUserContext(auth.RequestWithUser(auth.NewUserInfo(principalId, principalId, nil, ext), req))
+
+			if got := svc.hasStreamAccess(ctx, "pkg-1"); got != tc.want {
+				t.Errorf("hasStreamAccess = %v, want %v", got, tc.want)
+			}
+			if gotApiKeyId != tc.wantApiKeyId {
+				t.Errorf("GetApiKeyById id = %q, want %q", gotApiKeyId, tc.wantApiKeyId)
+			}
+			if gotPat != tc.wantPat {
+				t.Errorf("GetPATByToken token = %q, want %q", gotPat, tc.wantPat)
+			}
 		})
 	}
 }

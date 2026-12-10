@@ -321,7 +321,7 @@ func main() {
 	ephemeralFileRepository := repository.NewEphemeralFileRepositoryPG(cp)
 	ephemeralFileService := service.NewEphemeralFileService(systemInfoService, ephemeralFileRepository)
 	metricsService := service.NewMetricsService(metricsRepository)
-	packageEventsService := service.NewPackageEventsService(olricProvider, packageService, roleService, tokenRevocationService)
+	packageEventsService := service.NewPackageEventsService(olricProvider, packageService, roleService, tokenRevocationService, apihubApiKeyService, personalAccessTokenService)
 	ephemeralFileController := controller.NewEphemeralFileController(ephemeralFileService, responder, authenticator)
 	ephemeralFileCleanup := service.NewEphemeralFileCleanupService(ephemeralFileRepository, lockService)
 	if err := ephemeralFileCleanup.StartCleanupJob(systemInfoService.GetEphemeralFilesCleanupSchedule(), systemInfoService.GetEphemeralFileDirectory()); err != nil {

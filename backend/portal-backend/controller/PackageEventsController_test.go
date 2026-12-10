@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -16,6 +17,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/config"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/responder"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/service"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
 	"github.com/gorilla/mux"
@@ -311,12 +313,16 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 		&fakePackageService{exists: true},
 		&fakeRoleService{},
 		&fakeTokenRevocationService{},
+		nil,
+		nil,
 	)
 	ctrl := newTestEventsController(eventsSvc)
 
 	router := mux.NewRouter().UseEncodedPath()
 	router.HandleFunc("/api/v1/packages/{packageId}/events", func(w http.ResponseWriter, r *http.Request) {
-		user := auth.NewUserInfo("user-1", "user-1", nil, make(auth.Extensions))
+		ext := make(auth.Extensions)
+		ext.Set(secctx.TokenExpiresAtExt, strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
+		user := auth.NewUserInfo("user-1", "user-1", nil, ext)
 		ctrl.StreamPackageEvents(w, auth.RequestWithUser(user, r))
 	}).Methods(http.MethodGet)
 

@@ -70,8 +70,8 @@ Responsibilities:
 - **Events controller.** Runs after the request is authenticated. Checks read permission, subscribes through the
   events service, sends the `200` headers immediately, and writes SSE frames and keep-alive lines.
 - **Events service.** Checks that the package exists, enforces the stream lifetime and JWT expiry, maps each
-  publication to `new-version` or `new-revision`, and checks read permission and JWT revocation before forwarding an
-  event to the controller.
+  publication to `new-version` or `new-revision`, and checks read permission and credential validity before forwarding
+  an event to the controller.
 - **Subscription registry.** An in-memory map on each backend instance from package ID to the buffered channels of its
   open streams and each stream's authenticated principal ID.
 - **Topic listener.** One listener per backend instance registered on `version-published`. For each message, it finds
@@ -132,7 +132,11 @@ sequenceDiagram
         S-->>B: 204 No Content
     and Backend 2 forwards SSE event
         E->>DB: check read permission
-        E->>O: check JWT revocation
+        alt JWT session
+            E->>O: check JWT revocation
+        else API key or personal access token
+            E->>DB: check credential validity
+        end
         E->>C: send new-version or new-revision event
         C-->>P: SSE frame
     end
@@ -149,7 +153,7 @@ The server closes a stream in the cases below. After that, the client reconnects
 |----------------------------------|-----------------------------------|
 | The stream reached its maximum lifetime of 30 minutes | `200` and a new stream |
 | The JWT that opened the stream expired | `401`; after the session refreshes, `200` and a new stream |
-| The JWT was revoked (checked on the next event) | `401` |
+| The JWT or API key was revoked, or the personal access token was deleted or expired (checked on the next event) | `401` |
 | The user lost read permission for the package (checked on the next event) | `404` |
 | The backend instance stopped or restarted | `200` and a new stream from another instance |
 
@@ -230,12 +234,12 @@ the moment of publication:
 - **Delivery by subscription.** Events are routed only to streams subscribed to that `packageId`. There is no global
   firehose stream that clients filter. Skipping the publishing principal's streams suppresses redundant notifications
   and is not an access control.
-- **Before every event.** The events service checks read permission and, for JWT sessions, checks that the token has
-  not been revoked. If a check fails, it closes the stream without forwarding the event. An idle stream discovers
-  lost permission or a revoked JWT when the next event arrives.
+- **Before every event.** The events service checks read permission and the credential that opened the stream: a JWT
+  must not be revoked, an API key must still exist and not be revoked, and a personal access token must still exist
+  and be active. If a check fails or returns an error, the events service closes the stream without forwarding the
+  event. For an idle stream, lost permission or an invalid credential is detected when the next event arrives.
 - **Stream lifetime.** No stream lives longer than 30 minutes, matching the 30-minute streaming write deadline. A
-  stream opened with a JWT also closes when the JWT expires. A revoked API key or personal access token stops working
-  when the stream reconnects.
+  stream opened with a JWT also closes when the JWT expires.
 - **Minimal payload.** Events contain only `version`, `revision`, and `status`. The Portal fetches full version data
   through ordinary authenticated requests.
 

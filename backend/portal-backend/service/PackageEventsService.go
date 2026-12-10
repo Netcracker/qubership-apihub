@@ -36,12 +36,14 @@ type PackageEventsService interface {
 }
 
 type packageEventsServiceImpl struct {
-	op                     cache.OlricProvider
-	packageService         PackageService
-	roleService            RoleService
-	tokenRevocationService TokenRevocationService
-	mu                     sync.Mutex
-	subscribers            map[string]map[chan view.PackageVersionPublishedEvent]string
+	op                         cache.OlricProvider
+	packageService             PackageService
+	roleService                RoleService
+	tokenRevocationService     TokenRevocationService
+	apihubApiKeyService        ApihubApiKeyService
+	personalAccessTokenService PersonalAccessTokenService
+	mu                         sync.Mutex
+	subscribers                map[string]map[chan view.PackageVersionPublishedEvent]string
 }
 
 func NewPackageEventsService(
@@ -49,13 +51,17 @@ func NewPackageEventsService(
 	packageService PackageService,
 	roleService RoleService,
 	tokenRevocationService TokenRevocationService,
+	apihubApiKeyService ApihubApiKeyService,
+	personalAccessTokenService PersonalAccessTokenService,
 ) PackageEventsService {
 	svc := &packageEventsServiceImpl{
-		op:                     op,
-		packageService:         packageService,
-		roleService:            roleService,
-		tokenRevocationService: tokenRevocationService,
-		subscribers:            make(map[string]map[chan view.PackageVersionPublishedEvent]string),
+		op:                         op,
+		packageService:             packageService,
+		roleService:                roleService,
+		tokenRevocationService:     tokenRevocationService,
+		apihubApiKeyService:        apihubApiKeyService,
+		personalAccessTokenService: personalAccessTokenService,
+		subscribers:                make(map[string]map[chan view.PackageVersionPublishedEvent]string),
 	}
 	utils.SafeAsync(svc.start)
 	return svc
@@ -178,19 +184,30 @@ func (s *packageEventsServiceImpl) hasStreamAccess(ctx context.Context, packageI
 	if !sufficientPrivileges {
 		return false
 	}
-	// TODO: check API keys and personal access tokens here too. A stream opened with one of them keeps receiving
-	// events after the key or the token is revoked, until packageEventsMaxLifetime ends the stream.
-	if secctx.GetTokenExpirationTimestamp(ctx) != 0 {
-		revoked, err := s.tokenRevocationService.IsTokenRevoked(ctx, secctx.GetUserId(ctx), secctx.GetTokenIssuedAtTimestamp(ctx))
-		if err != nil {
-			log.Errorf("Package events stream: failed to check token revocation for user %s: %v", secctx.GetUserId(ctx), err)
-			return false
-		}
-		if revoked {
-			return false
-		}
+	revoked, err := s.isCredentialRevoked(ctx)
+	if err != nil {
+		log.Errorf("Package events stream: failed to check credential revocation for user %s: %v", secctx.GetUserId(ctx), err)
+		return false
 	}
-	return true
+	return !revoked
+}
+
+func (s *packageEventsServiceImpl) isCredentialRevoked(ctx context.Context) (bool, error) {
+	if secctx.GetTokenExpirationTimestamp(ctx) != 0 {
+		return s.tokenRevocationService.IsTokenRevoked(ctx, secctx.GetUserId(ctx), secctx.GetTokenIssuedAtTimestamp(ctx))
+	}
+	if secctx.GetApiKeyPackageId(ctx) != "" {
+		apiKey, err := s.apihubApiKeyService.GetApiKeyById(ctx, secctx.GetUserId(ctx))
+		if err != nil {
+			return false, err
+		}
+		return apiKey == nil || apiKey.Revoked, nil
+	}
+	pat, _, _, err := s.personalAccessTokenService.GetPATByToken(ctx, secctx.GetPersonalAccessToken(ctx))
+	if err != nil {
+		return false, err
+	}
+	return pat == nil || pat.Status != view.PersonaAccessTokenActive, nil
 }
 
 func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event view.PackageVersionPublishedEvent) {
