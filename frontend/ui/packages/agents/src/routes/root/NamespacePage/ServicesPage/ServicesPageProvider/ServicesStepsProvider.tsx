@@ -13,8 +13,10 @@ import {
 
 import { useCreateSnapshotStepStatus } from '../ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
 import { usePromoteVersionStepStatus } from '../ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
+import { useSnapshotPublications } from './ServicesPublicationOptionsProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
+  DISCOVER_SERVICES_STEP_KEY,
   INITIAL_STEPS_STATE,
   PROMOTE_VERSION_STEP_KEY,
   type Step,
@@ -30,6 +32,7 @@ import {
 type OpenStep = (key: StepKey) => void
 type ResetStepsAfter = (key: StepKey) => void
 type SetStepStatus = (key: StepKey, status: StepStatus) => void
+type StartStepsOver = () => void
 
 export const ServicesStepsProvider: FC<PropsWithChildren> = memo(({ children }) => {
   const [state, setState] = useState<StepsState>(INITIAL_STEPS_STATE)
@@ -73,9 +76,18 @@ export function useOpenStep(): OpenStep {
   return useCallback<OpenStep>(key => setState(state => withStepOpened(state, key)), [setState])
 }
 
-export function useResetStepsAfter(): ResetStepsAfter {
+function useResetStepsAfter(): ResetStepsAfter {
   const setState = useContext(SetStepsStateContext)
   return useCallback<ResetStepsAfter>(key => setState(state => withStepsResetAfter(state, key)), [setState])
+}
+
+export function useStartStepsOver(): StartStepsOver {
+  const { resetSnapshotPublications } = useSnapshotPublications()
+  const resetStepsAfter = useResetStepsAfter()
+  return useCallback<StartStepsOver>(() => {
+    resetSnapshotPublications()
+    resetStepsAfter(DISCOVER_SERVICES_STEP_KEY)
+  }, [resetSnapshotPublications, resetStepsAfter])
 }
 
 export function useSetStepStatus(): SetStepStatus {

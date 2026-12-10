@@ -3,18 +3,21 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight'
 import { Box, Button, styled } from '@mui/material'
 import { type FC, memo } from 'react'
 
-import { useActiveStep, useOpenStep, useSteps } from './ServicesPageProvider/ServicesStepsProvider'
+import { COMPLETE_STEP_STATUS } from './ServicesPageProvider/servicesSteps'
+import { useActiveStep, useOpenStep, useStartStepsOver, useSteps } from './ServicesPageProvider/ServicesStepsProvider'
 import { useOpenableSteps } from './useOpenableSteps'
 
 export const ServicesPageFooter: FC = memo(() => {
   const steps = useSteps()
-  const { index } = useActiveStep()
+  const { index, status } = useActiveStep()
   const openStep = useOpenStep()
+  const startStepsOver = useStartStepsOver()
   const openableSteps = useOpenableSteps()
 
   const isFirstStep = index === 0
   const isLastStep = index === steps.length - 1
-  const isNextEnabled = !isLastStep && openableSteps[index + 1]
+  // Finish clears the promoted versions, so it waits until no promotion is running
+  const isFinishEnabled = status === COMPLETE_STEP_STATUS
 
   const handleBackClick = (): void => openStep(steps[index - 1].key)
   const handleNextClick = (): void => openStep(steps[index + 1].key)
@@ -27,10 +30,23 @@ export const ServicesPageFooter: FC = memo(() => {
           Back
         </BackButton>
       )}
-      <NextButton data-testid="NextButton" variant="contained" disabled={!isNextEnabled} onClick={handleNextClick}>
-        Next
-        <KeyboardArrowRightIcon fontSize="small" />
-      </NextButton>
+      {isLastStep
+        ? (
+          <Button data-testid="FinishButton" variant="contained" disabled={!isFinishEnabled} onClick={startStepsOver}>
+            Finish
+          </Button>
+        )
+        : (
+          <NextButton
+            data-testid="NextButton"
+            variant="contained"
+            disabled={!openableSteps[index + 1]}
+            onClick={handleNextClick}
+          >
+            Next
+            <KeyboardArrowRightIcon fontSize="small" />
+          </NextButton>
+        )}
     </Footer>
   )
 })

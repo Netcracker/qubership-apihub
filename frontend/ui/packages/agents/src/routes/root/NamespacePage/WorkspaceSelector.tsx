@@ -11,11 +11,7 @@ import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/path
 import { SERVICES_PAGE } from '../../routes'
 import { useInvalidateServices } from './useServices'
 import { useSetDiscoveryStartView } from './ServicesPage/ServicesPageProvider/DiscoveryStartViewProvider'
-import { DISCOVER_SERVICES_STEP_KEY } from './ServicesPage/ServicesPageProvider/servicesSteps'
-import { useResetStepsAfter } from './ServicesPage/ServicesPageProvider/ServicesStepsProvider'
-import {
-  useSnapshotPublications,
-} from './ServicesPage/ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useStartStepsOver } from './ServicesPage/ServicesPageProvider/ServicesStepsProvider'
 import { useSetSearchParams } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSetSearchParams'
 import { useSystemConfigurationContext } from './SystemConfigurationProvider'
 import { useShowErrorNotification } from '../BasePage/NotificationHandler'
@@ -30,8 +26,7 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
   const [activeTab] = useActiveTabs()
   const errorNotification = useShowErrorNotification()
 
-  const { resetSnapshotPublications } = useSnapshotPublications()
-  const resetStepsAfter = useResetStepsAfter()
+  const startStepsOver = useStartStepsOver()
   const setDiscoveryStartView = useSetDiscoveryStartView()
 
   const invalidateServices = useInvalidateServices()
@@ -60,9 +55,8 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
         [WORKSPACE_SEARCH_PARAM]: workspaceId,
       })
 
-      // The wizard keeps its snapshots on every page of the namespace, so a new workspace clears them on any page
-      resetSnapshotPublications()
-      resetStepsAfter(DISCOVER_SERVICES_STEP_KEY)
+      // The wizard keeps its steps on every page of the namespace, so a new workspace starts them over on any page
+      startStepsOver()
       // The services and the view a discovery started from belong to the previous workspace
       if (activeTab === SERVICES_PAGE) {
         invalidateServices()
@@ -72,10 +66,9 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
   }, [
     activeTab,
     invalidateServices,
-    resetSnapshotPublications,
-    resetStepsAfter,
     setDiscoveryStartView,
     setSearchParams,
+    startStepsOver,
   ])
 
   const onSelectWorkspace = useCallback(

@@ -13,9 +13,8 @@ import { type DiscoveryStatus, ERROR_DISCOVERY_STATUS, RUNNING_DISCOVERY_STATUS 
 import { useShowErrorNotification } from '../../../../BasePage/NotificationHandler'
 import { useServices } from '../../../useServices'
 import { useSetDiscoveryStartView } from '../../ServicesPageProvider/DiscoveryStartViewProvider'
-import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { DISCOVER_SERVICES_STEP_KEY } from '../../ServicesPageProvider/servicesSteps'
-import { useResetStepsAfter, useSetStepStatus } from '../../ServicesPageProvider/ServicesStepsProvider'
+import { useSetStepStatus, useStartStepsOver } from '../../ServicesPageProvider/ServicesStepsProvider'
 import { useIsCreateSnapshotStepRunning } from '../CreateSnapshotStep/useCreateSnapshotStepStatus'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
 import { DiscoveredServices } from './DiscoveredServices'
@@ -118,20 +117,18 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
 DiscoverServicesStep.displayName = 'DiscoverServicesStep'
 
 function useStartDiscovery(view: DiscoveryView): [StartDiscovery, IsLoading] {
-  const { resetSnapshotPublications } = useSnapshotPublications()
-  const resetStepsAfter = useResetStepsAfter()
+  const startStepsOver = useStartStepsOver()
   const setStartView = useSetDiscoveryStartView()
   const showErrorNotification = useShowErrorNotification()
   // The Agents SPA reports no failed request on its own, so the error of a failed start is shown here
   const [runDiscovery, isStarting] = useRunDiscovery(error => showErrorNotification({ message: error.message }))
 
   const startDiscovery = useCallback(() => {
-    // Steps 2 and 3 start over, since their snapshot and promotion used the services of the previous discovery
-    resetSnapshotPublications()
-    resetStepsAfter(DISCOVER_SERVICES_STEP_KEY)
+    // The snapshots and the promotions of the wizard used the services of the previous discovery
+    startStepsOver()
     setStartView(view)
     runDiscovery()
-  }, [resetSnapshotPublications, resetStepsAfter, runDiscovery, setStartView, view])
+  }, [runDiscovery, setStartView, startStepsOver, view])
 
   return [startDiscovery, isStarting]
 }
