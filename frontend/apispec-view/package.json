@@ -32,9 +32,7 @@
     "@storybook/theming": "^8.6.14",
     "@types/classnames": "^2.3.4",
     "@types/file-saver": "^2.0.7",
-    "@types/har-format": "^1.2.16",
     "@types/httpsnippet": "^1.23.0",
-    "@types/json-schema": "^7.0.15",
     "@types/lodash": "^4.17.28",
     "@types/node": "catalog:",
     "@types/prop-types": "^15.7.15",
@@ -42,16 +40,13 @@
     "@types/react-dom": "^18.3.7",
     "@types/react-router-dom": "^5.3.3",
     "@types/react-router-hash-link": "^1.2.1",
-    "@types/swagger-schema-official": "2.0.25",
     "@types/urijs": "^1.19.26",
-    "babel-loader": "^8.2.2",
     "buffer": "^6.0.3",
     "css-loader": "6.7.1",
     "cssnano": "5.0.6",
     "json-schema": "^0.4.0",
     "mark.js": "^8.11.1",
     "postcss": "8.5.34",
-    "postcss-cli": "8.3.1",
     "postcss-import": "14.0.2",
     "postcss-loader": "6.1.1",
     "process": "^0.11.10",
@@ -59,7 +54,6 @@
     "raw-loader": "^4.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "resolve-url-loader": "^3.1.2",
     "storybook": "^8.2.1",
     "style-loader": "^2.0.0",
     "ts-loader": "9.6.2",
@@ -68,24 +62,7 @@
     "typescript": "catalog:",
     "util": "^0.12.5",
     "webpack": "5.104.1",
-    "webpack-cli": "4.7.2",
     "yaml-loader": "^0.8.1"
-  },
-  "//overrides": [
-    "@stoplight/mosaic: it declares \"@types/react\": \"^17.0.3\" as a hard dependency -",
-    "still true at 1.53.5, the latest - so with these packages on React 18 npm nests React 17",
-    "types under it and the program holds two React identities, which is TS2786",
-    "\"X cannot be used as a JSX component\" on every mosaic component. $@types/react resolves",
-    "to whatever this manifest declares, so the two cannot drift. Remove when mosaic",
-    "republishes its declarations against React 18. npm applies overrides from the install",
-    "root, so both must be reproduced wherever the monorepo installs from - see the",
-    "overrides inventory in NEXT-PHASE-SCOPE.md 1.19."
-  ],
-  "overrides": {
-    "@stoplight/mosaic": {
-      "@types/react": "$@types/react",
-      "@types/react-dom": "$@types/react-dom"
-    }
   },
   "nx": {
     "name": "apispec-view-root"

@@ -29,7 +29,6 @@
     "@emotion/styled": "11.10.6",
     "@mui/icons-material": "5.11.9",
     "@mui/material": "5.11.10",
-    "@mui/private-theming": "5.11.9",
     "js-file-download": "0.4.12",
     "jszip": "3.10.1"
   },
@@ -44,8 +43,7 @@
     "storybook": "catalog:",
     "ts-jest": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-dts": "catalog:"
+    "vite": "catalog:"
   },
   "dependencies": {
     "@graphiql/plugin-explorer": "1.0.3",
@@ -72,7 +70,6 @@
     "@tanstack/react-table": "8.8.0",
     "@tanstack/table-core": "8.8.0",
     "@types/lodash-es": "^4.17.12",
-    "compare-versions": "^6.1.1",
     "csstype": "3.2.4",
     "dayjs": "^1.11.23",
     "fast-equals": "^6.4.3",
