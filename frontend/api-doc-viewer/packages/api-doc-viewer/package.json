@@ -64,7 +64,7 @@
   "devDependencies": {
     "@asyncapi/parser": "^3.4.0",
     "@clack/prompts": "^0.9.1",
-    "@jest/globals": "30.4.1",
+    "@jest/globals": "30.5.2",
     "@monaco-editor/react": "^4.7.0",
     "@netcracker/qubership-apihub-api-data-model": "workspace:*",
     "@netcracker/qubership-apihub-api-state-model": "workspace:*",
