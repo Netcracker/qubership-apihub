@@ -1151,6 +1151,7 @@ paths:
         Change the package's parameters.
         * If the parameter is not transmitted in request - its value stays unchanged.
         * The empty parameter value in request sets the empty value in database.
+        * A non-empty `restGroupingPrefix` is rejected with 400 if the package has an auto group (`hasAutoGroups` is true).
       operationId: patchPackagesId
       requestBody:
         description: Package update parameters
@@ -2338,6 +2339,11 @@ paths:
         The 202 response and the publish process Id will be returned in success.
         * **No building** - only references publication. Files array in config and sources are empty. In this case the build process won't be started.
         The 204 response will be returned in success.
+
+        The groups of the version are inherited and calculated as a part of the publication, see `AutoGroupRule`:
+        a new version copies them from the newest revision of `previousVersion` of the build config, and a new revision copies them from the preceding revision of the same version.
+        The calculation finishes before the revision is exposed as published and before the status of the publish process becomes `complete`.
+        The 202 response is returned without waiting for it.
       operationId: postPackagesIdPublish
       parameters:
         - name: clientBuild
@@ -2485,7 +2491,9 @@ paths:
         - Publish
         - Admin
       summary: Get publish process status
-      description: Get publish process status.
+      description: |
+        Get publish process status.
+        The status `complete` is reported only after the groups of the published revision are calculated.
       operationId: getPackagesIdPublishIdStatus
       responses:
         "200":
@@ -8647,15 +8655,108 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/operations/extensions":
+    get:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Get custom extensions of the operations of a version
+      description: |
+        Get the custom extensions ("x-" properties) written in the specifications of the version, with their values.
+        The result covers the operations of all API types that support auto groups (rest and asyncapi), in one response.
+        An API type whose specifications hold no extensions has no items in the response.
+
+        The values of an extension are returned only if they can be listed. The values cannot be listed if the value of the extension is an object, several objects, an array of objects, a text, or is longer than 400 characters.
+        For such an extension `valuesListable` is false and `values` is empty.
+
+        The result is used to fill in the conditions of an auto group.
+      operationId: getPackageIdVersionOperationExtensions
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - extensions
+                properties:
+                  extensions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OperationExtension"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
   "/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups":
     post:
       tags:
         - Versions
         - Operation groups
-      summary: Create manual operation group
+      summary: Create operation group
       description: |
-        Create manual operation group.\
+        Create a manual or an auto operation group.\
         Manual groups can be created for both packages and dashboards. One group can contain operations of one API type only.
+
+        If `rule` is sent, the request creates an auto group, and its operations are calculated for the current revision before the response is returned.
+        An auto group:
+        * is supported for apiType = rest and apiType = asyncapi only;
+        * cannot be created in a package that has a path prefix group (`restGroupingPrefix` of the package is set);
+        * cannot be created in a version that holds no operations of the API type.
+
+        Without `rule` the request creates a manual group.
+
+        The request is rejected with 400 if `rule` is invalid:
+        * the rule holds more than 10 conditions, or a condition holds more than 10 values;
+        * a condition has no values and its operator is not isPresent, or has values and its operator is isPresent;
+        * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and no set of values can satisfy both of them. That is the case when both use `exactly` with different values, when one uses `exactly` and the other uses `anyOf` with no value in common with it, and when one uses `exactly` and the other uses `allOf` with a value that `exactly` does not list. Other pairs can be satisfied together and are not a conflict;
+        * duplicate conditions: two conditions have the same extension, the same operator and the same set of values.
+
+        A duplicate is reported with the code 6018, and a conflict with the code 6019. In both cases the `params.extensions` array of the error lists the names of the extensions.
+        `PATCH` of the group returns the same codes.
       operationId: PostPackageIdVersionApiTypeGroupsV3
       parameters:
         - $ref: "#/components/parameters/packageId"
@@ -8671,11 +8772,17 @@ paths:
                 - groupName
               properties:
                 groupName:
-                  description: Name of new group. Name must be unique within one API type.
+                  description: Name of new group. Name must be unique within one API type, whatever the kind of the existing group.
                   type: string
                 description:
                   description: Description of created group.
                   type: string
+                rule:
+                  description: |
+                    Rule of an auto group, as a JSON string of `AutoGroupRule`.
+                    The extensions and their values are returned by `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions`.
+                  type: string
+                  example: '{"operator":"and","conditions":[{"extension":"x-vendors","operator":"anyOf","values":["Dich","Dms"]}]}'
                 template:
                   description: |
                     OpenAPI specification template that will be used to export operations from an operation group with buildType = mergedSpecification.\
@@ -8706,6 +8813,10 @@ paths:
               examples:
                 IncorrectInputParams:
                   $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
         "401":
           description: Unauthorized
           content:
@@ -8904,6 +9015,8 @@ paths:
       summary: Delete operation group
       description: |
         Delete version group.
+        A manual or an auto group can be deleted. A path prefix group cannot be deleted: the request is rejected with 400.
+        The group is deleted from the revision that the version resolves to.
       operationId: getPackagesIdVersionsIdApiTypeGroups
       parameters:
         - $ref: "#/components/parameters/apiType"
@@ -8965,6 +9078,12 @@ paths:
       summary: Update parameters of operation group
       description: |
         Update parameters of operations group.
+
+        For an auto group, `groupName`, `description` and `rule` can be changed. If `rule` is sent, the operations of the group are calculated again for the current revision before the response is returned.
+        The rule is checked as in `POST` of the group, and the error codes are the same.
+        The group that is being updated is left out of the check of the name, so the name can be kept as it is.
+        `operations` cannot be sent for an auto group: the request is rejected with 400.
+        `rule` cannot be sent for a manual or a path prefix group: the request is rejected with 400.
       operationId: patchPackageIdVersionApiTypeGroupName
       parameters:
         - name: groupName
@@ -8985,12 +9104,18 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. Name must be unique within one API type.\
-                    Group name can be changed only for manual group.
+                    Name of new group. Name must be unique within one API type, whatever the kind of the existing group.\
+                    Group name can be changed only for a manual or an auto group.
                   type: string
                 description:
-                  description: Description of the operation group (can be update for the manual or rest path prefix group)
+                  description: Description of the operation group (can be updated for a manual, an auto or a rest path prefix group)
                   type: string
+                rule:
+                  description: |
+                    New rule of an auto group, as a JSON string of `AutoGroupRule`. The whole rule is replaced.
+                    The extensions and their values are returned by `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions`.
+                  type: string
+                  example: '{"operator":"or","conditions":[{"extension":"x-owner","operator":"anyOf","values":["billing"]}]}'
                 template:
                   description: |
                     OpenAPI specification template that will be used to export operations from an operation group with buildType = mergedSpecification.\
@@ -9045,6 +9170,10 @@ paths:
               examples:
                 IncorrectInputParams:
                   $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
         "401":
           description: Unauthorized
           content:
@@ -13499,8 +13628,17 @@ components:
           description: |
             Regular expression used as criteria for grouping operations.
             Groups for the package version are calculated during publication of this version.
+
+            A package holds either path prefix groups or auto groups. The prefix cannot be set while `hasAutoGroups` is true.
           type: string
           example: "/api/v1/{group}/"
+        hasAutoGroups:
+          description: |
+            True if at least one version or revision of the package holds an auto group.
+            An auto group cannot be created while `restGroupingPrefix` is set.
+          type: boolean
+          readOnly: true
+          example: false
     PackageExportConfig:
       description: Configuration for documents export settings.
       type: object
@@ -15312,10 +15450,134 @@ components:
           type: boolean
           description: true - if the group created automatically via restGroupingPrefix.
           example: false
+        isAutoGroup:
+          type: boolean
+          description: |
+            true - if the operations of the group are calculated from `rule`.
+            A group is manual, path prefix (`isPrefixGroup` = true) or auto (`isAutoGroup` = true).
+          example: false
+        rule:
+          allOf:
+            - $ref: "#/components/schemas/AutoGroupRule"
+          description: Rule of an auto group. Present only if `isAutoGroup` = true.
         exportTemplateFileName:
           type: string
           description: The name of the export template file, if there is one.
           example: template123.json
+    AutoGroupRule:
+      description: |
+        Rule that selects the operations of an auto group.
+        A rule holds up to 10 conditions.
+
+        The operations of the group are calculated again for the current revision each time the rule changes
+        and each time a version or a revision is published.
+
+        The groups are inherited at publication:
+        * A new version copies the groups, with their rules, from the newest revision of the previous version.
+        The previous version is `previousVersion` of the build config, in the package `previousVersionPackageId`.
+        If no previous version is specified, the new version inherits no groups.
+        * A new revision of an existing version copies the groups, with their rules, from the preceding revision
+        of the same version.
+
+        A copied rule is not changed. The group is calculated against the specifications of the new revision,
+        so it can end up with other operations than in the source revision, or with none.
+
+        The calculation is a part of the publication. It finishes before the new revision is exposed as published
+        and before the publish process reports the status `complete`.
+      type: object
+      required:
+        - operator
+        - conditions
+      properties:
+        operator:
+          type: string
+          description: |
+            How the conditions are combined.
+            * and - an operation matches if it matches all conditions.
+            * or - an operation matches if it matches at least one condition.
+          enum:
+            - and
+            - or
+          default: and
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AutoGroupCondition"
+    AutoGroupCondition:
+      description: |
+        Condition on one custom extension ("x-" property) of an operation.
+        The same extension can be used in several conditions of one rule.
+
+        The operators compare the set of values that the operation has for the extension.
+        A scalar value is a set of one element, and an array of strings is the set of its elements.
+        The order of the elements and repeated elements do not matter.
+        For an operation with `x-vendors: ["Dich", "Dms"]`, the condition `anyOf ["Dich"]` matches,
+        `allOf ["Dich"]` matches, and `exactly ["Dms", "Dich"]` matches. `exactly ["Dich"]` does not match.
+      type: object
+      required:
+        - extension
+        - operator
+      properties:
+        extension:
+          type: string
+          description: Name of the extension.
+          example: x-vendors
+        operator:
+          type: string
+          description: |
+            How the values are compared with the value of the extension in the operation.
+            * anyOf - matches an operation that has at least one of the values.
+            * allOf - matches an operation that has all of the values. Other values are allowed.
+            * exactly - matches an operation that has exactly the values and no others.
+            * isPresent - matches an operation that has the extension, whatever its value.
+              Required for an extension whose `valuesListable` is false.
+          enum:
+            - anyOf
+            - allOf
+            - exactly
+            - isPresent
+        values:
+          type: array
+          maxItems: 10
+          description: |
+            Values of the extension. Required and not empty for anyOf, allOf and exactly.
+            Must be empty or absent for isPresent.
+          items:
+            type: string
+          example: ["Dich", "Dms"]
+    OperationExtension:
+      description: Custom extension ("x-" property) found in the operations of a version.
+      type: object
+      required:
+        - apiType
+        - name
+        - valuesListable
+        - values
+      properties:
+        apiType:
+          $ref: "#/components/schemas/ApiType"
+        name:
+          type: string
+          description: Name of the extension.
+          example: x-vendors
+        valuesListable:
+          type: boolean
+          description: |
+            false if the values cannot be listed: the value is an object, several objects, an array of objects,
+            a text, or is longer than 400 characters. Only the condition with isPresent can use such an extension.
+        values:
+          type: array
+          description: |
+            Distinct values of the extension over the operations of the version, as strings.
+            A boolean or a number is returned as its string form.
+            If the value of the extension in an operation is an array of strings, each element is a separate value:
+            an operation with `x-vendors: ["Dich", "Dms"]` adds `Dich` and `Dms` to the list, not the string `["Dich", "Dms"]`.
+            Empty if `valuesListable` is false.
+          items:
+            type: string
+          example: ["Dich", "Dms", "B2B-Portal"]
     ChangeSeverity:
       description: Severity of the particular change.
       type: string
@@ -15843,6 +16105,22 @@ components:
         status: 400
         code: "APIHUB-COMMON-4001"
         message: "Incorrect input parameters"
+    AutoGroupDuplicateCondition:
+      description: Two conditions of the rule of an auto group have the same extension, operator and values. Response for the 400 error
+      value:
+        status: 400
+        code: "6018"
+        message: "The same condition on the extension is added more than once"
+        params:
+          extensions: ["x-vendors"]
+    AutoGroupConflictingConditions:
+      description: Conditions of the rule of an auto group on the same extension cannot be true at the same time. Response for the 400 error
+      value:
+        status: 400
+        code: "6019"
+        message: "Conditions on the extension cannot be true at the same time"
+        params:
+          extensions: ["x-vendors"]
     OverlappingDocumentIdParameters:
       description: Both documentId and emptyDocumentId = true are specified in the request
       value:
