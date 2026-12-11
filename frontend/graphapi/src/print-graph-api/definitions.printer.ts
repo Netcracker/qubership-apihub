@@ -10,8 +10,7 @@ export function printDirectiveDefinition(
   directive: GraphApiDirectiveDefinition,
   components: GraphApiComponents = {}
 ): string {
-  // Don't print built-in directives unless they're overridden
-  if (directive.synthetic || isStandardBuiltInDirectiveDefinition(name, directive)) {
+  if (directive.synthetic || (!directive.explicitBuiltIn && isStandardBuiltInDirectiveDefinition(name, directive))) {
     return ""
   }
 

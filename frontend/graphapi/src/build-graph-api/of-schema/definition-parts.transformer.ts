@@ -53,8 +53,8 @@ export function transformType2Usage(
 }
 
 export function transformUsedDirectives(
-  astNode?: Pick<SchemaDefinitionNode, 'directives'> | null,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  astNode: Pick<SchemaDefinitionNode, 'directives'> | null | undefined,
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ) {
   const directives = (astNode?.directives ?? [])
     .reduce((result: Record<string, GraphApiDirective>, value: ConstDirectiveNode) => {
@@ -69,7 +69,7 @@ export function transformUsedDirectives(
   return Object.keys(directives).length > 0 ? { directives } : {}
 }
 
-export function transformUsedDirective(node: ConstDirectiveNode, usedBuiltInDirectives?: UsedBuiltInDirectives): any {
+export function transformUsedDirective(node: ConstDirectiveNode, usedBuiltInDirectives: UsedBuiltInDirectives): any {
   const meta = node.arguments?.reduce((args: Record<string, any>, arg) => {
     args[arg.name.value] = transformUsedDirectiveArgValue(arg.value)
     return args
@@ -83,7 +83,7 @@ export function transformUsedDirective(node: ConstDirectiveNode, usedBuiltInDire
 
   const directiveName = node.name.value
   if (BUILT_IN_DIRECTIVES_SET.has(directiveName)) {
-    usedBuiltInDirectives?.add(directiveName)
+    usedBuiltInDirectives.add(directiveName)
   }
   return {
     definition: { $ref: createRef('DirectiveDefinition', directiveName) },
@@ -113,7 +113,7 @@ export function transformUsedDirectiveArgValue(arg: ConstValueNode): any {
   }
 }
 
-export function transformArgs(args: ReadonlyArray<GraphQLArgument>, usedBuiltInDirectives?: UsedBuiltInDirectives): GraphApiArgs {
+export function transformArgs(args: ReadonlyArray<GraphQLArgument>, usedBuiltInDirectives: UsedBuiltInDirectives): GraphApiArgs {
   const transformedArgs: Record<string, GraphApiArgument> = {}
 
   for (const arg of args) {

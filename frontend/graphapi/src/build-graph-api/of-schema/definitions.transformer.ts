@@ -10,7 +10,7 @@ import { createRef } from './utils';
 
 export function transformDirectiveType2Definition(
   directive: GraphQLDirective,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiDirectiveDefinition {
   return {
     title: directive.name,
@@ -25,13 +25,15 @@ export function transformDirectiveType2Definition(
 export function directiveType2DefinitionReducer(
   result: Record<string, GraphApiDirectiveDefinition>,
   directive: GraphQLDirective,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ) {
   const transformed = transformDirectiveType2Definition(directive, usedBuiltInDirectives)
   const isBuiltIn = BUILT_IN_DIRECTIVES_SET.has(directive.name)
-  const isOverriddenBuiltInDirective = isBuiltIn
-    && (directive.astNode !== undefined || !isStandardBuiltInDirectiveDefinition(directive.name, transformed))
-  if (!isBuiltIn || isOverriddenBuiltInDirective || usedBuiltInDirectives?.has(directive.name)) {
+  const isStandardBuiltIn = isBuiltIn && isStandardBuiltInDirectiveDefinition(directive.name, transformed)
+  if (isStandardBuiltIn && directive.astNode) {
+    transformed.explicitBuiltIn = true
+  }
+  if (!isStandardBuiltIn || transformed.explicitBuiltIn || usedBuiltInDirectives.has(directive.name)) {
     result[directive.name] = transformed
   }
   return result
@@ -39,7 +41,7 @@ export function directiveType2DefinitionReducer(
 
 export function transformDirectiveTypes2Definitions(
   directives: ReadonlyArray<GraphQLDirective>,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ) {
   const directiveDefinitions = directives.reduce<Record<string, GraphApiDirectiveDefinition>>(
     (result, directive) => directiveType2DefinitionReducer(result, directive, usedBuiltInDirectives),
@@ -50,7 +52,7 @@ export function transformDirectiveTypes2Definitions(
 
 export function transformScalarType2Definition(
   scalarType: GraphQLScalarType,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiScalarDefinition {
   return {
     ...transformNamedType(scalarType, usedBuiltInDirectives),
@@ -67,7 +69,7 @@ export function isGraphQLInterfaceType(
 
 export function transformObjectType2Definition(
   objectType: GraphQLObjectType | GraphQLInterfaceType,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiObjectDefinition<GraphApiObjectKind> {
   const methods: Record<string, GraphApiOperation> = {}
   const fields = objectType.getFields()
@@ -99,7 +101,7 @@ export function transformObjectType2Definition(
 
 export function transformInputObjectType2Definition(
   inputObjectType: GraphQLInputObjectType,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiInputObjectDefinition {
   const properties: Record<string, GraphApiArgument> = {}
   const fields = inputObjectType.getFields()
@@ -123,7 +125,7 @@ export function transformInputObjectType2Definition(
 
 export function transformUnionType2Definition(
   unionType: GraphQLUnionType,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiUnionDefinition {
   return {
     ...transformNamedType(unionType, usedBuiltInDirectives),
@@ -138,7 +140,7 @@ export function transformUnionType2Definition(
 
 export function transformEnumType2Definition(
   enumType: GraphQLEnumType,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiEnumDefinition {
   const enumValues = enumType.getValues().reduce((res, { description, value, astNode }) => {
     res[value] = {

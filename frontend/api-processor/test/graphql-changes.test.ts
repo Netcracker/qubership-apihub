@@ -19,6 +19,7 @@ import {
   VERSION_STATUS,
 } from '../src'
 import { parseGraphQLDocument } from '../src/apitypes/graphql/graphql.document'
+import { registryFs, registryPath } from './helpers/registry/fs'
 
 describe('Graphql changes test', () => {
   describe('Added/removed/changed operations handling', () => {
@@ -107,6 +108,41 @@ describe('Graphql changes test', () => {
         // rest of the fields are covered by dedicated tests
       }),
     ]))
+  })
+
+  test('should report no changes when republishing an explicit built-in directive', async () => {
+    const packageId = 'graphql-changes/explicit-deprecated'
+    const registry = new LocalRegistry(packageId)
+    const fileId = 'schema.graphql'
+    const schema = `
+      "Marks a legacy field."
+      directive @deprecated("Suggest a replacement." reason: String = "No longer supported")
+        on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
+      type Query { legacy: String @deprecated }
+    `
+    const config = {
+      packageId,
+      buildType: BUILD_TYPE.BUILD,
+      status: VERSION_STATUS.RELEASE,
+      files: [{ fileId, publish: true }],
+    }
+    const v1 = await registry.publishFromContent({ [fileId]: schema }, { ...config, version: 'v1' })
+
+    // Simulate raw SDL from a release built before explicit declarations were dropped.
+    await registryFs.writeFile(
+      registryPath(VERSIONS_PATH, `${packageId}/v1/documents`, documentOf(v1, fileId).filename),
+      schema,
+    )
+
+    const v2 = await registry.publishFromContent({ [fileId]: schema }, {
+      ...config,
+      version: 'v2',
+      previousVersion: 'v1',
+      previousVersionPackageId: packageId,
+    })
+
+    expect(v2.notifications).toEqual([])
+    expectChangeCounts(v2, { changes: {}, impacted: {} }, GRAPHQL_API_TYPE)
   })
 
   describe('Overridden built-in directive across multiple documents', () => {

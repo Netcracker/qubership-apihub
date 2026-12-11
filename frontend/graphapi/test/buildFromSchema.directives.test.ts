@@ -748,6 +748,7 @@ describe('Directives', () => {
         directives: {
           specifiedBy: {
             title: 'specifiedBy',
+            explicitBuiltIn: true,
             args: {
               url: { typeDef: { type: { kind: 'string' } }, nullable: false }
             },

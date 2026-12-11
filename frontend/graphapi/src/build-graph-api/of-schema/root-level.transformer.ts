@@ -6,7 +6,7 @@ import { transformArgs, transformType2Usage } from './definition-parts.transform
 import { transformEnumType2Definition, transformInputObjectType2Definition, transformObjectType2Definition, transformScalarType2Definition, transformUnionType2Definition } from './definitions.transformer';
 import { getTypeKind } from './utils';
 
-export function transformDefinition(gqlType: GraphQLNamedType, usedBuiltInDirectives?: UsedBuiltInDirectives): GraphApiAnyDefinition {
+export function transformDefinition(gqlType: GraphQLNamedType, usedBuiltInDirectives: UsedBuiltInDirectives): GraphApiAnyDefinition {
   const kind = getTypeKind(gqlType)
   switch (kind) {
     case 'ScalarTypeDefinition':
@@ -28,8 +28,8 @@ export function transformDefinition(gqlType: GraphQLNamedType, usedBuiltInDirect
 
 export function transformDefinitions(
   gqlTypeMap: Record<string, GraphQLNamedType>,
-  skip: string[] = [],
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  skip: string[],
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): Record<string, Record<string, GraphApiAnyDefinition>> {
   const result: Record<string, Record<string, GraphApiAnyDefinition>> = {}
   for (const [name, gqlType] of Object.entries(gqlTypeMap)) {
@@ -48,7 +48,7 @@ export function transformDefinitions(
 
 export function transformOperations(
   fields: Record<string, GraphQLField<any, any>>,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): Record<string, GraphApiOperation> {
   const operations: Record<string, GraphApiOperation> = {}
   for (const [name, field] of Object.entries(fields)) {

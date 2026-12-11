@@ -1,4 +1,4 @@
-import { buildSchema, DirectiveLocation, getDirectiveValues } from "graphql"
+import { buildSchema, DirectiveLocation, getDirectiveValues, GraphQLDeprecatedDirective } from "graphql"
 import { GRAPH_API_VERSION } from "../src/constants"
 import { printGraphApi } from "../src/print-graph-api"
 import { GraphApiSchema } from "../src/types"
@@ -53,6 +53,40 @@ describe('bugs in printing GraphAPI', () => {
       }
 
       expect(printGraphApi(standaloneGraphApi)).toContain('directive @deprecated')
+    })
+
+    // Explicit declarations must survive printing even when their signature matches a built-in.
+    // The standard-description case checks that preservation does not depend on custom text.
+    it.each([
+      ['custom', 'Use this directive for legacy fields.', 'Explain what callers should use instead.'],
+      ['standard', GraphQLDeprecatedDirective.description!, GraphQLDeprecatedDirective.args[0].description!],
+    ])('should preserve an explicit deprecated declaration with %s descriptions', (_, description, reasonDescription) => {
+      const schema = buildGraphApi(`
+        ${JSON.stringify(description)}
+        directive @deprecated(${JSON.stringify(reasonDescription)} reason: String = "No longer supported")
+          on ${GraphQLDeprecatedDirective.locations.join(' | ')}
+        type Query { old: String @deprecated }
+      `)
+
+      const printed = printGraphApi(schema)
+      const declaration = buildSchema(printed).getDirective('deprecated')
+
+      expect(declaration?.astNode).toBeDefined()
+      expect(declaration?.description).toBe(description)
+      expect(declaration?.args[0].description).toBe(reasonDescription)
+    })
+
+    it('should print a standalone deprecated declaration with no reason argument', () => {
+      const schema: GraphApiSchema = {
+        graphapi: GRAPH_API_VERSION,
+        components: {
+          directives: {
+            deprecated: { title: 'deprecated', locations: [...GraphQLDeprecatedDirective.locations] },
+          },
+        },
+      }
+
+      expect(printGraphApi(schema)).toContain('directive @deprecated')
     })
 
     it('should omit the standard deprecated declaration after building another schema with an override', () => {

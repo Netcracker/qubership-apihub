@@ -1,4 +1,4 @@
-import { DirectiveLocation } from "graphql";
+import { DirectiveLocation, GraphQLDeprecatedDirective } from "graphql";
 import { GraphApiDirectiveDefinition } from "../../src/types";
 
 export const DEFAULT_DIRECTIVES: Record<string, GraphApiDirectiveDefinition> = {
@@ -29,7 +29,7 @@ export const DEFAULT_DIRECTIVES: Record<string, GraphApiDirectiveDefinition> = {
   deprecated: {
     title: "deprecated",
     description: "Marks an element of a GraphQL schema as no longer supported.",
-    locations: [DirectiveLocation.FIELD_DEFINITION, DirectiveLocation.ARGUMENT_DEFINITION, DirectiveLocation.INPUT_FIELD_DEFINITION, DirectiveLocation.ENUM_VALUE],
+    locations: [...GraphQLDeprecatedDirective.locations],
     args: {
       reason: {
         description: "Explains why this element was deprecated, usually also including a suggestion for how to access supported similar data. Formatted using the Markdown syntax, as specified by [CommonMark](https://commonmark.org/).",

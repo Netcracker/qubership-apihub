@@ -10,7 +10,7 @@ export function transformBaseType(
     | GraphQLEnumValue
     | GraphQLField<any, any>
     | GraphQLInputField,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiDefinition {
   return {
     ...baseType.description ? { description: baseType.description } : {},
@@ -29,7 +29,7 @@ export function transformNamedType(
     | GraphQLEnumValue
     | GraphQLField<any, any>
     | GraphQLInputField,
-  usedBuiltInDirectives?: UsedBuiltInDirectives
+  usedBuiltInDirectives: UsedBuiltInDirectives
 ): GraphApiNamedDefinition {
   return {
     title: baseType.name,
