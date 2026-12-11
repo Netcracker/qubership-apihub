@@ -26,6 +26,7 @@ export function CustomToggleButtonGroup<T>(
               boxShadow: 0,
             },
             margin: 0,
+            cursor: onClick ? 'pointer' : 'default',
             border: '1px solid #D5DCE3',
             '&:first-of-type': {
               borderRadius: '6px 0px 0px 6px',

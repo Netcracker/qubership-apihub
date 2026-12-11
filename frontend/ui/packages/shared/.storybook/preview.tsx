@@ -22,6 +22,10 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 const preview: Preview = {
   parameters: {
     actions: { argTypesRegex: '^on[A-Z].*' },
+    options: {
+      // Without this option Storybook opens the first story in the order of the files, from the middle of the sidebar
+      storySort: { method: 'alphabetical' },
+    },
   },
   decorators: [
     (Story) => (
