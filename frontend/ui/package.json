@@ -17,8 +17,6 @@
     "lint:fix": "pnpm run lint:check -- --fix"
   },
   "dependencies": {
-    "@emotion/react": "11.14.0",
-    "@emotion/styled": "11.14.1",
     "comlink": "4.4.2",
     "mark.js": "8.11.1"
   },
