@@ -26,10 +26,10 @@ import {
   BASELINE_VERSION_NOT_FOUND_MESSAGE,
 } from '../ServicesPage/ServicesPageBody/validationMessages'
 import { ComparisonIncompleteStatus } from '../ServicesPage/ServicesPageBody/ComparisonIncompleteStatus'
+import { StatusContent } from '../ServicesPage/ServicesPageBody/StatusContent'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import { AutoLayoutTable, AutoLayoutTableCell } from '@netcracker/qubership-apihub-ui-shared/components/AutoLayoutTable'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
-import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
@@ -119,12 +119,10 @@ export const SnapshotsTable: FC = memo(() => {
         if (servicePublishInfo) {
           if (!viewChangesUrl) {
             return (
-              <Box display="flex" gap={1}>
-                <StatusMarker value={WARNING_STATUS_MARKER_VARIANT}/>
-                <TextWithOverflowTooltip variant="inherit" tooltipText={BASELINE_VERSION_NOT_FOUND_MESSAGE}>
-                  {BASELINE_VERSION_NOT_FOUND_MESSAGE}
-                </TextWithOverflowTooltip>
-              </Box>
+              <StatusContent
+                marker={<StatusMarker value={WARNING_STATUS_MARKER_VARIANT}/>}
+                text={BASELINE_VERSION_NOT_FOUND_MESSAGE}
+              />
             )
           }
 
@@ -134,12 +132,11 @@ export const SnapshotsTable: FC = memo(() => {
 
           if (bwcErrors !== undefined) {
             const areBwcErrorsExist = bwcErrors > 0
-            const bwcMessage = areBwcErrorsExist ? BACKWARD_INCOMPATIBLE_MESSAGE : BACKWARD_COMPATIBLE_MESSAGE
             return (
-              <Box display="flex" gap={1}>
-                <StatusMarker value={areBwcErrorsExist ? ERROR_STATUS_MARKER_VARIANT : SUCCESS_STATUS_MARKER_VARIANT}/>
-                <TextWithOverflowTooltip variant="inherit" tooltipText={bwcMessage}>{bwcMessage}</TextWithOverflowTooltip>
-              </Box>
+              <StatusContent
+                marker={<StatusMarker value={areBwcErrorsExist ? ERROR_STATUS_MARKER_VARIANT : SUCCESS_STATUS_MARKER_VARIANT}/>}
+                text={areBwcErrorsExist ? BACKWARD_INCOMPATIBLE_MESSAGE : BACKWARD_COMPATIBLE_MESSAGE}
+              />
             )
           }
         }
