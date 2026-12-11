@@ -1,4 +1,4 @@
-import { GRAPH_API_PROPERTY_DEFAULT, GRAPH_API_PROPERTY_NULLABLE, GRAPH_API_PROPERTY_TITLE, GRAPH_API_PROPERTY_LOCATIONS, GRAPH_API_PROPERTY_DEFINITION, GRAPH_API_PROPERTY_SYNTHETIC } from '@netcracker/qubership-apihub-api-unifier'
+import { GRAPH_API_PROPERTY_DEFAULT, GRAPH_API_PROPERTY_NULLABLE, GRAPH_API_PROPERTY_TITLE, GRAPH_API_PROPERTY_LOCATIONS, GRAPH_API_PROPERTY_DEFINITION, GRAPH_API_PROPERTY_SYNTHETIC, GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN } from '@netcracker/qubership-apihub-api-unifier'
 import {
   addNonBreaking,
   allAnnotation,
@@ -228,6 +228,7 @@ const selfNamedBaseRules: CompareRules = {
 
 const directiveDefinitionRules: CompareRules = {
   ...selfNamedBaseRules,
+  [`/${GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN}`]: { ignoreAddRemove: true, ignoreDifference: true },
   compare: syntheticDirectiveCompareResolver,
   '/args': {
     '/*': () => ({

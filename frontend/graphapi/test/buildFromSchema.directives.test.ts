@@ -2,9 +2,36 @@ import { GRAPH_API_VERSION } from "../src/constants"
 import { buildGraphApi, graphapi } from "./helpers/build-graphApi"
 import { DEFAULT_DIRECTIVES } from './resources/default-directives'
 import { buildFromSchema, printGraphApi } from '../src'
-import { buildSchema } from 'graphql'
+import { buildSchema, DirectiveLocation, GraphQLDirective, GraphQLObjectType, GraphQLSchema, GraphQLString } from 'graphql'
 
 describe('Directives', () => {
+  it('must retain an unused programmatic built-in directive override without an AST node', () => {
+    const deprecated = new GraphQLDirective({
+      name: 'deprecated',
+      locations: [DirectiveLocation.OBJECT, DirectiveLocation.FIELD_DEFINITION],
+      args: { reason: { type: GraphQLString, defaultValue: 'No longer supported' } },
+    })
+    const schema = new GraphQLSchema({
+      query: new GraphQLObjectType({
+        name: 'Query',
+        fields: { greeting: { type: GraphQLString } },
+      }),
+      directives: [deprecated],
+    })
+    expect(deprecated.astNode).toBeUndefined()
+
+    const graphApi = buildFromSchema(schema)
+
+    expect(graphApi.queries!.greeting.directives).toBeUndefined()
+    expect(graphApi.components?.directives?.deprecated).toEqual({
+      title: 'deprecated',
+      locations: ['OBJECT', 'FIELD_DEFINITION'],
+      args: {
+        reason: { typeDef: { type: { kind: 'string' } }, default: 'No longer supported' },
+      },
+    })
+  })
+
   it('must round-trip repeatable schema directives without overwriting their arguments', () => {
     const source = `
       directive @base on SCHEMA
@@ -721,6 +748,7 @@ describe('Directives', () => {
         directives: {
           specifiedBy: {
             title: 'specifiedBy',
+            explicitBuiltIn: true,
             args: {
               url: { typeDef: { type: { kind: 'string' } }, nullable: false }
             },

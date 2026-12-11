@@ -1,17 +1,26 @@
+import { GraphQLDeprecatedDirective } from 'graphql'
 import {
   buildChangelogPackage,
   buildGqlChangelogPackage,
+  changelogEditor,
+  documentOf,
   expectChangeCounts,
+  loadFileAsStringFromRegistry,
   LocalRegistry,
   operationChangesMatcher,
+  VERSIONS_PATH,
 } from './helpers'
 import {
   BREAKING_CHANGE_TYPE,
+  BUILD_TYPE,
   GRAPHQL_API_TYPE,
   GRAPHQL_DOCUMENT_TYPE,
   GRAPHQL_FILE_FORMAT,
   NON_BREAKING_CHANGE_TYPE,
+  VERSION_STATUS,
 } from '../src'
+import { parseGraphQLDocument } from '../src/apitypes/graphql/graphql.document'
+import { registryFs, registryPath } from './helpers/registry/fs'
 
 describe('Graphql changes test', () => {
   describe('Added/removed/changed operations handling', () => {
@@ -100,5 +109,118 @@ describe('Graphql changes test', () => {
         // rest of the fields are covered by dedicated tests
       }),
     ]))
+  })
+
+  test('should report no changes when republishing an explicit built-in directive', async () => {
+    const packageId = 'graphql-changes/explicit-deprecated'
+    const registry = new LocalRegistry(packageId)
+    const fileId = 'schema.graphql'
+    const schema = `
+      "Marks a legacy field."
+      directive @deprecated("Suggest a replacement." reason: String = "No longer supported")
+        on ${GraphQLDeprecatedDirective.locations.join(' | ')}
+      type Query { legacy: String @deprecated }
+    `
+    const config = {
+      packageId,
+      buildType: BUILD_TYPE.BUILD,
+      status: VERSION_STATUS.RELEASE,
+      files: [{ fileId, publish: true }],
+    }
+    const v1 = await registry.publishFromContent({ [fileId]: schema }, { ...config, version: 'v1' })
+
+    // Simulate raw SDL from a release built before explicit declarations were dropped.
+    await registryFs.writeFile(
+      registryPath(VERSIONS_PATH, `${packageId}/v1/documents`, documentOf(v1, fileId).filename),
+      schema,
+    )
+
+    const v2 = await registry.publishFromContent({ [fileId]: schema }, {
+      ...config,
+      version: 'v2',
+      previousVersion: 'v1',
+      previousVersionPackageId: packageId,
+    })
+
+    expect(v2.notifications).toEqual([])
+    expectChangeCounts(v2, { changes: {}, impacted: {} }, GRAPHQL_API_TYPE)
+  })
+
+  describe('Overridden built-in directive across multiple documents', () => {
+    const OVERRIDDEN_DEPRECATED_SCHEMA = `
+directive @deprecated(reason: String = "No longer supported")
+  on OBJECT | INPUT_OBJECT | FIELD_DEFINITION | INPUT_FIELD_DEFINITION | ARGUMENT_DEFINITION | UNION | ENUM_VALUE
+
+type Query {
+  legacy(input: LegacyInput): LegacyUnion @deprecated(reason: "Use replacement.")
+}
+
+type LegacyObject @deprecated(reason: "Use CurrentObject.") { id: String }
+input LegacyInput @deprecated(reason: "Use CurrentInput.") { id: String }
+union LegacyUnion @deprecated(reason: "Use CurrentUnion.") = LegacyObject
+`
+    const PLAIN_SCHEMA = 'type Query { greeting: String }'
+
+    test.each([
+      ['overridden before plain', ['deprecated.graphql', 'plain.graphql']],
+      ['plain before overridden', ['plain.graphql', 'deprecated.graphql']],
+    ])('should publish v2 with changelog and standalone changelog when %s', async (orderLabel, fileIds) => {
+      const packageId = `graphql-changes/overridden-deprecated-${orderLabel.replace(/\s+/g, '-')}`
+      const registry = new LocalRegistry(packageId)
+      const contents: Record<string, string> = {
+        'deprecated.graphql': OVERRIDDEN_DEPRECATED_SCHEMA,
+        'plain.graphql': PLAIN_SCHEMA,
+      }
+
+      await registry.publishFromContent(
+        { 'deprecated.graphql': OVERRIDDEN_DEPRECATED_SCHEMA },
+        {
+          packageId,
+          version: 'v1',
+          buildType: BUILD_TYPE.BUILD,
+          status: VERSION_STATUS.RELEASE,
+          files: [{ fileId: 'deprecated.graphql', publish: true }],
+        },
+      )
+
+      const v2Result = await registry.publishFromContent(
+        contents,
+        {
+          packageId,
+          version: 'v2',
+          previousVersion: 'v1',
+          previousVersionPackageId: packageId,
+          buildType: BUILD_TYPE.BUILD,
+          status: VERSION_STATUS.RELEASE,
+          files: fileIds.map(fileId => ({ fileId, publish: true })),
+        },
+      )
+
+      expect(v2Result.notifications).toEqual([])
+      expectChangeCounts(v2Result, {
+        changes: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+        impacted: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+      }, GRAPHQL_API_TYPE)
+
+      const document = documentOf(v2Result, 'deprecated.graphql')
+      const publishedRaw = await loadFileAsStringFromRegistry(
+        VERSIONS_PATH,
+        `${packageId}/v2/documents`,
+        document.filename,
+      )
+      expect(publishedRaw).toContain('directive @deprecated')
+
+      const reparsed = parseGraphQLDocument(publishedRaw!, GRAPHQL_DOCUMENT_TYPE.SCHEMA, GRAPHQL_FILE_FORMAT.GRAPHQL)
+      expect(reparsed.components?.objects?.LegacyObject.directives?.deprecated.meta).toEqual({ reason: 'Use CurrentObject.' })
+      expect(reparsed.components?.inputObjects?.LegacyInput.directives?.deprecated.meta).toEqual({ reason: 'Use CurrentInput.' })
+      expect(reparsed.components?.unions?.LegacyUnion.directives?.deprecated.meta).toEqual({ reason: 'Use CurrentUnion.' })
+
+      const changelogResult = await changelogEditor(packageId, registry).run()
+      expect(changelogResult.notifications).toEqual([])
+      expectChangeCounts(changelogResult, {
+        changes: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+        impacted: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+      }, GRAPHQL_API_TYPE)
+    })
   })
 })

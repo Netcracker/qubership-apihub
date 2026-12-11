@@ -1,4 +1,4 @@
-import { apiDiff, breaking, deprecated, DiffAction, unclassified } from "../src"
+import { annotation, apiDiff, breaking, deprecated, DiffAction, unclassified } from "../src"
 import { TEST_DEFAULTS_FLAG, TEST_DIFF_FLAG } from "./helper"
 import { graphapi } from "./helper/utils"
 import { diffsMatcher } from './helper/matchers'
@@ -6,6 +6,19 @@ import { GRAPH_API_NODE_KIND_STRING } from "@netcracker/qubership-apihub-graphap
 import { COMPARE_SCOPE_OUTPUT } from "../src/graphapi"
 
 describe('e2e tests for GraphAPI', () => {
+  it('ignores explicit built-in directive metadata but compares descriptions', () => {
+    const before = graphapi`type Query { old: String @deprecated }`
+    const after = graphapi`type Query { old: String @deprecated }`
+    const directive = after.components!.directives!.deprecated
+    directive.explicitBuiltIn = true
+
+    expect(apiDiff(before, after).diffs).toEqual([])
+
+    directive.description = 'Marks fields that clients should replace.'
+    const { diffs } = apiDiff(before, after)
+    expect(diffs.map(diff => diff.type)).toEqual([annotation, annotation])
+  })
+
   it.skip('bug with not denormalized before value', () => {
     const diff = apiDiff(
       graphapi`

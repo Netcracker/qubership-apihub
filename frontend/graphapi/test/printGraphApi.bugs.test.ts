@@ -1,8 +1,202 @@
-import { buildSchema, getDirectiveValues } from "graphql"
+import { buildSchema, DirectiveLocation, getDirectiveValues, GraphQLDeprecatedDirective } from "graphql"
+import { GRAPH_API_VERSION } from "../src/constants"
 import { printGraphApi } from "../src/print-graph-api"
+import { GraphApiSchema } from "../src/types"
 import { buildGraphApi, GRAPH_API_BUILD_MODE_INTROSPECTION, GRAPH_API_BUILD_MODE_SCHEMA } from "./helpers/build-graphApi"
+import { DEFAULT_DIRECTIVES } from "./resources/default-directives"
 
 describe('bugs in printing GraphAPI', () => {
+  describe('built-in directive definitions', () => {
+    const PLAIN_SCHEMA = 'type Query { ok: String }'
+    const DEPRECATED_LOCATIONS = GraphQLDeprecatedDirective.locations.join(' | ')
+    const OVERRIDDEN_DEPRECATED_HEADER = 'directive @deprecated(reason: String = "No longer supported") on OBJECT | FIELD_DEFINITION'
+    const ALL_OVERRIDDEN_BUILT_INS = `
+      ${OVERRIDDEN_DEPRECATED_HEADER}
+      directive @specifiedBy(url: String!) on SCALAR | OBJECT
+      directive @include(if: Boolean!) on FIELD_DEFINITION
+      directive @skip(if: Boolean!) on FIELD_DEFINITION
+      directive @oneOf on OBJECT
+      ${PLAIN_SCHEMA}
+    `
+
+    it('should preserve deprecated overrides after building an unrelated plain schema', () => {
+      const overridden = buildGraphApi(`
+        directive @deprecated(reason: String = "No longer supported") on
+          FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE | OBJECT | INPUT_OBJECT | UNION
+        type Product @deprecated(reason: "Use Item") { id: ID }
+        input ProductInput @deprecated(reason: "Use ItemInput") { id: ID }
+        union SearchResult @deprecated(reason: "Use Result") = Product
+        type Query { search(input: ProductInput): SearchResult }
+      `)
+      buildGraphApi(PLAIN_SCHEMA)
+
+      const printed = printGraphApi(overridden)
+
+      expect(printed).toContain('type Product @deprecated(reason: "Use Item")')
+      expect(printed).toContain('input ProductInput @deprecated(reason: "Use ItemInput")')
+      expect(printed).toContain('union SearchResult @deprecated(reason: "Use Result")')
+      expect(printed).toContain('directive @deprecated')
+      expect(() => buildGraphApi(printed)).not.toThrow()
+    })
+
+    it('should print a deprecated override from a standalone GraphAPI document', () => {
+      buildGraphApi(PLAIN_SCHEMA)
+      const standaloneGraphApi: GraphApiSchema = {
+        graphapi: GRAPH_API_VERSION,
+        components: {
+          directives: {
+            deprecated: {
+              ...DEFAULT_DIRECTIVES.deprecated,
+              locations: [...DEFAULT_DIRECTIVES.deprecated.locations, DirectiveLocation.OBJECT],
+            },
+          },
+        },
+      }
+
+      expect(printGraphApi(standaloneGraphApi)).toContain('directive @deprecated')
+    })
+
+    // Explicit declarations must survive printing even when their signature matches a built-in.
+    // The standard-description case checks that preservation does not depend on custom text.
+    it.each([
+      ['custom', 'Use this directive for legacy fields.', 'Explain what callers should use instead.'],
+      ['standard', GraphQLDeprecatedDirective.description!, GraphQLDeprecatedDirective.args[0].description!],
+    ])('should preserve an explicit deprecated declaration with %s descriptions', (_, description, reasonDescription) => {
+      const schema = buildGraphApi(`
+        ${JSON.stringify(description)}
+        directive @deprecated(${JSON.stringify(reasonDescription)} reason: String = "No longer supported")
+          on ${GraphQLDeprecatedDirective.locations.join(' | ')}
+        type Query { old: String @deprecated }
+      `)
+
+      const printed = printGraphApi(schema)
+      const declaration = buildSchema(printed).getDirective('deprecated')
+
+      expect(declaration?.astNode).toBeDefined()
+      expect(declaration?.description).toBe(description)
+      expect(declaration?.args[0].description).toBe(reasonDescription)
+    })
+
+    it('should print a standalone deprecated declaration with no reason argument', () => {
+      const schema: GraphApiSchema = {
+        graphapi: GRAPH_API_VERSION,
+        components: {
+          directives: {
+            deprecated: { title: 'deprecated', locations: [...GraphQLDeprecatedDirective.locations] },
+          },
+        },
+      }
+
+      expect(printGraphApi(schema)).toContain('directive @deprecated')
+    })
+
+    it('should omit the standard deprecated declaration after building another schema with an override', () => {
+      const standardSchema = buildGraphApi('type Query { old: String @deprecated(reason: "legacy") }')
+      buildGraphApi(`${OVERRIDDEN_DEPRECATED_HEADER}\n${PLAIN_SCHEMA}`)
+
+      const printed = printGraphApi(standardSchema)
+
+      expect(printed).toContain('old: String @deprecated(reason: "legacy")')
+      expect(printed).not.toContain('directive @deprecated')
+    })
+
+    it('should omit normalized standard built-in directive definitions after building overrides', () => {
+      const normalizedGraphApi: GraphApiSchema = {
+        graphapi: GRAPH_API_VERSION,
+        components: {
+          directives: Object.fromEntries(Object.entries(DEFAULT_DIRECTIVES).map(([directiveName, directive]) => [
+            directiveName,
+            {
+              ...directive,
+              description: 'Normalized directive description',
+              repeatable: false,
+              directives: {},
+              locations: [...directive.locations].reverse(),
+              args: Object.fromEntries(Object.entries(directive.args ?? {}).map(([argName, arg]) => [
+                argName,
+                {
+                  ...arg,
+                  description: 'Normalized argument description',
+                  nullable: arg.nullable ?? true,
+                  directives: {},
+                },
+              ])),
+            },
+          ])),
+        },
+      }
+      buildGraphApi(ALL_OVERRIDDEN_BUILT_INS)
+
+      expect(printGraphApi(normalizedGraphApi)).toBe('')
+    })
+
+    it('should omit a synthetic built-in directive definition even after building a built-in override', () => {
+      buildGraphApi(`${OVERRIDDEN_DEPRECATED_HEADER}\n${PLAIN_SCHEMA}`)
+      const syntheticGraphApi: GraphApiSchema = {
+        graphapi: GRAPH_API_VERSION,
+        components: {
+          directives: {
+            deprecated: { title: 'deprecated', locations: [DirectiveLocation.OBJECT], synthetic: true },
+          },
+        },
+      }
+
+      expect(printGraphApi(syntheticGraphApi)).toBe('')
+    })
+
+    it.each([
+      {
+        change: 'narrowed locations',
+        name: 'deprecated',
+        definition: 'directive @deprecated(reason: String = "No longer supported") on FIELD_DEFINITION',
+      },
+      {
+        change: 'repeatability',
+        name: 'deprecated',
+        definition: `directive @deprecated(reason: String = "No longer supported") repeatable on ${DEPRECATED_LOCATIONS}`,
+      },
+      {
+        change: 'argument default',
+        name: 'deprecated',
+        definition: `directive @deprecated(reason: String = "Custom") on ${DEPRECATED_LOCATIONS}`,
+      },
+      {
+        change: 'argument directives',
+        name: 'deprecated',
+        definition: `
+          directive @custom on ARGUMENT_DEFINITION
+          directive @deprecated(reason: String = "No longer supported" @custom) on ${DEPRECATED_LOCATIONS}
+        `,
+      },
+      {
+        change: 'argument nullability',
+        name: 'specifiedBy',
+        definition: 'directive @specifiedBy(url: String) on SCALAR',
+      },
+      {
+        change: 'argument type',
+        name: 'include',
+        definition: 'directive @include(if: String!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT',
+      },
+      {
+        change: 'different location',
+        name: 'skip',
+        definition: 'directive @skip(if: Boolean!) on FIELD_DEFINITION',
+      },
+      {
+        change: 'extra argument',
+        name: 'oneOf',
+        definition: 'directive @oneOf(enabled: Boolean) on INPUT_OBJECT',
+      },
+    ])('should print standalone @$name with $change', ({ name, definition }) => {
+      const overridden = buildGraphApi(definition)
+      // Exercise signature matching without the explicit declaration marker.
+      delete overridden.components!.directives![name].explicitBuiltIn
+
+      expect(printGraphApi(overridden)).toContain(`directive @${name}`)
+    })
+  })
+
   it('should print schema directives when no root operation types are defined', () => {
     const original = `
       directive @link(url: String, import: [String]) repeatable on SCHEMA
