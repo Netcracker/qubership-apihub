@@ -230,6 +230,7 @@ func getRefsFromGraphqlConfig(baseUrl string, graphqlConfigUrl string, timeout t
 		graphqlSpecRefs = append(graphqlSpecRefs,
 			view.DocumentRef{
 				Url:      utils.EscapeSpaces(url),
+				XApiKind: spec.GetValueAsString(generic.ConfigXApiKindField),
 				Name:     name,
 				ApiType:  view.ATGraphql,
 				Required: true,
@@ -245,6 +246,7 @@ func getRefsFromGraphqlConfig(baseUrl string, graphqlConfigUrl string, timeout t
 		graphqlSpecRefs = append(graphqlSpecRefs,
 			view.DocumentRef{
 				Url:      utils.EscapeSpaces(url),
+				XApiKind: specObj.GetValueAsString(generic.ConfigXApiKindField),
 				Name:     name,
 				ApiType:  view.ATGraphql,
 				Required: true,
