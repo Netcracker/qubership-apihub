@@ -3,6 +3,9 @@ version: 0.0.0
 targets:
   - cursor
   - claude
+  - codex
+  - gemini
+  - agent-skills
   - opencode
 dependencies:
   apm:
@@ -24,6 +27,7 @@ dependencies:
     - ./agent-packages/apihub-design-authoring
     - ./agent-packages/apihub-autonomous-agent
     - ./agent-packages/analyze-migration
+    - ./agent-packages/apihub-dependency-update-review
     # backend/agent
     - ./backend/agent/agent-packages/agent-conventions
     - ./backend/agent/agent-packages/apihub-agent-developer
