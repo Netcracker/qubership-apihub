@@ -18,6 +18,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/cache"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/config"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/service"
@@ -64,6 +65,22 @@ type fakeTokenRevocationService struct {
 
 func (f *fakeTokenRevocationService) IsTokenRevoked(context.Context, string, int64) (bool, error) {
 	return false, nil
+}
+
+type fakeRoleRepository struct {
+	repository.RoleRepository
+}
+
+func (f *fakeRoleRepository) FilterPrincipalsByPackageReadAccess(_ context.Context, _ string, principalIds []string) ([]string, error) {
+	return principalIds, nil
+}
+
+type fakePatRepository struct {
+	repository.PersonalAccessTokenRepository
+}
+
+func (f *fakePatRepository) FilterActivePATs(_ context.Context, tokenHashes []string) ([]string, error) {
+	return tokenHashes, nil
 }
 
 type fakePackageTransitionHandler struct {
@@ -313,10 +330,9 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 	eventsSvc := service.NewPackageEventsService(
 		olricProvider,
 		&fakePackageService{exists: true},
-		&fakeRoleService{},
+		&fakeRoleRepository{},
+		&fakePatRepository{},
 		&fakeTokenRevocationService{},
-		nil,
-		nil,
 	)
 	ctrl := newTestEventsController(eventsSvc)
 

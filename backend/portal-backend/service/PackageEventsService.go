@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/cache"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/crypto"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/metrics"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/utils"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
@@ -22,6 +24,7 @@ const (
 	topicInitRetryDelay        = 10 * time.Second
 	packageEventsChannelBuffer = 10
 	packageEventsMaxLifetime   = 30 * time.Minute
+	packageEventsAccessTimeout = 30 * time.Second
 	packageEventNewVersion     = "new-version"
 	packageEventNewRevision    = "new-revision"
 )
@@ -35,33 +38,37 @@ type PackageEventsService interface {
 	Subscribe(ctx context.Context, packageId string) (<-chan PackageEvent, error)
 }
 
+type packageEventsStream struct {
+	principalId string
+	patHash     string
+	eventsChan  chan view.PackageVersionPublishedEvent
+	cancel      context.CancelFunc
+}
+
 type packageEventsServiceImpl struct {
-	op                         cache.OlricProvider
-	packageService             PackageService
-	roleService                RoleService
-	tokenRevocationService     TokenRevocationService
-	apihubApiKeyService        ApihubApiKeyService
-	personalAccessTokenService PersonalAccessTokenService
-	mu                         sync.Mutex
-	subscribers                map[string]map[chan view.PackageVersionPublishedEvent]string
+	op                     cache.OlricProvider
+	packageService         PackageService
+	roleRepository         repository.RoleRepository
+	patRepository          repository.PersonalAccessTokenRepository
+	tokenRevocationService TokenRevocationService
+	mu                     sync.Mutex
+	subscribers            map[string]map[*packageEventsStream]struct{}
 }
 
 func NewPackageEventsService(
 	op cache.OlricProvider,
 	packageService PackageService,
-	roleService RoleService,
+	roleRepository repository.RoleRepository,
+	patRepository repository.PersonalAccessTokenRepository,
 	tokenRevocationService TokenRevocationService,
-	apihubApiKeyService ApihubApiKeyService,
-	personalAccessTokenService PersonalAccessTokenService,
 ) PackageEventsService {
 	svc := &packageEventsServiceImpl{
-		op:                         op,
-		packageService:             packageService,
-		roleService:                roleService,
-		tokenRevocationService:     tokenRevocationService,
-		apihubApiKeyService:        apihubApiKeyService,
-		personalAccessTokenService: personalAccessTokenService,
-		subscribers:                make(map[string]map[chan view.PackageVersionPublishedEvent]string),
+		op:                     op,
+		packageService:         packageService,
+		roleRepository:         roleRepository,
+		patRepository:          patRepository,
+		tokenRevocationService: tokenRevocationService,
+		subscribers:            make(map[string]map[*packageEventsStream]struct{}),
 	}
 	utils.SafeAsync(svc.start)
 	return svc
@@ -89,24 +96,32 @@ func (s *packageEventsServiceImpl) Subscribe(ctx context.Context, packageId stri
 	}
 	streamCtx, cancel := context.WithDeadline(ctx, deadline)
 
-	regCh := s.register(packageId, secctx.GetUserId(ctx))
+	var patHash string
+	if pat := secctx.GetPersonalAccessToken(ctx); pat != "" {
+		patHash = crypto.CreateSHA256Hash([]byte(pat))
+	}
+	stream := &packageEventsStream{
+		principalId: secctx.GetUserId(ctx),
+		patHash:     patHash,
+		eventsChan:  make(chan view.PackageVersionPublishedEvent, packageEventsChannelBuffer),
+		cancel:      cancel,
+	}
+	s.register(packageId, stream)
 	out := make(chan PackageEvent)
 	utils.SafeAsync(func() {
-		s.streamEvents(streamCtx, cancel, packageId, regCh, out)
+		s.streamEvents(streamCtx, packageId, stream, out)
 	})
 	return out, nil
 }
 
 func (s *packageEventsServiceImpl) streamEvents(
 	ctx context.Context,
-	cancel context.CancelFunc,
 	packageId string,
-	regCh chan view.PackageVersionPublishedEvent,
+	stream *packageEventsStream,
 	out chan PackageEvent,
 ) {
 	defer func() {
-		s.unsubscribe(packageId, regCh)
-		cancel()
+		s.unsubscribe(packageId, stream)
 		close(out)
 	}()
 
@@ -114,11 +129,8 @@ func (s *packageEventsServiceImpl) streamEvents(
 		select {
 		case <-ctx.Done():
 			return
-		case event, ok := <-regCh:
-			if !ok {
-				return
-			}
-			if !s.hasStreamAccess(ctx, packageId) || ctx.Err() != nil {
+		case event := <-stream.eventsChan:
+			if s.isTokenRevoked(ctx) || ctx.Err() != nil {
 				return
 			}
 			eventName := packageEventNewVersion
@@ -134,88 +146,116 @@ func (s *packageEventsServiceImpl) streamEvents(
 	}
 }
 
-func (s *packageEventsServiceImpl) register(packageId, userId string) chan view.PackageVersionPublishedEvent {
-	ch := make(chan view.PackageVersionPublishedEvent, packageEventsChannelBuffer)
+func (s *packageEventsServiceImpl) isTokenRevoked(ctx context.Context) bool {
+	if secctx.GetTokenExpirationTimestamp(ctx) == 0 {
+		return false
+	}
+	userId := secctx.GetUserId(ctx)
+	revoked, err := s.tokenRevocationService.IsTokenRevoked(ctx, userId, secctx.GetTokenIssuedAtTimestamp(ctx))
+	if err != nil {
+		log.Errorf("Package events stream: failed to check token revocation for user %s: %v", userId, err)
+		return true
+	}
+	return revoked
+}
 
+func (s *packageEventsServiceImpl) register(packageId string, stream *packageEventsStream) {
 	s.mu.Lock()
 	subs := s.subscribers[packageId]
 	if subs == nil {
-		subs = make(map[chan view.PackageVersionPublishedEvent]string)
+		subs = make(map[*packageEventsStream]struct{})
 		s.subscribers[packageId] = subs
 	}
-	subs[ch] = userId
+	subs[stream] = struct{}{}
 	metrics.PackageEventsOpenStreams.Inc()
 	s.mu.Unlock()
-
-	return ch
 }
 
-func (s *packageEventsServiceImpl) unsubscribe(packageId string, ch chan view.PackageVersionPublishedEvent) {
+func (s *packageEventsServiceImpl) unsubscribe(packageId string, stream *packageEventsStream) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.closeStreamLocked(packageId, stream)
+	s.mu.Unlock()
+}
 
+func (s *packageEventsServiceImpl) closeStreamLocked(packageId string, stream *packageEventsStream) {
 	subs := s.subscribers[packageId]
-	if _, ok := subs[ch]; !ok {
+	if _, ok := subs[stream]; !ok {
 		return
 	}
-	delete(subs, ch)
+	delete(subs, stream)
 	if len(subs) == 0 {
 		delete(s.subscribers, packageId)
 	}
 	metrics.PackageEventsOpenStreams.Dec()
-}
-
-// TODO: every stream checks access on its own, so one publication in a package with N open streams runs up to N
-// permission queries at once. Consider a bulk check: one query per event for all subscribed users. It has to run
-// outside the topic listener, because the publisher waits until the listener returns.
-func (s *packageEventsServiceImpl) hasStreamAccess(ctx context.Context, packageId string) bool {
-	sufficientPrivileges, err := s.roleService.HasRequiredPermissions(ctx, packageId, view.ReadPermission)
-	if err != nil {
-		if customErr, ok := err.(*exception.CustomError); ok && customErr.Status == http.StatusNotFound {
-			log.Infof("Package events stream ended for package %s: %v", packageId, err)
-		} else {
-			log.Errorf("Package events stream: failed to check read permission for package %s: %v", packageId, err)
-		}
-		return false
-	}
-	if !sufficientPrivileges {
-		return false
-	}
-	revoked, err := s.isCredentialRevoked(ctx)
-	if err != nil {
-		log.Errorf("Package events stream: failed to check credential revocation for user %s: %v", secctx.GetUserId(ctx), err)
-		return false
-	}
-	return !revoked
-}
-
-func (s *packageEventsServiceImpl) isCredentialRevoked(ctx context.Context) (bool, error) {
-	if secctx.GetTokenExpirationTimestamp(ctx) != 0 {
-		return s.tokenRevocationService.IsTokenRevoked(ctx, secctx.GetUserId(ctx), secctx.GetTokenIssuedAtTimestamp(ctx))
-	}
-	if secctx.GetApiKeyPackageId(ctx) != "" {
-		apiKey, err := s.apihubApiKeyService.GetApiKeyById(ctx, secctx.GetUserId(ctx))
-		if err != nil {
-			return false, err
-		}
-		return apiKey == nil || apiKey.Revoked, nil
-	}
-	pat, _, _, err := s.personalAccessTokenService.GetPATByToken(ctx, secctx.GetPersonalAccessToken(ctx))
-	if err != nil {
-		return false, err
-	}
-	return pat == nil || pat.Status != view.PersonaAccessTokenActive, nil
+	stream.cancel()
 }
 
 func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event view.PackageVersionPublishedEvent) {
+	var streams []*packageEventsStream
+	s.mu.Lock()
+	for stream := range s.subscribers[packageId] {
+		if stream.principalId != createdBy {
+			streams = append(streams, stream)
+		}
+	}
+	s.mu.Unlock()
+	if len(streams) == 0 {
+		return
+	}
+
+	utils.SafeAsync(func() {
+		s.deliverToStreams(packageId, event, streams)
+	})
+}
+
+func (s *packageEventsServiceImpl) deliverToStreams(packageId string, event view.PackageVersionPublishedEvent, streams []*packageEventsStream) {
+	principalIds := make([]string, len(streams))
+	var patHashes []string
+	for i, stream := range streams {
+		principalIds[i] = stream.principalId
+		if stream.patHash != "" {
+			patHashes = append(patHashes, stream.patHash)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), packageEventsAccessTimeout)
+	defer cancel()
+	allowedPrincipals, err := s.roleRepository.FilterPrincipalsByPackageReadAccess(ctx, packageId, principalIds)
+	if err != nil {
+		log.Errorf("PackageEventsService: failed to check read access for package %s: %v", packageId, err)
+		return
+	}
+	readers := make(map[string]bool, len(allowedPrincipals))
+	for _, id := range allowedPrincipals {
+		readers[id] = true
+	}
+
+	var activePATs map[string]bool
+	if len(patHashes) > 0 {
+		activeHashes, err := s.patRepository.FilterActivePATs(ctx, patHashes)
+		if err != nil {
+			log.Errorf("PackageEventsService: failed to check personal access tokens for package %s: %v", packageId, err)
+			return
+		}
+		activePATs = make(map[string]bool, len(activeHashes))
+		for _, hash := range activeHashes {
+			activePATs[hash] = true
+		}
+	}
+
 	dropped := 0
 	s.mu.Lock()
-	for ch, userId := range s.subscribers[packageId] {
-		if userId == createdBy {
+	subs := s.subscribers[packageId]
+	for _, stream := range streams {
+		if _, ok := subs[stream]; !ok {
+			continue
+		}
+		if !readers[stream.principalId] || (stream.patHash != "" && !activePATs[stream.patHash]) {
+			s.closeStreamLocked(packageId, stream)
 			continue
 		}
 		select {
-		case ch <- event:
+		case stream.eventsChan <- event:
 		default:
 			dropped++
 		}
@@ -267,11 +307,9 @@ func (s *packageEventsServiceImpl) onPackageLifecycleEvent(message olric.DTopicM
 		if packageId != notification.PackageId && !strings.HasPrefix(packageId, notification.PackageId+".") {
 			continue
 		}
-		for ch := range subs {
-			close(ch)
+		for stream := range subs {
+			s.closeStreamLocked(packageId, stream)
 		}
-		delete(s.subscribers, packageId)
-		metrics.PackageEventsOpenStreams.Sub(float64(len(subs)))
 	}
 }
 

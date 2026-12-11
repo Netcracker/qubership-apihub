@@ -53,7 +53,7 @@ The backend delivers these notifications over Server-Sent Events (SSE):
 │                                                                          │
 │  Events controller      checks read permission, writes SSE frames/pings  │
 │  Events service         checks existence, enforces access and lifetime   │
-│  Subscription registry  package ID → stream channels and principal IDs   │
+│  Subscription registry  package ID → open streams and their principals   │
 │  Topic listeners        forward publications, close streams on lifecycle │
 │  Notification sender    publishes version and lifecycle messages         │
 └───────┬──────────────────────────────────────┬───────────────────────────┘
@@ -70,17 +70,17 @@ Responsibilities:
 
 - **Events controller.** Runs after the request is authenticated. Checks read permission, subscribes through the
   events service, sends the `200` headers immediately, and writes SSE frames and keep-alive lines.
-- **Events service.** Checks that the package exists, enforces the stream lifetime and JWT expiry, maps each
-  publication to `new-version` or `new-revision`, and checks read permission and credential validity before forwarding
-  an event to the controller.
-- **Subscription registry.** An in-memory map on each backend instance from package ID to the buffered channels of its
-  open streams and each stream's authenticated principal ID.
+- **Events service.** Checks that the package exists, enforces the stream lifetime and JWT expiry, checks read access
+  and personal access token validity in PostgreSQL per publication, checks JWT revocation in Olric for JWT streams, and
+  maps each publication to `new-version` or `new-revision`.
+- **Subscription registry.** An in-memory map on each backend instance from package ID to its open streams. Each stream
+  keeps a buffered event channel, the principal ID, and, for a personal access token stream, the token hash.
 - **Topic listeners.** Two listeners per backend instance: one on `version-published` and one on `package-lifecycle`.
-  For each `version-published` message, the listener finds the subscribed channels for that package, skips streams
-  whose principal ID matches `CreatedBy`, and performs a non-blocking send to the rest. If a channel buffer is full,
-  it drops the event for that slow stream so the listener never blocks. For each `package-lifecycle` message, the
-  listener closes and removes all subscribed channels for that package ID and any descendant whose ID starts with
-  `<packageId>.`.
+  For each `version-published` message, the listener takes the package's open streams without those whose principal ID
+  matches `CreatedBy` and hands them to the events service, which checks access and performs a non-blocking send to the
+  allowed streams in the background. If a stream buffer is full, the event is dropped for that slow stream. For each
+  `package-lifecycle` message, the listener closes all open streams for that package ID and any descendant whose ID
+  starts with `<packageId>.`.
 - **Notification sender.** Attempts to publish `version-published` messages synchronously after a version is saved,
   before scheduling dependent changelog builds. The message includes the `Status` and `CreatedBy` fields;
   `api-linter-service` unmarshals into its own struct and ignores unknown fields. Also publishes `package-lifecycle`
@@ -106,7 +106,7 @@ sequenceDiagram
     C->>DB: check read permission
     C->>E: subscribe to packageId
     E->>DB: check package existence
-    E->>R: register stream channel for packageId
+    E->>R: register stream for packageId
     C-->>P: 200 OK with SSE headers (no initial event)
     loop while the stream is open
         C-->>P: keep-alive line every 25 seconds
@@ -131,16 +131,18 @@ sequenceDiagram
     S--)DB: schedule async activity history write
     S->>O: publish message on version-published (best effort)
     O->>T: message (before publish returns)
-    T--)E: enqueue event on package subscribers (skipping publisher streams)
+    T--)E: snapshot non-publisher streams, start async delivery
     par Backend 1 finishes request
         S->>DB: enqueue dependent changelog builds (best effort)
         S-->>B: 204 No Content
-    and Backend 2 forwards SSE event
-        E->>DB: check read permission
-        alt JWT session
+    and Backend 2 checks access and forwards SSE event
+        E->>DB: bulk check read access for subscribed principals
+        opt personal access token streams present
+            E->>DB: bulk check active personal access tokens
+        end
+        E->>E: close denied streams, enqueue event on allowed streams
+        opt JWT stream
             E->>O: check JWT revocation
-        else API key or personal access token
-            E->>DB: check credential validity
         end
         E->>C: send new-version or new-revision event
         C-->>P: SSE frame
@@ -159,7 +161,7 @@ The server closes a stream in the cases below. After that, the client reconnects
 | The stream reached its maximum lifetime of 30 minutes | `200` and a new stream |
 | The JWT that opened the stream expired | `401`; after the session refreshes, `200` and a new stream |
 | The JWT or API key was revoked, or the personal access token was deleted or expired (checked on the next event) | `401` |
-| The user lost read permission for the package (checked on the next event) | `404` |
+| The caller lost read permission for the package (checked on the next event) | `404` for a user or personal access token, `403` for an API key |
 | The package or dashboard was moved or renamed | `301` to the new package ID |
 | The package or dashboard was deleted, directly or together with its parent group or workspace | `404` |
 | The backend instance stopped or restarted | `200` and a new stream from another instance |
@@ -228,9 +230,10 @@ that moment, and each receiving member invokes its local listeners.
 Two rules follow from how Olric DTopic works:
 
 - **Backend listeners return immediately.** The publisher waits until all member listeners return, so the
-  `version-published` listener only performs non-blocking sends into bounded in-memory channels, and the
-  `package-lifecycle` listener only closes channels and removes them from the in-memory registry. Permission checks
-  happen in the events service, network writes in the controller.
+  `version-published` listener only snapshots the package's non-publisher streams from the in-memory registry and hands
+  delivery off to a background goroutine, and the `package-lifecycle` listener only closes matching streams and removes
+  them from the registry. Access checks happen outside the listener in the events service, and network writes happen in
+  the controller.
 - **Lifecycle publishes run asynchronously.** Olric waits for every cluster member and takes no context, so
   `package-lifecycle` messages are published in a background goroutine. Delete requests and transition status updates
   do not wait for cluster delivery.
@@ -241,6 +244,8 @@ the moment of publication:
 - A backend instance that has just started (before its listeners are registered or before peers learn about it), did
   not answer the publisher's request, or was removed from the cluster misses the message.
 - The publisher logs a publish error and does not retry.
+- If a bulk access check query fails or reaches its 30-second timeout, the backend logs one error, skips the event, and
+  keeps open streams connected so clients do not reconnect at once against a failing database.
 - A missed notification is accepted by design: for `version-published`, the user misses a toast; for
   `package-lifecycle`, an open stream stays open until its 30-minute lifetime or JWT expiry.
 
@@ -253,10 +258,16 @@ the moment of publication:
 - **Delivery by subscription.** Events are routed only to streams subscribed to that `packageId`. There is no global
   firehose stream that clients filter. Skipping the publishing principal's streams suppresses redundant notifications
   and is not an access control.
-- **Before every event.** The events service checks read permission and the credential that opened the stream: a JWT
-  must not be revoked, an API key must still exist and not be revoked, and a personal access token must still exist
-  and be active. If a check fails or returns an error, the events service closes the stream without forwarding the
-  event. For an idle stream, lost permission or an invalid credential is detected when the next event arrives.
+- **Before every event.** For each publication, the events service checks read access for all subscribed principals of
+  the package except the publisher in one PostgreSQL query. A user, or the owner of a personal access token, needs read
+  permission through a default role or a member role of the package or its ancestors, or the system administrator role,
+  which is read from the database and not from the JWT. An API key must not be revoked and needs the system
+  administrator role, or read permission and a scope that covers the package. If any stream was opened with a personal
+  access token, a second PostgreSQL query checks that those tokens are not deleted or expired. The events service closes
+  the streams that fail either check, without the event and without the events that still wait in their buffers. For a
+  stream opened with a JWT, it also checks in Olric that the JWT is not revoked before it sends the event, and closes
+  the stream if the JWT is revoked or the check fails. For an idle stream, lost permission or an invalid credential is
+  detected when the next event arrives.
 - **Stream lifetime.** No stream lives longer than 30 minutes, matching the 30-minute streaming write deadline. A
   stream opened with a JWT also closes when the JWT expires.
 - **Minimal payload.** Events contain only `version`, `revision`, and `status`. The Portal fetches full version data
@@ -284,6 +295,7 @@ The backend sets no stream count limit; UI nginx enforces the cap per UI replica
 | Keep-alive interval | 25 seconds |
 | Maximum stream lifetime | 30 minutes, or JWT expiry if earlier |
 | Per-stream channel buffer | 10 events (drops new events when full) |
+| Bulk access check timeout | 30 seconds |
 | Stream limit per UI nginx replica | 1000 by default (`PACKAGE_EVENTS_STREAM_LIMIT` / `qubershipApihubUi.env.packageEventsStreamLimit`) |
 | UI nginx `worker_connections` | 4096; one SSE stream holds two nginx connections |
 
