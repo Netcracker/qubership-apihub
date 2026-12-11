@@ -16,12 +16,13 @@ Follow this procedure whenever you audit, prune, move, or deduplicate dependenci
 Use real dependency graph tools (`knip`, `depcheck`, `mvn dependency:analyze`, `go mod tidy`) instead of ad-hoc
 substring regex scripts.
 
-- If a canonical audit tool fails in a restricted sandbox (for example, Maven `.m2` lock permissions or network
-  isolation), rerun it outside the sandbox instead of silently downgrading to a regex scanner.
+- If an audit tool fails in a restricted sandbox (for example, Maven `.m2` lock permissions or network isolation),
+  report the error and ask the user before you run it outside. Do not replace it with a regex scan.
 - Check `dependencies`, `devDependencies`, `peerDependencies`, and `optionalDependencies` on both leaf packages and
   wrapper manifests (such as `frontend/ui/package.json` and `frontend/api-doc-viewer/package.json`).
 - Distinguish type-only imports (`import type`) from runtime value imports (such as TypeScript `enum` or constant
-  imports like `OpenAPIV3.HttpMethods`). Any runtime import in a library belongs in `dependencies`, never
+  imports like `OpenAPIV3.HttpMethods`). A runtime import in a library belongs in `dependencies`, or in
+  `peerDependencies` when the host app provides the package (React, MUI, Emotion). It is never only in
   `devDependencies`.
 - Exclude documentation and agent-package prose (`docs/`, `agent-packages/`, `.agents/`, `.claude/`, `.cursor/`,
   `.opencode/`) when checking whether code references a dependency.
@@ -48,18 +49,27 @@ node tools/lockfile-diff.js origin/develop
 
 - Expect zero unintended package additions or version bumps. Investigate every unexpected addition before proceeding.
 
-## 4. Verify real runtime trees and bundles
+## 4. Verify real runtime trees, bundles, and workspace builds
 
 Build success alone does not prove dependency correctness under pnpm strict resolution or bundler deduplication.
 
 - **Production deployment check:** When changing dependencies of libraries used by deployed services (such as
   `api-processor` consumed by `build-task-consumer`), run `pnpm --filter <service> deploy --prod <temp-dir>` and
   verify that importing the built modules from `<temp-dir>` succeeds without `devDependencies`.
-- **UI singleton check:** When changing React, MUI, or Emotion dependencies in `frontend/ui`, inspect actual Vite
-  build `moduleIds` rather than counting strings in minified output. Confirm both a single bundled copy and the exact
-  intended version (for example, `@emotion/react` and `@emotion/styled` at `11.10.6`).
-- **Workspace build and tests:** Run `pnpm run build` (and `pnpm -r build` when touching workspace root or wrapper
-  manifests) plus unit tests for affected packages.
+- **UI singleton check:** After any dependency change in `frontend/ui/**/package.json`, inspect actual Vite build
+  `moduleIds` for `ui-agents` and `ui-portal` rather than counting strings in minified output. Transitive changes
+  (such as removing `nodemon`) can split peer-dependency store paths even when `tools/lockfile-diff.js` shows no moved
+  versions because it strips peer suffixes. Confirm a single bundled copy of React, MUI, and Emotion at the versions
+  that `frontend/ui/packages/shared/package.json` declares.
+- **Multi-language builds and tests:** Use Nx so TypeScript, Go, and Java modules are all covered, and keep Go
+  workspace metadata in sync after any `go.mod` change:
+
+```bash
+pnpm exec nx affected -t build,test --base=origin/develop
+# after a go.mod change
+go work sync
+bash tools/ci/go-work-sync-check.sh
+```
 
 ## 5. Fix root causes, never patch symptoms
 

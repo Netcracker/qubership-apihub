@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-11T11:23:43.070498+00:00'
+generated_at: '2026-12-11T12:53:01.594886+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - claude
@@ -863,13 +863,13 @@ dependencies:
   - .claude/skills/apihub-dependency-cleanup/SKILL.md
   - .cursor/rules/apihub-dependency-cleanup.mdc
   deployed_file_hashes:
-    .agents/skills/apihub-dependency-cleanup/SKILL.md: sha256:b1f3ec60480c6eb1037da6607269462325380c29d3679bc3429f12b2787204dc
+    .agents/skills/apihub-dependency-cleanup/SKILL.md: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
     .claude/rules/apihub-dependency-cleanup.md: sha256:311baa919b51beeb1f500cf5585750209e9b35a344a8e011135c46603ac257f8
-    .claude/skills/apihub-dependency-cleanup/SKILL.md: sha256:b1f3ec60480c6eb1037da6607269462325380c29d3679bc3429f12b2787204dc
+    .claude/skills/apihub-dependency-cleanup/SKILL.md: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
     .cursor/rules/apihub-dependency-cleanup.mdc: sha256:2d0a973285aefb2534387fe7848a69dba125d9a6133665746df2571b4a8c8975
   source: local
   local_path: ./agent-packages/apihub-dependency-cleanup
-  content_hash: sha256:2604efadcc70ff820aca2d329e6735fc0f62a7edec0b4a0f207b75e1624a9fe9
+  content_hash: sha256:08aa2898fc4d834f0a857d1cce91f018fbe315790556ef6a9bfcaf186285e23e
 - repo_url: _local/apihub-deployment-authoring
   name: apihub-deployment-authoring
   version: 0.1.0
@@ -3513,7 +3513,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-dependency-cleanup
   active_owner: ./agent-packages/apihub-dependency-cleanup
-  content_hash: sha256:b1f3ec60480c6eb1037da6607269462325380c29d3679bc3429f12b2787204dc
+  content_hash: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-deployment-authoring
@@ -5538,7 +5538,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-dependency-cleanup
   active_owner: ./agent-packages/apihub-dependency-cleanup
-  content_hash: sha256:b1f3ec60480c6eb1037da6607269462325380c29d3679bc3429f12b2787204dc
+  content_hash: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
 - kind: project-relative
   target: cursor
   value: .agents/skills/apihub-deployment-authoring
