@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/gob"
 	"fmt"
-	"math/rand"
 	"net"
 	"strconv"
 	"sync"
@@ -23,8 +22,6 @@ type OlricProvider interface {
 	// Shutdown makes the node leave the Olric cluster and stops its background servers.
 	Shutdown(ctx context.Context) error
 }
-
-const olricBindAddr = "0.0.0.0"
 
 type olricProviderImpl struct {
 	wg     sync.WaitGroup
@@ -120,10 +117,19 @@ func getConfig(olricConfig sysconfig.OlricConfig) (*config.Config, error) {
 		cfg.LogLevel = "WARN"
 		cfg.LogVerbosity = 2
 
-		cfg.BindAddr = olricBindAddr
-		cfg.BindPort = getLocalPort(olricConfig.BindPort)
-		cfg.MemberlistConfig.BindAddr = olricBindAddr
-		cfg.MemberlistConfig.BindPort = getLocalMemberlistPort(olricConfig.MemberlistPort)
+		bindAddr := olricConfig.BindAddr
+		bindPort, err := getLocalPort(bindAddr, olricConfig.BindPort)
+		if err != nil {
+			return nil, fmt.Errorf("select local Olric port: %w", err)
+		}
+		memberlistPort, err := getLocalPort(bindAddr, olricConfig.MemberlistPort)
+		if err != nil {
+			return nil, fmt.Errorf("select local Memberlist port: %w", err)
+		}
+		cfg.BindAddr = bindAddr
+		cfg.BindPort = bindPort
+		cfg.MemberlistConfig.BindAddr = bindAddr
+		cfg.MemberlistConfig.BindPort = memberlistPort
 		cfg.PartitionCount = 5
 
 		return cfg, nil
@@ -133,42 +139,15 @@ func getConfig(olricConfig sysconfig.OlricConfig) (*config.Config, error) {
 	}
 }
 
-func getLocalPort(configuredPort int) int {
-	//try configured port first
-	if isPortFree(olricBindAddr, configuredPort) {
-		return configuredPort
-	}
-	//and if fails, then random
-	return getLocalRandomFreePort()
-}
-func getLocalMemberlistPort(configuredPort int) int {
-	//try configured port first
-	if isPortFree(olricBindAddr, configuredPort) {
-		return configuredPort
-	}
-	//and if fails, then random
-	return getLocalRandomFreePort()
-}
-
-func getLocalRandomFreePort() int {
-	for {
-		port := rand.Intn(48127) + 1024
-		if isPortFree(olricBindAddr, port) {
-			return port
-		}
-		if isPortFree(olricBindAddr, port) {
-			return port
-		}
-	}
-}
-
-func isPortFree(address string, port int) bool {
-	ln, err := net.Listen("tcp", address+":"+strconv.Itoa(port))
-
+func getLocalPort(bindAddr string, configuredPort int) (int, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort(bindAddr, strconv.Itoa(configuredPort)))
 	if err != nil {
-		return false
+		// Port 0 lets the OS select a free port or report that the address cannot be bound.
+		ln, err = net.Listen("tcp", net.JoinHostPort(bindAddr, "0"))
+		if err != nil {
+			return 0, err
+		}
 	}
-
-	_ = ln.Close()
-	return true
+	port := ln.Addr().(*net.TCPAddr).Port
+	return port, ln.Close()
 }
