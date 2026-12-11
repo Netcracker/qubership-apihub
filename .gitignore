@@ -46,3 +46,6 @@ out/
 .deploy/
 *.tsbuildinfo
 .DS_Store
+
+# Generated SQL and repaired sources for a local duplicate-operation repair.
+duplicate-operation-repairs/

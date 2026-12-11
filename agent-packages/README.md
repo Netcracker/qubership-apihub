@@ -17,6 +17,7 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `apihub-release-announce` | `apihub-release-announce/` | Announce a published product release: landing on `develop`, Mattermost post, poster |
 | `apihub-adr` | `apihub-adr/` | When a change needs an architecture decision record in `docs/internal/adr/` |
 | `analyze-migration` | `analyze-migration/` | Analyse an APIHub operations migration and investigate build errors |
+| `apihub-duplicate-operation-repair` | `apihub-duplicate-operation-repair/` | Delete non-latest revisions that share an operation id, and repair the latest revision's sources in Postgres |
 | `apihub-design-authoring` | `apihub-design-authoring/` | T1/T2/T3 FD, Figma mockups, mockup sync, API trace |
 | `apihub-autonomous-agent` | `apihub-autonomous-agent/` | Skills of the AI Autonomous agent: issue analysis, bug fix, task, pull request review, CI failure triage |
 

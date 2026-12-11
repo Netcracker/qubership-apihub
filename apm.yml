@@ -24,6 +24,7 @@ dependencies:
     - ./agent-packages/apihub-design-authoring
     - ./agent-packages/apihub-autonomous-agent
     - ./agent-packages/analyze-migration
+    - ./agent-packages/apihub-duplicate-operation-repair
     # backend/agent
     - ./backend/agent/agent-packages/agent-conventions
     - ./backend/agent/agent-packages/apihub-agent-developer

@@ -1,0 +1,6 @@
+name: apihub-duplicate-operation-repair
+version: 0.1.0
+description: Repair published revisions whose documents share one operation id
+author: Qubership
+dependencies:
+  apm: []
