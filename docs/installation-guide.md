@@ -53,7 +53,7 @@ Defaults in `values.yaml` and `docker-compose.yml` are enough for sandboxes. For
 | Service | Boot configuration | Key env var(s) |
 | ------- | ----------------- | -------------- |
 | **qubership-apihub-backend** | **`config.yaml`** (path set by `APIHUB_CONFIG_FOLDER`, default `./`), same schema as [`config.template.yaml`](../backend/portal-backend/config.template.yaml) | `APIHUB_CONFIG_FOLDER`, `LOG_LEVEL`, `GOMEMLIMIT` |
-| **qubership-apihub-ui** | Env vars only | `APIHUB_BACKEND_ADDRESS`, `APIHUB_NC_SERVICE_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, `APIHUB_AGENTS_BACKEND_ADDRESS` |
+| **qubership-apihub-ui** | Env vars only | `APIHUB_BACKEND_ADDRESS`, `APIHUB_NC_SERVICE_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, `APIHUB_AGENTS_BACKEND_ADDRESS`, `PACKAGE_EVENTS_STREAM_LIMIT` |
 | **qubership-apihub-build-task-consumer** | Env vars only | `APIHUB_BACKEND_ADDRESS`, `APIHUB_API_KEY`, `LOG_LEVEL`, `FOLDER_STORE`, `OPERATIONS_BUILD_BATCH` |
 | **qubership-api-linter-service** | **`config.yaml`** (path set by `LINTER_CONFIG_FOLDER`), same schema as [`config.template.yaml`](../backend/api-linter-service/config.template.yaml) | `LINTER_CONFIG_FOLDER`, `LOG_LEVEL`, `GOMEMLIMIT` |
 | **qubership-apihub-agents-backend** | **`config.yaml`** (path set by `AGENTS_BACKEND_CONFIG_FOLDER`), same schema as [`config.template.yaml`](../backend/agents-backend/config.template.yaml) | `AGENTS_BACKEND_CONFIG_FOLDER`, `LOG_LEVEL`, `GOMEMLIMIT` |
@@ -330,6 +330,7 @@ All configuration via **environment variables** (nginx config template is popula
 | `APIHUB_NC_SERVICE_ADDRESS` | Yes | `apihub-backend:8080` | Internal address of the custom add-on service (same pod as backend in typical deployments) |
 | `API_LINTER_SERVICE_ADDRESS` | No | `apihub-backend:8080` | Internal address of the linter service |
 | `APIHUB_AGENTS_BACKEND_ADDRESS` | No | `apihub-backend:8080` | Internal address of the agents backend service |
+| `PACKAGE_EVENTS_STREAM_LIMIT` | No | `1000` | Maximum concurrent package events SSE streams per UI replica; one stream holds two nginx connections out of `worker_connections` 4096 |
 
 > The **browser-facing public URL** is **not** configured here. It is `security.apihubExternalUrl` in the backend
 > `config.yaml`.
@@ -587,6 +588,7 @@ see the [agent chart guide](../backend/agent/helm-templates/README.md).
 | `qubershipApihubUi.tlsIngress.tlsSecret.certificate` | Yes | TLS cert for HTTPS ingress (base64) |
 | `qubershipApihubUi.tlsIngress.tlsSecret.certificateKey` | Yes | TLS key (base64) |
 | `qubershipApihubUi.env.*BackendAddress` | No | K8s DNS defaults — change only if you rename services |
+| `qubershipApihubUi.env.packageEventsStreamLimit` | No | → `PACKAGE_EVENTS_STREAM_LIMIT` (default `1000` per UI replica; one stream holds two nginx connections out of `worker_connections` 4096) |
 | `qubershipApiLinterService.env.database.*` | Yes | Linter `config.yaml` `database.*` |
 | `qubershipApiLinterService.env.technicalParameters.apihub.accessToken` | Yes | Must match `zeroDayConfiguration.accessToken` |
 | `qubershipApiLinterService.env.technicalParameters.apihub.url` | No | Default `http://localhost:8090`; in-cluster set to `http://qubership-apihub-ui:8080` |

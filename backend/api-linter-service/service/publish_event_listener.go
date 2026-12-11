@@ -41,10 +41,15 @@ func (p *publishEventListenerImpl) Start() {
 	p.isReadyWg.Add(1)
 	utils.SafeAsync(func() {
 		p.initVersionPublishedDTopic()
+		p.initPackageLifecycleDTopic()
 	})
 }
 
-const VersionPublishedTopicName = "version-published"
+const (
+	VersionPublishedTopicName = "version-published"
+	PackageLifecycleTopicName = "package-lifecycle"
+	topicConcurrency          = 10000
+)
 
 func (p *publishEventListenerImpl) listen(message olric.DTopicMessage) {
 	str, ok := message.Message.(string)
@@ -90,7 +95,7 @@ func (p *publishEventListenerImpl) listen(message olric.DTopicMessage) {
 func (p *publishEventListenerImpl) initVersionPublishedDTopic() {
 	var err error
 	topicName := VersionPublishedTopicName
-	p.versionPublishedTopic, err = p.op.Get().NewDTopic(topicName, 10000, olric.UnorderedDelivery)
+	p.versionPublishedTopic, err = p.op.Get().NewDTopic(topicName, topicConcurrency, olric.UnorderedDelivery)
 	if err != nil {
 		log.Errorf("Failed to create DTopic %s: %s", VersionPublishedTopicName, err.Error())
 	} else {
@@ -100,4 +105,17 @@ func (p *publishEventListenerImpl) initVersionPublishedDTopic() {
 		}
 	}
 	p.isReadyWg.Done()
+}
+
+// The listener does nothing: Publish on the backend fails if a cluster member does not listen to the topic.
+// TODO: lint results stay under the old package ID after a package is moved. Should the linter handle these events?
+func (p *publishEventListenerImpl) initPackageLifecycleDTopic() {
+	topic, err := p.op.Get().NewDTopic(PackageLifecycleTopicName, topicConcurrency, olric.UnorderedDelivery)
+	if err != nil {
+		log.Errorf("Failed to create DTopic %s: %s", PackageLifecycleTopicName, err.Error())
+		return
+	}
+	if _, err = topic.AddListener(func(olric.DTopicMessage) {}); err != nil {
+		log.Errorf("Failed to add listener to DTopic %s: %s", PackageLifecycleTopicName, err.Error())
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/db"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/utils"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
 	"github.com/go-pg/pg/v10"
 )
 
@@ -28,6 +29,7 @@ type RoleRepository interface {
 	GetRole(ctx context.Context, roleId string) (*entity.RoleEntity, error)
 	GetPermissionsForRoles(ctx context.Context, roles []string) ([]string, error)
 	GetUserPermissions(ctx context.Context, packageId string, userId string) ([]string, error)
+	FilterPrincipalsByPackageReadAccess(ctx context.Context, packageId string, principalIds []string) ([]string, error)
 	GetAllUserPermissions(ctx context.Context, userId string) ([]string, error)
 	GetWorkspacePackageReadAccess(ctx context.Context, workspaceId string, principal entity.VisibilityPrincipal) ([]entity.PackageReadAccessEntity, error)
 	SetRoleRanks(ctx context.Context, entities []entity.RoleEntity) error
@@ -401,6 +403,60 @@ func (r roleRepositoryImpl) GetUserPermissions(ctx context.Context, packageId st
 	result := make([]string, 0)
 	for _, p := range permissions {
 		result = append(result, p.Permission)
+	}
+	return result, nil
+}
+
+func (r roleRepositoryImpl) FilterPrincipalsByPackageReadAccess(ctx context.Context, packageId string, principalIds []string) ([]string, error) {
+	packageIds := utils.GetPackageHierarchy(packageId)
+	query := `
+	with read_roles as materialized (
+		select coalesce(array_agg(id), array[]::varchar[]) as ids
+		from role
+		where 'read' = any(permissions)
+	)
+	select p.id
+	from unnest(?::varchar[]) as p(id)
+	where case when starts_with(p.id, 'api-key_') then
+		exists (
+			select 1 from apihub_api_keys k
+			where k.id = p.id
+			and k.deleted_at is null
+			and (
+				? = any(k.roles)
+				or (k.package_id = '*' or k.package_id = any(?::varchar[]))
+					and k.roles && (select ids from read_roles)::varchar[]
+			)
+		)
+	else
+		exists (
+			select 1 from package_group g
+			where g.id = any(?::varchar[])
+			and g.default_role = any((select ids from read_roles)::varchar[])
+		)
+		or exists (
+			select 1 from package_member_role m
+			where m.package_id = any(?::varchar[])
+			and m.user_id = p.id
+			and m.roles && (select ids from read_roles)::varchar[]
+		)
+		or exists (
+			select 1 from system_role s
+			where s.user_id = p.id and s.role = ?
+		)
+	end`
+
+	var result []string
+	_, err := r.cp.GetConnection().WithContext(ctx).Query(&result, query,
+		pg.Array(principalIds),
+		view.SysadmRole,
+		pg.Array(packageIds),
+		pg.Array(packageIds),
+		pg.Array(packageIds),
+		view.SysadmRole,
+	)
+	if err != nil {
+		return nil, err
 	}
 	return result, nil
 }

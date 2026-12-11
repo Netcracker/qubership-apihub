@@ -4,7 +4,7 @@ info:
   description: |
     Internal-only API contract for APIHUB services. This API is intended for trusted internal components and administrators, and includes internal management, migration, integration, and maintenance operations.
 
-    Request processing is bounded by a server-side deadline configured per deployment. When the deadline elapses, the request is terminated and the endpoint returns HTTP 500 with error code `8700`. Background work that a request has already handed off, such as publication or export, keeps running. Check the resulting state before you retry a call that is not idempotent. Credential verification is bounded separately and reports the same error code. A request that the server cancels before it completes for any other reason returns HTTP 500 with error code `8701`.
+    Request processing is bounded by a server-side deadline configured per deployment. When the deadline elapses, the request is terminated and the endpoint returns HTTP 500 with error code `8700`. Background work that a request has already handed off, such as publication or export, keeps running. Check the resulting state before you retry a call that is not idempotent. Credential verification is bounded separately and reports the same error code. A request that the server cancels before it completes for any other reason returns HTTP 500 with error code `8701`. The package events stream (`GET /api/v1/packages/{packageId}/events`) is exempt from that deadline: its response stays open until the server or the client closes it.
   contact:
     name: Netcracker Opensource Group
     email: opensourcegroup@netcracker.com
@@ -564,6 +564,96 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/events":
+    parameters:
+      - $ref: "#/components/parameters/packageId"
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Packages
+      summary: Stream package events (SSE)
+      description: |
+        Opens a Server-Sent Events stream that reports version and revision publications in a package. The Portal uses it to notify users when someone else publishes in the package or dashboard they are viewing.
+
+        Request semantics:
+          * the caller needs read permission for the package, as for `GET /api/v2/packages/{packageId}`;
+          * authentication is the same as for other endpoints: the `apihub-access-token` cookie, a bearer JWT, an API key, or a personal access token.
+
+        Response semantics (SSE):
+          * `Content-Type: text/event-stream; charset=utf-8`;
+          * each event is framed as `event: <type>\n` + `data: <json>\n\n`;
+          * there are two event types: `new-version` when the published revision is `1`, and `new-revision` when the published revision is greater than `1`; both carry a `PackageVersionPublishedEvent` JSON payload;
+          * a stream does not receive publications made by the user or API key that opened it; a publication made with a personal access token counts as made by the token's owner;
+          * every 25 seconds without an event the server sends the comment line `: ping`.
+
+        Delivery is best effort: events published while the client is not connected are not replayed, and an event can be missed.
+
+        The server closes the stream when it reaches its maximum lifetime of 30 minutes, when the JWT that opened it expires, when the package is moved or renamed, when it is deleted (directly or together with its parent group or workspace), or when the backend instance stops. It also closes the stream before sending an event if the caller lost read permission or the credential is no longer valid (a revoked JWT, a revoked API key, or a deleted or expired personal access token). For an idle stream, lost permission or an invalid credential is detected at the next event. When a stream closes, the client reconnects.
+
+        Backend errors (`401`, `403`, `404`, `500`) are returned before the stream starts as a regular JSON `ErrorResponse`. `301` is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body.
+      operationId: streamPackageEvents
+      responses:
+        "200":
+          description: |
+            Streaming response. The body is a sequence of SSE events, not a single JSON object.
+            The schema below is provided for documentation only: each `data:` payload conforms to `PackageVersionPublishedEvent`.
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/PackageVersionPublishedEvent"
+              examples:
+                PackageEventsStream:
+                  $ref: "#/components/examples/PackageEventsStream"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+        "401":
+          description: Unauthorized. The request has no valid credentials.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The API key's roles do not include read permission for the package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InsufficientPrivileges:
+                  description: The caller lacks read permission for the package
+                  value:
+                    status: 403
+                    code: "1900"
+                    message: "You don't have enough privileges to perform this operation"
+        "404":
+          description: The package does not exist, or the user has no read permission for it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageEventsPackageNotFound:
+                  description: The package does not exist, or the user has no read permission for it
+                  value:
+                    status: 404
+                    code: "22"
+                    message: "Package with packageId = QS.CloudQSS.CPQ.Q-TMF not found"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+        "503":
+          description: Service Unavailable. Returned by the UI nginx proxy when its concurrent package events stream limit is reached.
   "/api/v2/builders/{builderId}/tasks":
     parameters:
       - $ref: "#/components/parameters/builderId"
@@ -1161,6 +1251,26 @@ components:
           description: URL of the user avatar image.
           type: string
           format: URL
+    PackageVersionPublishedEvent:
+      description: |
+        Payload of the `new-version` and `new-revision` SSE events of the package events stream.
+      type: object
+      properties:
+        version:
+          description: Name of the published package version.
+          type: string
+          example: "2026.4"
+        revision:
+          description: Number of the published revision.
+          type: integer
+          minimum: 1
+          example: 4
+        status:
+          $ref: "#/components/schemas/VersionStatusEnum"
+      required:
+        - version
+        - revision
+        - status
     ErrorResponse:
       description: Standard error response returned for failed requests. Includes HTTP status, internal error code, human-readable message, optional message parameters, and optional debug details (non-production only).
       type: object
@@ -3289,6 +3399,24 @@ components:
         status: 404
         code: "APIHUB-3020"
         message: "package with packageId = $packageId not found"
+    PackageEventsStream:
+      summary: A new version publication, a keep-alive comment, and a new revision publication
+      description: |
+        Example of an SSE response body. The example value is the `data:` payload of the last event.
+
+        ```
+        event: new-version
+        data: {"version":"2026.4","revision":1,"status":"draft"}
+
+        : ping
+
+        event: new-revision
+        data: {"version":"2026.3","revision":4,"status":"release"}
+        ```
+      value:
+        version: "2026.3"
+        revision: 4
+        status: "release"
   securitySchemes:
     BearerAuth:
       type: http

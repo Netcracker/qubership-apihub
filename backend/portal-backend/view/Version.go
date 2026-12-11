@@ -221,3 +221,9 @@ type CSVDashboardPublishStatusResponse struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
 }
+
+type PackageVersionPublishedEvent struct {
+	Version  string `json:"version"`
+	Revision int    `json:"revision"`
+	Status   string `json:"status"`
+}
