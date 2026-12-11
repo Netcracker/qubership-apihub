@@ -60,5 +60,4 @@ const HoverLinkButton = styled(Button)({
   visibility: 'hidden',
   padding: 0,
   height: 10,
-  whiteSpace: 'nowrap',
 }) as typeof Button

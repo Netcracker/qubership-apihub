@@ -28,6 +28,7 @@ import type { ServiceSectionModel, ServiceSectionSummaryItem } from '../ServiceS
 import { ServiceSections } from '../ServiceSections/ServiceSections'
 import {
   BASELINE_PACKAGE_COLUMN_ID,
+  CHANGES_COLUMN_ID,
   SERVICE_OR_DOCUMENTATION_COLUMN_ID,
   type ServiceTableColumn,
   type ServiceTableLink,
@@ -55,7 +56,6 @@ const MATCHING_PROMOTION_VERSION_TOOLTIP =
 const NOT_MATCHING_PROMOTION_VERSION_TOOLTIP =
   'These services cannot be promoted with the current status and version. The version may not match the version pattern.'
 const BASELINE_VERSION_COLUMN_ID = 'baseline-version'
-const CHANGES_COLUMN_ID = 'changes'
 const VERSION_PATTERN_COLUMN_ID = 'version-pattern'
 const BWC_STATUS_COLUMN_ID = 'bwc-status'
 const PUBLISH_STATUS_COLUMN_ID = 'publish-status'

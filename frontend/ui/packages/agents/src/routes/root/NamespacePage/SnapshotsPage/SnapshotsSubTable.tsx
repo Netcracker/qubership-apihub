@@ -5,11 +5,13 @@ import { memo } from 'react'
 import { useSnapshotPublicationInfo } from '../useSnapshotPublicationInfo'
 import { Skeleton, TableCell, TableRow, Typography } from '@mui/material'
 import type { SnapshotsTableData } from './SnapshotsTable'
+import { AutoLayoutTableCell } from '@netcracker/qubership-apihub-ui-shared/components/AutoLayoutTable'
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 export type SnapshotsSubTableProps = {
   value: Row<SnapshotsTableData>
   lastColumnId: string
+  fitContentColumnIds: ReadonlySet<string>
 }
 
 export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTableProps>(({
@@ -17,7 +19,7 @@ export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTa
     id,
     original,
     getVisibleCells,
-  }, lastColumnId,
+  }, lastColumnId, fitContentColumnIds,
 }) => {
   const { snapshotPublicationInfo, isLoading: isSnapshotPublicationInfoLoading } = useSnapshotPublicationInfo({
     snapshotKey: original.snapshot!.versionKey,
@@ -50,10 +52,11 @@ export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTa
       {snapshotPublicationInfo.services.map(service => (
         <TableRow key={`${id}-${service.key}`}>
           {getVisibleCells().map(({ column: { id, columnDef }, getContext }) => (
-            <TableCell
+            <AutoLayoutTableCell
               data-testid={`Cell-${id}`}
               key={id}
               align={id === lastColumnId ? 'right' : 'left'}
+              fitContent={fitContentColumnIds.has(id)}
             >
               {flexRender(columnDef.cell, {
                 ...getContext(),
@@ -67,7 +70,7 @@ export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTa
                   },
                 },
               })}
-            </TableCell>
+            </AutoLayoutTableCell>
           ))}
         </TableRow>
       ))}

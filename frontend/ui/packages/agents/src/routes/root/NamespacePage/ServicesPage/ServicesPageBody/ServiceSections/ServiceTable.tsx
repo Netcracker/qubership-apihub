@@ -1,14 +1,4 @@
-import {
-  Checkbox,
-  Skeleton,
-  styled,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from '@mui/material'
+import { Checkbox, Skeleton, styled, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
 import {
   type Cell,
   type ColumnDef,
@@ -37,6 +27,7 @@ import {
   useState,
 } from 'react'
 
+import { AutoLayoutTable, AutoLayoutTableCell } from '@netcracker/qubership-apihub-ui-shared/components/AutoLayoutTable'
 import { ColumnDelimiter } from '@netcracker/qubership-apihub-ui-shared/components/ColumnDelimiter'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
@@ -56,9 +47,15 @@ import { selectAllStateOf } from './serviceRows'
 export const SERVICE_OR_DOCUMENTATION_COLUMN_ID = 'service-or-documentation'
 export const SERVICE_LABELS_COLUMN_ID = 'service-labels'
 export const BASELINE_PACKAGE_COLUMN_ID = 'baseline-package'
+export const CHANGES_COLUMN_ID = 'changes'
 
 const SELECTION_COLUMN_ID = 'selection'
 const LINK_COLUMN_ID = 'link'
+const FIT_CONTENT_COLUMN_IDS: ReadonlySet<string> = new Set([
+  SELECTION_COLUMN_ID,
+  CHANGES_COLUMN_ID,
+  LINK_COLUMN_ID,
+])
 const MIN_COLUMN_WIDTH: Pixel = 180
 // A service row is about 48 px high, as in the design; without label chips, it would shrink to one line of text.
 // The rows of its API documents keep the height of their content.
@@ -176,7 +173,7 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
 
   return (
     <TableContainer ref={tableContainerRef}>
-      <Table>
+      <AutoLayoutTable>
         <TableHead>
           {getHeaderGroups().map(headerGroup => (
             <TableRow key={headerGroup.id}>
@@ -207,7 +204,7 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
           ))}
           {isLoading && <TableSkeleton columnIds={columnModels.map(({ name }) => name)} />}
         </TableBody>
-      </Table>
+      </AutoLayoutTable>
     </TableContainer>
   )
 }
@@ -303,6 +300,7 @@ function ServiceTableBodyCell<TRow>({ cell }: ServiceTableBodyCellProps<TRow>): 
     <BodyTableCell
       data-testid={`Cell-${column.id}`}
       align={column.id === LINK_COLUMN_ID ? 'right' : 'left'}
+      fitContent={FIT_CONTENT_COLUMN_IDS.has(column.id)}
       clickable={togglesRow}
       onClick={handleClick}
     >
@@ -346,7 +344,7 @@ const BodyTableRow = styled(TableRow, {
   height: documentRow ? undefined : SERVICE_ROW_MIN_HEIGHT,
 }))
 
-const BodyTableCell = styled(TableCell, {
+const BodyTableCell = styled(AutoLayoutTableCell, {
   shouldForwardProp: prop => prop !== 'clickable',
 })<{ clickable: boolean }>(({ clickable }) => ({
   cursor: clickable ? 'pointer' : undefined,
