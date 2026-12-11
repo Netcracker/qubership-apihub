@@ -50,7 +50,7 @@
     "dpdm": "3.14.0",
     "eslint": "8.48.0",
     "eslint-plugin-react-hooks": "4.6.0",
-    "eslint-plugin-react-refresh": "0.4.3",
+    "eslint-plugin-react-refresh": "0.5.8",
     "eslint-plugin-storybook": "catalog:",
     "lodash-es": "^4.18.1",
     "typescript": "catalog:",
