@@ -21,6 +21,7 @@ dependencies:
     - ./agent-packages/apihub-landing-refresh
     - ./agent-packages/apihub-release-announce
     - ./agent-packages/apihub-adr
+    - ./agent-packages/apihub-openapi-authoring
     - ./agent-packages/apihub-design-authoring
     - ./agent-packages/apihub-autonomous-agent
     - ./agent-packages/analyze-migration
