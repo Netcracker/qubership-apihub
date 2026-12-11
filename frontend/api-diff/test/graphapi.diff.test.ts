@@ -3,7 +3,7 @@ import { TEST_DEFAULTS_FLAG, TEST_DIFF_FLAG } from "./helper"
 import { graphapi } from "./helper/utils"
 import { diffsMatcher } from './helper/matchers'
 import { GRAPH_API_NODE_KIND_STRING } from "@netcracker/qubership-apihub-graphapi"
-import { COMPARE_SCOPE_OUTPUT } from "../src/graphapi"
+import { COMPARE_SCOPE_ARGS, COMPARE_SCOPE_OUTPUT } from "../src/graphapi"
 
 describe('e2e tests for GraphAPI', () => {
   it.skip('bug with not denormalized before value', () => {
@@ -75,6 +75,30 @@ describe('e2e tests for GraphAPI', () => {
         scope: COMPARE_SCOPE_OUTPUT
       }),
     ]))
+  })
+
+  it('keeps enum title removals for other output types and for arguments', () => {
+    const before = graphapi`
+      enum Fruit { APPLE }
+      type Query { fruit(filter: Fruit): Fruit, count: Fruit }
+    `
+    const after = graphapi`
+      enum Fruit { APPLE }
+      type Query { fruit(filter: String): String, count: Int }
+    `
+
+    const { diffs } = apiDiff(before, after, { unify: true })
+    const enumTitleRemovals = diffs.filter(diff => diff.action === DiffAction.remove)
+
+    expect(enumTitleRemovals).toEqual(diffsMatcher([COMPARE_SCOPE_ARGS, COMPARE_SCOPE_OUTPUT].map(scope =>
+      expect.objectContaining({
+        action: DiffAction.remove,
+        type: unclassified,
+        beforeValue: 'Fruit',
+        beforeDeclarationPaths: [['components', 'enums', 'Fruit', 'title']],
+        scope
+      })
+    )))
   })
   //todo case promitive vs union with primitive
 })

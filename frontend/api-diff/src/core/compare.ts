@@ -36,7 +36,7 @@ import {
   ValueTransformer,
 } from '../types'
 import { getObjectValue, isArray, isDiffAdd, isDiffRemove, isDiffReplace, isNumber, isObject, typeOf } from '../utils'
-import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT } from './constants'
+import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT, METADATA_ONLY_DIFF } from './constants'
 import { EMPTY_CUSTOM_SCOPE, resolveCustomScopeProviders } from './customScope'
 import { addDiffObjectToContainer, createDiffEntry, diffFactory, NEVER_KEY } from './diff'
 import { arrayMappingResolver, objectMappingResolver } from './mapping'
@@ -402,7 +402,14 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
             const removalPath = [...crawlContext.path, keyToBefore]
             const removalCustomScope = interner.mergeOrReuse(computedCustomScope, patchAt?.({ path: removalPath, beforeJso: beforeValue[keyToBefore] }))
             const childCtx = createChildContext(ctx, keyToBefore, keyToBefore, undefined, removalCustomScope)
-            if (!childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
+            if (childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
+              return
+            }
+            if (childCtx.rules.metadataOnlyRemoval?.(childCtx)) {
+              // This occurrence must not mark a cached removal that another comparison still reports.
+              const diff = { ...diffFactory.removed(childCtx), [METADATA_ONLY_DIFF]: true }
+              jsoDiffEntries.push(createDiffEntry(childCtx, diff))
+            } else {
               jsoDiffEntries.push(getOrCreateChildDiffRemove(diffUniquenessCache, childCtx))
             }
           })
@@ -424,7 +431,11 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
             }
           })
 
-          jsoDiffEntries.forEach(e => addDiff(e.diff))
+          jsoDiffEntries.forEach(({ diff }) => {
+            if (!(METADATA_ONLY_DIFF in diff)) {
+              addDiff(diff)
+            }
+          })
           addDiffObjectToContainer(mergedJsoValue, metaKey, jsoDiffEntries)
 
           // merge case- keep firstReferenceKeyProperty if required
