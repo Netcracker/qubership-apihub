@@ -1196,8 +1196,8 @@ importers:
         specifier: ^9.0.5
         version: 9.2.7(encoding@0.1.13)
       '@stoplight/json-schema-sampler':
-        specifier: ^0.2.2
-        version: 0.2.3
+        specifier: ^0.3.0
+        version: 0.3.0
       '@stoplight/markdown-viewer':
         specifier: ^5.4.7
         version: 5.7.1(@stoplight/mosaic-code-viewer@1.53.6(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@stoplight/mosaic@1.53.6(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
@@ -1922,8 +1922,8 @@ importers:
         specifier: ^3.21.7
         version: 3.21.7
       '@stoplight/json-schema-sampler':
-        specifier: ^0.2.2
-        version: 0.2.3
+        specifier: ^0.3.0
+        version: 0.3.0
       '@stoplight/markdown-viewer':
         specifier: ^5.5.0
         version: 5.7.1(@stoplight/mosaic-code-viewer@1.53.6(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@stoplight/mosaic@1.53.6(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)
@@ -8758,8 +8758,8 @@ packages:
   '@stoplight/json-schema-ref-parser@9.2.7':
     resolution: {integrity: sha512-1vNzJ7iSrFTAFNbZHPyhI6GiJJw74+WaV61bARUQEDR4Jm80f9s0Tq9uCvGoMYwIFmWDJAoTiyegnUs6SvVxDw==}
 
-  '@stoplight/json-schema-sampler@0.2.3':
-    resolution: {integrity: sha512-57PqNll9y/Rkfp4/t1AkVfz5C0PIrDd8i2AW/N0XU5wVJ50kIrmJg3BD+PzmVcrF3lXFH7/LojoOUkzLZXMJpg==}
+  '@stoplight/json-schema-sampler@0.3.0':
+    resolution: {integrity: sha512-G7QImi2xr9+8iPEg0D9YUi1BWhIiiEm19aMb91oWBSdxuhezOAqqRP3XNY6wczHV9jLWW18f+KkghTy9AG0BQA==}
 
   '@stoplight/json-schema-tree@2.3.1':
     resolution: {integrity: sha512-99jviuRT+ZFIoRBX7nw3JAyojifKc4pf0WP8c3HC/SXSO0qUO1tzbsY0MSVOSONdHBWJVVkeQ8vplULe/eb0lQ==}
@@ -31059,7 +31059,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@stoplight/json-schema-sampler@0.2.3':
+  '@stoplight/json-schema-sampler@0.3.0':
     dependencies:
       '@types/json-schema': 7.0.15
       json-pointer: 0.6.2
