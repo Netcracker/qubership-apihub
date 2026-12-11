@@ -49,6 +49,7 @@ import {
   GRAPH_API_PROPERTY_SCALARS,
   GRAPH_API_PROPERTY_SUBSCRIPTIONS,
   GRAPH_API_PROPERTY_SYNTHETIC,
+  GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN,
   GRAPH_API_PROPERTY_TYPE,
   GRAPH_API_PROPERTY_UNIONS,
   GRAPH_API_PROPERTY_VALUES,
@@ -213,6 +214,7 @@ const selfNamedBaseRules: NormalizationRules = {
 
 const directiveDefinitionRules: NormalizationRules = {
   ...selfNamedBaseRules,
+  [`/${GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN}`]: { validate: checkType(TYPE_BOOLEAN) },
   '/args': {
     '/*': () => typeUsageRules, //only scalar, input, enum, and array with it
     validate: checkType(TYPE_OBJECT),

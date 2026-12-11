@@ -8,6 +8,7 @@ import { DEFAULT_DIRECTIVES } from "./resources/default-directives"
 describe('bugs in printing GraphAPI', () => {
   describe('built-in directive definitions', () => {
     const PLAIN_SCHEMA = 'type Query { ok: String }'
+    const DEPRECATED_LOCATIONS = GraphQLDeprecatedDirective.locations.join(' | ')
     const OVERRIDDEN_DEPRECATED_HEADER = 'directive @deprecated(reason: String = "No longer supported") on OBJECT | FIELD_DEFINITION'
     const ALL_OVERRIDDEN_BUILT_INS = `
       ${OVERRIDDEN_DEPRECATED_HEADER}
@@ -152,17 +153,20 @@ describe('bugs in printing GraphAPI', () => {
       {
         change: 'repeatability',
         name: 'deprecated',
-        definition: 'directive @deprecated(reason: String = "No longer supported") repeatable on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE',
+        definition: `directive @deprecated(reason: String = "No longer supported") repeatable on ${DEPRECATED_LOCATIONS}`,
       },
       {
         change: 'argument default',
         name: 'deprecated',
-        definition: 'directive @deprecated(reason: String = "Custom") on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE',
+        definition: `directive @deprecated(reason: String = "Custom") on ${DEPRECATED_LOCATIONS}`,
       },
       {
         change: 'argument directives',
         name: 'deprecated',
-        definition: 'directive @custom on ARGUMENT_DEFINITION\ndirective @deprecated(reason: String = "No longer supported" @custom) on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE',
+        definition: `
+          directive @custom on ARGUMENT_DEFINITION
+          directive @deprecated(reason: String = "No longer supported" @custom) on ${DEPRECATED_LOCATIONS}
+        `,
       },
       {
         change: 'argument nullability',
@@ -184,9 +188,10 @@ describe('bugs in printing GraphAPI', () => {
         name: 'oneOf',
         definition: 'directive @oneOf(enabled: Boolean) on INPUT_OBJECT',
       },
-    ])('should print @$name with $change after building a plain schema', ({ name, definition }) => {
-      const overridden = buildGraphApi(`${definition}\n${PLAIN_SCHEMA}`)
-      buildGraphApi(PLAIN_SCHEMA)
+    ])('should print standalone @$name with $change', ({ name, definition }) => {
+      const overridden = buildGraphApi(definition)
+      // Exercise signature matching without the explicit declaration marker.
+      delete overridden.components!.directives![name].explicitBuiltIn
 
       expect(printGraphApi(overridden)).toContain(`directive @${name}`)
     })

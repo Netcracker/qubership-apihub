@@ -1,3 +1,4 @@
+import { GraphQLDeprecatedDirective } from 'graphql'
 import {
   buildChangelogPackage,
   buildGqlChangelogPackage,
@@ -117,7 +118,7 @@ describe('Graphql changes test', () => {
     const schema = `
       "Marks a legacy field."
       directive @deprecated("Suggest a replacement." reason: String = "No longer supported")
-        on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
+        on ${GraphQLDeprecatedDirective.locations.join(' | ')}
       type Query { legacy: String @deprecated }
     `
     const config = {
