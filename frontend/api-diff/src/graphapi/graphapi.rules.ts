@@ -22,7 +22,7 @@ import { resolveSchemaDescriptionTemplates } from '../jsonSchema'
 import type { ClassifyRule, CompareRules, DescriptionTemplates, MappingResolver } from '../types'
 import { graphApiSchemaAdapter as graphApiTypeAdapter, removeNotCorrectlySupportedInterfacesAdapter } from './graphapi.adapter'
 import { COMPARE_SCOPE_COMPONENTS, COMPARE_SCOPE_DIRECTIVE_USAGES, COMPARE_SCOPE_ARGS, COMPARE_SCOPE_OUTPUT } from './graphapi.const'
-import { complexTypeCompareResolver, isSyntheticNode, syntheticDirectiveCompareResolver, syntheticTypeCompareResolver } from './graphapi.resolver'
+import { complexTypeCompareResolver, isOutputEnumToStringTitleRemoval, isSyntheticNode, syntheticDirectiveCompareResolver, syntheticTypeCompareResolver } from './graphapi.resolver'
 import { isObject } from '@netcracker/qubership-apihub-json-crawl'
 import { BUILT_IN_DIRECTIVE_DEPRECATED, BUILT_IN_DIRECTIVE_SPECIFIED_BY } from '@netcracker/qubership-apihub-graphapi'
 import { isRuntimeDirectiveLocations } from './graphapi.utils'
@@ -247,6 +247,11 @@ const directiveDefinitionRules: CompareRules = {
 
 const typeDefinitionRules: CompareRules = {
   ...selfNamedBaseRules,
+  '/title': {
+    ...selfNamedBaseRules['/title'],
+    // The viewer needs the title removal to render the enum name on the before side only.
+    metadataOnlyRemoval: isOutputEnumToStringTitleRemoval,
+  },
   compare: syntheticTypeCompareResolver,
   '/type': {
     // '/kind': // checked inside complexTypeCompareResolver

@@ -1,5 +1,5 @@
 import { anyArrayKeys, JsonPath } from '@netcracker/qubership-apihub-json-crawl'
-import { breaking, DiffAction, nonBreaking, PARENT_JUMP, strictResolveValueFromContext } from './core'
+import { breaking, DiffAction, METADATA_ONLY_DIFF, nonBreaking, PARENT_JUMP, strictResolveValueFromContext } from './core'
 import {
   CompareContext,
   Diff,
@@ -292,7 +292,10 @@ export function aggregateDiffsWithRollup(obj: any, diffProperty: any, aggregated
       }
       const diffs = obj[diffProperty] as Record<string, Diff>
       for (const key in diffs) {
-        aggregatedDiffs.add(diffs[key])
+        const diff = diffs[key]
+        if (!isObject(diff) || diff[METADATA_ONLY_DIFF] !== true) {
+          aggregatedDiffs.add(diff)
+        }
       }
       // Store the aggregated diffs in the object
       obj[aggregatedDiffProperty] = aggregatedDiffs
@@ -345,4 +348,3 @@ const HTTP_METHODS_SET = new Set(Object.values(OpenAPIV3.HttpMethods) as string[
 export const isValidHttpMethod = (method: string): method is OpenAPIV3.HttpMethods => {
   return HTTP_METHODS_SET.has(method)
 }
-
