@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@actions/core": "3.0.1",
-    "@playwright/test": "1.62.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "catalog:",
     "@typescript-eslint/eslint-plugin": "7.18.0",
     "@typescript-eslint/parser": "7.18.0",
