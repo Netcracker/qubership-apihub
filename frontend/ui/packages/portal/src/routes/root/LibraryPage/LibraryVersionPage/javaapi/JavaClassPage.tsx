@@ -3,7 +3,7 @@ import { Alert, Box, IconButton, Link, Skeleton, styled, Typography } from '@mui
 import { type FC, useCallback, useMemo } from 'react'
 import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
+import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -70,14 +70,14 @@ const JavaClassComparePage: FC = () => {
     navigate(origin?.pathname.startsWith(versionPath) ? origin : { pathname: tabPath, search: `?${params}` })
   }
   const referenceLinkBuilder = useJavaClassNavigationLinkBuilder()
-  const navigationLinkBuilder = useCallback((targetClassName: string) => {
+  const navigationLinkBuilder = useCallback((targetClassName: string, targetTypeKind?: JavaApiTypeKind) => {
     if (rawData?.nestedChanges?.some(change => change.classId === targetClassName)) {
       return createPath(getJavaClassPageLink(libraryId, versionId, targetClassName, 'diff', {
         previousLibraryId,
         previousVersion,
       }))
     }
-    return referenceLinkBuilder(targetClassName)
+    return referenceLinkBuilder(targetClassName, targetTypeKind)
   }, [rawData?.nestedChanges, libraryId, versionId, previousLibraryId, previousVersion, referenceLinkBuilder])
 
   if (isLibraryLoading || isVersionLoading) return <LoadingIndicator />

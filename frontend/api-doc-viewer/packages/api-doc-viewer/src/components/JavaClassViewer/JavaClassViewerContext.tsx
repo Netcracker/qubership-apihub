@@ -1,12 +1,12 @@
 import type { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/navigation-link-builder'
+import type { JavaApiTypeReference } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/type-reference'
 import { createContext, useContext } from 'react'
 import type { NavigationLinkComponent } from '../shared-components/DefaultNavigationLink/DefaultNavigationLink'
 
 export type JavaClassViewerContextValue = {
   navigationLinkBuilder?: JavaApiNavigationLinkBuilder
   navigationLinkComponent: NavigationLinkComponent
-  // binary names of the classes a type reference may link to
-  knownClassNames: ReadonlySet<string>
+  typeReferences: ReadonlyMap<string, JavaApiTypeReference>
 }
 
 export const JavaClassViewerContext = createContext<JavaClassViewerContextValue | null>(null)

@@ -7,7 +7,7 @@ const meta = {
   argTypes: {
     sample: {
       control: 'select',
-      options: ['report', 'diff'],
+      options: ['report', 'diff', 'enriched'],
     },
   },
   args: {

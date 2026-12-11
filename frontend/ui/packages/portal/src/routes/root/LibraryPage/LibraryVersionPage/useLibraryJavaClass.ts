@@ -16,7 +16,7 @@ import { useAutoFetchInfinitePages } from '@portal/routes/root/PortalPage/Versio
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import type { JavaApiDocumentKind, PreviousLibraryVersion } from './javaapi/javaApi'
-import { toClassReportRows, toDiffRows, toJavaApiDocument } from './javaapi/libraryClassDocument'
+import { toClassReportRows, toClassTypeRefs, toDiffRows, toJavaApiDocument } from './javaapi/libraryClassDocument'
 import { getLibraryChanges } from './useLibraryChanges'
 
 export const LIBRARY_CLASS_QUERY_KEY = 'library-class'
@@ -138,14 +138,14 @@ export function useLibraryJavaClass(
     let raw: LibraryJavaClassRaw
     if (kind === 'report') {
       if (details === undefined) return undefined
-      document = toJavaApiDocument(toClassReportRows(details))
+      document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
       raw = { class: details }
     } else {
       if (classChanges === undefined || details === undefined) return undefined
       if (classChanges === null) return null
       const { changes, nestedChanges = [] } = classChanges
       if (!details && !changes.length && !nestedChanges.length) return null
-      document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges))
+      document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
       raw = { class: details, changes: changes, nestedChanges: nestedChanges }
     }
     return {

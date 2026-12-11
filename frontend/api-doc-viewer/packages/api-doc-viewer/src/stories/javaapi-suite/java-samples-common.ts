@@ -15,6 +15,7 @@ function loadSample(fileName: string): unknown {
 
 export const API_REPORT = loadSample('api-report.json')
 export const API_DIFF = loadSample('api-diff.json')
+export const API_REPORT_ENRICHED = loadSample('api-report-enriched.json')
 
 // The key names a Java class. It lives in a .ts file because the CSS-isolation lint rule reads any `className`
 // property in a .tsx file as a CSS class.

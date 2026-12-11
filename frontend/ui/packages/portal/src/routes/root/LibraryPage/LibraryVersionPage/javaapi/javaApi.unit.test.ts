@@ -60,10 +60,12 @@ describe('Java Reference selection', () => {
   )
 
   it.each([
-    ['INTERFACE', '?javaClass=a.B%24C&javaType=INTERFACE'],
-    [undefined, '?javaClass=a.B%24C'],
-  ] as const)('links a type with the type filter %s', (javaType, search) => {
-    expect(getJavaReferenceLink('w.LIB', '1.0', 'a.B$C', javaType).search).toBe(search)
+    ['INTERFACE', 'INTERFACE', '?javaClass=a.B%24C&javaType=INTERFACE'],
+    ['INTERFACE', 'CLASS', '?javaClass=a.B%24C'],
+    ['INTERFACE', undefined, '?javaClass=a.B%24C&javaType=INTERFACE'],
+    [undefined, 'CLASS', '?javaClass=a.B%24C'],
+  ] as const)('links a type with filter %s and target kind %s', (javaType, targetTypeKind, search) => {
+    expect(getJavaReferenceLink('w.LIB', '1.0', 'a.B$C', javaType, targetTypeKind).search).toBe(search)
   })
 })
 

@@ -10,10 +10,11 @@ import { FC, Fragment, useCallback, useMemo } from 'react'
 import { DiffFloatingBadgeWrapper } from '../shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper'
 import { TextValueVariant } from '../shared-components/TextValue/types'
 import { TitleRow } from '../shared-components/TitleRow/TitleRow'
-import { TitleRowUsage } from '../shared-components/TitleRow/types'
+import { type TitleRowProps, TitleRowUsage } from '../shared-components/TitleRow/types'
 import { ATTRIBUTE_PRECEDED_BY, WithPrecededByProps } from '../shared-components/WithPrecededByProps'
 import { ChangeInfoRows } from './ChangeInfoRows'
 import { JavaElementIcon } from './JavaElementIcon'
+import { JavaElementMetadata } from './JavaElementMetadata'
 import { TypeReference } from './TypeReference'
 
 type MemberNodeViewerProps = WithPrecededByProps & {
@@ -26,6 +27,11 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
     [ATTRIBUTE_PRECEDED_BY]: precededBy,
   } = props
   const value = node.value()
+  const hasMetadata = Boolean(value?.modifiers?.length || value?.deprecated)
+
+  const metadataSubheader = useCallback<NonNullable<TitleRowProps['subheader']>>(() => (
+    <JavaElementMetadata modifiers={value?.modifiers} deprecated={value?.deprecated} />
+  ), [value])
 
   // `name(Type, Type)` with linked parameter types; a nested class row links to the class itself
   const titleContent = useCallback(() => {
@@ -42,7 +48,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
           {value.className
             ? (
               <span className={cn('java-member-name')}>
-                <TypeReference type={value.className} />
+                <TypeReference type={value.className} showIcon={false} />
               </span>
             )
             : <span className={cn('java-member-name')}>{value.name}</span>}
@@ -83,11 +89,12 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
     <DiffFloatingBadgeWrapper diffType={rowDiff?.diffType} diffTypeCause={undefined}>
       <div
         data-testid="java-member-node-viewer"
-        className={cn(`flex flex-col property-table-entry w-full ${backgroundClass}`.trim())}
+        className={cn(`java-member-node-viewer flex flex-col property-table-entry w-full ${backgroundClass}`.trim())}
       >
         <TitleRow
           data-precededby={precededBy}
           titleContent={titleContent}
+          subheader={hasMetadata ? metadataSubheader : undefined}
           expandable={false}
           expanded={true}
           variant={TextValueVariant.body2}

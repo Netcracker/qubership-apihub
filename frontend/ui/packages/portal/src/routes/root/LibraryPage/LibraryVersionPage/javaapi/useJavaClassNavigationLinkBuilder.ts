@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { createPath, useParams } from 'react-router-dom'
 
-import type { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiNavigationLinkBuilder, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import { getJavaReferenceLink } from './javaApi'
 import { useJavaTypeFilter } from './JavaTypeFilter'
@@ -12,8 +12,8 @@ export function useJavaClassNavigationLinkBuilder(): JavaApiNavigationLinkBuilde
   const { libraryId, versionId } = useParams()
   const [javaType] = useJavaTypeFilter()
 
-  return useCallback((className: string) => {
+  return useCallback((className: string, typeKind?: JavaApiTypeKind) => {
     if (!libraryId || !versionId) return '#'
-    return createPath(getJavaReferenceLink(libraryId, versionId, className, javaType))
+    return createPath(getJavaReferenceLink(libraryId, versionId, className, javaType, typeKind))
   }, [libraryId, versionId, javaType])
 }

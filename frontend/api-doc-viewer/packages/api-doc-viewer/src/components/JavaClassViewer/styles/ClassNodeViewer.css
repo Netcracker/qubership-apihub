@@ -1,4 +1,15 @@
+.java-class-header .title-row-content {
+  flex-wrap: wrap;
+}
+
 .java-class-title {
+  min-width: 0;
   font-size: 20px;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.java-class-modifiers-row {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }

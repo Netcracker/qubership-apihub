@@ -5,8 +5,10 @@ import type {
 } from '../../../model/javaapi/class-list/class-list-item'
 import type { JavaApiChangeSeverity } from '../../../model/javaapi/tree/node-value'
 import { describeJavaApiElementChanges } from '../../../shared/javaapi/change-descriptions'
-import { isJavaApiTypeKind } from '../../../shared/javaapi/guards'
+import { isJavaApiModifier, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
 import { toJavaDisplayName, toJavaPackageName } from '../../../shared/javaapi/type-names'
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
+import { isArray } from '../../../utilities'
 import {
   compareClassListItems,
   countMemberKinds,
@@ -30,6 +32,9 @@ export type JavaApiChangeRow = {
   readonly details: {
     readonly elementType: string
     readonly member?: string
+    readonly name?: string
+    readonly modifiers?: readonly JavaApiModifier[]
+    readonly deprecated?: boolean
     readonly changeTypes?: readonly string[]
     readonly status?: string
     readonly semver?: string
@@ -75,6 +80,8 @@ export class JavaApiChangesClassListBuilder {
     changedRows.forEach(row => {
       changeCounts[row.severity]++
     })
+    const modifiers = typeRow?.details.modifiers
+    const deprecated = typeRow?.details.deprecated
     return {
       className,
       displayName: toJavaDisplayName(className),
@@ -82,6 +89,10 @@ export class JavaApiChangesClassListBuilder {
       typeKind: toJavaApiTypeKind(
         typeRow?.details.elementType ?? rows.find(row => row.kind !== undefined)?.kind?.toUpperCase(),
       ),
+      ...(modifiers !== undefined
+        ? { modifiers: [...new Set(isArray(modifiers) ? modifiers.filter(isJavaApiModifier) : [])] }
+        : {}),
+      ...(deprecated !== undefined ? { deprecated: deprecated === true } : {}),
       memberCount: Object.values(memberKindCounts).reduce((total, count) => total + count, 0),
       memberKindCounts,
       changeCounts,
@@ -111,6 +122,7 @@ function toElementFields(row: JavaApiChangeRow): JdiffElementFields {
   return {
     elementType: row.details.elementType,
     member: row.details.member,
+    name: row.details.name,
     status: row.details.status,
     changeTypes: row.details.changeTypes,
     details: row.details.details,

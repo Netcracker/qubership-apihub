@@ -15,8 +15,10 @@ import {
   WithPrecededByProps,
 } from '../shared-components/WithPrecededByProps'
 import { ChangeInfoRows } from './ChangeInfoRows'
+import { ClassHierarchy } from './ClassHierarchy'
 import { JAVA_API_TYPE_KIND_TITLES } from './consts'
 import { JavaElementIcon } from './JavaElementIcon'
+import { JavaElementMetadata } from './JavaElementMetadata'
 import { SectionNodeViewer } from './SectionNodeViewer'
 import { TypeReference } from './TypeReference'
 
@@ -33,7 +35,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = (props) => {
   const titleContent = useCallback(() => (
     <div className={cn('java-class-title flex flex-row items-center')}>
       {value && <JavaElementIcon kind={value.typeKind} />}
-      <span>{value?.displayName}</span>
+      <span className={cn('min-w-0')}>{value?.displayName}</span>
     </div>
   ), [value])
 
@@ -42,6 +44,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = (props) => {
       <span className={cn('title-row-subheader-value subheader text')}>
         {value ? JAVA_API_TYPE_KIND_TITLES[value.typeKind] : ''}
       </span>
+      {value?.deprecated && <JavaElementMetadata deprecated={value.deprecated} testId="java-class-deprecated" />}
     </div>
   ), [value])
 
@@ -57,7 +60,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = (props) => {
   return (
     <div data-testid="java-class-node-viewer" className={cn('flex flex-col')}>
       <DiffFloatingBadgeWrapper diffType={rowDiff?.diffType} diffTypeCause={undefined}>
-        <div className={cn(`flex flex-col w-full ${backgroundClass}`.trim())}>
+        <div className={cn(`java-class-header flex flex-col w-full ${backgroundClass}`.trim())}>
           {!noHeading && (
             <TitleRow
               data-precededby={precededBy}
@@ -82,6 +85,12 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = (props) => {
               )}
             </span>
           </div>
+          {value.modifiers && value.modifiers.length > 0 && (
+            <div className={cn(`java-class-modifiers-row flex flex-wrap items-center ${X_AXIS_PADDING_ROWS}`)}>
+              <JavaElementMetadata modifiers={value.modifiers} testId="java-class-modifiers" />
+            </div>
+          )}
+          <ClassHierarchy typeKind={value.typeKind} superclass={value.superclass} interfaces={value.interfaces} />
           <div className={cn(`property-table-entry ${X_AXIS_PADDING_ROWS}`)}>
             <ChangeInfoRows
               data-precededby={PrecededBy.PROPERTY_TABLE_SUBHEADER_ROW}

@@ -1,9 +1,9 @@
-// TODO(libraries-backend): The class endpoint supplies no modifiers. Enum constants come as fields of the enum's own
-// type, which the JavaAPI model shows as enum constants. The UI has no record kind; records appear as classes.
+// TODO(libraries-backend): The UI has no record kind; records appear as classes.
 
 import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import type {
+  JavaModifier,
   LibraryChangeDto,
   LibraryClassDetailsDto,
   LibraryClassDto,
@@ -11,13 +11,25 @@ import type {
   LibraryJavaApiDocumentDto,
   LibraryMethodDto,
   LibraryNestedClassChangeDto,
+  LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
+
+type JdiffTypeKind = 'CLASS' | 'INTERFACE' | 'ENUM' | 'ANNOTATION'
+
+export type JdiffTypeRef = Readonly<{
+  qualifiedName: string
+  className?: string
+  typeKind?: JdiffTypeKind
+}>
 
 type JdiffRow = Readonly<{
   className: string
   elementType: string
   status: string
   member?: string
+  name?: string
+  type?: string
+  enumConstant?: boolean
   changeTypes: readonly string[]
   details?: string
   breaking: boolean
@@ -25,9 +37,13 @@ type JdiffRow = Readonly<{
   binaryCompatible?: boolean
   sourceCompatible?: boolean
   semver?: string
+  modifiers?: readonly JavaModifier[]
+  superclass?: string
+  interfaces?: readonly string[]
+  deprecated?: boolean
 }>
 
-const KIND_TO_JDIFF: Readonly<Record<LibraryClassDto['kind'], string>> = {
+const KIND_TO_JDIFF: Readonly<Record<LibraryClassDto['kind'], JdiffTypeKind>> = {
   class: 'CLASS',
   interface: 'INTERFACE',
   enum: 'ENUM',
@@ -41,13 +57,26 @@ const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['statu
   changed: 'MODIFIED',
 }
 
-export function toJdiffTypeRow(cls: Pick<LibraryClassDto, 'classId' | 'kind'>): JdiffRow {
+export function toJdiffTypeRow(
+  cls:
+    & Pick<LibraryClassDto, 'classId' | 'kind'>
+    & Partial<Pick<LibraryClassDto, 'modifiers' | 'deprecated'>>
+    & Partial<Pick<LibraryClassDetailsDto, 'superclass' | 'interfaces'>>,
+): JdiffRow {
+  const superclass = cls.superclass ? toTypeLinkName(cls.superclass) : undefined
+  const interfaces = cls.interfaces !== undefined
+    ? cls.interfaces.map(toTypeLinkName).filter((name): name is string => name !== undefined)
+    : undefined
   return {
     className: cls.classId,
     elementType: KIND_TO_JDIFF[cls.kind],
     status: 'UNCHANGED',
     changeTypes: [],
     breaking: false,
+    ...(cls.modifiers !== undefined ? { modifiers: cls.modifiers } : {}),
+    ...(cls.deprecated !== undefined ? { deprecated: cls.deprecated } : {}),
+    ...(superclass !== undefined ? { superclass } : {}),
+    ...(interfaces !== undefined ? { interfaces } : {}),
   }
 }
 
@@ -56,6 +85,8 @@ export function toJdiffMemberRow(method: LibraryMethodDto, elementType: 'METHOD'
     className: method.classId,
     elementType: elementType,
     member: method.signature,
+    modifiers: method.modifiers,
+    deprecated: method.deprecated,
     status: 'UNCHANGED',
     changeTypes: [],
     breaking: false,
@@ -68,6 +99,11 @@ export function toJdiffFieldRow(field: LibraryFieldDto): JdiffRow {
     className: field.classId,
     elementType: 'FIELD',
     member: field.signature,
+    name: field.name,
+    type: field.type,
+    enumConstant: field.enumConstant,
+    modifiers: field.modifiers,
+    deprecated: field.deprecated,
     status: 'UNCHANGED',
     changeTypes: [],
     breaking: false,
@@ -87,11 +123,14 @@ export function toReportRows(
   details: readonly LibraryClassDetailsDto[],
 ): JdiffRow[] {
   const rows = classes.map(toJdiffTypeRow)
-  const classIds = new Set(classes.map(cls => cls.classId))
+  const classIndices = new Map(classes.map((cls, index) => [cls.classId, index]))
   details.forEach(cls => {
-    if (!classIds.has(cls.classId)) {
+    const index = classIndices.get(cls.classId)
+    if (index === undefined) {
+      classIndices.set(cls.classId, rows.length)
       rows.push(toJdiffTypeRow(cls))
-      classIds.add(cls.classId)
+    } else {
+      rows[index] = toJdiffTypeRow(cls)
     }
   })
   return [...rows, ...details.flatMap(toJdiffClassMemberRows)]
@@ -101,25 +140,39 @@ export function toClassReportRows(details: LibraryClassDetailsDto | null): Jdiff
   if (!details) return []
   const rows = [toJdiffTypeRow(details)]
   const classIds = new Set([details.classId])
-  details.nestedClasses?.forEach(cls => {
+  details.nestedClasses.forEach(cls => {
     if (classIds.has(cls.classId)) return
     rows.push(toJdiffTypeRow(cls))
     classIds.add(cls.classId)
   })
-  // The class header names the enclosing classes of a nested class, so they stay links like the signature types.
-  const enclosingClassIds: string[] = []
-  for (let classId = toEnclosingClassId(details.classId); classId; classId = toEnclosingClassId(classId)) {
-    enclosingClassIds.push(classId)
-  }
-  const members = [...details.methods, ...details.constructors, ...details.fields]
-  const referencedClassIds = members.flatMap(member => member.typeRefs?.map(({ classId }) => classId) ?? [])
-  ;[...enclosingClassIds, ...referencedClassIds].forEach(classId => {
-    if (!classId || classIds.has(classId)) return
-    // TODO(libraries-backend): SignatureTypeRef has no kind, so linked types are stubbed as classes.
-    rows.push(toJdiffTypeRow({ classId: classId, kind: 'class' }))
-    classIds.add(classId)
-  })
   return [...rows, ...toJdiffClassMemberRows(details)]
+}
+
+export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTypeRef[] {
+  if (!details) return []
+  const references = new Map<string, JdiffTypeRef>()
+  const members = [...details.methods, ...details.constructors, ...details.fields]
+  const localRefs: LibraryTypeLinkDto[] = [
+    ...(details.superclass ? [details.superclass] : []),
+    ...details.interfaces,
+    ...members.flatMap(member => member.typeRefs ?? []),
+    ...details.nestedClasses.map(cls => ({ qualifiedName: cls.classId, classId: cls.classId, kind: cls.kind })),
+  ]
+  for (let classId = toEnclosingClassId(details.classId); classId; classId = toEnclosingClassId(classId)) {
+    localRefs.push({ qualifiedName: classId, classId: classId })
+  }
+  localRefs.forEach(ref => {
+    if (!ref.classId?.trim() || !ref.qualifiedName.trim()) return
+    if (ref.classId === details.classId) return
+    const existing = references.get(ref.classId)
+    const typeKind = existing?.typeKind ?? (ref.kind !== undefined ? KIND_TO_JDIFF[ref.kind] : undefined)
+    references.set(ref.classId, {
+      qualifiedName: existing?.qualifiedName ?? ref.qualifiedName,
+      className: ref.classId,
+      ...(typeKind !== undefined ? { typeKind: typeKind } : {}),
+    })
+  })
+  return [...references.values()]
 }
 
 // The same rule as toJavaEnclosingClassName in next-data-model, which names the enclosing class in the header.
@@ -158,6 +211,7 @@ export function toDiffRows(
   nestedChanges: readonly LibraryNestedClassChangeDto[] = [],
 ): JdiffRow[] {
   const rows = toReportRows(current ? [current] : [], current ? [current] : [])
+  const inventoryByKey = new Map(rows.map(row => [toJdiffRowKey(row), row]))
   const indices = new Map(rows.map((row, index) => [toJdiffRowKey(row), index]))
   changes.forEach(change => {
     const row = toJdiffChangeRow(change)
@@ -167,7 +221,8 @@ export function toDiffRows(
       indices.set(key, rows.length)
       rows.push(row)
     } else {
-      rows[index] = row
+      const inventoryRow = inventoryByKey.get(key)
+      rows[index] = row.status === 'REMOVED' || !inventoryRow ? row : mergeDiffRow(inventoryRow, row)
     }
   })
   // Without class details and without a class row, the change rows' kind is all the page knows about the class
@@ -216,8 +271,11 @@ export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
   }
 }
 
-export function toJavaApiDocument(rows: readonly JdiffRow[]): LibraryJavaApiDocumentDto {
-  return { artifacts: [{ changes: rows }] }
+export function toJavaApiDocument(
+  rows: readonly JdiffRow[],
+  typeRefs?: readonly JdiffTypeRef[],
+): LibraryJavaApiDocumentDto {
+  return { artifacts: [{ changes: rows }], ...(typeRefs?.length ? { typeRefs: typeRefs } : {}) }
 }
 
 // a method keeps its key when only its return type changes: the backend's methodId uses the same erasure
@@ -226,9 +284,46 @@ function toJdiffRowKey(row: JdiffRow): string {
     return `${row.className}\0${erasedMethodId(row.member ?? '')}`
   }
   if (row.elementType === 'FIELD') {
-    return `${row.className}\0FIELD\0${row.member}`
+    return `${row.className}\0FIELD\0${extractFieldName(row)}`
   }
   return `${row.className}\0TYPE`
+}
+
+function extractFieldName(row: JdiffRow): string {
+  if (row.name?.trim()) return row.name
+  const member = (row.member ?? '').trim()
+  const separator = member.lastIndexOf(' ')
+  return separator < 0 ? member : member.slice(separator + 1)
+}
+
+function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
+  const modifiers = incoming.modifiers ?? existing.modifiers
+  const deprecated = incoming.deprecated ?? existing.deprecated
+  const superclass = incoming.superclass?.trim() ? incoming.superclass : existing.superclass
+  const interfaces = incoming.interfaces ?? existing.interfaces
+  const name = incoming.name?.trim() ? incoming.name : existing.name
+  const type = incoming.type?.trim() ? incoming.type : (incoming.member === existing.member ? existing.type : undefined)
+  const enumConstant = incoming.enumConstant ?? existing.enumConstant
+  return {
+    className: incoming.className,
+    elementType: incoming.elementType,
+    status: incoming.status,
+    changeTypes: incoming.changeTypes,
+    breaking: incoming.breaking,
+    ...(incoming.member !== undefined ? { member: incoming.member } : {}),
+    ...(incoming.details !== undefined ? { details: incoming.details } : {}),
+    ...(incoming.severity !== undefined ? { severity: incoming.severity } : {}),
+    ...(incoming.binaryCompatible !== undefined ? { binaryCompatible: incoming.binaryCompatible } : {}),
+    ...(incoming.sourceCompatible !== undefined ? { sourceCompatible: incoming.sourceCompatible } : {}),
+    ...(incoming.semver !== undefined ? { semver: incoming.semver } : {}),
+    ...(modifiers !== undefined ? { modifiers: modifiers } : {}),
+    ...(deprecated !== undefined ? { deprecated: deprecated } : {}),
+    ...(superclass !== undefined ? { superclass: superclass } : {}),
+    ...(interfaces !== undefined ? { interfaces: interfaces } : {}),
+    ...(name !== undefined ? { name: name } : {}),
+    ...(type !== undefined ? { type: type } : {}),
+    ...(enumConstant !== undefined ? { enumConstant: enumConstant } : {}),
+  }
 }
 
 function erasedMethodId(member: string): string {
@@ -236,4 +331,10 @@ function erasedMethodId(member: string): string {
   if (openParen < 0) return member
   const head = member.slice(0, openParen)
   return head.slice(head.lastIndexOf(' ') + 1) + member.slice(openParen)
+}
+
+function toTypeLinkName(link: LibraryTypeLinkDto): string | undefined {
+  if (link.classId?.trim()) return link.classId
+  if (link.qualifiedName.trim()) return link.qualifiedName
+  return undefined
 }

@@ -9,3 +9,15 @@
   color: #747bff;
   text-decoration: underline;
 }
+
+.java-type-reference_with-icon {
+  position: relative;
+  padding-left: 16px;
+}
+
+.java-type-reference_with-icon .java-element-icon_compact {
+  position: absolute;
+  left: 0;
+  top: 1.5px;
+  margin-right: 0;
+}

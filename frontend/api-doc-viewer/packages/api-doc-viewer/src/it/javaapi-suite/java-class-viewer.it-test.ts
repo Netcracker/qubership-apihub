@@ -19,6 +19,10 @@ const STORY_IDS: string[] = [
   'nested-class',
   'narrow-class-with-wrapped-signatures',
   'narrow-diff-with-wrapped-signatures',
+  'class-with-metadata-hierarchy-and-type-refs',
+  'class-with-metadata-no-heading',
+  'enum-with-alias-field',
+  'narrow-interface-with-superinterfaces',
 ]
 
 beforeEach(async () => {

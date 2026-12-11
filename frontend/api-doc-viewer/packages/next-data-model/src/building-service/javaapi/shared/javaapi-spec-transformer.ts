@@ -12,11 +12,12 @@ import {
   JavaApiTypeKinds,
 } from '../../../model/javaapi/tree/node-value'
 import { describeJavaApiElementChanges } from '../../../shared/javaapi/change-descriptions'
-import { isJavaApiTypeKind } from '../../../shared/javaapi/guards'
+import { isJavaApiModifier, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
 import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../../shared/javaapi/member-signatures'
 import { toJavaDisplayName, toJavaEnclosingClassName, toJavaPackageName } from '../../../shared/javaapi/type-names'
 import type { ClassKey } from '../../../shared/javaapi/types/class-key'
 import { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { isArray, isObject, isString } from '../../../utilities'
 import {
   compareClassListItems,
@@ -35,6 +36,9 @@ type JdiffElement = {
   className: string
   elementType: string
   member?: string
+  name?: unknown
+  type?: unknown
+  enumConstant?: unknown
   status: string
   changeTypes: string[]
   details?: string
@@ -44,6 +48,10 @@ type JdiffElement = {
   sourceCompatible?: boolean
   breaking: boolean
   semver?: string
+  modifiers?: unknown
+  superclass?: unknown
+  interfaces?: unknown
+  deprecated?: boolean
 }
 
 /* A single class cut out of a jdiff document, members grouped by Javadoc section */
@@ -84,19 +92,24 @@ export class JavaApiSpecTransformer {
       return []
     }
     return [...context.elementsByClass.entries()]
-      .map(([className, elements]): JavaApiClassListItem => ({
-        className,
-        displayName: toJavaDisplayName(className),
-        packageName: toJavaPackageName(className),
-        typeKind: toJavaApiTypeKind(context.typeRows.get(className)?.elementType),
-        memberCount: elements.filter(element => !!element.member).length,
-        memberKindCounts: countMemberKinds(elements),
-        changeCounts: this.countChanges(elements),
-        compatibility: this.toClassCompatibility(context.typeRows.get(className)),
-        changeAction: toJavaApiChangeAction(context.typeRows.get(className), elements),
-        changes: this.describeChanges(className, context.typeRows.get(className), elements),
-        elements,
-      }))
+      .map(([className, elements]): JavaApiClassListItem => {
+        const typeRow = context.typeRows.get(className)
+        return {
+          className,
+          displayName: toJavaDisplayName(className),
+          packageName: toJavaPackageName(className),
+          typeKind: toJavaApiTypeKind(typeRow?.elementType),
+          modifiers: this.normalizeModifiers(typeRow?.modifiers),
+          deprecated: typeRow?.deprecated === true,
+          memberCount: elements.filter(element => !!element.member).length,
+          memberKindCounts: countMemberKinds(elements),
+          changeCounts: this.countChanges(elements),
+          compatibility: this.toClassCompatibility(typeRow),
+          changeAction: toJavaApiChangeAction(typeRow, elements),
+          changes: this.describeChanges(className, typeRow, elements),
+          elements,
+        }
+      })
       .sort(compareClassListItems)
   }
 
@@ -165,12 +178,20 @@ export class JavaApiSpecTransformer {
     const { elementsByClass, typeRows, nestedByEnclosing } = context
     const typeRow = typeRows.get(className)
     const typeKind = toJavaApiTypeKind(typeRow?.elementType)
+    const superclass = typeRow?.superclass
+    const interfaces = typeRow?.interfaces
     const classValue: JavaApiClassNodeValue = {
       className,
       packageName: toJavaPackageName(className),
       displayName: toJavaDisplayName(className),
       typeKind,
       enclosingClassName: toJavaEnclosingClassName(className),
+      modifiers: this.normalizeModifiers(typeRow?.modifiers),
+      superclass: isString(superclass) && superclass.trim().length > 0 ? superclass : undefined,
+      interfaces: isArray(interfaces)
+        ? [...new Set(interfaces.filter((item): item is string => isString(item) && item.trim().length > 0))]
+        : [],
+      deprecated: typeRow?.deprecated === true,
       compatibility: typeRow ? this.toCompatibility(typeRow) : undefined,
     }
 
@@ -189,6 +210,8 @@ export class JavaApiSpecTransformer {
         name: toJavaDisplayName(nestedClassName),
         className: nestedClassName,
         typeKind: toJavaApiTypeKind(nestedTypeRow?.elementType),
+        modifiers: this.normalizeModifiers(nestedTypeRow?.modifiers),
+        deprecated: nestedTypeRow?.deprecated === true,
         compatibility: nestedTypeRow ? this.toCompatibility(nestedTypeRow) : undefined,
       })
     })
@@ -200,8 +223,9 @@ export class JavaApiSpecTransformer {
       switch (element.elementType) {
         case JdiffMemberElementTypes.FIELD: {
           const field = this.parseField(element)
-          // an enum's constants are its fields of its own type
-          const isEnumConstant = typeKind === JavaApiTypeKinds.ENUM && field.type === className
+          const isEnumConstant = typeof element.enumConstant === 'boolean'
+            ? element.enumConstant
+            : typeKind === JavaApiTypeKinds.ENUM && field.type === className
           add(
             isEnumConstant ? JavaApiSections.ENUM_CONSTANTS : JavaApiSections.FIELDS,
             isEnumConstant ? { ...field, memberKind: JavaApiMemberKinds.ENUM_CONSTANT, type: undefined } : field,
@@ -270,8 +294,10 @@ export class JavaApiSpecTransformer {
     return {
       memberKind: JavaApiMemberKinds.FIELD,
       signature: member,
-      name,
-      type,
+      name: isString(element.name) && element.name.trim().length > 0 ? element.name : name,
+      type: isString(element.type) && element.type.trim().length > 0 ? element.type : type,
+      modifiers: this.normalizeModifiers(element.modifiers),
+      deprecated: element.deprecated === true,
       compatibility: this.toCompatibility(element),
     }
   }
@@ -286,8 +312,14 @@ export class JavaApiSpecTransformer {
       name,
       type: returnType,
       parameterTypes,
+      modifiers: this.normalizeModifiers(element.modifiers),
+      deprecated: element.deprecated === true,
       compatibility: this.toCompatibility(element),
     }
+  }
+
+  private normalizeModifiers(value: unknown): readonly JavaApiModifier[] {
+    return isArray(value) ? [...new Set(value.filter(isJavaApiModifier))] : []
   }
 }
 

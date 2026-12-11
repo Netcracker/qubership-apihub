@@ -8,6 +8,9 @@ export function loadJavaApiSample(name: 'api-report' | 'api-diff'): unknown {
 export function javaApiElement(className: string, overrides: Partial<{
   elementType: string
   member: string
+  name: unknown
+  type: unknown
+  enumConstant: unknown
   status: string
   changeTypes: string[]
   details: string
@@ -15,6 +18,10 @@ export function javaApiElement(className: string, overrides: Partial<{
   sourceCompatible: boolean
   breaking: boolean
   semver: string
+  modifiers: unknown
+  superclass: unknown
+  interfaces: unknown
+  deprecated: boolean
 }> = {}) {
   return {
     className,

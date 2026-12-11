@@ -1,4 +1,4 @@
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiClassListItem, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 import {
   ANNOTATION_CHANGE_SEVERITY,
   BREAKING_CHANGE_SEVERITY,
@@ -24,7 +24,7 @@ export const JAVA_CHANGE_SEVERITIES: ReadonlySet<ChangeSeverity> = new Set([
   ANNOTATION_CHANGE_SEVERITY,
 ])
 
-export type JavaTypeFilterValue = 'CLASS' | 'INTERFACE' | 'ENUM' | 'ANNOTATION'
+export type JavaTypeFilterValue = JavaApiTypeKind
 export type PreviousLibraryVersion = { previousLibraryId?: string; previousVersion?: string }
 export type JavaApiDocumentKind = 'report' | 'diff'
 export type JavaChangesSummary = Pick<
@@ -93,10 +93,14 @@ export function getJavaReferenceLink(
   versionId: string,
   className: string,
   javaType?: JavaTypeFilterValue,
+  targetTypeKind?: JavaApiTypeKind,
 ): { pathname: string; search: string } {
   const query = new URLSearchParams({ [JAVA_CLASS_SEARCH_PARAM]: className })
-  // Keep the type filter: the link opens the type in the same list. A type the filter hides clears it there.
-  if (javaType) query.set(JAVA_TYPE_FILTER_SEARCH_PARAM, javaType)
+  // Keep the type filter only when it matches the target or when target kind is unknown.
+  // Dropping a mismatched filter up front avoids an extra fetch and flicker in LibraryReferenceTab.
+  if (javaType && (!targetTypeKind || targetTypeKind === javaType)) {
+    query.set(JAVA_TYPE_FILTER_SEARCH_PARAM, javaType)
+  }
   return {
     pathname: getLibraryVersionPath(libraryId, versionId, CONTRACTS_PAGE),
     search: `?${query}`,

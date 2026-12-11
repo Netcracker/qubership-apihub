@@ -174,12 +174,32 @@ export type LibraryVersionUpdateDto = Pick<LibraryVersion, 'status' | 'labels'>
 
 export type LibraryJavaApiDocumentDto = Readonly<Record<string, unknown>>
 
+export const JavaModifiers = {
+  PUBLIC: 'public',
+  PROTECTED: 'protected',
+  ABSTRACT: 'abstract',
+  STATIC: 'static',
+  FINAL: 'final',
+  DEFAULT: 'default',
+  SYNCHRONIZED: 'synchronized',
+  TRANSIENT: 'transient',
+  VOLATILE: 'volatile',
+} as const
+
+export type JavaModifier = typeof JavaModifiers[keyof typeof JavaModifiers]
+
+export type LibraryTypeLinkDto = Readonly<{
+  qualifiedName: string
+  classId?: string
+  kind?: LibraryClassDto['kind']
+}>
+
 export type LibraryClassDto = Readonly<{
   classId: string
   kind: 'class' | 'interface' | 'enum' | 'annotation' | 'record'
   qualifiedName: string
   packageName?: string
-  modifiers?: string[]
+  modifiers: JavaModifier[]
   deprecated: boolean
   methodCount: number
   constructorCount: number
@@ -193,6 +213,7 @@ export type LibrarySignatureTypeRefDto = Readonly<{
   end: number
   qualifiedName: string
   classId?: string
+  kind?: LibraryClassDto['kind']
 }>
 
 export type LibraryMethodDto = Readonly<{
@@ -200,24 +221,31 @@ export type LibraryMethodDto = Readonly<{
   methodId: string
   name: string
   signature: string
-  modifiers?: string[]
+  modifiers: JavaModifier[]
   deprecated: boolean
   typeRefs?: LibrarySignatureTypeRefDto[]
 }>
 
 export type LibraryFieldDto = Readonly<{
   classId: string
+  name: string
+  type: string
   signature: string
+  modifiers: JavaModifier[]
+  deprecated: boolean
+  enumConstant: boolean
   typeRefs?: LibrarySignatureTypeRefDto[]
 }>
 
 export type LibraryClassDetailsDto =
   & LibraryClassDto
   & Readonly<{
+    superclass?: LibraryTypeLinkDto
+    interfaces: LibraryTypeLinkDto[]
     methods: LibraryMethodDto[]
     constructors: LibraryMethodDto[]
     fields: LibraryFieldDto[]
-    nestedClasses?: readonly { classId: string; kind: LibraryClassDto['kind'] }[]
+    nestedClasses: readonly { classId: string; kind: LibraryClassDto['kind'] }[]
   }>
 
 export type LibraryChangeDto = JavaApiChangeRow

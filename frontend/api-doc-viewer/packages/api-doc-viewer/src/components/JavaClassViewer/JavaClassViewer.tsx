@@ -4,7 +4,7 @@ import { LevelContext } from '@apihub/contexts/LevelContext'
 import { DOCUMENT_LAYOUT_MODE } from '@apihub/types/LayoutMode'
 import { isJavaApiClassNode } from '@apihub/utils/javaapi/node-type-checkers'
 import { createBuildingServiceLogger, JavaApiTreeBuilder } from '@netcracker/qubership-apihub-next-data-model'
-import { collectJavaApiClassNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/class-names'
+import { collectJavaApiTypeReferences } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-references'
 import { ClassKey } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/class-key'
 import { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/navigation-link-builder'
 import { FC, memo, useMemo } from 'react'
@@ -63,11 +63,11 @@ const JavaClassViewerInner: FC<JavaClassViewerProps> = memo<JavaClassViewerProps
     () => new JavaApiTreeBuilder({ source, classKey, logger }).build(),
     [source, classKey, logger],
   )
-  const knownClassNames = useMemo(() => collectJavaApiClassNames(source), [source])
+  const typeReferences = useMemo(() => collectJavaApiTypeReferences(source), [source])
 
   const viewerContext = useMemo(
-    () => ({ navigationLinkBuilder, navigationLinkComponent, knownClassNames }),
-    [navigationLinkBuilder, navigationLinkComponent, knownClassNames],
+    () => ({ navigationLinkBuilder, navigationLinkComponent, typeReferences }),
+    [navigationLinkBuilder, navigationLinkComponent, typeReferences],
   )
 
   logger.debug('[Java API] Class Key:', classKey)

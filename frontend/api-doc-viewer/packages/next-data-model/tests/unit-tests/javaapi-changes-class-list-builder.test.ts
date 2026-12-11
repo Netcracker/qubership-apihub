@@ -6,6 +6,44 @@ import { JavaApiClassListBuilder } from '../../src/building-service/javaapi/clas
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('JavaApiChangesClassListBuilder', () => {
+  it.each([
+    ['structuredName', 'structuredName'],
+    ['', 'parsedName'],
+    ['   ', 'parsedName'],
+    [undefined, 'parsedName'],
+  ])('describes a field using structured name %j with signature fallback', (name, expectedName) => {
+    const details = { elementType: 'FIELD', member: 'java.lang.String parsedName', name, status: 'NEW' }
+    const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
+
+    expect(item.changes).toEqual([{ severity: 'breaking', description: `[Added] field '${expectedName}'` }])
+  })
+
+  it.each([true, false])('propagates normalized class modifiers and deprecated %s', deprecated => {
+    const details = { elementType: 'CLASS', status: 'NEW', deprecated }
+    Object.assign(details, { modifiers: ['public', 'invalid', 'final', 'public', null] })
+    const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
+
+    expect(item).toMatchObject({ modifiers: ['public', 'final'], deprecated })
+  })
+
+  it.each([[], 'public'])('normalizes invalid or empty class modifiers %j to an empty list', modifiers => {
+    const details = { elementType: 'CLASS', status: 'NEW' }
+    Object.assign(details, { modifiers, deprecated: 'true' })
+    const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
+
+    expect(item).toMatchObject({ modifiers: [], deprecated: false })
+  })
+
+  it.each(['CLASS', 'METHOD'])('omits absent class metadata for a %s row', elementType => {
+    const details: JavaApiChangeRow['details'] = elementType === 'CLASS'
+      ? { elementType, status: 'NEW' }
+      : { elementType, member: 'void clear()', modifiers: ['public'], deprecated: true }
+    const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
+
+    expect(item).not.toHaveProperty('modifiers')
+    expect(item).not.toHaveProperty('deprecated')
+  })
+
   it('groups rows by binary class name, orders types, and counts changed members and severities', () => {
     const classes = new JavaApiChangesClassListBuilder({
       changes: [

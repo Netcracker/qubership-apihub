@@ -1,3 +1,4 @@
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { JavaApiTreeNodeKind, JavaApiTreeNodeKinds } from '../types/node-kind'
 
 /* Element kinds as reported by jdiff (`elementType`) */
@@ -92,6 +93,10 @@ export type JavaApiClassNodeValue = {
   readonly displayName: string
   readonly typeKind: JavaApiTypeKind
   readonly enclosingClassName?: string
+  readonly modifiers?: readonly JavaApiModifier[]
+  readonly superclass?: string
+  readonly interfaces?: readonly string[]
+  readonly deprecated?: boolean
   readonly compatibility?: JavaApiCompatibility
 }
 
@@ -112,6 +117,8 @@ export type JavaApiMemberNodeValue = {
   // set for a nested class row
   readonly className?: string
   readonly typeKind?: JavaApiTypeKind
+  readonly modifiers?: readonly JavaApiModifier[]
+  readonly deprecated?: boolean
   readonly compatibility?: JavaApiCompatibility
 }
 

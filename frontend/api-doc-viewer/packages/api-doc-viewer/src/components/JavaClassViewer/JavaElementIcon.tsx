@@ -20,10 +20,17 @@ const ICONS: Record<JavaElementIconKind, { letter: string; iconClass: string; ti
   METHOD: { letter: 'm', iconClass: 'java-element-icon_method', title: JAVA_API_MEMBER_KIND_TITLES.METHOD },
 }
 
-export const JavaElementIcon: FC<{ kind: JavaElementIconKind }> = memo(({ kind }) => {
+export const JavaElementIcon: FC<{ kind: JavaElementIconKind; size?: 'default' | 'compact' }> = memo(({
+  kind,
+  size = 'default',
+}) => {
   const icon = ICONS[kind]
   return (
-    <span className={cn(`java-element-icon ${icon.iconClass}`)} title={icon.title} data-testid="java-element-icon">
+    <span
+      className={cn(`java-element-icon ${icon.iconClass}`, size === 'compact' && 'java-element-icon_compact')}
+      title={icon.title}
+      data-testid="java-element-icon"
+    >
       {icon.letter}
     </span>
   )

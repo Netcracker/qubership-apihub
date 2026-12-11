@@ -19,11 +19,13 @@ import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../../
 import { toJavaDisplayName, toJavaSimpleTypeName } from '../../../shared/javaapi/type-names'
 import { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
 import { JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
+import { isString } from '../../../utilities'
 
 // the jdiff row fields the helpers read
 export type JdiffElementFields = {
   readonly elementType: string
   readonly member?: string
+  readonly name?: unknown
   readonly status?: string
   readonly changeTypes?: readonly string[]
   readonly details?: string
@@ -96,7 +98,10 @@ export function describeJdiffSubject(className: string, element: JdiffElementFie
   }
   if (element.elementType === JdiffMemberElementTypes.FIELD) {
     const fieldTitle = JAVA_API_MEMBER_KIND_TITLES[JavaApiMemberKinds.FIELD].toLowerCase()
-    return [`${fieldTitle} '${parseJavaFieldSignature(member).name}'`, JdiffMemberElementTypes.FIELD]
+    const name = isString(element.name) && element.name.trim().length > 0
+      ? element.name
+      : parseJavaFieldSignature(member).name
+    return [`${fieldTitle} '${name}'`, JdiffMemberElementTypes.FIELD]
   }
   const { name, parameterTypes } = parseJavaExecutableSignature(member)
   const kind = element.elementType === JdiffMemberElementTypes.CONSTRUCTOR

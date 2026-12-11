@@ -46,6 +46,10 @@ export type {
 } from "./model/javaapi/class-list/class-list-item"
 export type { JavaApiClassListBuilderParams, JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-builder-params"
 export type { ClassKey } from "./shared/javaapi/types/class-key"
+export { collectJavaApiTypeReferences } from "./shared/javaapi/type-references"
+export type { JavaApiTypeReference } from "./shared/javaapi/types/type-reference"
+export { JavaApiModifiers, type JavaApiModifier } from "./shared/javaapi/types/modifier"
+export { isJavaApiModifier } from "./shared/javaapi/guards/modifier"
 export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
 export {
   JAVA_API_MEMBER_KIND_TITLES,

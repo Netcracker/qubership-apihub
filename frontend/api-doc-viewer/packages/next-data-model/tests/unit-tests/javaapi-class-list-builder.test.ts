@@ -4,6 +4,65 @@ import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/j
 
 // class rows count changed elements once, even when an element has multiple change codes
 describe('JavaApiClassListBuilder', () => {
+  it.each([
+    ['explicitName', 'explicitName'],
+    ['', 'parsedName'],
+    ['   ', 'parsedName'],
+    [undefined, 'parsedName'],
+    [42, 'parsedName'],
+    [null, 'parsedName'],
+    [{}, 'parsedName'],
+  ])('describes a changed field with structured name %j', (name, expectedName) => {
+    const classes = new JavaApiClassListBuilder({
+      source: javaApiDocument(javaApiElement('com.example.Fields', {
+        elementType: 'FIELD',
+        member: 'int parsedName',
+        name,
+        status: 'REMOVED',
+        breaking: true,
+      })),
+    }).build()
+
+    expect(classes[0].changes).toEqual([
+      { severity: 'breaking', description: `[Removed] field '${expectedName}'` },
+    ])
+  })
+
+  it('uses only type metadata and keeps unchanged deprecated rows out of change counts', () => {
+    const classes = new JavaApiClassListBuilder({
+      source: javaApiDocument(
+        javaApiElement('example.Type', { modifiers: ['public', 'abstract', 'public', 'unknown'], deprecated: true }),
+        javaApiElement('example.Type', {
+          elementType: 'METHOD',
+          member: 'void clear()',
+          modifiers: ['protected'],
+          deprecated: true,
+        }),
+        javaApiElement('example.MembersOnly', {
+          elementType: 'METHOD',
+          member: 'void clear()',
+          modifiers: ['public', 'static'],
+          deprecated: true,
+        }),
+        javaApiElement('example.Legacy'),
+      ),
+    }).build()
+
+    expect(classes.find(item => item.className === 'example.Type')).toMatchObject({
+      modifiers: ['public', 'abstract'],
+      deprecated: true,
+    })
+    for (const className of ['example.MembersOnly', 'example.Legacy']) {
+      expect(classes.find(item => item.className === className)).toMatchObject({ modifiers: [], deprecated: false })
+    }
+    for (const item of classes) {
+      expect(item.changeCounts).toEqual({ breaking: 0, 'non-breaking': 0, annotation: 0 })
+      expect(item.compatibility?.severity).toBeUndefined()
+      expect(item.changeAction).toBeUndefined()
+      expect(item.changes).toEqual([])
+    }
+  })
+
   it('orders types by package then display name and preserves nested class names and kinds', () => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(

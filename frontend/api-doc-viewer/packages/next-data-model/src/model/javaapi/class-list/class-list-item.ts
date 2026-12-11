@@ -1,3 +1,4 @@
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { JavaApiChangeSeverity, JavaApiCompatibility, JavaApiTypeKind } from '../tree/node-value'
 
 // what happened to the type as a whole: added or removed with all its members, or changed inside
@@ -37,6 +38,8 @@ export type JavaApiClassListItem = {
   readonly displayName: string
   readonly packageName: string
   readonly typeKind: JavaApiTypeKind
+  readonly modifiers?: readonly JavaApiModifier[]
+  readonly deprecated?: boolean
   // fields, constructors, and methods of the class itself
   readonly memberCount: number
   // the same members split by kind
