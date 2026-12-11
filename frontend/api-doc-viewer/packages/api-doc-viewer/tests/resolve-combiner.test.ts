@@ -237,12 +237,67 @@ describe("JsonSchemaCombiner.NodeDiffs.buildSelectorOption", () => {
     const selectorOption = JsonSchemaCombiner.NodeDiffs.buildSelectorOption(circularVariant, 0)
 
     expect(nodeChangesSummary?.size).toBeGreaterThan(0)
-    // The option's own rollup is lost by api-diff's `aggregateDiffsWithRollup` for a cycle
-    // back-edge to an in-progress ancestor (see `resolveDirectNodeChangesSummary` and
-    // https://github.com/Netcracker/qubership-apihub/issues/1140); the summary below comes from
-    // the fallback reading the direct children. This contract changes once the rollup is fixed.
     expect(selectorOption.diffsSummary).toEqual(new Set())
     expect(selectorOption.descendantDiffsSummary).toEqual(nodeChangesSummary)
+  })
+
+  it("exposes summaries on both the option and intermediate nodes across a multi-hop cycle", () => {
+    const offeringReference = { $ref: "#/components/schemas/Offering" }
+    const holderReference = { $ref: "#/components/schemas/Holder" }
+    const holderSchema = {
+      type: "object",
+      properties: {
+        box: {
+          type: "object",
+          properties: {
+            offering: offeringReference,
+          },
+        },
+      },
+    }
+    const createOffering = (idType: string) => ({
+      type: "object",
+      properties: {
+        children: {
+          type: "array",
+          items: {
+            oneOf: [
+              holderReference,
+              {
+                type: "object",
+                properties: {
+                  id: { type: idType },
+                },
+              },
+            ],
+          },
+        },
+      },
+    })
+
+    const merged = prepareJsonDiffSchema({
+      beforeSchema: offeringReference,
+      afterSchema: offeringReference,
+      beforeAdditionalComponents: { schemas: { Offering: createOffering("string"), Holder: holderSchema } },
+      afterAdditionalComponents: { schemas: { Offering: createOffering("integer"), Holder: holderSchema } },
+      target: RESPONSE_200_BODY_TARGET,
+      circular: true,
+    }) as object
+    const tree = new JsonSchemaTreeWithDiffsBuilder({
+      source: merged,
+      materializeDepth: 8,
+      diffsMetaKeys: DIFF_META_KEYS,
+    }).build()
+
+    const children = tree.root!.childrenNodes().find((node) => node.key === "children")!
+    const items = children.childrenNodes()[0]!
+    const holderVariant = items.nestedNodes()[0]!
+    const boxNode = holderVariant.childrenNodes().find((node) => node.key === "box")!
+    const selectorOption = JsonSchemaCombiner.NodeDiffs.buildSelectorOption(holderVariant, 0)
+    const boxChangesSummary = JsonSchemaRowDiffs.NodeLevel.takeNodeChangesSummary(boxNode)
+
+    expect(boxChangesSummary?.size).toBeGreaterThan(0)
+    expect(selectorOption.descendantDiffsSummary).toEqual(boxChangesSummary)
   })
 })
 

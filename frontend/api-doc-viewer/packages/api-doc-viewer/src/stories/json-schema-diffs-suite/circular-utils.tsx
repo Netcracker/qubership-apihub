@@ -1,4 +1,5 @@
 import { JsonSchemaDiffsViewer } from '@apihub/components/JsonSchemaViewer/JsonSchemaDiffsViewer'
+import { isObject } from '@netcracker/qubership-apihub-next-data-model/utilities'
 import type { ComponentProps } from 'react'
 import { prepareJsonDiffSchema, RESPONSE_200_BODY_TARGET } from '../preprocess'
 import { parseYamlSource } from '../utils/parse-yaml-source'
@@ -24,12 +25,29 @@ type CircularSampleFileShape = {
   afterAdditionalComponents?: Record<PropertyKey, unknown>;
 };
 
-const createCircularJsonSchemaDiffsViewerArgs = (
+const isOptionalRecord = (value: unknown): value is Record<PropertyKey, unknown> | undefined =>
+  value === undefined || isObject(value);
+
+export const isCircularSampleBefore = (
+  value: unknown,
+): value is Pick<CircularSampleFileShape, 'beforeSchema' | 'beforeAdditionalComponents'> =>
+  isObject(value) && 'beforeSchema' in value && isOptionalRecord(value.beforeAdditionalComponents);
+
+export const isCircularSampleAfter = (
+  value: unknown,
+): value is Pick<CircularSampleFileShape, 'afterSchema' | 'afterAdditionalComponents'> =>
+  isObject(value) && 'afterSchema' in value && isOptionalRecord(value.afterAdditionalComponents);
+
+export const createCircularJsonSchemaDiffsViewerArgs = (
   beforeSourceText: string,
   afterSourceText: string,
 ): JsonSchemaDiffsViewerProps => {
-  const before = parseYamlSource(beforeSourceText) as CircularSampleFileShape;
-  const after = parseYamlSource(afterSourceText) as CircularSampleFileShape;
+  const before = parseYamlSource(beforeSourceText);
+  const after = parseYamlSource(afterSourceText);
+
+  if (!isCircularSampleBefore(before) || !isCircularSampleAfter(after)) {
+    throw new Error('Circular JSON Schema diff fixture must define beforeSchema and afterSchema');
+  }
 
   return {
     schema: prepareJsonDiffSchema({
