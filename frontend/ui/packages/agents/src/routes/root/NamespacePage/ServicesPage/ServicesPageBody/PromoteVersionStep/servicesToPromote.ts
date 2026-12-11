@@ -62,7 +62,6 @@ const VERSION_PATTERN_NAMES: ReadonlyMap<string, string> = new Map([
   [String.raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`, SEMANTIC_VERSION_PATTERN_NAME],
 ])
 
-export const PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR = 'Not allowed symbols'
 export const PROMOTION_VERSION_EQUALS_BASELINE_ERROR = 'The version must not be the same as the previous one'
 
 export type BwcStatusCounts = Readonly<Record<BwcStatus, number>>
@@ -221,8 +220,9 @@ export function getPromotionVersionError(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   selectedServiceKeys: ReadonlyArray<ServiceKey>,
 ): string | undefined {
-  if (typeof checkVersionRestrictedSymbols(version) === 'string') {
-    return PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR
+  const restrictedSymbolsCheck = checkVersionRestrictedSymbols(version)
+  if (typeof restrictedSymbolsCheck === 'string') {
+    return restrictedSymbolsCheck
   }
   const equalsSelectedBaselineVersion = servicesToPromote.some(({ service, baselineVersion }) =>
     baselineVersion === version && selectedServiceKeys.includes(service.key),

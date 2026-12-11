@@ -16,6 +16,7 @@ import {
   type PublishStatus,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
+import { VERSION_RESTRICTED_SYMBOLS_ERROR } from '@netcracker/qubership-apihub-ui-shared/utils/validations'
 
 import type { ServiceConfig } from '@agents/entities/publish-config'
 import type { Service } from '@agents/entities/services'
@@ -36,7 +37,6 @@ import {
   getSnapshotsToPromote,
   isEveryServicePublished,
   PROMOTION_VERSION_EQUALS_BASELINE_ERROR,
-  PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR,
   type ServiceToPromote,
   splitByVersionPattern,
   toPromotedVersion,
@@ -157,7 +157,7 @@ describe('servicesToPromote', () => {
   })
 
   test('refuses a version with a character that is not allowed', () => {
-    expect(getPromotionVersionError('2026??45', [], [])).toBe(PROMOTION_VERSION_RESTRICTED_SYMBOLS_ERROR)
+    expect(getPromotionVersionError('2026??45', [], [])).toBe(VERSION_RESTRICTED_SYMBOLS_ERROR)
   })
 
   test('refuses the baseline version of a selected service and accepts that of a service not selected', () => {

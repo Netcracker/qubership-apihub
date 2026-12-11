@@ -14,9 +14,9 @@ export const FILENAME_VALIDATION_RULES: Record<string, (alias: string) => boolea
   restrictedSymbols: filename => !RESTRICTED_FILENAME_SYMBOLS.find(char => filename.includes(char)) || `Next symbols are restricted — "${RESTRICTED_FILENAME_SYMBOLS}"`,
 }
 
-// The characters that a version name may hold: letters, digits, `_`, `.`, `~`, `-`, and the space; the message of
-// the check lists the same set without the space until the design owner settles its text (Q5)
+// The pattern also allows the space, which the error does not list
 const VERSION_NAME_PATTERN = /^[A-Za-z0-9_.~\- ]*$/
+export const VERSION_RESTRICTED_SYMBOLS_ERROR = 'Only \'A-Za-z0-9_.~-\' characters are allowed'
 
 export function checkReleaseVersionFormat(version: string, versionPattern: string): boolean | string {
   const regexp = new RegExp(versionPattern)
@@ -25,7 +25,7 @@ export function checkReleaseVersionFormat(version: string, versionPattern: strin
 }
 
 export function checkVersionRestrictedSymbols(version: string): boolean | string {
-  return VERSION_NAME_PATTERN.test(version) || 'Only \'A-Za-z0-9_.~-\' characters are allowed'
+  return VERSION_NAME_PATTERN.test(version) || VERSION_RESTRICTED_SYMBOLS_ERROR
 }
 
 export function checkVersionNotEqualToPrevious(version: string, previousVersion: string): boolean | string {
