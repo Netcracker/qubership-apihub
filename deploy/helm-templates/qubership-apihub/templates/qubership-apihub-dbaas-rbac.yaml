@@ -1,0 +1,29 @@
+{{- if .Values.dbaas.enabled }}
+{{- $operatorNamespace := required "dbaas.operatorNamespace must be set when dbaas.enabled is true" .Values.dbaas.operatorNamespace }}
+{{- if .Values.dbaas.secretRbac.enabled }}
+---
+# Lets the DBaaS operator write DatabaseSecretClaim Secrets in this namespace.
+# Not needed where Cloud Core (dbaas-agent chart) already ships "dbaas-operator-secrets".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dbaas-operator-secrets
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dbaas-operator-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dbaas-operator-secrets
+subjects:
+  - kind: ServiceAccount
+    name: '{{ required "dbaas.secretRbac.operatorServiceAccount must be set when dbaas.secretRbac.enabled is true" .Values.dbaas.secretRbac.operatorServiceAccount }}'
+    namespace: '{{ $operatorNamespace }}'
+{{- end }}
+{{- end }}

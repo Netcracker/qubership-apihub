@@ -1,0 +1,18 @@
+{{- if and .Values.dbaas.enabled (not .Values.dbaas.skipDbCreation) }}
+{{- $operatorNamespace := required "dbaas.operatorNamespace must be set when dbaas.enabled is true" .Values.dbaas.operatorNamespace }}
+---
+apiVersion: dbaas.netcracker.com/v1
+kind: InternalDatabase
+metadata:
+  name: 'qubership-apihub-backend-db'
+  labels:
+    app.kubernetes.io/name: 'qubership-apihub-backend'
+    app.kubernetes.io/part-of: qubership-apihub
+    app.kubernetes.io/managed-by: helm
+spec:
+  operatorNamespace: '{{ $operatorNamespace }}'
+  classifier:
+    microserviceName: 'qubership-apihub-backend'
+    scope: service
+  type: postgresql
+{{- end }}

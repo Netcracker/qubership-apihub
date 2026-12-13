@@ -1,3 +1,20 @@
+# Section with DBaaS operator integration (Netcracker DBaaS). When enabled, the chart creates an InternalDatabase and a
+# DatabaseSecretClaim per Go service (backend, linter, agents-backend); each pod mounts the claim Secret and reads the
+# database host, port, name, username and password from it (DBAAS_SECRET_DIR). database.* in the service env stays
+# the fallback when the Secret is absent.
+dbaas:
+  # Optional; Enable DBaaS operator integration. Requires the dbaas.netcracker.com CRDs in the cluster; If not set, default value: false; Example: true
+  enabled: false
+  # Optional; Use an existing database that was already registered in DBaaS manually: no InternalDatabase is created, but the DatabaseSecretClaim and the credentials mount are still used. Has no effect when enabled is false; If not set, default value: false; Example: true
+  skipDbCreation: false
+  # Mandatory when enabled; Namespace of the DBaaS operator; Example: dbaas
+  operatorNamespace: ''
+  secretRbac:
+    # Optional; Create a Role/RoleBinding that lets the operator write claim Secrets in this namespace. Enable only if Cloud Core (dbaas-operator-secrets) is not installed here; If not set, default value: false; Example: true
+    enabled: false
+    # Mandatory when secretRbac.enabled; ServiceAccount of the DBaaS operator in dbaas.operatorNamespace; Example: dbaas-operator
+    operatorServiceAccount: ''
+
 # Section with APIHUB Backend configuration
 qubershipApihubBackend:
   image:

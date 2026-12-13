@@ -47,6 +47,12 @@ spec:
                   defaultMode: 420
                   secretName: {{ .Values.qubershipApiLinterService.customCa.secretName | quote }}
             {{- end }}
+            {{- if .Values.dbaas.enabled }}
+            - name: dbaas-credentials
+              secret:
+                secretName: qubership-api-linter-service-db-admin-secret
+                optional: true
+            {{- end }}
             containers:
             - name: 'qubership-api-linter-service'
               image: '{{ .Values.qubershipApiLinterService.image.repository }}:{{ .Values.qubershipApiLinterService.image.tag }}'
@@ -60,6 +66,11 @@ spec:
                 mountPath: /tmp/cert
                 readOnly: true
               {{- end }}
+              {{- if .Values.dbaas.enabled }}
+              - name: dbaas-credentials
+                mountPath: /etc/secrets/dbaas-secrets/qubership-api-linter-service-db-admin-secret
+                readOnly: true
+              {{- end }}
               ports:
               - name: web
                 containerPort: 8080
@@ -71,6 +82,10 @@ spec:
                 value: '{{ .Values.qubershipApiLinterService.goMemLimit | default "800MiB" }}'
               - name: LINTER_CONFIG_FOLDER
                 value: '/app/qubership-api-linter-service/etc/'
+              {{- if .Values.dbaas.enabled }}
+              - name: DBAAS_SECRET_DIR
+                value: /etc/secrets/dbaas-secrets/qubership-api-linter-service-db-admin-secret
+              {{- end }}
               resources:
                 requests:
                     cpu: {{ .Values.qubershipApiLinterService.resource.cpu.request }}

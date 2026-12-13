@@ -46,6 +46,12 @@ spec:
                     defaultMode: 420
                     secretName: {{ .Values.qubershipApihubBackend.customCa.secretName | quote }}
             {{- end }}
+            {{- if .Values.dbaas.enabled }}
+            - name: dbaas-credentials
+              secret:
+                secretName: qubership-apihub-backend-db-admin-secret
+                optional: true
+            {{- end }}
             containers:
             -   name: 'qubership-apihub-backend'
                 image: '{{ .Values.qubershipApihubBackend.image.repository }}:{{ .Values.qubershipApihubBackend.image.tag }}'
@@ -59,6 +65,11 @@ spec:
                 -   name: qubership-apihub-backend-custom-ca
                     mountPath: /tmp/cert
                     readOnly: true
+                {{- end }}
+                {{- if .Values.dbaas.enabled }}
+                - name: dbaas-credentials
+                  mountPath: /etc/secrets/dbaas-secrets/qubership-apihub-backend-db-admin-secret
+                  readOnly: true
                 {{- end }}
                 ports:
                 -   name: web
@@ -77,6 +88,10 @@ spec:
                     value: '{{ .Values.qubershipApihubBackend.goMemLimit | default "410MiB" }}'
                 -   name: APIHUB_CONFIG_FOLDER
                     value: '/app/qubership-apihub-service/etc/'
+                {{- if .Values.dbaas.enabled }}
+                - name: DBAAS_SECRET_DIR
+                  value: /etc/secrets/dbaas-secrets/qubership-apihub-backend-db-admin-secret
+                {{- end }}
                 resources:
                     requests:
                         cpu: {{ .Values.qubershipApihubBackend.resource.cpu.request }}
