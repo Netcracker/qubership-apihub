@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
 import { Button } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { PackageBreadcrumbs } from '../../PackageBreadcrumbs'
 import type { PackageSettingsTabProps } from './package-settings'
 import { PACKAGE_KINDS_NAMES_MAP } from './package-settings'

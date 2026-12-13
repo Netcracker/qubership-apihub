@@ -75,7 +75,7 @@ const results = require('./lib/results')
 const { callAgent } = require('./lib/agent-call')
 const { SECRET_ENV } = require('./lib/opencode')
 const { untrusted } = require('./lib/prompt')
-const { inline, clip, tailLines, stripAnsi } = require('./lib/text')
+const { inline, defuseMentions, clip, tailLines, stripAnsi } = require('./lib/text')
 const { issueAttachments, renderAttachments, attachedNote } = require('./lib/attachments')
 const {
   runAnalysis,
@@ -102,8 +102,8 @@ const PLAYBOOKS = {
   Task: { playbook: 'task', branchPrefix: 'feature' },
 }
 const DIFF_LIMITS = {
-  'bug-fix': { files: 20, lines: 600 },
-  task: { files: 30, lines: 5000 },
+  'bug-fix': { files: 50, lines: 5000 },
+  task: { files: 50, lines: 5000 },
 }
 
 /** One check command may run this long; the job has 90 minutes for everything. */
@@ -113,6 +113,8 @@ const OUTPUT_TAIL_LINES = 200
 const CONTEXT_FILE = 'context.json'
 const OUTCOME_FILE = 'outcome.json'
 const BUNDLE_FILE = 'branch.bundle'
+const LOCKFILE = 'pnpm-lock.yaml'
+const INSTALL_ENV = { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' }
 const DIFF_PREVIEW_LINES = 300
 /** One comment or description longer than this is cut, so a pasted log cannot fill the model's context. */
 const MAX_TEXT = 20000
@@ -455,7 +457,7 @@ function checkImplementation(output, playbook, kind, threads = []) {
   const replies = output.threadReplies ?? []
   const seen = new Set()
   for (const reply of replies) {
-    if (!Number.isInteger(reply.thread) || reply.thread < 1 || reply.thread > threads.length) {
+    if (!Number.isInteger(reply.thread) || reply.thread < 1 || (threads.length > 0 && reply.thread > threads.length)) {
       problems.push(`threadReplies: unknown thread ${reply.thread}`)
     }
     if (seen.has(reply.thread)) problems.push(`threadReplies: duplicate thread ${reply.thread}`)
@@ -1192,9 +1194,10 @@ function attemptRecord({ n, kind, run, result, rounds, checks, review, notes, re
  * the output to the job log as it arrives.
  */
 function defaultExec(file, args, options = {}) {
-  const { cwd = process.cwd(), timeoutMs = 0, keep = 'tail', maxBytes = 1 << 20, stream = false } = options
+  const { cwd = process.cwd(), timeoutMs = 0, keep = 'tail', maxBytes = 1 << 20, stream = false, env } = options
   return new Promise((resolve) => {
-    const child = spawn(file, args, { cwd, env: cleanEnv(process.env), stdio: ['ignore', 'pipe', 'pipe'] })
+    const childEnv = env ? cleanEnv({ ...process.env, ...env }) : cleanEnv(process.env)
+    const child = spawn(file, args, { cwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -1766,6 +1769,34 @@ async function conflictMarkers({ exec, files }) {
   return [...new Set(found)]
 }
 
+/**
+ * Reinstalls workspace dependencies when `pnpm-lock.yaml` in the working tree differs from `baseRef` (`origin/develop`,
+ * the branch that set up the runner before `prepareBranch`), so `node_modules` matches the checked-out branch. Skipped
+ * while the merge has unresolved conflicts, because conflict markers in `pnpm-lock.yaml` or any workspace manifest
+ * would break `pnpm install` before round 1 can resolve them.
+ */
+async function syncDependencies({ exec, baseRef = `origin/${BASE_BRANCH}`, conflicts = [] }) {
+  if (conflicts.length > 0) {
+    log.info('dependencies sync skipped', { reason: 'merge has unresolved conflicts' })
+    return false
+  }
+  const diff = await git(exec, ['diff', '--name-only', baseRef, '--', LOCKFILE])
+  if (!changedFiles(diff).includes(LOCKFILE)) return false
+  log.info('lockfile differs from base branch; reinstalling dependencies', { baseRef })
+  const r = await exec('pnpm', ['install', '--frozen-lockfile'], {
+    timeoutMs: CHECK_TIMEOUT_MS,
+    stream: true,
+    env: INSTALL_ENV,
+  })
+  if (r.exitCode !== 0) {
+    const why = r.timedOut ? 'timed out' : `failed with ${r.exitCode}`
+    const output = stripAnsi(`${r.stdout}\n${r.stderr}`).trim()
+    throw new Error(`pnpm install --frozen-lockfile ${why}: ${tailLines(output, 20)}`)
+  }
+  log.info('dependencies synchronized')
+  return true
+}
+
 /** Runs the check commands in order and keeps the last lines of each output. Stops at the first failure. */
 async function runChecks({ exec, base }) {
   const results = []
@@ -1807,6 +1838,7 @@ async function implementRounds(ctx) {
   let checks = null
   let review = null
   let head = null
+  let syncBaseRef = ctx.deferDependencySync ? `origin/${BASE_BRANCH}` : null
 
   for (let round = 1; ; round += 1) {
     const tag = `Round ${round}`
@@ -1930,6 +1962,13 @@ async function implementRounds(ctx) {
       }
     }
     head ??= await git(exec, ['rev-parse', 'HEAD'])
+
+    if (!noChanges && syncBaseRef) {
+      await log.group(`${tag}: sync workspace dependencies`, () =>
+        syncDependencies({ exec, baseRef: syncBaseRef }),
+      )
+      syncBaseRef = head
+    }
 
     checks = noChanges ? null : await log.group(`${tag}: local checks`, () => runChecks({ exec, base }))
     if (checks) log.info('checks', { passed: checks.passed, failed: checks.results.filter((r) => r.exitCode !== 0).length })
@@ -2161,6 +2200,16 @@ async function workOnIssue(ctx) {
   if (clean) {
     rounds = await log.group('Commit the merge', () => commitMerge({ exec, message: mergeCommitMessage }))
   } else {
+    const conflicts = merge?.conflicts ?? []
+    let deferDependencySync = false
+    if (branchInfo.continuing) {
+      if (conflicts.length > 0) {
+        deferDependencySync = true
+        log.info('dependencies sync deferred', { reason: 'merge has unresolved conflicts' })
+      } else {
+        await log.group('Sync workspace dependencies', () => syncDependencies({ exec }))
+      }
+    }
     rounds = await implementRounds({
       config,
       exec,
@@ -2182,7 +2231,8 @@ async function workOnIssue(ctx) {
       ciReport: ctx.ciFix ? st.lastCiReport ?? '' : '',
       reviewThreads: ctx.reviewThreads,
       omittedThreads: ctx.omittedThreads,
-      conflicts: merge?.conflicts ?? [],
+      conflicts,
+      deferDependencySync,
       commitMessage: mergeCommitMessage,
       allowNoChanges: Boolean(st.pr && !ctx.fresh && branchInfo.previousSha && !ctx.ciFix && !update),
     })
@@ -2719,6 +2769,8 @@ function pullRequestHandOff({ number, pr, repo, result, reason, message, stopRea
         : 'No update published; remains open.'
       out.push(`- ${label}: ${status}`)
     }
+  } else if ((implementation?.threadReplies?.length ?? 0) > 0) {
+    out.push('', ...renderReplySections(implementation.threadReplies, { result, pushed }))
   }
   if (omittedThreads > 0) out.push('', `${omittedThreads} more unresolved thread(s) were not included in this attempt.`)
   const command = kind === 'update' ? 'update' : 'retry'
@@ -2936,15 +2988,21 @@ async function finish(ctx) {
   const note = result === 'pr-opened' || result === 'unrelated' || result === 'no-changes'
     ? null
     : actorComment({ result, actor, pr, reason: outcome.blockedReason, message: error?.message, kind, ciReport })
+  const conversationReplies = pr && threads.length === 0 ? (outcome.implementation?.threadReplies ?? []) : []
   // Without a mention: this comment and the state comment tell the pull request why its CI runs again.
   const prNote = result === 'unrelated'
     ? `CI failed in ${ciChecks().checkNames(rerun.failed)}, which this change does not cause: ` +
       `${inline(outcome.blockedReason).replace(/[.\s]+$/, '')}. I reran the failed checks; the CI gate decides again.`
-    : result === 'no-changes' && threads.length === 0 ? human
+    : result === 'no-changes' && threads.length === 0
+      ? renderNoChangesConversationComment(human, conversationReplies)
     : pr && stopReason && ctx.st.pr
       ? pullRequestHandOff({ number, pr, repo, result, reason: outcome.blockedReason, message: error?.message,
         stopReason, implementation: outcome.implementation, pushed: progress.pushed, threads, omittedThreads, runUrl,
         kind })
+    : pr && conversationReplies.length > 0
+      ? renderConversationReplies({ replies: conversationReplies, outcome, result,
+        pushed: config.dryRun ? hasCode : progress.pushed, reason: outcome.blockedReason, message: error?.message,
+        runUrl })
       : null
 
   if (config.dryRun) {
@@ -3042,12 +3100,63 @@ async function finish(ctx) {
   return { result, pr, branch: progress.branch }
 }
 
+/** Status heading for one reply after combining the implementer's status with publication facts. */
+function replyStatusLabel(reply, { result, pushed }) {
+  if (reply?.status === 'already-satisfied') {
+    return result === 'no-changes' ? 'Already satisfied' : 'Reported as already satisfied'
+  }
+  if (reply?.status === 'fixed') return pushed ? 'Change published' : 'Change prepared, not published'
+  return 'Not addressed'
+}
+
+/** Formats numbered reply entries in ascending order for a pull request conversation comment. */
+function renderReplySections(replies, { result, pushed }) {
+  const sorted = [...replies].sort((a, b) => a.thread - b.thread)
+  const out = []
+  for (const reply of sorted) {
+    if (out.length > 0) out.push('')
+    out.push(`#### ${reply.thread}. ${replyStatusLabel(reply, { result, pushed })}`, '',
+      defuseMentions(reply.body.trim()))
+  }
+  return out
+}
+
+/** Appends per-item replies to the `no-changes` pull request comment when no inline threads were supplied. */
+function renderNoChangesConversationComment(human, replies) {
+  if (replies.length === 0) return human
+  const sections = renderReplySections(replies, { result: 'no-changes', pushed: false })
+  const lines = human.split('\n')
+  const footerIndex = lines.findLastIndex((line) => line.startsWith('<sub>'))
+  if (footerIndex <= 0) return [human, '', ...sections].join('\n')
+  return [...lines.slice(0, footerIndex), ...sections, '', ...lines.slice(footerIndex)].join('\n')
+}
+
+/** Renders replies as a pull request conversation comment when no inline review threads were supplied. */
+function renderConversationReplies({ replies, outcome, result, pushed, reason, message, runUrl }) {
+  const out = [
+    '### AI feedback replies',
+    '',
+    ...renderReplySections(replies, { result, pushed }),
+  ]
+  if (result === 'no-changes') {
+    out.push('', 'Self-review approved the conclusion. No code change was needed; no update was pushed.')
+  } else if (pushed) {
+    out.push('', `Update pushed in ${String(outcome.branchInfo.head).slice(0, 7)}. CI determines verification status.`)
+  } else {
+    out.push('', 'No update was pushed; changes prepared in this attempt are not on the PR branch.')
+  }
+  if (result === 'blocked' || result === 'error' || result === 'draft') {
+    const blocker = message || reason || 'Local checks or self-review did not finish successfully.'
+    out.push('', `**Attempt ${result}:** ${inline(blocker)}`)
+  }
+  out.push('', `[Run](${runUrl}).`)
+  return out.join('\n')
+}
+
 /** Combines one proposed answer with publication facts supplied by the controller. */
 function renderThreadReply({ index, outcome, result, pushed, reason, message, runUrl }) {
   const reply = outcome.implementation?.threadReplies?.find((r) => r.thread === index + 1)
-  const status = reply?.status === 'already-satisfied'
-    ? (result === 'no-changes' ? 'Already satisfied' : 'Reported as already satisfied')
-    : reply?.status === 'fixed' ? (pushed ? 'Change published' : 'Change prepared, not published') : 'Not addressed'
+  const status = replyStatusLabel(reply, { result, pushed })
   const out = [`**${status}.**`, '', reply?.body ??
     'The attempt ended before a verified answer to this thread was available.']
   if (result === 'no-changes') {
@@ -3162,6 +3271,7 @@ module.exports = {
   actorComment,
   attemptRecord,
   defaultExec,
+  syncDependencies,
   runChecks,
   pushBranch,
   resolveIdentity,

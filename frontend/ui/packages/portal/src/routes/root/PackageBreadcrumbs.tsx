@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { Breadcrumbs, Link } from '@mui/material'
 
 import { useBackwardLocation } from './useBackwardLocation'

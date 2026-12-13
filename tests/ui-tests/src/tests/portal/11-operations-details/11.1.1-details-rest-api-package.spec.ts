@@ -323,6 +323,9 @@ test.describe('11.1.1 Operations details REST API (Package)', () => {
       await portalPage.gotoOperation(versionOperationsRest, UPDATE_PET_V1)
       await operationPage.toolbar.examplesBtn.click()
 
+      // The REST playground bundles its own Monaco, which starts its workers through the Monaco environment that
+      // the Portal sets at startup. Examples opens before any other editor of the Portal here.
+      await examplesPanel.verifyJsonWorkerStarted()
       await expect.soft(examplesPanel.exampleSlt).toBeVisible()
       await expect.soft(examplesPanel.generateBtn).toBeVisible()
 

@@ -2,7 +2,7 @@ import { ErrorPage, NOT_FOUND_TITLE } from '@netcracker/qubership-apihub-ui-shar
 import { LoginPage } from '@netcracker/qubership-apihub-ui-shared/pages/login'
 import type { FC } from 'react'
 import { memo } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { EventBusProvider } from './EventBusProvider'
 import { NavigationProvider } from './NavigationProvider'
 import { BasePage } from './root/BasePage/BasePage'

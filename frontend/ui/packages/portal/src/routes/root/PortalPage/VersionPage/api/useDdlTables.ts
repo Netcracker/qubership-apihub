@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { FetchNextMetaList } from '@netcracker/qubership-apihub-ui-shared/components/MetaClickableListWithPreview'
 import type { DdlContractEntity, DdlEntitiesDto } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-ddl'
@@ -96,8 +96,8 @@ async function getDdlTables(
     offset,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     textFilter: { value: textFilter },

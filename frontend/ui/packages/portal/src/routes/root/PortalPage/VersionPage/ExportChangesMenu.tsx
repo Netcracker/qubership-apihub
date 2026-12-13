@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDownloadChangesAsExcel } from './useDownloadChangesAsExcel'
 import { useDownloadDdlChangesAsExcel } from './useDownloadDdlChangesAsExcel'
 import { useOrderedComparisonFiltersSummary } from './useOrderedComparisonFiltersSummary'

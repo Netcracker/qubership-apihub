@@ -1,6 +1,6 @@
 import type { FC, PropsWithChildren } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackageVersionContent } from './usePackageVersionContent'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'

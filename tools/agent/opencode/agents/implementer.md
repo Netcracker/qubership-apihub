@@ -161,8 +161,9 @@ only the short command text. Leave thread resolution to a person.
 Also return one `threadReplies` entry for each numbered thread, with the same number and a substantive Markdown
 answer addressed to its reviewer. Use `fixed`, `already-satisfied`, or `blocked`. Explain what changed and why,
 where existing code satisfies the request, or what prevents a fix. The publisher adds the actual push result and any
-publication blocker. Do not claim that a commit was pushed, CI passed, or a thread was resolved. Use an empty array
-when no threads were supplied. A `done` result cannot leave a thread blocked.
+publication blocker. Do not claim that a commit was pushed, CI passed, or a thread was resolved. When no review
+threads were supplied, use an empty array, or return one entry per numbered request from a pull request comment so the
+publisher can post the answers on the pull request. A `done` result cannot leave a thread blocked.
 
 End your answer with exactly one fenced `json` block and nothing after it. Every key is required, and no other key is
 allowed:

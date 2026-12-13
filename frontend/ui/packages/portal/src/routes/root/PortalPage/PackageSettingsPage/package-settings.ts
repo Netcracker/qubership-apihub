@@ -1,4 +1,4 @@
-import type { To } from 'react-router-dom'
+import type { To } from 'react-router'
 import type { PackageSettingsPageRoute } from '../../../../routes'
 import type { Package, PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import {

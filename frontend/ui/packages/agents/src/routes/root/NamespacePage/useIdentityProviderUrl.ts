@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { API_V1, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
@@ -36,8 +36,8 @@ async function fetchIdpUrl(
   namespaceKey: string,
   prefix: string,
 ): Promise<IdpUrlDto> {
-  const agentId = encodeURIComponent(agentKey)
-  const namespaceId = encodeURIComponent(namespaceKey)
+  const agentId = agentKey
+  const namespaceId = namespaceKey
 
   const pathPattern = '/agents/:agentId/namespaces/:namespaceId/idp'
   return await requestJson<IdpUrlDto>(

@@ -1,11 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import monacoEditor from 'vite-plugin-monaco-editor'
 import path, { resolve } from 'path'
 import copy from 'rollup-plugin-copy'
 import Unfonts from 'unplugin-fonts/vite'
 import { visualizer as bundleVisualizer } from 'rollup-plugin-visualizer'
-import monacoWorkerHashPlugin from '../../vite-plugins/monaco-worker-hash'
 import createVersionJsonFilePlugin from '../../vite-plugins/create-version-json'
 import { appStampedVersion } from '../../vite-plugins/app-version'
 import removeMswFromDistPlugin from '../../vite-plugins/remove-msw-from-dist'
@@ -62,17 +60,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       ...(analyzeBundle ? [bundleVisualizer()] : []),
-      monacoEditor({
-        languageWorkers: ['editorWorkerService', 'json'],
-        customWorkers: [{
-          label: 'yaml',
-          entry: 'monaco-yaml/yaml.worker',
-        }, {
-          label: 'graphql',
-          entry: 'monaco-graphql/dist/graphql.worker',
-        }],
-      }),
-      monacoWorkerHashPlugin({ monacoDir: 'dist/monacoeditorwork', htmlPath: 'dist/index.html' }),
       copy({
         targets: [
           {

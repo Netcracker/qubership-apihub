@@ -1,9 +1,9 @@
 import { Box, Link, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { FC } from 'react'
 import { memo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import type { McpContractEntity } from '../../entities/contracts-mcp'
 import { getMcpContractEntityDescription, getMcpContractEntityDisplayName } from '../../entities/contracts-mcp'

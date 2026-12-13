@@ -1,5 +1,5 @@
 import { Box, Divider } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { FC } from 'react'
 import { memo } from 'react'
 

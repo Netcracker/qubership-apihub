@@ -41,7 +41,7 @@
     "@netcracker/qubership-apihub-compatibility-suites": "workspace:^",
     "@netcracker/qubership-apihub-jest-chrome-in-docker-environment": "workspace:^",
     "@types/jest": "catalog:",
-    "@types/jest-image-snapshot": "6.1.0",
+    "@types/jest-image-snapshot": "6.4.2",
     "@types/lodash-es": "^4.17.12",
     "@types/node": "catalog:",
     "@types/react": "^18.3.31",

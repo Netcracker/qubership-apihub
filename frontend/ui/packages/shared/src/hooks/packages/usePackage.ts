@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import type {
   BwcErrors,
   CreatePackageProps,
@@ -57,7 +57,7 @@ export async function packageDetails(
   packageKey: Key,
   showParents: boolean,
 ): Promise<PackageDto> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const pathPattern = '/packages/:packageId'
   return await requestJson<PackageDto>(`${generatePath(pathPattern, { packageId })}?showParents=${showParents}`, {
     method: 'GET',

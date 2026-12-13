@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, IconButton, Link, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { getVersionPath } from '../../../NavigationProvider'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
@@ -11,7 +11,7 @@ import {
   useSetDashboardCollapsedReferenceKeys,
 } from './CollapsedReferenceKeysContext'
 import { useVersionReferences } from '../../useVersionReferences'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useAddConflictedReferences, useConflictedReferences } from '../useConflictedReferences'
 import { useDashboardPackages } from '../useDashboardPackages'
 import {

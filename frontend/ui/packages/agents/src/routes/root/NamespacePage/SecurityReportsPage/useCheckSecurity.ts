@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { Key } from '@agents/entities/keys'
 import { useInvalidateSecurityReports } from './useSecurityReports'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { API_V2, requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'

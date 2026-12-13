@@ -1,8 +1,33 @@
 import { GRAPH_API_VERSION } from "../src/constants"
 import { buildGraphApi, graphapi } from "./helpers/build-graphApi"
 import { DEFAULT_DIRECTIVES } from './resources/default-directives'
+import { buildFromSchema, printGraphApi } from '../src'
+import { buildSchema } from 'graphql'
 
 describe('Directives', () => {
+  it('must round-trip repeatable schema directives without overwriting their arguments', () => {
+    const source = `
+      directive @base on SCHEMA
+      directive @link(url: String) repeatable on SCHEMA
+      directive @bar on SCHEMA
+      schema @base @link(url: "first") { query: Query }
+      extend schema @link(url: "second")
+      extend schema @link(url: "third") @bar
+      type Query { product: String }
+    `
+    const schema = buildFromSchema(buildSchema(source))
+    expect(schema.directives).toEqual({
+      base: { definition: { $ref: '#/components/directives/base' } },
+      link: { definition: { $ref: '#/components/directives/link' }, meta: { url: 'first' } },
+      'link#2': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'second' } },
+      'link#3': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'third' } },
+      bar: { definition: { $ref: '#/components/directives/bar' } },
+    })
+    const printed = printGraphApi(schema)
+    expect(printed).toContain('schema @base @link')
+    expect(buildFromSchema(buildSchema(printed)).directives).toEqual(schema.directives)
+  })
+
   it('must apply directives on schema', () => {
     const graphApi = graphapi`
       directive @foo on SCHEMA

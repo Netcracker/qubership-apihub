@@ -1,4 +1,4 @@
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import JSZip from 'jszip'
 import { useMemo } from 'react'
 import { useShowErrorNotification } from './BasePage/Notification'
@@ -58,8 +58,8 @@ export async function fetchSourcesBlob(
   packageKey: Key,
   versionKey: Key,
 ): Promise<Blob | null> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/sources'
   const response = await portalRequestBlob(
