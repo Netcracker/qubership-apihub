@@ -239,7 +239,7 @@ export function removeExcessiveSlashes(input: string): string {
     .replace(/^\//, '')    // Remove leading slash
 }
 
-const ROLLUP_NODE_FINISHED = -1
+const NODE_AGGREGATION_FINISHED = -1
 
 /**
  * Traverses the merged document starting from given obj to the bottom and aggregates the diffs with rollup from the bottom up.
@@ -264,140 +264,144 @@ export function aggregateDiffsWithRollup(
     return undefined
   }
 
-  let nextIndex = 0
-  // Maps visited object -> discovery index (>= 0) while on stack, or ROLLUP_NODE_FINISHED (-1) once its SCC completes.
-  const nodeIndex = new Map<Record<PropertyKey, unknown>, number>()
-  const stack: Record<PropertyKey, unknown>[] = []
-  const rolledUp = new Map<Record<PropertyKey, unknown>, Set<Diff>>()
+  let nextDiscoveryIndex = 0
+  // Maps a visited node to its discovery index (>= 0) while on unresolvedNodesStack,
+  // or to NODE_AGGREGATION_FINISHED (-1) once its aggregation is finalized.
+  const visitStateByNode = new Map<Record<PropertyKey, unknown>, number>()
+  const unresolvedNodesStack: Record<PropertyKey, unknown>[] = []
+  const aggregatedDiffsByNode = new Map<Record<PropertyKey, unknown>, Set<Diff>>()
 
-  function dfs(current: Record<PropertyKey, unknown>): number {
-    const vIndex = nextIndex++
-    let lowlink = vIndex
-    nodeIndex.set(current, vIndex)
-    stack.push(current)
+  function depthFirstSearch(currentNode: Record<PropertyKey, unknown>): number {
+    const discoveryIndex = nextDiscoveryIndex++
+    // Tarjan's lowlink: smallest discoveryIndex reachable from currentNode via descendants
+    // and back-edges to nodes still on unresolvedNodesStack. When lowlink === discoveryIndex
+    // after visiting all children, currentNode closes its strongly connected component.
+    let lowlink = discoveryIndex
+    visitStateByNode.set(currentNode, discoveryIndex)
+    unresolvedNodesStack.push(currentNode)
 
-    const childrenDiffs: Set<Diff>[] = []
-    const childValues = Array.isArray(current) ? current : Object.values(current)
-    for (const child of childValues) {
-      if (!isObject(child)) {
+    const childrenDiffSets: Set<Diff>[] = []
+    const currentChildValues = Array.isArray(currentNode) ? currentNode : Object.values(currentNode)
+    for (const childValue of currentChildValues) {
+      if (!isObject(childValue)) {
         continue
       }
-      const childState = nodeIndex.get(child)
-      if (childState === undefined) {
-        const childLowlink = dfs(child)
+      const childVisitState = visitStateByNode.get(childValue)
+      if (childVisitState === undefined) {
+        const childLowlink = depthFirstSearch(childValue)
         if (childLowlink < lowlink) {
           lowlink = childLowlink
         }
-        if (nodeIndex.get(child) === ROLLUP_NODE_FINISHED) {
-          const childRollup = rolledUp.get(child)
-          if (childRollup && childRollup.size > 0) {
-            childrenDiffs.push(childRollup)
+        if (visitStateByNode.get(childValue) === NODE_AGGREGATION_FINISHED) {
+          const childAggregatedDiffs = aggregatedDiffsByNode.get(childValue)
+          if (childAggregatedDiffs && childAggregatedDiffs.size > 0) {
+            childrenDiffSets.push(childAggregatedDiffs)
           }
         }
-      } else if (childState === ROLLUP_NODE_FINISHED) {
-        const childRollup = rolledUp.get(child)
-        if (childRollup && childRollup.size > 0) {
-          childrenDiffs.push(childRollup)
+      } else if (childVisitState === NODE_AGGREGATION_FINISHED) {
+        const childAggregatedDiffs = aggregatedDiffsByNode.get(childValue)
+        if (childAggregatedDiffs && childAggregatedDiffs.size > 0) {
+          childrenDiffSets.push(childAggregatedDiffs)
         }
-      } else if (childState < lowlink) {
-        lowlink = childState
+      } else if (childVisitState < lowlink) {
+        lowlink = childVisitState
       }
     }
 
-    if (lowlink !== vIndex) {
+    if (lowlink !== discoveryIndex) {
       return lowlink
     }
 
-    if (stack[stack.length - 1] === current) {
-      stack.pop()
-      nodeIndex.set(current, ROLLUP_NODE_FINISHED)
+    if (unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode) {
+      unresolvedNodesStack.pop()
+      visitStateByNode.set(currentNode, NODE_AGGREGATION_FINISHED)
 
-      const hasOwnDiffs = hasAnyOwnDiff(current, diffProperty)
-      if (hasOwnDiffs || childrenDiffs.length > 1) {
+      const hasOwnDiffs = hasAnyOwnDiff(currentNode, diffProperty)
+      if (hasOwnDiffs || childrenDiffSets.length > 1) {
         const aggregatedDiffs = new Set<Diff>()
-        for (const childDiffs of childrenDiffs) {
+        for (const childDiffs of childrenDiffSets) {
           childDiffs.forEach(diff => aggregatedDiffs.add(diff))
         }
         if (hasOwnDiffs) {
-          addOwnDiffs(current, diffProperty, aggregatedDiffs)
+          addOwnDiffs(currentNode, diffProperty, aggregatedDiffs)
         }
         if (aggregatedDiffs.size > 0) {
-          current[aggregatedDiffProperty] = aggregatedDiffs
-          rolledUp.set(current, aggregatedDiffs)
-        } else if (aggregatedDiffProperty in current) {
-          delete current[aggregatedDiffProperty]
+          currentNode[aggregatedDiffProperty] = aggregatedDiffs
+          aggregatedDiffsByNode.set(currentNode, aggregatedDiffs)
+        } else if (aggregatedDiffProperty in currentNode) {
+          delete currentNode[aggregatedDiffProperty]
         }
-      } else if (childrenDiffs.length === 1) {
-        const [singleChildDiffs] = childrenDiffs
-        current[aggregatedDiffProperty] = singleChildDiffs
-        rolledUp.set(current, singleChildDiffs)
-      } else if (aggregatedDiffProperty in current) {
-        delete current[aggregatedDiffProperty]
+      } else if (childrenDiffSets.length === 1) {
+        const [singleChildDiffs] = childrenDiffSets
+        currentNode[aggregatedDiffProperty] = singleChildDiffs
+        aggregatedDiffsByNode.set(currentNode, singleChildDiffs)
+      } else if (aggregatedDiffProperty in currentNode) {
+        delete currentNode[aggregatedDiffProperty]
       }
 
       return lowlink
     }
 
-    let sccStart = stack.length - 1
-    while (stack[sccStart] !== current) {
-      sccStart--
+    let cycleGroupStartIndex = unresolvedNodesStack.length - 1
+    while (unresolvedNodesStack[cycleGroupStartIndex] !== currentNode) {
+      cycleGroupStartIndex--
     }
-    const sccMembers = stack.splice(sccStart)
-    const sccSet = new Set<Record<PropertyKey, unknown>>(sccMembers)
-    for (const member of sccMembers) {
-      nodeIndex.set(member, ROLLUP_NODE_FINISHED)
+    const cycleGroupNodes = unresolvedNodesStack.splice(cycleGroupStartIndex)
+    const cycleGroupNodeSet = new Set<Record<PropertyKey, unknown>>(cycleGroupNodes)
+    for (const cycleGroupNode of cycleGroupNodes) {
+      visitStateByNode.set(cycleGroupNode, NODE_AGGREGATION_FINISHED)
     }
 
-    const externalSets = new Set<Set<Diff>>()
-    let sccHasOwnDiffs = false
-    for (const member of sccMembers) {
-      if (!sccHasOwnDiffs && hasAnyOwnDiff(member, diffProperty)) {
-        sccHasOwnDiffs = true
+    const externalChildrenDiffSets = new Set<Set<Diff>>()
+    let cycleGroupHasOwnDiffs = false
+    for (const cycleGroupNode of cycleGroupNodes) {
+      if (!cycleGroupHasOwnDiffs && hasAnyOwnDiff(cycleGroupNode, diffProperty)) {
+        cycleGroupHasOwnDiffs = true
       }
-      const memberValues = Array.isArray(member) ? member : Object.values(member)
-      for (const child of memberValues) {
-        if (isObject(child) && !sccSet.has(child)) {
-          const childRollup = rolledUp.get(child)
-          if (childRollup && childRollup.size > 0) {
-            externalSets.add(childRollup)
+      const cycleGroupNodeChildValues = Array.isArray(cycleGroupNode) ? cycleGroupNode : Object.values(cycleGroupNode)
+      for (const childValue of cycleGroupNodeChildValues) {
+        if (isObject(childValue) && !cycleGroupNodeSet.has(childValue)) {
+          const externalChildAggregatedDiffs = aggregatedDiffsByNode.get(childValue)
+          if (externalChildAggregatedDiffs && externalChildAggregatedDiffs.size > 0) {
+            externalChildrenDiffSets.add(externalChildAggregatedDiffs)
           }
         }
       }
     }
 
-    let sccRollup: Set<Diff> | undefined
-    if (!sccHasOwnDiffs && externalSets.size === 1) {
-      const [singleExternalSet] = externalSets
-      sccRollup = singleExternalSet
-    } else if (sccHasOwnDiffs || externalSets.size > 1) {
-      const mergedDiffs = new Set<Diff>()
-      for (const externalSet of externalSets) {
-        externalSet.forEach(diff => mergedDiffs.add(diff))
+    let cycleGroupAggregatedDiffs: Set<Diff> | undefined
+    if (!cycleGroupHasOwnDiffs && externalChildrenDiffSets.size === 1) {
+      const [singleExternalChildDiffs] = externalChildrenDiffSets
+      cycleGroupAggregatedDiffs = singleExternalChildDiffs
+    } else if (cycleGroupHasOwnDiffs || externalChildrenDiffSets.size > 1) {
+      const aggregatedDiffs = new Set<Diff>()
+      for (const externalChildDiffs of externalChildrenDiffSets) {
+        externalChildDiffs.forEach(diff => aggregatedDiffs.add(diff))
       }
-      if (sccHasOwnDiffs) {
-        for (const member of sccMembers) {
-          addOwnDiffs(member, diffProperty, mergedDiffs)
+      if (cycleGroupHasOwnDiffs) {
+        for (const cycleGroupNode of cycleGroupNodes) {
+          addOwnDiffs(cycleGroupNode, diffProperty, aggregatedDiffs)
         }
       }
-      if (mergedDiffs.size > 0) {
-        sccRollup = mergedDiffs
+      if (aggregatedDiffs.size > 0) {
+        cycleGroupAggregatedDiffs = aggregatedDiffs
       }
     }
 
-    for (const member of sccMembers) {
-      if (sccRollup) {
-        member[aggregatedDiffProperty] = sccRollup
-        rolledUp.set(member, sccRollup)
-      } else if (aggregatedDiffProperty in member) {
-        delete member[aggregatedDiffProperty]
+    for (const cycleGroupNode of cycleGroupNodes) {
+      if (cycleGroupAggregatedDiffs) {
+        cycleGroupNode[aggregatedDiffProperty] = cycleGroupAggregatedDiffs
+        aggregatedDiffsByNode.set(cycleGroupNode, cycleGroupAggregatedDiffs)
+      } else if (aggregatedDiffProperty in cycleGroupNode) {
+        delete cycleGroupNode[aggregatedDiffProperty]
       }
     }
 
     return lowlink
   }
 
-  dfs(obj)
-  return rolledUp.get(obj)
+  depthFirstSearch(obj)
+  return aggregatedDiffsByNode.get(obj)
 }
 
 /**
@@ -437,35 +441,35 @@ export const isValidHttpMethod = (method: string): method is OpenAPIV3.HttpMetho
   return HTTP_METHODS_SET.has(method)
 }
 
-function hasAnyOwnDiff(target: Record<PropertyKey, unknown>, diffProperty: PropertyKey): boolean {
-  if (!(diffProperty in target)) {
+function hasAnyOwnDiff(node: Record<PropertyKey, unknown>, diffProperty: PropertyKey): boolean {
+  if (!(diffProperty in node)) {
     return false
   }
-  const diffs = target[diffProperty]
-  if (!isObject(diffs)) {
+  const ownDiffs = node[diffProperty]
+  if (!isObject(ownDiffs)) {
     return false
   }
-  for (const key in diffs) {
-    if (Object.prototype.hasOwnProperty.call(diffs, key) && diffs[key] !== undefined) {
+  for (const key in ownDiffs) {
+    if (Object.prototype.hasOwnProperty.call(ownDiffs, key) && ownDiffs[key] !== undefined) {
       return true
     }
   }
   return false
 }
 
-function addOwnDiffs(target: Record<PropertyKey, unknown>, diffProperty: PropertyKey, out: Set<Diff>): void {
-  if (!(diffProperty in target)) {
+function addOwnDiffs(node: Record<PropertyKey, unknown>, diffProperty: PropertyKey, targetDiffs: Set<Diff>): void {
+  if (!(diffProperty in node)) {
     return
   }
-  const diffs = target[diffProperty]
-  if (!isObject(diffs)) {
+  const ownDiffs = node[diffProperty]
+  if (!isObject(ownDiffs)) {
     return
   }
-  for (const key in diffs) {
-    if (Object.prototype.hasOwnProperty.call(diffs, key)) {
-      const diff = diffs[key]
+  for (const key in ownDiffs) {
+    if (Object.prototype.hasOwnProperty.call(ownDiffs, key)) {
+      const diff = ownDiffs[key]
       if (diff !== undefined) {
-        out.add(diff as Diff)
+        targetDiffs.add(diff as Diff)
       }
     }
   }
