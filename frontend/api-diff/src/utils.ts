@@ -281,8 +281,7 @@ export function aggregateDiffsWithRollup(
     unresolvedNodesStack.push(currentNode)
 
     const childrenDiffSets: Set<Diff>[] = []
-    const currentChildValues = Array.isArray(currentNode) ? currentNode : Object.values(currentNode)
-    for (const childValue of currentChildValues) {
+    for (const childValue of getDirectChildValues(currentNode)) {
       if (!isObject(childValue)) {
         continue
       }
@@ -313,37 +312,48 @@ export function aggregateDiffsWithRollup(
     }
 
     if (unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode) {
-      unresolvedNodesStack.pop()
-      visitStateByNode.set(currentNode, NODE_AGGREGATION_FINISHED)
-
-      const hasOwnDiffs = hasAnyOwnDiff(currentNode, diffProperty)
-      if (hasOwnDiffs || childrenDiffSets.length > 1) {
-        const aggregatedDiffs = new Set<Diff>()
-        for (const childDiffs of childrenDiffSets) {
-          childDiffs.forEach(diff => aggregatedDiffs.add(diff))
-        }
-        if (hasOwnDiffs) {
-          addOwnDiffs(currentNode, diffProperty, aggregatedDiffs)
-        }
-        if (aggregatedDiffs.size > 0) {
-          currentNode[aggregatedDiffProperty] = aggregatedDiffs
-          aggregatedDiffsByNode.set(currentNode, aggregatedDiffs)
-        } else if (aggregatedDiffProperty in currentNode) {
-          delete currentNode[aggregatedDiffProperty]
-        }
-      } else if (childrenDiffSets.length === 1) {
-        const [singleChildDiffs] = childrenDiffSets
-        currentNode[aggregatedDiffProperty] = singleChildDiffs
-        aggregatedDiffsByNode.set(currentNode, singleChildDiffs)
-      } else if (aggregatedDiffProperty in currentNode) {
-        delete currentNode[aggregatedDiffProperty]
-      }
-
-      return lowlink
+      finalizeSingletonNode(currentNode, childrenDiffSets)
+    } else {
+      finalizeCycleGroupNodes(currentNode)
     }
 
+    return lowlink
+  }
+
+  function finalizeSingletonNode(
+    node: Record<PropertyKey, unknown>,
+    childrenDiffSets: Set<Diff>[],
+  ): void {
+    unresolvedNodesStack.pop()
+    visitStateByNode.set(node, NODE_AGGREGATION_FINISHED)
+
+    const hasOwnDiffs = hasAnyOwnDiff(node, diffProperty)
+    if (hasOwnDiffs || childrenDiffSets.length > 1) {
+      const aggregatedDiffs = new Set<Diff>()
+      for (const childDiffs of childrenDiffSets) {
+        childDiffs.forEach(diff => aggregatedDiffs.add(diff))
+      }
+      if (hasOwnDiffs) {
+        addOwnDiffs(node, diffProperty, aggregatedDiffs)
+      }
+      if (aggregatedDiffs.size > 0) {
+        node[aggregatedDiffProperty] = aggregatedDiffs
+        aggregatedDiffsByNode.set(node, aggregatedDiffs)
+      } else if (aggregatedDiffProperty in node) {
+        delete node[aggregatedDiffProperty]
+      }
+    } else if (childrenDiffSets.length === 1) {
+      const [singleChildDiffs] = childrenDiffSets
+      node[aggregatedDiffProperty] = singleChildDiffs
+      aggregatedDiffsByNode.set(node, singleChildDiffs)
+    } else if (aggregatedDiffProperty in node) {
+      delete node[aggregatedDiffProperty]
+    }
+  }
+
+  function finalizeCycleGroupNodes(cycleGroupRoot: Record<PropertyKey, unknown>): void {
     let cycleGroupStartIndex = unresolvedNodesStack.length - 1
-    while (unresolvedNodesStack[cycleGroupStartIndex] !== currentNode) {
+    while (unresolvedNodesStack[cycleGroupStartIndex] !== cycleGroupRoot) {
       cycleGroupStartIndex--
     }
     const cycleGroupNodes = unresolvedNodesStack.splice(cycleGroupStartIndex)
@@ -358,8 +368,7 @@ export function aggregateDiffsWithRollup(
       if (!cycleGroupHasOwnDiffs && hasAnyOwnDiff(cycleGroupNode, diffProperty)) {
         cycleGroupHasOwnDiffs = true
       }
-      const cycleGroupNodeChildValues = Array.isArray(cycleGroupNode) ? cycleGroupNode : Object.values(cycleGroupNode)
-      for (const childValue of cycleGroupNodeChildValues) {
+      for (const childValue of getDirectChildValues(cycleGroupNode)) {
         if (isObject(childValue) && !cycleGroupNodeSet.has(childValue)) {
           const externalChildAggregatedDiffs = aggregatedDiffsByNode.get(childValue)
           if (externalChildAggregatedDiffs && externalChildAggregatedDiffs.size > 0) {
@@ -396,8 +405,6 @@ export function aggregateDiffsWithRollup(
         delete cycleGroupNode[aggregatedDiffProperty]
       }
     }
-
-    return lowlink
   }
 
   depthFirstSearch(obj)
@@ -439,6 +446,10 @@ const HTTP_METHODS_SET = new Set(Object.values(OpenAPIV3.HttpMethods) as string[
 
 export const isValidHttpMethod = (method: string): method is OpenAPIV3.HttpMethods => {
   return HTTP_METHODS_SET.has(method)
+}
+
+function getDirectChildValues(node: Record<PropertyKey, unknown>): unknown[] {
+  return Array.isArray(node) ? node : Object.values(node)
 }
 
 function hasAnyOwnDiff(node: Record<PropertyKey, unknown>, diffProperty: PropertyKey): boolean {

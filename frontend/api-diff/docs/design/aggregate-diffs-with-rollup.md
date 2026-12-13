@@ -84,40 +84,43 @@ These variables live in `aggregateDiffsWithRollup` and are shared across all rec
 | `currentNode` | `Record<PropertyKey, unknown>` | Object or array currently visited by `depthFirstSearch`. |
 | `discoveryIndex` | `number` | Discovery index assigned to `currentNode` when `depthFirstSearch(currentNode)` starts (`nextDiscoveryIndex++`). |
 | `lowlink` | `number` | Tarjan's low-link value: smallest `discoveryIndex` reachable from `currentNode` via descendant edges and back-edges to nodes still on `unresolvedNodesStack`. |
-| `currentChildValues` | `unknown[]` | Direct values of `currentNode`: `currentNode` itself when `Array.isArray(currentNode)` is `true`, otherwise `Object.values(currentNode)`. |
-| `childValue` | `unknown` | Current element iterated from `currentChildValues` (or `cycleGroupNodeChildValues`), narrowed to an object by `isObject(childValue)`. |
+| `childValue` | `unknown` | Current element iterated from `getDirectChildValues(currentNode)` (or `getDirectChildValues(cycleGroupNode)`), narrowed to an object by `isObject(childValue)`. |
 | `childVisitState` | `number \| undefined` | Value of `visitStateByNode.get(childValue)` before descending into `childValue`. |
 | `childLowlink` | `number` | Return value of `depthFirstSearch(childValue)`. |
 | `childAggregatedDiffs` | `Set<Diff> \| undefined` | Finalized diff set read from `aggregatedDiffsByNode.get(childValue)` during `depthFirstSearch`. |
-| `childrenDiffSets` | `Set<Diff>[]` | Non-empty finalized child diff sets collected during `depthFirstSearch(currentNode)`; used only if `currentNode` closes as a singleton SCC. |
+| `childrenDiffSets` | `Set<Diff>[]` | Non-empty finalized child diff sets collected during `depthFirstSearch(currentNode)`; passed to `finalizeSingletonNode` if `currentNode` closes as a singleton SCC. |
 
 ### SCC finalization variables
 
 | Identifier | Scope | Type | Description |
 | --- | --- | --- | --- |
-| `hasOwnDiffs` | Singleton SCC | `boolean` | Result of `hasAnyOwnDiff(currentNode, diffProperty)`. |
-| `childDiffs` | Singleton SCC | `Set<Diff>` | Current element iterated from `childrenDiffSets` while building `aggregatedDiffs`. |
-| `aggregatedDiffs` | Singleton and multi-node SCC | `Set<Diff>` | Newly allocated union of child diff sets and own diffs. |
-| `singleChildDiffs` | Singleton SCC | `Set<Diff>` | Sole entry of `childrenDiffSets` reused directly when `currentNode` has no own diffs and `childrenDiffSets.length === 1`. |
-| `cycleGroupStartIndex` | Multi-node SCC | `number` | Index in `unresolvedNodesStack` where `currentNode` sits; used to slice all cycle-group nodes off the top of `unresolvedNodesStack`. |
-| `cycleGroupNodes` | Multi-node SCC | `Record<PropertyKey, unknown>[]` | All nodes belonging to the closed cycle group (`unresolvedNodesStack.splice(cycleGroupStartIndex)`). |
-| `cycleGroupNodeSet` | Multi-node SCC | `Set<Record<PropertyKey, unknown>>` | Membership lookup set built from `cycleGroupNodes` to separate internal cycle edges from external children. |
-| `cycleGroupNode` | Multi-node SCC | `Record<PropertyKey, unknown>` | Current node iterated from `cycleGroupNodes`. |
-| `cycleGroupNodeHasOwnDiffs` | Multi-node SCC (flowchart) | `boolean` | Result of `hasAnyOwnDiff(cycleGroupNode, diffProperty)` while scanning `cycleGroupNodes`. |
-| `cycleGroupNodeChildValues` | Multi-node SCC | `unknown[]` | Direct values of `cycleGroupNode` (`Array.isArray(cycleGroupNode) ? cycleGroupNode : Object.values(cycleGroupNode)`). |
-| `externalChildAggregatedDiffs` | Multi-node SCC | `Set<Diff> \| undefined` | Finalized diff set read from `aggregatedDiffsByNode.get(childValue)` for a child outside `cycleGroupNodeSet`. |
-| `externalChildrenDiffSets` | Multi-node SCC | `Set<Set<Diff>>` | Distinct non-empty finalized `Set<Diff>` results reachable from `cycleGroupNodes` via children outside `cycleGroupNodeSet`. |
-| `externalChildDiffs` | Multi-node SCC | `Set<Diff>` | Current element iterated from `externalChildrenDiffSets` while building `aggregatedDiffs`. |
-| `cycleGroupHasOwnDiffs` | Multi-node SCC | `boolean` | `true` if at least one `cycleGroupNode` in `cycleGroupNodes` has own diffs under `diffProperty`. |
-| `cycleGroupAggregatedDiffs` | Multi-node SCC | `Set<Diff> \| undefined` | Final `Set<Diff>` assigned to every `cycleGroupNode` in `cycleGroupNodes`, or `undefined` if the cycle group has no reachable diffs. |
-| `singleExternalChildDiffs` | Multi-node SCC | `Set<Diff>` | Sole entry of `externalChildrenDiffSets` reused directly when `!cycleGroupHasOwnDiffs` and `externalChildrenDiffSets.size === 1`. |
+| `node` | `finalizeSingletonNode` | `Record<PropertyKey, unknown>` | Singleton SCC node passed from `depthFirstSearch`. |
+| `hasOwnDiffs` | `finalizeSingletonNode` | `boolean` | Result of `hasAnyOwnDiff(node, diffProperty)`. |
+| `childDiffs` | `finalizeSingletonNode` | `Set<Diff>` | Current element iterated from `childrenDiffSets` while building `aggregatedDiffs`. |
+| `aggregatedDiffs` | `finalizeSingletonNode` and `finalizeCycleGroupNodes` | `Set<Diff>` | Newly allocated union of child diff sets and own diffs. |
+| `singleChildDiffs` | `finalizeSingletonNode` | `Set<Diff>` | Sole entry of `childrenDiffSets` reused directly when `node` has no own diffs and `childrenDiffSets.length === 1`. |
+| `cycleGroupRoot` | `finalizeCycleGroupNodes` | `Record<PropertyKey, unknown>` | Root node of the closed multi-node SCC passed from `depthFirstSearch`. |
+| `cycleGroupStartIndex` | `finalizeCycleGroupNodes` | `number` | Index in `unresolvedNodesStack` where `cycleGroupRoot` sits; used to slice all cycle-group nodes off the top of `unresolvedNodesStack`. |
+| `cycleGroupNodes` | `finalizeCycleGroupNodes` | `Record<PropertyKey, unknown>[]` | All nodes belonging to the closed cycle group (`unresolvedNodesStack.splice(cycleGroupStartIndex)`). |
+| `cycleGroupNodeSet` | `finalizeCycleGroupNodes` | `Set<Record<PropertyKey, unknown>>` | Membership lookup set built from `cycleGroupNodes` to separate internal cycle edges from external children. |
+| `cycleGroupNode` | `finalizeCycleGroupNodes` | `Record<PropertyKey, unknown>` | Current node iterated from `cycleGroupNodes`. |
+| `cycleGroupNodeHasOwnDiffs` | `finalizeCycleGroupNodes` (flowchart) | `boolean` | Result of `hasAnyOwnDiff(cycleGroupNode, diffProperty)` while scanning `cycleGroupNodes`. |
+| `externalChildAggregatedDiffs` | `finalizeCycleGroupNodes` | `Set<Diff> \| undefined` | Finalized diff set read from `aggregatedDiffsByNode.get(childValue)` for a child outside `cycleGroupNodeSet`. |
+| `externalChildrenDiffSets` | `finalizeCycleGroupNodes` | `Set<Set<Diff>>` | Distinct non-empty finalized `Set<Diff>` results reachable from `cycleGroupNodes` via children outside `cycleGroupNodeSet`. |
+| `externalChildDiffs` | `finalizeCycleGroupNodes` | `Set<Diff>` | Current element iterated from `externalChildrenDiffSets` while building `aggregatedDiffs`. |
+| `cycleGroupHasOwnDiffs` | `finalizeCycleGroupNodes` | `boolean` | `true` if at least one `cycleGroupNode` in `cycleGroupNodes` has own diffs under `diffProperty`. |
+| `cycleGroupAggregatedDiffs` | `finalizeCycleGroupNodes` | `Set<Diff> \| undefined` | Final `Set<Diff>` assigned to every `cycleGroupNode` in `cycleGroupNodes`, or `undefined` if the cycle group has no reachable diffs. |
+| `singleExternalChildDiffs` | `finalizeCycleGroupNodes` | `Set<Diff>` | Sole entry of `externalChildrenDiffSets` reused directly when `!cycleGroupHasOwnDiffs` and `externalChildrenDiffSets.size === 1`. |
 
 ### Functions and helper subroutines
 
 | Function | Description |
 | --- | --- |
 | `aggregateDiffsWithRollup(obj, diffProperty, aggregatedDiffProperty)` | Public entry point. Initializes traversal state, invokes `depthFirstSearch(obj)`, and returns `aggregatedDiffsByNode.get(obj)`. |
-| `depthFirstSearch(currentNode)` | Recursive Tarjan DFS step. Explores `currentNode`, updates `lowlink`, finalizes the SCC when `lowlink === discoveryIndex`, and returns `lowlink`. |
+| `depthFirstSearch(currentNode)` | Recursive Tarjan DFS step. Explores `currentNode`, updates `lowlink`, delegates SCC finalization when `lowlink === discoveryIndex`, and returns `lowlink`. |
+| `finalizeSingletonNode(node, childrenDiffSets)` | Pops a singleton SCC from `unresolvedNodesStack`, computes or reuses its `Set<Diff>`, writes or deletes `node[aggregatedDiffProperty]`, and records it in `aggregatedDiffsByNode`. |
+| `finalizeCycleGroupNodes(cycleGroupRoot)` | Pops a multi-node SCC rooted at `cycleGroupRoot`, collects all own diffs and external child diff sets, and assigns one shared `Set<Diff>` (or clears stale entries) on every node in the cycle group. |
+| `getDirectChildValues(node)` | Returns `node` itself when `Array.isArray(node)` is `true`, otherwise `Object.values(node)`. |
 | `isObject(value)` | Returns `true` when `typeof value === 'object' && value !== null` (covers plain objects and arrays). |
 | `hasAnyOwnDiff(node, diffProperty)` | Returns `true` if `diffProperty in node`, `node[diffProperty]` is an object, and it contains at least one own enumerable key whose value is not `undefined`. |
 | `addOwnDiffs(node, diffProperty, targetDiffs)` | Copies every defined own enumerable `Diff` value from `node[diffProperty]` into `targetDiffs`. |
@@ -141,19 +144,21 @@ Key mechanics:
    caller.
 3. **SCC root detection (`lowlink === discoveryIndex`):** When `lowlink === discoveryIndex`, `currentNode` is the root
    of a maximal SCC.
-   - **Singleton SCC fast path (`unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode`):** Applies to
-     every acyclic node and to a 1-node self-loop (`a.self = a`) with no other cycle members. Because no other node sits
-     above `currentNode` on `unresolvedNodesStack`, all non-self children have already finished and been collected in
-     `childrenDiffSets`. When `currentNode` has no own diffs and exactly one non-empty child diff set, `currentNode`
-     reuses that `Set<Diff>` reference directly.
-   - **Multi-node SCC path (`unresolvedNodesStack[unresolvedNodesStack.length - 1] !== currentNode`):** Pops
-     `currentNode` and every node above it on `unresolvedNodesStack` into `cycleGroupNodes` and marks all of them
-     `NODE_AGGREGATION_FINISHED`. Every child `childValue` of any `cycleGroupNode` with
-     `!cycleGroupNodeSet.has(childValue)` is guaranteed to be `NODE_AGGREGATION_FINISHED` already (otherwise
-     `cycleGroupNode` would have reached a node deeper on `unresolvedNodesStack` with index `< discoveryIndex`,
-     contradicting `lowlink === discoveryIndex`). Scanning `cycleGroupNodes` therefore gathers all own diffs and all
-     finalized external child diff sets into one shared `cycleGroupAggregatedDiffs`, which is written to every node in
-     `cycleGroupNodes` (or clears stale `aggregatedDiffProperty` keys if empty).
+   - **Singleton SCC fast path (`finalizeSingletonNode` when
+     `unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode`):** Applies to every acyclic node and to a
+     1-node self-loop (`a.self = a`) with no other cycle members. Because no other node sits above `currentNode` on
+     `unresolvedNodesStack`, all non-self children have already finished and been collected in `childrenDiffSets`. When
+     `node` has no own diffs and exactly one non-empty child diff set, `node` reuses that `Set<Diff>` reference
+     directly.
+   - **Multi-node SCC path (`finalizeCycleGroupNodes` when
+     `unresolvedNodesStack[unresolvedNodesStack.length - 1] !== currentNode`):** Pops `cycleGroupRoot` and every node
+     above it on `unresolvedNodesStack` into `cycleGroupNodes` and marks all of them `NODE_AGGREGATION_FINISHED`. Every
+     child `childValue` returned by `getDirectChildValues(cycleGroupNode)` with `!cycleGroupNodeSet.has(childValue)` is
+     guaranteed to be `NODE_AGGREGATION_FINISHED` already (otherwise `cycleGroupNode` would have reached a node deeper
+     on `unresolvedNodesStack` with index `< discoveryIndex`, contradicting `lowlink === discoveryIndex`). Scanning
+     `cycleGroupNodes` therefore gathers all own diffs and all finalized external child diff sets into one shared
+     `cycleGroupAggregatedDiffs`, which is written to every node in `cycleGroupNodes` (or clears stale
+     `aggregatedDiffProperty` keys if empty).
 4. **Re-run isolation via `aggregatedDiffsByNode`:** Reading child diff sets from the call-local `aggregatedDiffsByNode`
    map instead of `childValue[aggregatedDiffProperty]` ensures a second invocation on the same mutated graph cannot read
    stale entries left behind by a prior call.
@@ -183,8 +188,8 @@ flowchart TD
     Enter(["Start: depthFirstSearch(currentNode)"])
     AssignIndex["discoveryIndex = nextDiscoveryIndex++; lowlink = discoveryIndex"]
     MarkOnStack["visitStateByNode.set(currentNode, discoveryIndex); unresolvedNodesStack.push(currentNode)"]
-    PrepLoop{{"childrenDiffSets = []; currentChildValues = Array.isArray(currentNode) ? currentNode : Object.values(currentNode)"}}
-    NextChild{"Next childValue in currentChildValues?"}
+    PrepLoop{{"childrenDiffSets = []"}}
+    NextChild{"Next childValue in getDirectChildValues(currentNode)?"}
     IsChildObj{"isObject(childValue)?"}
     ReadState["childVisitState = visitStateByNode.get(childValue)"]
     StateSwitch{"childVisitState"}
@@ -205,8 +210,8 @@ flowchart TD
     CheckSccRoot{"lowlink === discoveryIndex?"}
     RetNonRoot(["Return lowlink"])
     CheckSingleton{"unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode?"}
-    CallSingleton[["Finalize singleton SCC (Flowchart 3)"]]
-    CallMulti[["Finalize multi-node SCC (Flowchart 4)"]]
+    CallSingleton[["finalizeSingletonNode(currentNode, childrenDiffSets) (Flowchart 3)"]]
+    CallMulti[["finalizeCycleGroupNodes(currentNode) (Flowchart 4)"]]
     RetRoot(["Return lowlink"])
 
     Enter --> AssignIndex --> MarkOnStack --> PrepLoop --> NextChild
@@ -237,32 +242,32 @@ flowchart TD
     CheckSingleton -- "No" --> CallMulti --> RetRoot
 ```
 
-### Flowchart 3: Finalize singleton SCC
+### Flowchart 3: Finalize singleton SCC (`finalizeSingletonNode(node, childrenDiffSets)`)
 
 Invoked from Flowchart 2 when `lowlink === discoveryIndex` and
 `unresolvedNodesStack[unresolvedNodesStack.length - 1] === currentNode`.
 
 ```mermaid
 flowchart TD
-    SStart(["Start: Finalize singleton SCC"])
-    SPop["unresolvedNodesStack.pop(); visitStateByNode.set(currentNode, NODE_AGGREGATION_FINISHED)"]
-    SCallHasOwn[["hasOwnDiffs = hasAnyOwnDiff(currentNode, diffProperty)"]]
+    SStart(["Start: finalizeSingletonNode(node, childrenDiffSets)"])
+    SPop["unresolvedNodesStack.pop(); visitStateByNode.set(node, NODE_AGGREGATION_FINISHED)"]
+    SCallHasOwn[["hasOwnDiffs = hasAnyOwnDiff(node, diffProperty)"]]
     SNeedMerge{"hasOwnDiffs or childrenDiffSets.length > 1?"}
 
     SInitSet{{"aggregatedDiffs = new Set()"}}
     SNextChildSet{"Next childDiffs in childrenDiffSets?"}
     SAddChildSet["aggregatedDiffs.add(each diff in childDiffs)"]
     SCheckOwn{"hasOwnDiffs?"}
-    SCallAddOwn[["addOwnDiffs(currentNode, diffProperty, aggregatedDiffs)"]]
+    SCallAddOwn[["addOwnDiffs(node, diffProperty, aggregatedDiffs)"]]
     SCheckSize{"aggregatedDiffs.size > 0?"}
-    SWriteNew["currentNode[aggregatedDiffProperty] = aggregatedDiffs; aggregatedDiffsByNode.set(currentNode, aggregatedDiffs)"]
+    SWriteNew["node[aggregatedDiffProperty] = aggregatedDiffs; aggregatedDiffsByNode.set(node, aggregatedDiffs)"]
 
     SCheckSingle{"childrenDiffSets.length === 1?"}
-    SWriteReuse["singleChildDiffs = childrenDiffSets[0]; currentNode[aggregatedDiffProperty] = singleChildDiffs; aggregatedDiffsByNode.set(currentNode, singleChildDiffs)"]
+    SWriteReuse["singleChildDiffs = childrenDiffSets[0]; node[aggregatedDiffProperty] = singleChildDiffs; aggregatedDiffsByNode.set(node, singleChildDiffs)"]
 
     D1(("D1"))
-    SHasStale{"aggregatedDiffProperty in currentNode?"}
-    SDeleteStale["delete currentNode[aggregatedDiffProperty]"]
+    SHasStale{"aggregatedDiffProperty in node?"}
+    SDeleteStale["delete node[aggregatedDiffProperty]"]
     SEnd(["End: Return to depthFirstSearch"])
 
     SStart --> SPop --> SCallHasOwn --> SNeedMerge
@@ -283,16 +288,16 @@ flowchart TD
     SHasStale -- "No" --> SEnd
 ```
 
-### Flowchart 4: Finalize multi-node SCC
+### Flowchart 4: Finalize multi-node SCC (`finalizeCycleGroupNodes(cycleGroupRoot)`)
 
 Invoked from Flowchart 2 when `lowlink === discoveryIndex` and
 `unresolvedNodesStack[unresolvedNodesStack.length - 1] !== currentNode`.
 
 ```mermaid
 flowchart TD
-    MStart(["Start: Finalize multi-node SCC"])
+    MStart(["Start: finalizeCycleGroupNodes(cycleGroupRoot)"])
     MInitStart{{"cycleGroupStartIndex = unresolvedNodesStack.length - 1"}}
-    MFindRoot{"unresolvedNodesStack[cycleGroupStartIndex] !== currentNode?"}
+    MFindRoot{"unresolvedNodesStack[cycleGroupStartIndex] !== cycleGroupRoot?"}
     MDecStart["cycleGroupStartIndex--"]
     MSplice["cycleGroupNodes = unresolvedNodesStack.splice(cycleGroupStartIndex); cycleGroupNodeSet = new Set(cycleGroupNodes)"]
 
@@ -305,8 +310,7 @@ flowchart TD
     MCallHasOwn[["cycleGroupNodeHasOwnDiffs = hasAnyOwnDiff(cycleGroupNode, diffProperty)"]]
     MCheckHasOwn{"cycleGroupNodeHasOwnDiffs?"}
     MSetOwnTrue["cycleGroupHasOwnDiffs = true"]
-    MPrepMemberVals{{"cycleGroupNodeChildValues = Array.isArray(cycleGroupNode) ? cycleGroupNode : Object.values(cycleGroupNode)"}}
-    MNextVal{"Next childValue in cycleGroupNodeChildValues?"}
+    MNextVal{"Next childValue in getDirectChildValues(cycleGroupNode)?"}
     MCheckExt{"isObject(childValue) and !cycleGroupNodeSet.has(childValue)?"}
     MGetExtRollup["externalChildAggregatedDiffs = aggregatedDiffsByNode.get(childValue)"]
     MCheckExtSize{"externalChildAggregatedDiffs !== undefined and externalChildAggregatedDiffs.size > 0?"}
@@ -342,11 +346,10 @@ flowchart TD
 
     MNextScan -- "Yes" --> MCheckOwnYet
     MCheckOwnYet -- "Yes" --> MCallHasOwn --> MCheckHasOwn
-    MCheckHasOwn -- "Yes" --> MSetOwnTrue --> MPrepMemberVals
-    MCheckHasOwn -- "No" --> MPrepMemberVals
-    MCheckOwnYet -- "No" --> MPrepMemberVals
+    MCheckHasOwn -- "Yes" --> MSetOwnTrue --> MNextVal
+    MCheckHasOwn -- "No" --> MNextVal
+    MCheckOwnYet -- "No" --> MNextVal
 
-    MPrepMemberVals --> MNextVal
     MNextVal -- "Yes" --> MCheckExt
     MCheckExt -- "No" --> MNextVal
     MCheckExt -- "Yes" --> MGetExtRollup --> MCheckExtSize
@@ -409,12 +412,12 @@ flowchart LR
 2. `box.properties`, `box`, `Holder.properties`, and `Holder` each compute `lowlink = 0 < discoveryIndex`, so all four
    remain on `unresolvedNodesStack` without writing empty rollups.
 3. `oneOf` then visits `oneOf[1]` (`changedVariant`). Because `changedVariant` has no back-edge, it closes immediately
-   via Flowchart 3 (singleton SCC fast path) with `Set{ diff }` and transitions to `NODE_AGGREGATION_FINISHED` (`-1`).
+   via `finalizeSingletonNode` (Flowchart 3) with `Set{ diff }` and transitions to `NODE_AGGREGATION_FINISHED` (`-1`).
 4. Control returns to `Offering` (`lowlink === discoveryIndex === 0`). Because
-   `unresolvedNodesStack[unresolvedNodesStack.length - 1]` is `box.properties` (not `Offering`), `Offering` runs
-   Flowchart 4 (multi-node SCC path): it pops all seven cycle-group nodes together, reads the finalized `Set{ diff }`
-   from external child `changedVariant`, and assigns that shared `Set` to `Offering`, `Holder`, `box`, and the
-   intermediate containers.
+   `unresolvedNodesStack[unresolvedNodesStack.length - 1]` is `box.properties` (not `Offering`), `Offering` calls
+   `finalizeCycleGroupNodes` (Flowchart 4): it pops all seven cycle-group nodes together, reads the finalized
+   `Set{ diff }` from external child `changedVariant`, and assigns that shared `Set` to `Offering`, `Holder`, `box`,
+   and the intermediate containers.
 
 ## Guarantees and trade-offs
 
