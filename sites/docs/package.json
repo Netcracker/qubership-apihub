@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
-    "astro": "7.4.14",
+    "astro": "7.5.0",
     "astro-mermaid": "2.2.1",
     "github-slugger": "2.0.0",
     "mermaid": "11.17.2",
