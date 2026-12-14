@@ -141,7 +141,7 @@
     "typescript": "catalog:",
     "unplugin-fonts": "2.0.0",
     "vite": "catalog:",
-    "ws": "8.23.1"
+    "ws": "8.23.2"
   },
   "eslintConfig": {
     "extends": ".eslintrc.json"
