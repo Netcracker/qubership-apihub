@@ -260,8 +260,8 @@ importers:
         specifier: workspace:^
         version: link:../json-crawl
       fast-equals:
-        specifier: ^6.4.3
-        version: 6.4.3
+        specifier: ^6.4.4
+        version: 6.4.4
     devDependencies:
       '@asyncapi/parser':
         specifier: 3.6.0
@@ -738,8 +738,8 @@ importers:
         specifier: workspace:^
         version: link:../json-crawl
       fast-equals:
-        specifier: ^6.4.3
-        version: 6.4.3
+        specifier: ^6.4.4
+        version: 6.4.4
       flatted:
         specifier: ^3.6.1
         version: 3.6.1
@@ -1335,8 +1335,8 @@ importers:
         specifier: ^0.12.2
         version: 0.12.2
       fast-equals:
-        specifier: ^6.4.3
-        version: 6.4.3
+        specifier: ^6.4.4
+        version: 6.4.4
       fontfaceobserver:
         specifier: ^2.3.0
         version: 2.3.0
@@ -2551,8 +2551,8 @@ importers:
         specifier: ^1.11.23
         version: 1.11.23
       fast-equals:
-        specifier: ^6.4.3
-        version: 6.4.3
+        specifier: ^6.4.4
+        version: 6.4.4
       github-markdown-css:
         specifier: 5.1.0
         version: 5.1.0
@@ -12999,8 +12999,8 @@ packages:
   fast-diff@1.3.0:
     resolution: {integrity: sha512-VxPP4NqbUjj6MaAOafWeUn2cXWLcCtljklUtZf0Ind4XQ+QPtmA0b18zZy0jIQx+ExRVCR/ZQpBmik5lXshNsw==}
 
-  fast-equals@6.4.3:
-    resolution: {integrity: sha512-dn8YBkGiKgFpSyBywebzp7gOG/gTOTTxuFVTyaTM8QtDwUimT/vB5CIOhXYO7abvEXQ5yUAInd79VT7XFNcpcw==}
+  fast-equals@6.4.4:
+    resolution: {integrity: sha512-/vnng5tjhhCKynETvbDGPQi8hYr1owoZLZZTjQ9+xnTKC55Fhz1MQBo79O4vyaFI3kR8AfkN1BpLpGq8LGPkkQ==}
     engines: {node: '>=6.0.0'}
 
   fast-fifo@1.3.2:
@@ -36674,7 +36674,7 @@ snapshots:
 
   fast-diff@1.3.0: {}
 
-  fast-equals@6.4.3: {}
+  fast-equals@6.4.4: {}
 
   fast-fifo@1.3.2: {}
 
