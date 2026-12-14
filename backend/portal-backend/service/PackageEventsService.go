@@ -23,7 +23,8 @@ import (
 const (
 	topicInitRetryDelay        = 10 * time.Second
 	packageEventsChannelBuffer = 10
-	packageEventsMaxLifetime   = 30 * time.Minute
+	// Below StreamingResponseWriteDeadline and the nginx timeout, so that the stream can end cleanly.
+	packageEventsMaxLifetime   = 25 * time.Minute
 	packageEventsAccessTimeout = 30 * time.Second
 	packageEventNewVersion     = "new-version"
 	packageEventNewRevision    = "new-revision"
@@ -267,7 +268,7 @@ func (s *packageEventsServiceImpl) deliverToStreams(packageId string, event view
 	}
 }
 
-func (s *packageEventsServiceImpl) listen(message olric.DTopicMessage) {
+func (s *packageEventsServiceImpl) onVersionPublishedEvent(message olric.DTopicMessage) {
 	str, ok := message.Message.(string)
 	if !ok {
 		log.Warnf("PackageEventsService: unexpected %s event %+v, skipping", VersionPublishedTopicName, message.Message)
@@ -315,7 +316,7 @@ func (s *packageEventsServiceImpl) onPackageLifecycleEvent(message olric.DTopicM
 
 func (s *packageEventsServiceImpl) start() {
 	s.addTopicListener(PackageLifecycleTopicName, s.onPackageLifecycleEvent)
-	s.addTopicListener(VersionPublishedTopicName, s.listen)
+	s.addTopicListener(VersionPublishedTopicName, s.onVersionPublishedEvent)
 }
 
 func (s *packageEventsServiceImpl) addTopicListener(topicName string, listener func(olric.DTopicMessage)) {

@@ -184,7 +184,7 @@ func TestPackageEventsService_DeliversToMatchingPackageWithEventType(t *testing.
 		}
 
 		for _, m := range messages {
-			svc.listen(olric.DTopicMessage{Message: m.raw})
+			svc.onVersionPublishedEvent(olric.DTopicMessage{Message: m.raw})
 			for i, ch := range []<-chan PackageEvent{ch1, ch2} {
 				if got := <-ch; got != m.want {
 					t.Errorf("subscriber %d got %+v, want %+v", i+1, got, m.want)
@@ -232,7 +232,7 @@ func TestPackageEventsService_SkipsInitiatorStreams(t *testing.T) {
 			EventName: packageEventNewVersion,
 			Data:      view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 1, Status: "draft"},
 		}
-		svc.listen(olric.DTopicMessage{
+		svc.onVersionPublishedEvent(olric.DTopicMessage{
 			Message: `{"EventId":"evt-1","PackageId":"pkg-1","Version":"2026.4","Revision":1,"Status":"draft","CreatedBy":"user-1"}`,
 		})
 		if got, ok := <-user2Ch; !ok || got != wantByUser1 {
@@ -251,7 +251,7 @@ func TestPackageEventsService_SkipsInitiatorStreams(t *testing.T) {
 			EventName: packageEventNewRevision,
 			Data:      view.PackageVersionPublishedEvent{Version: "2026.4", Revision: 2, Status: "release"},
 		}
-		svc.listen(olric.DTopicMessage{
+		svc.onVersionPublishedEvent(olric.DTopicMessage{
 			Message: `{"EventId":"evt-2","PackageId":"pkg-1","Version":"2026.4","Revision":2,"Status":"release","CreatedBy":"user-2"}`,
 		})
 		for i, ch := range []<-chan PackageEvent{user1Ch1, user1Ch2} {

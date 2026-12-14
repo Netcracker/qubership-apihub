@@ -107,7 +107,7 @@ retire or narrow that polling path as part of the same work; until then both mec
    - Authentication and read permission match other package APIs.
    - The server sends **no** event on connect; it may send `: ping` keep-alive comments about every 25
      seconds.
-   - The server closes the stream after at most **30 minutes** or when the session JWT expires; the Portal
+   - The server closes the stream after at most **25 minutes** or when the session JWT expires; the Portal
      **reconnects** while the user remains in **N**.
 2. If the user navigates to another package, dashboard, or leaves entity context, the Portal **closes** the
    stream for the previous `packageId` and opens a new one when a new entity context applies.

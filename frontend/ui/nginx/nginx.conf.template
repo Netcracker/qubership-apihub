@@ -63,6 +63,8 @@ http {
         ''      close;
     }
 
+    # The server listens on one port, so $server_port gives every request the same key: the zone counts
+    # all package events streams of this nginx, across workers.
     limit_conn_zone $server_port zone=package_events:1m;
 
     server {
@@ -110,8 +112,8 @@ http {
             proxy_intercept_errors off;
         }
 
-        # Long-lived backend streams (MCP streamable HTTP, AI chat SSE, package events SSE).
-        # Keep these locations before the generic /api proxy below.
+        # Long-lived backend streams (MCP streamable HTTP, AI chat SSE).
+        # Keep this location before the generic /api proxy below.
         location ~ ^/api/v1/(?:mcp(?:/|$)|ai-chat/chats/[^/]+/messages/stream$) {
             add_header Cache-Control "no-store" always;
             add_header X-Accel-Buffering       "no"                              always;
@@ -136,8 +138,14 @@ http {
             proxy_intercept_errors off;
         }
 
+        # Package events SSE. Every open Portal page of a package holds one stream, so the number of streams
+        # grows with open tabs. limit_conn caps them per replica and answers 503 above the cap, so the streams
+        # cannot use up worker_connections for the rest of the UI. One stream holds two connections, one to the
+        # client and one to the backend, so 1000 streams take 2000 of the 4096 worker_connections even when one
+        # worker serves all of them. Change the cap and worker_connections together.
+        # Keep this location before the generic /api proxy below.
         location ~ ^/api/v1/packages/[^/]+/events$ {
-            limit_conn package_events ${PACKAGE_EVENTS_STREAM_LIMIT};
+            limit_conn package_events 1000;
             add_header Cache-Control "no-store" always;
             add_header X-Accel-Buffering       "no"                              always;
             add_header X-Content-Type-Options  "nosniff"                         always;

@@ -23,7 +23,7 @@ func NewPackageNotificationService(op cache.OlricProvider) PackageNotificationSe
 		ready: make(chan struct{}),
 	}
 	utils.SafeAsync(func() {
-		trh.initVersionPublishedDTopic()
+		trh.initDTopics()
 	})
 	return &trh
 }
@@ -35,8 +35,8 @@ type PackageNotificationService interface {
 
 type packageNotificationServiceImpl struct {
 	op                    cache.OlricProvider
-	olricC                *olric.Olric
 	versionPublishedTopic *olric.DTopic
+	packageLifecycleTopic *olric.DTopic
 	ready                 chan struct{}
 }
 
@@ -44,6 +44,8 @@ const (
 	VersionPublishedTopicName = "version-published"
 	PackageLifecycleTopicName = "package-lifecycle"
 	topicConcurrency          = 10000
+	topicInitAttempts         = 3
+	topicInitAttemptDelay     = 10 * time.Second
 )
 
 func (t *packageNotificationServiceImpl) SendVersionPublishedNotification(ctx context.Context, packageId string, version string, revision int, status string, createdBy string) error {
@@ -81,34 +83,41 @@ func (t *packageNotificationServiceImpl) SendVersionPublishedNotification(ctx co
 
 func (t *packageNotificationServiceImpl) SendPackageLifecycleNotification(packageId string, eventType view.PackageLifecycleEventType) {
 	utils.SafeAsync(func() {
+		<-t.ready
+		if t.packageLifecycleTopic == nil {
+			log.Errorf("Failed to send '%s' event for package %s: %s DTopic is not initialized", eventType, packageId, PackageLifecycleTopicName)
+			return
+		}
 		jsonMsg, err := json.Marshal(view.PackageLifecycleNotification{PackageId: packageId, EventType: eventType})
 		if err != nil {
 			log.Errorf("Failed to marshal '%s' event for package %s: %v", eventType, packageId, err)
 			return
 		}
-		topic, err := t.op.Get().NewDTopic(PackageLifecycleTopicName, topicConcurrency, olric.UnorderedDelivery)
-		if err != nil {
-			log.Errorf("Failed to create DTopic %s: %v", PackageLifecycleTopicName, err)
-			return
-		}
-		if err = topic.Publish(string(jsonMsg)); err != nil {
+		if err = t.packageLifecycleTopic.Publish(string(jsonMsg)); err != nil {
 			log.Errorf("Failed to send '%s' event for package %s: %v", eventType, packageId, err)
 		}
 	})
 }
 
-func (t *packageNotificationServiceImpl) initVersionPublishedDTopic() {
-	var err error
-	for attempt := 1; attempt < 4; attempt++ {
-		t.olricC = t.op.Get()
-		topicName := VersionPublishedTopicName
-		t.versionPublishedTopic, err = t.olricC.NewDTopic(topicName, topicConcurrency, olric.UnorderedDelivery)
-		if err != nil {
-			log.Errorf("Failed to create DTopic %s (attempt %d): %s", VersionPublishedTopicName, attempt, err.Error())
-			time.Sleep(10 * time.Second)
-			continue
+// initDTopics gets the handles of both DTopics once at startup and then closes t.ready.
+// A topic that fails every attempt stays nil, and sending to it returns or logs an error.
+func (t *packageNotificationServiceImpl) initDTopics() {
+	defer close(t.ready)
+	olricC := t.op.Get()
+	t.versionPublishedTopic = newDTopicWithRetry(olricC, VersionPublishedTopicName)
+	t.packageLifecycleTopic = newDTopicWithRetry(olricC, PackageLifecycleTopicName)
+}
+
+func newDTopicWithRetry(olricC *olric.Olric, topicName string) *olric.DTopic {
+	for attempt := 1; attempt <= topicInitAttempts; attempt++ {
+		topic, err := olricC.NewDTopic(topicName, topicConcurrency, olric.UnorderedDelivery)
+		if err == nil {
+			return topic
 		}
-		break
+		log.Errorf("Failed to create DTopic %s (attempt %d): %v", topicName, attempt, err)
+		if attempt < topicInitAttempts {
+			time.Sleep(topicInitAttemptDelay)
+		}
 	}
-	close(t.ready)
+	return nil
 }

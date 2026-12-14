@@ -158,7 +158,7 @@ The server closes a stream in the cases below. After that, the client reconnects
 
 | Why the server closes the stream | Response to the reconnect request |
 |----------------------------------|-----------------------------------|
-| The stream reached its maximum lifetime of 30 minutes | `200` and a new stream |
+| The stream reached its maximum lifetime of 25 minutes | `200` and a new stream |
 | The JWT that opened the stream expired | `401`; after the session refreshes, `200` and a new stream |
 | The JWT or API key was revoked, or the personal access token was deleted or expired (checked on the next event) | `401` |
 | The caller lost read permission for the package (checked on the next event) | `404` for a user or personal access token, `403` for an API key |
@@ -199,7 +199,7 @@ data: {"version":"2026.3","revision":4,"status":"release"}
 - No initial event is sent on connect; headers are flushed immediately.
 - `: ping` is a keep-alive comment sent every 25 seconds without an event. It keeps proxies from closing an idle
   stream and lets the client detect a broken connection.
-- The server ends a stream after 30 minutes at most, or earlier when the JWT expires.
+- The server ends a stream after 25 minutes at most, or earlier when the JWT expires.
 
 Backend errors (`401`, `403`, `404`, `500`) are returned before the stream starts as a standard JSON error body. `301`
 is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body:
@@ -247,7 +247,7 @@ the moment of publication:
 - If a bulk access check query fails or reaches its 30-second timeout, the backend logs one error, skips the event, and
   keeps open streams connected so clients do not reconnect at once against a failing database.
 - A missed notification is accepted by design: for `version-published`, the user misses a toast; for
-  `package-lifecycle`, an open stream stays open until its 30-minute lifetime or JWT expiry.
+  `package-lifecycle`, an open stream stays open until its 25-minute lifetime or JWT expiry.
 
 ## 6. Security
 
@@ -268,8 +268,8 @@ the moment of publication:
   stream opened with a JWT, it also checks in Olric that the JWT is not revoked before it sends the event, and closes
   the stream if the JWT is revoked or the check fails. For an idle stream, lost permission or an invalid credential is
   detected when the next event arrives.
-- **Stream lifetime.** No stream lives longer than 30 minutes, matching the 30-minute streaming write deadline. A
-  stream opened with a JWT also closes when the JWT expires.
+- **Stream lifetime.** No stream lives longer than 25 minutes. This is below the 30-minute streaming write deadline, so
+  that the stream can end cleanly. A stream opened with a JWT also closes when the JWT expires.
 - **Minimal payload.** Events contain only `version`, `revision`, and `status`. The Portal fetches full version data
   through ordinary authenticated requests.
 
@@ -283,7 +283,7 @@ the moment of publication:
 | Backend write deadline | 30-minute streaming write deadline instead of the 5-minute default |
 | Backend request timeout | Exempt (`RequestTimeoutMiddleware` skips the route) |
 | UI nginx | Served by a dedicated streaming location with compression and buffering off |
-| UI nginx stream limit | `limit_conn package_events ${PACKAGE_EVENTS_STREAM_LIMIT}` in that location |
+| UI nginx stream limit | `limit_conn package_events 1000` in that location |
 | Ingress | No change: `: ping` every 25 seconds stays within existing idle timeouts |
 
 The backend sets no stream count limit; UI nginx enforces the cap per UI replica.
@@ -293,10 +293,10 @@ The backend sets no stream count limit; UI nginx enforces the cap per UI replica
 | Parameter | Value |
 |-----------|-------|
 | Keep-alive interval | 25 seconds |
-| Maximum stream lifetime | 30 minutes, or JWT expiry if earlier |
+| Maximum stream lifetime | 25 minutes, or JWT expiry if earlier |
 | Per-stream channel buffer | 10 events (drops new events when full) |
 | Bulk access check timeout | 30 seconds |
-| Stream limit per UI nginx replica | 1000 by default (`PACKAGE_EVENTS_STREAM_LIMIT` / `qubershipApihubUi.env.packageEventsStreamLimit`) |
+| Stream limit per UI nginx replica | 1000, fixed in `nginx.conf.template`; scale with the number of UI replicas |
 | UI nginx `worker_connections` | 4096; one SSE stream holds two nginx connections |
 
 ### 7.3 Metrics
