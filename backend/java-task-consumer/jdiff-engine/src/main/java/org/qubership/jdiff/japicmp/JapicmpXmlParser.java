@@ -53,6 +53,10 @@ public final class JapicmpXmlParser {
         String semverVerdict = mapSemver(attr(root, "semanticVersioning"));
 
         List<ApiChange> changes = new ArrayList<>();
+        java.util.Set<String> nonApiClasses = new java.util.HashSet<>();
+        if (newJar != null) {
+            nonApiClasses.addAll(NonApiClassIndex.fromJar(newJar));
+        }
         Element classesEl = firstChild(root, "classes");
         if (classesEl != null) {
             for (Element classEl : childElements(classesEl, "class")) {
@@ -69,7 +73,20 @@ public final class JapicmpXmlParser {
                 changes.set(i, change.withEnumConstant(enumConstants.isEnumConstant(change.className(), change.name())));
             }
         }
+        changes.removeIf(change -> nonApiClasses.contains(change.className()));
         return new JapicmpResult(oldVersion, newVersion, semverVerdict, changes);
+    }
+
+    /** Parses a comparison report and filters local/anonymous classes found in either jar. */
+    public static JapicmpResult parse(Path xmlFile, boolean includeUnchanged, Path oldJar, Path newJar) {
+        JapicmpResult result = parse(xmlFile, includeUnchanged, newJar);
+        if (oldJar == null) {
+            return result;
+        }
+        java.util.Set<String> nonApiClasses = new java.util.HashSet<>(NonApiClassIndex.fromJar(oldJar));
+        nonApiClasses.addAll(NonApiClassIndex.fromJar(newJar));
+        return new JapicmpResult(result.oldVersion(), result.newVersion(), result.semverVerdict(),
+                result.changes().stream().filter(change -> !nonApiClasses.contains(change.className())).toList());
     }
 
     private static void processClass(Element classEl, boolean includeUnchanged, List<ApiChange> changes) {
