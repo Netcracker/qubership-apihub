@@ -112,8 +112,18 @@ func (c comparisonRepositoryImpl) ListNestedClassChanges(ctx context.Context, co
 		SELECT
 			class_id,
 			min(kind) AS kind,
-			bool_or(coalesce(method_id, '') = '' AND change_type = 'added') AS added,
-			bool_or(coalesce(method_id, '') = '' AND change_type = 'removed') AS removed,
+			bool_or(
+				coalesce(method_id, '') = ''
+				AND details->>'elementType' IN ('CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD')
+				AND coalesce(details->>'member', '') = ''
+				AND (details->>'status' = 'NEW' OR change_type = 'added')
+			) AS added,
+			bool_or(
+				coalesce(method_id, '') = ''
+				AND details->>'elementType' IN ('CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD')
+				AND coalesce(details->>'member', '') = ''
+				AND (details->>'status' = 'REMOVED' OR change_type = 'removed')
+			) AS removed,
 			min(CASE severity WHEN 'breaking' THEN 0 WHEN 'non-breaking' THEN 1 ELSE 2 END) AS severity_rank
 		FROM library_version_changes
 		WHERE comparison_id = ? AND class_id LIKE ? AND class_id NOT LIKE ?
