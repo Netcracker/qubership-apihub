@@ -19,6 +19,7 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `analyze-migration` | `analyze-migration/` | Analyse an APIHub operations migration and investigate build errors |
 | `apihub-design-authoring` | `apihub-design-authoring/` | T1/T2/T3 FD, Figma mockups, mockup sync, API trace |
 | `apihub-autonomous-agent` | `apihub-autonomous-agent/` | Skills of the AI Autonomous agent: issue analysis, bug fix, task, pull request review, CI failure triage |
+| `apihub-dependency-cleanup` | `apihub-dependency-cleanup/` | Safe dependency pruning, lockfile diffing, deploy verification, and UI singleton checks |
 
 ## One manifest for the whole repository
 
