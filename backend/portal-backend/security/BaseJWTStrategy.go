@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
 	"github.com/shaj13/go-guardian/v2/auth"
 	"github.com/shaj13/libcache"
 )
@@ -42,7 +43,7 @@ func (b baseJWTStrategyImpl) Authenticate(ctx goctx.Context, r *http.Request) (a
 		if !ok {
 			return nil, auth.NewTypeError("authentication failed:", (*auth.Info)(nil), v)
 		}
-		tokenCreationTimestamp, _ := strconv.ParseInt(info.GetExtensions().Get(TokenIssuedAtExt), 0, 64)
+		tokenCreationTimestamp, _ := strconv.ParseInt(info.GetExtensions().Get(secctx.TokenIssuedAtExt), 0, 64)
 		revoked, err := b.jwtValidator.IsTokenRevoked(ctx, info.GetID(), tokenCreationTimestamp)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check access token revocation: %w", err)

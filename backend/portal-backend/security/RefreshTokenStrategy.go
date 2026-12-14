@@ -49,7 +49,7 @@ func (r refreshTokenStrategyImpl) Authenticate(ctx goctx.Context, req *http.Requ
 		if !ok {
 			return nil, auth.NewTypeError("authentication failed:", (*auth.Info)(nil), v)
 		}
-		tokenCreationTimestamp, _ := strconv.ParseInt(info.GetExtensions().Get(TokenIssuedAtExt), 0, 64)
+		tokenCreationTimestamp, _ := strconv.ParseInt(info.GetExtensions().Get(secctx.TokenIssuedAtExt), 0, 64)
 		revoked, err := r.jwtValidator.IsTokenRevoked(ctx, info.GetID(), tokenCreationTimestamp)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check refresh token revocation for %s: %w", info.GetID(), err)

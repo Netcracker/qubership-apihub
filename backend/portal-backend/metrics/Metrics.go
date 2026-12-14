@@ -189,6 +189,20 @@ var AiChatsCreatedTotal = prometheus.NewCounter(
 	},
 )
 
+var PackageEventsOpenStreams = prometheus.NewGauge(
+	prometheus.GaugeOpts{
+		Name: "apihub_package_events_open_streams",
+		Help: "Number of open package events streams.",
+	},
+)
+
+var PackageEventsSentTotal = prometheus.NewCounter(
+	prometheus.CounterOpts{
+		Name: "apihub_package_events_sent_total",
+		Help: "Number of publication events sent on package events streams.",
+	},
+)
+
 func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(TotalRequests)
 	prometheus.Register(HttpDuration)
@@ -213,4 +227,7 @@ func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(MCPSessionsTotal)
 	prometheus.Register(AiChatMessagesSentTotal)
 	prometheus.Register(AiChatsCreatedTotal)
+
+	prometheus.Register(PackageEventsOpenStreams)
+	prometheus.Register(PackageEventsSentTotal)
 }

@@ -14,9 +14,10 @@ import (
 
 type createPackageRepoStub struct {
 	repository.PublishedRepository
-	parent        *entity.PackageEntity
-	getPackageErr error
-	created       *entity.PackageEntity
+	parent           *entity.PackageEntity
+	getPackageErr    error
+	deletePackageErr error
+	created          *entity.PackageEntity
 }
 
 func (s *createPackageRepoStub) GetPackage(context.Context, string) (*entity.PackageEntity, error) {
@@ -34,6 +35,14 @@ func (s *createPackageRepoStub) CreatePackage(_ context.Context, pkg *entity.Pac
 
 func (s *createPackageRepoStub) GetParentsForPackage(context.Context, string, bool) ([]entity.PackageEntity, error) {
 	return []entity.PackageEntity{*s.parent}, nil
+}
+
+func (s *createPackageRepoStub) GetPackageReferencingDashboards(context.Context, string) ([]entity.DashboardReferenceEntity, error) {
+	return nil, nil
+}
+
+func (s *createPackageRepoStub) DeletePackage(context.Context, string, string) (int, error) {
+	return 0, s.deletePackageErr
 }
 
 type createPackageUserRepoStub struct {
@@ -177,6 +186,52 @@ func TestCreatePackageParentLookupFailures(t *testing.T) {
 			}
 			if result != nil || repo.created != nil {
 				t.Fatal("a failed parent lookup must not create a child")
+			}
+		})
+	}
+}
+
+func TestDeletePackageSendsLifecycleNotification(t *testing.T) {
+	const packageId = "AB.CD"
+	deleteErr := errors.New("delete failed")
+
+	tests := []struct {
+		name      string
+		deleteErr error
+	}{
+		{name: "deletion succeeds"},
+		{name: "deletion fails", deleteErr: deleteErr},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &createPackageRepoStub{
+				parent:           &entity.PackageEntity{Id: packageId, Kind: entity.KIND_PACKAGE, ParentId: "AB"},
+				deletePackageErr: tc.deleteErr,
+			}
+			notifSvc := &packageNotificationStub{}
+			svc := packageServiceImpl{
+				publishedRepo:              repo,
+				atService:                  createPackageActivityServiceStub{},
+				packageNotificationService: notifSvc,
+			}
+
+			err := svc.DeletePackage(context.Background(), packageId)
+			if tc.deleteErr != nil {
+				if !errors.Is(err, tc.deleteErr) {
+					t.Fatalf("DeletePackage error = %v, want %v", err, tc.deleteErr)
+				}
+				if len(notifSvc.lifecycleNotifications) != 0 {
+					t.Fatalf("expected no lifecycle notifications, got %+v", notifSvc.lifecycleNotifications)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("DeletePackage: %v", err)
+			}
+			want := view.PackageLifecycleNotification{PackageId: packageId, EventType: view.PackageDeleted}
+			if len(notifSvc.lifecycleNotifications) != 1 || notifSvc.lifecycleNotifications[0] != want {
+				t.Fatalf("lifecycle notifications = %+v, want [%+v]", notifSvc.lifecycleNotifications, want)
 			}
 		})
 	}
