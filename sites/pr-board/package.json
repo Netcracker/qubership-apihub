@@ -62,7 +62,7 @@
     "lint:fix": "pnpm run lint --fix"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
     "@fontsource/ibm-plex-sans": "5.3.0",
     "dompurify": "3.5.1",
     "marked": "18.2.1",
