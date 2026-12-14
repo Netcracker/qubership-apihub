@@ -49,7 +49,7 @@ import { format } from '@netcracker/qubership-apihub-ui-shared/utils/strings'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import type { FC } from 'react'
 import { memo, useCallback, useEffect } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import { useNavigation } from '../../../../NavigationProvider'
 import { useBackwardLocation } from '../../../useBackwardLocation'

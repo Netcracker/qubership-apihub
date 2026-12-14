@@ -2,7 +2,7 @@ import { ExportSettingsDialog } from '@portal/components/ExportSettingsDialog/ui
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { DocumentPreviewCard } from './DocumentPreviewCard'
 import { SpecToolbar } from './SpecToolbar'
 import { PAGE_TITLES } from '@portal/routes/pageTitles'

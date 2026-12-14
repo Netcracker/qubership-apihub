@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { DiffType } from '@netcracker/qubership-apihub-api-diff'
 
@@ -105,10 +105,10 @@ async function getDdlEntityChanges(
     severity,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const fullVersion = await getFullVersion({ packageKey, versionKey }, signal)
-  const versionId = encodeURIComponent(fullVersion.version)
-  const encodedDdlEntityId = encodeURIComponent(ddlEntityId)
+  const versionId = fullVersion.version
+  const encodedDdlEntityId = ddlEntityId
   const severityDto = replaceStringDiffTypeForDTO(severity)
 
   const queryParams = optionalSearchParams({

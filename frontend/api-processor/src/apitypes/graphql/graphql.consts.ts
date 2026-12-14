@@ -1,7 +1,7 @@
 import { ResolvedVersionDocument, ZippableDocument } from '../../types'
 import { NORMALIZE_OPTIONS, ORIGINS_SYMBOL } from '../../consts'
 import { NormalizeOptions } from '@netcracker/qubership-apihub-api-unifier'
-import { DirectiveLocation } from 'graphql/language'
+import { DirectiveLocation } from 'graphql'
 
 export const GRAPHQL_DOCUMENT_TYPE = {
   SCHEMA: 'graphql-schema',

@@ -20,7 +20,7 @@ import type { HasNextPage, IsFetchingNextPage, IsLoading } from '@netcracker/qub
 import { useCurrentPackage } from '@portal/components/CurrentPackageProvider'
 import { DASHBOARD_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import {
@@ -106,7 +106,7 @@ export const DeprecatedOperationsTable: FC<DeprecatedOperationsTabProps> = memo<
                   title={<DeprecatedInfo info={deprecatedInfo}/>}
                   placement="right"
                 >
-                  <InfoContextIcon />
+                  <InfoIcon color="action" fontSize="small" />
                 </Tooltip>
               )}
             </Box>

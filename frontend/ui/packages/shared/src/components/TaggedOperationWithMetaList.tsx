@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import Box from '@mui/material/Box'
 import type { OperationData, OperationsGroupedByTag } from '../entities/operations'
 import { LoadingIndicator } from './LoadingIndicator'

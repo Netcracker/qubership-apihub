@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useVersionWithRevision } from '../useVersionWithRevision'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackageVersionConfig, PackageVersionConfigDto } from '@portal/entities/package-version-config'
@@ -32,8 +32,8 @@ async function getConfig(
   versionKey: Key,
   signal?: AbortSignal,
 ): Promise<PackageVersionConfigDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/config'
   return await portalRequestJson<PackageVersionConfigDto>(

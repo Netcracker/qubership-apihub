@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import React, { memo } from 'react'
 import { Box } from '@mui/material'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDocument } from '../useDocument'
 import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'
 import { useSchemaViewMode } from './useSchemaViewMode'

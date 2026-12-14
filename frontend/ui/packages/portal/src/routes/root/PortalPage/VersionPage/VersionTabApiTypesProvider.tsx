@@ -1,5 +1,5 @@
 import { createContext, type FC, memo, type PropsWithChildren, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 

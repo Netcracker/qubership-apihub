@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
 import { Box, Card, CardContent, Grid, ListItem, ListItemText, Typography } from '@mui/material'
-import { NavLink, useParams } from 'react-router-dom'
+import { NavLink, useParams } from 'react-router'
 
 import type {
   ChangeSummary,

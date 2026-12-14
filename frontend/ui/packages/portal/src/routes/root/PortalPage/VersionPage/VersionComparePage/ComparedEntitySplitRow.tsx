@@ -7,7 +7,7 @@ import type { ActionType, ChangeSeverity } from '@netcracker/qubership-apihub-ui
 import { ACTION_TYPE_COLOR_MAP } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { FC, ReactNode } from 'react'
 import { memo } from 'react'
-import { NavLink, type To } from 'react-router-dom'
+import { NavLink, type To } from 'react-router'
 
 export type ComparedEntitySplitRowProps = TestableProps & {
   rowKey: string

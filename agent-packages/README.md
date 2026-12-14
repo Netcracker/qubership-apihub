@@ -20,6 +20,7 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `apihub-dependency-update-review` | `apihub-dependency-update-review/` | Review dependency update PRs, research compatibility, and submit review decisions |
 | `apihub-design-authoring` | `apihub-design-authoring/` | T1/T2/T3 FD, Figma mockups, mockup sync, API trace |
 | `apihub-autonomous-agent` | `apihub-autonomous-agent/` | Skills of the AI Autonomous agent: issue analysis, bug fix, task, pull request review, CI failure triage |
+| `apihub-dependency-cleanup` | `apihub-dependency-cleanup/` | Safe dependency pruning, lockfile diffing, deploy verification, and UI singleton checks |
 
 ## One manifest for the whole repository
 

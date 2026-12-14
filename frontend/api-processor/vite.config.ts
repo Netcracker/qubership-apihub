@@ -36,6 +36,8 @@ export default defineConfig({
       // etc.) is bundled inside ddlapi/parser, so we never reference it directly here.
       external: [
         '@asyncapi/parser',
+        // Hosts use graphql to introspect the exported schema, which requires the same GraphQLSchema class.
+        /^graphql(\/.*)?$/,
         /^@netcracker\/qubership-apihub-ddlapi(\/.*)?$/,
       ],
     },

@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-07T15:25:45.856669+00:00'
+generated_at: '2026-12-14T12:03:55.107306+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - agent-skills
@@ -854,6 +854,25 @@ dependencies:
   source: local
   local_path: ./backend/portal-backend/agent-packages/apihub-backend-self-review
   content_hash: sha256:ca72bf6b167ccbeb0604f5579799e0fa1d44e4ebfa050023d078cddd4d52d4ec
+- repo_url: _local/apihub-dependency-cleanup
+  name: apihub-dependency-cleanup
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/apihub-dependency-cleanup
+  - .agents/skills/apihub-dependency-cleanup/SKILL.md
+  - .claude/rules/apihub-dependency-cleanup.md
+  - .claude/skills/apihub-dependency-cleanup
+  - .claude/skills/apihub-dependency-cleanup/SKILL.md
+  - .cursor/rules/apihub-dependency-cleanup.mdc
+  deployed_file_hashes:
+    .agents/skills/apihub-dependency-cleanup/SKILL.md: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
+    .claude/rules/apihub-dependency-cleanup.md: sha256:311baa919b51beeb1f500cf5585750209e9b35a344a8e011135c46603ac257f8
+    .claude/skills/apihub-dependency-cleanup/SKILL.md: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
+    .cursor/rules/apihub-dependency-cleanup.mdc: sha256:2d0a973285aefb2534387fe7848a69dba125d9a6133665746df2571b4a8c8975
+  source: local
+  local_path: ./agent-packages/apihub-dependency-cleanup
+  content_hash: sha256:08aa2898fc4d834f0a857d1cce91f018fbe315790556ef6a9bfcaf186285e23e
 - repo_url: _local/apihub-dependency-update-review
   name: apihub-dependency-update-review
   version: 0.1.0
@@ -2867,6 +2886,24 @@ deployments:
   content_hash: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/apihub-dependency-cleanup
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-dependency-cleanup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/apihub-dependency-update-review
   runtime: null
   scope: project
@@ -3945,6 +3982,15 @@ deployments:
   - ./backend/portal-backend/agent-packages/apihub-backend-self-review
   active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
   content_hash: sha256:9dce6e1a81d7ea715e3a774d41690d009836eb271c0857ddf4fe3e37796adb9c
+- kind: project-relative
+  target: claude
+  value: .claude/rules/apihub-dependency-cleanup.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: sha256:311baa919b51beeb1f500cf5585750209e9b35a344a8e011135c46603ac257f8
 - kind: project-relative
   target: claude
   value: .claude/rules/apihub-deployment-authoring.md
@@ -5513,6 +5559,24 @@ deployments:
   content_hash: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
 - kind: project-relative
   target: claude
+  value: .claude/skills/apihub-dependency-cleanup
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-dependency-cleanup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: sha256:ddc234bb7a07b5d1b0c70a5b7952fe7e970c62256d4a9ef235b7c610e878b959
+- kind: project-relative
+  target: claude
   value: .claude/skills/apihub-dependency-update-review
   runtime: null
   scope: project
@@ -6591,6 +6655,15 @@ deployments:
   - ./backend/portal-backend/agent-packages/apihub-backend-self-review
   active_owner: ./backend/portal-backend/agent-packages/apihub-backend-self-review
   content_hash: sha256:f56872596e0fcd67fe8696cf4cbdc3471a6ab9e922a55342260e6ba7c8e025b0
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/apihub-dependency-cleanup.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-dependency-cleanup
+  active_owner: ./agent-packages/apihub-dependency-cleanup
+  content_hash: sha256:2d0a973285aefb2534387fe7848a69dba125d9a6133665746df2571b4a8c8975
 - kind: project-relative
   target: cursor
   value: .cursor/rules/apihub-deployment-authoring.mdc

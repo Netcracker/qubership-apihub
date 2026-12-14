@@ -25,7 +25,7 @@ import { VersionFieldErrorIndicator } from './ErrorIndicators/VersionFieldErrorI
 import { VersionSelectorAutocomplete } from './Autocompletes/VersionSelectorAutocomplete'
 import { useVersionProblemDetails } from '../hooks/versions/useVersionProblemDetails'
 import { VERSION_PROBLEM_DIALOG_SURFACE } from '../hooks/versions/versionProblemDetails'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackageSearchParam } from '../hooks/routes/package/usePackageSearchParam'
 import type { TestableProps } from './Testable'
 

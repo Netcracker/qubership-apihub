@@ -1,7 +1,7 @@
 import { Box, styled } from '@mui/material'
 import { type FC, memo } from 'react'
 import { Marker } from 'react-mark.js'
-import type { To } from 'react-router-dom'
+import type { To } from 'react-router'
 
 import { VersionStatusChip } from '@netcracker/qubership-apihub-ui-shared/components/VersionStatusChip'
 import { SpecLogo } from '@netcracker/qubership-apihub-ui-shared/components/SpecLogo'

@@ -2,7 +2,7 @@ import type { Key } from '@portal/entities/keys'
 import { portalRequestJson } from '@portal/utils/requests'
 import { useQuery } from '@tanstack/react-query'
 import { useVersionWithRevision } from '../../useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 import type { OperationGroup } from '@netcracker/qubership-apihub-ui-shared/entities/operation-groups'
@@ -31,8 +31,8 @@ export async function getOperationGroups(
   packageKey: Key,
   version: Key,
 ): Promise<OperationGroup[]> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
 
   const pathPattern = '/packages/:packageId/versions/:versionId'
   const result = await portalRequestJson<OperationDetails>(

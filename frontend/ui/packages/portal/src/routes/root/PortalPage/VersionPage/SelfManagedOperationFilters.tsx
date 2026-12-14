@@ -1,5 +1,5 @@
 import { type FC, memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { OperationFilters } from '@netcracker/qubership-apihub-ui-shared/components/OperationFilters/OperationFilters'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'

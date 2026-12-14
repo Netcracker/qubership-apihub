@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useVersionWithRevision } from '../../../useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type {
   VersionDeprecatedSummary,
@@ -41,8 +41,8 @@ export async function getDeprecatedSummary(
   versionKey: Key,
   signal?: AbortSignal,
 ): Promise<VersionDeprecatedSummaryDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId/deprecated/summary'
   return await portalRequestJson<VersionDeprecatedSummaryDto>(
