@@ -291,8 +291,8 @@ importers:
         specifier: 0.9.1
         version: 0.9.1(eslint@8.57.1(supports-color@10.2.2))
       fast-json-patch:
-        specifier: 3.1.2
-        version: 3.1.2
+        specifier: 3.1.3
+        version: 3.1.3
       graphql:
         specifier: 16.12.0
         version: 16.12.0
@@ -1647,8 +1647,8 @@ importers:
         specifier: 'catalog:'
         version: 10.6.9(eslint@8.48.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       fast-json-patch:
-        specifier: ^3.1.2
-        version: 3.1.2
+        specifier: ^3.1.3
+        version: 3.1.3
       graphql:
         specifier: 16.12.0
         version: 16.12.0
@@ -14056,8 +14056,8 @@ packages:
   fast-json-parse@1.0.3:
     resolution: {integrity: sha512-FRWsaZRWEJ1ESVNbDWmsAlqDk96gPQezzLghafp5J4GUKjbCz3OkAHuZs5TuPEtkbVQERysLp9xv6c24fBm8Aw==}
 
-  fast-json-patch@3.1.2:
-    resolution: {integrity: sha512-Dhr5mVii8hIvjkp0Xdrun9B3GlXe3j+L4Ymv8J0h3Di996xoBi8qSDQ/sqSNKZd1NEqx55ZfcseG1MphW7MkHg==}
+  fast-json-patch@3.1.3:
+    resolution: {integrity: sha512-Z9RYMY9uZEL5cRwwTkYIbavE0fKOnbqptnosQHPMTPr5hZDI4slZr8CRTdDwqwNgvL4e0VVGhKUVSQB7Ip4AKw==}
 
   fast-json-stable-stringify@2.1.0:
     resolution: {integrity: sha512-lhd/wF+Lk98HZoTCtlVraHtfh5XYijIjalXck7saUtuanSDyLMxnHhSXEDJqHxD7msR8D0uCmqlkwjCV8xvwHw==}
@@ -39743,7 +39743,7 @@ snapshots:
 
   fast-json-parse@1.0.3: {}
 
-  fast-json-patch@3.1.2: {}
+  fast-json-patch@3.1.3: {}
 
   fast-json-stable-stringify@2.1.0: {}
 
