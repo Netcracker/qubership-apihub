@@ -289,8 +289,8 @@ func TestNewAiOasExecutorSelectsProviderClient(t *testing.T) {
 				t.Fatalf("expected model %q, got %q", tt.wantModel, exec.GetModel())
 			}
 			_, _, err = exec.LintOperationForDoc(context.Background(), testLintOperationId, `{"paths":{}}`, view.AiRuleset{Prompt: "p"})
-			if err == nil || !strings.Contains(err.Error(), tt.wantCallErrSub) {
-				t.Fatalf("expected call error containing %q, got %v", tt.wantCallErrSub, err)
+			if err == nil || !strings.Contains(exception.FormatErrorWithDebug(err), tt.wantCallErrSub) {
+				t.Fatalf("expected call error with debug containing %q, got %s", tt.wantCallErrSub, exception.FormatErrorWithDebug(err))
 			}
 		})
 	}

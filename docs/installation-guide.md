@@ -397,6 +397,9 @@ insufficient.
 | `linters.ai.deduplication.criteriaPrompt` | No | Built-in criterion | Rule that decides whether two AI linter issues at the same path describe the same problem; appended to the built-in deduplication instructions |
 | `linters.ai.deduplication.requestTokenBudget` | No | `24000` | Estimated input tokens per deduplication request, including the system prompt; minimum `4000`. Larger groups of issues are split into several requests |
 | `linters.ai.deduplication.maxCompletionTokens` | No | `12000` | Maximum completion tokens for one deduplication request (`max_completion_tokens`); minimum `1000` |
+| `validationRetry.enabled` | No | `true` | Enable automatic delayed retry of failed validations with retriable errors |
+| `validationRetry.maxAttempts` | No | `3` | Maximum number of automatic retries per validation process; minimum `1` |
+| `validationRetry.retryDelay` | No | `5m` | Delay before the first retry, doubled for each next attempt (for example `5m`, `10m`, `20m`); minimum `1s` |
 | `olric.discoveryMode` | No | `local` | Olric discovery: `local` (single pod) or `lan` (multi-pod) |
 | `olric.replicaCount` | No | `1` | Olric replica count |
 | `olric.namespace` | No | — | Olric discovery namespace (set by Helm to the release namespace) |

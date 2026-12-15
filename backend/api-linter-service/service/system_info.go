@@ -57,6 +57,7 @@ type SystemInfoService interface {
 	GetAiLinterDeduplicationConfig() config.AIDeduplicationConfig
 	GetSpectralLinterWorkers() int
 	IsSpectralLinterOptional() bool
+	GetValidationRetryConfig() config.ValidationRetryConfig
 
 	SetProductionMode(apihubClient client.ApihubClient)
 	IsProductionMode() bool
@@ -125,6 +126,9 @@ func setDefaults() {
 	viper.SetDefault("linters.ai.deduplication.criteriaPrompt", defaultAiDeduplicationCriteriaPrompt)
 	viper.SetDefault("linters.ai.deduplication.requestTokenBudget", 24000)
 	viper.SetDefault("linters.ai.deduplication.maxCompletionTokens", 12000)
+	viper.SetDefault("validationRetry.enabled", true)
+	viper.SetDefault("validationRetry.maxAttempts", 3)
+	viper.SetDefault("validationRetry.retryDelay", "5m")
 }
 
 type systemInfoServiceImpl struct {
@@ -276,6 +280,10 @@ func (s *systemInfoServiceImpl) GetSpectralLinterWorkers() int {
 
 func (s *systemInfoServiceImpl) IsSpectralLinterOptional() bool {
 	return s.config.Linters.Spectral.Optional
+}
+
+func (s *systemInfoServiceImpl) GetValidationRetryConfig() config.ValidationRetryConfig {
+	return s.config.ValidationRetry
 }
 
 func (s *systemInfoServiceImpl) SetProductionMode(apihubClient client.ApihubClient) {
