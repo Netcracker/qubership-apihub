@@ -29,6 +29,8 @@
     "lint:fix": "pnpm run lint:check -- --fix"
   },
   "dependencies": {
+    "@emotion/react": "11.10.6",
+    "@emotion/styled": "11.10.6",
     "@graphql-tools/merge": "^9.0.4",
     "@mui/icons-material": "5.11.9",
     "@mui/lab": "5.0.0-alpha.120",
@@ -51,7 +53,7 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "7.39.7",
     "react-router": "7.18.7",
-    "react-use": "^17.6.0",
+    "react-use": "^17.6.1",
     "ts-event-bus": "4.1.1",
     "uuid": "^11.1.0"
   },

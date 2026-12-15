@@ -16,7 +16,12 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
   const mutationionsCount = Object.keys(schema.mutations || {}).length
   const subscriptionsCount = Object.keys(schema.subscriptions || {}).length
 
-  if (!queriesCount && !mutationionsCount && !subscriptionsCount) { return }
+  if (!queriesCount && !mutationionsCount && !subscriptionsCount) {
+    // GraphQL SDL requires at least one root operation type in a `schema` block, so emit `extend schema` to keep schema directives.
+    return Object.keys(schema.directives ?? {}).length > 0
+      ? `extend schema${printUsedDirectives(schema.directives, schema.components)}`
+      : undefined
+  }
 
   // Use the original root type names if available, otherwise fall back to standard names
   const queryTypeName = schema.queryTypeName || GRAPH_QL_QUERY_TYPE_NAME_DEFAULT
@@ -30,8 +35,9 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
   // Emit an explicit schema definition if any of:
   // 1. there's a description, or
   // 2. non-standard root type names are used (not Query/Mutation/Subscription), or
-  // 3. a non-root type is named like a default root (see hasNamedTypeUsingDefaultRootName).
-  if (schema.description || hasCustomRootTypes || hasNamedTypeUsingDefaultRootName(schema.components)) {
+  // 3. a non-root type is named like a default root (see hasNamedTypeUsingDefaultRootName), or
+  // 4. schema directives must be retained.
+  if (schema.description || hasCustomRootTypes || hasNamedTypeUsingDefaultRootName(schema.components) || Object.keys(schema.directives ?? {}).length > 0) {
     const block = []
     queriesCount && block.push(`  query: ${queryTypeName}`)
     mutationionsCount && block.push(`  mutation: ${mutationTypeName}`)
@@ -39,7 +45,7 @@ export function printSchemaDefinition(schema: GraphApiSchema): Maybe<string> {
     return (
       printDescription(schema.description) +
       'schema' +
-      printUsedDirectives(schema.directives) +
+      printUsedDirectives(schema.directives, schema.components) +
       printBlock(block)
     )
   }
@@ -89,8 +95,7 @@ export function printTypeDefinitions(components: GraphApiComponents = {}): strin
     if (!definitions) { continue }
 
     for (const [name, definition] of Object.entries(definitions)) {
-      // `components` is passed so type-aware default printing can resolve `$ref`s; printers that
-      // have no default values (scalar, union, enum) simply ignore it.
+      // Resolve `$ref`s when printing default values and directive arguments.
       const printed = printType(name, definition, components)
       if (printed) {
         printedTypes.push(printed)

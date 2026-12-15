@@ -10,6 +10,7 @@ export * from './consts'
 export * from './types'
 // what a failed build throws; clients read its lists to report the notifications with the failure
 export { NotificationsError } from './errors'
+export { buildGraphQLSchema } from './apitypes/graphql/graphql-schema'
 export {
   calculateChangeId,
   calculateDiffId,

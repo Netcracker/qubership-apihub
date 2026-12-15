@@ -12,7 +12,7 @@ import type { DeprecatedItem } from '@netcracker/qubership-apihub-ui-shared/enti
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 
 export const DeprecatedItemsSubTable: FC<SubTableProps> = memo<SubTableProps>((
   {
@@ -118,7 +118,7 @@ export const DeprecatedItemsSubTable: FC<SubTableProps> = memo<SubTableProps>((
                     title={<DeprecatedInfo info={deprecatedInfo}/>}
                     placement="right"
                   >
-                    <InfoContextIcon />
+                    <InfoIcon color="action" fontSize="small" />
                   </Tooltip>
                 )}
               </Box>
