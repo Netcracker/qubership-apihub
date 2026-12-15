@@ -11,6 +11,13 @@ database:
   # Mandatory; Password for APIHUB_POSTGRESQL_USERNAME user.; If not set, default value: apihub; Example: apihub_backend_prod_password
   password: 'apihub'
 
+# Section with the integration with the DBaaS operator
+dbaas:
+  # Optional; When true, the database host, port, name, username and password are taken from the Secret created by the DBaaS operator (connectionProperties.json and metadata.json) instead of the database section. The credentials are reread when the Secret changes or when the database rejects the password; If not set, default value: false; Example: true
+  enabled: false
+  # Optional; Directory where the DBaaS Secret is mounted. Used only if dbaas.enabled is true; If not set, the value of the env DBAAS_SECRET_DIR is used; Example: /etc/secrets/dbaas-secrets/apihub-backend-db-admin-secret
+  secretDir: ''
+
 # Section with all security (authentication and authorization) parameters
 security:
   # Optional; Enables production mode - login under local apihub users is prohibited in this mode. In this mode only external IdP auth is possible; If not set, default value: true; Example: true

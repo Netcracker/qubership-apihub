@@ -11,6 +11,13 @@ database:
   # Mandatory; Password for <database.username> user; If not set, default value: apihub_agents_backend; Example: strong-password
   password: ''
 
+# Section with the integration with the DBaaS operator
+dbaas:
+  # Optional; When true, the database host, port, name, username and password are taken from the Secret created by the DBaaS operator (connectionProperties.json and metadata.json) instead of the database section. The credentials are reread when the Secret changes or when the database rejects the password; If not set, default value: false; Example: true
+  enabled: false
+  # Optional; Directory where the DBaaS Secret is mounted. Used only if dbaas.enabled is true; If not set, the value of the env DBAAS_SECRET_DIR is used; Example: /etc/secrets/dbaas-secrets/apihub-backend-db-admin-secret
+  secretDir: ''
+
 # Section with technical parameters
 technicalParameters:
   # Optional; Base path for binary and static files; If not set, default value: .; Example: /app

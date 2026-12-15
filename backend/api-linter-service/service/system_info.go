@@ -101,6 +101,7 @@ const defaultAiDeduplicationCriteriaPrompt = `Two issues describe the same probl
 func setDefaults() {
 	viper.SetDefault("database.host", "localhost")
 	viper.SetDefault("database.port", 5432)
+	viper.SetDefault("dbaas.enabled", false)
 	viper.SetDefault("database.name", "apihub_linter")
 	viper.SetDefault("database.username", "apihub_linter")
 	viper.SetDefault("database.password", "apihub_linter")

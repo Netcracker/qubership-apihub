@@ -220,6 +220,7 @@ func base64EncodedStringDecodeHook() mapstructure.DecodeHookFunc {
 func (g *systemInfoServiceImpl) setDefaults() {
 	viper.SetDefault("database.host", "localhost")
 	viper.SetDefault("database.port", 5432)
+	viper.SetDefault("dbaas.enabled", false)
 	viper.SetDefault("database.name", "apihub")
 	viper.SetDefault("database.username", "apihub")
 	viper.SetDefault("database.password", "apihub")

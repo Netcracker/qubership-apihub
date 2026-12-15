@@ -65,6 +65,7 @@ func getConfigFolder() string {
 func setDefaults() {
 	viper.SetDefault("database.host", "localhost")
 	viper.SetDefault("database.port", 5432)
+	viper.SetDefault("dbaas.enabled", false)
 	viper.SetDefault("database.name", "apihub_agents_backend")
 	viper.SetDefault("database.username", "apihub_agents_backend")
 	viper.SetDefault("database.password", "apihub_agents_backend")

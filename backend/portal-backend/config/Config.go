@@ -11,6 +11,7 @@ import (
 
 type Config struct {
 	Database             DatabaseConfig
+	Dbaas                DbaasConfig
 	Security             SecurityConfig
 	ZeroDayConfiguration ZeroDayConfig
 	TechnicalParameters  TechnicalParameters
@@ -22,6 +23,14 @@ type Config struct {
 	Extensions           []view.Extension
 	Ai                   AIConfig
 	FeatureFlags         FeatureFlagsConfig
+}
+
+// DbaasConfig controls the integration with the DBaaS operator. When Enabled is true, the database
+// connection settings are read from the Secret created for the DatabaseSecretClaim.
+type DbaasConfig struct {
+	Enabled bool
+	// SecretDir is the directory where that Secret is mounted. Falls back to the env DBAAS_SECRET_DIR.
+	SecretDir string
 }
 
 type DatabaseConfig struct {

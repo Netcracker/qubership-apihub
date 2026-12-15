@@ -61,7 +61,7 @@ func main() {
 	r.Use(midldleware.WriteDeadlineMiddleware)
 
 	creds := systemInfoService.GetCreds()
-	cp := db.NewConnectionProvider(creds)
+	cp := db.NewConnectionProvider(creds, service.NewDbCredentialsReloader(systemInfoService, creds))
 	initSrv := makeServer(systemInfoService, r)
 
 	readyChan := make(chan bool)

@@ -108,7 +108,7 @@ func main() {
 
 	creds := systemInfoService.GetCredsFromEnv()
 
-	cp := db.NewConnectionProvider(creds)
+	cp := db.NewConnectionProvider(creds, service.NewDbCredentialsReloader(systemInfoService, creds))
 
 	migrationRunRepository := mRepository.NewMigrationRunRepository(cp)
 	buildCleanupRepository := repository.NewBuildCleanupRepository(cp)
