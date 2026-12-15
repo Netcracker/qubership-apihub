@@ -1,8 +1,6 @@
 import {
-  type AutocompleteInputChangeReason,
   Box,
   Button,
-  debounce,
   styled,
 } from '@mui/material'
 import {
@@ -13,7 +11,6 @@ import {
   useCallback,
   useId,
   useMemo,
-  useState,
 } from 'react'
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
@@ -27,7 +24,6 @@ import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/Sea
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionProblemDetails } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/versionProblemDetails'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
-import { DEFAULT_DEBOUNCE } from '@netcracker/qubership-apihub-ui-shared/utils/constants'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 
 import { EmptyState, FAILED_EMPTY_STATE_VARIANT } from '@agents/components/EmptyState/EmptyState'
@@ -48,7 +44,6 @@ import { useSnapshotBaseline } from './useSnapshotBaseline'
 
 const BASELINE_VERSION_TOOLTIP =
   'Released baseline version to compare against when publishing the selected services in this snapshot.'
-const BASELINE_CHECK_ERROR = 'Cannot check which baseline packages hold this version. Open the list to try again.'
 const SNAPSHOT_CREATION_FAILED_TITLE = 'Snapshot creation failed'
 const SNAPSHOT_CREATION_FAILED_LINES: ReadonlyArray<string> = [
   'The snapshot could not be started.',
@@ -78,24 +73,10 @@ export const CreateSnapshotStep: FC = memo(() => {
   const snapshotNameOptions = useVersionOptions()
   const baselineHintId = useId()
 
-  const [baselineSearch, setBaselineSearch] = useState('')
-  // The debounced setter must stay the same function, or a pending call would set a stale text
-  const setBaselineSearchDebounced = useMemo(() => debounce(setBaselineSearch, DEFAULT_DEBOUNCE), [])
-  const {
-    services,
-    areServicesLoading,
-    options,
-    problem,
-    isSearching,
-    isBaselineChecked,
-    isBaselineCheckFailed,
-    recheckBaseline,
-  } = useSnapshotBaseline(baseline, baselineSearch)
+  const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline)
 
   const nameError = getSnapshotVersionError(name, baseline)
-  // Until the search of the selected version answers, a package that holds the version can lack it, and the split
-  // would put its services under "Not Matching Baseline Version"
-  const canSplitByBaselineVersion = name !== '' && baseline !== '' && isBaselineChecked
+  const canSplitByBaselineVersion = name !== '' && baseline !== ''
 
   const servicesOutsideSnapshots = useMemo(
     () => getServicesOutsideSnapshots(services, snapshotPublications),
@@ -126,25 +107,6 @@ export const CreateSnapshotStep: FC = memo(() => {
   const handleBaselineChange = (_: SyntheticEvent, value: VersionKey | null): void =>
     setCreateSnapshotFormData(formData => ({ ...formData, baseline: value ?? '' }))
 
-  const handleBaselineInputChange = (
-    _: SyntheticEvent,
-    value: string,
-    reason: AutocompleteInputChangeReason,
-  ): void => {
-    // MUI also sets the text when an option is selected; only typed text searches the portal
-    if (reason === 'input') {
-      setBaselineSearchDebounced(value)
-    }
-  }
-
-  const handleBaselineOpen = (): void => {
-    if (isBaselineCheckFailed) {
-      recheckBaseline()
-    }
-  }
-
-  const handleBaselineClose = (): void => setBaselineSearchDebounced('')
-
   // The sections are memoized, so the handler keeps its identity
   const handleSelect = useCallback(
     (selected: ServiceKey[]) => setCreateSnapshotFormData(formData => ({ ...formData, serviceKeys: selected })),
@@ -158,8 +120,6 @@ export const CreateSnapshotStep: FC = memo(() => {
     event.preventDefault()
     createSnapshot({ name: name, baseline: baseline, serviceKeys: selectedServiceKeys })
   }
-
-  const hasBaselineError = problem.hasProblems || isBaselineCheckFailed
 
   if (failedCreateSnapshotOptions) {
     return (
@@ -210,14 +170,7 @@ export const CreateSnapshotStep: FC = memo(() => {
             disabled={isRunning}
             value={baseline || null}
             options={options.versionKeys}
-            loading={isSearching}
-            inputIndicator={
-              <BaselineFieldIndicator
-                problem={problem}
-                isCheckFailed={isBaselineCheckFailed}
-                descriptionId={baselineHintId}
-              />
-            }
+            inputIndicator={<BaselineFieldIndicator problem={problem} descriptionId={baselineHintId} />}
             renderOption={(props, versionKey) => {
               const flags = options.flagsByVersionKey.get(versionKey)
               return (
@@ -244,17 +197,14 @@ export const CreateSnapshotStep: FC = memo(() => {
                 {...params}
                 required
                 label="Baseline Version"
-                error={problem.isBlocking || isBaselineCheckFailed}
+                error={problem.isBlocking}
                 inputProps={{
                   ...params.inputProps,
-                  'aria-describedby': hasBaselineError ? undefined : baselineHintId,
+                  'aria-describedby': problem.hasProblems ? undefined : baselineHintId,
                 }}
               />
             )}
             onChange={handleBaselineChange}
-            onInputChange={handleBaselineInputChange}
-            onOpen={handleBaselineOpen}
-            onClose={handleBaselineClose}
           />
         </StepToolbarFields>
 
@@ -326,22 +276,17 @@ SnapshotCreationFailedState.displayName = 'SnapshotCreationFailedState'
 
 type BaselineFieldIndicatorProps = {
   problem: VersionProblemDetails
-  isCheckFailed: boolean
   descriptionId: string
 }
 
 // The error indicator takes the place of the info icon, so the text of the field keeps its width
 const BaselineFieldIndicator: FC<BaselineFieldIndicatorProps> = memo<BaselineFieldIndicatorProps>(({
   problem,
-  isCheckFailed,
   descriptionId,
 }) => {
   // Every problem of a baseline version blocks it, so the tooltip asks for another version whatever the problem is
   if (problem.hasProblems) {
     return <VersionFieldErrorIndicator problem={problem} tooltip={problem.formHelperText} />
-  }
-  if (isCheckFailed) {
-    return <ErrorIndicator hasProblems tooltip={BASELINE_CHECK_ERROR} data-testid="BaselineCheckErrorIndicator" />
   }
   return (
     <InfoHint

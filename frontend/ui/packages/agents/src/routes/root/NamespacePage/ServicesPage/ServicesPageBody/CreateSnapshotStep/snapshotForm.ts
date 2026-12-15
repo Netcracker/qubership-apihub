@@ -1,13 +1,7 @@
-import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { checkVersionRestrictedSymbols } from '@netcracker/qubership-apihub-ui-shared/utils/validations'
 
-import type { PackageKey, VersionKey } from '@agents/entities/keys'
-import {
-  BASELINE_VERSIONS_PAGE_SIZE,
-  type BaselineVersionSearch,
-  type FoundBaselineVersions,
-  type Service,
-} from '@agents/entities/services'
+import type { VersionKey } from '@agents/entities/keys'
+import type { Service } from '@agents/entities/services'
 import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
 
 export const SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR = 'Snapshot version must not be the same as Baseline Version'
@@ -16,8 +10,6 @@ export type BaselineVersionSplit = Readonly<{
   matching: ReadonlyArray<Service>
   notMatching: ReadonlyArray<Service>
 }>
-
-type ServiceBaseline = NonNullable<Service['baseline']>
 
 /**
  * Returns the error of a snapshot version, or `undefined` for a valid one. An empty version has no error: the field is
@@ -42,86 +34,11 @@ export function splitByBaselineVersion(
   services: ReadonlyArray<Service>,
   baselineVersion: VersionKey,
 ): BaselineVersionSplit {
-  const isMatching = (service: Service): boolean =>
-    baselineVersion === NO_PREVIOUS_VERSION_OPTION || hasVersion(service.baseline, baselineVersion)
+  const isMatching = ({ baseline }: Service): boolean =>
+    baselineVersion === NO_PREVIOUS_VERSION_OPTION ||
+    (baseline?.versions.some(({ versionKey }) => versionKey === baselineVersion) ?? false)
   return {
     matching: services.filter(isMatching),
     notMatching: services.filter(service => !isMatching(service)),
   }
-}
-
-/**
- * Lists the searches of `searchText` in the baseline packages whose release versions discovery may list only in part:
- * the packages with a full page of versions. An empty text searches nothing.
- */
-export function getBaselineSearchesForText(
-  services: ReadonlyArray<Service>,
-  searchText: string,
-): ReadonlyArray<BaselineVersionSearch> {
-  if (searchText === '') {
-    return []
-  }
-  return getFullBaselines(services).map(({ packageKey }) => ({ packageKey: packageKey, textFilter: searchText }))
-}
-
-/**
- * Lists the searches that find out whether the baseline packages hold `versionKey` beyond the versions that discovery
- * lists: one for each package with a full page of versions that lacks it. An empty version and "No previous version"
- * search nothing.
- */
-export function getBaselineSearchesForVersion(
-  services: ReadonlyArray<Service>,
-  versionKey: VersionKey,
-): ReadonlyArray<BaselineVersionSearch> {
-  if (versionKey === '' || versionKey === NO_PREVIOUS_VERSION_OPTION) {
-    return []
-  }
-  return getFullBaselines(services)
-    .filter(baseline => !hasVersion(baseline, versionKey))
-    .map(({ packageKey }) => ({ packageKey: packageKey, textFilter: versionKey }))
-}
-
-/**
- * Adds the found versions of each baseline package to its services, after the versions that discovery lists and
- * without repeating a version. Returns `services` itself when nothing was found, so a memoized consumer keeps it.
- */
-export function getServicesWithFoundVersions(
-  services: ReadonlyArray<Service>,
-  foundVersions: ReadonlyArray<FoundBaselineVersions>,
-): ReadonlyArray<Service> {
-  if (isEmpty(foundVersions)) {
-    return services
-  }
-  return services.map(service => {
-    const { baseline } = service
-    if (!baseline) {
-      return service
-    }
-    const addedVersions = new Map(
-      foundVersions
-        .filter(({ packageKey }) => packageKey === baseline.packageKey)
-        .flatMap(({ versions }) => versions)
-        .filter(({ versionKey }) => !hasVersion(baseline, versionKey))
-        .map(version => [version.versionKey, version] as const),
-    )
-    if (addedVersions.size === 0) {
-      return service
-    }
-    return { ...service, baseline: { ...baseline, versions: [...baseline.versions, ...addedVersions.values()] } }
-  })
-}
-
-function hasVersion(baseline: ServiceBaseline | undefined, versionKey: VersionKey): boolean {
-  return baseline?.versions.some(version => version.versionKey === versionKey) ?? false
-}
-
-// Several services can share a baseline package; each package is searched once
-function getFullBaselines(services: ReadonlyArray<Service>): ReadonlyArray<ServiceBaseline> {
-  const fullBaselinesByPackageKey = new Map<PackageKey, ServiceBaseline>()
-  for (const { baseline } of services) {
-    if (baseline && baseline.versions.length >= BASELINE_VERSIONS_PAGE_SIZE) {
-      fullBaselinesByPackageKey.set(baseline.packageKey, baseline)
-    }
-  }
-  return [...fullBaselinesByPackageKey.values()]
 }

@@ -1,14 +1,9 @@
 import type { DiscoveryStatus } from './statuses'
 import { NONE_DISCOVERY_STATUS } from './statuses'
 import type { AgentKey, NamespaceKey, PackageKey, ServiceKey, VersionKey, WorkspaceKey } from './keys'
-import {
-  RELEASE_VERSION_STATUS,
-  type VersionStatuses,
-} from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
-import type { PackageVersion } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
+import type { VersionStatuses } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { Spec, SpecDto } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { toSpec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
-import { getPackageVersionsList } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/usePackageVersions'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { API_V2, requestJson, requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
@@ -41,18 +36,6 @@ export type BaselineVersion = Readonly<{
   hasErrors: boolean
   changelogHasErrors: boolean
   apiProcessorVersion?: string
-}>
-
-/** A search of the release versions of one baseline package in the portal. */
-export type BaselineVersionSearch = Readonly<{
-  packageKey: PackageKey
-  textFilter: string
-}>
-
-/** The release versions that a search found in one baseline package. */
-export type FoundBaselineVersions = Readonly<{
-  packageKey: PackageKey
-  versions: ReadonlyArray<BaselineVersion>
 }>
 
 export type ServiceDto = Readonly<{
@@ -93,12 +76,6 @@ export const EMPTY_SERVICES: Services = {
 }
 
 export const SERVICE_COMPONENT_LABEL_KEY = 'app.kubernetes.io/component'
-
-/**
- * The number of release versions that discovery lists for a baseline package: the agent reads one page of this size,
- * newest first. A package that lists fewer has no other release version.
- */
-export const BASELINE_VERSIONS_PAGE_SIZE = 100
 
 const DEFAULT_RELEASE_VERSION_PATTERN = '.*'
 
@@ -164,44 +141,6 @@ export async function runServiceDiscovery(
     },
     { basePath: `${prefix}${API_V2}` },
   )
-}
-
-/**
- * Runs each search in the release versions of its baseline package in the portal. Rejects when one search fails, so
- * that the query retries them all: a package left out would put its services under "Not Matching Baseline Version"
- * for a version the package holds.
- */
-export async function findBaselineVersions(
-  searches: ReadonlyArray<BaselineVersionSearch>,
-  signal?: AbortSignal,
-): Promise<ReadonlyArray<FoundBaselineVersions>> {
-  const versionLists = await Promise.all(searches.map(({ packageKey, textFilter }) =>
-    getPackageVersionsList(
-      packageKey,
-      [RELEASE_VERSION_STATUS],
-      textFilter,
-      undefined,
-      undefined,
-      BASELINE_VERSIONS_PAGE_SIZE,
-      0,
-      signal,
-    ),
-  ))
-  return versionLists.map((versions, index) => ({
-    packageKey: searches[index].packageKey,
-    versions: versions.map(toFoundBaselineVersion),
-  }))
-}
-
-function toFoundBaselineVersion(
-  { key, hasErrors, changelogHasErrors, apiProcessorVersion }: PackageVersion,
-): BaselineVersion {
-  return {
-    versionKey: getSplittedVersionKey(key).versionKey,
-    hasErrors: hasErrors ?? false,
-    changelogHasErrors: changelogHasErrors ?? false,
-    apiProcessorVersion: apiProcessorVersion,
-  }
 }
 
 function toBaselineVersion(value: BaselineVersionDto): BaselineVersion {
