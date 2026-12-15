@@ -8,7 +8,9 @@ import {
   GRAPH_API_NODE_KIND_SCALAR,
   GRAPH_API_NODE_KIND_STRING,
   GRAPH_API_NODE_KIND_UNION,
-  GRAPH_API_VERSION
+  GRAPH_API_VERSION,
+  printGraphApi,
+  type GraphApiSchema
 } from '@netcracker/qubership-apihub-graphapi'
 import {
   convertOriginToHumanReadable,
@@ -18,13 +20,27 @@ import {
   NormalizeOptions
 } from '../../src'
 import {
+  buildGraphApi,
   commonOriginsCheck,
   graphapi,
   TEST_DEFAULTS_FLAG,
   TEST_ORIGINS_FLAG,
   TEST_ORIGINS_FOR_DEFAULTS
 } from '../helpers'
-import { DirectiveLocation } from 'graphql'
+import { DirectiveLocation, GraphQLDeprecatedDirective } from 'graphql'
+
+it('preserves explicit built-in directive declarations during validation', () => {
+  const schema = buildGraphApi(`
+    directive @deprecated(reason: String = "No longer supported")
+      on ${GraphQLDeprecatedDirective.locations.join(' | ')}
+  `)
+  const onValidateError = jest.fn()
+
+  const normalized = normalize(schema, { validate: true, onValidateError })
+
+  expect(onValidateError).not.toHaveBeenCalled()
+  expect(printGraphApi(normalized as GraphApiSchema)).toContain('directive @deprecated')
+})
 
 describe('Defaults', () => {
   const NORMALIZE_OPTIONS: NormalizeOptions = {

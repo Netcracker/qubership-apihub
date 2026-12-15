@@ -232,7 +232,10 @@ export const createOperationSpec = (
     ...takeIfDefined(resultOperations.subscriptions ? { subscriptionTypeName: sourceDocument.subscriptionTypeName } : {}),
   }
 
-  const normalizedOperationSpec = pickOperationsByIds(normalizedDocument, operationsIdSet)
+  const normalizedOperationSpec = {
+    ...pickOperationsByIds(normalizedDocument, operationsIdSet),
+    ...takeIfDefined({ directives: normalizedDocument.directives }),
+  }
 
   // Resolve component references from normalizedDocument into result
   calculateSpecRefs(sourceDocument, normalizedOperationSpec, result)

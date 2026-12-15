@@ -80,6 +80,8 @@ export const BUILT_IN_DIRECTIVES = [
 
 export const BUILT_IN_DIRECTIVES_SET = new Set<string>(BUILT_IN_DIRECTIVES)
 
+export const DIRECTIVE_OCCURRENCE_SEPARATOR = '#'
+
 export const GRAPH_API_DIRECTIVE_DEPRECATED_DEFAULT_REASON = 'No longer supported'
 
 export const GRAPH_QL_QUERY_TYPE_NAME_DEFAULT = 'Query'
