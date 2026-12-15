@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -41,5 +42,35 @@ func TestGetPackageMembersUsesSystemKeyAndDecodesInheritedRole(t *testing.T) {
 	if len(member.Roles) != 1 || member.Roles[0].Inheritance == nil ||
 		member.Roles[0].Inheritance.PackageId != "workspace" {
 		t.Errorf("roles = %+v, want inherited viewer role", member.Roles)
+	}
+}
+
+func TestResolveUsersByEmailsUsesSystemKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/internal/users/resolveByEmail" {
+			t.Errorf("path = %q, want internal email resolver", r.URL.Path)
+		}
+		if r.Header.Get("api-key") != "service-key" {
+			t.Errorf("api-key = %q, want service key", r.Header.Get("api-key"))
+		}
+		var body struct {
+			Emails []string `json:"emails"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+		} else if len(body.Emails) != 1 || body.Emails[0] != "ada@example.com" {
+			t.Errorf("emails = %v, want the requested email", body.Emails)
+		}
+		_, _ = w.Write([]byte(`{"users":[{"id":"ada","email":"ADA@example.com","name":"Ada"}]}`))
+	}))
+	defer server.Close()
+
+	apihub := apihubClientImpl{apihubUrl: server.URL, accessToken: "service-key", client: resty.New()}
+	users, err := apihub.ResolveUsersByEmails(secctx.MakeSysadminContext(context.Background()), []string{"ada@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users == nil || len(users.Users) != 1 || users.Users[0].Id != "ada" {
+		t.Fatalf("users = %+v, want resolved user", users)
 	}
 }

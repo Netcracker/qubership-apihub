@@ -221,7 +221,8 @@ func main() {
 	// Members and roles
 	r.HandleFunc("/api/v1/libraries/{libraryId}/availableRoles", authenticator.Secure(memberController.GetAvailableRoles)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/members", authenticator.Secure(memberController.GetMembers)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.PutMember)).Methods(http.MethodPut)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/members", authenticator.Secure(memberController.AddMembers)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.PatchMember)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.DeleteMember)).Methods(http.MethodDelete)
 
 	// Search

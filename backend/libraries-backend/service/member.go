@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
@@ -24,7 +25,8 @@ type MemberService interface {
 	// and only when the library is inside its package scope; the library's default role does not raise
 	// it. A system administrator receives every role except none.
 	AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error)
-	SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error
+	AddMembers(ctx context.Context, library view.Library, emails, roleIds []string) (*view.Members, error)
+	UpdateRole(ctx context.Context, library view.Library, userId, roleId, action string) error
 	Delete(ctx context.Context, library view.Library, userId string) error
 }
 
@@ -191,51 +193,229 @@ func rolesAtOrBelow(catalogue map[string]view.PackageRole, maxRank int) []view.P
 	return roles
 }
 
-func (m memberServiceImpl) SetRoles(ctx context.Context, library view.Library, userId string, roleIds []string) error {
-	existing, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+func (m memberServiceImpl) AddMembers(ctx context.Context, library view.Library, emails, roleIds []string) (*view.Members, error) {
+	if len(emails) == 0 || len(roleIds) == 0 {
+		return nil, requiredMemberParamsError("emails, roleIds")
+	}
+	roleIds = uniqueStrings(roleIds)
+	catalogue, err := m.validateAssignableRoles(ctx, library, roleIds)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(roleIds) == 0 {
-		return m.removeRoles(ctx, library, userId, existing)
-	}
-	catalogue, err := m.authorizationService.KnownRoles(ctx)
+	inherited, err := m.inheritedRoleIds(ctx, library)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, roleId := range roleIds {
-		if _, known := catalogue[roleId]; !known {
-			return &exception.CustomError{
+
+	seenEmails := make(map[string]struct{}, len(emails))
+	normalizedEmails := make([]string, 0, len(emails))
+	for _, rawEmail := range emails {
+		email := strings.TrimSpace(rawEmail)
+		if email == "" {
+			return nil, &exception.CustomError{
 				Status:  http.StatusBadRequest,
 				Code:    exception.InvalidParameterValue,
 				Message: exception.InvalidParameterValueMsg,
-				Params:  map[string]interface{}{"value": roleId, "param": "roleIds"},
+				Params:  map[string]interface{}{"value": rawEmail, "param": "emails"},
 			}
 		}
+		key := strings.ToLower(email)
+		if _, duplicate := seenEmails[key]; duplicate {
+			continue
+		}
+		seenEmails[key] = struct{}{}
+		normalizedEmails = append(normalizedEmails, email)
+	}
+	resolved, err := m.apihubClient.ResolveUsersByEmails(secctx.MakeSysadminContext(ctx), normalizedEmails)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve library members by email: %w", err)
+	}
+	if resolved == nil {
+		return nil, fmt.Errorf("failed to resolve library members by email: empty response")
+	}
+	resolvedByEmail := make(map[string]view.User, len(resolved.Users))
+	for _, user := range resolved.Users {
+		resolvedByEmail[strings.ToLower(user.Email)] = user
+	}
+	users := make([]view.User, 0, len(normalizedEmails))
+	for _, email := range normalizedEmails {
+		user, exists := resolvedByEmail[strings.ToLower(email)]
+		if !exists {
+			return nil, &exception.CustomError{
+				Status:  http.StatusNotFound,
+				Code:    exception.UserByEmailNotFound,
+				Message: exception.UserByEmailNotFoundMsg,
+				Params:  map[string]interface{}{"email": email},
+			}
+		}
+		users = append(users, user)
 	}
 
-	user, err := m.apihubClient.GetUserById(ctx, userId)
+	for _, user := range users {
+		rolesToAdd := make([]string, 0, len(roleIds))
+		for _, roleId := range roleIds {
+			if !inherited[user.Id][roleId] {
+				rolesToAdd = append(rolesToAdd, roleId)
+			}
+		}
+		if len(rolesToAdd) == 0 {
+			continue
+		}
+		if err := m.memberRepository.AddRoles(ctx, library.LibraryId, user.Id, rolesToAdd, secctx.GetUserId(ctx)); err != nil {
+			return nil, err
+		}
+		m.trackRoles(ctx, library.LibraryId, view.ATETGrantRole, user.Id, user.Name, catalogue, rolesToAdd)
+	}
+	return m.List(ctx, library)
+}
+
+func (m memberServiceImpl) UpdateRole(ctx context.Context, library view.Library, userId, roleId, action string) error {
+	if action != view.ActionAddRole && action != view.ActionRemoveRole {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.UnsupportedMemberUpdateAction,
+			Message: exception.UnsupportedMemberUpdateActionMsg,
+			Params:  map[string]interface{}{"action": action},
+		}
+	}
+	catalogue, err := m.validateAssignableRoles(ctx, library, []string{roleId})
+	if err != nil {
+		return err
+	}
+	user, err := m.apihubClient.GetUserById(secctx.MakeSysadminContext(ctx), userId)
 	if err != nil {
 		return fmt.Errorf("failed to resolve user %s: %w", userId, err)
 	}
 	if user == nil {
 		return &exception.CustomError{
 			Status:  http.StatusNotFound,
-			Code:    exception.InvalidParameterValue,
-			Message: exception.InvalidParameterValueMsg,
-			Params:  map[string]interface{}{"value": userId, "param": "userId"},
+			Code:    exception.UserNotFound,
+			Message: exception.UserNotFoundMsg,
+			Params:  map[string]interface{}{"userId": userId},
 		}
 	}
 
-	if err := m.memberRepository.SetRoles(ctx, library.LibraryId, userId, roleIds, secctx.GetUserId(ctx)); err != nil {
-		return err
+	if action == view.ActionAddRole {
+		inherited, err := m.inheritedRoleIds(ctx, library)
+		if err != nil {
+			return err
+		}
+		if !inherited[userId][roleId] {
+			if err := m.memberRepository.AddRoles(ctx, library.LibraryId, userId, []string{roleId}, secctx.GetUserId(ctx)); err != nil {
+				return err
+			}
+		}
+	} else {
+		removed, err := m.memberRepository.RemoveRole(ctx, library.LibraryId, userId, roleId, secctx.GetUserId(ctx))
+		if err != nil {
+			return err
+		}
+		if !removed {
+			return &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.MemberRoleNotFound,
+				Message: exception.MemberRoleNotFoundMsg,
+				Params:  map[string]interface{}{"userId": userId, "roleId": roleId, "libraryId": library.LibraryId},
+			}
+		}
 	}
-	eventType := view.ATETGrantRole
-	if existing != nil && len(existing.Roles) > 0 {
-		eventType = view.ATETUpdateRole
-	}
-	m.trackRoles(ctx, library.LibraryId, eventType, userId, user.Name, catalogue, roleIds)
+	m.trackRoleUpdate(ctx, library.LibraryId, userId, user.Name, catalogue[roleId], action)
 	return nil
+}
+
+func (m memberServiceImpl) validateAssignableRoles(ctx context.Context, library view.Library, roleIds []string) (map[string]view.PackageRole, error) {
+	catalogue, err := m.authorizationService.KnownRoles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	available, err := m.AvailableRoles(ctx, library)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[string]struct{}, len(available.Roles))
+	for _, role := range available.Roles {
+		allowed[role.RoleId] = struct{}{}
+	}
+	for _, roleId := range roleIds {
+		_, known := catalogue[roleId]
+		if !known {
+			return nil, &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.RoleDoesntExist,
+				Message: exception.RoleDoesntExistMsg,
+				Params:  map[string]interface{}{"roleId": roleId},
+			}
+		}
+		if _, permitted := allowed[roleId]; !permitted {
+			return nil, &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.NotEnoughPermissionsForRole,
+				Message: exception.NotEnoughPermissionsForRoleMsg,
+				Params:  map[string]interface{}{"roleId": roleId},
+			}
+		}
+	}
+	return catalogue, nil
+}
+
+func (m memberServiceImpl) inheritedRoleIds(ctx context.Context, library view.Library) (map[string]map[string]bool, error) {
+	result := make(map[string]map[string]bool)
+	if library.ParentPackageId == "" {
+		return result, nil
+	}
+	members, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), library.ParentPackageId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get inherited members of package %s: %w", library.ParentPackageId, err)
+	}
+	if members == nil {
+		return nil, fmt.Errorf("failed to get inherited members of package %s: empty response", library.ParentPackageId)
+	}
+	for _, member := range members.Members {
+		roles := make(map[string]bool, len(member.Roles))
+		for _, role := range member.Roles {
+			roles[role.RoleId] = true
+		}
+		result[member.User.Id] = roles
+	}
+	return result, nil
+}
+
+func (m memberServiceImpl) trackRoleUpdate(ctx context.Context, libraryId, userId, memberName string, role view.PackageRole, action string) {
+	m.track(ctx, view.ActivityEvent{
+		Type:      view.ATETUpdateRole,
+		LibraryId: libraryId,
+		Date:      time.Now(),
+		UserId:    secctx.GetUserId(ctx),
+		Params: map[string]interface{}{
+			"memberId":   userId,
+			"memberName": memberName,
+			"roleId":     role.RoleId,
+			"role":       role.RoleName,
+			"action":     action,
+		},
+	})
+}
+
+func uniqueStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		if _, exists := seen[value]; exists {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
+}
+
+func requiredMemberParamsError(params string) error {
+	return &exception.CustomError{
+		Status:  http.StatusBadRequest,
+		Code:    exception.RequiredParamsMissing,
+		Message: exception.RequiredParamsMissingMsg,
+		Params:  map[string]interface{}{"params": params},
+	}
 }
 
 func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, userId string) error {

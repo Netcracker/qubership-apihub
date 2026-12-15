@@ -13,7 +13,8 @@ import (
 type MemberController interface {
 	GetMembers(w http.ResponseWriter, r *http.Request)
 	GetAvailableRoles(w http.ResponseWriter, r *http.Request)
-	PutMember(w http.ResponseWriter, r *http.Request)
+	AddMembers(w http.ResponseWriter, r *http.Request)
+	PatchMember(w http.ResponseWriter, r *http.Request)
 	DeleteMember(w http.ResponseWriter, r *http.Request)
 }
 
@@ -72,9 +73,7 @@ func (c memberControllerImpl) GetAvailableRoles(w http.ResponseWriter, r *http.R
 	c.responder.RespondWithJson(w, http.StatusOK, roles)
 }
 
-// PutMember replaces the user's whole role set on this library. An empty array clears the direct roles; the
-// user may still hold a role inherited from the parent package group.
-func (c memberControllerImpl) PutMember(w http.ResponseWriter, r *http.Request) {
+func (c memberControllerImpl) AddMembers(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
@@ -84,6 +83,36 @@ func (c memberControllerImpl) PutMember(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var req view.AddMembersReq
+	if !decodeBody(w, r, c.responder, &req) {
+		return
+	}
+	if len(req.Emails) == 0 || len(req.RoleIds) == 0 {
+		c.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RequiredParamsMissing,
+			Message: exception.RequiredParamsMissingMsg,
+			Params:  map[string]interface{}{"params": "emails, roleIds"},
+		})
+		return
+	}
+
+	members, err := c.memberService.AddMembers(ctx, *library, req.Emails, req.RoleIds)
+	if err != nil {
+		c.responder.RespondWithError(w, "Failed to add library members", err)
+		return
+	}
+	c.responder.RespondWithJson(w, http.StatusCreated, members)
+}
+
+func (c memberControllerImpl) PatchMember(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	ctx := secctx.MakeUserContext(r)
+	libraryId := getStringParam(r, "libraryId")
+	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.UserAccessManagementPermission)
+	if library == nil {
+		return
+	}
 	userId, err := getUnescapedStringParam(r, "userId")
 	if err != nil {
 		c.responder.RespondWithCustomError(w, &exception.CustomError{
@@ -95,23 +124,21 @@ func (c memberControllerImpl) PutMember(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-
-	var req view.SetMemberRolesReq
+	var req view.PatchMemberRoleReq
 	if !decodeBody(w, r, c.responder, &req) {
 		return
 	}
-	if req.RoleIds == nil {
+	if req.RoleId == "" || req.Action == "" {
 		c.responder.RespondWithCustomError(w, &exception.CustomError{
 			Status:  http.StatusBadRequest,
 			Code:    exception.RequiredParamsMissing,
 			Message: exception.RequiredParamsMissingMsg,
-			Params:  map[string]interface{}{"params": "roleIds"},
+			Params:  map[string]interface{}{"params": "roleId, action"},
 		})
 		return
 	}
-
-	if err := c.memberService.SetRoles(ctx, *library, userId, req.RoleIds); err != nil {
-		c.responder.RespondWithError(w, "Failed to set the member roles", err)
+	if err := c.memberService.UpdateRole(ctx, *library, userId, req.RoleId, req.Action); err != nil {
+		c.responder.RespondWithError(w, "Failed to update the library member", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

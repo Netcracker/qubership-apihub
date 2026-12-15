@@ -12,8 +12,8 @@ import (
 type MemberRepository interface {
 	List(ctx context.Context, libraryId string) ([]entity.LibraryMemberRoleEntity, error)
 	Get(ctx context.Context, libraryId, userId string) (*entity.LibraryMemberRoleEntity, error)
-	// SetRoles replaces the user's direct role assignment on the library.
-	SetRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error
+	AddRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error
+	RemoveRole(ctx context.Context, libraryId, userId, roleId, actingUserId string) (bool, error)
 	Delete(ctx context.Context, libraryId, userId string) error
 
 	AddFavorite(ctx context.Context, userId, libraryId string) error
@@ -55,7 +55,7 @@ func (m memberRepositoryImpl) Get(ctx context.Context, libraryId, userId string)
 	return result, nil
 }
 
-func (m memberRepositoryImpl) SetRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error {
+func (m memberRepositoryImpl) AddRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error {
 	now := time.Now()
 	member := entity.LibraryMemberRoleEntity{
 		LibraryId: libraryId,
@@ -66,11 +66,34 @@ func (m memberRepositoryImpl) SetRoles(ctx context.Context, libraryId, userId st
 	}
 	_, err := m.cp.GetConnection().ModelContext(ctx, &member).
 		OnConflict("(library_id, user_id) DO UPDATE").
-		Set("roles = EXCLUDED.roles").
+		Set(`roles = ARRAY(
+			SELECT member_role FROM (
+				SELECT member_role, MIN(role_position) AS first_position
+				FROM unnest(COALESCE(library_member_role.roles, ARRAY[]::varchar[]) || EXCLUDED.roles)
+					WITH ORDINALITY AS combined(member_role, role_position)
+				GROUP BY member_role
+			) AS unique_roles ORDER BY first_position
+		)`).
 		Set("updated_at = ?", now).
 		Set("updated_by = ?", actingUserId).
 		Insert()
 	return err
+}
+
+func (m memberRepositoryImpl) RemoveRole(ctx context.Context, libraryId, userId, roleId, actingUserId string) (bool, error) {
+	now := time.Now()
+	result, err := m.cp.GetConnection().ModelContext(ctx, (*entity.LibraryMemberRoleEntity)(nil)).
+		Where("library_id = ?", libraryId).
+		Where("user_id = ?", userId).
+		Where("? = ANY(roles)", roleId).
+		Set("roles = array_remove(roles, ?)", roleId).
+		Set("updated_at = ?", now).
+		Set("updated_by = ?", actingUserId).
+		Update()
+	if err != nil {
+		return false, err
+	}
+	return result.RowsAffected() > 0, nil
 }
 
 func (m memberRepositoryImpl) Delete(ctx context.Context, libraryId, userId string) error {

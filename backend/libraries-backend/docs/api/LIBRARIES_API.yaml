@@ -30,9 +30,9 @@ info:
       flag; the sketch for this service used a `favorites/libraries` collection with `PUT`/`DELETE` instead. Kept
       as sketched — it is a valid, slightly more RESTful alternative — but it is a deliberate convention
       divergence worth knowing about, not an oversight.
-    - **Members use `PUT` for a single upsert**, not `portal-backend`'s `POST` (bulk create) + `PATCH`
-      (add/remove one role) split. Simpler surface, sufficient for what the sketch asked for; revisit if bulk
-      member management turns out to be needed.
+    - **Member management mirrors `portal-backend`.** `POST /members` adds users by email with roles, and
+      `PATCH /members/{userId}` atomically adds or removes one role. Full-set replacement with `PUT` is not
+      supported.
     - **The import request names the version status, `draft` or `release`.** The version is created with that
       status when its import build completes. Until then the version does not exist; the caller follows the
       import with `GET /api/v1/builds/{buildId}/status`. `draft` requires `manage_draft_version`, and `release`
@@ -1197,20 +1197,12 @@ paths:
           $ref: "#/components/responses/LibraryNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries/{libraryId}/members/{userId}":
-    parameters:
-      - $ref: "#/components/parameters/libraryId"
-      - $ref: "#/components/parameters/userId"
-    put:
+    post:
       tags:
         - Roles
-      summary: Set a member's roles
-      description: |
-        Upsert a user's role assignment on the library. Replaces the user's full role set on this library with
-        `roleIds`; send an empty array to clear direct roles (the user may still inherit a role from a parent
-        package group). Role identifiers are slugs from `portal-backend`'s own role catalogue — this service does
-        not define its own roles.
-      operationId: putLibraryMember
+      summary: Add members to the library
+      description: Add users found by email to the library with the specified roles. Existing roles are preserved.
+      operationId: postLibraryMembers
       requestBody:
         required: true
         content:
@@ -1218,13 +1210,80 @@ paths:
             schema:
               type: object
               required:
+                - emails
                 - roleIds
               properties:
-                roleIds:
+                emails:
                   type: array
+                  minItems: 1
                   items:
                     type: string
-                  example: ["editor"]
+                    format: email
+                roleIds:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+              example:
+                emails: ["lib-viewer@example.com"]
+                roleIds: ["viewer"]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - members
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The library or a user with the supplied email was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/members/{userId}":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/userId"
+    patch:
+      tags:
+        - Roles
+      summary: Add or remove one member role
+      description: |
+        Add or remove one direct role on the library. Role identifiers are slugs from `portal-backend`'s role
+        catalogue. Removing a direct role leaves any inherited role in place.
+      operationId: patchLibraryMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roleId
+                - action
+              properties:
+                roleId:
+                  type: string
+                  example: "editor"
+                action:
+                  type: string
+                  enum: ["add", "remove"]
+                  example: "add"
       responses:
         "204":
           description: No content
@@ -1235,7 +1294,11 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          description: The library or user was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalServerError"
     delete:

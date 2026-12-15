@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
@@ -225,13 +226,43 @@ func (r *memberListRepo) List(context.Context, string) ([]entity.LibraryMemberRo
 	return r.rows, nil
 }
 
-func (r *memberListRepo) Get(context.Context, string, string) (*entity.LibraryMemberRoleEntity, error) {
-	return r.member, nil
+func (r *memberListRepo) Get(_ context.Context, _, userId string) (*entity.LibraryMemberRoleEntity, error) {
+	if r.member != nil {
+		return r.member, nil
+	}
+	for i := range r.rows {
+		if r.rows[i].UserId == userId {
+			return &r.rows[i], nil
+		}
+	}
+	return nil, nil
 }
 
-func (r *memberListRepo) SetRoles(_ context.Context, _, _ string, roles []string, _ string) error {
-	r.stored = roles
+func (r *memberListRepo) AddRoles(_ context.Context, libraryId, userId string, roles []string, _ string) error {
+	r.stored = append(r.stored, roles...)
+	for i := range r.rows {
+		if r.rows[i].UserId == userId {
+			r.rows[i].Roles = append(r.rows[i].Roles, roles...)
+			return nil
+		}
+	}
+	r.rows = append(r.rows, entity.LibraryMemberRoleEntity{LibraryId: libraryId, UserId: userId, Roles: roles})
 	return nil
+}
+
+func (r *memberListRepo) RemoveRole(_ context.Context, _, userId, roleId, _ string) (bool, error) {
+	for i := range r.rows {
+		if r.rows[i].UserId != userId {
+			continue
+		}
+		for roleIndex, existingRole := range r.rows[i].Roles {
+			if existingRole == roleId {
+				r.rows[i].Roles = append(r.rows[i].Roles[:roleIndex], r.rows[i].Roles[roleIndex+1:]...)
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 func (r *memberListRepo) Delete(_ context.Context, _, userId string) error {
@@ -245,6 +276,18 @@ func (c *availableRoleClient) GetUserById(_ context.Context, userId string) (*vi
 		name = "Bob"
 	}
 	return &view.User{Id: userId, Email: userId + "@example.com", Name: name}, nil
+}
+
+func (c *availableRoleClient) ResolveUsersByEmails(_ context.Context, emails []string) (*view.Users, error) {
+	users := &view.Users{Users: make([]view.User, 0, len(emails))}
+	for _, email := range emails {
+		if email == "missing@example.com" {
+			continue
+		}
+		userId := strings.Split(email, "@")[0]
+		users.Users = append(users.Users, view.User{Id: userId, Email: email, Name: strings.ToUpper(userId[:1]) + userId[1:]})
+	}
+	return users, nil
 }
 
 func TestListOmitsMembersWithNoRoles(t *testing.T) {
@@ -314,22 +357,6 @@ func TestListCombinesInheritedAndDirectMembers(t *testing.T) {
 	}
 }
 
-func TestSetRolesDeletesWhenTheRoleListIsEmpty(t *testing.T) {
-	repo := &memberListRepo{}
-	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
-
-	err := service.SetRoles(callerContext("root"), view.Library{LibraryId: "lib"}, "bob", []string{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(repo.deleted) != 1 || repo.deleted[0] != "bob" {
-		t.Fatalf("deleted = %v", repo.deleted)
-	}
-	if repo.stored != nil {
-		t.Fatalf("stored empty roles: %v", repo.stored)
-	}
-}
-
 func TestDeleteReturnsUserNotFoundWhenUserIsNotAMember(t *testing.T) {
 	repo := &memberListRepo{}
 	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
@@ -345,20 +372,24 @@ func TestDeleteReturnsUserNotFoundWhenUserIsNotAMember(t *testing.T) {
 	}
 }
 
-func TestSetRolesRecordsGrantUpdateAndDelete(t *testing.T) {
-	repo := &memberListRepo{}
+func TestPatchRoleAddsAndRemovesRolesWithoutReplacingTheSet(t *testing.T) {
+	repo := &memberListRepo{rows: []entity.LibraryMemberRoleEntity{{UserId: "ada", Roles: []string{"viewer"}}}}
 	activity := &recordingActivity{}
 	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, activity)
-	library := view.Library{LibraryId: "lib"}
+	library := view.Library{LibraryId: "lib", DefaultRole: "admin"}
 
-	if err := service.SetRoles(callerContext("root"), library, "ada", []string{"viewer"}); err != nil {
+	if err := service.UpdateRole(callerContext("root"), library, "ada", "editor", view.ActionAddRole); err != nil {
 		t.Fatal(err)
 	}
-	repo.member = &entity.LibraryMemberRoleEntity{UserId: "ada", Roles: []string{"viewer"}}
-	if err := service.SetRoles(callerContext("root"), library, "ada", []string{"editor"}); err != nil {
+	if !slices.Equal(repo.rows[0].Roles, []string{"viewer", "editor"}) {
+		t.Fatalf("roles after add = %v, want viewer and editor", repo.rows[0].Roles)
+	}
+	if err := service.UpdateRole(callerContext("root"), library, "ada", "viewer", view.ActionRemoveRole); err != nil {
 		t.Fatal(err)
 	}
-	repo.member = &entity.LibraryMemberRoleEntity{UserId: "ada", Roles: []string{"editor"}}
+	if !slices.Equal(repo.rows[0].Roles, []string{"editor"}) {
+		t.Fatalf("roles after remove = %v, want editor", repo.rows[0].Roles)
+	}
 	if err := service.Delete(callerContext("root"), library, "ada"); err != nil {
 		t.Fatal(err)
 	}
@@ -366,14 +397,41 @@ func TestSetRolesRecordsGrantUpdateAndDelete(t *testing.T) {
 	if len(activity.events) != 3 {
 		t.Fatalf("events = %d", len(activity.events))
 	}
-	if activity.events[0].Type != view.ATETGrantRole || activity.events[1].Type != view.ATETUpdateRole || activity.events[2].Type != view.ATETDeleteRole {
+	if activity.events[0].Type != view.ATETUpdateRole || activity.events[1].Type != view.ATETUpdateRole || activity.events[2].Type != view.ATETDeleteRole {
 		t.Fatalf("types = %s, %s, %s", activity.events[0].Type, activity.events[1].Type, activity.events[2].Type)
 	}
-	roles := activity.events[0].Params["roles"].([]view.EventRoleView)
-	if activity.events[0].Params["memberName"] != "Ada" || len(roles) != 1 || roles[0].Role != "Viewer" {
+	if activity.events[0].Params["memberName"] != "Ada" || activity.events[0].Params["role"] != "Editor" ||
+		activity.events[0].Params["action"] != view.ActionAddRole {
 		t.Fatalf("grant params = %+v", activity.events[0].Params)
 	}
 	if len(repo.deleted) != 1 || repo.deleted[0] != "ada" {
 		t.Fatalf("deleted = %v", repo.deleted)
+	}
+}
+
+func TestAddMembersPreservesExistingRolesAndReturnsFullMember(t *testing.T) {
+	repo := &memberListRepo{rows: []entity.LibraryMemberRoleEntity{{UserId: "bob", Roles: []string{"viewer"}}}}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
+
+	got, err := service.AddMembers(callerContext("root"), view.Library{LibraryId: "lib", DefaultRole: "admin"},
+		[]string{"bob@example.com"}, []string{"editor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(repo.rows[0].Roles, []string{"viewer", "editor"}) {
+		t.Fatalf("roles = %v, want both existing and added roles", repo.rows[0].Roles)
+	}
+	if len(got.Members) != 1 || got.Members[0].User.Id != "bob" || got.Members[0].User.Email != "bob@example.com" ||
+		len(got.Members[0].Roles) != 2 {
+		t.Fatalf("members = %+v, want member with full profile and both roles", got.Members)
+	}
+}
+
+func TestUpdateRoleRejectsRemovingAnUnassignedRole(t *testing.T) {
+	service := NewMemberService(&memberListRepo{}, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
+	err := service.UpdateRole(callerContext("root"), view.Library{LibraryId: "lib", DefaultRole: "admin"}, "ada", "editor", view.ActionRemoveRole)
+	customErr, ok := err.(*exception.CustomError)
+	if !ok || customErr.Status != http.StatusBadRequest || customErr.Code != exception.MemberRoleNotFound {
+		t.Fatalf("error = %#v, want member-role-not-found 400", err)
 	}
 }

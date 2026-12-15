@@ -58,6 +58,12 @@ const RoleDoesntExist = "4005"
 const RoleDoesntExistMsg = "Role '$roleId' does not exist"
 const UserNotFound = "2100"
 const UserNotFoundMsg = "User with userId = $userId not found"
+const UserByEmailNotFound = "6000"
+const UserByEmailNotFoundMsg = "User with email = '$email' not found"
+const MemberRoleNotFound = "4006"
+const MemberRoleNotFoundMsg = "User '$userId' doesn't have '$roleId' role for $libraryId"
+const UnsupportedMemberUpdateAction = "4000"
+const UnsupportedMemberUpdateActionMsg = "Action '$action' is not supported"
 
 // Codes of this service.
 

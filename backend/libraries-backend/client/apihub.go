@@ -34,6 +34,7 @@ type ApihubClient interface {
 	GetAvailableRoles(ctx context.Context, packageId string) (*view.PackageRoles, error)
 	GetExistingRoles(ctx context.Context) (*view.PackageRoles, error)
 	GetUserById(ctx context.Context, userId string) (*view.User, error)
+	ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error)
 	GetWorkspacePackageVisibilityRoots(ctx context.Context, workspaceId string) ([]string, error)
 	GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error)
 }
@@ -288,6 +289,30 @@ func (a apihubClientImpl) GetUserById(ctx context.Context, userId string) (*view
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (a apihubClientImpl) ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error) {
+	req := a.makeRequest(ctx)
+	resp, err := req.SetBody(map[string][]string{"emails": emails}).Post(
+		fmt.Sprintf("%s/api/internal/users/resolveByEmail", a.apihubUrl))
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve users by email: %w", err)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		if authErr := checkUnauthorized(resp); authErr != nil {
+			return nil, authErr
+		}
+		var portalErr exception.CustomError
+		if json.Unmarshal(resp.Body(), &portalErr) == nil && portalErr.Status != 0 {
+			return nil, &portalErr
+		}
+		return nil, fmt.Errorf("failed to resolve users by email: status code %d", resp.StatusCode())
+	}
+	var users view.Users
+	if err := json.Unmarshal(resp.Body(), &users); err != nil {
+		return nil, fmt.Errorf("failed to decode resolved users: %w", err)
+	}
+	return &users, nil
 }
 
 func (a apihubClientImpl) GetWorkspacePackageVisibilityRoots(ctx context.Context, workspaceId string) ([]string, error) {

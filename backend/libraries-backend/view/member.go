@@ -1,5 +1,8 @@
 package view
 
+const ActionAddRole = "add"
+const ActionRemoveRole = "remove"
+
 type MemberUser struct {
 	Id        string `json:"id"`
 	Email     string `json:"email"`
@@ -29,6 +32,12 @@ type Members struct {
 	Members []Member `json:"members"`
 }
 
-type SetMemberRolesReq struct {
+type AddMembersReq struct {
+	Emails  []string `json:"emails"`
 	RoleIds []string `json:"roleIds"`
+}
+
+type PatchMemberRoleReq struct {
+	RoleId string `json:"roleId"`
+	Action string `json:"action"`
 }

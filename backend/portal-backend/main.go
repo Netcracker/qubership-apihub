@@ -489,6 +489,7 @@ func main() {
 
 	r.HandleFunc("/api/v2/users/{userId}/profile/avatar", authenticator.NoSecure(userController.GetUserAvatar)).Methods(http.MethodGet) // Should not be secured! FE renders avatar as <img src='avatarUrl' and it couldn't include auth header
 	r.HandleFunc("/api/v2/users", authenticator.Secure(userController.GetUsers)).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/users/resolveByEmail", authenticator.Secure(userController.ResolveUsersByEmails)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/users/{userId}", authenticator.Secure(userController.GetUserById)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/users/{userId}/space", authenticator.Secure(userController.CreatePrivatePackageForUser)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/space", authenticator.SecureUser(userController.CreatePrivateUserPackage)).Methods(http.MethodPost)

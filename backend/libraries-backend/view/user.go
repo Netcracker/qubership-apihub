@@ -6,3 +6,7 @@ type User struct {
 	Name      string `json:"name"`
 	AvatarUrl string `json:"avatarUrl"`
 }
+
+type Users struct {
+	Users []User `json:"users"`
+}
