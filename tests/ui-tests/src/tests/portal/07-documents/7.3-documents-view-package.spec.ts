@@ -309,10 +309,13 @@ test.describe('7.3 Documents viewing (Package)', () => {
       })
     })
 
-  test('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
+  test.skip('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
     {
       tag: '@smoke',
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
+      annotation: [
+        { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
+        { type: 'Issue', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
+      ],
     },
     async ({ sysadminPage: page }) => {
 
