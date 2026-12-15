@@ -119,6 +119,25 @@ type VersionChanges struct {
 	NestedChanges []NestedClassChange `json:"nestedChanges"`
 }
 
+type ChangedClass struct {
+	ClassId      string         `json:"classId"`
+	Kind         ClassKind      `json:"kind"`
+	Status       ChangeType     `json:"status"`
+	ChangeCounts map[string]int `json:"changeCounts"`
+	MemberCounts MemberCounts   `json:"memberCounts"`
+}
+
+type MemberCounts struct {
+	Methods      int `json:"methods"`
+	Constructors int `json:"constructors"`
+	Fields       int `json:"fields"`
+}
+
+type VersionChangedClasses struct {
+	Comparison ChangeSummary  `json:"comparison"`
+	Classes    []ChangedClass `json:"classes"`
+}
+
 // ComparisonKey identifies one comparison: a version of a library against a version of a — possibly
 // different — library. A cross-library pair is how an upgrade-impact diff is stored.
 type ComparisonKey struct {
@@ -132,6 +151,14 @@ type ChangeListReq struct {
 	Severity   []ChangeSeverity
 	ChangeType []ChangeType
 	ClassId    string
+	Limit      int
+	Page       int
+}
+
+type ChangedClassListReq struct {
+	TextFilter string
+	Kind       []ClassKind
+	Severity   []ChangeSeverity
 	Limit      int
 	Page       int
 }

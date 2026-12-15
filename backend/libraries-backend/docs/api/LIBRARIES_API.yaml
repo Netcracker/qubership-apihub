@@ -908,11 +908,68 @@ paths:
     get:
       tags:
         - Changes
-      summary: Get version changes
+      summary: List changed classes in a version comparison
       description: |
-        Paginated list of individual class/method-level changes for a version comparison. Each change names the
-        class it belongs to and that class's kind (`class`, `interface`, `enum`, or `annotation`).
+        Returns one entry per changed class, paged in `class_id COLLATE "C"` order. Text, kind, and severity filters
+        are applied on the server. Counts summarize all changes of each returned class, even when severity filters
+        are active. Fetch member-level rows from `/classes/{classId}/changes`.
       operationId: getLibraryVersionChanges
+      parameters:
+        - $ref: "#/components/parameters/previousLibraryId"
+        - $ref: "#/components/parameters/previousVersion"
+        - $ref: "#/components/parameters/severity"
+        - name: textFilter
+          in: query
+          description: Case-insensitive substring match on the class identifier. `$` and `.` are treated alike.
+          schema:
+            type: string
+        - name: kind
+          in: query
+          description: Filter by the class kind.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ClassKindEnum"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comparison:
+                    $ref: "#/components/schemas/ChangeSummary"
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ChangedClass"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ComparisonNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries/{libraryId}/versions/{version}/classes/{classId}/changes":
+    parameters:
+      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/version"
+      - name: classId
+        in: path
+        required: true
+        description: JVM class identifier. URL-encode special characters such as `$`.
+        schema:
+          type: string
+    get:
+      tags:
+        - Changes
+      summary: Get member changes for a class
+      description: Returns paginated change rows and nested type summaries for one class.
+      operationId: getLibraryClassChanges
       parameters:
         - $ref: "#/components/parameters/previousLibraryId"
         - $ref: "#/components/parameters/previousVersion"
@@ -924,11 +981,6 @@ paths:
             type: array
             items:
               $ref: "#/components/schemas/ChangeTypeEnum"
-        - name: classId
-          in: query
-          description: Filter to changes on one class (and, optionally, its methods).
-          schema:
-            type: string
         - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/page"
       responses:
@@ -947,9 +999,7 @@ paths:
                       $ref: "#/components/schemas/Change"
                   nestedChanges:
                     type: array
-                    description: |
-                      One entry per changed class declared directly inside the class named by `classId`. Empty when
-                      `classId` is not given.
+                    description: One entry per changed class declared directly inside the requested class.
                     items:
                       $ref: "#/components/schemas/NestedClassChange"
         "401":
@@ -2133,6 +2183,54 @@ components:
         details:
           description: Raw japicmp/jdeps entry — old/new signature, etc.
           type: object
+    ChangedClass:
+      type: object
+      required:
+        - classId
+        - kind
+        - status
+        - changeCounts
+        - memberCounts
+      properties:
+        classId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ClassKindEnum"
+        status:
+          description: Added or removed when the class itself was added or removed; changed otherwise.
+          type: string
+          enum:
+            - added
+            - removed
+            - changed
+        changeCounts:
+          description: Counts of this class's changes by severity, regardless of the active severity filter.
+          type: object
+          required:
+            - breaking
+            - non-breaking
+            - annotation
+          properties:
+            breaking:
+              type: integer
+            non-breaking:
+              type: integer
+            annotation:
+              type: integer
+        memberCounts:
+          description: Counts of changed methods, constructors, and fields for this class.
+          type: object
+          required:
+            - methods
+            - constructors
+            - fields
+          properties:
+            methods:
+              type: integer
+            constructors:
+              type: integer
+            fields:
+              type: integer
     NestedClassChange:
       type: object
       required:

@@ -16,8 +16,21 @@ type ComparisonRepository interface {
 	// ListByKeys returns the comparisons that match any of the keys. An empty key list returns an empty result.
 	ListByKeys(ctx context.Context, keys []view.ComparisonKey) ([]entity.LibraryVersionComparisonEntity, error)
 	ListChanges(ctx context.Context, comparisonId string, req view.ChangeListReq) ([]entity.LibraryVersionChangeEntity, error)
+	ListChangedClasses(ctx context.Context, comparisonId string, req view.ChangedClassListReq) ([]ChangedClassRow, error)
 	// ListNestedClassChanges summarises the changes of the classes declared directly inside classId.
 	ListNestedClassChanges(ctx context.Context, comparisonId, classId string) ([]NestedClassChangeRow, error)
+}
+
+type ChangedClassRow struct {
+	ClassId          string `pg:"class_id"`
+	Kind             string `pg:"kind"`
+	Status           string `pg:"status"`
+	BreakingCount    int    `pg:"breaking_count"`
+	NonBreakingCount int    `pg:"non_breaking_count"`
+	AnnotationCount  int    `pg:"annotation_count"`
+	MethodCount      int    `pg:"method_count"`
+	ConstructorCount int    `pg:"constructor_count"`
+	FieldCount       int    `pg:"field_count"`
 }
 
 func NewComparisonRepository(cp db.ConnectionProvider) ComparisonRepository {
@@ -128,7 +141,7 @@ func (c comparisonRepositoryImpl) ListNestedClassChanges(ctx context.Context, co
 		FROM library_version_changes
 		WHERE comparison_id = ? AND class_id LIKE ? AND class_id NOT LIKE ?
 		GROUP BY class_id
-		ORDER BY class_id`,
+		ORDER BY class_id COLLATE "C"`,
 		comparisonId, prefix+"%", prefix+"%"+nestedClassSeparator+"%")
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err
@@ -159,10 +172,70 @@ func (c comparisonRepositoryImpl) ListChanges(ctx context.Context, comparisonId 
 		query = query.Where("class_id = ?", req.ClassId)
 	}
 
-	err := query.Order("class_id", "method_id", "change_id").
+	err := query.OrderExpr(`class_id COLLATE "C", method_id COLLATE "C", change_id COLLATE "C"`).
 		Limit(req.Limit).
 		Offset(req.Limit * req.Page).
 		Select()
+	if err != nil && err != pg.ErrNoRows {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (c comparisonRepositoryImpl) ListChangedClasses(ctx context.Context, comparisonId string, req view.ChangedClassListReq) ([]ChangedClassRow, error) {
+	result := make([]ChangedClassRow, 0)
+	query := `
+		SELECT
+			class_id,
+			min(kind) AS kind,
+			CASE
+				WHEN bool_or(
+					coalesce(method_id, '') = ''
+					AND details->>'elementType' IN ('CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD')
+					AND coalesce(details->>'member', '') = ''
+					AND (details->>'status' = 'NEW' OR change_type = 'added')
+				) THEN 'added'
+				WHEN bool_or(
+					coalesce(method_id, '') = ''
+					AND details->>'elementType' IN ('CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD')
+					AND coalesce(details->>'member', '') = ''
+					AND (details->>'status' = 'REMOVED' OR change_type = 'removed')
+				) THEN 'removed'
+				ELSE 'changed'
+			END AS status,
+			count(*) FILTER (WHERE severity = 'breaking') AS breaking_count,
+			count(*) FILTER (WHERE severity = 'non-breaking') AS non_breaking_count,
+			count(*) FILTER (WHERE severity = 'annotation') AS annotation_count,
+			count(*) FILTER (WHERE details->>'elementType' = 'METHOD') AS method_count,
+			count(*) FILTER (WHERE details->>'elementType' = 'CONSTRUCTOR') AS constructor_count,
+			count(*) FILTER (WHERE details->>'elementType' = 'FIELD') AS field_count
+		FROM library_version_changes
+		WHERE comparison_id = ?`
+	args := []interface{}{comparisonId}
+	if req.TextFilter != "" {
+		query += " AND " + qualifiedNameFilterColumn("class_id") + " LIKE ?"
+		args = append(args, utils.QualifiedNameLikePattern(req.TextFilter))
+	}
+	if len(req.Kind) > 0 {
+		kinds := make([]string, 0, len(req.Kind))
+		for _, kind := range req.Kind {
+			kinds = append(kinds, string(kind))
+		}
+		query += " AND kind IN (?)"
+		args = append(args, pg.In(kinds))
+	}
+	query += " GROUP BY class_id"
+	if len(req.Severity) > 0 {
+		severities := make([]string, 0, len(req.Severity))
+		for _, severity := range req.Severity {
+			severities = append(severities, string(severity))
+		}
+		query += " HAVING bool_or(severity IN (?))"
+		args = append(args, pg.In(severities))
+	}
+	query += ` ORDER BY class_id COLLATE "C" LIMIT ? OFFSET ?`
+	args = append(args, req.Limit, req.Limit*req.Page)
+	_, err := c.cp.GetConnection().WithContext(ctx).Query(&result, query, args...)
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err
 	}

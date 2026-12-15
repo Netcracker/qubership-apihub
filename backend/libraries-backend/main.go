@@ -208,6 +208,7 @@ func main() {
 	// Changes
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/changes/summary", authenticator.Secure(changesController.GetChangesSummary)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/changes", authenticator.Secure(changesController.GetChanges)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/libraries/{libraryId}/versions/{version}/classes/{classId}/changes", authenticator.Secure(changesController.GetClassChanges)).Methods(http.MethodGet)
 
 	// Java build worker loop
 	r.HandleFunc("/api/v1/java-builders/{builderId}/tasks", authenticator.Secure(builderController.FindFreeTask)).Methods(http.MethodGet)

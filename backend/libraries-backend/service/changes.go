@@ -15,6 +15,7 @@ import (
 type ChangesService interface {
 	GetSummary(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string) (*view.ChangeSummary, error)
 	GetChanges(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string, req view.ChangeListReq) (*view.VersionChanges, error)
+	GetChangedClasses(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string, req view.ChangedClassListReq) (*view.VersionChangedClasses, error)
 }
 
 func NewChangesService(
@@ -81,6 +82,49 @@ func (c changesServiceImpl) GetChanges(ctx context.Context, libraryId, version, 
 		for _, row := range rows {
 			result.NestedChanges = append(result.NestedChanges, makeNestedClassChange(row))
 		}
+	}
+	return &result, nil
+}
+
+func (c changesServiceImpl) GetChangedClasses(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string, req view.ChangedClassListReq) (*view.VersionChangedClasses, error) {
+	for _, kind := range req.Kind {
+		if !kind.Valid() {
+			return nil, invalidParameter("kind", kind)
+		}
+	}
+	for _, severity := range req.Severity {
+		if !severity.Valid() {
+			return nil, invalidParameter("severity", severity)
+		}
+	}
+	comparison, err := c.resolve(ctx, libraryId, version, previousLibraryId, previousVersion)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := c.comparisonRepository.ListChangedClasses(ctx, comparison.ComparisonId, req)
+	if err != nil {
+		return nil, err
+	}
+	result := view.VersionChangedClasses{
+		Comparison: entity.MakeChangeSummaryView(*comparison),
+		Classes:    make([]view.ChangedClass, 0, len(rows)),
+	}
+	for _, row := range rows {
+		result.Classes = append(result.Classes, view.ChangedClass{
+			ClassId: row.ClassId,
+			Kind:    view.ClassKind(row.Kind),
+			Status:  view.ChangeType(row.Status),
+			ChangeCounts: map[string]int{
+				string(view.ChangeSeverityBreaking):    row.BreakingCount,
+				string(view.ChangeSeverityNonBreaking): row.NonBreakingCount,
+				string(view.ChangeSeverityAnnotation):  row.AnnotationCount,
+			},
+			MemberCounts: view.MemberCounts{
+				Methods:      row.MethodCount,
+				Constructors: row.ConstructorCount,
+				Fields:       row.FieldCount,
+			},
+		})
 	}
 	return &result, nil
 }
