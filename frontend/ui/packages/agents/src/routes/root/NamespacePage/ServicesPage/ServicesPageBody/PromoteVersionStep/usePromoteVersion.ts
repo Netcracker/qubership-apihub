@@ -14,6 +14,7 @@ import { publishSnapshot } from '@agents/entities/snapshots'
 import { NONE_DISCOVERY_STATUS } from '@agents/entities/statuses'
 import type { PromotedVersion } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { type SnapshotRequestTarget, useSnapshotRequestTarget } from '../CreateSnapshotStep/useCreateSnapshot'
+import { startServiceBuilds } from '../serviceBuilds'
 import { toPromotedVersion } from './servicesToPromote'
 
 const PROMOTE_VERSION_MUTATION_KEY = 'promote-version-mutation-key'
@@ -77,7 +78,9 @@ function getPromoteVersionMutationOptions(
             prefix,
             status,
           )
-          return toPublishConfig(publishConfigDto, builderId)
+          const config = toPublishConfig(publishConfigDto, builderId)
+          startServiceBuilds(agentId!, namespaceKey!, workspaceKey!, config)
+          return config
         }),
       )
       return toPromotedVersion(

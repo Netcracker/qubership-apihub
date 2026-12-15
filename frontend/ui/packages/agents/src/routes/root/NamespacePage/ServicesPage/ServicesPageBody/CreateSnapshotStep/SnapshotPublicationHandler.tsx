@@ -7,18 +7,11 @@ import { useInvalidateSnapshotPublicationInfo } from '../../../useSnapshotPublic
 import { useInvalidateSnapshots } from '../../../useSnapshots'
 import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
-import { useServiceBuilds } from '../useServiceBuilds'
 import { isSnapshotCreated } from './snapshotPublications'
 
 const SNAPSHOT_CREATED_TITLE = 'A Snapshot was created'
 
-/**
- * Publishes the services of the created snapshots: the browser builds each service and sends the build to the
- * portal. It is mounted with the wizard state of the namespace, so each build runs once, whatever page of the
- * namespace or step is open and whatever rows the sections show. When the publications end, it refreshes the snapshot
- * queries and reports a created snapshot.
- */
-export const SnapshotPublisher: FC = memo(() => {
+export const SnapshotPublicationHandler: FC = memo(() => {
   const { snapshotPublications } = useSnapshotPublications()
   const invalidateSnapshots = useInvalidateSnapshots()
   const invalidateSnapshotPublicationInfo = useInvalidateSnapshotPublicationInfo()
@@ -34,11 +27,9 @@ export const SnapshotPublisher: FC = memo(() => {
       showSuccessNotification({ title: SNAPSHOT_CREATED_TITLE })
     }
   }
-  // The only observer of the poll that passes the callback, since React Query calls it for each observer that does
   useSnapshotPublicationDetails(snapshotPublications, handlePublicationsFinal)
-  useServiceBuilds(snapshotPublications.map(({ config }) => config))
 
   return null
 })
 
-SnapshotPublisher.displayName = 'SnapshotPublisher'
+SnapshotPublicationHandler.displayName = 'SnapshotPublicationHandler'

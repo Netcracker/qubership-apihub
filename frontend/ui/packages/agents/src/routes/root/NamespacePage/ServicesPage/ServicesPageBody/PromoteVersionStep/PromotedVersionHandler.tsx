@@ -5,17 +5,12 @@ import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/util
 import { useShowSuccessNotification, useShowWarningNotification } from '../../../../BasePage/NotificationHandler'
 import { usePromotedVersions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
-import { useServiceBuilds } from '../useServiceBuilds'
 import { isEveryServicePublished } from './servicesToPromote'
 
 const VERSION_PROMOTED_TITLE = 'Version promotion was successful'
 const NOT_ALL_SERVICES_PROMOTED_TITLE = 'Not all services have been successfully promoted'
 
-/**
- * Publishes the services of the promoted versions as `SnapshotPublisher` publishes the snapshots, and reports whether
- * every service selected for the last promotion was published.
- */
-export const PromotionPublisher: FC = memo(() => {
+export const PromotedVersionHandler: FC = memo(() => {
   const { promotedVersions } = usePromotedVersions()
   const showSuccessNotification = useShowSuccessNotification()
   const showWarningNotification = useShowWarningNotification()
@@ -33,11 +28,9 @@ export const PromotionPublisher: FC = memo(() => {
       showWarningNotification({ title: NOT_ALL_SERVICES_PROMOTED_TITLE })
     }
   }
-  // The only observer of the poll that passes the callback, since React Query calls it for each observer that does
   usePromotedVersionPublicationDetails(promotedVersions, handlePublicationsFinal)
-  useServiceBuilds(promotedVersions.flatMap(({ configs }) => configs))
 
   return null
 })
 
-PromotionPublisher.displayName = 'PromotionPublisher'
+PromotedVersionHandler.displayName = 'PromotedVersionHandler'

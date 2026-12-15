@@ -27,6 +27,7 @@ import type {
   CreateSnapshotPublicationOptions,
   SnapshotPublication,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { startServiceBuilds } from '../serviceBuilds'
 import { removeSnapshotDocuments } from '../useSnapshotDocuments'
 
 const CREATE_SNAPSHOT_MUTATION_KEY = 'create-snapshot-mutation-key'
@@ -99,7 +100,9 @@ function getCreateSnapshotMutationOptions(
         builderId,
         prefix,
       )
-      return { name: name, baseline: baseline, config: toPublishConfig(publishConfigDto, builderId) }
+      const config = toPublishConfig(publishConfigDto, builderId)
+      startServiceBuilds(agentId!, namespaceKey!, workspaceKey!, config)
+      return { name: name, baseline: baseline, config: config }
     },
     onSuccess: ({ config: { serviceConfigs } }, { name }) => {
       removeSnapshotDocuments(client, name)

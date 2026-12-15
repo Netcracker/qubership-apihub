@@ -36,7 +36,6 @@
     "@mui/system": "5.18.0",
     "@mui/x-date-pickers": "5.0.9",
     "@netcracker/qubership-apihub-api-processor": "workspace:^",
-    "@tanstack/query-core": "^4.43.0",
     "@tanstack/react-query": "^4.43.0",
     "@tanstack/react-query-devtools": "^4.43.0",
     "@tanstack/react-table": "8.8.0",
