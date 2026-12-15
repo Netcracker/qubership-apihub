@@ -165,7 +165,7 @@ state is precomputed by next-data-model; the viewer reads it through `JsonSchema
 | `JSON Schema Diffs Suite` | 1149 | `packages/samples/json-schema-diffs/` |
 | `JSON Schema Diffs Suite (Extensions)` | 104 | `packages/samples/json-schema-diffs/extensions/` |
 | `JSON Schema Diffs Suite (Hiding Unchanged Nodes)` | 18 | `packages/samples/json-schema-diffs/hiding-unchanged-rows/` |
-| `JSON Schema Diffs Suite (Node Changes Summary)` | 18 | `packages/samples/json-schema-diffs/node-changes-summary/` |
+| `JSON Schema Diffs Suite (Node Changes Summary)` | 22 | `packages/samples/json-schema-diffs/node-changes-summary/` |
 
 Every story has a paired screenshot IT under `packages/api-doc-viewer/src/it/`. Generators and
 per-case catalogues are listed in the fixture READMEs.
