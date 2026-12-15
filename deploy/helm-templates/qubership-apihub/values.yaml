@@ -710,3 +710,30 @@ qubershipApihubLibrariesBackend:
       allowedOrigins: []
       # Optional; Enables the 'debug' field with internal error details in API error responses. Should be disabled on prod envs; If not set, default value: false; Example: false
       showDebugInResponse: false
+
+# Section with Java API build worker configuration. It consumes the queue exposed by libraries-backend.
+qubershipApihubJavaTaskConsumer:
+  image:
+    repository: 'ghcr.io/netcracker/qubership-apihub-java-task-consumer'
+    # Pin tags from the latest product release: https://github.com/Netcracker/qubership-apihub/releases/latest
+    tag: 'dev'
+  replicas: 1
+  resource:
+    cpu:
+      request: '100m'
+      limit: '2'
+    memory:
+      request: '512Mi'
+      limit: '4Gi'
+  env:
+    # Optional; Worker poll interval in milliseconds; If not set, default value: 3000; Example: 5000
+    requestIntervalMs: '3000'
+    # Optional; Build status update interval in milliseconds; If not set, default value: 5000; Example: 10000
+    statusIntervalMs: '5000'
+    # Optional; Number of parallel jdiff threads; If not set, default value: 4; Example: 8
+    jdiffThreads: '4'
+    # Optional; Log level; If not set, default value: INFO; Example: DEBUG
+    logLevel: 'INFO'
+  storage:
+    workDir: /tmp/java-task-consumer
+    mavenRepository: /home/appuser/.m2

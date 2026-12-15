@@ -34,6 +34,9 @@ Annotated **YAML schemas** used by file-backed binaries live only where the load
 **Golden path for admins:** derive intent from Helm values → rendered manifests → confirm against the Go/TS loaders
 above when in doubt.
 
+The Java worker reads its API key from `qubershipApihubLibrariesBackend.env.technicalParameters.apihub.accessToken`
+in Helm. In Compose, both the worker env file and libraries-backend config use `${APIHUB_ACCESS_TOKEN}`.
+
 ---
 
 ## 1. Configuration model per component
@@ -43,6 +46,7 @@ above when in doubt.
 | **qubership-apihub-backend** | **`config.yaml` on disk** | **`APIHUB_CONFIG_FOLDER`**; optional **`LOG_LEVEL`**, **`GOMEMLIMIT`**. File-backed: DB, security, SSO, S3, Olric, cleanup, AI, `extensions`. Helm: **`qubershipApihubBackend.env`** → `qubership-apihub-backend-config-secret.yaml`. |
 | **qubership-apihub-ui** | Environment variables only | Internal upstream DNS (`*_ADDRESS`). Public URL in backend **`security.apihubExternalUrl`**. See [Installation guide § UI](./installation-guide.md#qubership-apihub-uienv-portal-ui). |
 | **qubership-apihub-build-task-consumer** | Environment variables only | **`APIHUB_BACKEND_ADDRESS`** + **`APIHUB_API_KEY`** (aligned with backend **`zeroDayConfiguration.accessToken`** on bootstrap). |
+| Java task worker | Env only | Libraries-backend address, API key, poll intervals, work directory, and thread count. |
 | **qubership-api-linter-service** | **`config.yaml` on disk** | **`LINTER_CONFIG_FOLDER`**; optional **`LOG_LEVEL`**, **`GOMEMLIMIT`**. File-backed: DB, `technicalParameters.apihub.*`, `linters.*` (AI linter: `linters.ai.provider` (`openai` or `litellm`), `linters.ai.openAI.*`, `linters.ai.lint.*`, `linters.ai.deduplication.*`; connection and HTTP failures of an LLM request are retried up to `linters.ai.openAI.maxRetries` times, default `5`, and output failures of a lint request up to `linters.ai.lint.maxRetriesOnInvalidOutput` times, default `2`; see [Installation guide § Linter](./installation-guide.md#qubership-api-linter-service)), `olric.*`. Helm: **`qubershipApiLinterService.env`** → `qubership-api-linter-service-config-secret.yaml`. |
 | **qubership-apihub-agents-backend** | **`config.yaml` on disk** | **`AGENTS_BACKEND_CONFIG_FOLDER`**; optional **`LOG_LEVEL`**, **`GOMEMLIMIT`**. File-backed: DB, `technicalParameters.apihub.*`, `businessParameters.*`, `security.*`, `cleanup.snapshots.*`. Helm: **`qubershipApihubAgentsBackend.env`** → `qubership-apihub-agents-backend-config-secret.yaml`. |
 | **qubership-apihub-libraries-backend** | **`config.yaml` on disk** | **`LIBRARIES_CONFIG_FOLDER`**; optional **`LOG_LEVEL`**, **`GOMEMLIMIT`**. File-backed: DB, `technicalParameters.apihub.*`, `registries[]` (including registry credentials), `build.*`, `security.*`. Helm: **`qubershipApihubLibrariesBackend.env`** → `qubership-apihub-libraries-backend-config-secret.yaml`. |
@@ -63,6 +67,7 @@ Chart: **[`deploy/helm-templates/qubership-apihub/`](../deploy/helm-templates/qu
 | `qubershipApihubBackend.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the backend pod. Used with the [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) runtime image: the entrypoint loads PEM files into the system trust store before the app starts (OIDC, SAML, playground proxy, AI chat). Set **`enabled: true`** and **`secretName`**. |
 | `qubershipApihubBackend.goMemLimit` | Pod env **`GOMEMLIMIT`** (Go runtime soft limit; not part of `config.yaml`). Default **`410MiB`** (~80% of default **`resource.memory.limit`** `512Mi`). |
 | `qubershipApihubBuildTaskConsumer.env` | Pod env (**`APIHUB_API_KEY`**, etc.). Address often mirrors **`qubershipApihubUi.env.apihubBackendAddress`**. **`accessToken`** must match backend **`zeroDayConfiguration.accessToken`** on clean install. |
+| `javaTaskConsumer` | Worker Deployment, probes, limits, and temporary storage. |
 | `qubershipApihubUi.env` + `apihubUrl`, ingress TLS | UI env + public **`apihubUrl`** (keep equal to **`security.apihubExternalUrl`**). |
 | `qubershipApiLinterService.env` | Rendered **as YAML** into Secret `config.yaml`, mounted under **`/app/qubership-api-linter-service/etc/`** with **`LINTER_CONFIG_FOLDER`** (`qubership-api-linter-service-config-secret.yaml`). Olric **`namespace`**/**`replicaCount`** patched from Helm. |
 | `qubershipApiLinterService.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the linter pod. Same [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) contract for HTTPS outbound calls to APIHUB and OpenAI. Set **`enabled: true`** and **`secretName`**. |
@@ -141,6 +146,7 @@ runs everything except the backend, so that you can debug the backend from an ID
 | `docker-compose.yml` (`qubership-apihub-backend` `environment`) | Backend | **`APIHUB_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (Go runtime soft limit; default **`800MiB`** for Compose **`memory: 1G`** limit). |
 | `qubership-apihub-ui.env` | Portal UI | Internal upstream addresses (`APIHUB_BACKEND_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, …). |
 | `qubership-apihub-build-task-consumer.env` | Builder | **`APIHUB_API_KEY`**, **`APIHUB_BACKEND_ADDRESS`**. Compose uses **`host.docker.internal:8090`** so the worker reaches the backend through the published host port. |
+| `qubership-apihub-java-task-consumer.env` | Worker | API endpoint, key, and worker settings. |
 | `qubership-api-linter-service-config.yaml` | Linter | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`** (`${APIHUB_ACCESS_TOKEN}`), **`linters.spectral.*`**, **`linters.ai.*`** (including `linters.ai.provider`, `linters.ai.openAI.*`, `linters.ai.lint.*`, and `linters.ai.deduplication.*`; see [Installation guide § Linter](./installation-guide.md#qubership-api-linter-service)). Compose sets **`LINTER_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`1600MiB`** for **`memory: 2G`**). |
 | `qubership-apihub-agents-backend-config.yaml` | Agents backend | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`**, **`businessParameters.defaultWorkspaceId`**, **`security.*`**, **`cleanup.snapshots.*`**. Compose sets **`AGENTS_BACKEND_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`205MiB`** for **`memory: 256M`**). |
 | `qubership-apihub-libraries-backend-config.yaml` | Libraries backend | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`**, **`registries[]`**, **`build.*`**. Compose sets **`LIBRARIES_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`800MiB`** for **`memory: 1000M`**). |
@@ -157,7 +163,7 @@ templates.
 
 These must stay **aligned across files/env**:
 
-1. **`zeroDayConfiguration.accessToken`** (backend YAML) = **`APIHUB_API_KEY`** (builder env) =
+1. **`zeroDayConfiguration.accessToken`** (backend YAML) = **`APIHUB_API_KEY`** (builder and Java worker env) =
    **`technicalParameters.apihub.accessToken`** (linter, agents-backend, and libraries-backend `config.yaml`) on
    greenfield Compose/Helm.
 2. **`security.apihubExternalUrl`** (backend) = public HTTPS/HTTP origin users open = **`apihubUrl`** (Helm UI) ≈

@@ -29,8 +29,8 @@ on:
         default: apihub-generic
       image_tags:
         description: >-
-          JSON object with the keys backend, buildTaskConsumer, ui, apiLinterService, agentsBackend, librariesBackend,
-          and agent. A missing key takes default_image_tag. A src-<hash> tag pins exact content.
+          JSON object keys: backend, buildTaskConsumer, ui, apiLinterService, agentsBackend, librariesBackend,
+          javaTaskConsumer, and agent. Missing keys use default_image_tag; src-<hash> pins exact content.
         required: false
         type: string
         default: '{}'
@@ -248,7 +248,7 @@ jobs:
                 envsubst < "$f" > "$f.tmp" && mv "$f.tmp" "$f"
               done
 
-      # Points the five images at the tags of this run. Names and owner match what the compose file
+      # Points the service images at the tags of this run. Names and owner match the compose file
       # names, so only the tag changes; the check below reads the result back.
       - name: Point the compose file at the image tags
         shell: bash
@@ -275,6 +275,7 @@ jobs:
           repoint qubership-api-linter-service          "$apiLinterService"
           repoint qubership-apihub-agents-backend       "$agentsBackend"
           repoint qubership-apihub-libraries-backend    "$librariesBackend"
+          repoint qubership-apihub-java-task-consumer   "$javaTaskConsumer"
 
           # sed exits 0 whether it matched or not, so check that each image is what was asked for.
           grep -E '^\s*image:' docker-compose.yml | sed 's/^/  /'
@@ -284,7 +285,9 @@ jobs:
             "ghcr.io/$owner/qubership-apihub-build-task-consumer:$buildTaskConsumer" \
             "ghcr.io/$owner/qubership-apihub-ui:$ui" \
             "ghcr.io/$owner/qubership-api-linter-service:$apiLinterService" \
-            "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend"             "ghcr.io/$owner/qubership-apihub-libraries-backend:$librariesBackend"; do
+            "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend" \
+            "ghcr.io/$owner/qubership-apihub-libraries-backend:$librariesBackend" \
+            "ghcr.io/$owner/qubership-apihub-java-task-consumer:$javaTaskConsumer"; do
             grep -Eq "^\s*image:\s*$want\s*$" docker-compose.yml || { echo "::error::not in the compose file: $want"; bad=1; }
           done
           [ "$bad" = 0 ] || exit 1
@@ -297,7 +300,9 @@ jobs:
       - name: Start collecting container logs
         run: |
           cd "$RUNNER_TEMP/compose"
-          containers="qubership-apihub-backend postgres qubership-apihub-ui qubership-apihub-build-task-consumer qubership-api-linter-service qubership-apihub-agents-backend qubership-apihub-libraries-backend"
+          containers="qubership-apihub-backend postgres qubership-apihub-ui qubership-apihub-build-task-consumer"
+          containers="$containers qubership-api-linter-service qubership-apihub-agents-backend"
+          containers="$containers qubership-apihub-libraries-backend qubership-apihub-java-task-consumer"
           [ "$KEYCLOAK" = 'true' ] && containers="$containers keycloak"
           for c in $containers; do
             podman logs -f "$c" > "$RUNNER_TEMP/compose/$c.log" 2>&1 &

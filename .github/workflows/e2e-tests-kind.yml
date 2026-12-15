@@ -27,8 +27,8 @@ on:
         default: full
       image_tags:
         description: >-
-          JSON object with the keys backend, buildTaskConsumer, ui, apiLinterService, agentsBackend, librariesBackend,
-          and agent. A missing key takes default_image_tag. A src-<hash> tag pins exact content.
+          JSON object keys: backend, buildTaskConsumer, ui, apiLinterService, agentsBackend, librariesBackend,
+          javaTaskConsumer, and agent. Missing keys use default_image_tag; src-<hash> pins exact content.
         required: false
         type: string
         default: '{}'
@@ -187,6 +187,10 @@ jobs:
             image:
               repository: 'ghcr.io/$owner/qubership-apihub-libraries-backend'
               tag: '$librariesBackend'
+          qubershipApihubJavaTaskConsumer:
+            image:
+              repository: 'ghcr.io/$owner/qubership-apihub-java-task-consumer'
+              tag: '$javaTaskConsumer'
           EOF
           {
             echo "owner=$owner"
@@ -202,6 +206,7 @@ jobs:
             echo "ghcr.io/$owner/qubership-api-linter-service:$apiLinterService"
             echo "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend"
             echo "ghcr.io/$owner/qubership-apihub-libraries-backend:$librariesBackend"
+            echo "ghcr.io/$owner/qubership-apihub-java-task-consumer:$javaTaskConsumer"
             if [ '${{ inputs.agent }}' = 'true' ]; then
               echo "ghcr.io/$owner/qubership-apihub-agent:$agent"
             fi

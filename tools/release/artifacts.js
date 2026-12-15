@@ -59,6 +59,7 @@ const CHARTS = {
       'api-linter-service': ['qubershipApiLinterService.image.tag'],
       'agents-backend': ['qubershipApihubAgentsBackend.image.tag', 'qubershipApihubAgentsBackend.version'],
       'libraries-backend': ['qubershipApihubLibrariesBackend.image.tag'],
+      'java-task-consumer': ['qubershipApihubJavaTaskConsumer.image.tag'],
     },
   },
   agent: {

@@ -191,6 +191,30 @@ services:
             qubership-apihub-ui:
                 condition: service_healthy
 
+    qubership-apihub-java-task-consumer:
+        image: ghcr.io/netcracker/qubership-apihub-java-task-consumer:dev
+        container_name: qubership-apihub-java-task-consumer
+        env_file: "qubership-apihub-java-task-consumer.env"
+        healthcheck:
+            test: [ "CMD-SHELL", "curl --silent --fail localhost:3000/live || exit 1" ]
+            interval: 30s
+            timeout: 10s
+            retries: 5
+            start_period: 20s
+        restart: unless-stopped
+        deploy:
+            resources:
+                limits:
+                    cpus: '2'
+                    memory: 4G
+        networks:
+            default:
+                aliases:
+                - qubership-apihub-java-task-consumer
+        depends_on:
+            qubership-apihub-libraries-backend:
+                condition: service_healthy
+
     ###### 3rd party services
 
     postgres:

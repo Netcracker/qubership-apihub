@@ -58,6 +58,7 @@ const MERGED = [
   'agents-backend/0.9.0',
   'agents-backend/0.10.0',
   'libraries-backend/0.1.0',
+  'java-task-consumer/1.0.0',
   '2.15.0',
 ]
 
@@ -175,6 +176,12 @@ test('buildPlan: the product chart pins every product image at its current versi
           version: '0.1.0',
           image: 'ghcr.io/netcracker/qubership-apihub-libraries-backend',
         },
+        {
+          path: 'qubershipApihubJavaTaskConsumer.image.tag',
+          component: 'java-task-consumer',
+          version: '1.0.0',
+          image: 'ghcr.io/netcracker/qubership-apihub-java-task-consumer',
+        },
       ],
     },
   ])
@@ -216,7 +223,7 @@ test('buildPlan: the agent chart goes with the agent release; the product then l
 test('buildPlan: a chart that cannot pin a component is a problem', async () => {
   const p = await plan(['2.16.0'], { mergedTags: ['2.15.0', 'agent/2.1.5', '2.16.0'] })
   assert.ok(p.problems.includes('The chart qubership-apihub 2.16.0 cannot pin portal-backend: it has no release.'))
-  assert.equal(p.problems.filter((x) => x.startsWith('The chart qubership-apihub')).length, 6)
+  assert.equal(p.problems.filter((x) => x.startsWith('The chart qubership-apihub')).length, 7)
 })
 
 test('CHARTS: every pinned component has an image, and the chart directories exist', () => {

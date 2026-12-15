@@ -573,10 +573,9 @@ jobs:
   # E2E on Kind from the Helm charts, with this run's images, at the branch tag. e2e-tests-compose.yml
   # takes the same inputs (plus the compose folder), so switching to compose means changing the `uses:`
   # line. The repository's E2E secrets are passed on; a run without them (a pull request from a fork)
-  # generates its own credentials. The Java image is not part of the product chart, so E2E does not
-  # wait for it.
+  # generates its own credentials.
   e2e:
-    needs: [plan, js-images, go-images]
+    needs: [plan, js-images, go-images, java-images]
     # `always()` because go-images has its own always() condition and a skipped need would skip this
     # job too; the results are read explicitly.
     if: >-
@@ -585,6 +584,7 @@ jobs:
       && needs.plan.outputs.can_publish == 'true'
       && needs.js-images.result == 'success'
       && needs.go-images.result == 'success'
+      && needs.java-images.result == 'success'
     permissions:
       contents: read
       packages: read
