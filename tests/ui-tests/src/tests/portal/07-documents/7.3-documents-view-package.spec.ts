@@ -314,7 +314,7 @@ test.describe('7.3 Documents viewing (Package)', () => {
       tag: '@smoke',
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
-        { type: 'Flaky', description: 'A search changes which tags are expanded' },
+        { type: 'Issue', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
       ],
     },
     async ({ sysadminPage: page }) => {
