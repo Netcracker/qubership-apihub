@@ -11,6 +11,28 @@ jest.mock("../src/components/shared-components/TitleRow/TitleRow.css", () => ({}
 jest.mock("../src/components/shared-components/TextValue/TextValue.css", () => ({}))
 
 describe("TitleRowContent", () => {
+  it.each(["ReactNode", "callback"])("hides %s titleContent when header values are disabled", kind => {
+    const container = document.createElement("div")
+    const root = createRoot(container)
+    const callback = jest.fn(() => <h1>Hidden class</h1>)
+
+    try {
+      act(() => root.render(
+        <TitleRowContent
+          expandable={false}
+          variant={TextValueVariant.h1}
+          layoutSide={ORIGIN_LAYOUT_SIDE}
+          enableHeaderValue={false}
+          titleContent={kind === "callback" ? callback : <h1>Hidden class</h1>}
+        />,
+      ))
+      expect(container.textContent).toBe("")
+      expect(callback).not.toHaveBeenCalled()
+    } finally {
+      act(() => root.unmount())
+    }
+  })
+
   beforeAll(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   })

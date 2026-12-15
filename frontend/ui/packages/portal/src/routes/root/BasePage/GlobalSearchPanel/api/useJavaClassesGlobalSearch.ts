@@ -6,7 +6,8 @@ import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/uti
 
 import type { JavaClassSearchResultDto, JavaClassSearchResultsDto, LibraryClassDto } from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
-import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { normalizeJavaClassKinds, normalizeSearchLimit, normalizeTopLevelWorkspace } from './libraryGlobalSearch'
 
@@ -52,7 +53,7 @@ export function useJavaClassesGlobalSearch({
         limit: { value: normalizedLimit },
         page: { value: pageParam },
       })
-      return portalRequestJson<JavaClassSearchResultsDto>(
+      return requestJsonWithError<JavaClassSearchResultsDto>(
         `/search/classes?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal,
       )
     },

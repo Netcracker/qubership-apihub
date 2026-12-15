@@ -21,8 +21,12 @@ export function parseJavaFieldSignature(signature: string): JavaFieldSignature {
 // jdiff writes erased types (no `<…>`), so splitting the parameters on `,` is safe
 export function parseJavaExecutableSignature(signature: string): JavaExecutableSignature {
   const openParen = signature.indexOf('(')
-  const [returnType, name] = splitAtLastSpace(signature.slice(0, openParen).trim())
-  const parameterList = signature.slice(openParen + 1, signature.lastIndexOf(')')).trim()
+  const closeParen = signature.lastIndexOf(')')
+  const declaration = openParen < 0 ? signature : signature.slice(0, openParen)
+  const [returnType, name] = splitAtLastSpace(declaration.trim())
+  const parameterList = openParen < 0
+    ? ''
+    : signature.slice(openParen + 1, closeParen > openParen ? closeParen : undefined).trim()
   return {
     returnType: returnType || undefined,
     name,

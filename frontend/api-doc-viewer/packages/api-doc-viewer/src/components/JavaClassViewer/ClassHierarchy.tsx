@@ -21,8 +21,8 @@ type ClassHierarchyProps = {
 }
 
 export const ClassHierarchy: FC<ClassHierarchyProps> = memo<ClassHierarchyProps>(({ typeKind, superclass, interfaces }) => {
-  const normalizedSuperclass = superclass?.trim() ? superclass : undefined
-  const normalizedInterfaces = [...new Set((interfaces ?? []).filter(iface => iface.trim().length > 0))]
+  const normalizedSuperclass = superclass?.trim()
+  const normalizedInterfaces = [...new Set((interfaces ?? []).map(iface => iface.trim()).filter(iface => iface.length > 0))]
 
   if (!normalizedSuperclass && normalizedInterfaces.length === 0) {
     return null

@@ -8,5 +8,5 @@ export const buildJavaApiRowDiff = JavaApiRowDiffs.takeRowDiff
 
 // the row background class for a one-sided document layout, empty for an unchanged element
 export function javaApiRowBackgroundClass(rowDiff: JavaApiRowDiff | undefined): string {
-  return rowDiff ? DiffsClassesBuilder.background(rowDiff.diff.styles.after.backgroundColor) : ''
+  return rowDiff ? DiffsClassesBuilder.background(rowDiff.backgroundColor) : ''
 }

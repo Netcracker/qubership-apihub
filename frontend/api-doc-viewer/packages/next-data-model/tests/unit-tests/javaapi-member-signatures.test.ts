@@ -8,6 +8,16 @@ describe('parseJavaFieldSignature', () => {
 
 // jdiff signatures use erased types, e.g. arrays and nested classes retain [] and $ without generic arguments
 describe('parseJavaExecutableSignature', () => {
+  it.each([
+    ['  void clear  ', 'void', 'clear', []],
+    ['  Mode  ', undefined, 'Mode', []],
+    ['void clear(java.lang.String, int', 'void', 'clear', ['java.lang.String', 'int']],
+    ['void clear(', 'void', 'clear', []],
+    ['void clear)(int', 'void', 'clear)', ['int']],
+  ])('parses an incomplete declaration %s without truncating it', (signature, returnType, name, parameterTypes) => {
+    expect(parseJavaExecutableSignature(signature)).toEqual({ returnType, name, parameterTypes })
+  })
+
   it('preserves array and nested class types in a method with two parameters', () => {
     expect(parseJavaExecutableSignature('example.Mode$Entry[] entries(java.lang.String[], int)')).toEqual({
       returnType: 'example.Mode$Entry[]',

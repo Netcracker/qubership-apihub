@@ -1,6 +1,7 @@
 import { cn } from '@apihub/utils/common/cn'
 import { X_AXIS_PADDING_ROWS } from '@apihub/components/shared-styles/tailwind-classnames'
 import { buildJavaApiRowDiff, javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
+import { hasChangeInfoContent } from '@apihub/utils/javaapi/has-change-info-content'
 import { getJavaApiChildNodes, isJavaApiSectionNode } from '@apihub/utils/javaapi/node-type-checkers'
 import { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
 import { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
@@ -71,32 +72,36 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = (props) => {
               variant={TextValueVariant.h1}
             />
           )}
-          <div
-            data-precededby={headerPrecededBy}
-            className={cn(`property-table-subheader-row flex h-full ${X_AXIS_PADDING_ROWS}`)}
-          >
-            <span className={cn('property-table-subheader')}>
-              {value.packageName}
-              {value.enclosingClassName && (
-                <>
-                  {' · enclosed in '}
-                  <TypeReference type={value.enclosingClassName} />
-                </>
-              )}
-            </span>
-          </div>
+          {(value.packageName || value.enclosingClassName) && (
+            <div
+              data-precededby={headerPrecededBy}
+              className={cn(`property-table-subheader-row flex h-full ${X_AXIS_PADDING_ROWS}`)}
+            >
+              <span className={cn('property-table-subheader')}>
+                {value.packageName}
+                {value.enclosingClassName && (
+                  <>
+                    {value.packageName ? ' · enclosed in ' : 'enclosed in '}
+                    <TypeReference type={value.enclosingClassName} />
+                  </>
+                )}
+              </span>
+            </div>
+          )}
           {value.modifiers && value.modifiers.length > 0 && (
             <div className={cn(`java-class-modifiers-row flex flex-wrap items-center ${X_AXIS_PADDING_ROWS}`)}>
               <JavaElementMetadata modifiers={value.modifiers} testId="java-class-modifiers" />
             </div>
           )}
           <ClassHierarchy typeKind={value.typeKind} superclass={value.superclass} interfaces={value.interfaces} />
-          <div className={cn(`property-table-entry ${X_AXIS_PADDING_ROWS}`)}>
-            <ChangeInfoRows
-              data-precededby={PrecededBy.PROPERTY_TABLE_SUBHEADER_ROW}
-              compatibility={value.compatibility}
-            />
-          </div>
+          {hasChangeInfoContent(value.compatibility) && (
+            <div className={cn(`property-table-entry ${X_AXIS_PADDING_ROWS}`)}>
+              <ChangeInfoRows
+                data-precededby={PrecededBy.PROPERTY_TABLE_SUBHEADER_ROW}
+                compatibility={value.compatibility}
+              />
+            </div>
+          )}
         </div>
       </DiffFloatingBadgeWrapper>
       {sectionNodes.map(sectionNode => (

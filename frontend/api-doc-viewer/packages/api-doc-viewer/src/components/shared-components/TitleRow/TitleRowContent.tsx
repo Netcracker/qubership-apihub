@@ -98,16 +98,15 @@ export const TitleRowContent: FC<TitleRowContentProps> = memo<TitleRowContentPro
   }, [diff, layoutSide])
 
   const headerValue = useMemo(() => {
+    if (!enableHeaderValue) {
+      return null
+    }
     if (typeof titleContent === "function") {
       return titleContent(layoutSide)
     }
     if (titleContent) {
       return titleContent
     }
-    if (!enableHeaderValue) {
-      return null
-    }
-
     return (
       <TextValue
         data-precededby={precededBy}

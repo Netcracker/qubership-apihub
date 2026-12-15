@@ -4,6 +4,41 @@ import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/j
 
 // class rows count changed elements once, even when an element has multiple change codes
 describe('JavaApiClassListBuilder', () => {
+  it('rejects blank class names and counts only supported string members', () => {
+    const classes = new JavaApiClassListBuilder({
+      source: javaApiDocument(
+        javaApiElement(''),
+        javaApiElement('   '),
+        javaApiElement('example.Type'),
+        javaApiElement('example.Type', { elementType: 'FIELD', member: 'int count' }),
+        javaApiElement('example.Type', { elementType: 'CONSTRUCTOR', member: 'Type()' }),
+        javaApiElement('example.Type', { elementType: 'METHOD', member: 'void clear()' }),
+        javaApiElement('example.Type', { elementType: 'UNKNOWN', member: 'unsupported' }),
+        { ...javaApiElement('example.Type', { elementType: 'METHOD' }), member: 42 },
+      ),
+    }).build()
+
+    expect(classes).toHaveLength(1)
+    expect(classes[0]).toMatchObject({
+      className: 'example.Type',
+      memberCount: 3,
+      memberKindCounts: { FIELD: 1, CONSTRUCTOR: 1, METHOD: 1 },
+    })
+  })
+
+  it('filters invalid change codes and derives severity when explicit severity is invalid', () => {
+    const [item] = new JavaApiClassListBuilder({
+      source: javaApiDocument({
+        ...javaApiElement('example.Type', { status: 'MODIFIED' }),
+        changeTypes: [null, 42, 'ANNOTATION_ADDED'],
+        severity: 'invalid',
+      }),
+    }).build()
+
+    expect(item.compatibility).toMatchObject({ changeTypes: ['ANNOTATION_ADDED'], severity: 'annotation' })
+    expect(item.changeCounts).toEqual({ breaking: 0, 'non-breaking': 0, annotation: 1 })
+  })
+
   it('preserves a record list item and describes its addition as a record', () => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('example.UserId', { elementType: 'RECORD', status: 'NEW' })),

@@ -15,7 +15,7 @@ import {
   LIBRARY_CLASS_CHANGES_QUERY_KEY,
   LIBRARY_CLASS_QUERY_KEY,
 } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
-import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+import { LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import { libraryAvailableVersionsQueryPrefix } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { libraryVersionQueryPrefix, libraryVersionsQueryKey } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
@@ -74,22 +74,21 @@ const libraryQueryKey = (
   libraryId: Key | undefined,
 ): readonly ['library', Key | undefined] => ['library', libraryId]
 
+const selectLibrary = (data: MavenLibraryDto): MavenLibraryDto => ({
+  ...data,
+  permissions: data.permissions ?? [],
+})
+
 export function useLibrary(libraryId: Key | undefined): LibraryResult {
   const { data, isLoading, error } = useQuery<MavenLibraryDto, Error>({
     queryKey: libraryQueryKey(libraryId),
+    select: selectLibrary,
     queryFn: ({ signal }) => getLibrary(libraryId!, signal),
     enabled: !!libraryId,
   })
 
-  const library = data
-    ? {
-      ...data,
-      permissions: data.permissions ?? [],
-    }
-    : undefined
-
   return {
-    library: library,
+    library: data,
     isLoading: isLoading,
     error: error,
   }
@@ -130,7 +129,6 @@ export function useUpdateLibrary(libraryId: Key): UpdateLibraryResult {
 
 export function useDeleteLibrary(libraryId: Key): DeleteLibraryResult {
   const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
   const invalidateLibraries = useInvalidateLibraries()
   const { mutate, isLoading, isSuccess, error } = useMutation<void, Error>({
     mutationFn: () => deleteLibrary(libraryId),
@@ -138,7 +136,6 @@ export function useDeleteLibrary(libraryId: Key): DeleteLibraryResult {
       removeDeletedLibraryQueries(client, libraryId)
       await Promise.all([
         invalidateLibraries(),
-        invalidateActivityHistory(libraryId),
         client.invalidateQueries({ queryKey: COMPARISON_LIBRARIES_QUERY_KEY }),
       ])
     },
@@ -187,6 +184,7 @@ export function useInvalidateLibrary(): InvalidateLibrary {
 export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {
   const queryKeys = [
     libraryQueryKey(libraryId),
+    [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId],
     libraryVersionsQueryKey(libraryId),
     libraryVersionQueryPrefix(libraryId),
     libraryAvailableVersionsQueryPrefix(libraryId),

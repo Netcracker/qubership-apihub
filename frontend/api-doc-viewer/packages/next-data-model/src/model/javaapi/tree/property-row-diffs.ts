@@ -1,17 +1,12 @@
-import { type Diff, DiffAction, type DiffType } from '@netcracker/qubership-apihub-api-diff'
+import { DiffAction, type DiffType } from '@netcracker/qubership-apihub-api-diff'
 
 import { JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
-import {
-  type ChangedPropertyMetaData,
-  DIFF_HIGHLIGHTING_MODES_TITLE_ROW,
-  type DiffStyles,
-  HighlightVariant,
-} from '../../abstract/tree-with-diffs/tree-node.interface'
+import { HighlightVariant } from '../../abstract/tree-with-diffs/tree-node.interface'
 import type { JavaApiTreeNode } from '../types/aliases'
 
 export type JavaApiRowDiff = {
-  diff: ChangedPropertyMetaData
-  diffType: DiffType
+  readonly backgroundColor: HighlightVariant
+  readonly diffType: DiffType
 }
 
 type DiffActionValue = typeof DiffAction[keyof typeof DiffAction]
@@ -42,19 +37,8 @@ export class JavaApiRowDiffs {
       return undefined
     }
     const diffType: DiffType = compatibility.severity
-    const styles: DiffStyles = {
-      isContentVisible: true,
-      isHeaderVisible: true,
-      backgroundColor: ACTION_BACKGROUNDS[action],
-    }
     return {
-      diff: {
-        // jdiff has no before/after values or declaration paths, which Diff requires: only action and severity.
-        data: { action, type: diffType } as Diff<DiffType>,
-        styles: { before: styles, after: styles },
-        flags: { before: { increaseLevel: false }, after: { increaseLevel: false } },
-        highlightingMode: DIFF_HIGHLIGHTING_MODES_TITLE_ROW,
-      },
+      backgroundColor: ACTION_BACKGROUNDS[action],
       diffType,
     }
   }

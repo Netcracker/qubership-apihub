@@ -6,7 +6,8 @@ import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/uti
 
 import type { LibrarySearchResultDto, LibrarySearchResultsDto } from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
-import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { normalizeSearchLimit, normalizeTopLevelWorkspace } from './libraryGlobalSearch'
 
@@ -47,7 +48,7 @@ export function useLibrariesGlobalSearch({
         limit: { value: normalizedLimit },
         page: { value: pageParam },
       })
-      return portalRequestJson<LibrarySearchResultsDto>(
+      return requestJsonWithError<LibrarySearchResultsDto>(
         `/search/libraries?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal,
       )
     },

@@ -1,11 +1,34 @@
 import { JavaApiTreeBuilder } from '../../src/building-service/javaapi/tree/builder'
 import { createBuildingServiceLogger } from '../../src/loggers'
-import { DIFF_HIGHLIGHTING_MODES_TITLE_ROW } from '../../src/model/abstract/tree-with-diffs/tree-node.interface'
 import { JavaApiRowDiffs } from '../../src/model/javaapi/tree/property-row-diffs'
 import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/javaapi-fixtures'
 
 // members follow Javadoc section order, with enum constants separate from ordinary fields
 describe('JavaApiTreeBuilder', () => {
+  it('ignores non-string members and normalizes compatibility before building nodes', () => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className),
+        { ...javaApiElement(className, { elementType: 'METHOD' }), member: 42 },
+        {
+          ...javaApiElement(className, { elementType: 'METHOD', member: 'void clear', status: 'MODIFIED' }),
+          changeTypes: [false, 'ANNOTATION_ADDED', null],
+          severity: 42,
+        },
+      ),
+    }).build().root
+
+    const methods = root?.childrenNodes().find(section => section.key === 'methods')
+    expect(methods?.childrenNodes().map(node => node.value())).toMatchObject([{
+      name: 'clear',
+      type: 'void',
+      parameterTypes: [],
+      compatibility: { changeTypes: ['ANNOTATION_ADDED'], severity: 'annotation' },
+    }])
+  })
+
   it('preserves a record root with interfaces and ordinary member sections', () => {
     const className = 'example.UserId'
     const root = new JavaApiTreeBuilder({
@@ -451,14 +474,8 @@ describe('JavaApiTreeBuilder', () => {
       expect(rowDiff).toBeUndefined()
       return
     }
-    const styles = { isContentVisible: true, isHeaderVisible: true, backgroundColor: color }
     expect(rowDiff).toEqual({
-      diff: {
-        data: { action, type: severity },
-        styles: { before: styles, after: styles },
-        flags: { before: { increaseLevel: false }, after: { increaseLevel: false } },
-        highlightingMode: DIFF_HIGHLIGHTING_MODES_TITLE_ROW,
-      },
+      backgroundColor: color,
       diffType: severity,
     })
   })

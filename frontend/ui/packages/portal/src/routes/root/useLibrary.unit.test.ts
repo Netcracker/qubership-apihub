@@ -1,8 +1,17 @@
-import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, type QueryKey, QueryObserver, useQuery, type UseQueryOptions } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
-import { removeDeletedLibraryQueries } from './useLibrary'
+import type { MavenLibraryDto } from '@portal/entities/libraries'
+
+import { removeDeletedLibraryQueries, useLibrary } from './useLibrary'
+
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQuery: jest.fn(),
+}))
 
 jest.mock('@portal/utils/requests', () => ({
   LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
@@ -44,6 +53,8 @@ test('removes all active and inactive queries for the deleted library and preser
 function getLibraryQueryKeys(libraryId: Key): QueryKey[] {
   return [
     ['library', libraryId],
+    ['library-activity-history-query-key', libraryId, '', '', 100],
+    ['library-activity-history-query-key', libraryId, 'filter', 'create,update', 20],
     ['library-versions', libraryId],
     ['library-version', libraryId, '1.0'],
     ['library-version', libraryId, '2.0'],
@@ -60,3 +71,32 @@ function getLibraryQueryKeys(libraryId: Key): QueryKey[] {
     ['library-version-publication-status', libraryId, 'build-2'],
   ]
 }
+
+test.each([undefined, []])('normalizes permissions %p with a stable library reference', permissions => {
+  const data: MavenLibraryDto = {
+    libraryId: 'w.lib', alias: 'lib', name: 'Library', language: 'java', repository: 'central',
+    coordinates: { groupId: 'org', artifactId: 'example' }, coordinatesKey: 'org:example',
+    isFavorite: false, permissions: permissions,
+  }
+  const client = new QueryClient()
+  client.setQueryData(['library', 'w.lib'], data)
+  const observer = new QueryObserver<MavenLibraryDto, Error>(client, { queryKey: ['library', 'w.lib'] })
+  jest.mocked(useQuery).mockImplementation(options => observer.getOptimisticResult(
+    client.defaultQueryOptions(options as UseQueryOptions<MavenLibraryDto, Error>),
+  ) as ReturnType<typeof useQuery>)
+  const libraries: (MavenLibraryDto | undefined)[] = []
+  function Harness(): null {
+    libraries.push(useLibrary('w.lib').library)
+    return null
+  }
+  try {
+    renderToStaticMarkup(createElement(Harness))
+    renderToStaticMarkup(createElement(Harness))
+    expect(libraries[0]?.permissions).toEqual([])
+    expect(libraries[1]).toBe(libraries[0])
+    if (permissions) expect(libraries[0]?.permissions).toBe(permissions)
+  } finally {
+    jest.mocked(useQuery).mockReset()
+    client.clear()
+  }
+})

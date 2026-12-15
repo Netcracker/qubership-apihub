@@ -1,4 +1,5 @@
 import { cn } from '@apihub/utils/common/cn'
+import { hasChangeInfoContent } from '@apihub/utils/javaapi/has-change-info-content'
 import { AdditionalInfoPiece } from '@apihub/components/shared-components/AdditionalInfoPiece/AdditionalInfoPiece'
 import { AdditionalInfoRow } from '@apihub/components/shared-components/AdditionalInfoRow/AdditionalInfoRow'
 import { AdditionalInfoRowUsage } from '@apihub/components/shared-components/AdditionalInfoRow/types'
@@ -28,8 +29,8 @@ export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
 
   const changesSubheader = useCallback(() => (
     <div className={cn('flex flex-wrap items-center gap-2')}>
-      {compatibility?.changeTypes.map(changeType => (
-        <AdditionalInfoPiece key={changeType} isVisible={true} value={changeType} />
+      {compatibility?.changeTypes.map((changeType, index) => (
+        <AdditionalInfoPiece key={`${changeType}-${index}`} isVisible={true} value={changeType} />
       ))}
     </div>
   ), [compatibility])
@@ -46,7 +47,7 @@ export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
     [compatibility],
   )
 
-  if (!compatibility?.severity) {
+  if (!hasChangeInfoContent(compatibility)) {
     return null
   }
   const hasDetails = !!compatibility.details

@@ -12,7 +12,7 @@ import {
   JavaApiTypeKinds,
 } from '../../../model/javaapi/tree/node-value'
 import { describeJavaApiElementChanges } from '../../../shared/javaapi/change-descriptions'
-import { isJavaApiModifier, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
+import { isJavaApiChangeSeverity, isJavaApiModifier, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
 import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../../shared/javaapi/member-signatures'
 import { toJavaDisplayName, toJavaEnclosingClassName, toJavaPackageName } from '../../../shared/javaapi/type-names'
 import type { ClassKey } from '../../../shared/javaapi/types/class-key'
@@ -84,6 +84,7 @@ export class JavaApiSpecTransformer {
     return [...context.elementsByClass.entries()]
       .map(([className, elements]): JavaApiClassListItem => {
         const typeRow = context.typeRows.get(className)
+        const memberKindCounts = JdiffElementHelper.countMemberKinds(elements)
         return {
           className,
           displayName: toJavaDisplayName(className),
@@ -91,8 +92,8 @@ export class JavaApiSpecTransformer {
           typeKind: JdiffElementHelper.toJavaApiTypeKind(typeRow?.elementType),
           modifiers: this.normalizeModifiers(typeRow?.modifiers),
           deprecated: typeRow?.deprecated === true,
-          memberCount: elements.filter(element => !!element.member).length,
-          memberKindCounts: JdiffElementHelper.countMemberKinds(elements),
+          memberCount: Object.values(memberKindCounts).reduce((sum, count) => sum + count, 0),
+          memberKindCounts,
           changeCounts: this.countChanges(elements),
           compatibility: this.toClassCompatibility(typeRow),
           changeAction: JdiffElementHelper.toJavaApiChangeAction(typeRow, elements),
@@ -319,13 +320,19 @@ export class JavaApiSpecTransformer {
 function isJdiffElement(value: unknown): value is JdiffElement {
   return isObject(value)
     && isString(value.className)
+    && value.className.trim().length > 0
     && isString(value.elementType)
     && isString(value.status)
 }
 
 // a row without a change code list has no change codes, rather than breaking every reader of `changeTypes`
 function normalizeJdiffElement(element: JdiffElement): JdiffElement {
-  return isArray(element.changeTypes) ? element : { ...element, changeTypes: [] }
+  return {
+    ...element,
+    changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
+    member: isString(element.member) ? element.member : undefined,
+    severity: isJavaApiChangeSeverity(element.severity) ? element.severity : undefined,
+  }
 }
 
 function compareMembers(a: JavaApiMemberNodeValue, b: JavaApiMemberNodeValue): number {

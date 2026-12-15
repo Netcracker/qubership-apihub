@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { InfiniteQueryObserver, QueryClient, useInfiniteQuery, type UseInfiniteQueryOptions } from '@tanstack/react-query'
 
+import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
+
 import type { JavaClassSearchResultsDto, LibrarySearchResultsDto } from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
@@ -12,6 +14,9 @@ import { useLibrariesGlobalSearch } from './useLibrariesGlobalSearch'
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useInfiniteQuery: jest.fn(),
+}))
+jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
+  handleAuthentication: jest.fn(), isTokenRefreshed: () => false,
 }))
 jest.mock('@portal/routes/root/useLibrariesEnabled', () => ({ useLibrariesEnabled: jest.fn() }))
 jest.mock('@portal/utils/requests', () => ({
@@ -49,6 +54,33 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
     return jest.mocked(useInfiniteQuery).mock.calls.at(-1)![0] as SearchOptions
   }
 
+  test.each([404, 500])('rejects HTTP %p without dispatching a global fetch error', async status => {
+    const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true })
+    const onFetchError = jest.fn()
+    const originalDispatchEvent = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
+    Object.defineProperty(globalThis, 'dispatchEvent', { configurable: true, value: onFetchError })
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify({ message: 'Search failed', code: 'SEARCH_ERROR' }),
+      { status: status, headers: { 'Content-Type': 'application/json' } },
+    ))
+    jest.mocked(portalRequestJson).mockImplementation(jest.requireActual('@portal/utils/requests').portalRequestJson)
+    const controller = new AbortController()
+    try {
+      const queryFn = options.queryFn as (context: object) => Promise<unknown>
+      await expect(queryFn({ signal: controller.signal, pageParam: 0 })).rejects.toMatchObject({
+        message: 'Search failed',
+      })
+      expect(onFetchError.mock.calls.filter(([event]) => event.type === FETCH_ERROR_EVENT)).toEqual([])
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(LIBRARIES_API_BASE_PATH),
+        expect.objectContaining({ signal: controller.signal }))
+    } finally {
+      fetchMock.mockRestore()
+      if (originalDispatchEvent) Object.defineProperty(globalThis, 'dispatchEvent', originalDispatchEvent)
+      else Reflect.deleteProperty(globalThis, 'dispatchEvent')
+      jest.mocked(portalRequestJson).mockReset()
+    }
+  })
+
   test('sends normalized filters, zero-based pages and cancellation signal', async () => {
     const options = getOptions({
       workspace: ' w ', textFilter: ' Example & more ', enabled: true, limit: 2,
@@ -76,7 +108,7 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
             : { libraryId: 'w.lib', version: '1.0', kind: 'class,interface' }),
         })
         expect(init).toEqual({ method: 'GET' })
-        expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH })
+        expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH, customErrorHandler: expect.any(Function) })
         expect(signal).toBeInstanceOf(AbortSignal)
       }
     } finally {

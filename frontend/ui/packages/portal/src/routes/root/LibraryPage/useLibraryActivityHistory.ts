@@ -11,7 +11,7 @@ import type {
 } from '@portal/entities/libraryActivities'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-const LIBRARY_ACTIVITY_HISTORY_QUERY_KEY = 'library-activity-history-query-key'
+export const LIBRARY_ACTIVITY_HISTORY_QUERY_KEY = 'library-activity-history-query-key'
 
 type LibraryActivityHistoryOptions = {
   libraryId: Key | undefined

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -51,6 +52,7 @@ export function useLibraries({
     queryFn: ({ signal }) => getDescendantGroups(parentPackageId!, signal),
     enabled: enabled && withDescendants,
   })
+  const groupKeys = useMemo(() => groups.map(group => group.key), [groups])
   const { data, isInitialLoading, error } = useQuery<LibrariesResult, Error>({
     queryKey: [
       LIBRARIES_QUERY_KEY,
@@ -59,7 +61,7 @@ export function useLibraries({
       onlyFavorite,
       textFilter,
       lastReleaseVersionDetails,
-      withDescendants ? groups : undefined,
+      withDescendants ? groupKeys : undefined,
     ],
     queryFn: ({ signal }) =>
       getLibraries(
@@ -78,7 +80,7 @@ export function useLibraries({
 
   return {
     libraries: data?.libraries ?? [],
-    groups: data?.groups ?? [],
+    groups: withDescendants ? groups : [],
     isLoading: withDescendants && areGroupsLoading || isInitialLoading,
     error: withDescendants ? groupsError ?? error : error,
   }
