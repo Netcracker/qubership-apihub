@@ -90,8 +90,16 @@ type LibraryVersion struct {
 	Labels          []string                 `json:"labels,omitempty"`
 	Metadata        map[string]interface{}   `json:"metadata,omitempty"`
 	CreatedAt       time.Time                `json:"createdAt"`
-	CreatedBy       string                   `json:"createdBy"`
+	CreatedBy       LibraryVersionPrincipal  `json:"createdBy"`
 	Statistics      LibraryVersionStatistics `json:"statistics"`
+}
+
+type LibraryVersionPrincipal struct {
+	Type      string `json:"type"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	AvatarUrl string `json:"avatarUrl"`
 }
 
 // LibraryVersionStatistics holds the totals of the classes the version declares, nested ones included.

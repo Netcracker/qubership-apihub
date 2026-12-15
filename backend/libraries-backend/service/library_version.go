@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -35,6 +36,7 @@ func NewLibraryVersionService(
 	buildService BuildService,
 	registryService RegistryService,
 	registryClient client.RegistryClient,
+	apihubClient client.ApihubClient,
 	activity ActivityService,
 ) LibraryVersionService {
 	return libraryVersionServiceImpl{
@@ -42,6 +44,7 @@ func NewLibraryVersionService(
 		buildService:             buildService,
 		registryService:          registryService,
 		registryClient:           registryClient,
+		apihubClient:             apihubClient,
 		activity:                 activity,
 	}
 }
@@ -51,6 +54,7 @@ type libraryVersionServiceImpl struct {
 	buildService             BuildService
 	registryService          RegistryService
 	registryClient           client.RegistryClient
+	apihubClient             client.ApihubClient
 	activity                 ActivityService
 }
 
@@ -152,7 +156,11 @@ func (l libraryVersionServiceImpl) Get(ctx context.Context, libraryId, version s
 	if ent == nil {
 		return nil, libraryVersionNotFound(libraryId, version)
 	}
-	result := entity.MakeLibraryVersionView(*ent)
+	createdBy, err := l.resolveCreatedBy(ctx, ent.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	result := entity.MakeLibraryVersionView(*ent, createdBy)
 	return &result, nil
 }
 
@@ -173,10 +181,55 @@ func (l libraryVersionServiceImpl) List(ctx context.Context, libraryId string, r
 		return nil, err
 	}
 	result := view.LibraryVersions{Versions: make([]view.LibraryVersion, 0, len(ents))}
+	principals := make(map[string]view.LibraryVersionPrincipal)
 	for _, ent := range ents {
-		result.Versions = append(result.Versions, entity.MakeLibraryVersionView(ent))
+		principal, exists := principals[ent.CreatedBy]
+		if !exists {
+			principal, err = l.resolveCreatedBy(ctx, ent.CreatedBy)
+			if err != nil {
+				return nil, err
+			}
+			principals[ent.CreatedBy] = principal
+		}
+		result.Versions = append(result.Versions, entity.MakeLibraryVersionView(ent, principal))
 	}
 	return &result, nil
+}
+
+func (l libraryVersionServiceImpl) resolveCreatedBy(ctx context.Context, creatorId string) (view.LibraryVersionPrincipal, error) {
+	principal := view.LibraryVersionPrincipal{Type: string(view.PTUser), Id: creatorId}
+	if creatorId == "" {
+		return principal, nil
+	}
+	if l.apihubClient == nil {
+		return principal, fmt.Errorf("APIHUB client is not configured to resolve version creator %s", creatorId)
+	}
+	serviceCtx := secctx.MakeSysadminContext(ctx)
+	user, err := l.apihubClient.GetUserById(serviceCtx, creatorId)
+	if err != nil {
+		return principal, fmt.Errorf("failed to resolve version creator %s as a user: %w", creatorId, err)
+	}
+	if user != nil {
+		return view.LibraryVersionPrincipal{
+			Type:      string(view.PTUser),
+			Id:        user.Id,
+			Name:      user.Name,
+			Email:     user.Email,
+			AvatarUrl: user.AvatarUrl,
+		}, nil
+	}
+	apiKey, err := l.apihubClient.GetApiKeyById(serviceCtx, creatorId)
+	if err != nil {
+		return principal, fmt.Errorf("failed to resolve version creator %s as an API key: %w", creatorId, err)
+	}
+	if apiKey != nil {
+		return view.LibraryVersionPrincipal{
+			Type: string(view.PTApiKey),
+			Id:   apiKey.Id,
+			Name: apiKey.Name,
+		}, nil
+	}
+	return principal, nil
 }
 
 func (l libraryVersionServiceImpl) Patch(ctx context.Context, libraryId, version string, req view.LibraryVersionPatchReq) (*view.LibraryVersion, error) {
@@ -212,7 +265,11 @@ func (l libraryVersionServiceImpl) Patch(ctx context.Context, libraryId, version
 		return nil, err
 	}
 	l.trackVersionPatch(ctx, libraryId, version, *current, req)
-	result := entity.MakeLibraryVersionView(*ent)
+	createdBy, err := l.resolveCreatedBy(ctx, ent.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	result := entity.MakeLibraryVersionView(*ent, createdBy)
 	return &result, nil
 }
 

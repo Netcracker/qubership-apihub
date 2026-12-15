@@ -2032,6 +2032,7 @@ components:
         - libraryId
         - version
         - status
+        - createdBy
         - statistics
       properties:
         libraryId:
@@ -2053,10 +2054,33 @@ components:
           type: string
           format: date-time
         createdBy:
-          type: string
+          $ref: "#/components/schemas/LibraryVersionPrincipal"
         statistics:
           allOf:
             - $ref: "#/components/schemas/LibraryVersionStatistics"
+    LibraryVersionPrincipal:
+      type: object
+      description: User or API key that initiated the version import.
+      required:
+        - type
+        - id
+        - name
+        - email
+        - avatarUrl
+      properties:
+        type:
+          type: string
+          enum:
+            - user
+            - apiKey
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: string
     LibraryVersionStatistics:
       type: object
       description: >-

@@ -8,12 +8,109 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 	"github.com/go-pg/pg/v10"
 )
+
+type versionCreatorRepository struct {
+	repository.LibraryVersionRepository
+	versions []entity.LibraryVersionEntity
+}
+
+func (r versionCreatorRepository) Get(_ context.Context, _, version string) (*entity.LibraryVersionEntity, error) {
+	for _, entity := range r.versions {
+		if entity.Version == version {
+			return &entity, nil
+		}
+	}
+	return nil, nil
+}
+
+func (r versionCreatorRepository) List(context.Context, string, view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error) {
+	return r.versions, nil
+}
+
+type versionCreatorApihubClient struct {
+	client.ApihubClient
+	users       map[string]*view.User
+	apiKeys     map[string]*view.ApihubApiKeyView
+	userCalls   []string
+	apiKeyCalls []string
+}
+
+func (c *versionCreatorApihubClient) GetUserById(ctx context.Context, userId string) (*view.User, error) {
+	if !secctx.IsSystem(ctx) {
+		return nil, errors.New("expected system API key context")
+	}
+	c.userCalls = append(c.userCalls, userId)
+	return c.users[userId], nil
+}
+
+func (c *versionCreatorApihubClient) GetApiKeyById(ctx context.Context, apiKeyId string) (*view.ApihubApiKeyView, error) {
+	if !secctx.IsSystem(ctx) {
+		return nil, errors.New("expected system API key context")
+	}
+	c.apiKeyCalls = append(c.apiKeyCalls, apiKeyId)
+	return c.apiKeys[apiKeyId], nil
+}
+
+func TestGetAndListResolveVersionCreatorPrincipals(t *testing.T) {
+	versions := []entity.LibraryVersionEntity{
+		{LibraryId: "library-1", Version: "1.0.0", CreatedBy: "user-1"},
+		{LibraryId: "library-1", Version: "2.0.0", CreatedBy: "key-1"},
+		{LibraryId: "library-1", Version: "3.0.0", CreatedBy: "key-1"},
+	}
+	client := &versionCreatorApihubClient{
+		users: map[string]*view.User{
+			"user-1": {Id: "user-1", Name: "Ada", Email: "ada@example.com", AvatarUrl: "ada.png"},
+		},
+		apiKeys: map[string]*view.ApihubApiKeyView{
+			"key-1": {Id: "key-1", Name: "Build publisher"},
+		},
+	}
+	service := libraryVersionServiceImpl{
+		libraryVersionRepository: versionCreatorRepository{versions: versions},
+		apihubClient:             client,
+	}
+
+	got, err := service.Get(context.Background(), "library-1", "1.0.0")
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	if got.CreatedBy != (view.LibraryVersionPrincipal{
+		Type: "user", Id: "user-1", Name: "Ada", Email: "ada@example.com", AvatarUrl: "ada.png",
+	}) {
+		t.Errorf("Get() createdBy = %+v, want the resolved user", got.CreatedBy)
+	}
+	gotApiKeyVersion, err := service.Get(context.Background(), "library-1", "2.0.0")
+	if err != nil {
+		t.Fatalf("Get() for API key version error = %v", err)
+	}
+	wantApiKeyPrincipal := view.LibraryVersionPrincipal{Type: "apiKey", Id: "key-1", Name: "Build publisher"}
+	if gotApiKeyVersion.CreatedBy != wantApiKeyPrincipal {
+		t.Errorf("Get() API key createdBy = %+v, want %+v", gotApiKeyVersion.CreatedBy, wantApiKeyPrincipal)
+	}
+
+	client.apiKeyCalls = nil
+	gotList, err := service.List(context.Background(), "library-1", view.LibraryVersionListReq{})
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(gotList.Versions) != 3 {
+		t.Fatalf("List() returned %d versions, want 3", len(gotList.Versions))
+	}
+	if gotList.Versions[1].CreatedBy != wantApiKeyPrincipal || gotList.Versions[2].CreatedBy != wantApiKeyPrincipal {
+		t.Errorf("API key creators = %+v, %+v; want %+v", gotList.Versions[1].CreatedBy, gotList.Versions[2].CreatedBy, wantApiKeyPrincipal)
+	}
+	if len(client.apiKeyCalls) != 1 || client.apiKeyCalls[0] != "key-1" {
+		t.Errorf("API key lookups = %v, want one lookup for repeated creator", client.apiKeyCalls)
+	}
+}
 
 func TestFilterAvailableVersions(t *testing.T) {
 	registry := []string{"1.0.0", "1.1.0", "1.2.0-RC1", "1.2.0", "2.0.0"}

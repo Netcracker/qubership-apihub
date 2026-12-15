@@ -34,6 +34,7 @@ type ApihubClient interface {
 	GetAvailableRoles(ctx context.Context, packageId string) (*view.PackageRoles, error)
 	GetExistingRoles(ctx context.Context) (*view.PackageRoles, error)
 	GetUserById(ctx context.Context, userId string) (*view.User, error)
+	GetApiKeyById(ctx context.Context, apiKeyId string) (*view.ApihubApiKeyView, error)
 	ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error)
 	GetWorkspacePackageVisibilityRoots(ctx context.Context, workspaceId string) ([]string, error)
 	GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error)
@@ -289,6 +290,28 @@ func (a apihubClientImpl) GetUserById(ctx context.Context, userId string) (*view
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (a apihubClientImpl) GetApiKeyById(ctx context.Context, apiKeyId string) (*view.ApihubApiKeyView, error) {
+	req := a.makeRequest(ctx)
+	resp, err := req.Get(fmt.Sprintf("%s/api/v1/auth/apiKey/%s", a.apihubUrl, url.PathEscape(apiKeyId)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get API key %s: %w", apiKeyId, err)
+	}
+	if resp.StatusCode() == http.StatusNotFound {
+		return nil, nil
+	}
+	if resp.StatusCode() != http.StatusOK {
+		if authErr := checkUnauthorized(resp); authErr != nil {
+			return nil, authErr
+		}
+		return nil, fmt.Errorf("failed to get API key %s: status code %d", apiKeyId, resp.StatusCode())
+	}
+	var apiKey view.ApihubApiKeyView
+	if err := json.Unmarshal(resp.Body(), &apiKey); err != nil {
+		return nil, err
+	}
+	return &apiKey, nil
 }
 
 func (a apihubClientImpl) ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error) {

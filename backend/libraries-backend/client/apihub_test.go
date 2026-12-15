@@ -74,3 +74,25 @@ func TestResolveUsersByEmailsUsesSystemKey(t *testing.T) {
 		t.Fatalf("users = %+v, want resolved user", users)
 	}
 }
+
+func TestGetApiKeyByIdUsesSystemKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/auth/apiKey/key-1" {
+			t.Errorf("path = %q, want API key lookup path", r.URL.Path)
+		}
+		if r.Header.Get("api-key") != "service-key" {
+			t.Errorf("api-key = %q, want service key", r.Header.Get("api-key"))
+		}
+		_, _ = w.Write([]byte(`{"id":"key-1","name":"Build publisher"}`))
+	}))
+	defer server.Close()
+
+	apihub := apihubClientImpl{apihubUrl: server.URL, accessToken: "service-key", client: resty.New()}
+	apiKey, err := apihub.GetApiKeyById(secctx.MakeSysadminContext(context.Background()), "key-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apiKey == nil || apiKey.Id != "key-1" || apiKey.Name != "Build publisher" {
+		t.Fatalf("API key = %+v, want key id and display name", apiKey)
+	}
+}

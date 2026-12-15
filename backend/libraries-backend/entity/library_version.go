@@ -26,7 +26,7 @@ type LibraryVersionEntity struct {
 	DeletedBy           string     `pg:"deleted_by,type:varchar"`
 }
 
-func MakeLibraryVersionView(ent LibraryVersionEntity) view.LibraryVersion {
+func MakeLibraryVersionView(ent LibraryVersionEntity, createdBy view.LibraryVersionPrincipal) view.LibraryVersion {
 	return view.LibraryVersion{
 		LibraryId:       ent.LibraryId,
 		Version:         ent.Version,
@@ -35,7 +35,7 @@ func MakeLibraryVersionView(ent LibraryVersionEntity) view.LibraryVersion {
 		Labels:          ent.Labels,
 		Metadata:        ent.Metadata,
 		CreatedAt:       ent.CreatedAt,
-		CreatedBy:       ent.CreatedBy,
+		CreatedBy:       createdBy,
 		Statistics: view.LibraryVersionStatistics{
 			ClassCount:          ent.ClassCount,
 			InterfaceCount:      ent.InterfaceCount,
