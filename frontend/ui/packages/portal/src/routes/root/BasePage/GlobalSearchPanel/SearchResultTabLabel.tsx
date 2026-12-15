@@ -1,15 +1,10 @@
 import type { FC } from 'react'
 import { memo } from 'react'
 import { Box, CircularProgress } from '@mui/material'
-import type {
-  ContractElementSearchResult,
-  DocumentSearchResult,
-  PackageSearchResult,
-} from '@portal/entities/global-search'
 
 export type SearchResultTabLabelProps = {
   label: string
-  results: Array<PackageSearchResult | DocumentSearchResult | ContractElementSearchResult>
+  results: readonly unknown[]
   isLoading: boolean
 }
 
@@ -29,7 +24,7 @@ export const SearchResultTabLabel: FC<SearchResultTabLabelProps> = memo<SearchRe
 })
 
 function countSearchResult(
-  value: Array<PackageSearchResult | DocumentSearchResult | ContractElementSearchResult>,
+  value: readonly unknown[],
 ): string | number | undefined {
   const { length } = value
   if (length === 0) {

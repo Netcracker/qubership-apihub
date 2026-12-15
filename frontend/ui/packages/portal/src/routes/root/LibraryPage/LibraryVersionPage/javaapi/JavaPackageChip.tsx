@@ -1,17 +1,11 @@
 import { type FC, memo } from 'react'
 
 import { CustomChip, type CustomChipProps } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
+import { DDL_SCHEMA_CHIP_COLOR } from '@netcracker/qubership-apihub-ui-shared/components/Ddl/DdlSchemaChip'
 import {
   mergeChipSx,
-  type SemanticChipColor,
   semanticChipSx,
 } from '@netcracker/qubership-apihub-ui-shared/components/semantic-chip-styles'
-
-// The design shows the Java package in the same beige as the DDL schema chip
-export const JAVA_PACKAGE_CHIP_COLOR: SemanticChipColor = {
-  main: '#EAE0D5',
-  contrastText: '#0C1E36',
-}
 
 export type JavaPackageChipProps = Omit<CustomChipProps, 'value' | 'color'>
 
@@ -19,7 +13,7 @@ export const JavaPackageChip: FC<JavaPackageChipProps> = memo<JavaPackageChipPro
   <CustomChip
     {...props}
     value="javaPackage"
-    sx={mergeChipSx(semanticChipSx(JAVA_PACKAGE_CHIP_COLOR), sx)}
+    sx={mergeChipSx(semanticChipSx(DDL_SCHEMA_CHIP_COLOR), sx)}
   />
 ))
 JavaPackageChip.displayName = 'JavaPackageChip'

@@ -163,7 +163,7 @@ export const TitleRowContent: FC<TitleRowContentProps> = memo<TitleRowContentPro
         {!isPropertyTableEntryRow && headerValue}
       </>
     )
-  }, [enableHeader, expandable, expanded, hideLevelIndicatorWhenSideEmpty, isPropertyTableEntryRow, isJsonSchemaPropertyRow, jsonSchemaIsRoot, level, onClickExpander, precededBy])
+  }, [enableHeader, expandable, expanded, headerValue, hideLevelIndicatorWhenSideEmpty, isPropertyTableEntryRow, isJsonSchemaPropertyRow, jsonSchemaIsRoot, level, onClickExpander, precededBy])
 
   const usageDrivenClasses = useMemo(() => {
     return getTitleRowClassesByUsage(usage)

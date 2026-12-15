@@ -7,6 +7,7 @@ export const JavaApiTypeKinds = {
   INTERFACE: 'INTERFACE',
   ENUM: 'ENUM',
   ANNOTATION: 'ANNOTATION',
+  RECORD: 'RECORD',
 } as const
 
 export type JavaApiTypeKind = typeof JavaApiTypeKinds[keyof typeof JavaApiTypeKinds]
@@ -53,6 +54,7 @@ export const JAVA_API_TYPE_KIND_TITLES: Record<JavaApiTypeKind, string> = {
   [JavaApiTypeKinds.INTERFACE]: 'Interface',
   [JavaApiTypeKinds.ENUM]: 'Enum',
   [JavaApiTypeKinds.ANNOTATION]: 'Annotation type',
+  [JavaApiTypeKinds.RECORD]: 'Record',
 }
 
 export const JAVA_API_MEMBER_KIND_TITLES: Record<JavaApiMemberKind, string> = {

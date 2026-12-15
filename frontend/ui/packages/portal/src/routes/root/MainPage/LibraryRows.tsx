@@ -53,7 +53,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
         )
       case 'name': {
         return (
-          <LibraryName sx={{ pl: tree ? level * 3.5 + 3 : 0 }}>
+          <LibraryName $tree={tree} $level={level}>
             <LayersIcon />
             <TextWithOverflowTooltip tooltipText={library.name}>
               <Link
@@ -126,10 +126,13 @@ export const LibraryRows: FC<LibraryRowsProps> = (
 }
 LibraryRows.displayName = 'LibraryRows'
 
-const LibraryName = styled(Box)(({ theme }) => ({
+const LibraryName = styled(Box, {
+  shouldForwardProp: prop => prop !== '$tree' && prop !== '$level',
+})<{ $tree: boolean; $level: number }>(({ theme, $tree, $level }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(0.5),
+  paddingLeft: theme.spacing($tree ? $level * 3.5 + 3 : 0),
 }))
 
 const LibraryActions = styled(Box)({ marginLeft: 'auto', flexShrink: 0 })

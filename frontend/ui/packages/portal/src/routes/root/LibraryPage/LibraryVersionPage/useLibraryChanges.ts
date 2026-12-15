@@ -16,8 +16,8 @@ import {
   toChangesSummary,
 } from './javaapi/javaApi'
 
-const CHANGES_QUERY_KEY = 'library-changes'
-const SUMMARY_QUERY_KEY = 'library-changes-summary'
+export const CHANGES_QUERY_KEY = 'library-changes'
+export const SUMMARY_QUERY_KEY = 'library-changes-summary'
 const PAGE_SIZE = 100
 
 const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']

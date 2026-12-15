@@ -48,9 +48,13 @@ type DeleteLibraryVersionResult = {
   error: Error | null
 }
 
-const libraryVersionsQueryKey = (
+export const libraryVersionsQueryKey = (
   libraryId: Key,
 ): readonly ['library-versions', Key] => ['library-versions', libraryId]
+
+export const libraryVersionQueryPrefix = (
+  libraryId: Key,
+): readonly ['library-version', Key] => ['library-version', libraryId]
 
 export function useLibraryVersions(libraryId: Key, enabled = true): LibraryVersionsResult {
   const { data, isInitialLoading, error } = useQuery<LibraryVersions, Error>({
@@ -64,7 +68,7 @@ export function useLibraryVersions(libraryId: Key, enabled = true): LibraryVersi
 
 export function useLibraryVersion(libraryId: Key, versionId: string): LibraryVersionResult {
   const { data, isLoading, error } = useQuery<LibraryVersion, Error>({
-    queryKey: ['library-version', libraryId, versionId],
+    queryKey: [...libraryVersionQueryPrefix(libraryId), versionId],
     queryFn: ({ signal }) => getLibraryVersion(libraryId, versionId, signal),
     enabled: !!libraryId && !!versionId,
   })
@@ -80,10 +84,10 @@ export function useInvalidateLibraryVersions(libraryId: Key): InvalidateLibraryV
   return async () => {
     removeAvailableVersions()
     queryClient.removeQueries({ queryKey: libraryVersionsQueryKey(libraryId), type: 'inactive' })
-    queryClient.removeQueries({ queryKey: ['library-version', libraryId], type: 'inactive' })
+    queryClient.removeQueries({ queryKey: libraryVersionQueryPrefix(libraryId), type: 'inactive' })
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: libraryVersionsQueryKey(libraryId) }),
-      queryClient.invalidateQueries({ queryKey: ['library-version', libraryId] }),
+      queryClient.invalidateQueries({ queryKey: libraryVersionQueryPrefix(libraryId) }),
       invalidateLibraries(),
       invalidateLibrary(libraryId),
       invalidateActivityHistory(libraryId),
@@ -146,7 +150,7 @@ async function getLibraryVersions(libraryId: Key, signal?: AbortSignal): Promise
   return { versions: versions.map(toLibraryVersion) }
 }
 
-export async function getLibraryVersion(
+async function getLibraryVersion(
   libraryId: Key,
   versionId: string,
   signal?: AbortSignal,

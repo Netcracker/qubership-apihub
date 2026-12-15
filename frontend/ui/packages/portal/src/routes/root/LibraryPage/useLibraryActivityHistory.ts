@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -16,28 +17,45 @@ type LibraryActivityHistoryOptions = {
   libraryId: Key | undefined
   textFilter?: string
   types?: ReadonlyArray<LibraryActivityType>
+  limit?: number
   enabled: boolean
 }
 
 type LibraryActivityHistoryResult = {
   activities: ReadonlyArray<LibraryActivityItemDto>
   isLoading: boolean
+  isFetchingNextPage: boolean
+  hasNextPage: boolean | undefined
+  fetchNextPage: () => void
   error: Error | null
 }
 
 type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
 
 export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
-  const { libraryId, textFilter = '', types = [], enabled = false } = options
-  const { data, isLoading, error } = useQuery<LibraryActivityHistoryDto, Error>({
-    queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId, textFilter, types.join(',')],
-    queryFn: ({ signal }) => fetchLibraryActivityHistory({ ...options, libraryId: libraryId! }, signal),
+  const { libraryId, textFilter = '', types = [], limit = 100, enabled = false } = options
+  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
+    LibraryActivityHistoryDto,
+    Error
+  >({
+    queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId, textFilter, types.join(','), limit],
+    queryFn: ({ pageParam = 0, signal }) =>
+      fetchLibraryActivityHistory({ ...options, libraryId: libraryId!, limit: limit, page: pageParam }, signal),
+    getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
     enabled: !!libraryId && enabled,
     cacheTime: 1000,
     refetchOnMount: true,
   })
 
-  return { activities: data?.events ?? [], isLoading: isLoading, error: error }
+  const activities = useMemo(() => data?.pages.flatMap(page => page.events) ?? [], [data])
+  return {
+    activities: activities,
+    isLoading: isLoading,
+    isFetchingNextPage: isFetchingNextPage,
+    hasNextPage: hasNextPage,
+    fetchNextPage: fetchNextPage,
+    error: error,
+  }
 }
 
 export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivityHistory {
@@ -48,12 +66,14 @@ export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivity
 }
 
 async function fetchLibraryActivityHistory(
-  options: LibraryActivityHistoryOptions & { libraryId: Key },
+  options: LibraryActivityHistoryOptions & { libraryId: Key; limit: number; page: number },
   signal?: AbortSignal,
 ): Promise<LibraryActivityHistoryDto> {
   const searchParams = optionalSearchParams({
     textFilter: { value: options.textFilter ?? '' },
     types: { value: options.types },
+    limit: { value: options.limit },
+    page: { value: options.page },
   })
   return portalRequestJson<LibraryActivityHistoryDto>(
     `/libraries/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,

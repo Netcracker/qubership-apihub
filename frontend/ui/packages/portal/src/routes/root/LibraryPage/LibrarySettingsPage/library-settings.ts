@@ -3,12 +3,11 @@ import type { To } from 'react-router-dom'
 import type { PackagePermissions } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 
 import type { MavenLibraryDto } from '@portal/entities/libraries'
-import type { ACCESS_TOKENS_PAGE, GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '../../../../routes'
+import type { GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '../../../../routes'
 
 export type LibrarySettingsPageRoute =
   | typeof GENERAL_PAGE
   | typeof VERSIONS_PAGE
-  | typeof ACCESS_TOKENS_PAGE
   | typeof USER_ACCESS_CONTROLS_PAGE
 
 export type LibrarySettingsNavItemProps = Readonly<{

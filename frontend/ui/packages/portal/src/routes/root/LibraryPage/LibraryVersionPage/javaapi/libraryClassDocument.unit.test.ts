@@ -232,7 +232,7 @@ describe('library class document', () => {
       ['interface', 'INTERFACE'],
       ['enum', 'ENUM'],
       ['annotation', 'ANNOTATION'],
-      ['record', 'CLASS'],
+      ['record', 'RECORD'],
     ] as const,
   )('maps %s to an unchanged %s type without treating deprecation as a change', (kind, elementType) => {
     expect(toJdiffTypeRow({ ...ORDER, kind })).toEqual({
@@ -244,6 +244,20 @@ describe('library class document', () => {
       modifiers: ORDER.modifiers,
       deprecated: ORDER.deprecated,
     })
+  })
+
+  test('preserves top-level and nested records in class report rows', () => {
+    const details: LibraryClassDetailsDto = {
+      ...CURRENT,
+      kind: 'record',
+      methods: [],
+      nestedClasses: [{ classId: 'example.Order$Item', kind: 'record' }],
+    }
+
+    expect(toClassReportRows(details)).toMatchObject([
+      { className: ORDER.classId, elementType: 'RECORD' },
+      { className: 'example.Order$Item', elementType: 'RECORD' },
+    ])
   })
 
   it.each<{ modifiers: JavaModifier[]; deprecated: boolean }>([
@@ -611,7 +625,7 @@ describe('library class document', () => {
       ['interface', 'INTERFACE'],
       ['enum', 'ENUM'],
       ['annotation', 'ANNOTATION'],
-      ['record', 'CLASS'],
+      ['record', 'RECORD'],
     ] as const,
   )('maps %s references to %s without downgrading known kinds', (kind, typeKind) => {
     expect(toClassTypeRefs({
@@ -909,22 +923,53 @@ describe('library class document', () => {
     ])
   })
 
-  it('builds a removed class from change rows alone', () => {
+  test.each(['record', undefined])('preserves the inventory record type when the change kind is %s', kind => {
+    const current: LibraryClassDetailsDto = { ...CURRENT, kind: 'record' }
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      kind: kind,
+      methodId: undefined,
+      details: { elementType: 'CLASS', status: 'MODIFIED' },
+    }
+
+    expect(toDiffRows(current, [change])[0]).toMatchObject({ elementType: 'RECORD', status: 'MODIFIED' })
+  })
+
+  test('preserves a method change on a record', () => {
+    expect(toJdiffChangeRow({ ...RETURN_TYPE_CHANGE, kind: 'record' })).toMatchObject({
+      elementType: 'METHOD',
+      member: RETURN_TYPE_CHANGE.details.member,
+    })
+  })
+
+  test.each([
+    ['interface', 'INTERFACE'],
+    ['record', 'RECORD'],
+  ])('builds a removed %s from change rows alone', (kind, elementType) => {
     const removed: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
-      kind: 'interface',
+      kind: kind,
       methodId: undefined,
       changeType: 'removed',
       details: { elementType: 'CLASS', status: 'REMOVED' },
     }
 
-    expect(toDiffRows(undefined, [removed])).toEqual([toJdiffChangeRow(removed)])
+    expect(toDiffRows(undefined, [removed])).toEqual([{
+      ...toJdiffChangeRow(removed),
+      elementType: elementType,
+      status: 'REMOVED',
+    }])
   })
 
-  it('uses the first member row with a kind for a type row when class details are missing', () => {
+  test.each(
+    [
+      ['interface', 'INTERFACE'],
+      ['record', 'RECORD'],
+    ] as const,
+  )('uses the first member row with kind %s for a type row when class details are missing', (kind, elementType) => {
     const removed: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
-      kind: 'interface',
+      kind: kind,
       methodId: 'clear()',
       changeType: 'removed',
       details: { elementType: 'METHOD', member: 'void clear()', status: 'REMOVED' },
@@ -935,7 +980,7 @@ describe('library class document', () => {
       toJdiffChangeRow(removed),
       {
         className: ORDER.classId,
-        elementType: 'INTERFACE',
+        elementType: elementType,
         status: 'UNCHANGED',
         changeTypes: [],
         breaking: false,
@@ -943,11 +988,12 @@ describe('library class document', () => {
     ])
   })
 
-  it('appends nested type rows with their status and explicit severity', () => {
+  test('appends nested type rows with their status and explicit severity', () => {
     expect(toDiffRows(CURRENT, [], [
       { classId: 'example.Order$Added', kind: 'interface', status: 'added', severity: 'non-breaking' },
       { classId: 'example.Order$Removed', kind: 'enum', status: 'removed', severity: 'breaking' },
       { classId: 'example.Order$Changed', kind: 'annotation', status: 'changed', severity: 'annotation' },
+      { classId: 'example.Order$Item', kind: 'record', status: 'added', severity: 'non-breaking' },
     ])).toEqual([
       toJdiffTypeRow(CURRENT),
       toJdiffMemberRow(GET_NAME, 'METHOD'),
@@ -974,6 +1020,14 @@ describe('library class document', () => {
         changeTypes: [],
         breaking: false,
         severity: 'annotation',
+      },
+      {
+        className: 'example.Order$Item',
+        elementType: 'RECORD',
+        status: 'NEW',
+        changeTypes: [],
+        breaking: false,
+        severity: 'non-breaking',
       },
     ])
   })

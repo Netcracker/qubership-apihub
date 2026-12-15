@@ -15,7 +15,7 @@ type LibraryAvailableVersionsResult = {
 
 type RemoveLibraryAvailableVersions = () => void
 
-const libraryAvailableVersionsQueryPrefix = (
+export const libraryAvailableVersionsQueryPrefix = (
   libraryId: Key,
 ): readonly ['library-available-versions', Key] => ['library-available-versions', libraryId]
 

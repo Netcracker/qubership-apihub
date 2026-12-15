@@ -2,14 +2,12 @@ import { generatePath } from 'react-router-dom'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
-  ACCESS_TOKEN_MANAGEMENT_PERMISSION,
   type PackagePermissions,
   USER_ACCESS_MANAGEMENT_PERMISSION,
 } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 
 import type { MavenLibraryDto } from '@portal/entities/libraries'
 import {
-  ACCESS_TOKENS_PAGE,
   GENERAL_PAGE,
   LIBRARY_SETTINGS_PAGE_PATH_PATTERN,
   USER_ACCESS_CONTROLS_PAGE,
@@ -43,13 +41,6 @@ const SETTINGS_SIDEBAR_ITEM = (libraryId: Key): LibrarySettingsNavItemProps[] =>
       description: 'Edit version information',
       value: VERSIONS_PAGE,
       url: `${settingsPath}/${VERSIONS_PAGE}`,
-    },
-    {
-      label: 'Access Tokens',
-      description: 'Add a library access token',
-      value: ACCESS_TOKENS_PAGE,
-      url: `${settingsPath}/${ACCESS_TOKENS_PAGE}`,
-      permissions: [ACCESS_TOKEN_MANAGEMENT_PERMISSION, USER_ACCESS_MANAGEMENT_PERMISSION],
     },
     {
       label: 'User Access Control',

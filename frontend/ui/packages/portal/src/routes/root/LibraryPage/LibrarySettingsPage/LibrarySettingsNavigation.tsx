@@ -3,13 +3,12 @@ import { type FC, memo, useCallback } from 'react'
 import { type To, useNavigate } from 'react-router-dom'
 
 import type { LibrarySettingsTabProps } from './library-settings'
-import { useActiveTabContentContext, useSetActiveTabContentContext } from './LibrarySettingsPage'
+import { useActiveTabContentContext } from './LibrarySettingsPage'
 import { useSidebarItems } from './useSidebarItems'
 
 export const LibrarySettingsNavigation: FC<LibrarySettingsTabProps> = memo<LibrarySettingsTabProps>(({ library }) => {
   const sidebarItems = useSidebarItems(library)
   const activeTab = useActiveTabContentContext()
-  const setActiveTab = useSetActiveTabContentContext()
   const navigate = useNavigate()
   const navigateAndSelect = useCallback((pathToNavigate: To): void => {
     navigate(pathToNavigate)
@@ -35,7 +34,6 @@ export const LibrarySettingsNavigation: FC<LibrarySettingsTabProps> = memo<Libra
             selected={activeTab === value}
             sx={{ justifyContent: 'center' }}
             onClick={() => {
-              setActiveTab(value)
               navigateAndSelect(url)
             }}
             data-testid={`TabButton-${value}`}

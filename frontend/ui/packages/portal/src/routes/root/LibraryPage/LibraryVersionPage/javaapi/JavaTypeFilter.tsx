@@ -4,15 +4,19 @@ import { useSearchParams } from 'react-router-dom'
 
 import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
 
-import { JAVA_TYPE_FILTER_SEARCH_PARAM, JAVA_TYPE_FILTER_TITLES, type JavaTypeFilterValue } from './javaApi'
+import {
+  JAVA_TYPE_FILTER_OPTIONS,
+  JAVA_TYPE_FILTER_SEARCH_PARAM,
+  JAVA_TYPE_FILTER_TITLES,
+  type JavaTypeFilterValue,
+  parseJavaTypeFilter,
+} from './javaApi'
 
-const JAVA_TYPE_FILTER_OPTIONS: JavaTypeFilterValue[] = ['CLASS', 'INTERFACE', 'ENUM']
 type SetJavaTypeFilter = (value?: JavaTypeFilterValue) => void
 
 export function useJavaTypeFilter(): [JavaTypeFilterValue | undefined, SetJavaTypeFilter] {
   const [searchParams, setSearchParams] = useSearchParams()
-  const raw = searchParams.get(JAVA_TYPE_FILTER_SEARCH_PARAM)
-  const value = JAVA_TYPE_FILTER_OPTIONS.find(option => option === raw)
+  const value = parseJavaTypeFilter(searchParams.get(JAVA_TYPE_FILTER_SEARCH_PARAM))
   const setValue: SetJavaTypeFilter = useCallback(next => {
     setSearchParams(params => {
       if (next) params.set(JAVA_TYPE_FILTER_SEARCH_PARAM, next)

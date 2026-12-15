@@ -1,3 +1,4 @@
+import { LoadingButton } from '@mui/lab'
 import { Alert, Box, styled, Typography } from '@mui/material'
 import { type FC, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -15,7 +16,7 @@ export const LibraryActivityTab: FC = () => {
   const { libraryId } = useParams()
   const [textFilter, setTextFilter] = useState('')
   const [types, setTypes] = useState<ReadonlyArray<LibraryActivityType>>([])
-  const { activities, isLoading, error } = useLibraryActivityHistory({
+  const { activities, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useLibraryActivityHistory({
     libraryId: libraryId,
     textFilter: textFilter,
     types: types,
@@ -46,7 +47,7 @@ export const LibraryActivityTab: FC = () => {
         ? <Alert severity="error">{error.message}</Alert>
         : (
           <ActivityListContent
-            hasActivities={knownActivities.length > 0}
+            hasActivities={knownActivities.length > 0 || !!hasNextPage}
             hasFilters={!!textFilter || types.length > 0}
             isLoading={isLoading}
           >
@@ -58,12 +59,29 @@ export const LibraryActivityTab: FC = () => {
                 message={getLibraryActivityMessage(activity)}
               />
             ))}
+            {hasNextPage && (
+              <LoadMoreContainer>
+                <LoadingButton
+                  loading={isFetchingNextPage}
+                  onClick={() => fetchNextPage()}
+                  data-testid="LoadMoreLibraryActivityButton"
+                >
+                  Load more
+                </LoadingButton>
+              </LoadMoreContainer>
+            )}
           </ActivityListContent>
         )}
     />
   )
 }
 LibraryActivityTab.displayName = 'LibraryActivityTab'
+
+const LoadMoreContainer = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'center',
+  padding: theme.spacing(2),
+}))
 
 const ActivityHeader = styled(Box)(({ theme }) => ({
   display: 'grid',

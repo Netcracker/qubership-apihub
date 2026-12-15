@@ -6,6 +6,79 @@ import { JavaApiClassListBuilder } from '../../src/building-service/javaapi/clas
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('JavaApiChangesClassListBuilder', () => {
+  describe.each(['omitted', 'empty'] as const)('with %s status and change types', fields => {
+    it.each([
+      ['added', 'CLASS', undefined, 'added', "[Added] class 'Order'"],
+      ['removed', 'CLASS', undefined, 'removed', "[Removed] class 'Order'"],
+      ['changed', 'METHOD', 'void clear()', 'changed', "[Changed] method 'clear()'"],
+      ['deprecated', 'CLASS', undefined, 'changed', "[Deprecated] class 'Order'"],
+    ] as const)('describes a row with change type %s and resolves its action', (changeType, elementType, member, action, description) => {
+      const details: JavaApiChangeRow['details'] = {
+        elementType,
+        member,
+        ...(fields === 'empty' ? { status: '', changeTypes: [] } : {}),
+      }
+      const [item] = new JavaApiChangesClassListBuilder({
+        changes: [change('example.Order', details, { changeType, details })],
+      }).build()
+
+      expect(item.changeAction).toBe(action)
+      expect(item.changeCounts).toEqual({ breaking: 1, 'non-breaking': 0, annotation: 0 })
+      expect(item.changes).toEqual([{
+        severity: 'breaking',
+        description,
+        typeChange: member ? undefined : true,
+      }])
+    })
+
+    it('omits an inherited type change resolved from a changed row', () => {
+      const details: JavaApiChangeRow['details'] = {
+        elementType: 'CLASS',
+        ...(fields === 'empty' ? { status: '', changeTypes: [] } : {}),
+      }
+
+      const items = new JavaApiChangesClassListBuilder({
+        changes: [change('example.Order', details, { details })],
+      }).build()
+
+      expect(items).toEqual([])
+    })
+  })
+
+  it.each([
+    ['RECORD', 'class'],
+    ['CLASS', 'record'],
+  ])('resolves a record from element type %s and kind %s and describes its addition', (elementType, kind) => {
+    const [item] = new JavaApiChangesClassListBuilder({
+      changes: [change('example.UserId', { elementType, status: 'NEW' }, {
+        kind,
+        changeType: 'added',
+        severity: 'non-breaking',
+      })],
+    }).build()
+
+    expect(item.typeKind).toBe('RECORD')
+    expect(item.changeAction).toBe('added')
+    expect(item.changes).toEqual([{
+      severity: 'non-breaking',
+      description: '[Added] record \'UserId\'',
+      typeChange: true,
+    }])
+  })
+
+  it('preserves the record kind supplied by a member-only row', () => {
+    const [item] = new JavaApiChangesClassListBuilder({
+      changes: [change('example.UserId', {
+        elementType: 'METHOD',
+        member: 'java.lang.String value()',
+        status: 'NEW',
+      }, { kind: 'record', changeType: 'added', severity: 'non-breaking' })],
+    }).build()
+
+    expect(item.typeKind).toBe('RECORD')
+    expect(item.changes).toEqual([{ severity: 'non-breaking', description: '[Added] method \'value()\'' }])
+  })
+
   it.each([
     ['structuredName', 'structuredName'],
     ['', 'parsedName'],

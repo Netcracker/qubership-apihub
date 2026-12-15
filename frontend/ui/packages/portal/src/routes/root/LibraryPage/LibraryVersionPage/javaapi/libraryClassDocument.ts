@@ -1,6 +1,8 @@
-// TODO(libraries-backend): The UI has no record kind; records appear as classes.
-
-import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
+import {
+  JavaApiClassListBuilder,
+  type JavaApiClassListItem,
+  type JavaApiTypeKind,
+} from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import type {
   JavaModifier,
@@ -14,12 +16,10 @@ import type {
   LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
 
-type JdiffTypeKind = 'CLASS' | 'INTERFACE' | 'ENUM' | 'ANNOTATION'
-
 export type JdiffTypeRef = Readonly<{
   qualifiedName: string
   className?: string
-  typeKind?: JdiffTypeKind
+  typeKind?: JavaApiTypeKind
 }>
 
 type JdiffRow = Readonly<{
@@ -43,12 +43,12 @@ type JdiffRow = Readonly<{
   deprecated?: boolean
 }>
 
-const KIND_TO_JDIFF: Readonly<Record<LibraryClassDto['kind'], JdiffTypeKind>> = {
+const KIND_TO_JDIFF: Readonly<Record<LibraryClassDto['kind'], JavaApiTypeKind>> = {
   class: 'CLASS',
   interface: 'INTERFACE',
   enum: 'ENUM',
   annotation: 'ANNOTATION',
-  record: 'CLASS',
+  record: 'RECORD',
 }
 
 const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['status'], string>> = {
@@ -262,8 +262,13 @@ export function toDiffRows(
 }
 
 export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
+  const kind = Object.entries(KIND_TO_JDIFF).find(([kind]) => kind === row.kind)?.[1]
+  const elementType = !row.details.member && row.details.elementType === 'CLASS' && kind
+    ? kind
+    : row.details.elementType
   return {
     ...row.details,
+    elementType: elementType,
     className: row.classId,
     status: row.details.status ?? 'MODIFIED',
     changeTypes: row.details.changeTypes ?? [],
@@ -297,6 +302,10 @@ function extractFieldName(row: JdiffRow): string {
 }
 
 function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
+  const elementType = !incoming.member && incoming.elementType === 'CLASS' &&
+    !existing.member && existing.elementType !== 'CLASS'
+    ? existing.elementType
+    : incoming.elementType
   const modifiers = incoming.modifiers ?? existing.modifiers
   const deprecated = incoming.deprecated ?? existing.deprecated
   const superclass = incoming.superclass?.trim() ? incoming.superclass : existing.superclass
@@ -306,7 +315,7 @@ function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
   const enumConstant = incoming.enumConstant ?? existing.enumConstant
   return {
     className: incoming.className,
-    elementType: incoming.elementType,
+    elementType: elementType,
     status: incoming.status,
     changeTypes: incoming.changeTypes,
     breaking: incoming.breaking,

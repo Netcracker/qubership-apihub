@@ -331,7 +331,10 @@ All configuration via **environment variables** (nginx config template is popula
 | `APIHUB_NC_SERVICE_ADDRESS` | Yes | `apihub-backend:8080` | Internal address of the custom add-on service (same pod as backend in typical deployments) |
 | `API_LINTER_SERVICE_ADDRESS` | No | `apihub-backend:8080` | Internal address of the linter service |
 | `APIHUB_AGENTS_BACKEND_ADDRESS` | No | `apihub-backend:8080` | Internal address of the agents backend service |
-| `APIHUB_LIBRARIES_BACKEND_ADDRESS` | No | `apihub-backend:8080` | Internal address of the libraries backend service |
+| `APIHUB_LIBRARIES_BACKEND_ADDRESS` | No | Helm: `qubership-apihub-libraries-backend:8080`; standalone image: disabled when unset | Internal address of the libraries backend service |
+
+When `APIHUB_LIBRARIES_BACKEND_ADDRESS` is unset in the standalone UI image, `adjust_addr` sets it to
+`invalid.invalid.:80`, disabling the libraries backend upstream.
 
 > The **browser-facing public URL** is **not** configured here. It is `security.apihubExternalUrl` in the backend
 > `config.yaml`.

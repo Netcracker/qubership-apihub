@@ -19,17 +19,7 @@ import type { ClassKey } from '../../../shared/javaapi/types/class-key'
 import { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
 import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { isArray, isObject, isString } from '../../../utilities'
-import {
-  compareClassListItems,
-  countMemberKinds,
-  createChangeCounts,
-  describeJdiffSubject,
-  isInheritedTypeChange,
-  isJdiffChangeReportable,
-  orderTypeRowFirst,
-  toJavaApiChangeAction,
-  toJavaApiTypeKind,
-} from './jdiff-element-utils'
+import { JdiffElementHelper } from './jdiff-element-helper'
 
 /* One element row of a jdiff document */
 type JdiffElement = {
@@ -98,19 +88,19 @@ export class JavaApiSpecTransformer {
           className,
           displayName: toJavaDisplayName(className),
           packageName: toJavaPackageName(className),
-          typeKind: toJavaApiTypeKind(typeRow?.elementType),
+          typeKind: JdiffElementHelper.toJavaApiTypeKind(typeRow?.elementType),
           modifiers: this.normalizeModifiers(typeRow?.modifiers),
           deprecated: typeRow?.deprecated === true,
           memberCount: elements.filter(element => !!element.member).length,
-          memberKindCounts: countMemberKinds(elements),
+          memberKindCounts: JdiffElementHelper.countMemberKinds(elements),
           changeCounts: this.countChanges(elements),
           compatibility: this.toClassCompatibility(typeRow),
-          changeAction: toJavaApiChangeAction(typeRow, elements),
+          changeAction: JdiffElementHelper.toJavaApiChangeAction(typeRow, elements),
           changes: this.describeChanges(className, typeRow, elements),
           elements,
         }
       })
-      .sort(compareClassListItems)
+      .sort(JdiffElementHelper.compareClassListItems)
   }
 
   private describeChanges(
@@ -118,13 +108,13 @@ export class JavaApiSpecTransformer {
     typeRow: JdiffElement | undefined,
     elements: readonly JdiffElement[],
   ): JavaApiChangeDescription[] {
-    const ordered = orderTypeRowFirst(typeRow, elements)
+    const ordered = JdiffElementHelper.orderTypeRowFirst(typeRow, elements)
     return ordered.flatMap(element => {
       const severity = this.toSeverity(element)
       if (!severity) {
         return []
       }
-      const [subject, kindWord] = describeJdiffSubject(className, element)
+      const [subject, kindWord] = JdiffElementHelper.describeJdiffSubject(className, element)
       return describeJavaApiElementChanges(element.status, element.changeTypes, subject, kindWord, element.details)
         .map<JavaApiChangeDescription>(description => ({
           severity,
@@ -140,7 +130,7 @@ export class JavaApiSpecTransformer {
 
   // Count jdiff rows by severity so the counters agree with the highlighted rows.
   private countChanges(elements: readonly JdiffElement[]): Record<JavaApiChangeSeverity, number> {
-    const counts = createChangeCounts()
+    const counts = JdiffElementHelper.createChangeCounts()
     elements.forEach(element => {
       const severity = this.toSeverity(element)
       severity && counts[severity]++
@@ -177,7 +167,7 @@ export class JavaApiSpecTransformer {
   private buildClassSpec(className: string, context: JdiffContext): JavaApiClassOrientedSpec {
     const { elementsByClass, typeRows, nestedByEnclosing } = context
     const typeRow = typeRows.get(className)
-    const typeKind = toJavaApiTypeKind(typeRow?.elementType)
+    const typeKind = JdiffElementHelper.toJavaApiTypeKind(typeRow?.elementType)
     const superclass = typeRow?.superclass
     const interfaces = typeRow?.interfaces
     const classValue: JavaApiClassNodeValue = {
@@ -209,7 +199,7 @@ export class JavaApiSpecTransformer {
         signature: nestedClassName,
         name: toJavaDisplayName(nestedClassName),
         className: nestedClassName,
-        typeKind: toJavaApiTypeKind(nestedTypeRow?.elementType),
+        typeKind: JdiffElementHelper.toJavaApiTypeKind(nestedTypeRow?.elementType),
         modifiers: this.normalizeModifiers(nestedTypeRow?.modifiers),
         deprecated: nestedTypeRow?.deprecated === true,
         compatibility: nestedTypeRow ? this.toCompatibility(nestedTypeRow) : undefined,
@@ -275,7 +265,10 @@ export class JavaApiSpecTransformer {
     if (element.severity !== undefined) {
       return element.severity
     }
-    if (!isJdiffChangeReportable(element.status, element.changeTypes) || isInheritedTypeChange(element)) {
+    if (
+      !JdiffElementHelper.isJdiffChangeReportable(element.status, element.changeTypes)
+      || JdiffElementHelper.isInheritedTypeChange(element)
+    ) {
       return undefined
     }
     if (element.breaking) {

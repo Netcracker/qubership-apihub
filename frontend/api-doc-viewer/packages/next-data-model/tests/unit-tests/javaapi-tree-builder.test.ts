@@ -6,6 +6,45 @@ import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/j
 
 // members follow Javadoc section order, with enum constants separate from ordinary fields
 describe('JavaApiTreeBuilder', () => {
+  it('preserves a record root with interfaces and ordinary member sections', () => {
+    const className = 'example.UserId'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className, { elementType: 'RECORD', interfaces: ['java.io.Serializable'] }),
+        javaApiElement(className, { elementType: 'FIELD', member: 'java.lang.String value' }),
+        javaApiElement(className, { elementType: 'CONSTRUCTOR', member: 'UserId(java.lang.String)' }),
+        javaApiElement(className, { elementType: 'METHOD', member: 'java.lang.String value()' }),
+      ),
+    }).build().root
+
+    expect(root?.value()).toMatchObject({ typeKind: 'RECORD', interfaces: ['java.io.Serializable'] })
+    const sections = root?.childrenNodes() ?? []
+    expect(sections.map(section => section.value().section)).toEqual(['fields', 'constructors', 'methods'])
+    expect(sections.map(section => section.childrenNodes().map(member => member.value()))).toMatchObject([
+      [{ memberKind: 'FIELD', name: 'value', type: 'java.lang.String' }],
+      [{ memberKind: 'CONSTRUCTOR', name: 'UserId', parameterTypes: ['java.lang.String'] }],
+      [{ memberKind: 'METHOD', name: 'value', type: 'java.lang.String', parameterTypes: [] }],
+    ])
+  })
+
+  it('preserves the type kind of a nested record member', () => {
+    const className = 'example.Outer'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className),
+        javaApiElement(`${className}$UserId`, { elementType: 'RECORD' }),
+      ),
+    }).build().root
+
+    const sections = root?.childrenNodes() ?? []
+    expect(sections.map(section => section.value().section)).toEqual(['nested-classes'])
+    expect(sections[0]?.childrenNodes().map(member => member.value())).toMatchObject([
+      { memberKind: 'NESTED_CLASS', className: 'example.Outer$UserId', typeKind: 'RECORD' },
+    ])
+  })
+
   it('groups members in Javadoc order with nested class kinds and separate enum constants', () => {
     const className = 'example.Mode'
     const root = new JavaApiTreeBuilder({

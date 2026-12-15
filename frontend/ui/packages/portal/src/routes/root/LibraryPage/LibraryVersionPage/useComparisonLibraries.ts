@@ -4,11 +4,13 @@ import type { LibrariesDto, MavenLibraryDto } from '@portal/entities/libraries'
 import { fetchAllPages } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
+export const COMPARISON_LIBRARIES_QUERY_KEY = ['libraries', 'comparison'] as const
+
 type ComparisonLibrariesResult = { libraries: MavenLibraryDto[]; isLoading: boolean; error: Error | null }
 
 export function useComparisonLibraries(): ComparisonLibrariesResult {
   const { data, isLoading, error } = useQuery<MavenLibraryDto[], Error>({
-    queryKey: ['libraries', 'comparison'],
+    queryKey: COMPARISON_LIBRARIES_QUERY_KEY,
     queryFn: ({ signal }) => getComparisonLibraries(signal),
   })
   return { libraries: data ?? [], isLoading: isLoading, error: error }

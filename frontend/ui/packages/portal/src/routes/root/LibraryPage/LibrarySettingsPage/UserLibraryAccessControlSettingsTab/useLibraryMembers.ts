@@ -19,7 +19,7 @@ import {
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
-const LIBRARY_MEMBERS_QUERY_KEY = 'library-members-query-key'
+export const LIBRARY_MEMBERS_QUERY_KEY = 'library-members-query-key'
 
 type DeleteLibraryMember = (data: DeleteLibraryMemberData) => void
 type ChangeLibraryMemberRole = (data: ChangeLibraryMemberRoleData) => void

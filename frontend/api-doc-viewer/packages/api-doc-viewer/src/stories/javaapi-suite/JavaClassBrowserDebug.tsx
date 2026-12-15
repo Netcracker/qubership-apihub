@@ -52,6 +52,7 @@ export const JavaClassBrowserDebug: FC<JavaClassBrowserDebugProps> = ({ sample }
   return (
     <div className={cn('flex flex-col gap-4')}>
       <select
+        aria-label="Class"
         value={selectedClassName}
         onChange={event => {
           setClassName(event.target.value)

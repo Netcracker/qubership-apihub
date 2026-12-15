@@ -60,6 +60,23 @@ export type LibrariesDto = Readonly<{
   libraries: MavenLibraryDto[]
 }>
 
+type LibraryLanguage = 'java' | 'go' | 'js'
+
+export type LibrarySearchResultDto =
+  & Pick<MavenLibraryDto, 'libraryId' | 'name'>
+  & Partial<Pick<MavenLibraryDto, 'alias' | 'repository' | 'coordinatesKey'>>
+  & Readonly<{ language?: LibraryLanguage }>
+
+export type LibrarySearchResultsDto = Readonly<{ libraries: LibrarySearchResultDto[] }>
+
+export type JavaClassSearchResultDto =
+  & Pick<LibraryVersionDto, 'libraryId' | 'version'>
+  & Pick<LibraryClassDto, 'classId' | 'qualifiedName' | 'packageName'>
+  & Partial<Pick<LibraryClassDto, 'kind'>>
+  & Partial<Pick<LibraryMethodDto, 'methodId' | 'signature'>>
+
+export type JavaClassSearchResultsDto = Readonly<{ classes: JavaClassSearchResultDto[] }>
+
 export type LibraryRegistriesDto = Readonly<{
   registries: ReadonlyArray<
     Readonly<{
@@ -90,27 +107,6 @@ export type LibraryMemberDto = Readonly<{
 
 export type LibraryMembersDto = Readonly<{ members: LibraryMemberDto[] }>
 export type LibraryMemberUpdateDto = Readonly<{ roleIds: string[] }>
-
-export type LibraryApiKeyUserDto = Readonly<{
-  id: Key
-  email: string
-  name: string
-  avatarUrl: string
-}>
-
-export type LibraryApiKeyDto = Readonly<{
-  id: Key
-  libraryId: Key
-  name: string
-  createdAt: string
-  createdBy: LibraryApiKeyUserDto
-  createdFor?: LibraryApiKeyUserDto
-  roles: string[]
-  apiKey?: string
-}>
-
-export type LibraryApiKeysDto = Readonly<{ apiKeys: LibraryApiKeyDto[] }>
-export type LibraryApiKeyCreateDto = Readonly<{ name: string; roles?: string[]; createdFor: Key }>
 
 export type LibraryVersionImportDto = Readonly<{
   version: string

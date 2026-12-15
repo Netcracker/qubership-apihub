@@ -1,11 +1,26 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { MavenLibraryCreateDto, MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
+import { AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useAvailableLibraryRoles'
+import { LIBRARY_MEMBERS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useLibraryMembers'
+import { COMPARISON_LIBRARIES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useComparisonLibraries'
+import {
+  CHANGES_QUERY_KEY,
+  SUMMARY_QUERY_KEY,
+} from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryChanges'
+import { CLASSES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryClasses'
+import {
+  LIBRARY_CLASS_CHANGES_QUERY_KEY,
+  LIBRARY_CLASS_QUERY_KEY,
+} from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+import { libraryAvailableVersionsQueryPrefix } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
+import { libraryVersionQueryPrefix, libraryVersionsQueryKey } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+import { LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY } from './LibraryPage/api/usePublishLibraryVersion'
 import { useInvalidateLibraries } from './useLibraries'
 
 type LibraryResult = {
@@ -120,8 +135,12 @@ export function useDeleteLibrary(libraryId: Key): DeleteLibraryResult {
   const { mutate, isLoading, isSuccess, error } = useMutation<void, Error>({
     mutationFn: () => deleteLibrary(libraryId),
     onSuccess: async () => {
-      client.removeQueries({ queryKey: libraryQueryKey(libraryId) })
-      await Promise.all([invalidateLibraries(), invalidateActivityHistory(libraryId)])
+      removeDeletedLibraryQueries(client, libraryId)
+      await Promise.all([
+        invalidateLibraries(),
+        invalidateActivityHistory(libraryId),
+        client.invalidateQueries({ queryKey: COMPARISON_LIBRARIES_QUERY_KEY }),
+      ])
     },
   })
   return { deleteLibrary: mutate, isLoading: isLoading, isSuccess: isSuccess, error: error }
@@ -163,6 +182,24 @@ export function useInvalidateLibrary(): InvalidateLibrary {
     await queryClient.invalidateQueries({ queryKey: libraryQueryKey(libraryId) })
     queryClient.removeQueries({ queryKey: libraryQueryKey(libraryId), type: 'inactive' })
   }
+}
+
+export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {
+  const queryKeys = [
+    libraryQueryKey(libraryId),
+    libraryVersionsQueryKey(libraryId),
+    libraryVersionQueryPrefix(libraryId),
+    libraryAvailableVersionsQueryPrefix(libraryId),
+    [CLASSES_QUERY_KEY, libraryId],
+    [LIBRARY_CLASS_QUERY_KEY, libraryId],
+    [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
+    [CHANGES_QUERY_KEY, libraryId],
+    [SUMMARY_QUERY_KEY, libraryId],
+    [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+    [AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY, libraryId],
+    [LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, libraryId],
+  ]
+  queryKeys.forEach(queryKey => client.removeQueries({ queryKey }))
 }
 
 async function favorLibrary(libraryId: Key): Promise<void> {

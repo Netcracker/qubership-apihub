@@ -23,6 +23,12 @@ import {
   useSetEditableGeneralLibrarySettingsTabContent,
 } from './GeneralLibrarySettingsTab'
 
+const DEFAULT_ROLE_LABELS = new Map([
+  ['viewer', 'Viewer'],
+  ['editor', 'Editor'],
+  ['admin', 'Admin'],
+])
+
 export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo<LibrarySettingsTabProps>(
   ({ library }) => {
     const editable = useEditableGeneralLibrarySettingsTabContent()
@@ -32,6 +38,8 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
     const { deleteLibrary, isLoading, isSuccess, error } = useDeleteLibrary(library.libraryId)
     const navigate = useNavigate()
     const showSuccessNotification = useShowSuccessNotification()
+    const defaultRole = library.defaultRole ?? 'viewer'
+    const roleLabel = DEFAULT_ROLE_LABELS.get(defaultRole.toLowerCase()) ?? defaultRole
 
     useEffect(() => {
       if (isSuccess) {
@@ -106,7 +114,7 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
                     title="Library Visibility"
                     value={library.defaultRole?.toLowerCase() === PRIVATE_PACKAGE_ROLE
                       ? 'Private'
-                      : 'Public (default role - Viewer)'}
+                      : `Public (default role - ${roleLabel})`}
                     data-testid="PackageVisibilityContent"
                   />
                 </Grid>

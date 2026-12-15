@@ -4,6 +4,19 @@ import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/j
 
 // class rows count changed elements once, even when an element has multiple change codes
 describe('JavaApiClassListBuilder', () => {
+  it('preserves a record list item and describes its addition as a record', () => {
+    const [item] = new JavaApiClassListBuilder({
+      source: javaApiDocument(javaApiElement('example.UserId', { elementType: 'RECORD', status: 'NEW' })),
+    }).build()
+
+    expect(item.typeKind).toBe('RECORD')
+    expect(item.changes).toEqual([{
+      severity: 'non-breaking',
+      description: "[Added] record 'UserId'",
+      typeChange: true,
+    }])
+  })
+
   it.each([
     ['explicitName', 'explicitName'],
     ['', 'parsedName'],

@@ -27,7 +27,7 @@ describe('collectJavaApiTypeReferences', () => {
     ])
   })
 
-  test.each(['CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION'])(
+  test.each(['CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD'])(
     'indexes a local %s reference by both binary and canonical names', typeKind => {
       const reference = { qualifiedName: 'example.Outer.Inner', className: 'example.Outer$Inner', typeKind }
 

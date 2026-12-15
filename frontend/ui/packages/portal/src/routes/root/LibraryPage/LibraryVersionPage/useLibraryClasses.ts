@@ -7,7 +7,7 @@ import type { LibraryClassDto, LibraryClassesDto } from '@portal/entities/librar
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 
-const CLASSES_QUERY_KEY = 'library-classes'
+export const CLASSES_QUERY_KEY = 'library-classes'
 const PAGE_SIZE = 100
 
 type LibraryClassesResult = {

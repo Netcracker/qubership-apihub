@@ -63,17 +63,17 @@ overlap. The transformer reads these fields:
 
 | Field | Values and use |
 | --- | --- |
-| `mode` | `api-report` or `api-diff`; copied to the document tree root |
+| `mode` | `api-report` or `api-diff`; not read by the builder |
 | `artifacts[].changes` | Array of type and member rows |
 | `className` | Binary class name, such as `org.example.Outer$Inner`; the class lookup key |
-| `elementType` | `CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, `FIELD`, `CONSTRUCTOR`, or `METHOD` |
+| `elementType` | `CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, `RECORD`, `FIELD`, `CONSTRUCTOR`, or `METHOD` |
 | `member` | Absent on type rows; field or executable signature on member rows |
 | `status` | `UNCHANGED`, `NEW`, `REMOVED`, or `MODIFIED` |
-| `changeTypes` | Change codes, such as `METHOD_REMOVED` or `ANNOTATION_REMOVED`; `[]` when empty |
+| `changeTypes` | Change codes, such as `METHOD_REMOVED` or `ANNOTATION_REMOVED`; defaults to `[]` when missing |
 | `details` | Optional explanatory text; retained in metadata and used to detect an own type change |
 | `binaryCompatible` | Boolean retained in compatibility metadata for additional information |
 | `sourceCompatible` | Boolean retained in compatibility metadata for additional information |
-| `breaking` | Boolean; a changed row is breaking when `breaking` is true, non-breaking otherwise |
+| `breaking` | Boolean; reportable rows are breaking when true; otherwise annotation or non-breaking (see below) |
 | `semver` | `NONE`, `PATCH`, `MINOR`, or `MAJOR`; retained in metadata without affecting severity |
 
 The enriched report also covers these optional fields:
@@ -90,7 +90,7 @@ The enriched report also covers these optional fields:
 | `typeRefs` | Top-level local type references, independent of rows in `artifacts[].changes` |
 
 Each `typeRefs` entry has a `qualifiedName` and may supply a binary `className` for navigation and a `typeKind`
-(`CLASS`, `INTERFACE`, `ENUM`, or `ANNOTATION`) for its icon. These fixture entries provide all three fields.
+(`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD`) for its icon. These fixture entries provide all three fields.
 Array types resolve their component type, so `Priority[]` retains its enum link and icon.
 
 Other fields, including tool metadata, artifact coordinates, versions, and `semverVerdict`, are not interpreted.
@@ -116,20 +116,24 @@ org.example.Outer$Inner[] entries(java.lang.String[], int)
 
 ### Changes and validation
 
-`UNCHANGED` rows have no severity. A type row with `status: MODIFIED`, no `member`, `changeTypes: []`, and no `details`
-only reflects changes in its members, so it has no severity and contributes no change count. Any other changed
-row is breaking when `breaking` is true and non-breaking otherwise.
-Counts measure changed rows, while descriptions can contain several lines for one row's `changeTypes`.
+Rows are reportable when their status is not `UNCHANGED` or they have change codes, including `UNCHANGED` rows.
+A type row with `status: MODIFIED`, no `member`, `changeTypes: []`, and no `details` only reflects changes in its
+members, so it has no severity and contributes no change count. Other reportable rows are breaking when `breaking`
+is true. Otherwise, rows with a nonempty list of only `ANNOTATION_` codes have `annotation` severity; all other
+reportable rows are non-breaking.
+Counts measure rows with severity, while descriptions can contain several lines for one row's `changeTypes`.
 The diff fixture therefore produces four breaking and two non-breaking counted rows after three inherited type
 rows are excluded.
 
-Type status `NEW` or `REMOVED` sets the class action to added or removed. Otherwise, any row whose status is not
-`UNCHANGED` sets the action to changed, including an inherited `MODIFIED` type row; an unchanged report has no action.
+Type status `NEW` or `REMOVED` sets the class action to added or removed. Otherwise, any row with a status other than
+`UNCHANGED` or with change codes sets the action to changed, including an inherited `MODIFIED` type row.
+An unchanged report without change codes has no action.
 
 Rows without string `className`, `elementType`, and `status` fields are skipped. Missing `artifacts` or a document
 with no accepted rows produces an empty class list and a warning through the supplied logger. The default logger
-is silent. An unknown class key produces no class-tree root and a warning. Validation does not check every field:
-accepted rows must still supply the compatibility fields, a `changeTypes` array, and well-formed member signatures.
+is silent. An unknown class key produces no class-tree root and a warning. Validation does not check every field.
+Missing `changeTypes` defaults to `[]`; accepted rows must still supply the compatibility fields and well-formed
+member signatures.
 
 ## Storybook and screenshot tests
 

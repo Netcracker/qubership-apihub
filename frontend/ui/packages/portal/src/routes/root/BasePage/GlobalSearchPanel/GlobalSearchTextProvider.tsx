@@ -43,8 +43,12 @@ const SetGlobalSearchActiveTabContext = createContext<Dispatch<SetStateAction<Se
 export const PACKAGES_TAB = 'packages'
 export const OPERATIONS_TAB = 'operations'
 export const DOCUMENTS_TAB = 'documents'
+export const LIBRARIES_TAB = 'libraries'
+export const JAVA_API_TAB = 'java-api'
 
 export type SearchResultTab =
   | typeof PACKAGES_TAB
   | typeof OPERATIONS_TAB
   | typeof DOCUMENTS_TAB
+  | typeof LIBRARIES_TAB
+  | typeof JAVA_API_TAB

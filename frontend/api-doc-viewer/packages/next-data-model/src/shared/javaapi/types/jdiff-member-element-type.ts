@@ -4,5 +4,3 @@ export const JdiffMemberElementTypes = {
   CONSTRUCTOR: 'CONSTRUCTOR',
   METHOD: 'METHOD',
 } as const
-
-export type JdiffMemberElementType = typeof JdiffMemberElementTypes[keyof typeof JdiffMemberElementTypes]

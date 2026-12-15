@@ -8,7 +8,7 @@ import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/ali
 
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-const AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY = 'available-roles-for-library-query-key'
+export const AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY = 'available-roles-for-library-query-key'
 
 export function useAvailableLibraryRoles(libraryId: Key, enabled = true): [Roles, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<RolesDto, Error, Roles>({

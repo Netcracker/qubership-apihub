@@ -37,13 +37,26 @@ export const JAVA_TYPE_FILTER_TITLES: Record<JavaTypeFilterValue, string> = {
   INTERFACE: 'Interfaces',
   ENUM: 'Enums',
   ANNOTATION: 'Annotation types',
+  RECORD: 'Records',
 }
+
+export const JAVA_TYPE_FILTER_OPTIONS: readonly JavaTypeFilterValue[] = [
+  'CLASS',
+  'INTERFACE',
+  'ENUM',
+  'ANNOTATION',
+  'RECORD',
+]
 
 const MEMBER_KIND_TITLES = [
   ['FIELD', 'field', 'fields'],
   ['CONSTRUCTOR', 'constructor', 'constructors'],
   ['METHOD', 'method', 'methods'],
 ] as const
+
+export function parseJavaTypeFilter(raw: string | null): JavaTypeFilterValue | undefined {
+  return JAVA_TYPE_FILTER_OPTIONS.find(option => option === raw)
+}
 
 export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCounts'], separator: string): string {
   const parts = MEMBER_KIND_TITLES
@@ -55,13 +68,15 @@ export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCount
 export function toLibraryClassKinds(javaType: JavaTypeFilterValue | undefined): LibraryClassDto['kind'][] | undefined {
   switch (javaType) {
     case 'CLASS':
-      return ['class', 'record']
+      return ['class']
     case 'INTERFACE':
       return ['interface']
     case 'ENUM':
       return ['enum']
     case 'ANNOTATION':
       return ['annotation']
+    case 'RECORD':
+      return ['record']
     default:
       return undefined
   }

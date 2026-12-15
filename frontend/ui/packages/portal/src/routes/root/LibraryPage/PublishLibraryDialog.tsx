@@ -39,10 +39,8 @@ import {
 } from '@portal/entities/libraries'
 import { useLibraryAvailableVersions } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { useLibraryVersions } from '@portal/routes/root/LibraryPage/useLibraryVersions'
-import {
-  useLibraryVersionPublicationStatus,
-  usePublishLibraryVersion,
-} from '@portal/routes/root/LibraryPage/usePublishLibraryVersion'
+import { usePublishLibraryVersion } from '@portal/routes/root/LibraryPage/api/usePublishLibraryVersion'
+import { useLibraryVersionPublicationStatus } from '@portal/routes/root/LibraryPage/usePublishLibraryVersion'
 import { getManageableVersionStatuses } from './libraryPermissions'
 
 // TODO(libraries-backend): The UI alone prevents a Release from using a Draft predecessor; enforce this in the service.
@@ -236,13 +234,13 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                 ]}
                 getOptionDisabled={option => hasInvalidPreviousVersionStatus && option === previousVersion}
                 renderOption={(props, option) => (
-                  <ListItem
+                  <PreviousVersionOption
                     {...props}
                     key={option}
-                    sx={hasInvalidPreviousVersionStatus && option === previousVersion ? { display: 'none' } : undefined}
+                    $hidden={hasInvalidPreviousVersionStatus && option === previousVersion}
                   >
                     {option}
-                  </ListItem>
+                  </PreviousVersionOption>
                 )}
                 inputIndicator={isPreviousVersionFocused && <SearchOutlinedIcon fontSize="small" sx={{ order: -1 }} />}
                 disabled={areVersionsLoading || isPublishInProgress}
@@ -336,6 +334,12 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
   },
 )
 PublishLibraryDialog.displayName = 'PublishLibraryDialog'
+
+const PreviousVersionOption = styled(ListItem, {
+  shouldForwardProp: prop => prop !== '$hidden',
+})<{ $hidden: boolean }>(({ $hidden }) => ({
+  display: $hidden ? 'none' : undefined,
+}))
 
 const PublishContent = styled(DialogContent)(({ theme }) => ({
   display: 'flex',

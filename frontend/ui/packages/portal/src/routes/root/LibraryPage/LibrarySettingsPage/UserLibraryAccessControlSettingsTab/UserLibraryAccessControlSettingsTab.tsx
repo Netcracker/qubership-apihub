@@ -90,6 +90,9 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
       })
     }, [changeLibraryMemberRole, library.libraryId])
     const handleAddLibraryMembers = useCallback((users: User[], roles: Role[]) => {
+      if (!users?.length || !roles?.length) {
+        return
+      }
       addLibraryMembers({
         libraryId: library.libraryId,
         userIds: users.map(user => user.key),
