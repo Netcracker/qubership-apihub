@@ -156,10 +156,41 @@ services:
         qubership-apihub-ui:
             condition: service_healthy
 
+  qubership-apihub-api-management-agents-backend:
+    image: ghcr.io/netcracker/qubership-apihub-api-management-agents-backend:dev
+    container_name: qubership-apihub-api-management-agents-backend
+    ports:
+    - "8093:8080"
+    environment:
+        - LOG_LEVEL=INFO
+        - GOMEMLIMIT=205MiB
+        - API_MANAGEMENT_AGENTS_BACKEND_CONFIG_FOLDER=/app/qubership-apihub-api-management-agents-backend/
+    volumes:
+        - ./qubership-apihub-api-management-agents-backend-config.yaml:/app/qubership-apihub-api-management-agents-backend/config.yaml
+    healthcheck:
+        test: [ "CMD-SHELL", "curl --silent --fail localhost:8080/ready || exit 1" ]
+        interval: 10s
+        timeout: 10s
+        retries: 10
+        start_period: 5s
+    restart: unless-stopped
+    deploy:
+        resources:
+            limits:
+                cpus: '0.25'
+                memory: 256M
+    networks:
+        default:
+            aliases:
+            - qubership-apihub-api-management-agents-backend
+    depends_on:
+        qubership-apihub-ui:
+            condition: service_healthy
+
   ###### 3rd party services
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-0
+    image: quay.io/keycloak/keycloak:26.8.1-2
     container_name: keycloak
     command: [ "start-dev", "--import-realm" ]
     restart: unless-stopped

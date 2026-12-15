@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: APIHUB API Management Agent CIP Collect API
+  version: 1.0.0
+  description: |
+    Internal API the api-management-agents-backend calls to collect inbound Cloud Integration
+    Platform http-triggers. Authentication is an APIHUB api-key (`api-key` or `X-Apihub-ApiKey`).
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: "https://{agentUrl}"
+    variables:
+      agentUrl:
+        default: localhost:8080
+security:
+  - ApiKeyAuth: []
+paths:
+  /api/v2/cip/collect:
+    post:
+      operationId: startCipCollect
+      summary: Start inbound CIP http-trigger collection
+      description: |
+        Starts an asynchronous collect. The agent pages `POST /api/v1/cip/catalog/chains/roles`,
+        then reads each distinct chain with `GET /api/v1/cip/catalog/chains/{id}`. Returns 202
+        immediately. A second start while a run is in progress returns 409.
+      responses:
+        "202":
+          description: Collect started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CipCollect"
+        "401":
+          description: Missing or invalid api-key
+        "409":
+          description: A collect is already running
+        "424":
+          description: CIP base URL or credentials are not configured
+    get:
+      operationId: getCipCollect
+      summary: Read the latest CIP collect result
+      description: |
+        Returns the in-memory status of the latest collect (`idle`, `running`, `complete`, or
+        `error`) and the last successful trigger list when one exists.
+      responses:
+        "200":
+          description: Current collect state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CipCollect"
+        "401":
+          description: Missing or invalid api-key
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: api-key
+  schemas:
+    CipCollect:
+      type: object
+      required: [status, triggers, warnings]
+      properties:
+        status:
+          type: string
+          enum: [idle, running, complete, error]
+        error:
+          type: string
+        collectedAt:
+          type: string
+          format: date-time
+        source:
+          type: object
+          properties:
+            baseUrl:
+              type: string
+            realm:
+              type: string
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+        triggers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CipTrigger"
+        warnings:
+          type: array
+          items:
+            type: string
+    CipTrigger:
+      type: object
+      required: [chainId, chainName, path, methods, accessControl, roles]
+      properties:
+        chainId:
+          type: string
+        chainName:
+          type: string
+        path:
+          type: string
+          description: |
+            Path from contextPath, or integrationOperationPath when contextPath is absent.
+            Normalized with a leading slash, then prefixed from externalRoute: /cip-routes when true,
+            /routes when false. Empty when neither source path is set.
+        methods:
+          type: array
+          items:
+            type: string
+          description: |
+            Methods from httpMethodRestrict. When CIP leaves it unset or empty, the agent returns
+            GET, POST, PUT, PATCH, DELETE, and HEAD.
+        accessControl:
+          type: string
+          description: RBAC, ABAC, or NONE.
+        abacResource:
+          type: string
+        abac:
+          type: object
+          properties:
+            resourceType:
+              type: string
+            resourceString:
+              type: string
+            operation:
+              type: string
+            resourceDataType:
+              type: string
+        roles:
+          type: array
+          description: |
+            For an RBAC trigger, the roles CIP returns on the trigger. For an ABAC trigger, the union of the roles of
+            the Access Control rules whose condition names `abacResource` with the trigger's resourceType and
+            operation (defaults CIP-CHAIN and ALL). Empty when no rule matches or Access Control is not collected.
+          items:
+            type: string
+        folder:
+          type: string
+        integrationOperationPath:
+          type: string
+        integrationSpecificationId:
+          type: string
+        externalRoute:
+          type: boolean
+        privateRoute:
+          type: boolean

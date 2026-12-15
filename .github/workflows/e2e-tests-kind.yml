@@ -28,6 +28,7 @@ on:
       image_tags:
         description: >-
           JSON object with the keys backend, buildTaskConsumer, ui, apiLinterService, agentsBackend,
+          apiManagementAgentsBackend, agent, apiManagementAgent.
           and agent. A missing key takes default_image_tag. A src-<hash> tag pins exact content.
         required: false
         type: string
@@ -60,7 +61,7 @@ on:
       postman_collections:
         description: >-
           Comma-separated collections, as paths under tests/postman-collections or bare names of the
-          e2e folder. Empty means the default list, including migration tests.
+          e2e folder. Empty means the default list.
         required: false
         type: string
         default: ''
@@ -94,7 +95,6 @@ env:
   # reaches the ingress controller with no /etc/hosts edit.
   APIHUB_HOST: qubership-apihub.localtest.me
   NAMESPACE: qubership-apihub
-  MCP_LEGACY_WORKSPACE: QS-MCP-E2E
 
 jobs:
   e2e:
@@ -184,6 +184,10 @@ jobs:
             image:
               repository: 'ghcr.io/$owner/qubership-apihub-agents-backend'
               tag: '$agentsBackend'
+          qubershipApihubApiManagementAgentsBackend:
+            image:
+              repository: 'ghcr.io/$owner/qubership-apihub-api-management-agents-backend'
+              tag: '$apiManagementAgentsBackend'
           EOF
           {
             echo "owner=$owner"
@@ -198,6 +202,7 @@ jobs:
             echo "ghcr.io/$owner/qubership-apihub-ui:$ui"
             echo "ghcr.io/$owner/qubership-api-linter-service:$apiLinterService"
             echo "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend"
+            echo "ghcr.io/$owner/qubership-apihub-api-management-agents-backend:$apiManagementAgentsBackend"
             if [ '${{ inputs.agent }}' = 'true' ]; then
               echo "ghcr.io/$owner/qubership-apihub-agent:$agent"
             fi
@@ -250,7 +255,7 @@ jobs:
       # v1.15.0 installs kind v0.33.0 and kubectl v1.37.0 unless told otherwise.
       - name: Create the Kind cluster
         id: kind_cluster
-        uses: helm/kind-action@v1.15.2
+        uses: helm/kind-action@v1.15.1
         with:
           cluster_name: apihub-e2e
           config: ${{ runner.temp }}/kind-config.yaml
@@ -399,9 +404,6 @@ jobs:
             env:
               businessParameters:
                 defaultWorkspaceId: 'QS'
-              ai:
-                mcp:
-                  workspace: '${MCP_LEGACY_WORKSPACE}'
               extensions:
                 - name: api-linter
                   baseUrl: http://qubership-api-linter-service:8080
@@ -409,6 +411,9 @@ jobs:
                 - name: agents-backend
                   baseUrl: http://qubership-apihub-agents-backend:8080
                   pathPrefix: agents-backend
+                - name: api-management-agents-backend
+                  baseUrl: http://qubership-apihub-api-management-agents-backend:8080
+                  pathPrefix: api-management-agents-backend
                 - name: nc-service
                   baseUrl: http://qubership-apihub-backend:8080
                   pathPrefix: apihub-nc
@@ -703,7 +708,6 @@ jobs:
             echo "=== $name ==="
             newman run "$file" \
               -e "$env_file" -x --insecure \
-              --env-var "MCP_LEGACY_WORKSPACE=$MCP_LEGACY_WORKSPACE" \
               --timeout-request 120000 \
               --timeout 1800000 \
               --reporters cli,htmlextra,json \

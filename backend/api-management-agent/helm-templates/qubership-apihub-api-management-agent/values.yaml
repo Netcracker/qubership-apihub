@@ -1,0 +1,114 @@
+# Section with Qubership APIHUB API Management Agent deployment configuration
+qubershipApihubApiManagementAgent:
+
+  image:
+    repository: 'ghcr.io/netcracker/qubership-apihub-api-management-agent'
+    tag: 'dev'
+
+  # Section with resource limits
+  # Mandatory
+  # Below are the default values which are good enough for any cases including production
+  resource:
+    memory:
+      request: "256Mi"
+      limit: "256Mi"
+    cpu:
+      request: "30m"
+      limit: "1"
+
+  # Optional; Go runtime memory soft limit passed as GOMEMLIMIT (container env). Keep below resource.memory.limit; If not set, default value: 205MiB (~80% of default memory.limit 256Mi); Example: 2400MiB
+  goMemLimit: '205MiB'
+
+  # Optional; Set log level on init to specified value. Values: Info, Warn, Error, etc; If not set, default value: INFO; Example: DEBUG
+  logLevel: ''
+
+  # Optional; custom CA certificates for agent HTTPS outbound calls (APIHUB, api-management-agents-backend).
+  # Requires the qubership-core-base runtime image. The base image entrypoint loads .crt/.cer/.pem files from
+  # /tmp/cert into the system trust store before the application starts.
+  customCa:
+    # Optional; mount custom CA Secret when true; If not set, default value: false; Example: true
+    enabled: false
+    # Optional; Kubernetes Secret name with one or more PEM certificate files (.crt, .cer, or .pem keys); If not set, default value: ""; Example: apihub-api-management-agent-custom-ca
+    secretName: ''
+
+  # Optional; external Secret with the identity provider parameters of the password grant that gives
+  # the agent its CIP access token. Ops creates the Secret. The chart only injects its keys as pod env.
+  # All five keys below are mandatory when the mount is enabled. Without them CIP collect stays disabled.
+  cipCredentialsSecret:
+    # Optional; inject CIP identity provider parameters when true; If not set, default value: false; Example: true
+    enabled: false
+    # Optional; Secret name. A Kubernetes Secret name must be a DNS-1123 name: lowercase letters, digits, '-' and '.'
+    # (no underscores); If not set, default value: api-management-agent-backend-credentials
+    name: api-management-agent-backend-credentials
+    keys:
+      # Optional; Secret key mapped to CIP_IDP_URL (identity provider URL the token is requested from)
+      idpUrl: cip_idp_url
+      # Optional; Secret key mapped to CIP_IDP_USERNAME
+      idpUsername: cip_idp_username
+      # Optional; Secret key mapped to CIP_IDP_PASSWORD
+      idpPassword: cip_idp_password
+      # Optional; Secret key mapped to CIP_IDP_REALM
+      idpRealm: cip_idp_realm
+      # Optional; Secret key mapped to CIP_IDP_CLIENT_ID
+      idpClientId: cip_idp_client_id
+      # Optional; Access Control keys for ABAC roles, injected with optional: true, so a Secret without
+      # them still starts the agent. ABAC roles need all five. The URL is both the host the token is
+      # requested from and the host the rules are read from.
+      accessControl:
+        # Optional; Secret key mapped to ACCESS_CONTROL_IDP_URL
+        idpUrl: access_control_idp_url
+        # Optional; Secret key mapped to ACCESS_CONTROL_IDP_USERNAME
+        idpUsername: access_control_idp_username
+        # Optional; Secret key mapped to ACCESS_CONTROL_IDP_PASSWORD
+        idpPassword: access_control_idp_password
+        # Optional; Secret key mapped to ACCESS_CONTROL_IDP_REALM
+        idpRealm: access_control_idp_realm
+        # Optional; Secret key mapped to ACCESS_CONTROL_IDP_CLIENT_ID
+        idpClientId: access_control_idp_client_id
+        # Optional; Secret key mapped to ACCESS_CONTROL_TENANT_ID
+        tenantId: access_control_tenant_id
+
+  # Section with business and technical parameters for Qubership APIHUB API Management Agent.
+  env:
+    # Section with technical parameters
+    technicalParameters:
+      # Optional; Agent release version sent in keepalive; If not set, default value: unknown; Example: 1.0.0
+      version: 'unknown'
+      apihub:
+        # Mandatory; Factual Qubership APIHUB server URL in your environment.; If not set, default value: http://localhost:8090; Example: https://apihub.example.com
+        url: ''
+        # Mandatory; Provide admin access token for your Qubership APIHUB; If not set, default value: ""; Example: access-token-12345
+        accessToken: ''
+      # Mandatory; Hostname for the agent (used in Ingress and to construct agentUrl); If not set, default value: ""; Example: apihub-api-management-agent.k8s.example.com
+      agentHost: ''
+      # Optional; Protocol for agentUrl construction; If not set, default value: http; Example: https
+      agentProtocol: 'http'
+      # Optional; Port for agentUrl construction; If not set, default value: ""; Example: 8080
+      agentPort: ''
+      # Mandatory; Cloud id used in agent identity (cloud_namespace); If not set, default value: unknown; Example: myStagingK8sCluster
+      cloudName: ''
+      # Optional; Display name of the agent instance; If not set, default value: ""; Example: api-management-agent-1
+      agentName: ''
+      # Optional; Cloud Integration Platform for POST /api/v2/cip/collect. Leave baseUrl empty to disable collect.
+      # The access token comes from the identity provider in cipCredentialsSecret (password grant).
+      cip:
+        # Optional; CIP gateway base URL for GET /catalog/chains/{id}; Example: https://private-gateway.example
+        baseUrl: ''
+        # Optional; Skip TLS verification for CIP; If not set, default value: false
+        insecure: false
+        # Optional; Parallel chain-by-id workers; If not set, default value: 8
+        collectWorkers: 8
+        # Optional; Per-request timeout in seconds; If not set, default value: 120
+        requestTimeoutSeconds: 120
+      # Optional; Access Control used for the roles of ABAC CIP triggers. Its URL and credentials come from
+      # cipCredentialsSecret (access_control_idp_*); without them ABAC triggers keep empty roles.
+      accessControl:
+        # Optional; Tenant id; If not set, the tenant-id claim of the token is used
+        tenantId: ''
+
+    # Section with all security parameters
+    security:
+      # Optional; Allows to set extra allowed origins to CORS header. Used for FE debugging. Should be empty on prod envs.; If not set, default value: []; Example: [https://localhost:5137]
+      allowedOrigins: []
+      # Optional; Enables the 'debug' field with internal error details in API error responses. Should be disabled on prod envs; If not set, default value: false; Example: false
+      showDebugInResponse: false

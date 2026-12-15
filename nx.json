@@ -81,8 +81,12 @@
         "projects": [
           "apispec-view-root",
           "apispec-view",
+          "apispec-view-diff-block",
+          "apispec-view-diff-elements-core",
           "apispec-view-elements-core",
-          "apispec-view-json-schema-viewer"
+          "apispec-view-json-schema-diff-viewer",
+          "apispec-view-json-schema-viewer",
+          "apispec-view-samples"
         ],
         "projectsRelationship": "fixed"
       },
@@ -117,8 +121,18 @@
         "projectsRelationship": "fixed",
         "version": { "versionActions": "tools/release/version-actions/tag-only.js" }
       },
+      "api-management-agents-backend": {
+        "projects": ["api-management-agents-backend"],
+        "projectsRelationship": "fixed",
+        "version": { "versionActions": "tools/release/version-actions/tag-only.js" }
+      },
       "agent": {
         "projects": ["agent"],
+        "projectsRelationship": "fixed",
+        "version": { "versionActions": "tools/release/version-actions/tag-only.js" }
+      },
+      "api-management-agent": {
+        "projects": ["api-management-agent"],
         "projectsRelationship": "fixed",
         "version": { "versionActions": "tools/release/version-actions/tag-only.js" }
       },

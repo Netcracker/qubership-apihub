@@ -4,6 +4,8 @@ use (
 	./backend/agent
 	./backend/agents-backend
 	./backend/api-linter-service
+	./backend/api-management-agent
+	./backend/api-management-agents-backend
 	./backend/commons-go
 	./backend/portal-backend
 	./backend/test-service

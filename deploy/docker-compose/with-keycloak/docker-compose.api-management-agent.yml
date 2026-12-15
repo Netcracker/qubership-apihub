@@ -1,0 +1,45 @@
+# Optional overlay. The default stack does not start this agent.
+#   podman compose -f docker-compose.yml -f docker-compose.api-management-agent.yml up -d qubership-apihub-api-management-agent
+services:
+  qubership-apihub-api-management-agent:
+    image: ghcr.io/netcracker/qubership-apihub-api-management-agent:dev
+    container_name: qubership-apihub-api-management-agent
+    ports:
+    - "8094:8080"
+    environment:
+        - LOG_LEVEL=INFO
+        - GOMEMLIMIT=205MiB
+        - API_MANAGEMENT_AGENT_CONFIG_FOLDER=/app/qubership-apihub-api-management-agent/
+        # Identity provider of the CIP password grant. Export these in the shell that runs compose.
+        - CIP_IDP_URL=${CIP_IDP_URL:-}
+        - CIP_IDP_USERNAME=${CIP_IDP_USERNAME:-}
+        - CIP_IDP_PASSWORD=${CIP_IDP_PASSWORD:-}
+        - CIP_IDP_REALM=${CIP_IDP_REALM:-}
+        - CIP_IDP_CLIENT_ID=${CIP_IDP_CLIENT_ID:-}
+        # Access Control for ABAC roles. Optional: without it ABAC triggers keep empty roles.
+        - ACCESS_CONTROL_IDP_URL=${ACCESS_CONTROL_IDP_URL:-}
+        - ACCESS_CONTROL_IDP_USERNAME=${ACCESS_CONTROL_IDP_USERNAME:-}
+        - ACCESS_CONTROL_IDP_PASSWORD=${ACCESS_CONTROL_IDP_PASSWORD:-}
+        - ACCESS_CONTROL_IDP_REALM=${ACCESS_CONTROL_IDP_REALM:-}
+        - ACCESS_CONTROL_IDP_CLIENT_ID=${ACCESS_CONTROL_IDP_CLIENT_ID:-}
+    volumes:
+        - ./qubership-apihub-api-management-agent-config.yaml:/app/qubership-apihub-api-management-agent/config.yaml
+    healthcheck:
+        test: [ "CMD-SHELL", "curl --silent --fail localhost:8080/ready || exit 1" ]
+        interval: 10s
+        timeout: 10s
+        retries: 10
+        start_period: 5s
+    restart: unless-stopped
+    deploy:
+        resources:
+            limits:
+                cpus: '0.25'
+                memory: 256M
+    networks:
+        default:
+            aliases:
+            - qubership-apihub-api-management-agent
+    depends_on:
+        qubership-apihub-ui:
+            condition: service_healthy

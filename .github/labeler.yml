@@ -13,6 +13,12 @@
 'module:agents-backend':
   - changed-files:
       - any-glob-to-any-file: 'backend/agents-backend/**'
+'module:api-management-agents-backend':
+  - changed-files:
+      - any-glob-to-any-file: 'backend/api-management-agents-backend/**'
+'module:api-management-agent':
+  - changed-files:
+      - any-glob-to-any-file: 'backend/api-management-agent/**'
 
 'module:ui':
   - changed-files:

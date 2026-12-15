@@ -1,0 +1,48 @@
+technicalParameters:
+  # Optional; Base path for binary and static files; If not set, default value: .; Example: /app
+  basePath: '.'
+  # Optional; Listen address; If not set, default value: :8080; Example: :8080
+  listenAddress: ':8080'
+  # Optional; Reported backend/build version sent in keepalive; If not set, default value: unknown
+  version: ''
+  apihub:
+    # Mandatory; Qubership APIHUB server URL; If not set, default value: http://localhost:8090
+    url: ''
+    # Mandatory; Admin access token for APIHUB; used as api-key for registration
+    accessToken: ''
+  # Mandatory; Public URL of this agent (callback URL stored by the backend)
+  agentUrl: ''
+  # Mandatory; Cloud / PaaS id used in agent identity (cloud_namespace)
+  cloudName: ''
+  # Mandatory; Namespace used in agent identity (cloud_namespace)
+  namespace: ''
+  # Optional; Display name for the agent
+  agentName: ''
+  # Optional; Cloud Integration Platform used by POST /api/v2/cip/collect.
+  # Collect stays disabled until baseUrl and the identity provider environment are set. The access token comes
+  # from a Keycloak password grant. The agent reads its parameters from the environment only, never from this
+  # file: CIP_IDP_URL, CIP_IDP_USERNAME, CIP_IDP_PASSWORD, CIP_IDP_REALM, and CIP_IDP_CLIENT_ID. On Kubernetes
+  # they are injected from Secret api-management-agent-backend-credentials.
+  cip:
+    # Optional; CIP gateway base URL for GET /api/v1/cip/catalog/chains/{id}; Example: https://private-gateway.example
+    # A non-empty env CIP_BASE_URL overrides this value. POST .../catalog/chains/roles always uses the CIP engine
+    # service at https://cloud-integration-platform-engine-v1:8080.
+    baseUrl: ''
+    # Optional; Skip TLS verification for CIP. Leave false outside local stands
+    insecure: false
+    # Optional; Parallel GET /catalog/chains/{id} workers; If not set, default value: 8
+    collectWorkers: 8
+    # Optional; Per-request timeout in seconds; If not set, default value: 120
+    requestTimeoutSeconds: 120
+  # Optional; Access Control ABAC roles during CIP collect. Identity provider credentials come from the
+  # environment only (ACCESS_CONTROL_IDP_*).
+  accessControl:
+    # Optional; Tenant id when the token has no tenant-id claim. Env ACCESS_CONTROL_TENANT_ID overrides.
+    # Export and policy GETs always use https://access-control-v1:8080; ACCESS_CONTROL_IDP_URL is only the token host.
+    tenantId: ''
+
+security:
+  # Optional; Extra allowed origins for CORS; If not set, default value: []
+  allowedOrigins: []
+  # Optional; Include debug details in API errors; If not set, default value: false
+  showDebugInResponse: false

@@ -30,6 +30,7 @@ on:
       image_tags:
         description: >-
           JSON object with the keys backend, buildTaskConsumer, ui, apiLinterService, agentsBackend,
+          apiManagementAgentsBackend, agent, apiManagementAgent.
           and agent. A missing key takes default_image_tag. A src-<hash> tag pins exact content.
         required: false
         type: string
@@ -62,7 +63,7 @@ on:
       postman_collections:
         description: >-
           Comma-separated collections, as paths under tests/postman-collections or bare names of the
-          e2e folder. Empty means the default list, including migration tests.
+          e2e folder. Empty means the default list.
         required: false
         type: string
         default: ''
@@ -95,7 +96,6 @@ jobs:
       RUN_POSTMAN: ${{ inputs.suites == 'all' || inputs.suites == 'postman' }}
       RUN_PLAYWRIGHT: ${{ inputs.suites == 'all' || inputs.suites == 'playwright' }}
       KEYCLOAK: ${{ inputs.compose_folder == 'with-keycloak' }}
-      MCP_LEGACY_WORKSPACE: QS-MCP-E2E
     steps:
       - name: Check the inputs
         shell: bash
@@ -128,10 +128,10 @@ jobs:
         with:
           cache-scope: e2e
 
-      - name: Install test stack dependencies
+      - name: Install podman and envsubst
         run: |
           sudo apt-get update
-          sudo apt-get install -y podman podman-compose gettext-base python3-yaml
+          sudo apt-get install -y podman podman-compose gettext-base
 
       # The images may be private (upstream's are not).
       - name: Log in to ghcr
@@ -244,17 +244,6 @@ jobs:
           set -euo pipefail
           # The stack reads only the files beside docker-compose.yml, and Keycloak's realm.
           cd "$RUNNER_TEMP/compose"
-          # Enable the legacy MCP capabilities in the test stack, including older deploy refs.
-          /usr/bin/python3 - "$MCP_LEGACY_WORKSPACE" <<'PY'
-          import sys
-          from pathlib import Path
-          import yaml
-
-          path = Path("qubership-apihub-backend-config.yaml")
-          config = yaml.safe_load(path.read_text())
-          config.setdefault("ai", {}).setdefault("mcp", {})["workspace"] = sys.argv[1]
-          path.write_text(yaml.safe_dump(config, sort_keys=False))
-          PY
           find . \( -name '*.env' -o -name '*config.yaml' -o -path './keycloak/*.json' \) -print0 \
             | while IFS= read -r -d '' f; do
                 envsubst < "$f" > "$f.tmp" && mv "$f.tmp" "$f"
@@ -286,6 +275,7 @@ jobs:
           repoint qubership-apihub-ui                   "$ui"
           repoint qubership-api-linter-service          "$apiLinterService"
           repoint qubership-apihub-agents-backend       "$agentsBackend"
+          repoint qubership-apihub-api-management-agents-backend "$apiManagementAgentsBackend"
 
           # sed exits 0 whether it matched or not, so check that each image is what was asked for.
           grep -E '^\s*image:' docker-compose.yml | sed 's/^/  /'
@@ -295,7 +285,8 @@ jobs:
             "ghcr.io/$owner/qubership-apihub-build-task-consumer:$buildTaskConsumer" \
             "ghcr.io/$owner/qubership-apihub-ui:$ui" \
             "ghcr.io/$owner/qubership-api-linter-service:$apiLinterService" \
-            "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend"; do
+            "ghcr.io/$owner/qubership-apihub-agents-backend:$agentsBackend" \
+            "ghcr.io/$owner/qubership-apihub-api-management-agents-backend:$apiManagementAgentsBackend"; do
             grep -Eq "^\s*image:\s*$want\s*$" docker-compose.yml || { echo "::error::not in the compose file: $want"; bad=1; }
           done
           [ "$bad" = 0 ] || exit 1
@@ -308,7 +299,7 @@ jobs:
       - name: Start collecting container logs
         run: |
           cd "$RUNNER_TEMP/compose"
-          containers="qubership-apihub-backend postgres qubership-apihub-ui qubership-apihub-build-task-consumer qubership-api-linter-service qubership-apihub-agents-backend"
+          containers="qubership-apihub-backend postgres qubership-apihub-ui qubership-apihub-build-task-consumer qubership-api-linter-service qubership-apihub-agents-backend qubership-apihub-api-management-agents-backend"
           [ "$KEYCLOAK" = 'true' ] && containers="$containers keycloak"
           for c in $containers; do
             podman logs -f "$c" > "$RUNNER_TEMP/compose/$c.log" 2>&1 &
@@ -360,7 +351,6 @@ jobs:
             echo "=== $name ==="
             newman run "$file" \
               -e "$env_file" -x \
-              --env-var "MCP_LEGACY_WORKSPACE=$MCP_LEGACY_WORKSPACE" \
               --reporters cli,htmlextra,json \
               --reporter-htmlextra-export "$reports/${name}.html" \
               --reporter-json-export "$reports/${name}.json"

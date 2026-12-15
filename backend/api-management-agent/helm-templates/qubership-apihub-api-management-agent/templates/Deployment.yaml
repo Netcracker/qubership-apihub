@@ -1,0 +1,174 @@
+# yamllint disable-file
+---
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: qubership-apihub-api-management-agent
+  labels:
+    name: qubership-apihub-api-management-agent
+    app.kubernetes.io/version: '{{ .Values.qubershipApihubApiManagementAgent.version }}'
+    app.kubernetes.io/component: 'backend'
+    app.kubernetes.io/technology: 'go'
+    app.kubernetes.io/part-of: qubership-apihub-api-management-agent
+    app.kubernetes.io/managed-by: helm
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        name: qubership-apihub-api-management-agent
+        app.kubernetes.io/version: '{{ .Values.qubershipApihubApiManagementAgent.version }}'
+        app.kubernetes.io/component: 'backend'
+        app.kubernetes.io/part-of: qubership-apihub-api-management-agent
+        app.kubernetes.io/managed-by: helm
+        app.kubernetes.io/technology: 'go'
+    spec:
+      serviceAccountName: qubership-apihub-api-management-agent
+      volumes:
+        - name: qubership-apihub-api-management-agent-config
+          secret:
+            defaultMode: 420
+            secretName: qubership-apihub-api-management-agent-config-secret
+        - name: tmp-volume
+          emptyDir: {}
+        {{- if and .Values.qubershipApihubApiManagementAgent.customCa.enabled .Values.qubershipApihubApiManagementAgent.customCa.secretName }}
+        - name: qubership-apihub-api-management-agent-custom-ca
+          secret:
+            defaultMode: 420
+            secretName: {{ .Values.qubershipApihubApiManagementAgent.customCa.secretName | quote }}
+        {{- end }}
+      hostPID: false
+      hostIPC: false
+      containers:
+        - name: qubership-apihub-api-management-agent
+          image: '{{ .Values.qubershipApihubApiManagementAgent.image.repository }}:{{ .Values.qubershipApihubApiManagementAgent.image.tag }}'
+          volumeMounts:
+            - name: qubership-apihub-api-management-agent-config
+              mountPath: /app/qubership-apihub-api-management-agent/etc/
+              readOnly: true
+            - name: tmp-volume
+              mountPath: /tmp
+            {{- if and .Values.qubershipApihubApiManagementAgent.customCa.enabled .Values.qubershipApihubApiManagementAgent.customCa.secretName }}
+            - name: qubership-apihub-api-management-agent-custom-ca
+              mountPath: /tmp/cert
+              readOnly: true
+            {{- end }}
+          ports:
+            - name: web
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: LOG_LEVEL
+              value: '{{ .Values.qubershipApihubApiManagementAgent.logLevel }}'
+            - name: GOMEMLIMIT
+              value: '{{ .Values.qubershipApihubApiManagementAgent.goMemLimit | default "205MiB" }}'
+            - name: API_MANAGEMENT_AGENT_CONFIG_FOLDER
+              value: '/app/qubership-apihub-api-management-agent/etc/'
+            {{- if .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.enabled }}
+            - name: CIP_IDP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.idpUrl | quote }}
+            - name: CIP_IDP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.idpUsername | quote }}
+            - name: CIP_IDP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.idpPassword | quote }}
+            - name: CIP_IDP_REALM
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.idpRealm | quote }}
+            - name: CIP_IDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.idpClientId | quote }}
+            - name: ACCESS_CONTROL_IDP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.idpUrl | quote }}
+                  optional: true
+            - name: ACCESS_CONTROL_IDP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.idpUsername | quote }}
+                  optional: true
+            - name: ACCESS_CONTROL_IDP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.idpPassword | quote }}
+                  optional: true
+            - name: ACCESS_CONTROL_IDP_REALM
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.idpRealm | quote }}
+                  optional: true
+            - name: ACCESS_CONTROL_IDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.idpClientId | quote }}
+                  optional: true
+            - name: ACCESS_CONTROL_TENANT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.tenantId | quote }}
+                  optional: true
+            {{- end }}
+          resources:
+            requests:
+              cpu: '{{ .Values.qubershipApihubApiManagementAgent.resource.cpu.request }}'
+              memory: '{{ .Values.qubershipApihubApiManagementAgent.resource.memory.request }}'
+            limits:
+              cpu: '{{ .Values.qubershipApihubApiManagementAgent.resource.cpu.limit }}'
+              memory: '{{ .Values.qubershipApihubApiManagementAgent.resource.memory.limit }}'
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: web
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: web
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+          startupProbe:
+            httpGet:
+              path: /startup
+              port: web
+            initialDelaySeconds: 5
+            timeoutSeconds: 2
+            periodSeconds: 5
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+  selector:
+    matchLabels:
+      name: qubership-apihub-api-management-agent
+

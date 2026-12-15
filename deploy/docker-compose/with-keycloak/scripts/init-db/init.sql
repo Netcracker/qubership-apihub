@@ -13,3 +13,7 @@ GRANT ALL PRIVILEGES ON DATABASE api_linter TO api_linter_user;
 CREATE USER agents_backend_user WITH PASSWORD 'agents_backend_password' CREATEDB INHERIT;
 CREATE DATABASE agents_backend OWNER agents_backend_user;
 GRANT ALL PRIVILEGES ON DATABASE agents_backend TO agents_backend_user;
+
+CREATE USER api_management_agents_backend_user WITH PASSWORD 'api_management_agents_backend_password' CREATEDB INHERIT;
+CREATE DATABASE api_management_agents_backend OWNER api_management_agents_backend_user;
+GRANT ALL PRIVILEGES ON DATABASE api_management_agents_backend TO api_management_agents_backend_user;

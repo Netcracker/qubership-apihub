@@ -1,0 +1,19 @@
+technicalParameters:
+  listenAddress: ':8080'
+  version: 'unknown'
+  apihub:
+    url: 'http://qubership-apihub-ui:8080'
+    accessToken: ${APIHUB_ACCESS_TOKEN}
+  agentUrl: 'http://qubership-apihub-api-management-agent:8080'
+  cloudName: 'compose'
+  namespace: 'local'
+  agentName: 'api-management-agent'
+  cip:
+    baseUrl: '${CIP_BASE_URL}'
+    insecure: true
+    collectWorkers: 8
+    requestTimeoutSeconds: 120
+  accessControl:
+    tenantId: '${AC_TENANT_ID}'
+security:
+  showDebugInResponse: false

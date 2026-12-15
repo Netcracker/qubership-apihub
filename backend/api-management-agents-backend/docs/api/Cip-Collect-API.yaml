@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: APIHUB API Management Agents Backend CIP Collect API
+  version: 1.0.0
+  description: |
+    Starts and reads an inbound CIP http-trigger collect on a registered api-management-agent.
+    The response body is the agent payload from `GET` or `POST /api/v2/cip/collect`.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: "https://{apihub}/api-management-agents-backend"
+    variables:
+      apihub:
+        default: localhost:8081
+security:
+  - BearerAuth: []
+  - CookieAuth: []
+  - ApiKeyAuth: []
+  - PersonalAccessToken: []
+paths:
+  /api/v2/agents/{agentId}/cip/collect:
+    post:
+      operationId: startAgentCipCollect
+      summary: Start CIP collect on an agent
+      description: |
+        Resolves `agentId` to the registered agent URL and calls `POST /api/v2/cip/collect`.
+        Returns 202 when the agent accepts the run. Returns 409 when that agent is already collecting.
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Collect started on the agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CipCollect"
+        "401":
+          description: Caller is not authenticated
+        "404":
+          description: Agent is not registered
+        "409":
+          description: Collect is already running on the agent
+        "424":
+          description: The agent has no CIP configuration or no callback URL
+    get:
+      operationId: getAgentCipCollect
+      summary: Read CIP collect from an agent
+      description: |
+        Proxies `GET /api/v2/cip/collect` on the registered agent. Poll until `status` is
+        `complete` or `error`.
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current collect state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CipCollect"
+        "401":
+          description: Caller is not authenticated
+        "404":
+          description: Agent is not registered
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: apihub-access-token
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: api-key
+    PersonalAccessToken:
+      type: apiKey
+      in: header
+      name: X-Personal-Access-Token
+  schemas:
+    CipCollect:
+      type: object
+      required: [status, triggers, warnings]
+      properties:
+        status:
+          type: string
+          enum: [idle, running, complete, error]
+        error:
+          type: string
+        collectedAt:
+          type: string
+        source:
+          type: object
+          properties:
+            baseUrl:
+              type: string
+            realm:
+              type: string
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+        triggers:
+          type: array
+          items:
+            type: object
+        warnings:
+          type: array
+          items:
+            type: string

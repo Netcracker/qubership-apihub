@@ -1,0 +1,60 @@
+qubershipApihubApiManagementAgent:
+  version: 'dev'
+  image:
+    repository: 'ghcr.io/netcracker/qubership-apihub-api-management-agent'
+    tag: 'dev'
+  replicas: 1
+
+  resource:
+    memory:
+      request: "256Mi"
+      limit: "256Mi"
+    cpu:
+      request: "30m"
+      limit: "1"
+
+  logLevel: "INFO"
+
+  customCa:
+    enabled: false
+    secretName: ''
+
+  cipCredentialsSecret:
+    enabled: false
+    name: api-management-agent-backend-credentials
+    keys:
+      idpUrl: cip_idp_url
+      idpUsername: cip_idp_username
+      idpPassword: cip_idp_password
+      idpRealm: cip_idp_realm
+      idpClientId: cip_idp_client_id
+      accessControl:
+        idpUrl: access_control_idp_url
+        idpUsername: access_control_idp_username
+        idpPassword: access_control_idp_password
+        idpRealm: access_control_idp_realm
+        idpClientId: access_control_idp_client_id
+        tenantId: access_control_tenant_id
+
+  env:
+    technicalParameters:
+      apihub:
+        url: 'http://qubership-apihub-ui.qubership-apihub.svc.cluster.local:8080'
+        # Mandatory; Provide admin access token for your Qubership APIHUB; If not set, default value: ""; Example: access-token-12345
+        accessToken: '' # set access token from qubership-apihub
+      # Mandatory; Hostname for Qubership APIHUB Agent (used in Ingress and to construct agentUrl); If not set, default value: ""; Example: apihub-agent.k8s.example.com
+      agentHost: 'qubership-apihub-api-management-agent.qubership-apihub-api-management-agent.svc.cluster.local'
+      # Optional; Protocol for agentUrl construction; If not set, default value: http; Example: https
+      agentProtocol: 'http'
+      # Optional; Port for agentUrl construction. Leave empty for default ports (443 for https, 80 for http); If not set, default value: ""; Example: 8080
+      agentPort: '8080'
+      # Mandatory; Display name of Qubership APIHUB Agent's k8s cluster; If not set, default value: unknown; Example: myStagingK8sCluster
+      cloudName: 'Kind'
+      # Mandatory; Display name of Qubership APIHUB Agent's instance; If not set, default value: ""; Example: apihub-agent-1
+      agentName: 'qsAgent'
+      cip:
+        baseUrl: ''
+        insecure: true
+        collectWorkers: 8
+        requestTimeoutSeconds: 120
+      accessControl: {}

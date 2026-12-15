@@ -1,0 +1,17 @@
+---
+kind: Service
+apiVersion: v1
+metadata:
+    name: qubership-apihub-api-management-agent
+    labels:
+        name: qubership-apihub-api-management-agent
+        app.kubernetes.io/part-of: qubership-apihub-api-management-agent
+        app.kubernetes.io/managed-by: helm
+spec:
+    ports:
+    -   name: web
+        port: 8080
+        targetPort: 8080
+    selector:
+        name: qubership-apihub-api-management-agent
+

@@ -1,0 +1,82 @@
+# APIHUB API Management agent
+
+Stateless agent that registers itself with
+[api-management-agents-backend](../api-management-agents-backend/README.md) via a
+keepalive loop (portal extension `api-management-agents-backend`). Image:
+`qubership-apihub-api-management-agent`.
+
+## Build and test
+
+```bash
+pnpm exec nx run api-management-agent:build
+pnpm exec nx run api-management-agent:test
+```
+
+## Config
+
+Copy [`config.template.yaml`](config.template.yaml) to `config.yaml`. Set
+`API_MANAGEMENT_AGENT_CONFIG_FOLDER` to the folder that contains it. Required
+fields: `technicalParameters.apihub.{url,accessToken}`, `agentUrl`, `cloudName`,
+`namespace`.
+
+Inbound CIP collect is optional. Set `technicalParameters.cip.baseUrl` (a non-empty `CIP_BASE_URL` overrides it)
+and the five identity provider variables `CIP_IDP_URL`, `CIP_IDP_USERNAME`, `CIP_IDP_PASSWORD`, `CIP_IDP_REALM`,
+and `CIP_IDP_CLIENT_ID`. The agent reads the identity provider variables from the environment only, never from
+`config.yaml`, and uses them for a Keycloak password grant at
+`{CIP_IDP_URL}/auth/realms/{CIP_IDP_REALM}/protocol/openid-connect/token`. Without all five, collect is disabled.
+On Kubernetes they come from Secret `api-management-agent-backend-credentials` (keys `cip_idp_url`,
+`cip_idp_username`, `cip_idp_password`, `cip_idp_realm`, `cip_idp_client_id`) when the chart sets
+`cipCredentialsSecret.enabled: true`.
+
+ABAC triggers take their `roles` from Access Control. Set the five variables `ACCESS_CONTROL_IDP_URL`,
+`ACCESS_CONTROL_IDP_USERNAME`, `ACCESS_CONTROL_IDP_PASSWORD`, `ACCESS_CONTROL_IDP_REALM`, and
+`ACCESS_CONTROL_IDP_CLIENT_ID`. The agent reads them from the environment only. The URL serves the password grant;
+export and policy GETs always go to `https://access-control-v1:8080`. `technicalParameters.accessControl.tenantId` is
+optional. On Kubernetes, the same Secret carries
+the keys `access_control_idp_url`, `access_control_idp_username`, `access_control_idp_password`,
+`access_control_idp_realm`, and `access_control_idp_client_id`.
+Without Access Control, ABAC triggers keep empty roles and the collect reports a warning. The agent then accepts:
+
+- `POST /api/v2/cip/collect` returns `202` and walks CIP
+  `POST /api/v1/cip/catalog/chains/roles` on `https://cloud-integration-platform-engine-v1:8080`, then
+  `GET /api/v1/cip/catalog/chains/{id}` on `cip.baseUrl` or `CIP_BASE_URL` for each chain.
+- `GET /api/v2/cip/collect` returns `status` (`idle`, `running`, `complete`, `error`)
+  and the last `triggers` list.
+
+Both routes require an APIHUB `api-key` header. A second `POST` while a run is in
+progress returns `409`. Missing CIP settings return `424`.
+
+## Smoke
+
+1. Register the agent (keepalive) so api-management-agents-backend has its URL.
+2. `POST /api-management-agents-backend/api/v2/agents/{agentId}/cip/collect` with a
+   portal credential. Expect `202`.
+3. `GET` the same path until `status` is `complete` or `error`.
+4. `complete` carries `triggers` (http-trigger path, methods, access control, folder).
+   A failed chain-by-id read is a `warnings` entry, not a failed run.
+
+Direct agent check, from a host that can reach the agent:
+
+```bash
+curl -s -D - -o /dev/null -X POST -H "api-key: $APIHUB_ACCESS_TOKEN" \
+  "$AGENT_URL/api/v2/cip/collect"
+curl -s -H "api-key: $APIHUB_ACCESS_TOKEN" "$AGENT_URL/api/v2/cip/collect"
+```
+
+Compose does not start the agent with the default stack. From `deploy/docker-compose/apihub-generic`,
+set `technicalParameters.cip.baseUrl` in `qubership-apihub-api-management-agent-config.yaml` and write the five
+identity provider values into the files `secrets/cip_idp_url`, `secrets/cip_idp_username`,
+`secrets/cip_idp_password`, `secrets/cip_idp_realm`, and `secrets/cip_idp_client_id`. The overlay mounts them as
+file secrets and the agent reads them as `CIP_IDP_*`, so the password never reaches a config file.
+Run the stack envsubst, then:
+
+```bash
+podman compose -f docker-compose.yml -f docker-compose.api-management-agent.yml up -d \
+  qubership-apihub-api-management-agent
+```
+
+The overlay publishes host port `8094`. Leave `cip.insecure` false unless the stand certificate
+is not in the trust store.
+
+Standalone Helm chart:
+[`helm-templates/qubership-apihub-api-management-agent`](helm-templates/qubership-apihub-api-management-agent).

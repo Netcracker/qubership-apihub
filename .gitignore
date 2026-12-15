@@ -1,5 +1,6 @@
 deploy/docker-compose/apihub-generic/data/**
 deploy/docker-compose/apihub-generic/jwt_private_key
+deploy/docker-compose/apihub-generic/secrets/
 deploy/docker-compose/with-keycloak/data/**
 deploy/docker-compose/backend-debug/data/**
 deploy/docker-compose/with-keycloak/jwt_private_key

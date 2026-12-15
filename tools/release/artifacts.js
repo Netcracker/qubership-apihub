@@ -37,7 +37,9 @@ const IMAGES = {
   'portal-backend': 'qubership-apihub-backend',
   'api-linter-service': 'qubership-api-linter-service',
   'agents-backend': 'qubership-apihub-agents-backend',
+  'api-management-agents-backend': 'qubership-apihub-api-management-agents-backend',
   agent: 'qubership-apihub-agent',
+  'api-management-agent': 'qubership-apihub-api-management-agent',
   'test-service': 'qubership-apihub-test-service',
   'java-task-consumer': 'qubership-apihub-java-task-consumer',
 }
@@ -57,12 +59,21 @@ const CHARTS = {
       ui: ['qubershipApihubUi.image.tag'],
       'api-linter-service': ['qubershipApiLinterService.image.tag'],
       'agents-backend': ['qubershipApihubAgentsBackend.image.tag', 'qubershipApihubAgentsBackend.version'],
+      'api-management-agents-backend': [
+        'qubershipApihubApiManagementAgentsBackend.image.tag',
+        'qubershipApihubApiManagementAgentsBackend.version',
+      ],
     },
   },
   agent: {
     name: 'qubership-apihub-agent',
     dir: 'backend/agent/helm-templates/qubership-apihub-agent',
     pins: { agent: ['qubershipApihubAgent.image.tag'] },
+  },
+  'api-management-agent': {
+    name: 'qubership-apihub-api-management-agent',
+    dir: 'backend/api-management-agent/helm-templates/qubership-apihub-api-management-agent',
+    pins: { 'api-management-agent': ['qubershipApihubApiManagementAgent.image.tag'] },
   },
 }
 

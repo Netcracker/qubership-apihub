@@ -76,7 +76,7 @@ The workflows rely on these repository settings. They are not checkable from cod
 Squash every pull request. Nx reads every commit between a component's last tag and `HEAD`. A squash makes each pull
 request one commit whose message is the linted pull request title, so work-in-progress commits never reach the bump
 calculation. A `BREAKING CHANGE:` footer in the pull request description counts as a major bump when it starts a
-line. The phrase inside a sentence or in quoted release notes, as in Renovate descriptions, does not count.
+line. The phrase inside a sentence or in quoted release notes, as in Dependabot descriptions, does not count.
 
 **Never squash a sync of `release` into `develop`, or of `main` into `develop`.** A squash drops the link to the
 `release` commits, and the hotfixes would be counted a second time at the next release. The bots always merge with a
@@ -277,7 +277,8 @@ order:
    release. The product release and the agent release carry their chart `.tgz`.
 
 Images exist for these components: `ui`, `build-task-consumer`, `portal-backend`, `api-linter-service`,
-`agents-backend`, `agent`, `test-service`, and `java-task-consumer`. Libraries publish to npm. `commons-go` publishes
+`agents-backend`, `api-management-agents-backend`, `agent`, `api-management-agent`, `test-service`, and
+`java-task-consumer`. Libraries publish to npm. `commons-go` publishes
 nothing.
 
 Every step is idempotent. After a failure, re-run the failed jobs of the CI run on `main`. Steps skip what already
@@ -293,7 +294,6 @@ has five parts:
 - the navigation page at the root, which links to the other four;
 - the product landing at `landing/`;
 - the documentation site at `docs/` (a placeholder until the docs site exists at the ref);
-- the contributor pull request board at `pr-board/`, with live data loaded using each viewer's personal token;
 - the Storybooks at `storybook/<component>/<branch>/`;
 - the database ERDs at `erd/<backend>/` for `portal-backend`, `api-linter-service`, and `agents-backend`.
 
@@ -468,7 +468,7 @@ of `tools/release/` read it to write the version plan, and Nx applies that plan.
 - A commit with an unknown type, or a title that is not a Conventional Commit, gives no bump. A `BREAKING CHANGE:`
   footer still gives major.
 - Merge commits are ignored.
-- Renovate commits start with `chore: deps:`, so they give a patch bump.
+- Dependabot commits start with `chore: deps:`, so they give a patch bump.
 - Below `1.0.0` the table still holds: `feat` takes `0.1.0` to `0.2.0`.
 
 ### Components and dependents
@@ -486,7 +486,8 @@ of `tools/release/` read it to write the version plan, and Nx applies that plan.
 
 The product tag is the previous bare `X.Y.Z` tag, bumped by the highest bump among:
 
-- the components `portal-backend`, `ui`, `build-task-consumer`, `api-linter-service`, `agents-backend`, and
+- the components `portal-backend`, `ui`, `build-task-consumer`, `api-linter-service`, `agents-backend`,
+  `api-management-agents-backend`, and
   `java-task-consumer`;
 - the commits that touch `deploy/`.
 
@@ -507,7 +508,7 @@ The prefix is the Nx release group name:
   `graphapi`, `http-spec`, `json-crawl`, `rest-playground`, `jest-chrome-in-docker-environment`, `apispec-view`, and
   `api-doc-viewer`.
 - Applications and services: `ui`, `build-task-consumer`, `portal-backend`, `api-linter-service`, `agents-backend`,
-  `agent`, `test-service`, and `java-task-consumer`.
+  `api-management-agents-backend`, `agent`, `api-management-agent`, `test-service`, and `java-task-consumer`.
 - Go library: `commons-go`.
 
 Go and Java components keep their version only in the tag. JavaScript components also keep it in `package.json`.

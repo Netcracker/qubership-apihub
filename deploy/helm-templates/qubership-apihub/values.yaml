@@ -163,6 +163,8 @@ qubershipApihubBackend:
       publishArchiveSizeLimitMb: 50
       # Optional; Limit for uploaded file (inside package) size in order to avoid OOM; If not set, default value: 15; Example: 20
       publishFileSizeLimitMb: 15
+      # Deprecated. Required for Editor feature. Size limit for the branch content.
+      branchContentSizeLimitMb: 50
       # Optional; Limit for uploaded operation group template file size in MB; If not set, default value: 1; Example: 2
       templateSizeLimitMb: 1
       # Optional; Limit for uploaded shareability report xlsx file size in MB; If not set, default value: 10; Example: 10
@@ -228,6 +230,12 @@ qubershipApihubBackend:
         databaseOperationSec: 120
         # Optional; Timeout in minutes for the bulk delete of migrated rows, including the 'VACUUM FULL' that follows it; If not set, default value: 180; Example: 360
         bulkDeleteMinutes: 180
+
+    # Parameters for APIHUB Editor feature. Deprecated. Will be removed in future releases.
+    editor:
+      gitlabUrl: ''
+      clientId: ''
+      clientSecret: ''
 
     # Section with Olric(distributed cache and pub-sub) configuration.
     olric:
@@ -330,6 +338,10 @@ qubershipApihubBackend:
       - name: agents-backend
         baseUrl: http://qubership-apihub-agents-backend:8080
         pathPrefix: agents-backend
+      # API Management Agents Backend enabled by default. See section qubershipApihubApiManagementAgentsBackend below for configuration
+      - name: api-management-agents-backend
+        baseUrl: http://qubership-apihub-api-management-agents-backend:8080
+        pathPrefix: api-management-agents-backend
 
 # Section with APIHUB Build Task Consumer configuration
 qubershipApihubBuildTaskConsumer:
@@ -382,6 +394,7 @@ qubershipApihubUi:
     apihubNcServiceAddress: 'qubership-apihub-backend:8080' # k8s local address of apihub custom service. Do not change it unless you know what you are doing
     apiLinterServiceAddress: 'qubership-api-linter-service:8080' # k8s local address of api linter service. Do not change it unless you know what you are doing
     apihubAgentsBackendAddress: 'qubership-apihub-agents-backend:8080' # k8s local address of apihub agents backend service. Do not change it unless you know what you are doing
+    apihubApiManagementAgentsBackendAddress: 'qubership-apihub-api-management-agents-backend:8080' # k8s local address of api management agents backend. Do not change it unless you know what you are doing
 
   # Mandatory; Factual APIHUB server URL in your environment.; If not set, default value: ""; Example: https://apihub.example.com
   apihubUrl: ''
@@ -479,8 +492,6 @@ qubershipApiLinterService:
       ai:
         # Optional; Enable AI-powered OAS linter; If not set, default value: false; Example: true
         enabled: false
-        # Optional; AI LLM provider (openai or litellm); If not set, default value: openai; Example: litellm
-        provider: 'openai'
         # Optional; Number of AI linter workers; If not set, default value: 1; Example: 4
         workers: 1
         # Optional; List of package IDs to exclude from AI linting; If not set, default value: []; Example: [pkg1,pkg2]
@@ -488,35 +499,16 @@ qubershipApiLinterService:
         # Optional; List of package IDs to include for AI linting (empty = all); If not set, default value: []; Example: [pkg1,pkg2]
         includedPackages: []
         openAI:
-          # Mandatory when AI linter enabled; API key for the configured AI provider; If not set, default value: ""; Example: sk-...
+          # Mandatory when AI linter enabled; OpenAI API key; If not set, default value: ""; Example: sk-...
           apiKey: ''
-          # Optional for openai, mandatory for litellm when AI linter enabled; Proxy URL for AI provider API requests (e.g. OpenAI proxy or LiteLLM gateway URL); If not set, default value: ""; Example: http://proxy.example.com:8080
+          # Optional; Proxy URL for OpenAI API requests; If not set, default value: ""; Example: http://proxy.example.com:8080
           apiProxy: ''
-          # Optional for openai (effective default: gpt-5), mandatory for litellm when AI linter enabled; Model name to use; If not set, default value: gpt-5 (openai); Example: gpt-5
+          # Optional; OpenAI model to use; If not set, default value: ""; Example: gpt-4o
           model: ''
           # Optional; OpenAI API rate limit (requests per second); If not set, default value: 10; Example: 10
           rateLimitRPS: 10
           # Optional; OpenAI API rate limit burst; If not set, default value: 30; Example: 30
           rateLimitBurst: 30
-          # Optional; Maximum number of LLM requests in flight per service instance, shared by lint and deduplication requests of all AI workers; 0 means unbounded; If not set, default value: 0; Example: 15
-          maxConcurrentRequests: 0
-          # Optional; Number of times one LLM request is sent again after a connection failure or an HTTP 408, 409, 429 or 5xx response (the provider's x-should-retry header and Retry-After are honoured); 0 disables retries; If not set, default value: 5; Example: 5
-          maxRetries: 5
-          # Optional; JSON object whose top-level keys are added to every LLM request body, for provider-specific parameters; If not set, default value: empty (nothing added); Example: '{"thinking":{"type":"disabled"}}'
-          extraBodyJSON: ''
-        lint:
-          # Optional; Maximum number of completion tokens for one lint request of an operation (max_completion_tokens); Minimum: 1000; If not set, default value: 12000; Example: 16000
-          maxCompletionTokens: 12000
-          # Optional; Number of times the lint of an operation is sent again after the model output reaches the completion token limit or does not match the response schema; 0 disables these retries; If not set, default value: 2; Example: 1
-          maxRetriesOnInvalidOutput: 2
-        deduplication:
-          # Optional; Criterion that decides whether two AI linter issues at the same path describe the same problem, appended to the built-in deduplication instructions; If not set, default value: the built-in criterion shown below; Example: Two issues describe the same problem if their messages report the same defect.
-          criteriaPrompt: |-
-            Two issues describe the same problem if their 'message' fields state the same underlying defect, even if the wording differs. Compare the problem statement only; ignore any suggested fix or action text.
-          # Optional; Estimated input tokens per deduplication request, including the system prompt. Larger groups of issues are split into several requests; Minimum: 4000; If not set, default value: 24000; Example: 48000
-          requestTokenBudget: 24000
-          # Optional; Maximum number of completion tokens for one deduplication request (max_completion_tokens); Minimum: 1000; If not set, default value: 12000; Example: 24000
-          maxCompletionTokens: 12000
 
     # Section with Olric configuration.
     olric:
@@ -608,3 +600,69 @@ qubershipApihubAgentsBackend:
         schedule: '0 22 * * 0'
         # Optional; Retention period in days for snapshots; snapshots older than this are removed by the cleanup job. WARNING: a value of 0 removes ALL snapshots; If not set, default value: 30; Example: 30
         ttlDays: 30
+
+# Section with Qubership APIHUB API Management Agents Backend deployment configuration
+qubershipApihubApiManagementAgentsBackend:
+  # Optional; release version; If not set, default value: unknown; Example: 1.0.0
+  version: ''
+  image:
+    repository: 'ghcr.io/netcracker/qubership-apihub-api-management-agents-backend'
+    # Pin tags from the latest product release: https://github.com/Netcracker/qubership-apihub/releases/latest
+    tag: 'dev'
+
+  customCa:
+    # Optional; mount custom CA Secret when true; If not set, default value: false; Example: true
+    enabled: false
+    # Optional; Kubernetes Secret name with one or more PEM certificate files (.crt, .cer, or .pem keys); If not set, default value: ""; Example: apihub-api-management-agents-backend-custom-ca
+    secretName: ''
+
+  # Section with resource limits
+  # Mandatory
+  resource:
+    memory:
+      request: "256Mi"
+      limit: "256Mi"
+    cpu:
+      request: "30m"
+      limit: "1"
+
+  # Optional; Go runtime memory soft limit passed as GOMEMLIMIT (container env). Keep below resource.memory.limit; If not set, default value: 205MiB (~80% of default memory.limit 256Mi); Example: 2400MiB
+  goMemLimit: '205MiB'
+
+  # Section with business and technical parameters for API Management Agents Backend.
+  env:
+    # Optional; Set log level on init to specified value. Values: Info, Warn, Error, etc; If not set, default value: INFO; Example: DEBUG
+    logLevel: ''
+    # Section with PostgreSQL database connection parameters
+    database:
+      # Mandatory; PostgreSQL database host ; If not set, default value: localhost; Example: postgres.example.com
+      host: ''
+      # Mandatory; PostgreSQL database port; If not set, default value: 5432; Example: 5432
+      port: null
+      # Mandatory; Logical database in PostgreSQL cluster. Manual pre-creation required; If not set, default value: api_management_agents_backend; Example: api_management_agents_backend_prod_db
+      name: ''
+      # Mandatory; User for database.name database; If not set, default value: api_management_agents_backend; Example: api_management_agents_backend_prod_admin
+      username: ''
+      # Mandatory; Password for database.username user.; If not set, default value: ""; Example: api_management_agents_backend_prod_password
+      password: ''
+
+    # Section with technical parameters
+    technicalParameters:
+      # Optional; Base path for binary and static files; If not set, default value: .; Example: /app
+      basePath: '.'
+      # Optional; Listen address; If not set, default value: :8080; Example: :8080
+      listenAddress: ':8080'
+      # Optional; Directory containing API specifications for exposure; If not set, defaults to basePath + "/api"; Example: ./docs/api
+      apiSpecDirectory: ''
+      apihub:
+        # Mandatory; Factual Qubership APIHUB server URL in your environment.; If not set, default value: http://localhost:8090; Example: https://apihub.example.com
+        url: ''
+        # Mandatory; APIHUB access token. In case of clean installation - must be the same as in qubershipApihubBackend.env.zeroDayConfiguration.accessToken section; If not set, default value: ""; Example: access-token-12345
+        accessToken: ''
+
+    # Section with all security parameters
+    security:
+      # Optional; Allows to set extra allowed origins to CORS header. Used for FE debugging. Should be empty on prod envs.; If not set, default value: []; Example: [https://localhost:5137]
+      allowedOrigins: []
+      # Optional; Enables the 'debug' field with internal error details in API error responses. Should be disabled on prod envs; If not set, default value: false; Example: false
+      showDebugInResponse: false

@@ -8,7 +8,9 @@ Group of the server-side modules: Go services, a shared Go library, and the Java
 | `portal-backend` | API Registry: the main Go service and its PostgreSQL schema | [AGENTS.md](portal-backend/AGENTS.md) |
 | `api-linter-service` | Go service that lints API specifications (Spectral, optional AI) | [AGENTS.md](api-linter-service/AGENTS.md) |
 | `agents-backend` | Go service that manages discovery agents | [AGENTS.md](agents-backend/AGENTS.md) |
+| `api-management-agents-backend` | Go service that registers API Management agents | [README.md](api-management-agents-backend/README.md) |
 | `agent` | Go Kubernetes discovery sidecar | [AGENTS.md](agent/AGENTS.md) |
+| `api-management-agent` | Go agent that registers with api-management-agents-backend | [README.md](api-management-agent/README.md) |
 | `test-service` | Mock service that exposes sample specifications | [AGENTS.md](test-service/AGENTS.md) |
 | `commons-go` | Shared Go library (`api-spec-exposer`) | [AGENTS.md](commons-go/AGENTS.md) |
 | `java-task-consumer` | Maven reactor: Java API build worker and `jdiff-engine` | [AGENTS.md](java-task-consumer/AGENTS.md) |
@@ -21,8 +23,9 @@ Group of the server-side modules: Go services, a shared Go library, and the Java
 - Nx infers Go projects (`@nx-go/nx-go`) and tags them `lang:go`; project names are the directory names. Run
   `pnpm exec nx run <module>:build` and `pnpm exec nx run <module>:test` from the repository root.
 - Runtime config comes from `config.template.yaml` mounted as `config.yaml` in `portal-backend`,
-  `api-linter-service`, and `agents-backend`, and from `config.yaml` in `agent`. When you change a knob, update
-  `deploy/` and `docs/configuration-reference.md` in the same change.
+  `api-linter-service`, `agents-backend`, and `api-management-agents-backend`, and from `config.yaml` in
+  `agent` and `api-management-agent`. When you change a knob, update `deploy/` and
+  `docs/configuration-reference.md` in the same change.
 - Adding a Go service: use the `apihub-add-go-service` skill.
 
 ## Agent packages
