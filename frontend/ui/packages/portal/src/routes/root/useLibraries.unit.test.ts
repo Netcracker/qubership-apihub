@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query'
 
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import { useLibraries } from './useLibraries'
 
@@ -10,7 +11,10 @@ jest.mock('@tanstack/react-query', () => ({ useQuery: jest.fn() }))
 jest.mock('./useLibrariesEnabled', () => ({ useLibrariesEnabled: () => true }))
 jest.mock('./usePackages', () => ({ PACKAGES_QUERY_KEY: 'packages' }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/hooks/packages/usePackages', () => ({ getPackages: jest.fn() }))
-jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1' }))
+jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
+  handleAuthentication: jest.fn(),
+  isTokenRefreshed: () => false,
+}))
 
 test('reflects group renames without changing the libraries query key, and keys membership changes', () => {
   const originalGroups = [{ key: 'w.group', name: 'Original' }] as Package[]
@@ -30,7 +34,7 @@ test('reflects group renames without changing the libraries query key, and keys 
       jest.mocked(useQuery)
         .mockReturnValueOnce({ data: groups, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
         .mockReturnValueOnce({
-          data: { libraries: libraries, groups: originalGroups }, isInitialLoading: false, error: null,
+          data: { libraries: libraries }, isInitialLoading: false, error: null,
         } as ReturnType<typeof useQuery>)
       renderToStaticMarkup(createElement(Harness))
       keys.push((jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions).queryKey)
@@ -41,5 +45,36 @@ test('reflects group renames without changing the libraries query key, and keys 
     expect(returnedGroups[2]).toBe(addedGroups)
   } finally {
     jest.mocked(useQuery).mockReset()
+  }
+})
+
+test.each([404, 500])('keeps a libraries %s response inline without dispatching FETCH_ERROR_EVENT', async status => {
+  const dispatch = jest.fn()
+  const originalDispatch = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
+  Object.defineProperty(globalThis, 'dispatchEvent', { configurable: true, value: dispatch })
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+    JSON.stringify({ message: 'Libraries unavailable', status: status }),
+    { status: status, headers: { 'Content-Type': 'application/json' } },
+  ))
+  function Harness(): null {
+    useLibraries({ parentPackageId: 'w' })
+    return null
+  }
+  try {
+    jest.mocked(useQuery).mockReturnValue({ data: undefined, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
+    renderToStaticMarkup(createElement(Harness))
+    const options = jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions
+    const queryFn = options.queryFn as (context: { signal: AbortSignal }) => Promise<unknown>
+    await expect(queryFn({ signal: new AbortController().signal })).rejects.toMatchObject({
+      message: 'Libraries unavailable',
+      status: status,
+    })
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/libraries-backend/api/v1/libraries?'), expect.anything())
+    expect(dispatch.mock.calls.filter(([event]) => event.type === FETCH_ERROR_EVENT)).toEqual([])
+  } finally {
+    fetchMock.mockRestore()
+    jest.mocked(useQuery).mockReset()
+    if (originalDispatch) Object.defineProperty(globalThis, 'dispatchEvent', originalDispatch)
+    else Reflect.deleteProperty(globalThis, 'dispatchEvent')
   }
 })

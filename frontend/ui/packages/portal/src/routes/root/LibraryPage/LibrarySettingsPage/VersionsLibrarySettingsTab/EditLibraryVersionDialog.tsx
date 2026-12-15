@@ -42,7 +42,8 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
       defaultValues: { status: version.status, labels: version.labels },
     })
     const { updateVersion, isLoading, isSuccess, error } = useUpdateLibraryVersion(version.libraryId, version.version)
-    const { versions } = useLibraryVersions(version.libraryId)
+    const { versions, isLoading: areVersionsLoading, error: versionsError } = useLibraryVersions(version.libraryId)
+    const isPreviousVersionUnavailable = !!version.previousVersion && (areVersionsLoading || !!versionsError)
     const status = useWatch({ control: control, name: 'status' })
     const previousStatus = versions.find(previous => previous.version === version.previousVersion)?.status
     const hasInvalidPreviousVersionStatus = previousStatus
@@ -59,7 +60,7 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
       if (!isLoading) onClose()
     }
     const onSubmit = (value: LibraryVersionUpdateDto): void => {
-      if (!hasInvalidPreviousVersionStatus) updateVersion(value)
+      if (!hasInvalidPreviousVersionStatus && !isPreviousVersionUnavailable) updateVersion(value)
     }
 
     return (
@@ -112,14 +113,14 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
               />
             )}
           />
-          {error && <Alert severity="error">{error.message}</Alert>}
+          {(error || versionsError) && <Alert severity="error">{(error || versionsError)?.message}</Alert>}
         </EditContent>
         <DialogActions>
           <LoadingButton
             type="submit"
             variant="contained"
             loading={isLoading}
-            disabled={!isDirty || hasInvalidPreviousVersionStatus}
+            disabled={!isDirty || hasInvalidPreviousVersionStatus || isPreviousVersionUnavailable}
             data-testid="SaveLibraryVersionButton"
           >
             Save

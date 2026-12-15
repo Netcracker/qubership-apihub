@@ -64,7 +64,7 @@ export function useLibraryMembers(
   ]
 }
 
-export async function getLibraryMembers(
+async function getLibraryMembers(
   libraryId: Key,
 ): Promise<LibraryMembersDto> {
   const pathPattern = '/libraries/:libraryId/members'
@@ -106,7 +106,7 @@ export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
   return [mutate, isLoading]
 }
 
-export async function deleteLibraryMember(
+async function deleteLibraryMember(
   libraryId: Key,
   userId: Key,
 ): Promise<void> {
@@ -178,7 +178,7 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
   return [mutate, isLoading, isSuccess]
 }
 
-export async function updateLibraryMember(
+async function updateLibraryMember(
   libraryId: Key,
   userId: Key,
   value: LibraryMemberUpdateDto,

@@ -51,6 +51,7 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
   )
   return (
     <MetaClickableListWithPreview<JavaApiClassListItem>
+      clampListToNavigationWidth
       items={classes}
       fetchNextPage={fetchNextPage}
       hasNextPage={hasNextPage}

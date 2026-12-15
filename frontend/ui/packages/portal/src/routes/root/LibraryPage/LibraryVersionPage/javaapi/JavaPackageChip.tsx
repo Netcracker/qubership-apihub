@@ -7,7 +7,7 @@ import {
   semanticChipSx,
 } from '@netcracker/qubership-apihub-ui-shared/components/semantic-chip-styles'
 
-export type JavaPackageChipProps = Omit<CustomChipProps, 'value' | 'color'>
+type JavaPackageChipProps = Omit<CustomChipProps, 'value' | 'color'>
 
 export const JavaPackageChip: FC<JavaPackageChipProps> = memo<JavaPackageChipProps>(({ sx, ...props }) => (
   <CustomChip

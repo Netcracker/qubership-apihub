@@ -57,6 +57,13 @@ const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['statu
   changed: 'MODIFIED',
 }
 
+const CHANGE_TYPE_STATUSES: Readonly<Record<LibraryChangeDto['changeType'], string>> = {
+  added: 'NEW',
+  removed: 'REMOVED',
+  deprecated: 'UNCHANGED',
+  changed: 'MODIFIED',
+}
+
 export function toJdiffTypeRow(
   cls:
     & Pick<LibraryClassDto, 'classId' | 'kind'>
@@ -244,6 +251,7 @@ export function toDiffRows(
 }
 
 export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
+  const changeTypes = row.details.changeTypes ?? []
   const kind = Object.entries(KIND_TO_JDIFF).find(([kind]) => kind === row.kind)?.[1]
   const elementType = !row.details.member && row.details.elementType === 'CLASS' && kind
     ? kind
@@ -252,9 +260,12 @@ export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
     ...row.details,
     elementType: elementType,
     className: row.classId,
-    status: row.details.status ?? 'MODIFIED',
-    changeTypes: row.details.changeTypes ?? [],
+    status: row.details.status ?? CHANGE_TYPE_STATUSES[row.changeType],
+    changeTypes: row.changeType === 'deprecated' && changeTypes.length === 0
+      ? ['ANNOTATION_DEPRECATED_ADDED']
+      : changeTypes,
     breaking: row.severity === 'breaking',
+    severity: row.severity,
   }
 }
 

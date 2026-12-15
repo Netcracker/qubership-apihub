@@ -7,7 +7,8 @@ import { getPackages } from '@netcracker/qubership-apihub-ui-shared/hooks/packag
 
 import type { LibrariesDto, MavenLibraryDto } from '@portal/entities/libraries'
 import { fetchAllPages } from '@portal/utils/pagination'
-import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { useLibrariesEnabled } from './useLibrariesEnabled'
 import { PACKAGES_QUERY_KEY } from './usePackages'
 
@@ -23,7 +24,6 @@ type LibrariesOptions = {
 
 type LibrariesResult = {
   libraries: MavenLibraryDto[]
-  groups: Package[]
 }
 
 type InvalidateLibraries = () => Promise<void>
@@ -33,6 +33,7 @@ type UseLibrariesOptions = LibrariesOptions & {
 }
 
 type LibrariesQueryResult = LibrariesResult & {
+  groups: Package[]
   isLoading: boolean
   error: Error | null
 }
@@ -105,7 +106,7 @@ async function getLibraries(
     parentIds.map(parentId => getParentLibraries({ ...options, parentPackageId: parentId }, signal)),
   )
 
-  return { libraries: results.flat(), groups: groups }
+  return { libraries: results.flat() }
 }
 
 async function getParentLibraries({
@@ -124,7 +125,7 @@ async function getParentLibraries({
     })
     if (parentPackageId) query.set('parentPackageId', parentPackageId)
     if (lastReleaseVersionDetails) query.set('lastReleaseVersionDetails', 'true')
-    const result = await portalRequestJson<LibrariesDto>(
+    const result = await requestJsonWithError<LibrariesDto>(
       `/libraries?${query}`,
       { method: 'GET' },
       { basePath: LIBRARIES_API_BASE_PATH },

@@ -1061,7 +1061,27 @@ describe('library class document', () => {
       status: 'MODIFIED',
       changeTypes: [],
       breaking: breaking,
+      severity: severity,
     })
+  })
+
+  test.each([
+    ['added', 'NEW'],
+    ['removed', 'REMOVED'],
+    ['deprecated', 'UNCHANGED'],
+    ['changed', 'MODIFIED'],
+  ] as const)('derives %s status when details omit it', (changeType, status) => {
+    const row = toJdiffChangeRow({ ...RETURN_TYPE_CHANGE, changeType: changeType, details: { elementType: 'METHOD' } })
+    expect(row.status).toBe(status)
+    expect(row.changeTypes).toEqual(changeType === 'deprecated' ? ['ANNOTATION_DEPRECATED_ADDED'] : [])
+  })
+
+  test('preserves explicit status and change types for a deprecated change', () => {
+    expect(toJdiffChangeRow({
+      ...RETURN_TYPE_CHANGE,
+      changeType: 'deprecated',
+      details: { elementType: 'METHOD', status: 'MODIFIED', changeTypes: ['METHOD_NOW_DEPRECATED'] },
+    })).toMatchObject({ status: 'MODIFIED', changeTypes: ['METHOD_NOW_DEPRECATED'] })
   })
 
   // the api-doc-viewer builders are ESM-only in this Jest setup; the browser check covers that they read the document

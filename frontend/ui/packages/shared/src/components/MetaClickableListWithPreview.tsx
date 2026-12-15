@@ -32,6 +32,7 @@ export type MetaClickableListWithPreviewProps<TItem> = {
   initialSize: number
   handleResize?: ResizeCallback
   maxWidth: number
+  clampListToNavigationWidth?: boolean
   emptyMessage?: string
   emptyListPlaceholder?: ReactNode
   listOverride?: ReactNode
@@ -52,6 +53,7 @@ function MetaClickableListWithPreviewComponent<TItem>({
   initialSize,
   handleResize,
   maxWidth,
+  clampListToNavigationWidth = false,
   emptyMessage = 'No items',
   emptyListPlaceholder,
   listOverride,
@@ -63,14 +65,16 @@ function MetaClickableListWithPreviewComponent<TItem>({
   const ref = useRef<HTMLDivElement>(null)
   useIntersectionObserver(ref, isNextPageFetching, hasNextPage, fetchNextPage)
 
-  // The list is a navigation column: like the page navigation it stays between the navigation widths, and the
-  // preview takes the rest of the width whatever its saved size. The measured width replaces maxWidth, which some
-  // callers compute only on render and which then blocks a drag after the window grows.
+  // Opted-in lists stay within navigation widths as the window grows or shrinks.
   const gridRef = useRef<HTMLDivElement>(null)
   const [gridWidth, setGridWidth] = useState<number>()
-  useResizeObserver(gridRef, setGridWidth)
-  const previewMinWidth = gridWidth !== undefined ? Math.max(0, gridWidth - NAVIGATION_MAX_WIDTH) : undefined
-  const previewMaxWidth = gridWidth !== undefined ? Math.max(0, gridWidth - NAVIGATION_MIN_WIDTH) : maxWidth
+  useResizeObserver(gridRef, setGridWidth, clampListToNavigationWidth)
+  const previewMinWidth = clampListToNavigationWidth && gridWidth !== undefined
+    ? Math.max(0, gridWidth - NAVIGATION_MAX_WIDTH)
+    : undefined
+  const previewMaxWidth = clampListToNavigationWidth && gridWidth !== undefined
+    ? Math.max(0, gridWidth - NAVIGATION_MIN_WIDTH)
+    : maxWidth
 
   const itemList = useMemo(
     () =>
@@ -96,7 +100,7 @@ function MetaClickableListWithPreviewComponent<TItem>({
   const isListContentVisible = isNotEmpty(items) || isLoading
 
   return (
-    <ListGrid ref={gridRef}>
+    <ListGrid ref={gridRef} $clampListToNavigationWidth={clampListToNavigationWidth}>
       <ListBox>
         {isListContentVisible
           ? (
@@ -203,11 +207,13 @@ const ListSkeleton: FC = memo(() => {
 
 ListSkeleton.displayName = 'ListSkeleton'
 
-const ListGrid = styled(Box)({
+const ListGrid = styled(Box, {
+  shouldForwardProp: prop => prop !== '$clampListToNavigationWidth',
+})<{ $clampListToNavigationWidth: boolean }>(({ $clampListToNavigationWidth }) => ({
   display: 'grid',
-  gridTemplateColumns: `minmax(${NAVIGATION_MIN_WIDTH}px, 1fr) auto`,
+  gridTemplateColumns: $clampListToNavigationWidth ? `minmax(${NAVIGATION_MIN_WIDTH}px, 1fr) auto` : '1fr auto',
   height: 'inherit',
-})
+}))
 
 const ScrollBox = styled(Box)({
   overflow: 'auto',
