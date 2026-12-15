@@ -1,6 +1,6 @@
 import { Alert, Box, IconButton, Link, styled, type Theme, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import { type FC, Fragment, memo, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { useCopyToClipboard } from 'react-use'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'

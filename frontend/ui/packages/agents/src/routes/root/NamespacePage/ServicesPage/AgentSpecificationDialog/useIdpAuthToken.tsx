@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { Key } from '@agents/entities/keys'
 import type { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useShowErrorNotification, useShowSuccessNotification } from '../../../BasePage/NotificationHandler'
 import {
   useGetNcServicePrefix,
@@ -54,7 +54,7 @@ async function getIdpAuthToken(
   const name = encodeURIComponent(nameKey)
 
   const pathPattern = '/agents/:agentId/namespaces/:name/idp/token'
-  const res = await requestBlob(generatePath(pathPattern, { agentId, name }), {
+  const res = await requestBlob(generatePath(pathPattern, { agentId: agentKey, name: nameKey }), {
       method: 'post',
       body: JSON.stringify({
         agentId,

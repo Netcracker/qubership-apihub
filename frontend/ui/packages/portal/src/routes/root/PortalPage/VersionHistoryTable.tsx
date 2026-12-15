@@ -14,7 +14,7 @@ import {
   TableHead,
   TableRow,
 } from '@mui/material'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import {

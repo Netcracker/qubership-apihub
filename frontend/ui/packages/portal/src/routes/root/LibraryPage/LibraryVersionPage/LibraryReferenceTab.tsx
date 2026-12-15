@@ -2,7 +2,7 @@ import MenuOutlinedIcon from '@mui/icons-material/MenuOutlined'
 import { Alert } from '@mui/material'
 import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 
 import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'

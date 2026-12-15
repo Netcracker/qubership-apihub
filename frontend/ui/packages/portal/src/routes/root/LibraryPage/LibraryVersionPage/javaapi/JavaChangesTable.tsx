@@ -1,5 +1,5 @@
 import { Skeleton, styled, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import {
   type ColumnDef,
   type ColumnSizingInfoState,

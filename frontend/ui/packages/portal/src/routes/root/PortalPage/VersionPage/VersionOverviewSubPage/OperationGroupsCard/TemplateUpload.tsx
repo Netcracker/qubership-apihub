@@ -6,7 +6,7 @@ import {
   YML_FILE_EXTENSION,
 } from '@netcracker/qubership-apihub-ui-shared/utils/files'
 import { useDownloadExportTemplate } from './useDownloadExportTemplate'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
 import { FileUploadField } from '@netcracker/qubership-apihub-ui-shared/components/FileUploadField'
 

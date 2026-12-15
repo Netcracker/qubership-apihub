@@ -25,10 +25,13 @@ code on the branch of the last phase of the stack; when the code changes, change
 [opencode](https://opencode.ai/) runs every model call. It is the only engine; the scripts never call the OpenAI API
 themselves.
 
-- **Version.** `1.19.4`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
-  `analyze`, `implement`, and `chat` (for a question only) install it with
-  `npm install --global "opencode-ai@${OPENCODE_VERSION}"`. The 2.0 line has no `github` command and may change `run`;
-  an upgrade needs a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
+- **Version.** `1.19.6`, pinned in `OPENCODE_VERSION` at the top of `ai-autonomous-agent.yml`. The jobs `review`,
+  `analyze`, `ci-check`, `implement`, and `chat` (for a question only) install it with
+  `npm install --global "opencode-ai@${OPENCODE_VERSION}"` and then run
+  `OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 opencode models --refresh > /dev/null` so the
+  models cache on disk is populated before `opencode run` starts (otherwise a clean runner races opencode's background
+  refresh against the older bundled snapshot). The 2.0 line has no `github` command and changes `run`; an upgrade needs
+  a check of the flags and the events below. `tools/agent/lib/opencode.js` is the only caller.
 - **Command line.** `lib/opencode.js` (`runArgs`, `logArgs`) builds:
 
   ```text
@@ -79,15 +82,16 @@ Each model variable holds `provider/model[:variant]`; the variant is the reasoni
 
 | Variable | Default | Roles |
 |---|---|---|
-| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.1-sol:high` | `implementer` |
+| `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.2-sol:high` | `implementer` |
 | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | `pr-reviewer`, `self-reviewer` |
-| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-sol:medium` | `verifier` |
+| `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-terra:medium` | `verifier` |
 | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | `analyst`, `assistant` |
-| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-sol:medium` | `ci-triager` |
+| `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-terra:medium` | `ci-triager` |
 
 `loadConfig` throws when `AGENT_MODEL_IMPLEMENT` and `AGENT_MODEL_REVIEW` have the same model id; the variants are not
 compared, so `:high` and `:max` of one model are refused too. The role files name no model, so a model change needs no
-commit. The prices that the design used to choose the set (USD per million tokens, October 23, 2026) are in
+commit. The current model selection and prices (December 7, 2026) are recorded in
+[ADR 0014](../adr/0014-autonomous-agent-openai-models.md); the initial October 2026 comparison is in
 [the design](./design.md#models). The cost records come from `part.cost` of the events, which is opencode's own price
 table; the OpenAI bill is the authority. The only key is the secret `OPENAI_API_KEY`.
 
@@ -1111,7 +1115,11 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
      throws `The branches <a> to <b> exist on the remote; delete one of them`.
    The base is the branch point of the whole pull request, so the checks, the self-review, and the limits cover the
    whole pull request, not only this attempt.
-4. **Git identity.** `git config user.name` and `user.email` from `context.identity`.
+4. **Git identity and workspace sync.** `git config user.name` and `user.email` from `context.identity`. When a
+   continued branch has a `pnpm-lock.yaml` that differs from `origin/develop` (the checkout that installed
+   `node_modules` during runner setup), `syncDependencies` runs `pnpm install --frozen-lockfile`
+   (`PUPPETEER_SKIP_DOWNLOAD=1`, `HUSKY=0`, `cleanEnv`) before round 1; on a conflicted `update` attempt, the install
+   waits until a round commits the resolved merge before `runChecks`.
 5. **Rounds** (`implementRounds`), from round 1 up to `AGENT_MAX_REVIEW_ROUNDS` (default 2):
    1. Write `implement-input.md` (`renderImplementInput`, with the `## Attachments` section) and call `implementer`
       with the attachment files as extra `--file` arguments. If `status` is `blocked`, the attempt
@@ -1147,8 +1155,8 @@ cannot carry a `blocker`. A broken contract throws and ends the attempt with `fa
 
    | Playbook | Files | Changed lines (insertions plus deletions) |
    |----------|-------|-------------------------------------------|
-   | `bug-fix` | more than 20 | more than 600 |
-   | `task` | more than 30 | more than 5000 |
+   | `bug-fix` | more than 50 | more than 5000 |
+   | `task` | more than 50 | more than 5000 |
 
    Exceeding either number blocks. Protected paths (a match blocks):
    - `.github/workflows/` (the PAT has no Workflows permission).
@@ -1304,7 +1312,7 @@ the CI gate does, after CI is green on GitHub.
       equal `branchInfo.head`, else it throws `The bundle holds <a>, but the outcome names <b>`.
    3. **Re-measure the diff** (`pushedDiffProblem`): `git merge-base origin/develop <head>`, then
       `git diff --shortstat <base> <head>` and `git diff --name-only <base> <head>` and the same `diffBlockReason`
-      as `work` (20 files or 600 lines for `bug-fix`, 30 files or 5000 lines for `task`, workflow files, agent files).
+      as `work` (50 files or 5000 lines for `bug-fix` and `task`, workflow files, agent files).
       A reason means no push, and the attempt becomes `blocked` with that `blockedReason`, the stop reason
       `scope-review-required`, and `bundle: false`.
    4. `pushBranch` with `--force-with-lease=refs/heads/<branch>:<previousSha>` when the branch of an earlier attempt
@@ -1446,7 +1454,9 @@ Other phases come from other scripts. This script also leaves `analyzed` or `nee
    answer from `implementation.threadReplies`, followed by the actual publication result and any blocker. A missing
    or invalid model answer produces a failure explanation. Replies run after the state write and before label
    writes. The agent never resolves a thread. A failed reply is logged and the others still go out; the first error
-   is thrown at the end. `no-changes` without inline threads posts the verified explanation on the PR conversation.
+   is thrown at the end. When no inline threads were supplied, non-empty `threadReplies` are posted as a comment on
+   the pull request conversation (or included in the `no-changes` or hand-off pull request comment), and `no-changes`
+   without inline threads posts the verified explanation on the PR conversation.
 
 **Reactions** (on `AGENT_COMMENT_ID`, in a `finally` block): `rocket` for `pr-opened`, `no-changes`, or an `unrelated`
 with a rerun, otherwise `confused`. A failed reaction is a warning only.
@@ -1996,7 +2006,7 @@ Each one has a test file next to it (`<name>.test.js`), run with `node --test`.
 
 One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.js`, and `chat.js`.
 
-- **Exports:** `callAgent`.
+- **Exports:** `callAgent`, `failureDetail`.
 - **Flow:** `callAgent` runs `runAgent` (`lib/opencode.js`), sums the events with `usage.summarize`, and pushes the cost
   record onto the caller's `costs` array before anything can throw. It writes `<agent><suffix>.final.md` (the last
   text of the model) into `out`, next to `<agent><suffix>.jsonl` (the events). Then it parses and validates the answer.
@@ -2005,13 +2015,15 @@ One call of an opencode agent, shared by `review.js`, `analyze.js`, `implement.j
   `ContractError`), optional `suffix` (for example `-r2` for round 2), optional `files` (paths attached after
   `inputFile` as extra `--file` arguments, for the attachments of an issue), and `deps.runAgent` (injected by tests).
 - **Decisions:**
-  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <stderr tail>')` (last 500
-    characters). The cost record is already stored.
+  - Exit code other than 0 and no final text: throws `Error('<agent> exited with <code>: <detail>')`, where `<detail>`
+    comes from `failureDetail(summary.errors, result.stderrTail)`. It prefers a specific `error` event from the JSON
+    stream, then the `error=` or `message=` field of the matching or last `level=ERROR` line in stderr, and falls back
+    to the last 500 characters of stderr. The cost record is already stored.
   - Exit code other than 0 with a final text: the text is used.
   - No parsable JSON block, or a schema violation, or a failed `check`: logs `::error::`, rethrows the
     `ContractError`. The cost record stays in `costs`.
 - **Tests:** `agent-call.test.js` covers the valid answer and the cost record, the suffix, a failed run with and without
-  an answer, a broken contract, a schema violation, and `check`.
+  an answer, structured error extraction (`failureDetail`), a broken contract, a schema violation, and `check`.
 
 ### `tools/agent/lib/attachments.js`
 
@@ -2080,11 +2092,11 @@ The configuration from the environment, with safe defaults. A bad value throws a
   | `AGENT_ENABLED` | `enabled` | `true` only for the exact value `true` |
   | `AGENT_DRY_RUN` | `dryRun` | `true` unless the value is exactly `false` |
   | `AGENT_ALLOWED_ACTORS` | `allowedActors` | comma-separated logins, trimmed and lowercased; unset or empty gives `null` (no restriction) |
-  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.1-sol:high` |
+  | `AGENT_MODEL_IMPLEMENT` | `models.implement` | `openai/gpt-6.2-sol:high` |
   | `AGENT_MODEL_REVIEW` | `models.review` | `openai/gpt-6-luna:max` |
-  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_VERIFY` | `models.verify` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MODEL_LIGHT` | `models.light` | `openai/gpt-6-luna:medium` |
-  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-sol:medium` |
+  | `AGENT_MODEL_TRIAGE` | `models.triage` | `openai/gpt-6.1-terra:medium` |
   | `AGENT_MAX_ATTEMPTS` | `limits.maxAttempts` | 3 |
   | `AGENT_MAX_REVIEW_ROUNDS` | `limits.maxReviewRounds` | 2 |
   | `AGENT_MAX_ANALYSES` | `limits.maxAnalyses` | 5 |
@@ -2237,7 +2249,7 @@ Logging for the job log.
 Runs one opencode agent headless and keeps its JSON event stream.
 
 - **Exports:** `CONFIG_DIR`, `SECRET_ENV`, `runEnv`, `runArgs`, `logArgs`, `runAgent`.
-- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.4`, the workflow variable
+- **Command line** (the binary is `opencode` from `PATH`; the job installs `opencode-ai@1.19.6`, the workflow variable
   `OPENCODE_VERSION`):
 
   ```text
@@ -2819,7 +2831,9 @@ key is allowed (`additionalProperties: false`), except the `plan` object of `ana
 `status: blocked` and
 `status: unrelated` require a non-blank `blockedReason`; `status: blocked` requires a `stopReason` and any other status
 requires it empty (a violation is a contract error, like the others); `status: unrelated` is allowed only when `kind` is
-`ci-fix`. Replies must cover exactly the supplied threads, once each, with non-blank bodies. A `done` answer cannot
+`ci-fix`. When review threads are supplied, replies must cover each supplied thread once with a non-blank body; when
+none are supplied, `threadReplies` may be empty or carry uniquely numbered positive entries with non-blank bodies for
+pull request conversation feedback. A `done` answer cannot
 leave a thread blocked. A `no-changes` answer requires non-blank verification evidence, no blocker, and only
 `already-satisfied` replies. It is unavailable on a CI fix or update.
 

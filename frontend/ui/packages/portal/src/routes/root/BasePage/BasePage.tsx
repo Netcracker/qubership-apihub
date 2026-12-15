@@ -3,7 +3,7 @@ import { Box } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import type { SystemStyleObject } from '@mui/system/styleFunctionSx/styleFunctionSx'
 import { type FC, memo, useCallback, useMemo } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 
 import { AppHeader } from '@netcracker/qubership-apihub-ui-shared/components/AppHeader'
 import {

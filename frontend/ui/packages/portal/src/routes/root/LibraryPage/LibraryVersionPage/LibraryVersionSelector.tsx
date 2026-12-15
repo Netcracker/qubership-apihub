@@ -2,7 +2,7 @@ import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDown
 import { TabContext, TabList, TabPanel } from '@mui/lab'
 import { Alert, Box, Button, styled, Tab } from '@mui/material'
 import { type FC, memo, useCallback, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 
 import { MenuButtonItems } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/MenuButton'
 import {

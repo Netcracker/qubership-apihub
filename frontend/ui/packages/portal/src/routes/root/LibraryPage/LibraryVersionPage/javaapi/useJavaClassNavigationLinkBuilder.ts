@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { createPath, useParams } from 'react-router-dom'
+import { createPath, useParams } from 'react-router'
 
 import type { JavaApiNavigationLinkBuilder, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 

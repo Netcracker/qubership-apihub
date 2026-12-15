@@ -1,5 +1,5 @@
 import { Box, styled } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { ColumnDef } from '@tanstack/table-core'
 import { type FC, memo, useCallback, useMemo } from 'react'
 

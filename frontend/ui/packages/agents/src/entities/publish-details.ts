@@ -1,6 +1,6 @@
 import type { PackageKey, PublishKey } from './keys'
 
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { API_V2, API_V3, requestJson, requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 import {
@@ -23,7 +23,7 @@ export async function getPublishDetails(
   packageKey: PackageKey,
   publishKeys: PublishKey[],
 ): Promise<PublishDetails[]> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
 
   const pathPattern = '/packages/:packageId/publish/statuses'
   return await requestJson<PublishDetails[]>(generatePath(pathPattern, { packageId }), {
@@ -54,8 +54,8 @@ export async function setPublicationDetails(options: SetPublicationDetailsOption
     errors,
     notifications,
   } = options
-  const packageId = encodeURIComponent(packageKey)
-  const publishId = encodeURIComponent(publishKey)
+  const packageId = packageKey
+  const publishId = publishKey
   const formData = new FormData()
   formData.append('status', status)
   builderId && formData.append('builderId', builderId)

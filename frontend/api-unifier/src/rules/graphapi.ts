@@ -48,6 +48,8 @@ import {
   GRAPH_API_PROPERTY_REPEATABLE,
   GRAPH_API_PROPERTY_SCALARS,
   GRAPH_API_PROPERTY_SUBSCRIPTIONS,
+  GRAPH_API_PROPERTY_SYNTHETIC,
+  GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN,
   GRAPH_API_PROPERTY_TYPE,
   GRAPH_API_PROPERTY_UNIONS,
   GRAPH_API_PROPERTY_VALUES,
@@ -176,6 +178,7 @@ const directivesUsagesRules: NormalizationRules = {
       '/definition': () => directiveDefinitionRules,
       '/meta': {
         '/*': { validate: checkType(...TYPE_JSON_ANY) },
+        '/**': { validate: checkType(...TYPE_JSON_ANY) },
         validate: checkType(TYPE_OBJECT),
       },
       unify: [
@@ -203,6 +206,7 @@ const baseRules: NormalizationRules = {
 
 const selfNamedBaseRules: NormalizationRules = {
   ...baseRules,
+  [`/${GRAPH_API_PROPERTY_SYNTHETIC}`]: { validate: checkType(TYPE_BOOLEAN) },
   '/title': {
     validate: checkType(TYPE_STRING)
   },
@@ -210,6 +214,7 @@ const selfNamedBaseRules: NormalizationRules = {
 
 const directiveDefinitionRules: NormalizationRules = {
   ...selfNamedBaseRules,
+  [`/${GRAPH_API_PROPERTY_EXPLICIT_BUILT_IN}`]: { validate: checkType(TYPE_BOOLEAN) },
   '/args': {
     '/*': () => typeUsageRules, //only scalar, input, enum, and array with it
     validate: checkType(TYPE_OBJECT),
@@ -399,6 +404,7 @@ const listDefinitionRules: NormalizationRules = {
 }
 
 export const graphApiRules: () => NormalizationRules = () => ({
+  ...directivesUsagesRules,
   '/graphapi': { validate: checkType(TYPE_STRING) },
   '/queries': {
     '/*': methodRules,

@@ -1,6 +1,6 @@
 import { Box, List, ListItemButton, ListItemText, Typography } from '@mui/material'
 import { type FC, memo, useCallback } from 'react'
-import { type To, useNavigate } from 'react-router-dom'
+import { type To, useNavigate } from 'react-router'
 
 import type { LibrarySettingsTabProps } from './library-settings'
 import { useActiveTabContentContext } from './LibrarySettingsPage'

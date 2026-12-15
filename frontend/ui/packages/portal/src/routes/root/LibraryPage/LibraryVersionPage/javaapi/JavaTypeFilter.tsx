@@ -1,6 +1,6 @@
 import { Autocomplete, Box, InputLabel, styled, TextField } from '@mui/material'
 import { type FC, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 
 import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
 

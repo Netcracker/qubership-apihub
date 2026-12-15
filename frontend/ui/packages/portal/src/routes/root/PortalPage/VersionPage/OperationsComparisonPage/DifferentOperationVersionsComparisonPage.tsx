@@ -40,7 +40,7 @@ import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/c
 import { Box, Typography } from '@mui/material'
 import type { FC } from 'react'
 import { memo, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useTextSearchParam } from '../../../useTextSearchParam'
 import { useVersionSearchParam } from '../../../useVersionSearchParam'
 import { useCompareVersions } from '../../useCompareVersions'

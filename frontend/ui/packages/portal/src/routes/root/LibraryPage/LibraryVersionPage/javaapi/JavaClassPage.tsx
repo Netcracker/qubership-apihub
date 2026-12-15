@@ -1,7 +1,7 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { Alert, Box, IconButton, Link, Skeleton, styled, Typography } from '@mui/material'
 import { type FC, useCallback, useMemo } from 'react'
-import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'

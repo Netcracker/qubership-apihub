@@ -1,5 +1,5 @@
 import { type FC, memo, useCallback, useMemo } from 'react'
-import { type To, useNavigate, useParams } from 'react-router-dom'
+import { type To, useNavigate, useParams } from 'react-router'
 
 import { NavigationMenu, type SidebarMenu } from '@netcracker/qubership-apihub-ui-shared/components/NavigationMenu'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'

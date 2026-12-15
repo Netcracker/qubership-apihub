@@ -1,7 +1,6 @@
 import { Box, Link, styled, Typography } from '@mui/material'
-import type { Path } from '@remix-run/router'
 import { type FC, memo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, type Path } from 'react-router'
 
 import { type JavaApiClassListItem, type JavaApiModifier, JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DeprecatedBadge } from '@netcracker/qubership-apihub-ui-shared/components/Operations/DeprecatedBadge'

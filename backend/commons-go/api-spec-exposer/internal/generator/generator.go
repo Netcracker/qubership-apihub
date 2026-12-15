@@ -137,8 +137,9 @@ func (g *Generator) generateRestEndpoints(specs []config.SpecMetadata, specMap m
 		specMap[path] = spec
 
 		configURLs = append(configURLs, config.ConfigURL{
-			URL:  path,
-			Name: spec.Name,
+			URL:      path,
+			Name:     spec.Name,
+			XApiKind: spec.XApiKind,
 		})
 	}
 
@@ -194,8 +195,9 @@ func (g *Generator) generateGraphQLEndpoints(specs []config.SpecMetadata, specMa
 		specMap[path] = spec
 
 		configURLs = append(configURLs, config.ConfigURL{
-			URL:  path,
-			Name: spec.Name,
+			URL:      path,
+			Name:     spec.Name,
+			XApiKind: spec.XApiKind,
 		})
 	}
 

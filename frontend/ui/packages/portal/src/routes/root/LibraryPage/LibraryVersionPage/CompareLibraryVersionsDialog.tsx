@@ -13,7 +13,7 @@ import {
 } from '@mui/material'
 import { type FC, memo, useEffect, useState } from 'react'
 import { type Control, Controller, useForm, type UseFormSetValue, useWatch } from 'react-hook-form'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
 import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'

@@ -1,5 +1,5 @@
 import type { Params, PathMatch } from 'react-router'
-import { matchPath } from 'react-router-dom'
+import { matchPath } from 'react-router'
 
 export function isUrl(url: string): boolean {
   try {

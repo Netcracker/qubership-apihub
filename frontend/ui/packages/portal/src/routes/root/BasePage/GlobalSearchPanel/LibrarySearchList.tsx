@@ -1,5 +1,5 @@
 import { type FC, useRef } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
@@ -33,7 +33,7 @@ export const LibrarySearchList: FC<LibrarySearchListProps> = ({
       {value.map(({ libraryId, name, coordinatesKey, repository, language }) => (
         <SearchResultRowRoot key={libraryId} data-testid="SearchResultRow">
           <ResultCommonHeader
-            url={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(libraryId) })}
+            url={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: libraryId })}
             title={name}
             parents={[]}
             searchText={searchText}

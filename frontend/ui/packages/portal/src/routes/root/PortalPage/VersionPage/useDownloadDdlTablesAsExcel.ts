@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
@@ -41,8 +41,8 @@ export async function downloadDdlTablesAsExcel(
   const response = await portalRequestBlob(
     `${
       generatePath(pathPattern, {
-        packageId: encodeURIComponent(packageId),
-        versionId: encodeURIComponent(versionId),
+        packageId: packageId,
+        versionId: versionId,
       })
     }?${queryParams}`,
     { method: 'GET' },

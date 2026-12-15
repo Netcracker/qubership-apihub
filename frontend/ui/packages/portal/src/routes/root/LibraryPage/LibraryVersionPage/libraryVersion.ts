@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { LibraryVersion, MavenLibraryDto } from '@portal/entities/libraries'
 import {
@@ -20,16 +20,16 @@ export function getLibraryVersionPath(
 ): string {
   return `${
     generatePath(LIBRARY_VERSION_PAGE_PATH_PATTERN, {
-      libraryId: encodeURIComponent(libraryId),
-      versionId: encodeURIComponent(versionId),
+      libraryId: libraryId,
+      versionId: versionId,
     })
   }/${tab}`
 }
 
 export function getLibraryJavaClassPath(libraryId: string, versionId: string, className: string): string {
   return generatePath(LIBRARY_JAVA_CLASS_PAGE_PATH_PATTERN, {
-    libraryId: encodeURIComponent(libraryId),
-    versionId: encodeURIComponent(versionId),
-    className: encodeURIComponent(className),
+    libraryId: libraryId,
+    versionId: versionId,
+    className: className,
   })
 }

@@ -1,5 +1,5 @@
 import { type FC, useEffect, useState } from 'react'
-import { generatePath, useNavigate } from 'react-router-dom'
+import { generatePath, useNavigate } from 'react-router'
 
 import { GROUP_KIND, type Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 
@@ -33,7 +33,7 @@ export const CreateLibraryDialog: FC<CreateLibraryDialogProps> = ({ parentPackag
     if (library) {
       showSuccessNotification({ message: 'Library has been created' })
       onClose()
-      navigate(generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(library.libraryId) }))
+      navigate(generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: library.libraryId }))
     }
   }, [library, navigate, onClose, showSuccessNotification])
 

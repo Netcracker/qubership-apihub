@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useDownloadOperationsAsExcel } from './useDownloadOperationsAsExcel'
 import { useFullMainVersion } from '../FullMainVersionProvider'
 import type { ApiAudience, ApiKind } from '@netcracker/qubership-apihub-ui-shared/entities/operations'

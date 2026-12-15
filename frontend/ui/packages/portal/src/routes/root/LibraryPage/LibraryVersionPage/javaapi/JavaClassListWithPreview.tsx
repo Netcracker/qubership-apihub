@@ -1,5 +1,5 @@
 import { Box, styled } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, useCallback } from 'react'
 

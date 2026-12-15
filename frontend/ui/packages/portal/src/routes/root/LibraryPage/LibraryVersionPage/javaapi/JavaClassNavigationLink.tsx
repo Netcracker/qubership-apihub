@@ -1,6 +1,6 @@
 import { Link } from '@mui/material'
 import type { FC } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import type { NavigationLinkProps } from '@netcracker/qubership-apihub-api-doc-viewer'
 

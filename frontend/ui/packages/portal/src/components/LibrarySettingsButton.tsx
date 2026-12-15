@@ -1,6 +1,6 @@
 import { Button, IconButton, Tooltip } from '@mui/material'
 import type { FC } from 'react'
-import { generatePath, NavLink, useLocation } from 'react-router-dom'
+import { generatePath, NavLink, useLocation } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
@@ -14,7 +14,7 @@ export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryI
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
   const settingsPath = generatePath(`${LIBRARY_SETTINGS_PAGE_PATH_PATTERN}${GENERAL_PAGE}`, {
-    libraryId: encodeURIComponent(libraryId),
+    libraryId: libraryId,
   })
   const rememberLocation = (): void =>
     setBackwardLocation(previous => ({ ...previous, fromLibrarySettings: { pathname, search } }))

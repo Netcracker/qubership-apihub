@@ -7,7 +7,7 @@ import type { IsInitialLoading, IsLoading } from '@netcracker/qubership-apihub-u
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useVersionWithRevision } from '../../useVersionWithRevision'
 
 const OPERATION_QUERY_KEY = 'operation-query-key'
@@ -64,9 +64,9 @@ async function getOperation(
   operationKey: Key,
   apiType: ApiType,
 ): Promise<OperationDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const operationId = encodeURIComponent(operationKey)
+  const packageId = packageKey
+  const versionId = versionKey
+  const operationId = operationKey
 
   const endpointPattern = '/packages/:packageId/versions/:versionId/:apiType/operations/:operationId'
   const endpoint = generatePath(endpointPattern, { packageId, versionId, apiType, operationId })

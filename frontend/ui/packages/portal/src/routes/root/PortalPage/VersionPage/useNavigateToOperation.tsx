@@ -1,4 +1,4 @@
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import { type Dispatch, type SetStateAction, useCallback } from 'react'
 
 import { DOC_SPEC_VIEW_MODE, type SpecViewMode } from '@netcracker/qubership-apihub-ui-shared/components/SpecViewToggler'

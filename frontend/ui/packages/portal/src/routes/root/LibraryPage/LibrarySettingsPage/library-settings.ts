@@ -1,4 +1,4 @@
-import type { To } from 'react-router-dom'
+import type { To } from 'react-router'
 
 import type { PackagePermissions } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 

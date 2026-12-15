@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { FC } from 'react'
 import React, { memo } from 'react'
 import { Box, Divider, Skeleton, Typography } from '@mui/material'

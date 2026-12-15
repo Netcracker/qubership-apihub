@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import {
   LIBRARY_ACTIVITY_EVENT_TYPES,
@@ -20,7 +20,7 @@ export function isKnownLibraryActivity(activity: LibraryActivityItemDto): boolea
 
 export function getLibraryActivityMessage(activity: LibraryActivityItemDto): ActivityMessage {
   const libraryLink = {
-    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(activity.libraryId) }),
+    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: activity.libraryId }),
     displayName: activity.libraryName,
   }
   switch (activity.eventType) {

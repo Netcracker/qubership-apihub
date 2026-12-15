@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useShowErrorNotification } from '../BasePage/Notification'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { API_V2, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
@@ -63,7 +63,7 @@ async function publishOperationGroupPackageVersion({
   packageKey,
   value,
 }: PublishDashboardVersionFromCSVData): Promise<PublishResponse> {
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
   const formData = makeFormData(value)
   const { apiType } = value
 

@@ -22,6 +22,7 @@ import {
   V_P_PKG_DOCUMENTS_R,
 } from '@test-data/portal'
 import { TICKET_BASE_URL } from '@test-setup'
+import { mockLongDocumentList } from './7.3-documents-view-package.support'
 
 test.describe('7.3 Documents viewing (Package)', () => {
 
@@ -371,6 +372,62 @@ test.describe('7.3 Documents viewing (Package)', () => {
       await documentsTab.oasView.table.openOperation(DEL_PET_V1)
 
       await expect.soft(operationPage.toolbar.title).toContainText(DEL_PET_V1.title)
+    })
+
+  test('P-DCPVW-8-BUG-23-M Returning from an operation restores the document and Operations mode',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/23' },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const portalPage = new PortalPage(page)
+      const { documentsTab } = portalPage.versionPackagePage
+      const { operationPage } = portalPage
+      const { docName, docTitle, docVersion } = FILE_P_PETSTORE30.testMeta!
+      const selectedDocument = documentsTab.sidebar.getFileButton(docName)
+
+      await mockLongDocumentList(page, testVersion, FILE_P_PETSTORE30.slug)
+
+      await portalPage.gotoDocument(testVersion, FILE_P_PETSTORE20.slug)
+
+      await expect(documentsTab.toolbar.overviewBtn).toBePressed()
+
+      await documentsTab.toolbar.operationsBtn.click()
+
+      await expect(documentsTab.toolbar.operationsBtn).toBePressed()
+
+      await test.step('Verify the target document starts below the visible rows', async () => {
+        await expect(selectedDocument).toBeVisible()
+        await expect(selectedDocument).not.toBeInViewport()
+      })
+
+      await selectedDocument.click()
+
+      await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+      await expect(documentsTab.toolbar.operationsBtn).toBePressed()
+
+      await documentsTab.oasView.table.openOperation(DEL_PET_V1)
+
+      await expect(operationPage.toolbar.title).toContainText(DEL_PET_V1.title)
+
+      await operationPage.toolbar.backBtn.click()
+
+      await test.step('Verify the document context and Operations mode are restored', async () => {
+        await expect.soft(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+        await expect.soft(selectedDocument).toHaveClass(/Mui-selected/)
+        await expect.soft(selectedDocument).toBeInViewport()
+        await expect.soft(documentsTab.toolbar.operationsBtn).toBePressed()
+        await expect.soft(documentsTab.oasView.table.getOperationRow(DEL_PET_V1)).toBeVisible()
+      })
+
+      await portalPage.reload()
+
+      await test.step('Verify the document mode survives a reload', async () => {
+        await expect.soft(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+        await expect.soft(documentsTab.toolbar.operationsBtn).toBePressed()
+        await expect.soft(documentsTab.oasView.table.getOperationRow(DEL_PET_V1)).toBeVisible()
+      })
     })
 
   test('[P-DCPPV-3] Switching between Doc and Raw view on the Document Preview page',

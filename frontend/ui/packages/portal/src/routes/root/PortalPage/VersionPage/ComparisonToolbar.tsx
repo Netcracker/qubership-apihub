@@ -51,7 +51,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/hooks/routes/package/usePackageSearchParam'
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { getOverviewPath } from '../../../NavigationProvider'
 import { ComparedPackagesBreadcrumbs } from '../../ComparedPackagesBreadcrumbs'
 import { useIsPackageFromDashboard } from '../useIsPackageFromDashboard'

@@ -1,6 +1,6 @@
 import { Button, Link } from '@mui/material'
 import { type FC, memo, useCallback, useMemo } from 'react'
-import { generatePath, NavLink, useNavigate } from 'react-router-dom'
+import { generatePath, NavLink, useNavigate } from 'react-router'
 
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
@@ -14,7 +14,7 @@ import type { LibrarySettingsTabProps } from './library-settings'
 export const LibrarySettingsToolbar: FC<LibrarySettingsTabProps> = memo<LibrarySettingsTabProps>(({ library }) => {
   const navigate = useNavigate()
   const backwardLocation = useBackwardLocationContext()
-  const libraryPath = generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(library.libraryId) })
+  const libraryPath = generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: library.libraryId })
   const previousPageLocation = useMemo(() => {
     return backwardLocation.fromLibrarySettings ?? { pathname: libraryPath }
   }, [backwardLocation, libraryPath])

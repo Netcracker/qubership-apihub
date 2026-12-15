@@ -1,6 +1,6 @@
 import type { FetchNextPageOptions, InfiniteQueryObserverResult } from '@tanstack/react-query'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { generatePath, useParams } from 'react-router-dom'
+import { generatePath, useParams } from 'react-router'
 import { useMemo } from 'react'
 import type { Key } from '../../entities/keys'
 import type { VersionStatus } from '../../entities/version-status'
@@ -134,7 +134,7 @@ export async function getPackageVersionsList(
   signal?: AbortSignal,
 ): Promise<PackageVersions> {
 
-  const packageId = encodeURIComponent(packageKey)
+  const packageId = packageKey
 
   const queryParams = optionalSearchParams({
     status: { value: status, toStringValue: (value) => toStatusQueryValue(value as VersionStatus[]) },
@@ -174,8 +174,8 @@ export async function deletePackageVersion(
   packageKey: Key,
   versionKey: Key,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const pathPattern = '/packages/:packageId/versions/:versionId'
   return await requestVoid(generatePath(pathPattern, { packageId, versionId }), {
@@ -192,8 +192,8 @@ export async function editPackageVersion(
   value: Partial<PackageVersionDto>,
   oldValue: Partial<PackageVersionDto>,
 ): Promise<void> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
 
   const pathPattern = '/packages/:packageId/versions/:versionId'
   return await requestVoid(generatePath(pathPattern, { packageId, versionId }), {

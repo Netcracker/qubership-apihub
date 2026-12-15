@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import { getLibraryJavaClassPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { GLOBAL_SEARCH_PANEL, useSidePanel } from '../PanelManager/SidePanelManager'
@@ -14,8 +14,8 @@ jest.mock('../PanelManager/SidePanelManager', () => ({
 jest.mock('@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver', () => ({
   useIntersectionObserver: jest.fn(),
 }))
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+jest.mock('react-router', () => ({
+  ...jest.requireActual('react-router'),
   NavLink: jest.fn(({ to, children }: { to: string; children: ReactNode }) =>
     createElement('a', { href: to }, children)),
 }))

@@ -2,7 +2,7 @@ import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded'
 import { Alert, MenuItem, styled, TextField, Typography } from '@mui/material'
 import { type FC, useEffect, useRef } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { generatePath, Link } from 'react-router-dom'
+import { generatePath, Link } from 'react-router'
 
 import {
   BaseDialogForm,
@@ -118,7 +118,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
                 <>
                   Duplicate Maven coordinates. Library{' '}
                   <Link
-                    to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(libraryId) })}
+                    to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: libraryId })}
                     data-testid="ExistingLibraryLink"
                   >
                     {libraryId}

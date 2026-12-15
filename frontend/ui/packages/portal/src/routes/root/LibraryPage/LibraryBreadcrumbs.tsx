@@ -1,6 +1,6 @@
 import { Breadcrumbs, Link } from '@mui/material'
 import type { FC, ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import { WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 

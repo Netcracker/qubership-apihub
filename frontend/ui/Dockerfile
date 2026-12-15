@@ -3,7 +3,7 @@
 #
 #   docker build -f frontend/ui/Dockerfile .
 
-FROM docker.io/nginx:1.31.8-alpine3.24
+FROM docker.io/nginx:1.31.10-alpine3.24
 
 # No GIT_BRANCH or GIT_HASH build args: the content hash cannot see them. The branch tag adds them as
 # environment variables in a thin layer (tools/ci/ref-overlay), and entrypoint.sh turns them into build-info.json.

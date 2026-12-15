@@ -1,4 +1,4 @@
-FROM nginx:1.31.8-alpine
+FROM nginx:1.31.10-alpine
 
 COPY packages/api-doc-viewer/dist       	/usr/share/nginx/html
 COPY packages/api-doc-viewer/index.html     /usr/share/nginx/html/index.html  

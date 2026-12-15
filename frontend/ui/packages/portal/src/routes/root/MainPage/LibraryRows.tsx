@@ -1,6 +1,6 @@
 import { Alert, Box, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
 import type { FC, ReactNode } from 'react'
-import { generatePath, NavLink } from 'react-router-dom'
+import { generatePath, NavLink } from 'react-router'
 
 import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
@@ -58,7 +58,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
             <TextWithOverflowTooltip tooltipText={library.name}>
               <Link
                 component={NavLink}
-                to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(library.libraryId) })}
+                to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: library.libraryId })}
               >
                 {library.name}
               </Link>

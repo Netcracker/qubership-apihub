@@ -1,6 +1,6 @@
 import { Box, Link, Typography } from '@mui/material'
 import { type FC, useMemo } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
 import { PrincipalView } from '@netcracker/qubership-apihub-ui-shared/components/PrincipalView'

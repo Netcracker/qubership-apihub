@@ -1,6 +1,6 @@
 import { Alert, Link } from '@mui/material'
 import { type FC, memo, useCallback, useState } from 'react'
-import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
+import { NavLink, useLocation, useSearchParams } from 'react-router'
 
 import type { JavaApiChangeDescription, JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { ChangeSeverityFilters } from '@netcracker/qubership-apihub-ui-shared/components/ChangeSeverityFilters'

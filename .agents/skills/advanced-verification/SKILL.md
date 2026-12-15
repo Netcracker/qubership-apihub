@@ -23,7 +23,9 @@ validation, or a migration that affects API behavior. Skip for pure refactors wi
    following the structure in the reference (collection `description` with purpose, endpoints, and auth; a
    `variable[]` block with `baseUrl` and `apiKey`; numbered folders; `pm.test` assertions; `Date.now()`-suffixed
    throwaway IDs for isolation). Extend an existing collection instead of creating a duplicate when one already
-   targets the same feature area.
+   targets the same feature area. **Never put "E2E" in the filename, `info.name`, or description** — this
+   collection is module-local verification, not the shared suite, and the word misleads later readers (including
+   other AI sessions) into treating it as `tests/postman-collections` coverage.
 
 2. **Check Postgres** is reachable at `localhost:5432`. If unreachable, **stop and ask the user** whether to start it
    with the local DB compose stack or to point to another instance. Do not start containers unprompted.

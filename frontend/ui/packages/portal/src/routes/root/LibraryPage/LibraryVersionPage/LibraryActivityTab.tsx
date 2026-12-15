@@ -1,7 +1,7 @@
 import { LoadingButton } from '@mui/lab'
 import { Alert, Box, styled, Typography } from '@mui/material'
 import { type FC, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 

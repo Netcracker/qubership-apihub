@@ -1,5 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsError, IsFetching, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
@@ -69,7 +69,7 @@ export async function getLibraryMembers(
   const pathPattern = '/libraries/:libraryId/members'
   return await portalRequestJson<LibraryMembersDto>(
     generatePath(pathPattern, {
-      libraryId: encodeURIComponent(libraryId),
+      libraryId: libraryId,
     }),
     {
       method: 'GET',
@@ -112,8 +112,8 @@ export async function deleteLibraryMember(
   const pathPattern = '/libraries/:libraryId/members/:userId'
   return await portalRequestVoid(
     generatePath(pathPattern, {
-      libraryId: encodeURIComponent(libraryId),
-      userId: encodeURIComponent(userId),
+      libraryId: libraryId,
+      userId: userId,
     }),
     {
       method: 'DELETE',
@@ -179,8 +179,8 @@ export async function updateLibraryMember(
   const pathPattern = '/libraries/:libraryId/members/:userId'
   return await portalRequestVoid(
     generatePath(pathPattern, {
-      libraryId: encodeURIComponent(libraryId),
-      userId: encodeURIComponent(userId),
+      libraryId: libraryId,
+      userId: userId,
     }),
     {
       method: 'PUT',

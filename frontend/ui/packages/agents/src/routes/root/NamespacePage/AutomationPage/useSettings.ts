@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { Settings, SettingsDto } from '@agents/entities/settings'
 import { EMPTY_SETTINGS, getSettings, toSettings } from '@agents/entities/settings'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'

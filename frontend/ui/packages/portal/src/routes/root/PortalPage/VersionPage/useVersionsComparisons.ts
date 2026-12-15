@@ -15,7 +15,7 @@ import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/uti
 import { onQueryUnauthorized } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { v4 as uuidv4 } from 'uuid'
 import { useShowErrorNotification } from '../../BasePage/Notification'
 import { useVersionWithRevision } from '../../useVersionWithRevision'

@@ -1,4 +1,4 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
@@ -28,7 +28,7 @@ export function useSidebarItems(library: MavenLibraryDto): LibrarySettingsNavIte
 }
 
 const SETTINGS_SIDEBAR_ITEM = (libraryId: Key): LibrarySettingsNavItemProps[] => {
-  const settingsPath = generatePath(LIBRARY_SETTINGS_PAGE_PATH_PATTERN, { libraryId: encodeURIComponent(libraryId) })
+  const settingsPath = generatePath(LIBRARY_SETTINGS_PAGE_PATH_PATTERN, { libraryId: libraryId })
   return [
     {
       label: 'General',
