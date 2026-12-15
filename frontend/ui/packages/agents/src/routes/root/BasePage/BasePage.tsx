@@ -1,6 +1,4 @@
-import type { FC } from 'react'
-import { useMemo } from 'react'
-import { memo } from 'react'
+import { type FC, memo, useMemo } from 'react'
 import { Outlet } from 'react-router'
 import { Box, styled } from '@mui/material'
 import { UserPanel } from './UserPanel'
@@ -23,8 +21,8 @@ import {
 import { useAgentEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { DEFAULT_PAGE_LAYOUT_GAP } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
 
-// Every page fits this width: the selectors above a page need 915px, and the toolbar of "Promote Version" needs up
-// to 947px when its counters show three digits
+// The selectors above a page do not shrink and need 915px. The wider minimum leaves the search field of "Promote
+// Version" about 100px when its counters show three digits
 const PAGE_MIN_WIDTH = 960
 
 export const BasePage: FC = memo(() => {
@@ -83,14 +81,12 @@ export const BasePage: FC = memo(() => {
   )
 })
 
-// Fills the rest of the window below the header, and a window narrower than PAGE_MIN_WIDTH scrolls the page sideways
 const PageViewport = styled(Box)({
   overflowX: 'auto',
 })
 
 // The viewport clips what lies outside it, so the gap under the page card, as in the design, holds the card shadow
 const PageContent = styled(Box)({
-  boxSizing: 'border-box',
   height: '100%',
   minWidth: PAGE_MIN_WIDTH,
   paddingBottom: DEFAULT_PAGE_LAYOUT_GAP,

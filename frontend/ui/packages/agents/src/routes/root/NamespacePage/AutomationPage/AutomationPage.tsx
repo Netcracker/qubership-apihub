@@ -82,9 +82,10 @@ export const AutomationPage: FC = memo(() => {
     (formChanges.previousVersionKey || formChanges.versionKey || formChanges.discoveryTime || formChanges.emailNotificationsEnabled || formChanges.emailNotificationList)
 
   return (
-    <Box component="form" overflow="auto" onSubmit={onSubmit}>
+    <Box component="form" height="100%" onSubmit={onSubmit}>
       <BodyCard
         header="Automation"
+        overrideBodySx={{ overflow: 'auto' }}
         action={
           <Box display="flex" gap={2} mr={1} mt={0.5} alignItems="center">
             <LoadingButton

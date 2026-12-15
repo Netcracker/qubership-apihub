@@ -31,7 +31,7 @@ const itemsBoxSX = {
   width: '420px',
   overflow: 'hidden',
   overflowY: 'scroll',
-  height: 'calc(100vh - 655px)',
+  height: 'calc(100vh - 664px)',
   paddingBottom: '20px',
 }
 
