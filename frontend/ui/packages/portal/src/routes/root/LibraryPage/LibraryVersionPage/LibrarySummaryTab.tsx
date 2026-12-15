@@ -12,7 +12,7 @@ import { UserView } from '@netcracker/qubership-apihub-ui-shared/components/User
 import { CopyIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CopyIcon'
 
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
-import { FrontTruncatedText } from '@portal/routes/root/LibraryPage/FrontTruncatedText'
+import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
 import { ContractsSummary } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/ContractsSummary'
 import { SummaryPanels } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummaryPanel'
 import { SummarySection } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummarySection'

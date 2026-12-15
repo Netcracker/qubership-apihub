@@ -1,8 +1,8 @@
 import { styled, Typography } from '@mui/material'
 import type { FC, ReactNode } from 'react'
 
-import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
-import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
+import { OverflowTooltip } from './OverflowTooltip'
+import type { TestableProps } from './Testable'
 
 type FrontTruncatedTextProps = TestableProps & {
   text: string

@@ -1,4 +1,3 @@
-import { Box, styled } from '@mui/material'
 import type { Path } from 'react-router'
 import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, useCallback } from 'react'
@@ -9,6 +8,7 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import { JAVA_CLASSES_EMPTY_MESSAGE } from './javaApi'
 import { JavaClassPreview } from './JavaClassPreview'
+import { RowTitleBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkBuilder'
 import { useSelectedJavaClass } from './useSelectedJavaClass'
@@ -82,10 +82,3 @@ JavaClassListWithPreview.displayName = 'JavaClassListWithPreview'
 function getClassKey(javaClass: JavaApiClassListItem): string {
   return javaClass.className
 }
-
-// The package rows put py 4px around the title (ExpandableItem); the API Changes table already uses ExpandableItem
-const RowTitleBox = styled(Box)({
-  padding: '4px 0',
-  width: '100%',
-  minWidth: 0,
-})

@@ -1,4 +1,3 @@
-import { Box, styled } from '@mui/material'
 import type { Path } from 'react-router'
 import type { ColumnDef } from '@tanstack/table-core'
 import { type FC, memo, useCallback, useMemo } from 'react'
@@ -11,6 +10,7 @@ import type { ColumnModel } from '@netcracker/qubership-apihub-ui-shared/hooks/t
 
 import { ContractsEntityListTable } from '@portal/routes/root/PortalPage/VersionPage/VersionContractsSubPage/ContractsEntityListTable'
 import { formatMemberCounts, JAVA_CLASSES_EMPTY_MESSAGE } from './javaApi'
+import { RowTitleBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
@@ -75,10 +75,3 @@ export const JavaClassListView: FC<JavaClassListViewProps> = memo<JavaClassListV
 )
 
 JavaClassListView.displayName = 'JavaClassListView'
-
-// The package rows put py 4px around the title (ExpandableItem); the API Changes table already uses ExpandableItem
-const RowTitleBox = styled(Box)({
-  padding: '4px 0',
-  width: '100%',
-  minWidth: 0,
-})

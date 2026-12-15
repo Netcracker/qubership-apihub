@@ -25,7 +25,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
 import type { LibraryVersion, LibraryVersionUpdateDto, MavenLibraryDto } from '@portal/entities/libraries'
-import { FrontTruncatedText } from '@portal/routes/root/LibraryPage/FrontTruncatedText'
+import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { getManageableVersionStatuses } from '@portal/routes/root/LibraryPage/libraryPermissions'
 import { useLibraryVersions, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'

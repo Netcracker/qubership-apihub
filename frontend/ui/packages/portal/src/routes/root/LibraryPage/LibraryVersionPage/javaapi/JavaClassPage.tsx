@@ -4,7 +4,6 @@ import { type FC, useCallback, useMemo } from 'react'
 import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
-import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -32,6 +31,7 @@ import {
   JAVA_DOCUMENT_SEARCH_PARAM,
   setPreviousLibraryVersion,
 } from './javaApi'
+import { ViewerBox, ViewerScrollBox } from './JavaClassStyled'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkBuilder'
 
@@ -161,17 +161,3 @@ const ToolbarHeaderRow = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
 }))
 const BodyBox = styled(Box)({ height: '100%', minHeight: 0, overflow: 'hidden' })
-// The top padding sits outside the scrolling box, as in the operation preview, so it stays while the class scrolls
-const ViewerBox = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100%',
-  paddingTop: theme.spacing(1),
-}))
-
-const ViewerScrollBox = styled(Box)(({ theme }) => ({
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
-  padding: theme.spacing(0, 2, 1),
-}))

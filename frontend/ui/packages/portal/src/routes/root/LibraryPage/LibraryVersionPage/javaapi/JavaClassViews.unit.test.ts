@@ -28,7 +28,6 @@ jest.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
 }))
 jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({ JavaClassViewer: () => null }))
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer/dist/style.css', () => ({}))
 jest.mock('@netcracker/qubership-apihub-ui-shared/components/PageLayout', () => ({ PageLayout: jest.fn(() => null) }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/components/ContractPreviewPanel', () => ({
   ContractPreviewPanel: jest.fn(() => null),

@@ -1,4 +1,4 @@
-import { Alert, Box, styled } from '@mui/material'
+import { Alert } from '@mui/material'
 import { type FC, memo, useMemo, useState } from 'react'
 
 import {
@@ -6,7 +6,6 @@ import {
   type JavaApiNavigationLinkBuilder,
   JavaClassViewer,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
-import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ContractPreviewPanel } from '@netcracker/qubership-apihub-ui-shared/components/ContractPreviewPanel'
 import { JsonRawSpecView } from '@netcracker/qubership-apihub-ui-shared/components/SpecificationDialog/JsonRawSpecView'
@@ -18,6 +17,7 @@ import {
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import { useLibraryJavaClass } from '../useLibraryJavaClass'
+import { ViewerBox, ViewerScrollBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { toLibraryClassListItems } from './libraryClassDocument'
@@ -85,18 +85,3 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
   )
 })
 JavaClassPreview.displayName = 'JavaClassPreview'
-
-// The top padding sits outside the scrolling box, as in the operation preview, so it stays while the class scrolls
-const ViewerBox = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100%',
-  paddingTop: theme.spacing(1),
-}))
-
-const ViewerScrollBox = styled(Box)(({ theme }) => ({
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
-  padding: theme.spacing(0, 2, 1),
-}))

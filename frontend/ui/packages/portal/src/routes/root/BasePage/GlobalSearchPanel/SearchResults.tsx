@@ -91,35 +91,42 @@ export const SearchResults: FC = memo(() => {
       : { criteria: { searchString: searchText }, enabled: currentLevel === PACKAGE_LEVEL },
   )
 
-  const renderLibrariesResults = (): ReactElement => {
-    if (librariesSearch.error && !isNotEmpty(librariesSearch.libraries)) {
-      return <Alert severity="error">{librariesSearch.error.message}</Alert>
+  const renderLibrarySearchResults = ({
+    error, isLoading, fetchNextPage, hasResults, renderResults,
+    workspaceMessage, workspaceTestId, emptyMessage, emptyTestId,
+  }: {
+    error: Error | null
+    isLoading: boolean
+    fetchNextPage: () => unknown
+    hasResults: boolean
+    renderResults: () => ReactElement
+    workspaceMessage: string
+    workspaceTestId: string
+    emptyMessage: string
+    emptyTestId: string
+  }): ReactElement => {
+    if (error && !hasResults) {
+      return <Alert severity="error">{error.message}</Alert>
     }
     if (!normalizeTopLevelWorkspace(filters?.workspace)) {
       return <Placeholder
         invisible={false}
         area={CONTENT_PLACEHOLDER_AREA}
-        message="Select a workspace in Filters to search libraries"
-        data-testid="SelectWorkspaceForLibrariesPlaceholder"
+        message={workspaceMessage}
+        data-testid={workspaceTestId}
       />
     }
-    if (librariesSearch.isLoading) {
+    if (isLoading) {
       return <SearchResultSkeleton />
     }
-    if (isNotEmpty(librariesSearch.libraries)) {
+    if (hasResults) {
       return <>
-        <LibrarySearchList
-          value={librariesSearch.libraries}
-          searchText={searchText}
-          fetchNextPage={librariesSearch.fetchNextPage}
-          isNextPageFetching={librariesSearch.isFetchingNextPage}
-          hasNextPage={librariesSearch.hasNextPage && !librariesSearch.error}
-        />
-        {librariesSearch.error && (
+        {renderResults()}
+        {error && (
           <Alert severity="error" action={
-            <Button color="inherit" size="small" onClick={() => librariesSearch.fetchNextPage()}>Retry</Button>
+            <Button color="inherit" size="small" onClick={() => fetchNextPage()}>Retry</Button>
           }>
-            {librariesSearch.error.message}
+            {error.message}
           </Alert>
         )}
       </>
@@ -127,49 +134,8 @@ export const SearchResults: FC = memo(() => {
     return <Placeholder
       invisible={false}
       area={CONTENT_PLACEHOLDER_AREA}
-      message={searchText.trim() ? NO_SEARCH_RESULTS : 'No libraries to display'}
-      data-testid="NoLibrariesPlaceholder"
-    />
-  }
-
-  const renderJavaApiResults = (): ReactElement => {
-    if (javaClassesSearch.error && !isNotEmpty(javaClassesSearch.classes)) {
-      return <Alert severity="error">{javaClassesSearch.error.message}</Alert>
-    }
-    if (!normalizeTopLevelWorkspace(filters?.workspace)) {
-      return <Placeholder
-        invisible={false}
-        area={CONTENT_PLACEHOLDER_AREA}
-        message="Select a workspace in Filters to search Java API"
-        data-testid="SelectWorkspaceForJavaApiPlaceholder"
-      />
-    }
-    if (javaClassesSearch.isLoading) {
-      return <SearchResultSkeleton />
-    }
-    if (isNotEmpty(javaClassesSearch.classes)) {
-      return <>
-        <JavaClassSearchList
-          value={javaClassesSearch.classes}
-          searchText={searchText}
-          fetchNextPage={javaClassesSearch.fetchNextPage}
-          isNextPageFetching={javaClassesSearch.isFetchingNextPage}
-          hasNextPage={javaClassesSearch.hasNextPage && !javaClassesSearch.error}
-        />
-        {javaClassesSearch.error && (
-          <Alert severity="error" action={
-            <Button color="inherit" size="small" onClick={() => javaClassesSearch.fetchNextPage()}>Retry</Button>
-          }>
-            {javaClassesSearch.error.message}
-          </Alert>
-        )}
-      </>
-    }
-    return <Placeholder
-      invisible={false}
-      area={CONTENT_PLACEHOLDER_AREA}
-      message={searchText.trim() ? NO_SEARCH_RESULTS : 'No Java API items to display'}
-      data-testid="NoJavaApiPlaceholder"
+      message={searchText.trim() ? NO_SEARCH_RESULTS : emptyMessage}
+      data-testid={emptyTestId}
     />
   }
 
@@ -337,12 +303,40 @@ export const SearchResults: FC = memo(() => {
 
         {librariesEnabled && (
           <TabPanel sx={tabPanelStyle} value={LIBRARIES_TAB}>
-            {renderLibrariesResults()}
+            {renderLibrarySearchResults({
+              ...librariesSearch,
+              hasResults: isNotEmpty(librariesSearch.libraries),
+              workspaceMessage: 'Select a workspace in Filters to search libraries',
+              workspaceTestId: 'SelectWorkspaceForLibrariesPlaceholder',
+              emptyMessage: 'No libraries to display',
+              emptyTestId: 'NoLibrariesPlaceholder',
+              renderResults: () => <LibrarySearchList
+                value={librariesSearch.libraries}
+                searchText={searchText}
+                fetchNextPage={librariesSearch.fetchNextPage}
+                isNextPageFetching={librariesSearch.isFetchingNextPage}
+                hasNextPage={librariesSearch.hasNextPage && !librariesSearch.error}
+              />,
+            })}
           </TabPanel>
         )}
         {librariesEnabled && (
           <TabPanel sx={tabPanelStyle} value={JAVA_API_TAB}>
-            {renderJavaApiResults()}
+            {renderLibrarySearchResults({
+              ...javaClassesSearch,
+              hasResults: isNotEmpty(javaClassesSearch.classes),
+              workspaceMessage: 'Select a workspace in Filters to search Java API',
+              workspaceTestId: 'SelectWorkspaceForJavaApiPlaceholder',
+              emptyMessage: 'No Java API items to display',
+              emptyTestId: 'NoJavaApiPlaceholder',
+              renderResults: () => <JavaClassSearchList
+                value={javaClassesSearch.classes}
+                searchText={searchText}
+                fetchNextPage={javaClassesSearch.fetchNextPage}
+                isNextPageFetching={javaClassesSearch.isFetchingNextPage}
+                hasNextPage={javaClassesSearch.hasNextPage && !javaClassesSearch.error}
+              />,
+            })}
           </TabPanel>
         )}
       </TabContext>
