@@ -31,6 +31,8 @@
   },
   "dependencies": {
     "@asyncapi/parser": "3.6.0",
+    "@emotion/react": "11.10.6",
+    "@emotion/styled": "11.10.6",
     "@lit-labs/react": "1.1.1",
     "@mui/icons-material": "5.11.9",
     "@mui/lab": "5.0.0-alpha.120",
@@ -66,7 +68,6 @@
     "lodash": "^4.18.1",
     "lodash-es": "^4.18.1",
     "monaco-editor": "0.52.2",
-    "openapi3-ts": "2.0.2",
     "re-resizable": "6.9.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

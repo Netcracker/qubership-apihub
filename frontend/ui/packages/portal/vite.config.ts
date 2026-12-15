@@ -114,6 +114,18 @@ export default defineConfig(({ mode }) => {
     resolve: {
       // Path aliases come from tsconfig.json. Vite resolves them itself, including in worker bundles.
       tsconfigPaths: true,
+      // Keep React, Emotion, and MUI singletons shared between this app and ui-shared even when pnpm
+      // assigns different peer-dependency store paths (for example, via transitive supports-color).
+      dedupe: [
+        'react',
+        'react-dom',
+        '@emotion/react',
+        '@emotion/styled',
+        '@mui/material',
+        '@mui/system',
+        '@mui/lab',
+        '@mui/icons-material',
+      ],
       // Only substitutions that no tsconfig declares are listed here. Array form rather than
       // object form because the icons entry below matches on a pattern, which the object form
       // cannot express.

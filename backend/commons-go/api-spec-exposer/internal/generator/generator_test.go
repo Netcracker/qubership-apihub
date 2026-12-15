@@ -250,8 +250,14 @@ func TestGeneratorConfigEndpointHandler(t *testing.T) {
 		t.Errorf("Expected ConfigURL '/v3/api-docs/swagger-config', got '%s'", apiConfig.ConfigURL)
 	}
 
-	if len(apiConfig.URLs) != 2 {
-		t.Errorf("Expected 2 URLs, got %d", len(apiConfig.URLs))
+	if len(apiConfig.URLs) != len(specs) {
+		t.Fatalf("Expected %d URLs, got %d", len(specs), len(apiConfig.URLs))
+	}
+
+	for i, spec := range specs {
+		if apiConfig.URLs[i].XApiKind != spec.XApiKind {
+			t.Errorf("Expected URLs[%d].XApiKind '%s', got '%s'", i, spec.XApiKind, apiConfig.URLs[i].XApiKind)
+		}
 	}
 }
 
@@ -376,7 +382,7 @@ func TestGeneratorMultipleGraphQLEndpoints(t *testing.T) {
 			ApiType:  config.ApiTypeGraphQL,
 			Format:   config.FormatGraphQL,
 			FileId:   "schema-2",
-			XApiKind: "BWC",
+			XApiKind: "no-BWC",
 		},
 		{
 			Name:     "Schema 3",
@@ -397,16 +403,43 @@ func TestGeneratorMultipleGraphQLEndpoints(t *testing.T) {
 		t.Fatalf("Expected 4 endpoints, got %d", len(endpoints))
 	}
 
-	var hasConfig bool
-	for _, endpoint := range endpoints {
-		if endpoint.Path == "/api/graphql-server/schema/domains" {
-			hasConfig = true
+	var configEndpoint *config.EndpointConfig
+	for i := range endpoints {
+		if endpoints[i].Path == "/api/graphql-server/schema/domains" {
+			configEndpoint = &endpoints[i]
+			break
 		}
 	}
 
-	if !hasConfig {
-		t.Error("Expected GraphQL domains config endpoint")
+	if configEndpoint == nil {
+		t.Fatal("Expected GraphQL domains config endpoint")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, configEndpoint.Path, nil)
+	w := httptest.NewRecorder()
+
+	configEndpoint.Handler(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("Expected status %d, got %d", http.StatusOK, resp.StatusCode)
+	}
+
+	var apiConfig config.ApiSpecConfig
+	err := json.NewDecoder(resp.Body).Decode(&apiConfig)
+	if err != nil {
+		t.Fatalf("Failed to decode response: %v", err)
+	}
+
+	if len(apiConfig.URLs) != len(specs) {
+		t.Fatalf("Expected %d URLs, got %d", len(specs), len(apiConfig.URLs))
+	}
+
+	for i, spec := range specs {
+		if apiConfig.URLs[i].XApiKind != spec.XApiKind {
+			t.Errorf("Expected URLs[%d].XApiKind '%s', got '%s'", i, spec.XApiKind, apiConfig.URLs[i].XApiKind)
+		}
 	}
 }
-
-
