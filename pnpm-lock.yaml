@@ -2663,8 +2663,8 @@ importers:
         specifier: 11.17.2
         version: 11.17.2
       starlight-links-validator:
-        specifier: 0.27.1
-        version: 0.27.1(@astrojs/starlight@0.43.2(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)
+        specifier: 0.27.2
+        version: 0.27.2(@astrojs/starlight@0.43.2(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)
 
   sites/landing:
     dependencies:
@@ -18963,8 +18963,8 @@ packages:
   stacktrace-js@2.0.2:
     resolution: {integrity: sha512-Je5vBeY4S1r/RnLydLl0TBTi3F2qdfWmYsGvtfZgEI+SCprPppaIhQf5nGcal4gI4cGpCV/duLcAzT1np6sQqg==}
 
-  starlight-links-validator@0.27.1:
-    resolution: {integrity: sha512-NMAEEjVR50oyeJNiQyUwfH2D0Zlp12W1n2XFilMprVW2GnUuBMBW7savItDo8zlBOZ0qHOJJ71Hm7u6TETymmA==}
+  starlight-links-validator@0.27.2:
+    resolution: {integrity: sha512-GgypMPmVcKfwIKKgOQXaCFWxOxF06uAaSSGLDjz8ymSue7Q3uLfg8qTvcqZKL0fmL04muoe2No3sZDvytETjrg==}
     peerDependencies:
       '@astrojs/starlight': '>=0.42.0'
       astro: '>=7.2.10'
@@ -45144,7 +45144,7 @@ snapshots:
       stack-generator: 2.0.10
       stacktrace-gps: 3.1.2
 
-  starlight-links-validator@0.27.1(@astrojs/starlight@0.43.2(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2):
+  starlight-links-validator@0.27.2(@astrojs/starlight@0.43.2(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2):
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
       '@astrojs/starlight': 0.43.2(astro@7.5.0(@types/node@24.19.4)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)
