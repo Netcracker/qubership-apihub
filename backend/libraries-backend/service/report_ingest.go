@@ -112,7 +112,8 @@ func classStatistics(classes []entity.LibraryClassEntity) view.LibraryVersionSta
 func makeComparison(build entity.BuildEntity, previousVersion string, diff view.DiffReport) (*entity.LibraryVersionComparisonEntity, []entity.LibraryVersionChangeEntity, error) {
 	comparisonId := newComparisonId()
 	changes := make([]entity.LibraryVersionChangeEntity, 0)
-	changeCounts := map[string]int{}
+	severityCounts := map[string]int{}
+	changeTypeCounts := map[string]int{}
 
 	for _, artifact := range diff.Artifacts {
 		for _, change := range artifact.Changes {
@@ -124,11 +125,11 @@ func makeComparison(build entity.BuildEntity, previousVersion string, diff view.
 				return nil, nil, err
 			}
 			changes = append(changes, *changeEntity)
-			changeCounts[changeEntity.ChangeType]++
-			changeCounts[changeEntity.Severity]++
+			changeTypeCounts[changeEntity.ChangeType]++
+			severityCounts[changeEntity.Severity]++
 		}
 	}
-	changeCounts = view.ChangeCountsOrZero(changeCounts)
+	changeCounts := view.ComparisonCountsOrZero(severityCounts, changeTypeCounts)
 
 	comparison := &entity.LibraryVersionComparisonEntity{
 		LibraryId:         build.LibraryId,

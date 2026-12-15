@@ -262,7 +262,15 @@ func TestMakeComparisonWithNoChangesReportsZeroCounts(t *testing.T) {
 	if comparison.OpenCount != 0 {
 		t.Errorf("openCount is %d, want 0", comparison.OpenCount)
 	}
-	assertZeroChangeCounts(t, comparison.ChangeCounts)
+	wantCounts := view.ComparisonCountsOrZero(nil, nil)
+	if len(comparison.ChangeCounts) != len(wantCounts) {
+		t.Fatalf("change counts are %v, want all severity and change-type keys", comparison.ChangeCounts)
+	}
+	for key, value := range wantCounts {
+		if comparison.ChangeCounts[key] != value {
+			t.Errorf("changeCounts[%s] is %d, want %d", key, comparison.ChangeCounts[key], value)
+		}
+	}
 }
 
 func TestMakeComparisonDropsModifiedClassWithNoDelta(t *testing.T) {
@@ -717,28 +725,32 @@ func TestInventoryBuilderSharesDataAcrossVersions(t *testing.T) {
 
 func TestMakeChangeSummaryViewSendsZeroCounts(t *testing.T) {
 	for _, counts := range []map[string]int{nil, {}} {
-		decoded := marshalChangeCounts(t, counts)
-		assertZeroChangeCounts(t, decoded)
+		severityCounts, changeTypeCounts := marshalChangeCounts(t, counts)
+		assertZeroSeverityCounts(t, severityCounts)
+		assertZeroChangeTypeCounts(t, changeTypeCounts)
 	}
 }
 
-func TestMakeChangeSummaryViewFillsMissingBreaking(t *testing.T) {
-	decoded := marshalChangeCounts(t, map[string]int{"added": 1, "non-breaking": 1})
-	if decoded["added"] != 1 || decoded["non-breaking"] != 1 {
-		t.Errorf("changeCounts are %v, want added 1 and non-breaking 1 kept", decoded)
+func TestMakeChangeSummaryViewSeparatesSeverityAndChangeTypeCounts(t *testing.T) {
+	severityCounts, changeTypeCounts := marshalChangeCounts(t, map[string]int{"added": 1, "non-breaking": 1})
+	if len(severityCounts) != 3 || severityCounts["non-breaking"] != 1 {
+		t.Errorf("changeCounts are %v, want only severity keys with non-breaking 1", severityCounts)
 	}
-	breaking, ok := decoded["breaking"]
+	breaking, ok := severityCounts["breaking"]
 	if !ok || breaking != 0 {
 		t.Errorf("changeCounts[breaking] is missing or %d, want 0", breaking)
 	}
-	for _, key := range []string{"removed", "changed", "deprecated", "annotation"} {
-		if _, present := decoded[key]; !present {
-			t.Errorf("changeCounts[%s] is missing, want 0", key)
+	if len(changeTypeCounts) != 4 || changeTypeCounts["added"] != 1 {
+		t.Errorf("changeTypeCounts are %v, want only change-type keys with added 1", changeTypeCounts)
+	}
+	for _, key := range []string{"removed", "changed", "deprecated"} {
+		if _, present := changeTypeCounts[key]; !present {
+			t.Errorf("changeTypeCounts[%s] is missing, want 0", key)
 		}
 	}
 }
 
-func marshalChangeCounts(t *testing.T, counts map[string]int) map[string]int {
+func marshalChangeCounts(t *testing.T, counts map[string]int) (map[string]int, map[string]int) {
 	t.Helper()
 	summary := entity.MakeChangeSummaryView(entity.LibraryVersionComparisonEntity{ChangeCounts: counts})
 	body, err := json.Marshal(summary)
@@ -746,23 +758,37 @@ func marshalChangeCounts(t *testing.T, counts map[string]int) map[string]int {
 		t.Fatalf("marshal failed: %v", err)
 	}
 	var decoded struct {
-		ChangeCounts map[string]int `json:"changeCounts"`
+		ChangeCounts     map[string]int `json:"changeCounts"`
+		ChangeTypeCounts map[string]int `json:"changeTypeCounts"`
 	}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
-	return decoded.ChangeCounts
+	return decoded.ChangeCounts, decoded.ChangeTypeCounts
 }
 
-func assertZeroChangeCounts(t *testing.T, counts map[string]int) {
+func assertZeroSeverityCounts(t *testing.T, counts map[string]int) {
 	t.Helper()
-	want := view.ChangeCountsOrZero(nil)
+	want := view.SeverityCountsOrZero(nil)
 	if len(counts) != len(want) {
-		t.Fatalf("changeCounts are %v, want every key at zero", counts)
+		t.Fatalf("changeCounts are %v, want every severity key at zero", counts)
 	}
 	for key, value := range want {
 		if counts[key] != value {
 			t.Errorf("changeCounts[%s] is %d, want 0", key, counts[key])
+		}
+	}
+}
+
+func assertZeroChangeTypeCounts(t *testing.T, counts map[string]int) {
+	t.Helper()
+	want := view.ChangeTypeCountsOrZero(nil)
+	if len(counts) != len(want) {
+		t.Fatalf("changeTypeCounts are %v, want every change-type key at zero", counts)
+	}
+	for key, value := range want {
+		if counts[key] != value {
+			t.Errorf("changeTypeCounts[%s] is %d, want %d", key, counts[key], value)
 		}
 	}
 }

@@ -42,28 +42,51 @@ type ChangeSummary struct {
 	PreviousLibraryId string         `json:"previousLibraryId"`
 	PreviousVersion   string         `json:"previousVersion"`
 	ChangeCounts      map[string]int `json:"changeCounts"`
+	ChangeTypeCounts  map[string]int `json:"changeTypeCounts"`
 	OpenCount         int            `json:"openCount"`
 	NoContent         bool           `json:"noContent"`
 	BuilderVersion    string         `json:"builderVersion,omitempty"`
 	LastActive        time.Time      `json:"lastActive"`
 }
 
-// ChangeCountsOrZero returns counts with every counted change type and severity present.
-// A key that did not occur is 0.
-func ChangeCountsOrZero(counts map[string]int) map[string]int {
+// SeverityCountsOrZero returns counts for every severity. A severity that did not occur is 0.
+func SeverityCountsOrZero(counts map[string]int) map[string]int {
 	filled := map[string]int{
-		string(ChangeTypeAdded):           0,
-		string(ChangeTypeRemoved):         0,
-		string(ChangeTypeChanged):         0,
-		string(ChangeTypeDeprecated):      0,
 		string(ChangeSeverityBreaking):    0,
 		string(ChangeSeverityNonBreaking): 0,
 		string(ChangeSeverityAnnotation):  0,
 	}
 	for key, value := range counts {
-		filled[key] = value
+		if _, ok := filled[key]; ok {
+			filled[key] = value
+		}
 	}
 	return filled
+}
+
+// ChangeTypeCountsOrZero returns counts for every change type. A type that did not occur is 0.
+func ChangeTypeCountsOrZero(counts map[string]int) map[string]int {
+	filled := map[string]int{
+		string(ChangeTypeAdded):      0,
+		string(ChangeTypeRemoved):    0,
+		string(ChangeTypeChanged):    0,
+		string(ChangeTypeDeprecated): 0,
+	}
+	for key, value := range counts {
+		if _, ok := filled[key]; ok {
+			filled[key] = value
+		}
+	}
+	return filled
+}
+
+// ComparisonCountsOrZero keeps both count dimensions in the existing persisted JSON map.
+func ComparisonCountsOrZero(severities, changeTypes map[string]int) map[string]int {
+	counts := SeverityCountsOrZero(severities)
+	for key, value := range ChangeTypeCountsOrZero(changeTypes) {
+		counts[key] = value
+	}
+	return counts
 }
 
 type Change struct {
