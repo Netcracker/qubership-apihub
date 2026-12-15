@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ type LibraryVersionRepository interface {
 	// ListVersionNames returns every version of the library that is not soft-deleted, whatever its status.
 	ListVersionNames(ctx context.Context, libraryId string) ([]string, error)
 	List(ctx context.Context, libraryId string, req view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error)
-	// ListLatestReleases returns the newest release version of each library, by created_at descending.
+	// ListLatestReleases returns the highest release version of each library by Maven version order.
 	ListLatestReleases(ctx context.Context, libraryIds []string) ([]entity.LibraryVersionEntity, error)
 	// Patch updates status, labels, or both. A nil argument leaves that column unchanged.
 	Patch(ctx context.Context, libraryId, version string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error)
@@ -107,7 +108,7 @@ func (l libraryVersionRepositoryImpl) ListLatestReleases(ctx context.Context, li
 	}
 	result := make([]entity.LibraryVersionEntity, 0)
 	_, err := l.cp.GetConnection().WithContext(ctx).Query(&result, `
-		SELECT DISTINCT ON (library_id)
+		SELECT
 			library_id, version, previous_version, status, labels, metadata,
 			created_at, created_by, class_count, interface_count, enum_count,
 			annotation_type_count, deleted_at, deleted_by
@@ -120,7 +121,28 @@ func (l libraryVersionRepositoryImpl) ListLatestReleases(ctx context.Context, li
 	if err != nil && err != pg.ErrNoRows {
 		return nil, err
 	}
-	return result, nil
+	return selectLatestReleasesByMavenVersion(result), nil
+}
+
+func selectLatestReleasesByMavenVersion(releases []entity.LibraryVersionEntity) []entity.LibraryVersionEntity {
+	latestByLibrary := make(map[string]entity.LibraryVersionEntity, len(releases))
+	for _, release := range releases {
+		latest, exists := latestByLibrary[release.LibraryId]
+		if !exists {
+			latestByLibrary[release.LibraryId] = release
+			continue
+		}
+		comparison := utils.CompareMavenVersions(release.Version, latest.Version)
+		if comparison > 0 || (comparison == 0 && release.CreatedAt.After(latest.CreatedAt)) {
+			latestByLibrary[release.LibraryId] = release
+		}
+	}
+	result := make([]entity.LibraryVersionEntity, 0, len(latestByLibrary))
+	for _, release := range latestByLibrary {
+		result = append(result, release)
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].LibraryId < result[j].LibraryId })
+	return result
 }
 
 func (l libraryVersionRepositoryImpl) Patch(ctx context.Context, libraryId, version string, status *view.VersionStatus, labels *[]string) (*entity.LibraryVersionEntity, error) {
