@@ -1,9 +1,14 @@
 package utils
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
+)
 
-// SignatureTypeRef is one fully-qualified Java type token extracted from a japicmp member signature.
-// Byte offsets match the API signature string; they are safe for ASCII type names.
+// SignatureTypeRef is one Java type token extracted from a japicmp member signature. Offsets count UTF-16
+// code units so they align with JavaScript string indexing.
 type SignatureTypeRef struct {
 	Start         int
 	End           int
@@ -23,20 +28,25 @@ var javaPrimitiveTypes = map[string]struct{}{
 }
 
 // ExtractSignatureTypeRefs finds Java type names in a japicmp method, constructor, or field signature.
-// Primitive types and simple identifiers without a package segment are omitted.
-func ExtractSignatureTypeRefs(signature string) []SignatureTypeRef {
+// Primitive types are omitted. Simple identifiers are retained for inventory matching by the caller.
+func ExtractSignatureTypeRefs(signature string, isKnownType func(string) bool) []SignatureTypeRef {
 	if signature == "" {
 		return nil
 	}
 	var refs []SignatureTypeRef
-	collectTypeRefs(signature, 0, len(signature), &refs)
+	collectTypeRefs(signature, 0, len(signature), isKnownType, &refs)
+	for i := range refs {
+		refs[i].Start = utf16Offset(signature, refs[i].Start)
+		refs[i].End = utf16Offset(signature, refs[i].End)
+	}
 	return refs
 }
 
-func collectTypeRefs(s string, start, end int, refs *[]SignatureTypeRef) {
+func collectTypeRefs(s string, start, end int, isKnownType func(string) bool, refs *[]SignatureTypeRef) {
 	for i := start; i < end; {
-		if !isJavaIdentStart(s[i]) {
-			i++
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if !isJavaIdentStart(r) {
+			i += size
 			continue
 		}
 		typeEnd, qualifiedName := scanJavaType(s, i, end)
@@ -44,7 +54,7 @@ func collectTypeRefs(s string, start, end int, refs *[]SignatureTypeRef) {
 			i++
 			continue
 		}
-		if isLinkableTypeName(qualifiedName) {
+		if isLinkableTypeName(qualifiedName, isKnownType) {
 			nameEnd := i + len(qualifiedName)
 			*refs = append(*refs, SignatureTypeRef{
 				Start:         i,
@@ -57,7 +67,7 @@ func collectTypeRefs(s string, start, end int, refs *[]SignatureTypeRef) {
 		if genericOpen >= 0 {
 			genericClose := indexMatchingAngle(s, genericOpen, typeEnd)
 			if genericClose > genericOpen {
-				collectTypeRefs(s, genericOpen+1, genericClose, refs)
+				collectTypeRefs(s, genericOpen+1, genericClose, isKnownType, refs)
 			}
 		}
 		i = typeEnd
@@ -68,11 +78,19 @@ func scanJavaType(s string, start, end int) (int, string) {
 	i := start
 	nameEnd := start
 	for {
-		if i >= end || !isJavaIdentStart(s[i]) {
+		if i >= end {
 			break
 		}
-		for i < end && isJavaIdentChar(s[i]) {
-			i++
+		r, size := utf8.DecodeRuneInString(s[i:end])
+		if !isJavaIdentStart(r) {
+			break
+		}
+		for i < end {
+			r, size = utf8.DecodeRuneInString(s[i:end])
+			if !isJavaIdentChar(r) {
+				break
+			}
+			i += size
 		}
 		nameEnd = i
 		if i < end && (s[i] == '.' || s[i] == '$') {
@@ -138,20 +156,27 @@ func indexMatchingAngle(s string, open, limit int) int {
 	return -1
 }
 
-func isLinkableTypeName(name string) bool {
+func isLinkableTypeName(name string, isKnownType func(string) bool) bool {
 	if name == "" {
 		return false
 	}
 	if _, isPrimitive := javaPrimitiveTypes[name]; isPrimitive {
 		return false
 	}
-	return strings.Contains(name, ".") || strings.Contains(name, "$")
+	if strings.ContainsAny(name, ".$") {
+		return true
+	}
+	return isKnownType != nil && isKnownType(name)
 }
 
-func isJavaIdentStart(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b == '$'
+func isJavaIdentStart(r rune) bool {
+	return unicode.IsLetter(r) || unicode.Is(unicode.Nl, r) || unicode.Is(unicode.Sc, r) || unicode.Is(unicode.Pc, r) || r == '$' || r == '_'
 }
 
-func isJavaIdentChar(b byte) bool {
-	return isJavaIdentStart(b) || (b >= '0' && b <= '9')
+func isJavaIdentChar(r rune) bool {
+	return isJavaIdentStart(r) || unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Mc, r) || unicode.Is(unicode.Nd, r) || unicode.Is(unicode.Cf, r)
+}
+
+func utf16Offset(s string, byteOffset int) int {
+	return len(utf16.Encode([]rune(s[:byteOffset])))
 }
