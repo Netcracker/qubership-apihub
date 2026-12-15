@@ -32,6 +32,7 @@ guesses.
 | `backend/portal-backend/**` | `apihub-backend-self-review` (it starts from `apihub-go-self-review`), `apihub-backend-developer` | error codes, `main.go` wiring, SQL migrations, OpenAPI files under `docs/api/` |
 | `backend/portal-backend/**` with config, env, ports, or startup changes | `apihub-deployment-followup` | Helm, Compose, and `docs/configuration-reference.md` updated in the same pull request |
 | REST contract changes (`docs/api/*.yaml`, controllers) | `postman-e2e-followup` | Newman collections that need new or changed requests |
+| `backend/*/docs/api/*.yaml` | `apihub-openapi-authoring` | descriptions that break the rules in `docs/development/api-guidelines.md` |
 | `backend/agent/**` | `apihub-agent-developer`, `apihub-go-self-review` | discovery runners, no database |
 | other Go modules under `backend/` | `apihub-go-developer`, `apihub-go-self-review` | the same Go rules |
 | a new module under `backend/` | `apihub-add-go-service` | every place that lists services |

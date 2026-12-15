@@ -29,7 +29,7 @@ Applies to **bug fixes and new features**.
 - Use **`exception.CustomError`** for client-facing API errors (see **API errors** below). Use plain `error` for internal layers when the controller already translates failures.
 - **Fail fast** on fatal startup wiring (`log.Fatalf` / `panic` patterns already used in `main.go` for migration failure, missing Spectral binary, auth setup, etc.).
 - **Log errors** at ERROR for unrecoverable failures; DEBUG for expected client errors passed through `RespondWithCustomError`.
-- Background workers (`DocTaskProcessor`, `VersionTaskProcessor`) must mark tasks failed in DB and log the cause — do not leave tasks stuck in an ambiguous state without logging.
+- Background workers (`DocTaskProcessor`, `VersionTaskProcessor`, `ScoringTaskProcessor`) must mark tasks failed in DB and log the cause — do not leave tasks stuck in an ambiguous state without logging.
 
 ### Before submitting a bug-fix diff
 
@@ -60,7 +60,7 @@ This service is a module of the **qubership-apihub** monorepo. The neighbors are
 | Module | Relationship |
 |--------|----------------|
 | `backend/portal-backend` | Runtime dependency — fetches packages, versions, documents, and auth via `client/apihub.go` using `technicalParameters.apihub.url` and `technicalParameters.apihub.accessToken` from `config.yaml`. REST contract changes there may require linter client or behaviour updates. The portal reaches this service through its `extensions` config. |
-| `frontend/ui` | Consumes linter REST endpoints for validation summaries and scoring in the portal SPA. |
+| `frontend/ui` | Consumes linter REST endpoints for validation summaries in the portal SPA. It does not call the scoring endpoints; their consumer is an external process. |
 | `backend/commons-go` | Shared library (`api-spec-exposer`). Keep `go.mod` in step with the workspace (`go work sync`). |
 | `deploy/helm-templates/`, `deploy/docker-compose/` | Deployment of this service; update them and `docs/configuration-reference.md` when config or ports change. |
 
@@ -89,9 +89,31 @@ When a change affects REST contracts or integration behaviour, update the neighb
 ### Validation pipeline
 
 1. **Trigger** — POST validation, bulk validation, or Olric `"version-published"` event (`PublishEventListener`).
-2. **Version task** — `VersionTaskProcessor` loads documents from APIHUB, creates per-document lint tasks per enabled linter/ruleset.
-3. **Document task** — `DocTaskProcessor` worker pool downloads raw spec, runs Spectral and/or AI linter, caches by content hash + ruleset, persists results.
-4. **Scoring** — after version lint completes, `ScoringService` may compute version-level quality score (see `service/scoring.go`).
+   A trigger only queues the validation process. It must not reset the stored results: until the process starts, the
+   summary and the score keep showing the previous validation. This is part of the REST contract of the validation
+   operation.
+2. **Validation process** — `service/validation_process_worker.go` starts the validation processes. A query that
+   claims a version lint or scoring task must require its validation process to be in `processing`, so that the lint
+   result and the score of a revision come from one validation process.
+3. **Version task** — `VersionTaskProcessor` loads documents from APIHUB, creates per-document lint tasks per enabled
+   linter/ruleset. A new lint write must be refused, as the existing ones are, when its executor no longer owns the
+   task: otherwise an executor that lost the task to another executor, or that writes after its version lint task
+   has ended, overwrites a newer result. A refused write must not increment `restart_count`.
+4. **Document task** — `DocTaskProcessor` worker pool downloads raw spec, runs Spectral and/or AI linter, caches by content hash + ruleset, persists results.
+5. **Scoring** — `ScoringTaskProcessor` (`service/scoring_task_processor.go`) calculates the score. The scoring
+   contract is in `docs/api/linter_service_api.yaml`.
+
+   Code that ends a scoring task together with its score must write the same value to `status` of the task and to
+   `process_details.processStatus` of the score, because the validation process takes its status from its tasks.
+
+   A new score write must be refused, as the existing ones are, when the task was claimed again while the attempt
+   was running, or when the score belongs to another validation process: otherwise the attempt overwrites the score
+   of a newer attempt or a newer validation. The same executor can claim the task again after its lease expired.
+   A refused write must not increment `restart_count`.
+
+   Code that increments `restart_count` without writing `ScoringAttemptErrors`, as a claim of a task whose lease
+   expired does, must set `last_attempt_errors` to `NULL`; otherwise `failScoringTask` copies the error of an earlier
+   attempt to a check.
 
 ### Linter engines
 
@@ -132,7 +154,8 @@ Detailed rules apply via deployed `.cursor/rules/` and `.claude/rules/` (from AP
 ## REST API and OpenAPI
 
 - Follow **API-first**: update `docs/api/linter_service_api.yaml` (and `admin_api.yaml` if admin endpoints change) when REST contract changes.
-- Prefer **v2** endpoints for new summary/detail behaviour; v1 paths marked deprecated in code — do not extend deprecated handlers unless fixing a bug.
+- Add new behaviour to the current versions: **v3** for the validation summary, **v2** for the document details.
+  Do not extend deprecated handlers unless fixing a bug.
 - Service exposes its own specs via api-spec-exposer from `technicalParameters.apiSpecDirectory`; if it is empty, the service uses `<technicalParameters.basePath>/api` (see `main.go` discovery block).
 - Avoid breaking public API changes without explicit product approval.
 

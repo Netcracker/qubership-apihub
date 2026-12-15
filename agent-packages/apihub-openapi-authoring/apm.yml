@@ -1,0 +1,6 @@
+name: apihub-openapi-authoring
+version: 0.1.0
+description: How to write the descriptions in the OpenAPI specifications of the backend services
+author: Qubership
+dependencies:
+  apm: []

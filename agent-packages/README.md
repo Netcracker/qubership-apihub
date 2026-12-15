@@ -16,6 +16,7 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `apihub-landing-refresh` | `apihub-landing-refresh/` | Refresh versions, release cards, and links of the landing in `sites/landing/` |
 | `apihub-release-announce` | `apihub-release-announce/` | Announce a published product release: landing on `develop`, Mattermost post, poster |
 | `apihub-adr` | `apihub-adr/` | When a change needs an architecture decision record in `docs/internal/adr/` |
+| `apihub-openapi-authoring` | `apihub-openapi-authoring/` | Descriptions in the OpenAPI specifications under `backend/*/docs/api/` |
 | `analyze-migration` | `analyze-migration/` | Analyse an APIHub operations migration and investigate build errors |
 | `apihub-dependency-update-review` | `apihub-dependency-update-review/` | Review dependency update PRs, research compatibility, and submit review decisions |
 | `apihub-design-authoring` | `apihub-design-authoring/` | T1/T2/T3 FD, Figma mockups, mockup sync, API trace |

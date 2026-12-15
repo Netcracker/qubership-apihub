@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-14T12:03:55.107306+00:00'
+generated_at: '2026-12-15T07:07:47.960855+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - agent-skills
@@ -794,16 +794,16 @@ dependencies:
     .agents/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
     .agents/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
     .agents/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .agents/skills/apihub-pr-review/SKILL.md: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+    .agents/skills/apihub-pr-review/SKILL.md: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
     .agents/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
     .claude/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
     .claude/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
     .claude/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .claude/skills/apihub-pr-review/SKILL.md: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+    .claude/skills/apihub-pr-review/SKILL.md: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
     .claude/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
   source: local
   local_path: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:21091d2a846e40fb32a586b084c762d7253b587ba5785d1bd3f920326122380e
+  content_hash: sha256:d09441955d600aa5218ba2b5d87318d6c2a3fadbbbc84434f0e5a818511a7735
 - repo_url: _local/apihub-backend-developer
   name: apihub-backend-developer
   version: 0.2.0
@@ -1068,6 +1068,25 @@ dependencies:
   source: local
   local_path: ./frontend/ui/agent-packages/apihub-mui-coding
   content_hash: sha256:095ab605301077e822138244d9c3c9d6dadef062082d3025f739339cd0e1df8e
+- repo_url: _local/apihub-openapi-authoring
+  name: apihub-openapi-authoring
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/apihub-openapi-authoring
+  - .agents/skills/apihub-openapi-authoring/SKILL.md
+  - .claude/rules/apihub-openapi-authoring.md
+  - .claude/skills/apihub-openapi-authoring
+  - .claude/skills/apihub-openapi-authoring/SKILL.md
+  - .cursor/rules/apihub-openapi-authoring.mdc
+  deployed_file_hashes:
+    .agents/skills/apihub-openapi-authoring/SKILL.md: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+    .claude/rules/apihub-openapi-authoring.md: sha256:43d565a6a7a47e382bf4440a94823a1233900962311c8801de2fac4177f4683c
+    .claude/skills/apihub-openapi-authoring/SKILL.md: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+    .cursor/rules/apihub-openapi-authoring.mdc: sha256:58c5f38dbf98159f42b1122c6da6e0c5e572ef9272e697c962a118889f88b86e
+  source: local
+  local_path: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:848f5be22e231a334f6505738b0ec501d48e671994312f5dc224b001b20b42a3
 - repo_url: _local/apihub-react-coding
   name: apihub-react-coding
   version: 1.0.0
@@ -3237,6 +3256,24 @@ deployments:
   content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/apihub-openapi-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/apihub-openapi-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/apihub-pr-review
   runtime: null
   scope: project
@@ -3252,7 +3289,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+  content_hash: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/apihub-react-coding
@@ -4099,6 +4136,15 @@ deployments:
   - ./frontend/ui/agent-packages/apihub-mui-coding
   active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
   content_hash: sha256:3605889b95377c851e1ae8a40db668d5f7768bc714bd278c9266a3c95ba6e3fb
+- kind: project-relative
+  target: claude
+  value: .claude/rules/apihub-openapi-authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:43d565a6a7a47e382bf4440a94823a1233900962311c8801de2fac4177f4683c
 - kind: project-relative
   target: claude
   value: .claude/rules/apihub-react-coding.md
@@ -5910,6 +5956,24 @@ deployments:
   content_hash: sha256:671dcc3cabf77e287848ff6502fa84757942e0627787f6def473403b188bab22
 - kind: project-relative
   target: claude
+  value: .claude/skills/apihub-openapi-authoring
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apihub-openapi-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:af3ca345bec3932d05b3e95e8f80fe5cc08b22c92f3cb850a18c357b2d431de1
+- kind: project-relative
+  target: claude
   value: .claude/skills/apihub-pr-review
   runtime: null
   scope: project
@@ -5925,7 +5989,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+  content_hash: sha256:4262ea34b506c4005909eb478386d55d74b975ad9e96ac5ac996dda15daf4381
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-react-coding
@@ -6772,6 +6836,15 @@ deployments:
   - ./frontend/ui/agent-packages/apihub-mui-coding
   active_owner: ./frontend/ui/agent-packages/apihub-mui-coding
   content_hash: sha256:8660a9a963537dd903bdaa1c494831dc3a98a54fd277b35e8fc8b0fe1322ed90
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/apihub-openapi-authoring.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/apihub-openapi-authoring
+  active_owner: ./agent-packages/apihub-openapi-authoring
+  content_hash: sha256:58c5f38dbf98159f42b1122c6da6e0c5e572ef9272e697c962a118889f88b86e
 - kind: project-relative
   target: cursor
   value: .cursor/rules/apihub-react-coding.mdc
