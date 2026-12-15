@@ -36,6 +36,17 @@ func TestApiChangeKindFallsBackToClass(t *testing.T) {
 	}
 }
 
+func TestApiChangeKindRecognizesRecord(t *testing.T) {
+	change := ApiChange{
+		ClassName:   "com.example.Point",
+		ElementType: ElementTypeRecord,
+		ClassKind:   ElementTypeRecord,
+	}
+	if got := change.Kind(); got != ClassKindRecord {
+		t.Errorf("got kind %q, want %q", got, ClassKindRecord)
+	}
+}
+
 func TestApiChangeDeprecatedPrefersExplicitFlag(t *testing.T) {
 	flag := false
 	change := ApiChange{

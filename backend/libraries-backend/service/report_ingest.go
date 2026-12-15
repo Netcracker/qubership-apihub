@@ -50,6 +50,7 @@ func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *vi
 			InterfaceCount:      statistics.InterfaceCount,
 			EnumCount:           statistics.EnumCount,
 			AnnotationTypeCount: statistics.AnnotationTypeCount,
+			RecordCount:         statistics.RecordCount,
 		},
 		Content:     content,
 		BuildResult: resultZip,
@@ -89,8 +90,7 @@ func metadataStrings(metadata map[string]interface{}, key string) []string {
 	return nil
 }
 
-// classStatistics totals the classes by kind, nested ones included. A record is not counted: the statistics
-// name only the four kinds a report carries.
+// classStatistics totals the classes by kind, nested ones included.
 func classStatistics(classes []entity.LibraryClassEntity) view.LibraryVersionStatistics {
 	var statistics view.LibraryVersionStatistics
 	for _, class := range classes {
@@ -103,6 +103,8 @@ func classStatistics(classes []entity.LibraryClassEntity) view.LibraryVersionSta
 			statistics.EnumCount++
 		case view.ClassKindAnnotation:
 			statistics.AnnotationTypeCount++
+		case view.ClassKindRecord:
+			statistics.RecordCount++
 		}
 	}
 	return statistics

@@ -36,9 +36,8 @@ type ArtifactReport struct {
 type ApiChange struct {
 	ClassName   string `json:"className"`
 	ElementType string `json:"elementType,omitempty"`
-	// ClassKind is japicmp's class type of the class this entry belongs to: CLASS, INTERFACE, ENUM, or
-	// ANNOTATION. Unlike elementType, it stays the same on a member entry, which is what tells an interface
-	// method from a class method.
+	// ClassKind is japicmp's class type of the class this entry belongs to. Unlike elementType, it stays the
+	// same on a member entry, which is what tells an interface method from a class method.
 	ClassKind string `json:"classKind,omitempty"`
 	// Member is the display signature of a method, constructor, or field; empty for a class-level entry.
 	Member           string     `json:"member,omitempty"`
@@ -72,13 +71,13 @@ type UsageRef struct {
 	Classes []string `json:"classes,omitempty"`
 }
 
-// elementType values jdiff emits. Class-level entries carry japicmp's JApiClassType; a record is reported
-// as a class, so ClassKindRecord never arrives from a report.
+// elementType values jdiff emits. Class-level entries carry japicmp's JApiClassType.
 const (
 	ElementTypeClass       = "CLASS"
 	ElementTypeInterface   = "INTERFACE"
 	ElementTypeEnum        = "ENUM"
 	ElementTypeAnnotation  = "ANNOTATION"
+	ElementTypeRecord      = "RECORD"
 	ElementTypeMethod      = "METHOD"
 	ElementTypeConstructor = "CONSTRUCTOR"
 	ElementTypeField       = "FIELD"
@@ -127,6 +126,8 @@ func classKindOf(classType string) ClassKind {
 		return ClassKindEnum
 	case ElementTypeAnnotation:
 		return ClassKindAnnotation
+	case ElementTypeRecord:
+		return ClassKindRecord
 	}
 	return ClassKindClass
 }

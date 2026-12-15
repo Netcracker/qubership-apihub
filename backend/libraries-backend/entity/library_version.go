@@ -22,6 +22,7 @@ type LibraryVersionEntity struct {
 	InterfaceCount      int        `pg:"interface_count,type:integer,use_zero"`
 	EnumCount           int        `pg:"enum_count,type:integer,use_zero"`
 	AnnotationTypeCount int        `pg:"annotation_type_count,type:integer,use_zero"`
+	RecordCount         int        `pg:"record_count,type:integer,use_zero"`
 	DeletedAt           *time.Time `pg:"deleted_at,type:timestamp without time zone"`
 	DeletedBy           string     `pg:"deleted_by,type:varchar"`
 }
@@ -41,6 +42,7 @@ func MakeLibraryVersionView(ent LibraryVersionEntity, createdBy view.LibraryVers
 			InterfaceCount:      ent.InterfaceCount,
 			EnumCount:           ent.EnumCount,
 			AnnotationTypeCount: ent.AnnotationTypeCount,
+			RecordCount:         ent.RecordCount,
 		},
 	}
 }

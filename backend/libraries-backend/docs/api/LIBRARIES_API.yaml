@@ -2091,6 +2091,7 @@ components:
         - interfaceCount
         - enumCount
         - annotationTypeCount
+        - recordCount
       properties:
         classCount:
           type: integer
@@ -2104,6 +2105,9 @@ components:
         annotationTypeCount:
           type: integer
           description: Total number of annotation types.
+        recordCount:
+          type: integer
+          description: Total number of records.
     AvailableVersions:
       type: object
       required:

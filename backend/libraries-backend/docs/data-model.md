@@ -1,8 +1,8 @@
 # libraries-backend — data model
 
-Status: implemented. The schema below is what
-[`resources/migrations/1_init.up.sql`](../resources/migrations/1_init.up.sql) creates; read that file for the
-authoritative definition and this one for the reasoning. The
+Status: implemented. The initial schema is created by
+[`resources/migrations/1_init.up.sql`](../resources/migrations/1_init.up.sql) and updated by later migrations; read the
+migrations for the authoritative definition and this document for the reasoning. The
 [Deviations](#deviations-in-the-implemented-schema) section lists where the two differ on purpose.
 
 This document describes the PostgreSQL schema of `libraries-backend`, the service that tracks external
@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS library_version (
     interface_count       integer NOT NULL DEFAULT 0,
     enum_count            integer NOT NULL DEFAULT 0,
     annotation_type_count integer NOT NULL DEFAULT 0,
+    record_count          integer NOT NULL DEFAULT 0,
     deleted_at       timestamp without time zone,
     deleted_by       character varying,
     CONSTRAINT pk_library_version PRIMARY KEY (library_id, version),

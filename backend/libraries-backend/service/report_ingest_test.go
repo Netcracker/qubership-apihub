@@ -657,6 +657,54 @@ func TestMakeImportResult(t *testing.T) {
 	}
 }
 
+func TestMakeImportResultCountsAllClassKinds(t *testing.T) {
+	build := entity.BuildEntity{
+		BuildId:   "build-records",
+		LibraryId: "lib-1",
+		Version:   "1.0.0",
+		Metadata: map[string]interface{}{
+			view.BuildMetadataVersionStatus: string(view.VersionStatusRelease),
+		},
+	}
+	classes := []struct {
+		className string
+		kind      string
+	}{
+		{"com.example.Service", "CLASS"},
+		{"com.example.Contract", "INTERFACE"},
+		{"com.example.State", "ENUM"},
+		{"com.example.Marked", "ANNOTATION"},
+		{"com.example.Point", "RECORD"},
+		{"com.example.Coordinate", "RECORD"},
+	}
+	changes := make([]view.ApiChange, 0, len(classes))
+	for _, class := range classes {
+		changes = append(changes, view.ApiChange{
+			ClassName:   class.className,
+			ElementType: class.kind,
+			ClassKind:   class.kind,
+			Status:      view.ChangeStatusUnchanged,
+		})
+	}
+
+	result, err := makeImportResult(build, view.DiffReport{
+		Artifacts: []view.ArtifactReport{{Changes: changes}},
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("makeImportResult failed: %v", err)
+	}
+	statistics := result.Version
+	if statistics.ClassCount != 1 || statistics.InterfaceCount != 1 || statistics.EnumCount != 1 ||
+		statistics.AnnotationTypeCount != 1 || statistics.RecordCount != 2 {
+		t.Errorf("unexpected statistics: %+v", statistics)
+	}
+	total := statistics.ClassCount + statistics.InterfaceCount + statistics.EnumCount +
+		statistics.AnnotationTypeCount + statistics.RecordCount
+	if total != len(classes) {
+		t.Errorf("statistics total is %d, want %d", total, len(classes))
+	}
+}
+
 func TestMakeImportResultWithoutDiff(t *testing.T) {
 	build := entity.BuildEntity{
 		BuildId:   "build-1",

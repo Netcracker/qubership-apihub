@@ -108,6 +108,7 @@ type LibraryVersionStatistics struct {
 	InterfaceCount      int `json:"interfaceCount"`
 	EnumCount           int `json:"enumCount"`
 	AnnotationTypeCount int `json:"annotationTypeCount"`
+	RecordCount         int `json:"recordCount"`
 }
 
 type LibraryVersions struct {

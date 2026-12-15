@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS public.library_version
     interface_count integer DEFAULT 0 NOT NULL,
     enum_count integer DEFAULT 0 NOT NULL,
     annotation_type_count integer DEFAULT 0 NOT NULL,
+    record_count integer DEFAULT 0 NOT NULL,
     deleted_at timestamp without time zone,
     deleted_by varchar,
     CONSTRAINT pk_library_version PRIMARY KEY (library_id, version),
