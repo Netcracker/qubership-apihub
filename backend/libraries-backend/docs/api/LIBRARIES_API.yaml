@@ -115,10 +115,9 @@ paths:
     get:
       tags:
         - Registries
-        - Admin
       summary: Get configured registries
       description: |
-        List the external registries (Maven, npm, Go module hosts) this service is configured to track.
+        Any authenticated user can list the external registries (Maven, npm, Go module hosts) this service tracks.
         Credentials are never returned; they live in the service's config/secret store, keyed by `registryId`.
       operationId: getRegistries
       responses:
@@ -135,19 +134,16 @@ paths:
                       $ref: "#/components/schemas/Registry"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/registries/{registryId}/repositories":
     get:
       tags:
         - Repositories
-        - Admin
       summary: Get repositories
       description: |
-        List repositories configured for one registry. A repository groups libraries within that registry — a distinct
-        Maven repository, a Go module host path, or an npm registry scope.
+        Any authenticated user can list repositories configured for one registry. A repository groups libraries
+        within that registry — a distinct Maven repository, a Go module host path, or an npm registry scope.
       operationId: getRepositories
       parameters:
         - $ref: "#/components/parameters/registryId"
@@ -165,8 +161,6 @@ paths:
                       $ref: "#/components/schemas/Repository"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/activity":
