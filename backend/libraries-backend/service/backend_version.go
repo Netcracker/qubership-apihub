@@ -11,7 +11,7 @@ const (
 )
 
 // BackendVersionFromEnv returns the version of this image: <branch>.<commit>.<commit time>.
-// The variables come from the thin layer that CI adds to a branch tag (tools/ci/ref-overlay).
+// CI branch tags receive these variables from tools/ci/ref-overlay; local image builds can pass them as Docker args.
 func BackendVersionFromEnv() string {
 	return makeBackendVersion(os.Getenv(envGitBranch), os.Getenv(envGitHash), os.Getenv(envCommitTime))
 }

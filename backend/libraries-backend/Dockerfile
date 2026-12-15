@@ -34,7 +34,14 @@ RUN GOWORK=off GOSUMDB=off CGO_ENABLED=0 GOFLAGS=-mod=readonly go mod download &
 
 FROM ghcr.io/netcracker/qubership-core-base:2.5.10@sha256:51173b982248bb866b236f504579b71c0a9c4a41975b957595f9faa9ab3fb5d6
 
-# GIT_BRANCH, GIT_HASH, and COMMIT_TIME are added to the branch tag by tools/ci/ref-overlay, not to this image.
+# CI adds ref metadata to branch tags with tools/ci/ref-overlay; local builds can set these args directly.
+ARG GIT_BRANCH
+ARG GIT_HASH
+ARG COMMIT_TIME
+
+ENV GIT_BRANCH=${GIT_BRANCH} \
+    GIT_HASH=${GIT_HASH} \
+    COMMIT_TIME=${COMMIT_TIME}
 
 WORKDIR /app/qubership-apihub-libraries-backend
 

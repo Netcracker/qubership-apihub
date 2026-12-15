@@ -23,3 +23,12 @@ func TestMakeBackendVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestBackendVersionFromEnv(t *testing.T) {
+	t.Setenv(envGitBranch, "develop")
+	t.Setenv(envGitHash, "a1b2c3d")
+	t.Setenv(envCommitTime, "20261026104501")
+	if got := BackendVersionFromEnv(); got != "develop.a1b2c3d.20261026104501" {
+		t.Errorf("BackendVersionFromEnv() = %q, want build metadata version", got)
+	}
+}
