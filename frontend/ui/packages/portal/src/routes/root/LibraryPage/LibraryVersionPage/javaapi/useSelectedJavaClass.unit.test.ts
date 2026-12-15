@@ -21,13 +21,17 @@ const CLASSES: JavaApiClassListItem[] = ['Hidden', 'First', 'Second'].map(classN
 }))
 
 describe('useSelectedJavaClass', () => {
-  it.each([
+  test.each([
     ['Hidden', CLASSES.slice(1), 'Hidden'],
     ['Second', CLASSES.slice(1), 'Second'],
     ['Missing', CLASSES.slice(1), 'Missing'],
     ['Hidden', [], 'Hidden'],
     [null, CLASSES.slice(1), 'First'],
     [null, [], 'empty'],
+    ['', CLASSES.slice(1), 'First'],
+    ['   ', CLASSES.slice(1), 'First'],
+    ['', [], 'empty'],
+    ['   ', [], 'empty'],
   ])('resolves %s independently of the loaded classes', (selectedName, displayed, expected) => {
     const params = new URLSearchParams()
     if (selectedName !== null) params.set('javaClass', selectedName)

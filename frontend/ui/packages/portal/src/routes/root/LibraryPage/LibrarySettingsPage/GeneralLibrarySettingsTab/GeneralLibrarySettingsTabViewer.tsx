@@ -13,15 +13,13 @@ import { PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/ent
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 
 import { TitledValue } from '@portal/components/TitledValue'
-import { useShowSuccessNotification } from '../../../BasePage/Notification'
-import { useDeleteLibrary } from '../../../useLibrary'
-import { usePackage } from '../../../usePackage'
-import { hasLibraryPermission } from '../../libraryPermissions'
-import type { LibrarySettingsTabProps } from '../library-settings'
-import {
-  useEditableGeneralLibrarySettingsTabContent,
-  useSetEditableGeneralLibrarySettingsTabContent,
-} from './GeneralLibrarySettingsTab'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { useDeleteLibrary } from '@portal/routes/root/useLibrary'
+import { usePackage } from '@portal/routes/root/usePackage'
+import { hasLibraryPermission } from '@portal/routes/root/LibraryPage/libraryPermissions'
+import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
+
+type GeneralLibrarySettingsTabViewerProps = LibrarySettingsTabProps & Readonly<{ onEdit: () => void }>
 
 const DEFAULT_ROLE_LABELS = new Map([
   ['viewer', 'Viewer'],
@@ -29,10 +27,8 @@ const DEFAULT_ROLE_LABELS = new Map([
   ['admin', 'Admin'],
 ])
 
-export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo<LibrarySettingsTabProps>(
-  ({ library }) => {
-    const editable = useEditableGeneralLibrarySettingsTabContent()
-    const setEditable = useSetEditableGeneralLibrarySettingsTabContent()
+export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewerProps> = memo(
+  ({ library, onEdit }) => {
     const [parent] = usePackage({ packageKey: library.parentPackageId ?? '' })
     const [isDeleteOpen, setDeleteOpen] = useState(false)
     const { deleteLibrary, isLoading, isSuccess, error } = useDeleteLibrary(library.libraryId)
@@ -48,8 +44,6 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
       }
     }, [isSuccess, navigate, showSuccessNotification])
 
-    if (editable) return null
-
     return (
       <>
         <BodyCard
@@ -62,7 +56,7 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
                 disabled={isLoading || !hasLibraryPermission(library, CREATE_AND_UPDATE_PACKAGE_PERMISSION)}
                 disableHint={hasLibraryPermission(library, CREATE_AND_UPDATE_PACKAGE_PERMISSION)}
                 hint="You do not have permission to edit the library"
-                onClick={() => setEditable(true)}
+                onClick={onEdit}
                 data-testid="EditButton"
               />
               <ButtonWithHint
@@ -70,7 +64,7 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
                 color="error"
                 startIcon={<DeleteIcon />}
                 title="Delete"
-                disabled={!hasLibraryPermission(library, DELETE_PACKAGE_PERMISSION)}
+                disabled={isLoading || !hasLibraryPermission(library, DELETE_PACKAGE_PERMISSION)}
                 disableHint={hasLibraryPermission(library, DELETE_PACKAGE_PERMISSION)}
                 hint="You do not have permission to delete the library"
                 onClick={() => setDeleteOpen(true)}
@@ -135,7 +129,7 @@ export const GeneralLibrarySettingsTabViewer: FC<LibrarySettingsTabProps> = memo
           loading={isLoading}
           confirmButtonName="Delete"
           onConfirm={deleteLibrary}
-          onCancel={() => setDeleteOpen(false)}
+          onCancel={() => { if (!isLoading) setDeleteOpen(false) }}
         />
       </>
     )

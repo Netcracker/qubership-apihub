@@ -1,10 +1,10 @@
 import { Link } from '@mui/material'
-import type { FC } from 'react'
+import { type FC, memo } from 'react'
 import { NavLink } from 'react-router'
 
 import type { NavigationLinkProps } from '@netcracker/qubership-apihub-api-doc-viewer'
 
-export const JavaClassNavigationLink: FC<NavigationLinkProps> = ({
+export const DocViewerNavigationLink: FC<NavigationLinkProps> = memo<NavigationLinkProps>(({
   href,
   className,
   title,
@@ -13,5 +13,5 @@ export const JavaClassNavigationLink: FC<NavigationLinkProps> = ({
   <Link component={NavLink} to={href} className={className} title={title}>
     {children}
   </Link>
-)
-JavaClassNavigationLink.displayName = 'JavaClassNavigationLink'
+))
+DocViewerNavigationLink.displayName = 'DocViewerNavigationLink'

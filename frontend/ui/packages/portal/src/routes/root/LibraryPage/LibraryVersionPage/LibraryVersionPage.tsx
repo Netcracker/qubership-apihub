@@ -13,9 +13,9 @@ import {
   CONTRACTS_PAGE,
   OVERVIEW_PAGE,
   SUMMARY_PAGE,
-} from '../../../../routes'
-import { useLibrary } from '../../useLibrary'
-import { useLibraryVersion } from '../useLibraryVersions'
+} from '@portal/routes'
+import { useLibrary } from '@portal/routes/root/useLibrary'
+import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { getPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryVersionPath, type LibraryVersionPageProps, type LibraryVersionPageRoute } from './libraryVersion'
 import { LibraryChangesTab } from './LibraryChangesTab'

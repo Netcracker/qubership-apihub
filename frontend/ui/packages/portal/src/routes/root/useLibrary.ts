@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -175,10 +176,10 @@ export function useDisfavorLibrary(): DisfavorLibraryResult {
 
 export function useInvalidateLibrary(): InvalidateLibrary {
   const queryClient = useQueryClient()
-  return async libraryId => {
+  return useCallback(async libraryId => {
     await queryClient.invalidateQueries({ queryKey: libraryQueryKey(libraryId) })
     queryClient.removeQueries({ queryKey: libraryQueryKey(libraryId), type: 'inactive' })
-  }
+  }, [queryClient])
 }
 
 export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {

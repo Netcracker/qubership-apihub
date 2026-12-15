@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import { LibraryBuildStatuses } from '@portal/entities/libraries'
-import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { useShowErrorNotification, useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { useInvalidateLibraryJavaApi } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaApi'
 import { useLibraryBuildStatus } from './api/usePublishLibraryVersion'
 import { useInvalidateLibraryVersions } from './useLibraryVersions'
@@ -21,6 +21,8 @@ export function useLibraryVersionPublicationStatus(
   const invalidateVersions = useInvalidateLibraryVersions(libraryId)
   const invalidateLibraryJavaApi = useInvalidateLibraryJavaApi()
   const showSuccessNotification = useShowSuccessNotification()
+  const showErrorNotification = useShowErrorNotification()
+  const mounted = useRef(false)
   const handledBuilds = useRef(new Set<string>())
   const [completedBuildId, setCompletedBuildId] = useState<string>()
   const { data, isError, error } = useLibraryBuildStatus(libraryId, buildId)
@@ -30,13 +32,25 @@ export function useLibraryVersionPublicationStatus(
   const isPublished = !!buildId && completedBuildId === buildId && !isPublishError
 
   useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  useEffect(() => {
     if (!buildId || !isBuildComplete || isPublishError || handledBuilds.current.has(buildId)) return
     handledBuilds.current.add(buildId)
 
     const finishPublication = async (): Promise<void> => {
-      await Promise.all([invalidateVersions(), invalidateLibraryJavaApi(libraryId)])
-      showSuccessNotification({ message: 'Library version has been saved' })
-      setCompletedBuildId(buildId)
+      try {
+        await Promise.all([invalidateVersions(), invalidateLibraryJavaApi(libraryId)])
+        if (mounted.current) showSuccessNotification({ message: 'Library version has been saved' })
+      } catch (error) {
+        if (mounted.current) {
+          showErrorNotification({ message: error instanceof Error ? error.message : 'Unable to refresh library versions' })
+        }
+      } finally {
+        if (mounted.current) setCompletedBuildId(buildId)
+      }
     }
     void finishPublication()
   }, [
@@ -47,6 +61,7 @@ export function useLibraryVersionPublicationStatus(
     invalidateVersions,
     invalidateLibraryJavaApi,
     showSuccessNotification,
+    showErrorNotification,
   ])
 
   const isPublishing = !!buildId && !isPublished && !isPublishError

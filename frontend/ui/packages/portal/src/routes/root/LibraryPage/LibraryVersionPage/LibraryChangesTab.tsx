@@ -74,6 +74,7 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
     <ListBox>
       <JavaChangesTable
         classes={classes}
+        emptyMessage={filtersActive ? 'No changes match your filters.' : 'No changes'}
         prepareLinkFn={prepareLinkFn}
         onLinkClick={onLinkClick}
         fetchNextPage={fetchNextPage}

@@ -5,7 +5,7 @@ import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/compone
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 
 import type { LibrarySearchResultDto } from '@portal/entities/libraries'
-import { LIBRARY_PAGE_PATH_PATTERN } from '../../../../routes'
+import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 import { ResultCommonHeader } from './ResultCommonHeader'
 import {
   SearchResultListRoot,

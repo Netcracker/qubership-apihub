@@ -1,4 +1,4 @@
-import { createContext, type Dispatch, type FC, memo, type SetStateAction, useContext, useState } from 'react'
+import { type FC, memo, useState } from 'react'
 
 import type { LibrarySettingsTabProps } from '../library-settings'
 import { GeneralLibrarySettingsTabEditor } from './GeneralLibrarySettingsTabEditor'
@@ -9,24 +9,10 @@ export const GeneralLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libra
     const [editable, setEditable] = useState(false)
 
     return (
-      <EditableGeneralLibrarySettingsTabContentContext.Provider value={editable}>
-        <SetEditableGeneralLibrarySettingsTabContentContext.Provider value={setEditable}>
-          <GeneralLibrarySettingsTabViewer library={library} />
-          <GeneralLibrarySettingsTabEditor library={library} />
-        </SetEditableGeneralLibrarySettingsTabContentContext.Provider>
-      </EditableGeneralLibrarySettingsTabContentContext.Provider>
+      editable
+        ? <GeneralLibrarySettingsTabEditor library={library} onCancel={() => setEditable(false)} />
+        : <GeneralLibrarySettingsTabViewer library={library} onEdit={() => setEditable(true)} />
     )
   },
 )
 GeneralLibrarySettingsTab.displayName = 'GeneralLibrarySettingsTab'
-
-const EditableGeneralLibrarySettingsTabContentContext = createContext<boolean>()
-const SetEditableGeneralLibrarySettingsTabContentContext = createContext<Dispatch<SetStateAction<boolean>>>()
-
-export function useEditableGeneralLibrarySettingsTabContent(): boolean {
-  return useContext(EditableGeneralLibrarySettingsTabContentContext)
-}
-
-export function useSetEditableGeneralLibrarySettingsTabContent(): Dispatch<SetStateAction<boolean>> {
-  return useContext(SetEditableGeneralLibrarySettingsTabContentContext)
-}

@@ -1,5 +1,5 @@
 import { createContext, type FC, memo, useContext } from 'react'
-import { useParams } from 'react-router'
+import { generatePath, Navigate, useParams } from 'react-router'
 
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -7,6 +7,12 @@ import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/Pa
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 
 import { useLibrary } from '@portal/routes/root/useLibrary'
+import {
+  GENERAL_PAGE,
+  LIBRARY_SETTINGS_PAGE_PATH_PATTERN,
+  USER_ACCESS_CONTROLS_PAGE,
+  VERSIONS_PAGE,
+} from '../../../../routes'
 import type { LibrarySettingsPageRoute } from './library-settings'
 import { LibrarySettingsBody } from './LibrarySettingsBody'
 import { LibrarySettingsNavigation } from './LibrarySettingsNavigation'
@@ -14,7 +20,7 @@ import { LibrarySettingsToolbar } from './LibrarySettingsToolbar'
 
 export const LibrarySettingsPage: FC = memo(() => {
   const [menuItem] = useActiveTabs()
-  const { libraryId } = useParams()
+  const { libraryId = '', '*': tab = '' } = useParams()
   const { library, isLoading, error } = useLibrary(libraryId)
 
   if (isLoading) return <LoadingIndicator />
@@ -26,6 +32,12 @@ export const LibrarySettingsPage: FC = memo(() => {
         homePath="/portal"
       />
     )
+  }
+
+  const settingsPath = generatePath(LIBRARY_SETTINGS_PAGE_PATH_PATTERN, { libraryId })
+  if (![GENERAL_PAGE, VERSIONS_PAGE, USER_ACCESS_CONTROLS_PAGE].includes(menuItem) ||
+    tab.replace(/\/$/, '') !== menuItem) {
+    return <Navigate to={`${settingsPath}/${GENERAL_PAGE}`} replace />
   }
 
   return (

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -12,15 +13,17 @@ export function useInvalidateLibraryJavaApi(): InvalidateLibraryJavaApi {
   const queryClient = useQueryClient()
   const invalidateLibraryChanges = useInvalidateLibraryChanges()
   const invalidateLibraryClasses = useInvalidateLibraryClasses()
-  return async libraryId => {
+  return useCallback(async libraryId => {
     const queryKeys = [
       [LIBRARY_CLASS_QUERY_KEY, libraryId],
       [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
     ]
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
     queryKeys.forEach(queryKey => queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' }))
-    await Promise.all(queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })))
-    await invalidateLibraryChanges(libraryId)
-    await invalidateLibraryClasses(libraryId)
-  }
+    await Promise.all([
+      ...queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })),
+      invalidateLibraryChanges(libraryId),
+      invalidateLibraryClasses(libraryId),
+    ])
+  }, [queryClient, invalidateLibraryChanges, invalidateLibraryClasses])
 }

@@ -11,9 +11,9 @@ import {
   ALL_VERSION,
   type VersionStatusFilter,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/versionStatusFilter'
-import { useShowErrorNotification, useShowSuccessNotification } from '../../../BasePage/Notification'
-import { useDeleteLibraryVersion } from '../../useLibraryVersions'
-import type { LibrarySettingsTabProps } from '../library-settings'
+import { useShowErrorNotification, useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { useDeleteLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
 import { EditLibraryVersionDialog } from './EditLibraryVersionDialog'
 import { LibraryVersionsTable } from './LibraryVersionsTable'
 
@@ -87,7 +87,7 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
         loading={isDeleting}
         confirmButtonName="Delete"
         onConfirm={confirmDeleteVersion}
-        onCancel={() => setDeletingVersion(undefined)}
+        onCancel={() => { if (!isDeleting) setDeletingVersion(undefined) }}
       />
       {editingVersion && (
         <EditLibraryVersionDialog

@@ -26,9 +26,9 @@ import {
 
 import type { LibraryVersion, LibraryVersionUpdateDto, MavenLibraryDto } from '@portal/entities/libraries'
 import { FrontTruncatedText } from '@portal/routes/root/LibraryPage/FrontTruncatedText'
-import { useShowSuccessNotification } from '../../../BasePage/Notification'
-import { getManageableVersionStatuses } from '../../libraryPermissions'
-import { useLibraryVersions, useUpdateLibraryVersion } from '../../useLibraryVersions'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { getManageableVersionStatuses } from '@portal/routes/root/LibraryPage/libraryPermissions'
+import { useLibraryVersions, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 
 type EditLibraryVersionDialogProps = Readonly<
   { version: LibraryVersion; library: MavenLibraryDto; onClose: () => void }

@@ -40,7 +40,7 @@ import {
 import { useLibraryAvailableVersions } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { useLibraryVersions } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { usePublishLibraryVersion } from '@portal/routes/root/LibraryPage/api/usePublishLibraryVersion'
-import { useLibraryVersionPublicationStatus } from '@portal/routes/root/LibraryPage/usePublishLibraryVersion'
+import { useLibraryVersionPublicationStatus } from '@portal/routes/root/LibraryPage/useLibraryVersionPublicationStatus'
 import { getManageableVersionStatuses } from './libraryPermissions'
 
 // TODO(libraries-backend): The UI alone prevents a Release from using a Draft predecessor; enforce this in the service.

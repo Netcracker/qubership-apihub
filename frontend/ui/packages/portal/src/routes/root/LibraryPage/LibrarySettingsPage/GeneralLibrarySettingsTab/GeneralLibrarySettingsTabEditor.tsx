@@ -9,19 +9,15 @@ import { filterChangedFormFields } from '@netcracker/qubership-apihub-ui-shared/
 
 import { TitledValue } from '@portal/components/TitledValue'
 import type { MavenLibraryUpdateDto } from '@portal/entities/libraries'
-import { useEventBus } from '@portal/routes/EventBusProvider'
-import { useUpdateLibrary } from '../../../useLibrary'
-import { usePackage } from '../../../usePackage'
-import type { LibrarySettingsTabProps } from '../library-settings'
-import {
-  useEditableGeneralLibrarySettingsTabContent,
-  useSetEditableGeneralLibrarySettingsTabContent,
-} from './GeneralLibrarySettingsTab'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { useUpdateLibrary } from '@portal/routes/root/useLibrary'
+import { usePackage } from '@portal/routes/root/usePackage'
+import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
 
-export const GeneralLibrarySettingsTabEditor: FC<LibrarySettingsTabProps> = memo<LibrarySettingsTabProps>(
-  ({ library }) => {
-    const editable = useEditableGeneralLibrarySettingsTabContent()
-    const setEditable = useSetEditableGeneralLibrarySettingsTabContent()
+type GeneralLibrarySettingsTabEditorProps = LibrarySettingsTabProps & Readonly<{ onCancel: () => void }>
+
+export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditorProps> = memo(
+  ({ library, onCancel }) => {
     const [parent] = usePackage({ packageKey: library.parentPackageId ?? '' })
     const { control, handleSubmit, reset, formState: { isDirty, dirtyFields } } = useForm<
       Required<MavenLibraryUpdateDto>
@@ -35,14 +31,14 @@ export const GeneralLibrarySettingsTabEditor: FC<LibrarySettingsTabProps> = memo
       },
     })
     const { updateLibrary, isLoading, isSuccess, error } = useUpdateLibrary(library.libraryId)
-    const { showSuccessNotification } = useEventBus()
+    const showSuccessNotification = useShowSuccessNotification()
 
     useEffect(() => {
       if (isSuccess) {
         showSuccessNotification({ message: 'Library has been updated' })
-        setEditable(false)
+        onCancel()
       }
-    }, [isSuccess, setEditable, showSuccessNotification])
+    }, [isSuccess, onCancel, showSuccessNotification])
 
     useEffect(() => {
       reset({
@@ -54,8 +50,6 @@ export const GeneralLibrarySettingsTabEditor: FC<LibrarySettingsTabProps> = memo
       })
     }, [library.name, library.description, library.defaultRole, reset])
 
-    if (!editable) return null
-
     return (
       <BodyCard
         header="General"
@@ -66,7 +60,7 @@ export const GeneralLibrarySettingsTabEditor: FC<LibrarySettingsTabProps> = memo
               disabled={isLoading}
               onClick={() => {
                 reset()
-                setEditable(false)
+                onCancel()
               }}
               data-testid="CancelButton"
             >

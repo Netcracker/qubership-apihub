@@ -16,7 +16,7 @@ import type {
   LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
 
-export type JdiffTypeRef = Readonly<{
+type JdiffTypeRef = Readonly<{
   qualifiedName: string
   className?: string
   typeKind?: JavaApiTypeKind
@@ -118,24 +118,6 @@ function toJdiffClassMemberRows(cls: LibraryClassDetailsDto): JdiffRow[] {
   ]
 }
 
-export function toReportRows(
-  classes: readonly LibraryClassDto[],
-  details: readonly LibraryClassDetailsDto[],
-): JdiffRow[] {
-  const rows = classes.map(toJdiffTypeRow)
-  const classIndices = new Map(classes.map((cls, index) => [cls.classId, index]))
-  details.forEach(cls => {
-    const index = classIndices.get(cls.classId)
-    if (index === undefined) {
-      classIndices.set(cls.classId, rows.length)
-      rows.push(toJdiffTypeRow(cls))
-    } else {
-      rows[index] = toJdiffTypeRow(cls)
-    }
-  })
-  return [...rows, ...details.flatMap(toJdiffClassMemberRows)]
-}
-
 export function toClassReportRows(details: LibraryClassDetailsDto | null): JdiffRow[] {
   if (!details) return []
   const rows = [toJdiffTypeRow(details)]
@@ -199,7 +181,7 @@ export function withMemberCounts(
 }
 
 export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): JavaApiClassListItem[] {
-  const document = toJavaApiDocument(toReportRows(classes, []))
+  const document = toJavaApiDocument(classes.map(toJdiffTypeRow))
   const items = new JavaApiClassListBuilder({ source: document }).build()
   const order = new Map(classes.map((cls, index) => [cls.classId, index]))
   return withMemberCounts(items, classes).sort((a, b) => order.get(a.className)! - order.get(b.className)!)
@@ -210,7 +192,7 @@ export function toDiffRows(
   changes: readonly LibraryChangeDto[],
   nestedChanges: readonly LibraryNestedClassChangeDto[] = [],
 ): JdiffRow[] {
-  const rows = toReportRows(current ? [current] : [], current ? [current] : [])
+  const rows = current ? [toJdiffTypeRow(current), ...toJdiffClassMemberRows(current)] : []
   const inventoryByKey = new Map(rows.map(row => [toJdiffRowKey(row), row]))
   const indices = new Map(rows.map((row, index) => [toJdiffRowKey(row), index]))
   changes.forEach(change => {

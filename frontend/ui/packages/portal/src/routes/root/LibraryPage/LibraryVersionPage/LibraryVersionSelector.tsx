@@ -37,11 +37,15 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
     activeTab,
     searchValue,
   ])
+  const onClose = useCallback(() => {
+    setAnchor(undefined)
+    setSearchValue('')
+  }, [])
   const onClickVersion = useCallback((selected: PackageVersion | undefined) => {
     if (!selected) return
     navigate(getLibraryVersionPath(version.libraryId, selected.key))
-    setAnchor(undefined)
-  }, [navigate, version.libraryId])
+    onClose()
+  }, [navigate, version.libraryId, onClose])
 
   return (
     <Selector data-testid="VersionSelector">
@@ -58,7 +62,7 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
           anchorEl={anchor}
           open={!!anchor}
           onClick={event => event.stopPropagation()}
-          onClose={() => setAnchor(undefined)}
+          onClose={onClose}
         >
           <SelectorContent>
             <TabContext value={activeTab}>
@@ -84,7 +88,7 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
               </VersionsPanel>
             </TabContext>
             <Box gridArea="searchbar" sx={{ mb: 1 }}>
-              <SearchBar onValueChange={setSearchValue} data-testid="VersionSearchBar" />
+              <SearchBar value={searchValue} onValueChange={setSearchValue} data-testid="VersionSearchBar" />
             </Box>
           </SelectorContent>
         </MenuButtonItems>

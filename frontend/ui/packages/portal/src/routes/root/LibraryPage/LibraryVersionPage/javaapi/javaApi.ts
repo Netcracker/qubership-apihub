@@ -8,8 +8,8 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 
 import type { LibraryChangesSummaryDto, LibraryClassDto } from '@portal/entities/libraries'
-import { CONTRACTS_PAGE } from '../../../../../routes'
-import { getLibraryJavaClassPath, getLibraryVersionPath } from '../libraryVersion'
+import { CONTRACTS_PAGE } from '@portal/routes'
+import { getLibraryJavaClassPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { JAVA_CLASS_SEARCH_PARAM } from './useSelectedJavaClass'
 
 export const JAVA_TYPE_FILTER_SEARCH_PARAM = 'javaType'

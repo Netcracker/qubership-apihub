@@ -8,7 +8,7 @@ import {
   LIBRARY_VERSION_PAGE_PATH_PATTERN,
   OVERVIEW_PAGE,
   SUMMARY_PAGE,
-} from '../../../../routes'
+} from '@portal/routes'
 
 export type LibraryVersionPageRoute = typeof OVERVIEW_PAGE | typeof CONTRACTS_PAGE | typeof API_CHANGES_PAGE
 export type LibraryVersionPageProps = Readonly<{ library: MavenLibraryDto; version: LibraryVersion }>

@@ -13,7 +13,7 @@ import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
 import type { MavenLibraryDto } from '@portal/entities/libraries'
 import { FavoriteIconButton } from '@portal/routes/root/MainPage/FavoriteIconButton'
 import { useDisfavorLibrary, useFavorLibrary } from '@portal/routes/root/useLibrary'
-import { LIBRARY_PAGE_PATH_PATTERN } from '../../../routes'
+import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 
 type LibraryRowsProps = {
   libraries: readonly MavenLibraryDto[]

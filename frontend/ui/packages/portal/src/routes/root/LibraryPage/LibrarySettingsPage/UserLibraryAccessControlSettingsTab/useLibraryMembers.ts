@@ -3,6 +3,7 @@ import { generatePath } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsError, IsFetching, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
+import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
 import type { LibraryMembersDto, LibraryMemberUpdateDto } from '@portal/entities/libraries'
 import {
@@ -99,7 +100,7 @@ export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
       ])
     },
     onError: (error) => {
-      showErrorNotification({ message: error?.message })
+      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
     },
   })
   return [mutate, isLoading]
@@ -142,16 +143,22 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
         button: {
           title: 'Undo',
           onClick: async () => {
-            await updateLibraryMember(libraryId, userId, {
-              roleIds: getLibraryMemberRoleIds(client, libraryId, userId, [roleId], oppositeAction),
-            })
-            await Promise.all([
-              client.invalidateQueries({
-                queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
-                refetchType: 'all',
-              }),
-              invalidateActivityHistory(libraryId),
-            ])
+            try {
+              await updateLibraryMember(libraryId, userId, {
+                roleIds: getLibraryMemberRoleIds(client, libraryId, userId, [roleId], oppositeAction),
+              })
+              await Promise.all([
+                client.invalidateQueries({
+                  queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+                  refetchType: 'all',
+                }),
+                invalidateActivityHistory(libraryId),
+              ])
+            } catch (error) {
+              if (!(error instanceof HttpError)) {
+                showErrorNotification({ message: error instanceof Error ? error.message : 'Unable to undo the role change' })
+              }
+            }
           },
         },
       })
@@ -164,7 +171,7 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
       ])
     },
     onError: (error) => {
-      showErrorNotification({ message: error?.message })
+      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
     },
   })
 
@@ -197,6 +204,7 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
   const client = useQueryClient()
   const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
   const showNotification = useShowSuccessNotification()
+  const showErrorNotification = useShowErrorNotification()
 
   const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddLibraryMembersData>({
     mutationFn: async ({ libraryId, userIds, roleIds }) => {
@@ -208,6 +216,9 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
     },
     onSuccess: () => {
       showNotification({ message: 'Library members have been added' })
+    },
+    onError: error => {
+      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
     },
     onSettled: (_, __, { libraryId }) =>
       Promise.all([

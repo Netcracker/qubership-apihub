@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -81,7 +82,7 @@ export function useInvalidateLibraryVersions(libraryId: Key): InvalidateLibraryV
   const removeAvailableVersions = useRemoveLibraryAvailableVersions(libraryId)
   const invalidateLibraries = useInvalidateLibraries()
   const invalidateLibrary = useInvalidateLibrary()
-  return async () => {
+  return useCallback(async () => {
     removeAvailableVersions()
     queryClient.removeQueries({ queryKey: libraryVersionsQueryKey(libraryId), type: 'inactive' })
     queryClient.removeQueries({ queryKey: libraryVersionQueryPrefix(libraryId), type: 'inactive' })
@@ -92,7 +93,7 @@ export function useInvalidateLibraryVersions(libraryId: Key): InvalidateLibraryV
       invalidateLibrary(libraryId),
       invalidateActivityHistory(libraryId),
     ])
-  }
+  }, [queryClient, libraryId, removeAvailableVersions, invalidateLibraries, invalidateLibrary, invalidateActivityHistory])
 }
 
 export function useUpdateLibraryVersion(libraryId: Key, version: string): UpdateLibraryVersionResult {

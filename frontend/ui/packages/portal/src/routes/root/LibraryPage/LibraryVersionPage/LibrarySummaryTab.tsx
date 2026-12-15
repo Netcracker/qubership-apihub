@@ -79,7 +79,7 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
         )
         : EMPTY_VALUE,
     },
-    { id: 'publisher', label: 'Published by', value: <UserView name={version.createdBy ?? EMPTY_VALUE} /> },
+    { id: 'publisher', label: 'Published by', value: version.createdBy ? <UserView name={version.createdBy} /> : EMPTY_VALUE },
     { id: 'date', label: 'Publication Date', value: <FormattedDate value={version.createdAt} /> },
     {
       id: 'gav',

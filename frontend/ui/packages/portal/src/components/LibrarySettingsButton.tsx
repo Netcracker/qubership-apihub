@@ -5,8 +5,8 @@ import { generatePath, NavLink, useLocation } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
 
-import { GENERAL_PAGE, LIBRARY_SETTINGS_PAGE_PATH_PATTERN } from '../routes'
-import { useSetBackwardLocationContext } from '../routes/BackwardLocationProvider'
+import { GENERAL_PAGE, LIBRARY_SETTINGS_PAGE_PATH_PATTERN } from '@portal/routes'
+import { useSetBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 
 type LibrarySettingsButtonProps = { libraryId: Key; visible?: boolean }
 

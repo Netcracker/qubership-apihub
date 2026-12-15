@@ -5,6 +5,7 @@ import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams 
 
 import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
+import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
@@ -18,12 +19,12 @@ import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/
 
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 import { useSpecViewMode } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/useSpecViewMode'
-import { API_CHANGES_PAGE } from '../../../../../routes'
-import { useLibrary } from '../../../useLibrary'
-import { LibraryBreadcrumbs } from '../../LibraryBreadcrumbs'
-import { useLibraryVersion } from '../../useLibraryVersions'
-import { getLibraryVersionPath } from '../libraryVersion'
-import { useLibraryJavaClass } from '../useLibraryJavaClass'
+import { API_CHANGES_PAGE } from '@portal/routes'
+import { useLibrary } from '@portal/routes/root/useLibrary'
+import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
+import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+import { getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import {
   getJavaClassPageLink,
   getJavaReferenceLink,
@@ -31,7 +32,6 @@ import {
   JAVA_DOCUMENT_SEARCH_PARAM,
   setPreviousLibraryVersion,
 } from './javaApi'
-import { JavaClassNavigationLink } from './JavaClassNavigationLink'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkBuilder'
 
@@ -67,7 +67,11 @@ const JavaClassComparePage: FC = () => {
     const tabPath = getLibraryVersionPath(libraryId, versionId, API_CHANGES_PAGE)
     const params = new URLSearchParams()
     setPreviousLibraryVersion(params, { previousLibraryId, previousVersion })
-    navigate(origin?.pathname.startsWith(versionPath) ? origin : { pathname: tabPath, search: `?${params}` })
+    const search = params.toString()
+    navigate(origin?.pathname.startsWith(versionPath) ? origin : {
+      pathname: tabPath,
+      ...(search ? { search: `?${search}` } : {}),
+    })
   }
   const referenceLinkBuilder = useJavaClassNavigationLinkBuilder()
   const navigationLinkBuilder = useCallback((targetClassName: string, targetTypeKind?: JavaApiTypeKind) => {
@@ -109,7 +113,7 @@ const JavaClassComparePage: FC = () => {
             classKey={classKey}
             // A class removed in this version has no API Reference page to open, so its type names stay plain text
             navigationLinkBuilder={rawData?.class ? navigationLinkBuilder : undefined}
-            navigationLinkComponent={JavaClassNavigationLink}
+            navigationLinkComponent={DocViewerNavigationLink}
           />
         </ViewerScrollBox>
       </ViewerBox>
@@ -132,17 +136,17 @@ const JavaClassComparePage: FC = () => {
                 <ArrowBackIcon />
               </IconButton>
               <ToolbarTitle
-                value={isLoading
-                  ? <Skeleton variant="text" width="150px" />
-                  : (
-                    <Typography component="span" variant="h5" data-testid="ToolbarTitle">
-                      Compare JavaAPI
-                    </Typography>
-                  )}
+                value={
+                  <Typography component="span" variant="h5" data-testid="ToolbarTitle">
+                    Compare JavaAPI
+                  </Typography>
+                }
               />
             </ToolbarHeaderRow>
           }
-          action={<JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />}
+          action={!isLoading && !error && !!javaClass && (
+            <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
+          )}
         />
       }
       body={<BodyBox data-testid="JavaClassPage">{content}</BodyBox>}

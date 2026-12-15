@@ -50,11 +50,11 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
       changed: { libraryId: version.libraryId, version: toLibraryVersionOption(version) },
     },
   })
-  const [initialized, setInitialized] = useState(!areDefaultVersionsLoading && !defaultVersionsError)
+  const [initialized, setInitialized] = useState(!areDefaultVersionsLoading)
   useEffect(() => {
-    if (initialized || areDefaultVersionsLoading || defaultVersionsError) return
+    if (initialized || areDefaultVersionsLoading) return
     const original = getValues('original')
-    if (original.libraryId === defaultLibraryId && !original.version) {
+    if (!defaultVersionsError && original.libraryId === defaultLibraryId && !original.version) {
       setValue('original.version', defaultPrevious ? toLibraryVersionOption(defaultPrevious) : null)
     }
     setInitialized(true)

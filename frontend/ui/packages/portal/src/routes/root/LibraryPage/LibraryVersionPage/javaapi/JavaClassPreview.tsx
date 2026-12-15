@@ -7,6 +7,7 @@ import {
   JavaClassViewer,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
 import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
+import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ContractPreviewPanel } from '@netcracker/qubership-apihub-ui-shared/components/ContractPreviewPanel'
 import { JsonRawSpecView } from '@netcracker/qubership-apihub-ui-shared/components/SpecificationDialog/JsonRawSpecView'
 import {
@@ -16,8 +17,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/components/SpecViewToggler'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
-import { useLibraryClassDetails, useLibraryJavaClass } from '../useLibraryJavaClass'
-import { JavaClassNavigationLink } from './JavaClassNavigationLink'
+import { useLibraryJavaClass } from '../useLibraryJavaClass'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { toLibraryClassListItems } from './libraryClassDocument'
@@ -40,7 +40,7 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
   maxWidthHeaderToolbar,
 }) => {
   const { data, isLoading, error } = useLibraryJavaClass(libraryId, version, className ?? '', 'report')
-  const { data: details } = useLibraryClassDetails(libraryId, version, className)
+  const details = data?.raw.class
   const titleClass = useMemo(
     () => javaClass ?? (details ? toLibraryClassListItems([details])[0] : undefined),
     [javaClass, details],
@@ -55,7 +55,7 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
           source={data.document}
           classKey={classKey}
           navigationLinkBuilder={navigationLinkBuilder}
-          navigationLinkComponent={JavaClassNavigationLink}
+          navigationLinkComponent={DocViewerNavigationLink}
           noHeading
         />
       </ViewerScrollBox>
@@ -72,7 +72,9 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
           javaClass={titleClass}
         />
       )}
-      action={<JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />}
+      action={!isLoading && !error && !!data?.javaClass && (
+        <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
+      )}
       isLoading={!!className && isLoading}
       hasContent={!!className && (!!data || !!error)}
       maxWidthHeaderToolbar={maxWidthHeaderToolbar}

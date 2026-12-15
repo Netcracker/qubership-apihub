@@ -47,6 +47,7 @@ export const LibraryActivityTab: FC = () => {
         ? <Alert severity="error">{error.message}</Alert>
         : (
           <ActivityListContent
+            placeholderText="No activity"
             hasActivities={knownActivities.length > 0 || !!hasNextPage}
             hasFilters={!!textFilter || types.length > 0}
             isLoading={isLoading}

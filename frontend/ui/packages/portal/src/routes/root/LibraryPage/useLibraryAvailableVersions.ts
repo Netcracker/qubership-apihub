@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -42,7 +43,9 @@ export function useLibraryAvailableVersions(libraryId: Key, textFilter: string):
 
 export function useRemoveLibraryAvailableVersions(libraryId: Key): RemoveLibraryAvailableVersions {
   const queryClient = useQueryClient()
-  return () => queryClient.removeQueries({ queryKey: libraryAvailableVersionsQueryPrefix(libraryId) })
+  return useCallback(() => {
+    queryClient.removeQueries({ queryKey: libraryAvailableVersionsQueryPrefix(libraryId) })
+  }, [queryClient, libraryId])
 }
 
 async function getLibraryAvailableVersions(

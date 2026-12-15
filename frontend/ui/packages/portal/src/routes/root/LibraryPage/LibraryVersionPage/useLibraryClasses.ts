@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -63,12 +63,12 @@ export function useLibraryClassPages(
 
 export function useInvalidateLibraryClasses(): InvalidateLibraryClasses {
   const queryClient = useQueryClient()
-  return async libraryId => {
+  return useCallback(async libraryId => {
     const queryKey = [CLASSES_QUERY_KEY, libraryId]
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
     queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' })
     await queryClient.invalidateQueries({ queryKey })
-  }
+  }, [queryClient])
 }
 
 async function getLibraryClasses(

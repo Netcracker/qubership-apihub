@@ -21,7 +21,6 @@ import {
   toJdiffMemberRow,
   toJdiffTypeRow,
   toLibraryClassListItems,
-  toReportRows,
   withMemberCounts,
 } from './libraryClassDocument'
 
@@ -314,9 +313,7 @@ describe('library class document', () => {
     }
   })
 
-  it('replaces list type rows with details in place without changing class order or duplicating types', () => {
-    const first = { ...ORDER, classId: 'example.First', qualifiedName: 'example.First' }
-    const last = { ...ORDER, classId: 'example.Last', qualifiedName: 'example.Last' }
+  test('preserves hierarchy and type metadata in report and diff inventories', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
       modifiers: ['public', 'abstract'],
@@ -326,15 +323,16 @@ describe('library class document', () => {
       methods: [],
     }
 
-    expect(toReportRows([first, ORDER, last], [details])).toStrictEqual([
-      toJdiffTypeRow(first),
-      toJdiffTypeRow(details),
-      toJdiffTypeRow(last),
-    ])
-    expect(toReportRows([first, ORDER, last], [details])[1]).toMatchObject({
-      superclass: 'example.Outer$Base',
-      interfaces: ['java.io.Serializable'],
-    })
+    for (const rows of [toClassReportRows(details), toDiffRows(details, [])]) {
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({
+        className: ORDER.classId,
+        modifiers: ['public', 'abstract'],
+        deprecated: false,
+        superclass: 'example.Outer$Base',
+        interfaces: ['java.io.Serializable'],
+      })
+    }
   })
 
   it('takes fields, constructors, and methods from their own arrays of the class details', () => {
@@ -344,7 +342,7 @@ describe('library class document', () => {
       fields: [NAME_FIELD],
     }
 
-    expect(toReportRows([ORDER], [details])).toEqual([
+    expect(toClassReportRows(details)).toEqual([
       toJdiffTypeRow(CURRENT),
       {
         className: ORDER.classId,
@@ -368,20 +366,12 @@ describe('library class document', () => {
     })
   })
 
-  it('includes members and a single type row for a class present only in details', () => {
-    const nested: LibraryClassDetailsDto = {
-      ...CURRENT,
-      classId: 'example.Order$Builder',
-      qualifiedName: 'example.Order$Builder',
-      methods: [{ ...GET_NAME, classId: 'example.Order$Builder' }],
-    }
-
-    expect(toReportRows([ORDER], [CURRENT, nested])).toEqual([
+  test('builds a single type and its members in the diff inventory', () => {
+    expect(toDiffRows(CURRENT, [])).toEqual([
       toJdiffTypeRow(CURRENT),
-      toJdiffTypeRow(nested),
       toJdiffMemberRow(GET_NAME, 'METHOD'),
-      toJdiffMemberRow(nested.methods[0], 'METHOD'),
     ])
+    expect(toDiffRows(undefined, [])).toEqual([])
   })
 
   it('builds the class, members, and nested types from details without the class list', () => {
@@ -1076,7 +1066,7 @@ describe('library class document', () => {
 
   // the api-doc-viewer builders are ESM-only in this Jest setup; the browser check covers that they read the document
   test('wraps rows with optional non-empty type references', () => {
-    const rows = toReportRows([ORDER], [])
+    const rows = toClassReportRows(CURRENT)
 
     expect(toJavaApiDocument(rows)).toEqual({ artifacts: [{ changes: rows }] })
     expect(toJavaApiDocument(rows, [])).toStrictEqual({ artifacts: [{ changes: rows }] })

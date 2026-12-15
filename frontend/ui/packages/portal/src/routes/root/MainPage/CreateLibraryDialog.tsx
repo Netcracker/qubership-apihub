@@ -4,11 +4,11 @@ import { generatePath, useNavigate } from 'react-router'
 import { GROUP_KIND, type Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 
 import { LibraryDialogForm } from '@portal/components/LibraryDialogForm'
-import { LIBRARY_PAGE_PATH_PATTERN } from '../../../routes'
-import { useCreateLibrary } from '../useLibrary'
+import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
+import { useCreateLibrary } from '@portal/routes/root/useLibrary'
 
-import { useShowSuccessNotification } from '../BasePage/Notification'
-import { usePackages } from '../usePackages'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { usePackages } from '@portal/routes/root/usePackages'
 import { useSelectedWorkspaceContexts } from './MainPageProvider'
 
 type CreateLibraryDialogProps = {

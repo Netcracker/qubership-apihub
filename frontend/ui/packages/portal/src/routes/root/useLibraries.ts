@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -88,10 +88,10 @@ export function useLibraries({
 
 export function useInvalidateLibraries(): InvalidateLibraries {
   const queryClient = useQueryClient()
-  return async () => {
+  return useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: [LIBRARIES_QUERY_KEY] })
     queryClient.removeQueries({ queryKey: [LIBRARIES_QUERY_KEY], type: 'inactive' })
-  }
+  }, [queryClient])
 }
 
 async function getLibraries(

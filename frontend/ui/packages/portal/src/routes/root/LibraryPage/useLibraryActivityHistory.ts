@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -60,9 +60,9 @@ export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions
 
 export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivityHistory {
   const queryClient = useQueryClient()
-  return async libraryId => {
+  return useCallback(async libraryId => {
     await queryClient.invalidateQueries({ queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId] })
-  }
+  }, [queryClient])
 }
 
 async function fetchLibraryActivityHistory(

@@ -14,7 +14,7 @@ import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/response
 
 import { LIBRARY_ERROR_MESSAGES, LibraryErrorCodes, type MavenLibraryCreateDto } from '@portal/entities/libraries'
 import { useLibraryRepositories } from '@portal/routes/root/useLibraryRepositories'
-import { LIBRARY_PAGE_PATH_PATTERN } from '../routes'
+import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 
 type LibraryDialogFormValues = BaseDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
 

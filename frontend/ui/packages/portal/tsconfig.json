@@ -11,6 +11,9 @@
       "@portal/api-hooks/*": [
         "./src/api-hooks/*"
       ],
+      "@portal/routes": [
+        "./src/routes.ts"
+      ],
       "@portal/routes/*": [
         "./src/routes/*"
       ],

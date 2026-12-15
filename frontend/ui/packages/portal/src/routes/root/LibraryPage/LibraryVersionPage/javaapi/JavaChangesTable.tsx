@@ -23,6 +23,7 @@ import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Chang
 import { ColumnDelimiter } from '@netcracker/qubership-apihub-ui-shared/components/ColumnDelimiter'
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
 import { ExpandableItem } from '@netcracker/qubership-apihub-ui-shared/components/ExpandableItem'
+import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import {
   ACTION_TYPE_COLOR_MAP,
@@ -69,6 +70,7 @@ type JavaChangesTableProps = Readonly<{
   onLinkClick: () => void
   fetchNextPage?: () => void
   hasNextPage?: boolean
+  emptyMessage?: string
   isNextPageFetching?: boolean
 }>
 
@@ -79,6 +81,7 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
   fetchNextPage,
   hasNextPage,
   isNextPageFetching,
+  emptyMessage = 'No changes',
 }) => {
   const [containerWidth, setContainerWidth] = useState(DEFAULT_CONTAINER_WIDTH)
   const [columnSizingInfo, setColumnSizingInfo] = useState<ColumnSizingInfoState>()
@@ -144,52 +147,53 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
   useIntersectionObserver(ref, isNextPageFetching, hasNextPage, fetchNextPage)
 
   return (
-    <TableContainer ref={tableContainerRef}>
-      <Table aria-label="JavaAPI changes">
-        <TableHead>
-          {getHeaderGroups().map(headerGroup => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((headerColumn, index) => (
-                <ResizableHeadCell key={headerColumn.id} align="left" width={actualColumnSizing[headerColumn.id]}>
-                  {flexRender(headerColumn.column.columnDef.header, headerColumn.getContext())}
-                  {index !== headerGroup.headers.length - 1 && <ColumnDelimiter header={headerColumn} resizable />}
-                </ResizableHeadCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableHead>
-        <TableBody>
-          {getRowModel().rows.map(row => (
-            <Fragment key={row.id}>
-              <ActionTableRow
-                action={row.original.changeAction ? CHANGE_ACTION_TYPES[row.original.changeAction] : undefined}
-              >
-                {row.getVisibleCells().map(cell => (
-                  <TableCell key={cell.id} data-testid={`Cell-${cell.column.id}`}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+    <Placeholder
+      area={CONTENT_PLACEHOLDER_AREA}
+      invisible={classes.length > 0 || !!hasNextPage}
+      message={emptyMessage}
+    >
+      <TableContainer ref={tableContainerRef}>
+        <Table aria-label="JavaAPI changes">
+          <TableHead>
+            {getHeaderGroups().map(headerGroup => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((headerColumn, index) => (
+                  <ResizableHeadCell key={headerColumn.id} align="left" width={actualColumnSizing[headerColumn.id]}>
+                    {flexRender(headerColumn.column.columnDef.header, headerColumn.getContext())}
+                    {index !== headerGroup.headers.length - 1 && <ColumnDelimiter header={headerColumn} resizable />}
+                  </ResizableHeadCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableHead>
+          <TableBody>
+            {getRowModel().rows.map(row => (
+              <Fragment key={row.id}>
+                <ActionTableRow
+                  action={row.original.changeAction ? CHANGE_ACTION_TYPES[row.original.changeAction] : undefined}
+                >
+                  {row.getVisibleCells().map(cell => (
+                    <TableCell key={cell.id} data-testid={`Cell-${cell.column.id}`}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </ActionTableRow>
+                {row.getIsExpanded() && <JavaChangesSubTable changes={row.original.changes} />}
+              </Fragment>
+            ))}
+            {hasNextPage && (
+              <TableRow>
+                {COLUMN_MODELS.map((column, index) => (
+                  <TableCell key={column.name} ref={index === 0 ? ref : undefined}>
+                    <Skeleton variant="rectangular" width="80%" />
                   </TableCell>
                 ))}
-              </ActionTableRow>
-              {row.getIsExpanded() && <JavaChangesSubTable changes={row.original.changes} />}
-            </Fragment>
-          ))}
-          {hasNextPage && (
-            <TableRow>
-              {COLUMN_MODELS.map((column, index) => (
-                <TableCell key={column.name} ref={index === 0 ? ref : undefined}>
-                  <Skeleton variant="rectangular" width="80%" />
-                </TableCell>
-              ))}
-            </TableRow>
-          )}
-          {!classes.length && !hasNextPage && (
-            <TableRow>
-              <TableCell colSpan={COLUMN_MODELS.length}>No changes match your filters.</TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </TableContainer>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Placeholder>
   )
 })
 JavaChangesTable.displayName = 'JavaChangesTable'

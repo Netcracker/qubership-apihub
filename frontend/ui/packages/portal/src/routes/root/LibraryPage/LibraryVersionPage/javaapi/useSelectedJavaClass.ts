@@ -12,7 +12,7 @@ export function useSelectedJavaClass(
   filteredClasses: ReadonlyArray<JavaApiClassListItem>,
 ): [string | undefined, SelectJavaClass] {
   const [searchParams, setSearchParams] = useSearchParams()
-  const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)
+  const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)?.trim() || undefined
   const selectedClassName = selectedName ?? filteredClasses[0]?.className
   const selectClass: SelectJavaClass = useCallback(className => {
     setSearchParams(params => {
