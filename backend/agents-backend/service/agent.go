@@ -2,10 +2,12 @@ package service
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/agents-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/agents-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/agents-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/agents-backend/view"
 )
@@ -14,6 +16,7 @@ type AgentService interface {
 	ProcessAgentSignal(view.AgentKeepaliveMessage) (*view.AgentVersion, error)
 	ListAgents(onlyActive bool, showIncompatible bool) ([]view.AgentInstance, error)
 	GetAgent(id string) (*view.AgentInstance, error)
+	GetUsableAgent(agentId string) (*view.AgentInstance, error)
 }
 
 func NewAgentService(repository repository.AgentRepository) AgentService {
@@ -78,6 +81,45 @@ func (a agentServiceImpl) GetAgent(id string) (*view.AgentInstance, error) {
 	res := entity.MakeAgentView(*ent)
 	res.CompatibilityError = CheckAgentCompatibility(ent.AgentVersion)
 	return &res, nil
+}
+
+func (a agentServiceImpl) GetUsableAgent(agentId string) (*view.AgentInstance, error) {
+	agent, err := a.GetAgent(agentId)
+	if err != nil {
+		return nil, err
+	}
+	if agent == nil {
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.AgentNotFound,
+			Message: exception.AgentNotFoundMsg,
+			Params:  map[string]interface{}{"agentId": agentId},
+		}
+	}
+	if agent.Status != view.AgentStatusActive {
+		return nil, &exception.CustomError{
+			Status:  http.StatusFailedDependency,
+			Code:    exception.InactiveAgent,
+			Message: exception.InactiveAgentMsg,
+			Params:  map[string]interface{}{"agentId": agentId},
+		}
+	}
+	if agent.AgentVersion == "" {
+		return nil, &exception.CustomError{
+			Status:  http.StatusFailedDependency,
+			Code:    exception.IncompatibleAgentVersion,
+			Message: exception.IncompatibleAgentVersionMsg,
+			Params:  map[string]interface{}{"version": agent.AgentVersion},
+		}
+	}
+	if agent.CompatibilityError != nil && agent.CompatibilityError.Severity == view.SeverityError {
+		return nil, &exception.CustomError{
+			Status:  http.StatusFailedDependency,
+			Message: agent.CompatibilityError.Message,
+		}
+	}
+
+	return agent, nil
 }
 
 func CheckAgentCompatibility(actualAgentVersion string) *view.AgentCompatibilityError {
