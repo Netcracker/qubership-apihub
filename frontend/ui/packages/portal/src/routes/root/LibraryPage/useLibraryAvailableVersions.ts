@@ -32,6 +32,7 @@ export function useLibraryAvailableVersions(libraryId: Key, textFilter: string):
     queryKey: libraryAvailableVersionsQueryKey(libraryId, textFilter),
     queryFn: ({ signal }) => getLibraryAvailableVersions(libraryId, textFilter, signal),
     enabled: !!libraryId,
+    keepPreviousData: true,
     // The registry is outside APIHUB and gains versions at any time: reload the list whenever the dialog opens
     refetchOnMount: 'always',
   })

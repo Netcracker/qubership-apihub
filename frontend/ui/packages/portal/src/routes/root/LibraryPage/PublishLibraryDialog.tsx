@@ -146,7 +146,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
       })
     }
     const hasVersionsError = !!versionsError || !!availableVersionsError
-    const isPublishDisabled = areVersionsLoading || areAvailableVersionsLoading || hasVersionsError
+    const isPublishDisabled = areVersionsLoading || hasVersionsError || (!selectedVersion && areAvailableVersionsLoading)
 
     return (
       <DialogForm open onClose={handleClose} onSubmit={handleSubmit(onSubmit)}>
@@ -206,9 +206,15 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                     onBlur={() => {
                       setVersionFocused(false)
                       if (field.value === '') {
-                        setInputValue('')
                         debouncedSetRegistryTextFilter.clear()
-                        setRegistryTextFilter('')
+                        const exactMatch = availableVersions.find(version => version === inputValue.trim())
+                        if (exactMatch !== undefined) {
+                          field.onChange(exactMatch)
+                          setInputValue(exactMatch)
+                        } else {
+                          setInputValue('')
+                          setRegistryTextFilter('')
+                        }
                       }
                       field.onBlur()
                     }}
