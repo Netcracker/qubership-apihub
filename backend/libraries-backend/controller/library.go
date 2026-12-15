@@ -314,10 +314,6 @@ func (c libraryControllerImpl) DeleteFavoriteLibrary(w http.ResponseWriter, r *h
 	ctx := secctx.MakeUserContext(r)
 	libraryId := getStringParam(r, "libraryId")
 
-	if c.authorize(ctx, w, libraryId, view.ReadPermission) == nil {
-		return
-	}
-
 	if err := c.libraryService.Disfavor(ctx, libraryId); err != nil {
 		c.responder.RespondWithError(w, "Failed to unfavor the library", err)
 		return

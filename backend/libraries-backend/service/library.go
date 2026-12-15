@@ -442,7 +442,14 @@ func (l libraryServiceImpl) lastReleaseVersionDetailsByLibrary(
 }
 
 func (l libraryServiceImpl) ListFavorites(ctx context.Context, limit, page int) (*view.Libraries, error) {
-	ents, err := l.libraryRepository.ListFavorites(ctx, secctx.GetUserId(ctx), limit, page)
+	scope, empty, err := l.libraryReadScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if empty {
+		return &view.Libraries{Libraries: make([]view.Library, 0)}, nil
+	}
+	ents, err := l.libraryRepository.ListFavorites(ctx, secctx.GetUserId(ctx), scope, limit, page)
 	if err != nil {
 		return nil, err
 	}
@@ -461,9 +468,6 @@ func (l libraryServiceImpl) Favor(ctx context.Context, libraryId string) error {
 }
 
 func (l libraryServiceImpl) Disfavor(ctx context.Context, libraryId string) error {
-	if _, err := l.getEntity(ctx, libraryId); err != nil {
-		return err
-	}
 	return l.memberRepository.RemoveFavorite(ctx, secctx.GetUserId(ctx), libraryId)
 }
 

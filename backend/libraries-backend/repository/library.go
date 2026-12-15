@@ -24,7 +24,7 @@ type LibraryRepository interface {
 	GetByCoordinates(ctx context.Context, repository, coordinatesKey string) (*entity.LibraryEntity, error)
 	SoftDelete(ctx context.Context, libraryId, userId string) error
 	List(ctx context.Context, userId string, req view.LibraryListReq) ([]entity.LibraryWithFavoriteEntity, error)
-	ListFavorites(ctx context.Context, userId string, limit, page int) ([]entity.LibraryEntity, error)
+	ListFavorites(ctx context.Context, userId string, scope view.LibraryReadScope, limit, page int) ([]entity.LibraryEntity, error)
 	IsFavorite(ctx context.Context, userId, libraryId string) (bool, error)
 	Search(ctx context.Context, req view.SearchLibrariesReq) ([]entity.LibraryEntity, error)
 }
@@ -206,13 +206,16 @@ func (l libraryRepositoryImpl) List(ctx context.Context, userId string, req view
 	return result, nil
 }
 
-func (l libraryRepositoryImpl) ListFavorites(ctx context.Context, userId string, limit, page int) ([]entity.LibraryEntity, error) {
+func (l libraryRepositoryImpl) ListFavorites(ctx context.Context, userId string, scope view.LibraryReadScope, limit, page int) ([]entity.LibraryEntity, error) {
 	result := make([]entity.LibraryEntity, 0)
-	err := l.cp.GetConnection().ModelContext(ctx, &result).
+	query := l.cp.GetConnection().ModelContext(ctx, &result).
 		Join("inner join favorite_libraries as fav on fav.library_id = library.id").
 		Where("fav.user_id = ?", userId).
-		Where("library.deleted_at is null").
-		Order("library.name", "library.id").
+		Where("library.deleted_at is null")
+	if clause, args := ReadableLibraryClause(scope); clause != "" {
+		query = query.Where(clause, args...)
+	}
+	err := query.Order("library.name", "library.id").
 		Limit(limit).
 		Offset(limit * page).
 		Select()
