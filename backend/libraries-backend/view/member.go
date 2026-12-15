@@ -1,22 +1,23 @@
 package view
 
 type MemberUser struct {
-	UserId string `json:"userId"`
-	Name   string `json:"name,omitempty"`
+	Id        string `json:"id"`
+	Email     string `json:"email"`
+	Name      string `json:"name"`
+	AvatarUrl string `json:"avatarUrl"`
 }
 
-// InheritedFrom names the portal-backend package group a role comes from when the role is not assigned
-// on the library itself.
-type InheritedFrom struct {
+// Inheritance names the portal-backend package group a role comes from when it is not assigned on the library.
+type Inheritance struct {
 	PackageId string `json:"packageId"`
-	Kind      string `json:"kind,omitempty"`
-	Name      string `json:"name,omitempty"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
 }
 
 type MemberRole struct {
-	RoleId        string         `json:"roleId"`
-	Role          string         `json:"role,omitempty"`
-	InheritedFrom *InheritedFrom `json:"inheritedFrom,omitempty"`
+	RoleId      string       `json:"roleId"`
+	Role        string       `json:"role"`
+	Inheritance *Inheritance `json:"inheritance,omitempty"`
 }
 
 type Member struct {

@@ -14,8 +14,6 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
-
-	log "github.com/sirupsen/logrus"
 )
 
 type MemberService interface {
@@ -63,35 +61,61 @@ func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*vie
 	}
 
 	result := view.Members{Members: make([]view.Member, 0, len(memberEnts))}
+	memberIndexes := make(map[string]int)
+	if library.ParentPackageId != "" {
+		inherited, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), library.ParentPackageId)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get inherited members of package %s: %w",
+				library.ParentPackageId, err)
+		}
+		if inherited == nil {
+			return nil, fmt.Errorf("failed to get inherited members of package %s: empty response",
+				library.ParentPackageId)
+		}
+		for _, member := range inherited.Members {
+			memberIndexes[member.User.Id] = len(result.Members)
+			result.Members = append(result.Members, member)
+		}
+	}
 	for _, memberEnt := range memberEnts {
 		// An empty role list is a cleared assignment, so the user is not a member.
 		if len(memberEnt.Roles) == 0 {
 			continue
 		}
-		roles := make([]view.MemberRole, 0, len(memberEnt.Roles))
+		index, exists := memberIndexes[memberEnt.UserId]
+		if !exists {
+			user, err := m.apihubClient.GetUserById(secctx.MakeSysadminContext(ctx), memberEnt.UserId)
+			if err != nil {
+				return nil, fmt.Errorf("failed to resolve user %s: %w", memberEnt.UserId, err)
+			}
+			member := view.Member{User: view.MemberUser{Id: memberEnt.UserId}}
+			if user == nil {
+				return nil, fmt.Errorf("user %s not found while listing members of library %s",
+					memberEnt.UserId, library.LibraryId)
+			}
+			member.User = view.MemberUser{
+				Id:        user.Id,
+				Email:     user.Email,
+				Name:      user.Name,
+				AvatarUrl: user.AvatarUrl,
+			}
+			index = len(result.Members)
+			memberIndexes[memberEnt.UserId] = index
+			result.Members = append(result.Members, member)
+		}
+		roles := result.Members[index].Roles
 		for _, roleId := range memberEnt.Roles {
 			roles = append(roles, view.MemberRole{RoleId: roleId, Role: catalogue[roleId].RoleName})
 		}
-		result.Members = append(result.Members, view.Member{
-			User:  view.MemberUser{UserId: memberEnt.UserId, Name: m.userName(ctx, memberEnt.UserId)},
-			Roles: roles,
-		})
+		result.Members[index].Roles = roles
 	}
+	sort.Slice(result.Members, func(i, j int) bool {
+		if result.Members[i].User.Name != result.Members[j].User.Name {
+			return result.Members[i].User.Name < result.Members[j].User.Name
+		}
+		return result.Members[i].User.Id < result.Members[j].User.Id
+	})
 	return &result, nil
-}
-
-// userName resolves a login to a display name. A lookup failure only costs the name, so it is logged and
-// the member is still listed with the login the role is stored against.
-func (m memberServiceImpl) userName(ctx context.Context, userId string) string {
-	user, err := m.apihubClient.GetUserById(ctx, userId)
-	if err != nil {
-		log.Warnf("Failed to resolve the name of user %s: %v", userId, err)
-		return ""
-	}
-	if user == nil {
-		return ""
-	}
-	return user.Name
 }
 
 func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error) {
@@ -218,6 +242,14 @@ func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, use
 	existing, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
 	if err != nil {
 		return err
+	}
+	if existing == nil || len(existing.Roles) == 0 {
+		return &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.UserNotFound,
+			Message: exception.UserNotFoundMsg,
+			Params:  map[string]interface{}{"userId": userId},
+		}
 	}
 	return m.removeRoles(ctx, library, userId, existing)
 }

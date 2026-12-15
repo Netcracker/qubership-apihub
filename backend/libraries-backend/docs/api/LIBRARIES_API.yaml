@@ -1174,7 +1174,8 @@ paths:
         - Roles
       summary: Get the library's members list
       description: |
-        Direct role assignments on the library. A user whose role list is empty is left out.
+        Returns users with direct library roles and roles inherited from the parent package hierarchy. Users with
+        full profile details are included once, with inheritance metadata on each inherited role.
       operationId: getLibraryMembers
       responses:
         "200":
@@ -1251,7 +1252,19 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          description: The library was not found or the direct member does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                UserNotFound:
+                  value:
+                    status: 404
+                    code: "2100"
+                    message: "User with userId = no-such-user-xyz not found"
+                    params:
+                      userId: no-such-user-xyz
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/search/libraries":
@@ -2200,23 +2213,39 @@ components:
       properties:
         user:
           type: object
+          required:
+            - id
+            - email
+            - name
+            - avatarUrl
           properties:
-            userId:
+            id:
+              type: string
+            email:
               type: string
             name:
+              type: string
+            avatarUrl:
               type: string
         roles:
           type: array
           items:
             type: object
+            required:
+              - roleId
+              - role
             properties:
               roleId:
                 type: string
               role:
                 type: string
-              inheritedFrom:
-                description: Present when the role is inherited from a parent `portal-backend` package group, not assigned directly.
+              inheritance:
+                description: Present when the role comes from a parent package, not the library itself.
                 type: object
+                required:
+                  - packageId
+                  - kind
+                  - name
                 properties:
                   packageId:
                     type: string

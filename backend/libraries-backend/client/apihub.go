@@ -30,6 +30,7 @@ type ApihubClient interface {
 
 	GetSystemInfo(ctx context.Context) (*view.ApihubSystemInfo, error)
 	GetPackageById(ctx context.Context, id string) (*view.SimplePackage, error)
+	GetPackageMembers(ctx context.Context, packageId string) (*view.Members, error)
 	GetAvailableRoles(ctx context.Context, packageId string) (*view.PackageRoles, error)
 	GetExistingRoles(ctx context.Context) (*view.PackageRoles, error)
 	GetUserById(ctx context.Context, userId string) (*view.User, error)
@@ -197,6 +198,28 @@ func (a apihubClientImpl) GetPackageById(ctx context.Context, id string) (*view.
 		return nil, err
 	}
 	return &pkg, nil
+}
+
+func (a apihubClientImpl) GetPackageMembers(ctx context.Context, packageId string) (*view.Members, error) {
+	req := a.makeRequest(ctx)
+	resp, err := req.Get(fmt.Sprintf("%s/api/v2/packages/%s/members", a.apihubUrl, url.PathEscape(packageId)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get members of package %s: %w", packageId, err)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		if authErr := checkUnauthorized(resp); authErr != nil {
+			return nil, authErr
+		}
+		return nil, fmt.Errorf("failed to get members of package %s: status code %d", packageId, resp.StatusCode())
+	}
+	var members view.Members
+	if err := json.Unmarshal(resp.Body(), &members); err != nil {
+		return nil, fmt.Errorf("failed to decode members of package %s: %w", packageId, err)
+	}
+	if members.Members == nil {
+		members.Members = []view.Member{}
+	}
+	return &members, nil
 }
 
 func (a apihubClientImpl) GetAvailableRoles(ctx context.Context, packageId string) (*view.PackageRoles, error) {

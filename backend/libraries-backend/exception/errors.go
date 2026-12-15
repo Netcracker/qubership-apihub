@@ -56,6 +56,8 @@ const NotEnoughPermissionsForRoleMsg = "You don't have enough permissions to man
 
 const RoleDoesntExist = "4005"
 const RoleDoesntExistMsg = "Role '$roleId' does not exist"
+const UserNotFound = "2100"
+const UserNotFoundMsg = "User with userId = $userId not found"
 
 // Codes of this service.
 

@@ -2,12 +2,15 @@ package service
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/client"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
@@ -33,13 +36,24 @@ func (m *availableRoleMembers) Get(context.Context, string, string) (*entity.Lib
 
 type availableRoleClient struct {
 	client.ApihubClient
-	roles *view.PackageRoles
-	reads int
+	roles          *view.PackageRoles
+	packageMembers *view.Members
+	packageReads   int
+	packageId      string
+	systemCall     bool
+	reads          int
 }
 
 func (c *availableRoleClient) GetAvailableRoles(context.Context, string) (*view.PackageRoles, error) {
 	c.reads++
 	return c.roles, nil
+}
+
+func (c *availableRoleClient) GetPackageMembers(ctx context.Context, packageId string) (*view.Members, error) {
+	c.packageReads++
+	c.packageId = packageId
+	c.systemCall = secctx.IsSystem(ctx)
+	return c.packageMembers, nil
 }
 
 func roleCatalogue() map[string]view.PackageRole {
@@ -225,8 +239,12 @@ func (r *memberListRepo) Delete(_ context.Context, _, userId string) error {
 	return nil
 }
 
-func (c *availableRoleClient) GetUserById(context.Context, string) (*view.User, error) {
-	return &view.User{Id: "ada", Name: "Ada"}, nil
+func (c *availableRoleClient) GetUserById(_ context.Context, userId string) (*view.User, error) {
+	name := "Ada"
+	if userId == "bob" {
+		name = "Bob"
+	}
+	return &view.User{Id: userId, Email: userId + "@example.com", Name: name}, nil
 }
 
 func TestListOmitsMembersWithNoRoles(t *testing.T) {
@@ -241,11 +259,58 @@ func TestListOmitsMembersWithNoRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Members) != 1 || got.Members[0].User.UserId != "ada" {
+	if len(got.Members) != 1 || got.Members[0].User.Id != "ada" {
 		t.Fatalf("members = %+v", got.Members)
+	}
+	if got.Members[0].User.Name != "Ada" {
+		t.Fatalf("user = %+v, want the full user details", got.Members[0].User)
 	}
 	if len(got.Members[0].Roles) != 1 || got.Members[0].Roles[0].RoleId != "viewer" {
 		t.Fatalf("roles = %+v", got.Members[0].Roles)
+	}
+}
+
+func TestListCombinesInheritedAndDirectMembers(t *testing.T) {
+	repo := &memberListRepo{rows: []entity.LibraryMemberRoleEntity{
+		{UserId: "ada", Roles: []string{"editor"}},
+		{UserId: "bob", Roles: []string{"viewer"}},
+	}}
+	apihub := &availableRoleClient{packageMembers: &view.Members{Members: []view.Member{
+		{
+			User: view.MemberUser{Id: "ada", Email: "ada@example.com", Name: "Ada", AvatarUrl: "ada.png"},
+			Roles: []view.MemberRole{{
+				RoleId:      "viewer",
+				Role:        "Viewer",
+				Inheritance: &view.Inheritance{PackageId: "workspace", Kind: "workspace", Name: "workspace"},
+			}},
+		},
+	}}}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, apihub, nil)
+
+	got, err := service.List(callerContext("root"), view.Library{LibraryId: "workspace.lib", ParentPackageId: "workspace"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Members) != 2 {
+		t.Fatalf("members = %+v, want inherited Ada and direct Bob", got.Members)
+	}
+	byId := make(map[string]view.Member, len(got.Members))
+	for _, member := range got.Members {
+		byId[member.User.Id] = member
+	}
+	ada := byId["ada"]
+	if ada.User.Email != "ada@example.com" || ada.User.AvatarUrl != "ada.png" || len(ada.Roles) != 2 {
+		t.Fatalf("Ada = %+v, want full details and inherited plus direct roles", ada)
+	}
+	if ada.Roles[0].Inheritance == nil {
+		t.Fatalf("Ada inherited role is missing inheritance metadata: %+v", ada.Roles)
+	}
+	if byId["bob"].User.Name != "Bob" || byId["bob"].Roles[0].RoleId != "viewer" {
+		t.Fatalf("Bob direct member = %+v", byId["bob"])
+	}
+	if apihub.packageReads != 1 || apihub.packageId != "workspace" || !apihub.systemCall {
+		t.Fatalf("package member lookup: reads=%d package=%q system=%v",
+			apihub.packageReads, apihub.packageId, apihub.systemCall)
 	}
 }
 
@@ -262,6 +327,21 @@ func TestSetRolesDeletesWhenTheRoleListIsEmpty(t *testing.T) {
 	}
 	if repo.stored != nil {
 		t.Fatalf("stored empty roles: %v", repo.stored)
+	}
+}
+
+func TestDeleteReturnsUserNotFoundWhenUserIsNotAMember(t *testing.T) {
+	repo := &memberListRepo{}
+	service := NewMemberService(repo, availableRoleAuth{roles: roleCatalogue()}, &availableRoleClient{}, nil)
+
+	err := service.Delete(callerContext("root"), view.Library{LibraryId: "lib"}, "missing-user")
+	customErr, ok := err.(*exception.CustomError)
+	if !ok || customErr.Status != http.StatusNotFound || customErr.Code != exception.UserNotFound ||
+		customErr.Params["userId"] != "missing-user" {
+		t.Fatalf("error = %#v, want user-not-found 404", err)
+	}
+	if len(repo.deleted) != 0 {
+		t.Fatalf("deleted = %v, want no delete for a non-member", repo.deleted)
 	}
 }
 
