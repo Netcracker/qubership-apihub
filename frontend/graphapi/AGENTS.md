@@ -11,7 +11,7 @@ structure follows GraphQL specifics and nullability handling is changed. Follow 
 |------|----------|
 | Source | `src/` |
 | Tests | `test/` (Jest) |
-| Build config | `vite.config.ts`; Storybook and webpack configs for the showcase and the web build |
+| Build config | `vite.config.ts`; Storybook config in `.storybook/` for the showcase |
 
 ## Build and test
 
@@ -23,7 +23,7 @@ pnpm exec nx run graphapi:test
 pnpm exec nx run graphapi:lint:check
 ```
 
-`build:showcase` builds Storybook and is not cached. `build:web` runs webpack.
+`build:showcase` builds Storybook and is not cached.
 
 ## Traps
 

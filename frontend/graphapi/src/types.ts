@@ -203,6 +203,7 @@ export interface GraphApiArgument extends GraphApiInputUsage {
 // Directives
 
 export interface GraphApiDirectiveDefinition {
+  explicitBuiltIn?: boolean
   // Synthetic external definitions resolve usages but are not local SDL declarations.
   synthetic?: boolean
   // name
