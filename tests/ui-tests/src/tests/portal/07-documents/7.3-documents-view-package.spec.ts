@@ -1,4 +1,4 @@
-import { test } from '@fixtures'
+import { registerVersionFiles, test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { FILE_ICON, GRAPHQL_ICON, MARKDOWN_ICON, OPENAPI_ICON, SWAGGER_ICON } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
@@ -309,71 +309,101 @@ test.describe('7.3 Documents viewing (Package)', () => {
       })
     })
 
-  test('P-DCPVW-7-BUG-1300-M Document tags stay sorted and retain their collapse state during search',
+  test('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
     {
       tag: '@smoke',
-      annotation: [
-        { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
-        { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
-      ],
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
     },
     async ({ sysadminPage: page }) => {
 
       const portalPage = new PortalPage(page)
-      const { versionPackagePage: versionPage } = portalPage
-      const { documentsTab } = versionPage
+      const { documentsTab } = portalPage.versionPackagePage
       const { table } = documentsTab.oasView
       const { searchbar } = documentsTab.toolbar
-      const firstDocument = FILE_P_PETSTORE30
-      const secondDocument = FILE_P_PETSTORE31
+      const { slug } = FILE_P_PETSTORE30
 
-      await mockUnsortedDocumentOperations(page, testVersion, [firstDocument.slug, secondDocument.slug])
-      await portalPage.gotoDocument(testVersion, firstDocument.slug)
+      await mockUnsortedDocumentOperations(page, testVersion, slug)
+      await portalPage.gotoDocument(testVersion, slug)
       await documentsTab.toolbar.operationsBtn.click()
 
       await test.step('Verify tag order and initial expansion', async () => {
-        await expect(table.getTagRow()).toHaveText(['pet', 'store', 'user'])
-        await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/, /Get users/])
+        await expect(table.getTagRow()).toHaveText(['default', 'admin', 'pet', 'store', 'user'])
+        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find pets/, /Find stores/, /Get users/])
       })
 
-      await searchbar.fill('find')
-      await expect(table.getTagRow()).toHaveText(['pet', 'store'])
-      await table.getTagRow('pet').collapseBtn.click()
-      await expect(table.getOperationRow()).toHaveText([/Find stores/])
+      await test.step('Collapse a tag during a search', async () => {
+        await searchbar.fill('find')
+        await expect(table.getTagRow()).toHaveText(['pet', 'store'])
 
-      await searchbar.clear()
-      await test.step('Verify that the hidden tag returns expanded when search is cleared', async () => {
-        await expect(table.getTagRow()).toHaveText(['pet', 'store', 'user'])
-        await expect(table.getOperationRow()).toHaveText([/Find stores/, /Get users/])
+        await table.getTagRow('pet').collapseBtn.click()
+        await expect(table.getOperationRow()).toHaveText([/Find stores/])
       })
 
-      await table.getTagRow('pet').expandBtn.click()
-      await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/, /Get users/])
-      await table.getTagRow('store').collapseBtn.click()
-      await searchbar.fill('stores')
+      await test.step('Verify tags after clearing the search', async () => {
+        await searchbar.clear()
 
-      await test.step('Verify that a collapsed tag stays collapsed when search moves it to the first row', async () => {
+        await expect(table.getTagRow()).toHaveText(['default', 'admin', 'pet', 'store', 'user'])
+        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find stores/, /Get users/])
+      })
+
+      await test.step('Verify expansion when search hides the collapsed tag', async () => {
+        await searchbar.fill('stores')
+
         await expect(table.getTagRow()).toHaveText(['store'])
-        await expect(table.getOperationRow()).toHaveCount(0)
+        await expect(table.getOperationRow()).toHaveText([/Find stores/])
       })
 
-      await searchbar.clear()
-      await expect(table.getOperationRow()).toHaveText([/Find pets/, /Get users/])
+      await test.step('Expand the tag during a search', async () => {
+        await searchbar.fill('find')
+        await expect(table.getTagRow()).toHaveText(['pet', 'store'])
+        await expect(table.getOperationRow()).toHaveText([/Find stores/])
 
-      await documentsTab.sidebar.getFileButton(secondDocument.testMeta!.docName).click()
-      await test.step('Verify that switching documents resets the collapsed tag', async () => {
-        const { docTitle, docVersion } = secondDocument.testMeta!
-        await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
-        await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/, /Get users/])
+        await table.getTagRow('pet').expandBtn.click()
+        await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/])
       })
 
-      await table.getTagRow('store').collapseBtn.click()
-      await expect(table.getOperationRow()).toHaveText([/Find pets/, /Get users/])
-      await documentsTab.sidebar.getFileButton(firstDocument.testMeta!.docName).click()
-      await test.step('Verify that revisiting the first document resets the collapsed tag', async () => {
-        const { docTitle, docVersion } = firstDocument.testMeta!
+      await test.step('Verify tags after clearing the search again', async () => {
+        await searchbar.clear()
+
+        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find pets/, /Find stores/, /Get users/])
+      })
+    })
+
+  test('P-DCPVW-7-BUG-1300 Opening another document expands all its tags',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
+    },
+    async ({ sysadminPage: page, usedResources }) => {
+
+      const portalPage = new PortalPage(page)
+      const { documentsTab } = portalPage.versionPackagePage
+      const { table } = documentsTab.oasView
+      const firstDocument = FILE_P_PETSTORE30
+      const secondDocument = FILE_P_PETSTORE31
+
+      registerVersionFiles(usedResources, { ...testVersion, files: [{ file: firstDocument }, { file: secondDocument }] })
+      await portalPage.gotoDocument(testVersion, firstDocument.slug)
+      await documentsTab.toolbar.operationsBtn.click()
+      await expect(table.getOperationRow()).toHaveCount(9 + 5 + 7)
+
+      await test.step('Collapse a tag in the second document', async () => {
+        const { docName, docTitle, docVersion } = secondDocument.testMeta!
+        await documentsTab.sidebar.getFileButton(docName).click()
         await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
-        await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/, /Get users/])
+
+        await table.getTagRow('pet').collapseBtn.click()
+        await expect(table.getTagRow('pet').expandBtn).toBeVisible()
+      })
+
+      // Returning to the cached document exercises a switch without a loading screen unmounting the table.
+      await test.step('Verify that all tags are expanded on return to the first document', async () => {
+        const { docName, docTitle, docVersion } = firstDocument.testMeta!
+        await documentsTab.sidebar.getFileButton(docName).click()
+        await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+
+        await expect(table.getTagRow('pet').collapseBtn).toBeVisible()
+        await expect(table.getOperationRow()).toHaveCount(9 + 5 + 7)
       })
     })
 

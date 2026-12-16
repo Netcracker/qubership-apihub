@@ -9,6 +9,8 @@ import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/
 import { groupOperationsByTags } from '@portal/utils/operations'
 import type { OperationData, OperationsData } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
 import { API_AUDIENCE_COLUMN_ID, API_KIND_COLUMN_ID, ENDPOINT_COLUMN_ID } from '@netcracker/qubership-apihub-ui-shared/entities/table-columns'
+import { sortByProperty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
+import { isEmptyTag } from '@netcracker/qubership-apihub-ui-shared/utils/tags'
 
 export type OpenApiTableTreeProps = {
   documentSlug: string
@@ -61,12 +63,17 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
     },
   ], [toggleTag])
 
-  const data: OpenApiTreeTableData[] = useMemo(
-    () => Object.entries(groupOperationsByTags(operations))
-      .sort(([left], [right]) => compareTags(left, right))
-      .map(([tag, operations]) => ({ tag, operations })),
-    [operations],
-  )
+  const data: OpenApiTreeTableData[] = useMemo(() => {
+    const operationsByTag = groupOperationsByTags(operations)
+    // Keep distinct tags that compare equal in the browser locale in a consistent order.
+    const tags = Object.keys(operationsByTag).sort()
+    const tagGroups = sortByProperty(tags.map(tag => ({ tag: tag, operations: operationsByTag[tag] })), 'tag')
+
+    return [
+      ...tagGroups.filter(({ tag }) => isEmptyTag(tag)),
+      ...tagGroups.filter(({ tag }) => !isEmptyTag(tag)),
+    ]
+  }, [operations])
 
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const { getHeaderGroups, getRowModel } = useReactTable({
@@ -117,11 +124,3 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
     </TableContainer>
   )
 })
-
-function compareTags(left: string, right: string): number {
-  const order = left.localeCompare(right, 'en')
-  if (order !== 0 || left === right) {
-    return order
-  }
-  return left < right ? -1 : 1
-}

@@ -15,34 +15,34 @@ const EXTRA_DOCUMENT_COUNT = 30
 export const mockUnsortedDocumentOperations = async (
   page: Page,
   { pkg, version }: Version,
-  slugs: string[],
+  slug: string,
 ): Promise<void> => {
   const versionPath = `/api/v3/packages/${encodeURIComponent(pkg.packageId)}/versions/${encodeURIComponent(version)}`
-  for (const slug of slugs) {
-    await page.route(`**${versionPath}*/documents/${encodeURIComponent(slug)}`, async route => {
-      const response = await route.fetch()
-      if (!response.ok()) {
-        await route.fulfill({ response })
-        return
-      }
+  await page.route(`**${versionPath}*/documents/${encodeURIComponent(slug)}`, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) {
+      await route.fulfill({ response })
+      return
+    }
 
-      const document = await response.json()
-      const operations = [
-        { path: '/a-users', title: 'Get users', tags: ['user'] },
-        { path: '/b-pets', title: 'Find pets', tags: ['pet'] },
-        { path: '/c-stores', title: 'Find stores', tags: ['store'] },
-      ].map(operation => ({
-        ...operation,
-        operationId: `${operation.path.slice(1)}-get`,
-        apiType: 'rest',
-        method: 'get',
-        apiAudience: 'unknown',
-        apiKind: 'bwc',
-      }))
-      const json = { ...document, operations }
-      await route.fulfill({ response, json })
-    })
-  }
+    const document = await response.json()
+    const operations = [
+      { path: '/a-users', title: 'Get users', tags: ['user'] },
+      { path: '/b-pets', title: 'Find pets', tags: ['pet'] },
+      { path: '/c-stores', title: 'Find stores', tags: ['store'] },
+      { path: '/d-admins', title: 'Get admins', tags: ['admin'] },
+      { path: '/e-health', title: 'Check health', tags: [] },
+    ].map(operation => ({
+      ...operation,
+      operationId: `${operation.path.slice(1)}-get`,
+      apiType: 'rest',
+      method: 'get',
+      apiAudience: 'unknown',
+      apiKind: 'bwc',
+    }))
+    const json = { ...document, operations }
+    await route.fulfill({ response, json })
+  })
 }
 
 export const mockLongDocumentList = async (
