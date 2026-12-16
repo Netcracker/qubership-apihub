@@ -29,6 +29,8 @@
     "lint:fix": "pnpm run lint:check -- --fix"
   },
   "dependencies": {
+    "@emotion/react": "11.10.6",
+    "@emotion/styled": "11.10.6",
     "@graphql-tools/merge": "^9.0.4",
     "@mui/icons-material": "5.11.9",
     "@mui/lab": "5.0.0-alpha.120",
