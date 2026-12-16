@@ -13,7 +13,9 @@ describe('hasChangeInfoContent', () => {
   it.each<Partial<JavaApiCompatibility>>([
     { details: 'Changed superclass' },
     { changeTypes: ['CLASS_NOW_ABSTRACT'] },
+    { binaryCompatible: true },
     { binaryCompatible: false },
+    { sourceCompatible: true },
     { sourceCompatible: false },
     { semver: 'MAJOR' },
   ])('shows changed compatibility with content %j', content => {

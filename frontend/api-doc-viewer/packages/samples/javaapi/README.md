@@ -1,7 +1,7 @@
 # Java API fixtures
 
 Minimal, hand-written, anonymized fixtures in jdiff format for `JavaClassViewer`.
-All three documents describe `com.example:example-catalog-library`; they are not cut from a real library.
+All four documents describe `com.example:example-catalog-library`; they are not cut from a real library.
 
 ## Categories
 
@@ -9,7 +9,8 @@ All three documents describe `com.example:example-catalog-library`; they are not
 | --- | --- | --- |
 | `api-report.json` | `api-report` | Version `1.1.0`, 7 types, 39 rows |
 | `api-diff.json` | `api-diff` | `1.0.0` → `1.1.0`, 4 types, 13 rows |
-| `api-report-enriched.json` | `api-report` | Version `2.0.0`, 4 types, 20 rows, 10 local type references |
+| `api-report-enriched.json` | `api-report` | Version `2.0.0`, 6 types, 29 rows, 11 local type references |
+| `api-diff-enriched.json` | `api-diff` | `2.0.0` → `2.1.0`, 3 types, 4 rows, 4 local type references |
 
 ### Legacy fixtures
 
@@ -48,6 +49,19 @@ These are the shared samples for data-layer tests, viewer stories, and local moc
 - `repository.TransitiveOrderRepository`: public abstract interface with six superinterfaces, mixing local
   `OrderRepository`, `Auditable`, and `Ranked` with external `Serializable`, `Cloneable`, and `Supplier`.
   It has a default method and a deprecated abstract method with local and external signature types (3 rows).
+- `model.OrderSummary`: public final `RECORD` implementing `Serializable` with two component fields, canonical
+  constructor, and two accessor methods (6 rows).
+- `audit.Audited`: public abstract `ANNOTATION` declaration with `value()` and `required()` elements (3 rows).
+
+### Enriched diff
+
+`api-diff-enriched.json` covers class-level changes with metadata and hierarchy under `com.example.catalog.`:
+
+- `service.OrderServiceImpl`: modified class with superclass, interface, and modifier changes
+  (`SUPERCLASS_MODIFIED_INCOMPATIBLE`, `INTERFACE_ADDED`, `INTERFACE_REMOVED`, `CLASS_NOW_FINAL`) and explanatory
+  `details`, plus one unchanged method (2 rows).
+- `service.RemovedLegacyClient`: removed class (`CLASS_REMOVED`, breaking) (1 row).
+- `audit.DeprecatedAuditMarker`: unchanged class with `ANNOTATION_DEPRECATED_ADDED` (`annotation` severity) (1 row).
 
 The top-level `typeRefs` array supplies all four `typeKind` values: `CLASS`, `INTERFACE`, `ENUM`, and `ANNOTATION`.
 Six references have no rows: `AbstractOrderService`, `Order`, `OrderRepository`, `Auditable`, `Ranked`, and `Audited`.
@@ -142,9 +156,9 @@ Stories:
 - [Java Class Viewer](../../api-doc-viewer/src/stories/javaapi-suite/java-class-viewer.stories.tsx): classes, enums,
   nested types, diffs, metadata, hierarchy, and type references.
 - [Java API Class Browser](../../api-doc-viewer/src/stories/javaapi-suite/java-class-browser-debug.stories.tsx): a Debug
-  story with `report`, `diff`, and `enriched` sample options; no screenshot test.
+  story with `report`, `diff`, `enriched`, and `diff-enriched` sample options; no screenshot test.
 
-Screenshot ITs pair all 12 Java Class Viewer stories in one suite:
+Screenshot ITs pair all 17 Java Class Viewer stories in one suite:
 
 - [Java Class Viewer ITs](../../api-doc-viewer/src/it/javaapi-suite/java-class-viewer.it-test.ts)
 
@@ -165,6 +179,14 @@ The four enriched stories use `api-report-enriched.json`:
 2. `ClassWithMetadataNoHeading`: the same class with `noHeading: true`, retaining member and hierarchy coverage.
 3. `EnumWithAliasField`: `Priority`, including deprecated `LOW` and the `DEFAULT` alias in Fields.
 4. `NarrowInterfaceWithSuperinterfaces`: `TransitiveOrderRepository` at 320px with six wrapping superinterfaces.
+5. `RecordWithComponents`: `OrderSummary` record declaration with fields, canonical constructor, and accessors.
+6. `AnnotationWithElements`: `Audited` annotation declaration with `value()` and `required()` elements.
+
+The three enriched diff stories use `api-diff-enriched.json`:
+
+1. `DiffClassHierarchyAndModifiers`: `OrderServiceImpl` with superclass/interface/modifier changes in the class header.
+2. `DiffRemovedClass`: `RemovedLegacyClient` whole-class removal (`CLASS_REMOVED`).
+3. `DiffAnnotationChange`: `DeprecatedAuditMarker` with `ANNOTATION_DEPRECATED_ADDED` (`annotation` severity).
 
 `NarrowClassWithWrappedSignatures` and `NarrowDiffWithWrappedSignatures` show `BulkImportClient` in a 320px
 decorator. The width targets a wrapped `importAll` signature and a single-line `summarize(String)` whose linked

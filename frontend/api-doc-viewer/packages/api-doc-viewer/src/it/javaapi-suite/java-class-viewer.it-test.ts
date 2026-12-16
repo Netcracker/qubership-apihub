@@ -23,6 +23,11 @@ const STORY_IDS: string[] = [
   'class-with-metadata-no-heading',
   'enum-with-alias-field',
   'narrow-interface-with-superinterfaces',
+  'diff-class-hierarchy-and-modifiers',
+  'diff-removed-class',
+  'diff-annotation-change',
+  'record-with-components',
+  'annotation-with-elements',
 ]
 
 beforeEach(async () => {

@@ -3,15 +3,16 @@ import { JavaClassViewer } from '@apihub/components/JavaClassViewer/JavaClassVie
 import type { NavigationLinkComponent } from '@apihub/components/shared-components/DefaultNavigationLink/DefaultNavigationLink'
 import { collectJavaApiClassNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/class-names'
 import { FC, useEffect, useMemo, useState } from 'react'
-import { API_DIFF, API_REPORT, API_REPORT_ENRICHED, javaClassKey } from './java-samples-common'
+import { API_DIFF, API_DIFF_ENRICHED, API_REPORT, API_REPORT_ENRICHED, javaClassKey } from './java-samples-common'
 import { javaStoryNavigationLinkBuilder } from './java-story-navigation'
 
-export type JavaClassBrowserDebugProps = { sample: 'report' | 'diff' | 'enriched' }
+export type JavaClassBrowserDebugProps = { sample: 'report' | 'diff' | 'enriched' | 'diff-enriched' }
 
 const SAMPLES = {
   report: API_REPORT,
   diff: API_DIFF,
   enriched: API_REPORT_ENRICHED,
+  'diff-enriched': API_DIFF_ENRICHED,
 }
 
 /* Clicking a type reference opens that class, the way a host router would */

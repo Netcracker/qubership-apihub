@@ -5,7 +5,7 @@
  */
 import { JavaClassViewer } from '@apihub/components/JavaClassViewer/JavaClassViewer'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { API_DIFF, API_REPORT, API_REPORT_ENRICHED, javaClassKey } from './java-samples-common'
+import { API_DIFF, API_DIFF_ENRICHED, API_REPORT, API_REPORT_ENRICHED, javaClassKey } from './java-samples-common'
 import { javaStoryNavigationLinkBuilder } from './java-story-navigation'
 
 const PACKAGE = 'com.example.catalog'
@@ -125,5 +125,40 @@ export const NarrowInterfaceWithSuperinterfaces: Story = {
   args: {
     source: API_REPORT_ENRICHED,
     classKey: javaClassKey(`${PACKAGE}.repository.TransitiveOrderRepository`),
+  },
+}
+
+export const DiffClassHierarchyAndModifiers: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.service.OrderServiceImpl`),
+  },
+}
+
+export const DiffRemovedClass: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.service.RemovedLegacyClient`),
+  },
+}
+
+export const DiffAnnotationChange: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.audit.DeprecatedAuditMarker`),
+  },
+}
+
+export const RecordWithComponents: Story = {
+  args: {
+    source: API_REPORT_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.model.OrderSummary`),
+  },
+}
+
+export const AnnotationWithElements: Story = {
+  args: {
+    source: API_REPORT_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.audit.Audited`),
   },
 }

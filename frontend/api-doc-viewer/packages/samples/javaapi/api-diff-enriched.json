@@ -1,0 +1,84 @@
+{
+  "tool" : "jdiff",
+  "toolVersion" : "0.1.0",
+  "mode" : "api-diff",
+  "generatedAt" : "2026-01-01T00:00:02Z",
+  "input" : {
+    "newVersion" : "2.1.0",
+    "gav" : "com.example:example-catalog-library",
+    "oldVersion" : "2.0.0"
+  },
+  "typeRefs" : [ {
+    "qualifiedName" : "com.example.catalog.service.BaseService",
+    "className" : "com.example.catalog.service.BaseService",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.repository.OrderRepository",
+    "className" : "com.example.catalog.repository.OrderRepository",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.audit.Auditable",
+    "className" : "com.example.catalog.audit.Auditable",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.Order",
+    "className" : "com.example.catalog.model.Order",
+    "typeKind" : "CLASS"
+  } ],
+  "artifacts" : [ {
+    "groupId" : "com.example",
+    "artifactId" : "example-catalog-library",
+    "oldVersion" : "2.0.0",
+    "newVersion" : "2.1.0",
+    "semverVerdict" : "MAJOR",
+    "changes" : [ {
+      "className" : "com.example.catalog.service.OrderServiceImpl",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "superclass" : "com.example.catalog.service.BaseService",
+      "interfaces" : [ "com.example.catalog.repository.OrderRepository", "com.example.catalog.audit.Auditable" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ "SUPERCLASS_MODIFIED_INCOMPATIBLE", "INTERFACE_ADDED", "INTERFACE_REMOVED", "CLASS_NOW_FINAL" ],
+      "details" : "Superclass: LegacyBaseService -> BaseService; Interfaces: -java.io.Closeable, +Auditable; Modifier: NON_FINAL -> FINAL",
+      "binaryCompatible" : false,
+      "sourceCompatible" : false,
+      "breaking" : true,
+      "semver" : "MAJOR"
+    }, {
+      "className" : "com.example.catalog.service.OrderServiceImpl",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Order save(com.example.catalog.model.Order)",
+      "modifiers" : [ "public" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.RemovedLegacyClient",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public" ],
+      "deprecated" : true,
+      "status" : "REMOVED",
+      "changeTypes" : [ "CLASS_REMOVED" ],
+      "binaryCompatible" : false,
+      "sourceCompatible" : false,
+      "breaking" : true,
+      "semver" : "MAJOR"
+    }, {
+      "className" : "com.example.catalog.audit.DeprecatedAuditMarker",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ "ANNOTATION_DEPRECATED_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    } ]
+  } ]
+}
