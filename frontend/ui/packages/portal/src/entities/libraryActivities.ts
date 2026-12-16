@@ -17,6 +17,14 @@ type LibraryActivityMemberParams = Readonly<{
   roles: ReadonlyArray<Readonly<{ roleId: Key; role: string }>>
 }>
 
+type LibraryActivityRoleUpdateParams = Readonly<{
+  memberId: Key
+  memberName: string
+  roleId: Key
+  role: string
+  action: 'add' | 'remove'
+}>
+
 type LibraryActivityParams = {
   create_library: undefined
   delete_library: undefined
@@ -40,7 +48,7 @@ type LibraryActivityParams = {
   }>
   delete_version: Readonly<{ version: string; status: VersionStatus }>
   grant_role: LibraryActivityMemberParams
-  update_role: LibraryActivityMemberParams
+  update_role: LibraryActivityRoleUpdateParams | LibraryActivityMemberParams
   delete_role: LibraryActivityMemberParams
 }
 

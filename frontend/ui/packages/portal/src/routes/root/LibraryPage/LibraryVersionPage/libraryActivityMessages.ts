@@ -59,16 +59,27 @@ export function getLibraryActivityMessage(activity: LibraryActivityItemDto): Act
         messageTemplate: `Deleted version ${asActivityText(activity.params.version)} (${activity.params.status})`,
       }
     case 'grant_role':
-    case 'update_role':
     case 'delete_role': {
       const memberName = asActivityText(activity.params.memberName)
-      const roleNames = asActivityText(activity.params.roles.map(role => role.role).join(', '))
-      const messages: Record<typeof activity.eventType, string> = {
-        'grant_role': `Granted ${roleNames} to ${memberName}`,
-        'update_role': `Changed the roles of ${memberName} to ${roleNames}`,
-        'delete_role': `Removed ${roleNames} from ${memberName}`,
+      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
+      return {
+        messageTemplate: activity.eventType === 'grant_role'
+          ? `Granted ${roleNames} to ${memberName}`
+          : `Removed ${roleNames} from ${memberName}`,
       }
-      return { messageTemplate: messages[activity.eventType] }
+    }
+    case 'update_role': {
+      const memberName = asActivityText(activity.params.memberName)
+      if ('action' in activity.params) {
+        const roleName = asActivityText(activity.params.role)
+        return {
+          messageTemplate: activity.params.action === 'add'
+            ? `Granted ${roleName} to ${memberName}`
+            : `Removed ${roleName} from ${memberName}`,
+        }
+      }
+      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
+      return { messageTemplate: `Changed the roles of ${memberName} to ${roleNames}` }
     }
     default:
       return EMPTY_ACTIVITY_MESSAGE

@@ -55,6 +55,20 @@ describe('library activity messages', () => {
       { messageTemplate: 'Granted Viewer to Reader' },
     ],
     [
+      {
+        ...baseActivity, eventType: 'update_role',
+        params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'add' },
+      },
+      { messageTemplate: 'Granted Editor to Reader' },
+    ],
+    [
+      {
+        ...baseActivity, eventType: 'update_role',
+        params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'remove' },
+      },
+      { messageTemplate: 'Removed Editor from Reader' },
+    ],
+    [
       { ...baseActivity, eventType: 'update_role', params: memberParams },
       { messageTemplate: 'Changed the roles of Reader to Viewer' },
     ],
