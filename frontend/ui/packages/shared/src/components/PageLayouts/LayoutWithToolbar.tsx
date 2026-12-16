@@ -35,7 +35,7 @@ export const LayoutWithToolbar: FC<LayoutWithToolbarProps> = memo<LayoutWithTool
         gridArea: BODY_GRID_AREA,
         overflow: 'hidden',
         backgroundColor: '#FFFFFF',
-        borderRadius: '10px 10px 0 0',
+        borderRadius: '10px',
         boxShadow: 'rgb(4 10 21 / 4%) 0px 1px 1px, rgb(4 12 29 / 9%) 0px 3px 14px, rgb(7 13 26 / 27%) 0px 0px 1px',
       }}>
         {body}

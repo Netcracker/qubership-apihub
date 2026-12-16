@@ -72,7 +72,7 @@ export const PageLayout: FC<PageLayoutProps> = memo<PageLayoutProps>(({
             overflow: 'hidden',
             position: 'relative',
             borderRight: '1px solid #D5DCE3',
-            borderRadius: `${!nestedPage && '10px 0 0 0'}`,
+            borderRadius: `${!nestedPage && '10px 0 0 10px'}`,
             backgroundColor: '#FFFFFF',
             boxShadow: withShadow ? DEFAULT_PAPER_SHADOW : undefined,
             clipPath: 'inset(-10px 0px -10px -10px)',
@@ -101,9 +101,10 @@ export const PageLayout: FC<PageLayoutProps> = memo<PageLayoutProps>(({
           marginTop={(toolbar || nestedPage) ? 0 : 2}
           sx={{
             gridArea: 'menu',
+            overflow: 'hidden',
             boxShadow: 'rgb(4 10 21 / 4%) 0px 1px 1px, rgb(4 12 29 / 9%) 0px 3px 14px, rgb(7 13 26 / 27%) 0px 0px 1px',
             borderRight: '1px solid #D5DCE3',
-            borderRadius: '10px 0 0 0',
+            borderRadius: '10px 0 0 10px',
           }}
         >
           {menu}
@@ -114,7 +115,7 @@ export const PageLayout: FC<PageLayoutProps> = memo<PageLayoutProps>(({
         gridArea: 'body',
         overflow: 'hidden',
         backgroundColor: '#FFFFFF',
-        borderRadius: `${(navigation || menu || nestedPage) ? '0' : '10px'} 10px 0 0`,
+        borderRadius: (navigation || menu || nestedPage) ? '0 10px 10px 0' : '10px',
         boxShadow: withShadow ? 'rgb(4 10 21 / 4%) 0px 1px 1px, rgb(4 12 29 / 9%) 0px 3px 14px, rgb(7 13 26 / 27%) 0px 0px 1px' : undefined,
         paddingBottom: nestedPage ? 3 : 0,
       }}>
