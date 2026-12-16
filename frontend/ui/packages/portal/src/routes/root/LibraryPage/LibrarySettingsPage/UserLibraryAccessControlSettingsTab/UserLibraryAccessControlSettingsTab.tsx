@@ -90,12 +90,13 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
       })
     }, [changeLibraryMemberRole, library.libraryId])
     const handleAddLibraryMembers = useCallback((users: User[], roles: Role[]) => {
-      if (!users?.length || !roles?.length) {
+      const emails = users.map(user => user.email?.trim()).filter((email): email is string => Boolean(email))
+      if (!emails.length || !roles?.length) {
         return
       }
       addLibraryMembers({
         libraryId: library.libraryId,
-        emails: users.map(user => user.email ?? ''),
+        emails: emails,
         roleIds: roles.map(role => role.key),
       })
     }, [addLibraryMembers, library.libraryId])
