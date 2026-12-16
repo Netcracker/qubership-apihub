@@ -84,7 +84,9 @@ const JavaClassComparePage: FC = () => {
     return referenceLinkBuilder(targetClassName, targetTypeKind)
   }, [rawData?.nestedChanges, libraryId, versionId, previousLibraryId, previousVersion, referenceLinkBuilder])
 
-  if (isLibraryLoading || isVersionLoading) return <LoadingIndicator />
+  if (isLibraryLoading || isVersionLoading) {
+    return <LoadingIndicator />
+  }
   if (!library || !version) {
     return (
       <ErrorPage
@@ -96,9 +98,11 @@ const JavaClassComparePage: FC = () => {
   }
 
   let content = <Alert severity="info">Java type not found.</Alert>
-  if (isLoading) content = <Skeleton variant="rectangular" height="100%" />
-  else if (error) content = <Alert severity="error">{error.message}</Alert>
-  else if (!data) {
+  if (isLoading) {
+    content = <Skeleton variant="rectangular" height="100%" />
+  } else if (error) {
+    content = <Alert severity="error">{error.message}</Alert>
+  } else if (!data) {
     content = (
       <Alert severity="info">
         Class details are not available for this version yet

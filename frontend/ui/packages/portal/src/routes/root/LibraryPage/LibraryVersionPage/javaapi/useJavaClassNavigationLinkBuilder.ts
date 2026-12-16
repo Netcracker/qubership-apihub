@@ -13,7 +13,9 @@ export function useJavaClassNavigationLinkBuilder(): JavaApiNavigationLinkBuilde
   const [javaType] = useJavaTypeFilter()
 
   return useCallback((className: string, typeKind?: JavaApiTypeKind) => {
-    if (!libraryId || !versionId) return '#'
+    if (!libraryId || !versionId) {
+      return '#'
+    }
     return createPath(getJavaReferenceLink(libraryId, versionId, className, javaType, typeKind))
   }, [libraryId, versionId, javaType])
 }

@@ -17,7 +17,9 @@ import type { LibrarySettingsNavItemProps } from './library-settings'
 
 export function useSidebarItems(library: MavenLibraryDto): LibrarySettingsNavItemProps[] {
   const hasPermissions = (userPerms: PackagePermissions, rule: PackagePermissions | undefined): boolean => {
-    if (!rule?.length) return true
+    if (!rule?.length) {
+      return true
+    }
     const setUserPerms = new Set(userPerms)
     return rule.every(permission => setUserPerms.has(permission))
   }

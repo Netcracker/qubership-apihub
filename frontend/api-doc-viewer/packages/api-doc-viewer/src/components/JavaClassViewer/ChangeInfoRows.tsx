@@ -26,45 +26,49 @@ type ChangeInfoRowsProps = WithPrecededByProps & {
 // unchanged elements render nothing.
 export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
   const { compatibility, [ATTRIBUTE_PRECEDED_BY]: precededBy = PrecededBy.PROPERTY_TABLE_ROW } = props
+  const { details, changeTypes, binaryCompatible, sourceCompatible, semver } = compatibility ?? {}
 
   const changesSubheader = useCallback(() => (
     <div className={cn('flex flex-wrap items-center gap-2')}>
-      {compatibility?.changeTypes.map((changeType, index) => (
+      {changeTypes?.map((changeType, index) => (
         <AdditionalInfoPiece key={`${changeType}-${index}`} isVisible={true} value={changeType} />
       ))}
     </div>
-  ), [compatibility])
+  ), [changeTypes])
   const binaryCompatibleSubheader = useCallback(
-    () => <AdditionalInfoPiece isVisible={true} value={`${compatibility?.binaryCompatible}`} />,
-    [compatibility],
+    () => <AdditionalInfoPiece isVisible={true} value={`${binaryCompatible}`} />,
+    [binaryCompatible],
   )
   const sourceCompatibleSubheader = useCallback(
-    () => <AdditionalInfoPiece isVisible={true} value={`${compatibility?.sourceCompatible}`} />,
-    [compatibility],
+    () => <AdditionalInfoPiece isVisible={true} value={`${sourceCompatible}`} />,
+    [sourceCompatible],
   )
   const semverSubheader = useCallback(
-    () => <AdditionalInfoPiece isVisible={true} value={compatibility?.semver ?? ''} />,
-    [compatibility],
+    () => <AdditionalInfoPiece isVisible={true} value={semver ?? ''} />,
+    [semver],
   )
 
   if (!hasChangeInfoContent(compatibility)) {
     return null
   }
-  const hasDetails = !!compatibility.details
-  const hasChangeTypes = compatibility.changeTypes.length > 0
-  const hasBinaryCompatible = compatibility.binaryCompatible !== undefined
-  const hasSourceCompatible = compatibility.sourceCompatible !== undefined
+  const hasDetails = !!details
+  const hasChangeTypes = (changeTypes?.length ?? 0) > 0
+  const hasBinaryCompatible = binaryCompatible !== undefined
+  const hasSourceCompatible = sourceCompatible !== undefined
   // the first property row follows whatever came before it, the rest follow a property row
   const afterPropertyRow = PrecededBy.PROPERTY_TABLE_ROW_AFTER_ADDITIONAL_INFO
   let binaryCompatiblePrecededBy = precededBy
-  if (hasChangeTypes) binaryCompatiblePrecededBy = afterPropertyRow
-  else if (hasDetails) binaryCompatiblePrecededBy = PrecededBy.PROPERTY_TABLE_ROW
+  if (hasChangeTypes) {
+    binaryCompatiblePrecededBy = afterPropertyRow
+  } else if (hasDetails) {
+    binaryCompatiblePrecededBy = PrecededBy.PROPERTY_TABLE_ROW
+  }
   return (
     <>
       {hasDetails && (
         <TextRow
           data-precededby={PrecededBy.PROPERTY_TABLE_ROW}
-          value={compatibility.details}
+          value={details}
           variant={TextValueVariant.body2}
           textFontWeight="normal"
           textColor={DEFAULT_LONG_TEXT_COLOR}
@@ -95,7 +99,7 @@ export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
           subheader={sourceCompatibleSubheader}
         />
       )}
-      {!!compatibility.semver && (
+      {!!semver && (
         <AdditionalInfoRow
           usage={AdditionalInfoRowUsage.PropertyTableEntry}
           data-precededby={hasBinaryCompatible || hasSourceCompatible ? afterPropertyRow : binaryCompatiblePrecededBy}

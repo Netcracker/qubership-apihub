@@ -110,7 +110,9 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
     }, [error, errorField, setError])
 
     useEffect(() => {
-      if (!areVersionsLoading) versionInputRef.current?.focus()
+      if (!areVersionsLoading) {
+        versionInputRef.current?.focus()
+      }
     }, [areVersionsLoading])
 
     useEffect(() => {
@@ -127,17 +129,23 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
 
     useEffect(() => {
       if (isPublished) {
-        if (publishedVersion) onPublished?.(publishedVersion)
+        if (publishedVersion) {
+          onPublished?.(publishedVersion)
+        }
         onClose()
       }
     }, [isPublished, onClose, onPublished, publishedVersion])
 
     const handleClose = (): void => {
-      if (!isPublishInProgress) onClose()
+      if (!isPublishInProgress) {
+        onClose()
+      }
     }
 
     const onSubmit = (value: LibraryVersionImportDto): void => {
-      if (isPublishInProgress || hasInvalidPreviousVersionStatus) return
+      if (isPublishInProgress || hasInvalidPreviousVersionStatus) {
+        return
+      }
       publishVersion({
         version: value.version,
         status: value.status,
@@ -180,13 +188,17 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                 )}
                 onChange={(_, value) => {
                   debouncedSetRegistryTextFilter.clear()
-                  if (fieldState.error?.type === 'server') clearErrors('version')
+                  if (fieldState.error?.type === 'server') {
+                    clearErrors('version')
+                  }
                   field.onChange(value ?? '')
                   setInputValue(value ?? '')
                 }}
                 onInputChange={(_, value, reason) => {
                   if (reason === 'input') {
-                    if (fieldState.error?.type === 'server') clearErrors('version')
+                    if (fieldState.error?.type === 'server') {
+                      clearErrors('version')
+                    }
                     setInputValue(value)
                     field.onChange('')
                     debouncedSetRegistryTextFilter(value)
@@ -253,7 +265,9 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                 loading={areVersionsLoading}
                 noOptionsText="No versions found"
                 onChange={(_, value) => {
-                  if (fieldState.error?.type === 'server') clearErrors('previousVersion')
+                  if (fieldState.error?.type === 'server') {
+                    clearErrors('previousVersion')
+                  }
                   field.onChange(value ?? NO_PREVIOUS_VERSION)
                 }}
                 renderInput={params => (

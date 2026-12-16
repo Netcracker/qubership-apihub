@@ -8,7 +8,9 @@ test('collects zero-based pages until a short page, including at the cap', async
 
 test('rejects instead of truncating when the page cap is exhausted', async () => {
   const fetchPage = jest.fn(async () => {
-    if (fetchPage.mock.calls.length > 2) throw new Error('Unbounded pagination')
+    if (fetchPage.mock.calls.length > 2) {
+      throw new Error('Unbounded pagination')
+    }
     return Array(100).fill(1)
   })
   await expect(fetchAllPages(fetchPage, undefined, 2)).rejects.toThrow('2 pages')
@@ -17,7 +19,9 @@ test('rejects instead of truncating when the page cap is exhausted', async () =>
 
 test('defaults to a maximum of 100 pages', async () => {
   const fetchPage = jest.fn(async () => {
-    if (fetchPage.mock.calls.length > 100) throw new Error('Unbounded pagination')
+    if (fetchPage.mock.calls.length > 100) {
+      throw new Error('Unbounded pagination')
+    }
     return Array(100).fill(1)
   })
   await expect(fetchAllPages(fetchPage)).rejects.toThrow('100 pages')

@@ -34,7 +34,9 @@ export const LibraryVersionNavigationMenu: FC<LibraryVersionNavigationMenuProps>
     const comparisonParams = new URLSearchParams()
     for (const param of [PREVIOUS_LIBRARY_ID_SEARCH_PARAM, PREVIOUS_VERSION_SEARCH_PARAM]) {
       const value = searchParams.get(param)
-      if (value !== null) comparisonParams.set(param, value)
+      if (value !== null) {
+        comparisonParams.set(param, value)
+      }
     }
     pathToNavigate && navigate({ pathname: pathToNavigate, search: comparisonParams.toString() })
   }, [navigate, pagePathsMap, searchParams])

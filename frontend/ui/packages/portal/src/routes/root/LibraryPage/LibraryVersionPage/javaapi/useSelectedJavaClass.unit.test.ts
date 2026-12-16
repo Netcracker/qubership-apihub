@@ -34,7 +34,9 @@ describe('useSelectedJavaClass', () => {
     ['   ', [], 'empty'],
   ])('resolves %s independently of the loaded classes', (selectedName, displayed, expected) => {
     const params = new URLSearchParams()
-    if (selectedName !== null) params.set('javaClass', selectedName)
+    if (selectedName !== null) {
+      params.set('javaClass', selectedName)
+    }
     jest.mocked(useSearchParams).mockReturnValue([params, jest.fn()])
     const Probe: FC = () => {
       const [selected] = useSelectedJavaClass(displayed)

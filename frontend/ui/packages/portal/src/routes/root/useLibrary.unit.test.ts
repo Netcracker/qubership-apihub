@@ -94,7 +94,9 @@ test.each([undefined, []])('normalizes permissions %p with a stable library refe
     renderToStaticMarkup(createElement(Harness))
     expect(libraries[0]?.permissions).toEqual([])
     expect(libraries[1]).toBe(libraries[0])
-    if (permissions) expect(libraries[0]?.permissions).toBe(permissions)
+    if (permissions) {
+      expect(libraries[0]?.permissions).toBe(permissions)
+    }
   } finally {
     jest.mocked(useQuery).mockReset()
     client.clear()

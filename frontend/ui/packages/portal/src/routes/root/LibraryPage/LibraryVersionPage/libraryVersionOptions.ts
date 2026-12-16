@@ -40,10 +40,14 @@ export function selectLibraryVersions(
 ): LibraryVersion[] {
   const text = search.toLowerCase()
   const matching = versions.filter(version => {
-    if (version.status !== status) return false
+    if (version.status !== status) {
+      return false
+    }
     return [version.version, ...version.labels].some(value => value.toLowerCase().includes(text))
   })
-  if (status === RELEASE_VERSION_STATUS) return sortByProperty(matching, 'version').reverse()
+  if (status === RELEASE_VERSION_STATUS) {
+    return sortByProperty(matching, 'version').reverse()
+  }
   return matching.sort((a, b) => {
     const aDate = a.createdAt ? Date.parse(a.createdAt) : 0
     const bDate = b.createdAt ? Date.parse(b.createdAt) : 0

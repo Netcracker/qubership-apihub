@@ -37,11 +37,17 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
     // Like the package: no previous version means no comparison, shown as zero changes. The disabled query
     // reports isLoading, so it is not consulted then.
     if (version.previousVersion) {
-      if (error) return EMPTY_VALUE
-      if (isLoading) return LOADING_VALUE
+      if (error) {
+        return EMPTY_VALUE
+      }
+      if (isLoading) {
+        return LOADING_VALUE
+      }
     }
     const counts = version.previousVersion ? changesSummary : NO_JAVA_CHANGES
-    if (!counts) return EMPTY_VALUE
+    if (!counts) {
+      return EMPTY_VALUE
+    }
     return (
       <Box display="flex" alignItems="center">
         <Changes value={counts} mode="compact" zeroView />

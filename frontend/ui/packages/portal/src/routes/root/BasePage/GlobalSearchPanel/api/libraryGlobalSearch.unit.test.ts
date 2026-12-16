@@ -75,8 +75,11 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
         expect.objectContaining({ signal: controller.signal }))
     } finally {
       fetchMock.mockRestore()
-      if (originalDispatchEvent) Object.defineProperty(globalThis, 'dispatchEvent', originalDispatchEvent)
-      else Reflect.deleteProperty(globalThis, 'dispatchEvent')
+      if (originalDispatchEvent) {
+        Object.defineProperty(globalThis, 'dispatchEvent', originalDispatchEvent)
+      } else {
+        Reflect.deleteProperty(globalThis, 'dispatchEvent')
+      }
       jest.mocked(portalRequestJson).mockReset()
     }
   })

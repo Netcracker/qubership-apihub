@@ -25,7 +25,9 @@ export const LibraryPage: FC = () => {
     !!library,
   )
 
-  if (isLoading || areVersionsLoading) return <LoadingIndicator />
+  if (isLoading || areVersionsLoading) {
+    return <LoadingIndicator />
+  }
 
   if (!library) {
     return (

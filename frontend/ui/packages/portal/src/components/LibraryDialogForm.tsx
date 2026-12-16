@@ -78,7 +78,9 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
 
   const { getValues, setValue } = form
   useEffect(() => {
-    if (areRepositoriesLoading || repositoriesError || repositoryInitialized.current) return
+    if (areRepositoriesLoading || repositoriesError || repositoryInitialized.current) {
+      return
+    }
     repositoryInitialized.current = true
     if (repositories.length === 1 && !getValues('repository')) {
       setValue('repository', repositories[0].repository, { shouldValidate: true })
@@ -92,7 +94,9 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
         title="Create Library"
         parentPackage={parentPackage}
         onSubmit={form.handleSubmit(value => {
-          if (repositoriesUnavailable) return
+          if (repositoriesUnavailable) {
+            return
+          }
           onSubmit({
             alias: value.alias,
             name: value.name,
@@ -149,7 +153,9 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
                   disabled={isRepository && repositoriesUnavailable}
                   onChange={event => {
                     field.onChange(event)
-                    if (!repositoryErrorMessage || isRepository) onCoordinatesChange()
+                    if (!repositoryErrorMessage || isRepository) {
+                      onCoordinatesChange()
+                    }
                   }}
                   error={!!fieldState.error || !!fieldServerError || isRepository && !!repositoriesError}
                   helperText={isRepository

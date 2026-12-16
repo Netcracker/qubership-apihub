@@ -137,7 +137,9 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
           loading={isLoading}
           confirmButtonName="Delete"
           onConfirm={deleteLibrary}
-          onCancel={() => { if (!isLoading) setDeleteOpen(false) }}
+          onCancel={() => { if (!isLoading) {
+            setDeleteOpen(false)
+          } }}
         />
       </>
     )

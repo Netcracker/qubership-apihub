@@ -32,7 +32,9 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
 
   // MUI passes null when the selected toggle is clicked again; keep the current filter then
   const onChangeStatusFilter = useCallback((status: VersionStatusFilter | null) => {
-    if (status) setSelectedStatus(status)
+    if (status) {
+      setSelectedStatus(status)
+    }
   }, [])
 
   const onDeleteLibraryVersion = useCallback((version: LibraryVersion) => {
@@ -44,13 +46,17 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
   }, [])
 
   const confirmDeleteVersion = async (): Promise<void> => {
-    if (!deletingVersion) return
+    if (!deletingVersion) {
+      return
+    }
     try {
       await deleteVersion(deletingVersion.version)
       setDeletingVersion(undefined)
       showSuccessNotification({ message: 'Library version has been deleted' })
     } catch (error) {
-      if (!(error instanceof Error) || error instanceof HttpError) return
+      if (!(error instanceof Error) || error instanceof HttpError) {
+        return
+      }
       showErrorNotification({ message: error.message })
     }
   }
@@ -87,7 +93,9 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
         loading={isDeleting}
         confirmButtonName="Delete"
         onConfirm={confirmDeleteVersion}
-        onCancel={() => { if (!isDeleting) setDeletingVersion(undefined) }}
+        onCancel={() => { if (!isDeleting) {
+          setDeletingVersion(undefined)
+        } }}
       />
       {editingVersion && (
         <EditLibraryVersionDialog

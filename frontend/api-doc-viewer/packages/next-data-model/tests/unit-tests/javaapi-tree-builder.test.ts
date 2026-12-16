@@ -176,7 +176,9 @@ describe('JavaApiTreeBuilder', () => {
         },
       ],
     ])
-    if (!root) throw new Error('Expected a Java class node')
+    if (!root) {
+      throw new Error('Expected a Java class node')
+    }
     for (const node of [root, ...sections.flatMap(section => section.childrenNodes())]) {
       expect(JavaApiRowDiffs.takeRowDiff(node)).toBeUndefined()
       expect(node.value().compatibility?.severity).toBeUndefined()
@@ -318,7 +320,9 @@ describe('JavaApiTreeBuilder', () => {
       enclosingClassName: className,
     })
     expect(nestedRoot).not.toBeNull()
-    if (nestedRoot) expect(JavaApiRowDiffs.takeRowDiff(nestedRoot)).toBeUndefined()
+    if (nestedRoot) {
+      expect(JavaApiRowDiffs.takeRowDiff(nestedRoot)).toBeUndefined()
+    }
   })
 
   it('keeps a field of the owning class type in the fields section', () => {
@@ -468,7 +472,9 @@ describe('JavaApiTreeBuilder', () => {
     }).build().root
 
     expect(node).not.toBeNull()
-    if (!node) throw new Error('Expected a Java class node')
+    if (!node) {
+      throw new Error('Expected a Java class node')
+    }
     const rowDiff = JavaApiRowDiffs.takeRowDiff(node)
     if (!action) {
       expect(rowDiff).toBeUndefined()

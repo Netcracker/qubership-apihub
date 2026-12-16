@@ -20,7 +20,9 @@ jest.mock('react', () => ({
     const index = mockCursor++
     const previous = mockSlots[index]
     if (previous && deps && previous.deps?.length === deps.length &&
-      deps.every((dep, i) => Object.is(dep, previous.deps?.[i]))) return
+      deps.every((dep, i) => Object.is(dep, previous.deps?.[i]))) {
+      return
+    }
     mockEffects.push(() => {
       previous?.cleanup?.()
       mockSlots[index] = { deps: deps, cleanup: effect() }

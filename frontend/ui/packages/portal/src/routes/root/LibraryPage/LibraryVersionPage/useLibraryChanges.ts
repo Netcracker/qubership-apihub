@@ -116,8 +116,12 @@ export function useLibraryChanges(
     getNextPageParam: (lastPage, allPages) => (lastPage?.classes.length === PAGE_SIZE ? allPages.length : undefined),
   })
   const result = useMemo(() => {
-    if (!data) return undefined
-    if (data.pages.some(page => page === null)) return null
+    if (!data) {
+      return undefined
+    }
+    if (data.pages.some(page => page === null)) {
+      return null
+    }
     return { classes: data.pages.flatMap(page => page?.classes.map(toChangedClassListItem) ?? []) }
   }, [data])
   return {
@@ -193,7 +197,9 @@ async function getLibraryChanges<T extends object>(
   filters: LibraryChangesFilters = {},
 ): Promise<T | null> {
   const query = new URLSearchParams()
-  if (filters.textFilter) query.set('textFilter', filters.textFilter)
+  if (filters.textFilter) {
+    query.set('textFilter', filters.textFilter)
+  }
   filters.kinds?.forEach(kind => query.append('kind', kind))
   filters.severities?.forEach(severity => query.append('severity', severity))
   if (page !== undefined) {
@@ -211,7 +217,9 @@ async function getLibraryChanges<T extends object>(
   } catch (error) {
     if (
       error instanceof HttpError && error.status === 404 && COMPARISON_NOT_FOUND_CODES.includes(error.code)
-    ) return null
+    ) {
+      return null
+    }
     throw error
   }
 }

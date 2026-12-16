@@ -81,7 +81,9 @@ async function getLibraryClasses(
   const query = new URLSearchParams()
   query.set('limit', String(PAGE_SIZE))
   query.set('page', String(page))
-  if (textFilter) query.set('textFilter', textFilter)
+  if (textFilter) {
+    query.set('textFilter', textFilter)
+  }
   kinds?.forEach(kind => query.append('kind', kind))
   return requestJsonWithError<LibraryClassesDto>(
     `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/classes?${query}`,

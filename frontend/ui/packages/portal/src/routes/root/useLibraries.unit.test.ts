@@ -74,7 +74,10 @@ test.each([404, 500])('keeps a libraries %s response inline without dispatching 
   } finally {
     fetchMock.mockRestore()
     jest.mocked(useQuery).mockReset()
-    if (originalDispatch) Object.defineProperty(globalThis, 'dispatchEvent', originalDispatch)
-    else Reflect.deleteProperty(globalThis, 'dispatchEvent')
+    if (originalDispatch) {
+      Object.defineProperty(globalThis, 'dispatchEvent', originalDispatch)
+    } else {
+      Reflect.deleteProperty(globalThis, 'dispatchEvent')
+    }
   }
 })

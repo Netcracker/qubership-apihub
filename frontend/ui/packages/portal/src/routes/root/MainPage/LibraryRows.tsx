@@ -40,7 +40,9 @@ export const LibraryRows: FC<LibraryRowsProps> = (
             aria-label={library.isFavorite ? 'Remove library from favorites' : 'Add library to favorites'}
             disabled={isUpdatingFavorite}
             onClick={() => {
-              if (isUpdatingFavorite) return
+              if (isUpdatingFavorite) {
+                return
+              }
               library.isFavorite ? disfavorLibrary(library.libraryId) : favorLibrary(library.libraryId)
             }}
           >
@@ -75,7 +77,9 @@ export const LibraryRows: FC<LibraryRowsProps> = (
       }
       case 'bwcErrors': {
         const bwcData = getBwcData(library.lastReleaseVersionDetails?.summary)
-        if (!bwcData) return undefined
+        if (!bwcData) {
+          return undefined
+        }
         return (
           <Tooltip placement="right" title={getTooltipMessage(bwcData)}>
             <LibraryBwcStatus>

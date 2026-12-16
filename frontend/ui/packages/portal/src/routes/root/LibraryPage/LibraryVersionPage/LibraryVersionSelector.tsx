@@ -42,7 +42,9 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
     setSearchValue('')
   }, [])
   const onClickVersion = useCallback((selected: PackageVersion | undefined) => {
-    if (!selected) return
+    if (!selected) {
+      return
+    }
     navigate(getLibraryVersionPath(version.libraryId, selected.key))
     onClose()
   }, [navigate, version.libraryId, onClose])

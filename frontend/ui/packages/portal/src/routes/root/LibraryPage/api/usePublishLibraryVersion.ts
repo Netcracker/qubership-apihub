@@ -55,7 +55,9 @@ export function useLibraryBuildStatus(
     cacheTime: 0,
     retry: false,
     refetchInterval: (data, query) => {
-      if (query.state.status === 'error') return false
+      if (query.state.status === 'error') {
+        return false
+      }
       return data?.status === LibraryBuildStatuses.NOT_STARTED || data?.status === LibraryBuildStatuses.RUNNING
         ? STATUS_REFETCH_INTERVAL
         : false

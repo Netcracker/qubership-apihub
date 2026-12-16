@@ -126,11 +126,15 @@ function toJdiffClassMemberRows(cls: LibraryClassDetailsDto): JdiffRow[] {
 }
 
 export function toClassReportRows(details: LibraryClassDetailsDto | null): JdiffRow[] {
-  if (!details) return []
+  if (!details) {
+    return []
+  }
   const rows = [toJdiffTypeRow(details)]
   const classIds = new Set([details.classId])
   details.nestedClasses.forEach(cls => {
-    if (classIds.has(cls.classId)) return
+    if (classIds.has(cls.classId)) {
+      return
+    }
     rows.push(toJdiffTypeRow(cls))
     classIds.add(cls.classId)
   })
@@ -138,7 +142,9 @@ export function toClassReportRows(details: LibraryClassDetailsDto | null): Jdiff
 }
 
 export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTypeRef[] {
-  if (!details) return []
+  if (!details) {
+    return []
+  }
   const references = new Map<string, JdiffTypeRef>()
   const members = [...details.methods, ...details.constructors, ...details.fields]
   const localRefs: LibraryTypeLinkDto[] = [
@@ -151,8 +157,12 @@ export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTy
     localRefs.push({ qualifiedName: classId, classId: classId })
   }
   localRefs.forEach(ref => {
-    if (!ref.classId?.trim() || !ref.qualifiedName.trim()) return
-    if (ref.classId === details.classId) return
+    if (!ref.classId?.trim() || !ref.qualifiedName.trim()) {
+      return
+    }
+    if (ref.classId === details.classId) {
+      return
+    }
     const existing = references.get(ref.classId)
     const typeKind = existing?.typeKind ?? (ref.kind !== undefined ? KIND_TO_JDIFF[ref.kind] : undefined)
     references.set(ref.classId, {
@@ -178,7 +188,9 @@ export function withMemberCounts(
   const classesById = new Map(classes.map(cls => [cls.classId, cls]))
   return items.map((item: JavaApiClassListItem) => {
     const cls = classesById.get(item.className)
-    if (!cls) return item
+    if (!cls) {
+      return item
+    }
     return {
       ...item,
       memberKindCounts: { FIELD: cls.fieldCount, CONSTRUCTOR: cls.constructorCount, METHOD: cls.methodCount },
@@ -243,7 +255,9 @@ export function toDiffRows(
       severity: change.severity,
     }
     const key = toJdiffRowKey(row)
-    if (indices.has(key)) return
+    if (indices.has(key)) {
+      return
+    }
     indices.set(key, rows.length)
     rows.push(row)
   })
@@ -288,7 +302,9 @@ function toJdiffRowKey(row: JdiffRow): string {
 }
 
 function extractFieldName(row: JdiffRow): string {
-  if (row.name?.trim()) return row.name
+  if (row.name?.trim()) {
+    return row.name
+  }
   const member = (row.member ?? '').trim()
   const separator = member.lastIndexOf(' ')
   return separator < 0 ? member : member.slice(separator + 1)
@@ -330,13 +346,19 @@ function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
 
 function erasedMethodId(member: string): string {
   const openParen = member.indexOf('(')
-  if (openParen < 0) return member
+  if (openParen < 0) {
+    return member
+  }
   const head = member.slice(0, openParen)
   return head.slice(head.lastIndexOf(' ') + 1) + member.slice(openParen)
 }
 
 function toTypeLinkName(link: LibraryTypeLinkDto): string | undefined {
-  if (link.classId?.trim()) return link.classId
-  if (link.qualifiedName.trim()) return link.qualifiedName
+  if (link.classId?.trim()) {
+    return link.classId
+  }
+  if (link.qualifiedName.trim()) {
+    return link.qualifiedName
+  }
   return undefined
 }

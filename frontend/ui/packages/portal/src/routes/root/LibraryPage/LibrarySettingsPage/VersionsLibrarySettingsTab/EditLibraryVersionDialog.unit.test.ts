@@ -75,6 +75,8 @@ test.each(
     expect(jest.mocked(LoadingButton).mock.calls.at(-1)![0].disabled).toBe(blocked)
     await jest.mocked(DialogForm).mock.calls.at(-1)![0].onSubmit?.()
     expect(updateVersion).toHaveBeenCalledTimes(blocked ? 0 : 1)
-    if (error) expect(html).toContain('Versions unavailable')
+    if (error) {
+      expect(html).toContain('Versions unavailable')
+    }
   },
 )

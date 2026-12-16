@@ -151,8 +151,11 @@ export class JavaApiSpecTransformer {
     elements.forEach(element => {
       const { className } = element
       const classElements = elementsByClass.get(className)
-      if (classElements) classElements.push(element)
-      else elementsByClass.set(className, [element])
+      if (classElements) {
+        classElements.push(element)
+      } else {
+        elementsByClass.set(className, [element])
+      }
       isJavaApiTypeKind(element.elementType) && typeRows.set(className, element)
       const enclosingClassName = toJavaEnclosingClassName(className)
       if (enclosingClassName) {
@@ -189,8 +192,11 @@ export class JavaApiSpecTransformer {
     const sections = new Map<JavaApiSection, JavaApiMemberNodeValue[]>()
     const add = (section: JavaApiSection, member: JavaApiMemberNodeValue): void => {
       const members = sections.get(section)
-      if (members) members.push(member)
-      else sections.set(section, [member])
+      if (members) {
+        members.push(member)
+      } else {
+        sections.set(section, [member])
+      }
     }
 
     nestedByEnclosing.get(className)?.forEach(nestedClassName => {

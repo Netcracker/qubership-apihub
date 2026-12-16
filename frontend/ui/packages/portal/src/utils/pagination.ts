@@ -11,7 +11,9 @@ export async function fetchAllPages<T>(
     signal?.throwIfAborted()
     const result = await fetchPage(page, limit)
     items.push(...result)
-    if (result.length < limit) return items
+    if (result.length < limit) {
+      return items
+    }
   }
   throw new Error(`Pagination exceeded the maximum of ${maxPages} pages before reaching the end of the results`)
 }

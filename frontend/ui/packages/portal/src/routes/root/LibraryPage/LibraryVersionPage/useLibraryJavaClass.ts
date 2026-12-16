@@ -100,8 +100,12 @@ export function useLibraryClassChanges(
     enabled: !error,
   })
   const result = useMemo(() => {
-    if (!data) return undefined
-    if (data.pages.some(page => page === null)) return null
+    if (!data) {
+      return undefined
+    }
+    if (data.pages.some(page => page === null)) {
+      return null
+    }
     return {
       changes: data.pages.flatMap(page => page?.changes ?? []),
       nestedChanges: data.pages[0]?.nestedChanges ?? [],
@@ -137,14 +141,22 @@ export function useLibraryJavaClass(
     let document: LibraryJavaApiDocumentDto
     let raw: LibraryJavaClassRaw
     if (kind === 'report') {
-      if (details === undefined) return undefined
+      if (details === undefined) {
+        return undefined
+      }
       document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
       raw = { class: details }
     } else {
-      if (classChanges === undefined || details === undefined) return undefined
-      if (classChanges === null) return null
+      if (classChanges === undefined || details === undefined) {
+        return undefined
+      }
+      if (classChanges === null) {
+        return null
+      }
       const { changes, nestedChanges = [] } = classChanges
-      if (!details && !changes.length && !nestedChanges.length) return null
+      if (!details && !changes.length && !nestedChanges.length) {
+        return null
+      }
       document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
       raw = { class: details, changes: changes, nestedChanges: nestedChanges }
     }
@@ -180,7 +192,9 @@ async function getLibraryClassDetails(
       signal,
     )
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) return null
+    if (error instanceof HttpError && error.status === 404) {
+      return null
+    }
     throw error
   }
 }

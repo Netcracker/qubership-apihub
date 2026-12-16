@@ -16,7 +16,9 @@ export function useResizeObserver(
   }, [resizeContainerWidth])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      return
+    }
     const observer = new ResizeObserver(debounce(onResize, WAITING_DEBOUNCE))
     if (observer && ref.current) {
       observer.observe(ref.current)

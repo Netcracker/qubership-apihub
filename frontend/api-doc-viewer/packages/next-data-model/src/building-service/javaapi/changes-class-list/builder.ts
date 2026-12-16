@@ -62,8 +62,11 @@ export class JavaApiChangesClassListBuilder {
     const byClass = new Map<string, JavaApiChangeRow[]>()
     this.changes.forEach(row => {
       const rows = byClass.get(row.classId)
-      if (rows) rows.push(row)
-      else byClass.set(row.classId, [row])
+      if (rows) {
+        rows.push(row)
+      } else {
+        byClass.set(row.classId, [row])
+      }
     })
     return byClass
   }
@@ -72,7 +75,9 @@ export class JavaApiChangesClassListBuilder {
     const typeRow = rows.find(row => !row.details.member && isJavaApiTypeKind(row.details.elementType))
     const changedRows = JdiffElementHelper.orderTypeRowFirst(typeRow, rows)
       .filter(row => !JdiffElementHelper.isInheritedTypeChange(toElementFields(row)))
-    if (changedRows.length === 0) return undefined
+    if (changedRows.length === 0) {
+      return undefined
+    }
     const elements = changedRows.map(toElementFields)
     const memberKindCounts = JdiffElementHelper.countMemberKinds(elements)
     const changeCounts = JdiffElementHelper.createChangeCounts()

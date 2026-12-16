@@ -148,8 +148,12 @@ export function getPreviousLibraryVersion(query: URLSearchParams): PreviousLibra
 }
 
 export function setPreviousLibraryVersion(query: URLSearchParams, previous?: PreviousLibraryVersion): void {
-  if (previous?.previousLibraryId) query.set(PREVIOUS_LIBRARY_ID_SEARCH_PARAM, previous.previousLibraryId)
-  if (previous?.previousVersion) query.set(PREVIOUS_VERSION_SEARCH_PARAM, previous.previousVersion)
+  if (previous?.previousLibraryId) {
+    query.set(PREVIOUS_LIBRARY_ID_SEARCH_PARAM, previous.previousLibraryId)
+  }
+  if (previous?.previousVersion) {
+    query.set(PREVIOUS_VERSION_SEARCH_PARAM, previous.previousVersion)
+  }
 }
 
 export const NO_JAVA_CHANGES: JavaChangesSummary = {

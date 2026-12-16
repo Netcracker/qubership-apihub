@@ -30,7 +30,9 @@ export const LibraryVersionPage: FC = memo(() => {
   const { library, isLoading, error } = useLibrary(libraryId)
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
 
-  if (isLoading || isVersionLoading) return <LoadingIndicator />
+  if (isLoading || isVersionLoading) {
+    return <LoadingIndicator />
+  }
   if (!library || !version) {
     return (
       <ErrorPage

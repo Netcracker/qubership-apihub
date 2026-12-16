@@ -85,9 +85,13 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
       />
     </ListBox>
   )
-  if (isLoading) body = <LoadingIndicator />
-  else if (error || summaryError) body = <Alert severity="error">{error?.message ?? summaryError?.message}</Alert>
-  else if (!data) body = <Alert severity="info">No comparison has been computed for this version pair.</Alert>
+  if (isLoading) {
+    body = <LoadingIndicator />
+  } else if (error || summaryError) {
+    body = <Alert severity="error">{error?.message ?? summaryError?.message}</Alert>
+  } else if (!data) {
+    body = <Alert severity="info">No comparison has been computed for this version pair.</Alert>
+  }
 
   return (
     <RichFiltersLayout

@@ -19,8 +19,11 @@ export function useJavaTypeFilter(): [JavaTypeFilterValue | undefined, SetJavaTy
   const value = parseJavaTypeFilter(searchParams.get(JAVA_TYPE_FILTER_SEARCH_PARAM))
   const setValue: SetJavaTypeFilter = useCallback(next => {
     setSearchParams(params => {
-      if (next) params.set(JAVA_TYPE_FILTER_SEARCH_PARAM, next)
-      else params.delete(JAVA_TYPE_FILTER_SEARCH_PARAM)
+      if (next) {
+        params.set(JAVA_TYPE_FILTER_SEARCH_PARAM, next)
+      } else {
+        params.delete(JAVA_TYPE_FILTER_SEARCH_PARAM)
+      }
       return params
     })
   }, [setSearchParams])

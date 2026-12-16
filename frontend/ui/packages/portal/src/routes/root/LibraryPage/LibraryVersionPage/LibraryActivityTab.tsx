@@ -25,7 +25,9 @@ export const LibraryActivityTab: FC = () => {
   // As in the package activity list, an event type this UI does not know is skipped, not shown as an empty row.
   const knownActivities = useMemo(() =>
     activities.filter(activity => {
-      if (isKnownLibraryActivity(activity)) return true
+      if (isKnownLibraryActivity(activity)) {
+        return true
+      }
       console.warn(`Unknown library activity type = ${activity.eventType}`)
       return false
     }), [activities])

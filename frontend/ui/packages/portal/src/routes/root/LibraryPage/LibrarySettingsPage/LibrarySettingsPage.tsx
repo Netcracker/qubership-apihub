@@ -23,7 +23,9 @@ export const LibrarySettingsPage: FC = memo(() => {
   const { libraryId = '', '*': tab = '' } = useParams()
   const { library, isLoading, error } = useLibrary(libraryId)
 
-  if (isLoading) return <LoadingIndicator />
+  if (isLoading) {
+    return <LoadingIndicator />
+  }
   if (!library) {
     return (
       <ErrorPage

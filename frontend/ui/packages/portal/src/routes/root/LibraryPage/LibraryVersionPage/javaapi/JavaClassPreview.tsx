@@ -61,9 +61,15 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
       </ViewerScrollBox>
     </ViewerBox>
   )
-  if (viewMode === RAW_SPEC_VIEW_MODE) content = <JsonRawSpecView data={rawData} />
-  if (details === null) content = <Alert severity="info">Java type not found.</Alert>
-  if (error) content = <Alert severity="error">{error.message}</Alert>
+  if (viewMode === RAW_SPEC_VIEW_MODE) {
+    content = <JsonRawSpecView data={rawData} />
+  }
+  if (details === null) {
+    content = <Alert severity="info">Java type not found.</Alert>
+  }
+  if (error) {
+    content = <Alert severity="error">{error.message}</Alert>
+  }
   return (
     <ContractPreviewPanel
       title={titleClass && (

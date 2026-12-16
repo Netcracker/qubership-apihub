@@ -270,7 +270,9 @@ describe('JavaApiClassListBuilder', () => {
 
     expect(item.compatibility?.severity).toBe(severity)
     const expectedCounts = { breaking: 0, 'non-breaking': 0, annotation: 0 }
-    if (severity) expectedCounts[severity] = 1
+    if (severity) {
+      expectedCounts[severity] = 1
+    }
     expect(item.changeCounts).toEqual(expectedCounts)
     expect(item.changeAction).toBe(action)
     expect(item.changes).toEqual(severity ? expect.arrayContaining([expect.objectContaining({ severity })]) : [])

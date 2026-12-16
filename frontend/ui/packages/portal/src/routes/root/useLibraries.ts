@@ -123,8 +123,12 @@ async function getParentLibraries({
       limit: String(limit),
       page: String(page),
     })
-    if (parentPackageId) query.set('parentPackageId', parentPackageId)
-    if (lastReleaseVersionDetails) query.set('lastReleaseVersionDetails', 'true')
+    if (parentPackageId) {
+      query.set('parentPackageId', parentPackageId)
+    }
+    if (lastReleaseVersionDetails) {
+      query.set('lastReleaseVersionDetails', 'true')
+    }
     const result = await requestJsonWithError<LibrariesDto>(
       `/libraries?${query}`,
       { method: 'GET' },

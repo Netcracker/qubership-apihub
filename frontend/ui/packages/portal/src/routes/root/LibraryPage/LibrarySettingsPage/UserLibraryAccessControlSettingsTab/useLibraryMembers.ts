@@ -106,7 +106,9 @@ export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
       ])
     },
     onError: (error) => {
-      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
+      if (!(error instanceof HttpError)) {
+        showErrorNotification({ message: error?.message })
+      }
     },
   })
   return [mutate, isLoading]
@@ -181,7 +183,9 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
       ])
     },
     onError: (error) => {
-      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
+      if (!(error instanceof HttpError)) {
+        showErrorNotification({ message: error?.message })
+      }
     },
   })
 
@@ -231,7 +235,9 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
       showNotification({ message: 'Library members have been added' })
     },
     onError: error => {
-      if (!(error instanceof HttpError)) showErrorNotification({ message: error?.message })
+      if (!(error instanceof HttpError)) {
+        showErrorNotification({ message: error?.message })
+      }
     },
     onSettled: (_, __, { libraryId }) =>
       Promise.all([

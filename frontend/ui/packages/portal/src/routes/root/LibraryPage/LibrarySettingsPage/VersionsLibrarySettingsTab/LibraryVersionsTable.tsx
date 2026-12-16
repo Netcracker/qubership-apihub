@@ -64,7 +64,9 @@ export const LibraryVersionsTable: FC<LibraryVersionsTableProps> = memo<LibraryV
 
   const actionsCell = useCallback((item: PackageVersion | Revision) => {
     const version = versionsByKey.get('key' in item ? item.key : item.version)
-    if (!version) return null
+    if (!version) {
+      return null
+    }
 
     return (
       <VersionHistoryActions

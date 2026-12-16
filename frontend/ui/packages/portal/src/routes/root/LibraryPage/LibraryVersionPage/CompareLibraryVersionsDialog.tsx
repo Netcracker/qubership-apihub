@@ -52,7 +52,9 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
   })
   const [initialized, setInitialized] = useState(!areDefaultVersionsLoading)
   useEffect(() => {
-    if (initialized || areDefaultVersionsLoading) return
+    if (initialized || areDefaultVersionsLoading) {
+      return
+    }
     const original = getValues('original')
     if (!defaultVersionsError && original.libraryId === defaultLibraryId && !original.version) {
       setValue('original.version', defaultPrevious ? toLibraryVersionOption(defaultPrevious) : null)
@@ -83,7 +85,9 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
       maxWidth="md"
       onClose={onClose}
       onSubmit={handleSubmit(({ original, changed }) => {
-        if (!original.version || !changed.version || isSameVersion) return
+        if (!original.version || !changed.version || isSameVersion) {
+          return
+        }
         navigate(
           `${getLibraryVersionPath(changed.libraryId, changed.version.key, API_CHANGES_PAGE)}?${new URLSearchParams({
             previousVersion: original.version.key,

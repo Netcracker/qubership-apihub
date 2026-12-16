@@ -37,19 +37,25 @@ export function useLibraryVersionPublicationStatus(
   }, [])
 
   useEffect(() => {
-    if (!buildId || !isBuildComplete || isPublishError || handledBuilds.current.has(buildId)) return
+    if (!buildId || !isBuildComplete || isPublishError || handledBuilds.current.has(buildId)) {
+      return
+    }
     handledBuilds.current.add(buildId)
 
     const finishPublication = async (): Promise<void> => {
       try {
         await Promise.all([invalidateVersions(), invalidateLibraryJavaApi(libraryId)])
-        if (mounted.current) showSuccessNotification({ message: 'Library version has been saved' })
+        if (mounted.current) {
+          showSuccessNotification({ message: 'Library version has been saved' })
+        }
       } catch (error) {
         if (mounted.current) {
           showErrorNotification({ message: error instanceof Error ? error.message : 'Unable to refresh library versions' })
         }
       } finally {
-        if (mounted.current) setCompletedBuildId(buildId)
+        if (mounted.current) {
+          setCompletedBuildId(buildId)
+        }
       }
     }
     void finishPublication()

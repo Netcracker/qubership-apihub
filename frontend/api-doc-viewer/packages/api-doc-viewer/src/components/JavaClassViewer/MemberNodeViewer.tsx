@@ -27,35 +27,37 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
     [ATTRIBUTE_PRECEDED_BY]: precededBy,
   } = props
   const value = node.value()
-  const hasMetadata = Boolean(value?.modifiers?.length || value?.deprecated)
+  const { modifiers, deprecated, compatibility } = value ?? {}
+  const hasMetadata = Boolean(modifiers?.length || deprecated)
 
   const metadataSubheader = useCallback<NonNullable<TitleRowProps['subheader']>>(() => (
-    <JavaElementMetadata modifiers={value?.modifiers} deprecated={value?.deprecated} />
-  ), [value])
+    <JavaElementMetadata modifiers={modifiers} deprecated={deprecated} />
+  ), [modifiers, deprecated])
 
   // `name(Type, Type)` with linked parameter types; a nested class row links to the class itself
   const titleContent = useCallback(() => {
     if (!value) {
       return null
     }
-    const iconKind = value.memberKind === JavaApiMemberKinds.NESTED_CLASS
-      ? value.typeKind ?? JavaApiTypeKinds.CLASS
-      : value.memberKind
+    const { memberKind, typeKind, signature, className, name, parameterTypes, type } = value
+    const iconKind = memberKind === JavaApiMemberKinds.NESTED_CLASS
+      ? typeKind ?? JavaApiTypeKinds.CLASS
+      : memberKind
     return (
-      <div className={cn('java-member-title flex flex-row items-center')} title={value.signature.replaceAll('$', '.')}>
+      <div className={cn('java-member-title flex flex-row items-center')} title={signature.replaceAll('$', '.')}>
         <JavaElementIcon kind={iconKind} />
         <span className={cn('java-member-signature')}>
-          {value.className
+          {className
             ? (
               <span>
-                <TypeReference type={value.className} showIcon={false} />
+                <TypeReference type={className} showIcon={false} />
               </span>
             )
-            : <span>{value.name}</span>}
-          {value.parameterTypes && (
+            : <span>{name}</span>}
+          {parameterTypes && (
             <span>
               (
-              {value.parameterTypes.map((parameterType, position) => (
+              {parameterTypes.map((parameterType, position) => (
                 <Fragment key={position}>
                   {position > 0 && ', '}
                   <TypeReference type={parameterType} />
@@ -64,12 +66,12 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
               )
             </span>
           )}
-          {value.type && (
+          {type && (
             <>
               <span className={cn('mr-2')} />
               <wbr />
               <span className={cn('title-row-subheader-value subheader text')}>
-                <TypeReference type={value.type} />
+                <TypeReference type={type} />
               </span>
             </>
           )}
@@ -100,7 +102,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
           variant={TextValueVariant.body2}
           usage={TitleRowUsage.PropertyTableEntry}
         />
-        <ChangeInfoRows compatibility={value.compatibility} />
+        <ChangeInfoRows compatibility={compatibility} />
       </div>
     </DiffFloatingBadgeWrapper>
   )

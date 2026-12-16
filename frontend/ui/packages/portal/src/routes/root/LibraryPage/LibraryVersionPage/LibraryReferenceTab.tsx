@@ -88,11 +88,15 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
   const resetFilters = isJavaReferenceTargetHidden(targetName ? target : undefined, searchValue, javaType)
 
   useEffect(() => {
-    if (!resetFilters && (target || targetDetails === null || selectedName === null)) setRevealedName(selectedName)
+    if (!resetFilters && (target || targetDetails === null || selectedName === null)) {
+      setRevealedName(selectedName)
+    }
   }, [target, targetDetails, resetFilters, selectedName])
 
   useEffect(() => {
-    if (!resetFilters) return
+    if (!resetFilters) {
+      return
+    }
     setSearchValue('')
     setSearchParams(params => {
       params.delete(JAVA_TYPE_FILTER_SEARCH_PARAM)
@@ -106,7 +110,9 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
     [version.libraryId, version.version, javaType],
   )
   const onViewChange = (value: Key | undefined): void => {
-    if (!value) return
+    if (!value) {
+      return
+    }
     if (value === LIST_OPERATIONS_VIEW_MODE) {
       setSearchParams(params => {
         params.delete(JAVA_CLASS_SEARCH_PARAM)
@@ -132,9 +138,11 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
       />
     </ListBox>
   )
-  if (isLoading) body = <LoadingIndicator />
-  else if (error) body = <Alert severity="error">{error.message}</Alert>
-  else if (viewMode === DETAILED_OPERATIONS_VIEW_MODE) {
+  if (isLoading) {
+    body = <LoadingIndicator />
+  } else if (error) {
+    body = <Alert severity="error">{error.message}</Alert>
+  } else if (viewMode === DETAILED_OPERATIONS_VIEW_MODE) {
     body = (
       <JavaClassListWithPreview
         libraryId={version.libraryId}

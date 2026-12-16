@@ -57,10 +57,14 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
       }
     }, [isSuccess, onClose, showSuccessNotification])
     const handleClose = (): void => {
-      if (!isLoading) onClose()
+      if (!isLoading) {
+        onClose()
+      }
     }
     const onSubmit = (value: LibraryVersionUpdateDto): void => {
-      if (!hasInvalidPreviousVersionStatus && !isPreviousVersionUnavailable) updateVersion(value)
+      if (!hasInvalidPreviousVersionStatus && !isPreviousVersionUnavailable) {
+        updateVersion(value)
+      }
     }
 
     return (

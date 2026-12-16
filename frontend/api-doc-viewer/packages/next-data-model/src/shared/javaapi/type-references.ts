@@ -5,13 +5,19 @@ import type { JavaApiTypeReference } from './types/type-reference'
 export function collectJavaApiTypeReferences(source: unknown): ReadonlyMap<string, JavaApiTypeReference> {
   const references = new Map<string, JavaApiTypeReference>()
   const aliasesByClassName = new Map<string, Set<string>>()
-  if (!isObject(source)) return references
+  if (!isObject(source)) {
+    return references
+  }
 
   if (isArray(source.artifacts)) {
     source.artifacts.forEach((artifact: unknown) => {
-      if (!isObject(artifact) || !isArray(artifact.changes)) return
+      if (!isObject(artifact) || !isArray(artifact.changes)) {
+        return
+      }
       artifact.changes.forEach((element: unknown) => {
-        if (!isObject(element) || !isString(element.className) || !element.className.trim()) return
+        if (!isObject(element) || !isString(element.className) || !element.className.trim()) {
+          return
+        }
         const className = element.className
         if (isString(element.elementType) && isJavaApiTypeKind(element.elementType)) {
           references.set(className, { qualifiedName: className, className, typeKind: element.elementType })
@@ -24,7 +30,9 @@ export function collectJavaApiTypeReferences(source: unknown): ReadonlyMap<strin
 
   if (isArray(source.typeRefs)) {
     source.typeRefs.forEach((entry: unknown) => {
-      if (!isObject(entry) || !isString(entry.qualifiedName) || !entry.qualifiedName.trim()) return
+      if (!isObject(entry) || !isString(entry.qualifiedName) || !entry.qualifiedName.trim()) {
+        return
+      }
       const entryClassName = isString(entry.className) && entry.className.trim() ? entry.className : undefined
       const entryTypeKind = isString(entry.typeKind) && isJavaApiTypeKind(entry.typeKind) ? entry.typeKind : undefined
       const existingByQualifiedName = references.get(entry.qualifiedName)
