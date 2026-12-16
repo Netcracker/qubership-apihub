@@ -1,8 +1,6 @@
-import type { FC } from 'react'
-import { Fragment, memo, useEffect, useMemo, useState } from 'react'
+import { type FC, Fragment, memo, useCallback, useMemo, useState } from 'react'
 import { Box, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
-import type { ColumnDef, ExpandedState, VisibilityState } from '@tanstack/react-table'
-import { flexRender, getCoreRowModel, getExpandedRowModel, useReactTable } from '@tanstack/react-table'
+import { type ColumnDef, flexRender, getCoreRowModel, useReactTable, type VisibilityState } from '@tanstack/react-table'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
 import { SubOpenApiTable } from './SubOpenApiTable'
@@ -17,26 +15,41 @@ export type OpenApiTableTreeProps = {
   operations: OperationsData
 }
 
+type OpenApiTreeTableData = {
+  tag: string
+  operations: ReadonlyArray<OperationData>
+}
+
 export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug, operations }) => {
-  const operationsGroupedByTag = useMemo(() => groupOperationsByTags(operations), [operations])
+  const [collapsedTags, setCollapsedTags] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleTag = useCallback((tag: string): void => {
+    setCollapsedTags(previousTags => {
+      const nextTags = new Set(previousTags)
+      if (nextTags.has(tag)) {
+        nextTags.delete(tag)
+      } else {
+        nextTags.add(tag)
+      }
+      return nextTags
+    })
+  }, [])
 
   const columns: ColumnDef<OpenApiTreeTableData>[] = useMemo(() => [
     {
       id: ENDPOINT_COLUMN_ID,
       header: 'Tag / Name / Path',
-      cell: ({ row }) =>
-        row.getCanExpand() && (
-          <Box sx={{ display: 'flex' }}>
-            <IconButton sx={{ p: 0, mr: 1 }} onClick={row.getToggleExpandedHandler()}>
-              {row.getIsExpanded()
-                ? <KeyboardArrowDownOutlinedIcon sx={{ fontSize: '16px' }} />
-                : <KeyboardArrowRightOutlinedIcon sx={{ fontSize: '16px' }} />}
-            </IconButton>
-            <TextWithOverflowTooltip tooltipText={row.original.tag}>
-              {row.original.tag}
-            </TextWithOverflowTooltip>
-          </Box>
-        ),
+      cell: ({ row }) => (
+        <Box sx={{ display: 'flex' }}>
+          <IconButton sx={{ p: 0, mr: 1 }} onClick={() => toggleTag(row.id)}>
+            {row.getIsExpanded()
+              ? <KeyboardArrowDownOutlinedIcon sx={{ fontSize: '16px' }} />
+              : <KeyboardArrowRightOutlinedIcon sx={{ fontSize: '16px' }} />}
+          </IconButton>
+          <TextWithOverflowTooltip tooltipText={row.original.tag}>
+            {row.original.tag}
+          </TextWithOverflowTooltip>
+        </Box>
+      ),
     },
     {
       id: API_AUDIENCE_COLUMN_ID,
@@ -46,31 +59,25 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
       id: API_KIND_COLUMN_ID,
       header: 'Kind',
     },
-  ], [])
+  ], [toggleTag])
 
   const data: OpenApiTreeTableData[] = useMemo(
-    () => Object.entries(operationsGroupedByTag).map(([tag, operations]) => ({
-      tag: tag,
-      operations: operations as OperationData[],
-    })),
-    [operationsGroupedByTag],
+    () => Object.entries(groupOperationsByTags(operations))
+      .sort(([left], [right]) => compareTags(left, right))
+      .map(([tag, operations]) => ({ tag, operations })),
+    [operations],
   )
 
-  const [expanded, setExpanded] = useState<ExpandedState>({})
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const { getHeaderGroups, getRowModel, toggleAllRowsExpanded } = useReactTable({
+  const { getHeaderGroups, getRowModel } = useReactTable({
     data: data,
     columns: columns,
-    state: { expanded, columnVisibility },
-    getRowCanExpand: () => true,
-    onExpandedChange: setExpanded,
+    state: { columnVisibility },
+    getRowId: row => row.tag,
+    getIsRowExpanded: row => !collapsedTags.has(row.id),
     onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
   })
-
-  // Also we can use useMemo here
-  useEffect(() => toggleAllRowsExpanded(true), [toggleAllRowsExpanded])
 
   return (
     <TableContainer sx={{ mt: 1 }}>
@@ -101,7 +108,7 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
                 ))}
               </TableRow>
               {row.getIsExpanded() && (
-                <SubOpenApiTable documentSlug={documentSlug} operations={row.original.operations ?? []} />
+                <SubOpenApiTable documentSlug={documentSlug} operations={row.original.operations} />
               )}
             </Fragment>
           ))}
@@ -111,7 +118,10 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
   )
 })
 
-export type OpenApiTreeTableData = Partial<{
-  tag: string
-  operations: ReadonlyArray<OperationData>
-}>
+function compareTags(left: string, right: string): number {
+  const order = left.localeCompare(right, 'en')
+  if (order !== 0 || left === right) {
+    return order
+  }
+  return left < right ? -1 : 1
+}
