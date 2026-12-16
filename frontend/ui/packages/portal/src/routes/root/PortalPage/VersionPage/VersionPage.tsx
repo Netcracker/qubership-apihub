@@ -23,7 +23,6 @@ import { SelectedPreviewOperationProvider } from '../SelectedPreviewOperationPro
 import { VersionNavigationMenu } from '../VersionNavigationMenu'
 import type { ClientValidationStatus } from './ApiQualityValidationSummaryProvider'
 import { ApiQualityDataProvider } from './ApiQualityValidationSummaryProvider'
-import { OutdatedRevisionNotification } from './OutdatedRevisionNotification/OutdatedRevisionNotification'
 import { usePollingForValidationSummaryReadiness } from './usePollingForValidationSummaryReadiness'
 import { VersionTabApiTypesProvider } from './VersionTabApiTypesProvider'
 import { VersionApiChangesSubPage } from './VersionApiChangesSubPage/VersionApiChangesSubPage'
@@ -68,7 +67,7 @@ export const VersionPage: FC = memo(() => {
                     toolbar={<VersionPageToolbar />}
                     body={<VersionPageBody menuItem={menuItem as VersionPageRoute} />}
                   />
-                  <OutdatedRevisionNotification />
+                  {/* Publication events are shown globally by the toast stack (Notification) fed from the PackageEventsProvider stream */}
                 </NoPackageVersionPlaceholder>
               </NoPackagePlaceholder>
               {packageObject?.kind === DASHBOARD_KIND && <PublishDashboardVersionFromCSVDialog />}

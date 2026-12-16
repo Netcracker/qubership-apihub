@@ -43,6 +43,7 @@ import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useContext, useState } from 'react'
 import { createEventBus, slot } from 'ts-event-bus'
 import { SHOW_RULESET_INFO_DIALOG } from './root/PortalPage/VersionPage/VersionApiQualitySubPage/components/RulesetInfoDialog/RulesetInfoDialog'
+import type { QueuedNotification } from './root/BasePage/notificationsQueue'
 import type { RulesetMetadata } from '@portal/entities/api-quality/rulesets'
 import type { SpecType } from '@netcracker/qubership-apihub-ui-shared/utils/specs'
 import { type ShareabilityStatus } from '@netcracker/qubership-apihub-api-processor'
@@ -89,6 +90,8 @@ export const SELECT_CREATED_CUSTOM_SERVER = 'select-created-custom-server'
 export const SHOW_PUBLICATION_ERROR_REPORT_DIALOG = 'show-publication-error-report-dialog'
 // Feature "Document Notifications Dialog"
 export const SHOW_DOCUMENT_NOTIFICATIONS_DIALOG = 'show-document-notifications-dialog'
+// Feature "Publication Notifications"
+export const SHOW_NOTIFICATION = 'show-notification'
 
 export type NotificationDetail = {
   title?: string
@@ -272,6 +275,8 @@ type EventBus = {
   showPublicationErrorReportDialog: (detail: ShowPublicationErrorReportDetail) => void
   // Feature "Document Notifications Dialog"
   showDocumentNotificationsDialog: (detail: ShowDocumentNotificationsDetail) => void
+  // Feature "Publication Notifications"
+  showNotification: (detail: QueuedNotification) => void
 }
 
 function eventBusProvider(): EventBus {
@@ -338,6 +343,8 @@ function eventBusProvider(): EventBus {
       showPublicationErrorReportDialog: slot<ShowPublicationErrorReportDetail>(),
       // Feature "Document Notifications Dialog"
       showDocumentNotificationsDialog: slot<ShowDocumentNotificationsDetail>(),
+      // Feature "Publication Notifications"
+      showNotification: slot<QueuedNotification>(),
     },
   })
 
@@ -466,6 +473,10 @@ function eventBusProvider(): EventBus {
   // Feature "Document Notifications Dialog"
   eventBus.showDocumentNotificationsDialog.on((detail: ShowDocumentNotificationsDetail) => {
     dispatchEvent(new CustomEvent(SHOW_DOCUMENT_NOTIFICATIONS_DIALOG, { detail }))
+  })
+  // Feature "Publication Notifications"
+  eventBus.showNotification.on((detail: QueuedNotification) => {
+    dispatchEvent(new CustomEvent(SHOW_NOTIFICATION, { detail }))
   })
   eventBus.showSpecificationDialog.on((detail: SpecificationDialogDetail) => {
     dispatchEvent(new CustomEvent(SHOW_SPECIFICATION_DIALOG, { detail }))
