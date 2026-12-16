@@ -3,7 +3,6 @@ import { Box, IconButton, Table, TableBody, TableCell, TableContainer, TableHead
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable, type VisibilityState } from '@tanstack/react-table'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
-import sortBy from 'lodash-es/sortBy'
 import xor from 'lodash-es/xor'
 import { SubOpenApiTable } from './SubOpenApiTable'
 import { COLUMNS_SIZES_MAP } from './operation-table'
@@ -23,6 +22,8 @@ type OpenApiTreeTableData = {
   tag: string
   operations: ReadonlyArray<OperationData>
 }
+
+const TAG_COLLATOR = new Intl.Collator(undefined, { numeric: true })
 
 export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug, operations }) => {
   const [collapsedTags, setCollapsedTags] = useState<ReadonlyArray<string>>([])
@@ -55,10 +56,10 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
   ], [])
 
   const data: OpenApiTreeTableData[] = useMemo(() => {
-    const operationsByTag = groupOperationsByTags(sortBy(operations, 'operationKey'))
-    // Keep distinct tags that compare equal in the browser locale in a consistent order.
-    const tags = Object.keys(operationsByTag).sort()
-    const tagGroups = sortByProperty(tags.map(tag => ({ tag: tag, operations: operationsByTag[tag] })), 'tag')
+    const operationsByTag = groupOperationsByTags(sortByProperty(operations, 'operationKey'))
+    const tagGroups = Object.entries(operationsByTag)
+      .map(([tag, operations]) => ({ tag, operations }))
+      .sort(compareTagGroups)
 
     return [
       ...tagGroups.filter(({ tag }) => isEmptyTag(tag)),
@@ -115,3 +116,11 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
     </TableContainer>
   )
 })
+
+function compareTagGroups(a: OpenApiTreeTableData, b: OpenApiTreeTableData): number {
+  const order = TAG_COLLATOR.compare(a.tag, b.tag)
+  if (order !== 0 || a.tag === b.tag) {
+    return order
+  }
+  return a.tag < b.tag ? -1 : 1
+}
