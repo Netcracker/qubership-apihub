@@ -9330,7 +9330,8 @@ paths:
                   operations:
                     type: array
                     description: |
-                      List of grouped operations that were present in the previous revision and are deleted in the current revision.
+                      List of operations included in the group. When `onlyAddable` is true, the list contains
+                      operations that are not included in the group.
                     items:
                       allOf:
                         - oneOf:
