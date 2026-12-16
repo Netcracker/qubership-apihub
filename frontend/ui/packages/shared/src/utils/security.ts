@@ -35,8 +35,19 @@ export class WorkerUnauthorizedError extends Error {
   }
 }
 
-export function isInWebWorker(self: unknown): self is WorkerGlobalScope {
+function isInWebWorker(self: unknown): self is WorkerGlobalScope {
   return typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope
+}
+
+/** A web worker calls it before the first request that needs a session: the storages cannot be read there. */
+export function initWorkerAuthentication(
+  systemConfigurationDto: SystemConfigurationDto,
+  lastIdentityProviderId: string | null,
+): void {
+  if (isInWebWorker(self)) {
+    self.systemConfigurationDto = systemConfigurationDto
+    self.lastIdentityProviderId = lastIdentityProviderId
+  }
 }
 
 export async function handleAuthentication(responseStatus: number): Promise<TokenRefreshResult | undefined> {

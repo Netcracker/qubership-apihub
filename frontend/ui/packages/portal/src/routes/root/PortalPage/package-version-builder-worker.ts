@@ -23,7 +23,7 @@ import {
   setPublicationDetails,
   startPackageVersionPublication,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
-import { isInWebWorker } from '@netcracker/qubership-apihub-ui-shared/utils/security'
+import { initWorkerAuthentication } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { expose, transferHandlers } from 'comlink'
 import { v4 as uuidv4 } from 'uuid'
 import type { BuilderOptions } from './package-version-builder'
@@ -75,10 +75,7 @@ async function createCommonResolvers(): Promise<BuilderResolvers> {
 
 const worker: PackageVersionBuilderWorker = {
   init: async (lastIdentityProviderId) => {
-    if (isInWebWorker(self)) {
-      self.systemConfigurationDto = await systemConfiguration()
-      self.lastIdentityProviderId = lastIdentityProviderId
-    }
+    initWorkerAuthentication(await systemConfiguration(), lastIdentityProviderId)
   },
   buildChangelogPackage: async ({ packageKey, versionKey, previousPackageKey, previousVersionKey }) => {
     const builder = new PackageVersionBuilder(

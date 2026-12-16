@@ -39,12 +39,13 @@ export function startServiceBuilds(
 function getServiceBuilderWorker(): Remote<PackageVersionBuilderWorker> {
   if (!builderWorker) {
     builderWorker = wrap<PackageVersionBuilderWorker>(new Worker())
-    // The worker renews an expired session with these values and cannot read the storages itself. It handles the calls
-    // in order, so it has the values before the first build starts.
-    builderWorker.init(
-      JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION)!),
-      localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID),
-    )
   }
+  // The worker renews an expired session with these values and cannot read the storages itself. It handles the calls in
+  // order, so it has the values before the builds start. Every start passes them again, since a sign-in in another tab
+  // can change the identity provider.
+  builderWorker.init(
+    JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION)!),
+    localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID),
+  )
   return builderWorker
 }
