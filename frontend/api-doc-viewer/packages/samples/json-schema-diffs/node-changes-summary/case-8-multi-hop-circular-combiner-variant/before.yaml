@@ -1,0 +1,24 @@
+beforeSchema: &a1
+  $ref: "#/components/schemas/Offering"
+beforeAdditionalComponents:
+  schemas:
+    Offering:
+      type: object
+      properties:
+        children:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/Holder"
+              - type: object
+                properties:
+                  id:
+                    type: string
+    Holder:
+      type: object
+      properties:
+        box:
+          type: object
+          properties:
+            offering: *a1
+
