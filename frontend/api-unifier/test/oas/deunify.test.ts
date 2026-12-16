@@ -1,5 +1,6 @@
 import { deUnify, unify } from '../../src/unify'
 import {
+  DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS,
   DEFAULT_TYPE_FLAG_PURE,
   DEFAULT_TYPE_FLAG_SYNTHETIC,
   DenormalizeOptions,
@@ -10,6 +11,8 @@ import {
   JSON_SCHEMA_PROPERTY_READ_ONLY,
   JSON_SCHEMA_PROPERTY_WRITE_ONLY,
   NormalizeOptions,
+  denormalize,
+  normalize,
 } from '../../src'
 import { jsoValueByPath } from '../helpers'
 
@@ -180,5 +183,81 @@ describe('deunify', () => {
         },
       },
     })
+  })
+
+  it('freezes default origins leaf and reuses it across normalized defaults', () => {
+    expect(Object.isFrozen(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS)).toBe(true)
+    expect(Object.isFrozen(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS[0])).toBe(true)
+
+    const originsFlag = Symbol('origins')
+    const defaultsFlag = Symbol('defaults')
+    const initial = {
+      type: 'object',
+      properties: {
+        empty: {},
+        label: { type: 'string' },
+      },
+    }
+    const normalized = normalize(initial, {
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag,
+      defaultsFlag,
+    }) as Record<PropertyKey, any>
+
+    expect(normalized.properties.empty[originsFlag].type[0]).toBe(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS[0])
+    expect(normalized.properties.label[originsFlag].minLength).toBe(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS)
+
+    const restored = denormalize(normalized, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+    }) as Record<PropertyKey, any>
+    expect(restored).toMatchObject(initial)
+    expect(restored.properties.empty).not.toHaveProperty('type')
+    expect(restored.properties.label).not.toHaveProperty(JSON_SCHEMA_PROPERTY_MIN_LENGTH)
+  })
+
+  it('preserves diff identity and denormalizes values under non-ignored symbols', () => {
+    const originsFlag = Symbol('origins')
+    const defaultsFlag = Symbol('defaults')
+    const inlineRefsFlag = Symbol('inlineRefs')
+    const metaKey = Symbol('diff')
+    const diffsFlag = Symbol('diffs')
+
+    const initial = {
+      type: 'object',
+      properties: {
+        item: { type: 'string' },
+      },
+    }
+    const unified = unify(initial, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+      inlineRefsFlag,
+    }) as Record<PropertyKey, any>
+
+    const diffEntry = { action: 'add', afterValue: unified.properties.item }
+    const inlineRefs = [['components', 'schemas', 'Item']]
+    unified[diffsFlag] = [diffEntry]
+    unified.properties[metaKey] = { item: diffEntry }
+    unified.properties[inlineRefsFlag] = inlineRefs
+
+    const result = deUnify(unified, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+      inlineRefsFlag,
+    }) as Record<PropertyKey, any>
+
+    expect(result[diffsFlag][0]).toBe(result.properties[metaKey].item)
+    expect(result[diffsFlag][0]).not.toBe(diffEntry)
+    expect(result[diffsFlag][0].afterValue).toBe(result.properties.item)
+    expect(result[diffsFlag][0].afterValue).toEqual({
+      type: 'string',
+      [originsFlag]: {},
+    })
+    expect(result.properties[inlineRefsFlag]).toBe(inlineRefs)
   })
 })

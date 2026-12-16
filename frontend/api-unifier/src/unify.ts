@@ -75,6 +75,10 @@ const createUnifyHook: (options: InternalUnifyOptions, mandatoryOnly: boolean) =
       return { value }
     }
     if (typeof safeKey === 'symbol') {
+      if (options.ignoreSymbols.has(safeKey)) {
+        state.node[safeKey] = value
+        return { done: true }
+      }
       return { value, state: { ...state, ignoreTreeUnderSymbols: true } } //set state to ignore next work
     }
     if (!rules) {
@@ -114,7 +118,8 @@ const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolea
     }
     const safeKey = key ?? JSON_ROOT_KEY
     if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return { value, state: { ...state, ignoreTreeUnderSymbols: true } } //set state to ignore next work
+      state.node[safeKey] = value
+      return { done: true }
     }
     if (!rules) {
       return { value, state: { ...state, parentValue: value } }

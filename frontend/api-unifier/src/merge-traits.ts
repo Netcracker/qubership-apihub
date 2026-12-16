@@ -104,10 +104,8 @@ const createMergeTraitsHook = (options: InternalMergeTraitsOptions): MergeTraits
 
     const safeKey = key ?? JSON_ROOT_KEY
     if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return {
-        value,
-        state: { ...state, ignoreTreeUnderSymbols: true },
-      }
+      state.node[safeKey] = value
+      return { done: true }
     }
 
     // Skip if not object or array

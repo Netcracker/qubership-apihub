@@ -83,10 +83,8 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
     }
     const safeKey = key ?? JSON_ROOT_KEY
     if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return {
-        value,
-        state: { ...state, ignoreTreeUnderSymbols: true },
-      } //set state to ignore next work
+      state.node[safeKey] = value
+      return { done: true }
     }
     const mergeError: MergeError = (valuesWithOrigins, message = ErrorMessage.mergeError()) => options.onMergeError?.(message, path, valuesWithOrigins.map(valueWithOrigins => valueWithOrigins.value))
 

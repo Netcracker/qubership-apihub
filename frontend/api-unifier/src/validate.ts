@@ -42,7 +42,8 @@ const createValidationHook: (options: InternalValidationOptions) => ValidateSync
     }
     const safeKey = key ?? JSON_ROOT_KEY
     if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return { value, state: { ...state, ignoreTreeUnderSymbols: true, propertiesToCleanup: [] } } //set state to ignore next work
+      state.node[safeKey] = value
+      return { done: true }
     }
     if (!rules) {
       options.onValidateError?.(`Key '${safeKey.toString()}' unexpected here`, path, value)
