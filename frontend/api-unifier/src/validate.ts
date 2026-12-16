@@ -9,6 +9,7 @@ import {
 import { isArray, isObject, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
 import { resolveSpec, SPEC_TYPE_OPEN_API_30 } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
 import { RULES } from './rules'
 import { cleanSeveralOrigins } from './origins'
 import { OPEN_API_PROPERTY_COMPONENTS, OPEN_API_PROPERTY_PATH_ITEMS } from './rules/openapi.const'
@@ -41,10 +42,6 @@ const createValidationHook: (options: InternalValidationOptions) => ValidateSync
       return { value }
     }
     const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      state.node[safeKey] = value
-      return { done: true }
-    }
     if (!rules) {
       options.onValidateError?.(`Key '${safeKey.toString()}' unexpected here`, path, value)
       state.propertiesToCleanup.push(key)
@@ -98,8 +95,12 @@ export const validate = (value: unknown, options?: ValidateOptions & ResolveOpti
     ]),
   } satisfies InternalValidationOptions
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<ValidateState, NormalizationRule>()
+  const ignoreSymbolsHook = internalOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<ValidateState, NormalizationRule>(internalOptions.ignoreSymbols)]
+    : []
   const propertiesToCleanup: PropertyKey[] = []
   const result = syncClone(value, [
+    ...ignoreSymbolsHook,
     cycledJsoHandlerHook,
     createValidationHook(internalOptions),
   ], { rules: RULES[spec.type] || {}, state: { ignoreTreeUnderSymbols: false, propertiesToCleanup } })

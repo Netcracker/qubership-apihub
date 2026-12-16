@@ -1,4 +1,4 @@
-import { isArray, isObject, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
+import { isArray, isObject, syncClone } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   DEFAULT_OPTION_MERGE_TRAITS,
@@ -14,6 +14,7 @@ import {
 import { mergePatchWithOrigins, copySymbolProperties } from './utils'
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3 } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
 import { RULES } from './rules'
 import { createSelfOriginsCloneHook } from './origins'
 import { ASYNCAPI_PROPERTY_TRAITS } from './rules/asyncapi.const'
@@ -69,9 +70,13 @@ export const mergeTraits = (value: unknown, options?: MergeTraitsOptions & Resol
   }
 
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeTraitsState, NormalizationRule>()
+  const ignoreSymbolsHook = internalMergeTraitsOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<MergeTraitsState, NormalizationRule>(internalMergeTraitsOptions.ignoreSymbols)]
+    : []
   return syncClone(
     value,
     [
+      ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
       createMergeTraitsHook(internalMergeTraitsOptions),
       cycledJsoHandlerHook,
@@ -100,12 +105,6 @@ const createMergeTraitsHook = (options: InternalMergeTraitsOptions): MergeTraits
 
     if (state.ignoreTreeUnderSymbols) {
       return { value }
-    }
-
-    const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      state.node[safeKey] = value
-      return { done: true }
     }
 
     // Skip if not object or array

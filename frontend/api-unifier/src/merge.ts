@@ -25,6 +25,7 @@ import { flattenAllOfItems, isSiblingKeysAreImportant, unifyBooleanSchemas } fro
 import { ErrorMessage } from './errors'
 import { resolveSpec, SPEC_TYPE_GRAPH_API } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import { RULES } from './rules'
 import { createLiftCombinersHook } from './lift-combiners'
@@ -56,9 +57,13 @@ export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & 
   } satisfies InternalMergeOptions & LiftCombinersOptions
 
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeAndLiftCombinersState, NormalizationRule>()
+  const ignoreSymbolsHook = internalMergeOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.ignoreSymbols)]
+    : []
   const liftCombinersHook = createLiftCombinersHook(internalMergeOptions)
   return syncClone(value,
     [
+      ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
       createAllOfResolverHook(internalMergeOptions),
       cycledJsoHandlerHook,
@@ -82,10 +87,6 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
       return { value }
     }
     const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      state.node[safeKey] = value
-      return { done: true }
-    }
     const mergeError: MergeError = (valuesWithOrigins, message = ErrorMessage.mergeError()) => options.onMergeError?.(message, path, valuesWithOrigins.map(valueWithOrigins => valueWithOrigins.value))
 
     // skip if not object

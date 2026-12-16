@@ -23,6 +23,7 @@ import {
 import { isArray, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3, SPEC_TYPE_GRAPH_API, SpecType } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
 import { RULES } from './rules'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import {
@@ -75,10 +76,6 @@ const createUnifyHook: (options: InternalUnifyOptions, mandatoryOnly: boolean) =
       return { value }
     }
     if (typeof safeKey === 'symbol') {
-      if (options.ignoreSymbols.has(safeKey)) {
-        state.node[safeKey] = value
-        return { done: true }
-      }
       return { value, state: { ...state, ignoreTreeUnderSymbols: true } } //set state to ignore next work
     }
     if (!rules) {
@@ -117,10 +114,6 @@ const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolea
       return { value }
     }
     const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      state.node[safeKey] = value
-      return { done: true }
-    }
     if (!rules) {
       return { value, state: { ...state, parentValue: value } }
     }
@@ -196,7 +189,11 @@ const unifyImpl = (value: unknown, mandatoryOnly: boolean, options?: UnifyOption
     ]),
   } satisfies InternalUnifyOptions
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
+  const ignoreSymbolsHook = internalOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<UnifyState, NormalizationRule>(internalOptions.ignoreSymbols)]
+    : []
   return syncClone(value, [
+    ...ignoreSymbolsHook,
     cycledJsoHandlerHook,
     createUnifyHook(internalOptions, mandatoryOnly),
     cycledJsoHandlerHook,
@@ -250,7 +247,11 @@ const deUnifyImpl = (value: unknown, mandatoryOnly: boolean, options?: DeUnifyOp
     ]),
   } satisfies InternalUnifyOptions
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
+  const ignoreSymbolsHook = internalOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<UnifyState, NormalizationRule>(internalOptions.ignoreSymbols)]
+    : []
   return syncClone(value, [
+    ...ignoreSymbolsHook,
     cycledJsoHandlerHook,
     createDeUnifyHook(internalOptions, mandatoryOnly),
     cycledJsoHandlerHook,
