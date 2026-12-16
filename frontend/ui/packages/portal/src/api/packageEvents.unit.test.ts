@@ -177,6 +177,29 @@ describe('connectPackageEvents', () => {
     connection.close()
   })
 
+  it('stops after a followed redirect without retry', async () => {
+    // Browsers follow a 301 before response.status is visible, so a moved package surfaces as
+    // response.redirected instead of status 301; following the redirect would loop on a non-SSE body.
+    const timer = createManualTimer()
+    const redirectedResponse = streamResponse([], { status: 200 })
+    Object.defineProperty(redirectedResponse, 'redirected', { value: true })
+    Object.defineProperty(redirectedResponse, 'url', { value: 'http://localhost/portal/packages/pkg-2' })
+    const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(redirectedResponse))
+
+    const connection = connectPackageEvents('pkg-1', () => { /* noop */ }, {
+      fetchImpl: fetchImpl,
+      setTimeoutImpl: timer.setTimeoutImpl,
+      clearTimeoutImpl: timer.clearTimeoutImpl,
+    })
+    await flush()
+    await flush()
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(timer.scheduled).toHaveLength(0)
+
+    connection.close()
+  })
+
   it('retries after 500 with exponential backoff', async () => {
     const timer = createManualTimer()
     const fetchImpl = jest.fn()

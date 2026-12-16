@@ -60,6 +60,8 @@ export const Notification: FC = memo(() => {
   return (
     <Box
       data-testid="Snackbar"
+      role="status"
+      aria-live="polite"
       sx={{
         position: 'fixed',
         bottom: 24,
@@ -91,6 +93,9 @@ const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDism
     <Paper
       elevation={6}
       data-testid={isPublication ? 'PublicationNotification' : 'SimpleNotification'}
+      // Error notifications are announced immediately; everything else goes through the polite live region
+      // of the stack container.
+      role={severity === ERROR_NOTIFICATION_TYPE ? 'alert' : undefined}
       sx={{ minWidth: 320, maxWidth: 480, position: 'relative', bgcolor: 'background.paper' }}
     >
       <Box sx={{ display: 'flex', p: 2, pr: 5 }}>

@@ -150,6 +150,14 @@ export function connectPackageEvents(
       return
     }
 
+    if (response.redirected) {
+      // Browsers follow redirects before we can see the 301 status. A moved package redirects to the new package
+      // path; following it here would spin a tight reconnect loop against a non-SSE body, so stop and let
+      // navigation to the new package route open the stream for the new package ID.
+      console.warn(`Package events stream for ${packageId} stopped: the package was moved (redirected to ${response.url})`)
+      return
+    }
+
     if (response.status === 200) {
       retryAttempt = 0
       void readStream(response, myGeneration)
