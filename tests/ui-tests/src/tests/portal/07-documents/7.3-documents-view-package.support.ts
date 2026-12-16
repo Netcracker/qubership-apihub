@@ -10,38 +10,43 @@ type SidebarDocument = {
   title: string
 }
 
+type MockedOperation = {
+  operationId: string
+  title: string
+  tags: string[]
+}
+
 const EXTRA_DOCUMENT_COUNT = 30
 
-export const mockUnsortedDocumentOperations = async (
+export const mockDocumentOperations = async (
   page: Page,
   { pkg, version }: Version,
   slug: string,
+  operations: readonly MockedOperation[],
 ): Promise<void> => {
-  const versionPath = `/api/v3/packages/${encodeURIComponent(pkg.packageId)}/versions/${encodeURIComponent(version)}`
-  await page.route(`**${versionPath}*/documents/${encodeURIComponent(slug)}`, async route => {
-    const response = await route.fetch()
-    if (!response.ok()) {
-      await route.fulfill({ response })
-      return
-    }
+  await test.step('Replace the operations in the document response', async () => {
+    const versionPath = `/api/v3/packages/${encodeURIComponent(pkg.packageId)}/versions/${encodeURIComponent(version)}`
+    await page.route(`**${versionPath}*/documents/${encodeURIComponent(slug)}`, async route => {
+      const response = await route.fetch()
+      if (!response.ok()) {
+        await route.fulfill({ response })
+        return
+      }
 
-    const document = await response.json()
-    const operations = [
-      { path: '/a-users', title: 'Get users', tags: ['user'] },
-      { path: '/b-pets', title: 'Find pets', tags: ['pet'] },
-      { path: '/c-stores', title: 'Find stores', tags: ['store'] },
-      { path: '/d-admins', title: 'Get admins', tags: ['admin'] },
-      { path: '/e-health', title: 'Check health', tags: [] },
-    ].map(operation => ({
-      ...operation,
-      operationId: `${operation.path.slice(1)}-get`,
-      apiType: 'rest',
-      method: 'get',
-      apiAudience: 'unknown',
-      apiKind: 'bwc',
-    }))
-    const json = { ...document, operations }
-    await route.fulfill({ response, json })
+      const document = await response.json()
+      const json = {
+        ...document,
+        operations: operations.map(operation => ({
+          ...operation,
+          path: `/${operation.operationId}`,
+          apiType: 'rest',
+          method: 'get',
+          apiAudience: 'unknown',
+          apiKind: 'bwc',
+        })),
+      }
+      await route.fulfill({ response, json })
+    })
   })
 }
 

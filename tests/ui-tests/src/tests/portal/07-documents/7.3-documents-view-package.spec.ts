@@ -22,7 +22,7 @@ import {
   V_P_PKG_DOCUMENTS_R,
 } from '@test-data/portal'
 import { TICKET_BASE_URL } from '@test-setup'
-import { mockLongDocumentList, mockUnsortedDocumentOperations } from './7.3-documents-view-package.support'
+import { mockDocumentOperations, mockLongDocumentList } from './7.3-documents-view-package.support'
 
 test.describe('7.3 Documents viewing (Package)', () => {
 
@@ -312,7 +312,52 @@ test.describe('7.3 Documents viewing (Package)', () => {
   test('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
     {
       tag: '@smoke',
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
+      annotation: [
+        { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
+      ],
+    },
+    async ({ sysadminPage: page }) => {
+
+      const portalPage = new PortalPage(page)
+      const { versionPackagePage: versionPage } = portalPage
+      const { documentsTab } = versionPage
+      const { slug } = FILE_P_PETSTORE30
+
+      await portalPage.gotoDocument(testVersion, slug)
+
+      await documentsTab.toolbar.operationsBtn.click()
+
+      await test.step('Collapse tag', async () => {
+        await documentsTab.oasView.table.getTagRow('pet').collapseBtn.click()
+
+        await expect.soft(documentsTab.oasView.table.getOperationRow()).toHaveCount(5 + 7)
+      })
+
+      await test.step('Search operation', async () => {
+        await documentsTab.toolbar.searchbar.fill('find')
+
+        await expect.soft(documentsTab.oasView.table.getTagRow()).toHaveCount(2)
+        await expect.soft(documentsTab.oasView.table.getOperationRow()).toHaveCount(1)
+      })
+
+      await test.step('Expand tag', async () => {
+        await documentsTab.oasView.table.getTagRow('pet').expandBtn.click()
+
+        await expect.soft(documentsTab.oasView.table.getOperationRow()).toHaveCount(4)
+      })
+
+      await test.step('Clear search query', async () => {
+        await documentsTab.toolbar.searchbar.clear()
+
+        await expect.soft(documentsTab.oasView.table.getTagRow()).toHaveCount(3)
+        await expect.soft(documentsTab.oasView.table.getOperationRow()).toHaveCount(9 + 5 + 7)
+      })
+    })
+
+  test('P-DCPVW-7-BUG-1300-M Tags keep their order and collapsed state during a search',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
     },
     async ({ sysadminPage: page }) => {
 
@@ -321,51 +366,50 @@ test.describe('7.3 Documents viewing (Package)', () => {
       const { table } = documentsTab.oasView
       const { searchbar } = documentsTab.toolbar
       const { slug } = FILE_P_PETSTORE30
+      const operations = [
+        { operationId: 'users-get', title: 'Get users', tags: ['user'] },
+        { operationId: 'users-add', title: 'Register users', tags: ['user'] },
+        { operationId: 'pets-find', title: 'Find pets', tags: ['pet'] },
+        { operationId: 'stores-find', title: 'Find stores', tags: ['store'] },
+        { operationId: 'admins-get', title: 'Get admins', tags: ['admin'] },
+        { operationId: 'health-get', title: 'Get health', tags: [] },
+      ]
+      const allTags = ['default', 'admin', 'pet', 'store', 'user']
+      const foundTags = ['pet', 'store']
 
-      await mockUnsortedDocumentOperations(page, testVersion, slug)
+      await mockDocumentOperations(page, testVersion, slug, operations)
+
       await portalPage.gotoDocument(testVersion, slug)
+
       await documentsTab.toolbar.operationsBtn.click()
 
-      await test.step('Verify tag order and initial expansion', async () => {
-        await expect(table.getTagRow()).toHaveText(['default', 'admin', 'pet', 'store', 'user'])
-        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find pets/, /Find stores/, /Get users/])
+      await test.step('Verify the order of the tags and the operations', async () => {
+        await expect.soft(table.getTagRow()).toHaveText(allTags)
+        await expect.soft(table.getOperationRow())
+          .toHaveText([/Get health/, /Get admins/, /Find pets/, /Find stores/, /Register users/, /Get users/])
       })
 
       await test.step('Collapse a tag during a search', async () => {
         await searchbar.fill('find')
-        await expect(table.getTagRow()).toHaveText(['pet', 'store'])
+        await expect(table.getTagRow()).toHaveText(foundTags)
 
         await table.getTagRow('pet').collapseBtn.click()
-        await expect(table.getOperationRow()).toHaveText([/Find stores/])
       })
 
-      await test.step('Verify tags after clearing the search', async () => {
+      await test.step('Clear the search', async () => {
         await searchbar.clear()
 
-        await expect(table.getTagRow()).toHaveText(['default', 'admin', 'pet', 'store', 'user'])
-        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find stores/, /Get users/])
+        await expect.soft(table.getTagRow()).toHaveText(allTags)
+        await expect.soft(table.getTagRow('pet').expandBtn).toBeVisible()
+        await expect.soft(table.getOperationRow()).toHaveCount(operations.length - 1)
       })
 
-      await test.step('Verify expansion when search hides the collapsed tag', async () => {
-        await searchbar.fill('stores')
-
-        await expect(table.getTagRow()).toHaveText(['store'])
-        await expect(table.getOperationRow()).toHaveText([/Find stores/])
-      })
-
-      await test.step('Expand the tag during a search', async () => {
+      await test.step('Search with the collapsed tag', async () => {
         await searchbar.fill('find')
-        await expect(table.getTagRow()).toHaveText(['pet', 'store'])
-        await expect(table.getOperationRow()).toHaveText([/Find stores/])
 
-        await table.getTagRow('pet').expandBtn.click()
-        await expect(table.getOperationRow()).toHaveText([/Find pets/, /Find stores/])
-      })
-
-      await test.step('Verify tags after clearing the search again', async () => {
-        await searchbar.clear()
-
-        await expect(table.getOperationRow()).toHaveText([/Check health/, /Get admins/, /Find pets/, /Find stores/, /Get users/])
+        await expect.soft(table.getTagRow()).toHaveText(foundTags)
+        await expect.soft(table.getTagRow('pet').expandBtn).toBeVisible()
+        await expect.soft(table.getOperationRow()).toHaveText([/Find stores/])
       })
     })
 

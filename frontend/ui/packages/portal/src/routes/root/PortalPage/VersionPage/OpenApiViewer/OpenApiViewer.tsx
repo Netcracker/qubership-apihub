@@ -44,6 +44,7 @@ export const OpenApiViewer: FC<OpenApiViewerProps> = memo<OpenApiViewerProps>(({
       )}
       {selectedSubPage === OPERATIONS_SUB_PAGE && (
         <OpenApiTableTree
+          // Documents from different packages in a dashboard can share a slug.
           key={JSON.stringify([packageKey, versionKey, slug])}
           documentSlug={slug}
           operations={operations}

@@ -1,8 +1,10 @@
-import { type FC, Fragment, memo, useCallback, useMemo, useState } from 'react'
+import { type FC, Fragment, memo, useMemo, useState } from 'react'
 import { Box, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable, type VisibilityState } from '@tanstack/react-table'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
+import sortBy from 'lodash-es/sortBy'
+import xor from 'lodash-es/xor'
 import { SubOpenApiTable } from './SubOpenApiTable'
 import { COLUMNS_SIZES_MAP } from './operation-table'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
@@ -23,18 +25,7 @@ type OpenApiTreeTableData = {
 }
 
 export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug, operations }) => {
-  const [collapsedTags, setCollapsedTags] = useState<ReadonlySet<string>>(() => new Set())
-  const toggleTag = useCallback((tag: string): void => {
-    setCollapsedTags(previousTags => {
-      const nextTags = new Set(previousTags)
-      if (nextTags.has(tag)) {
-        nextTags.delete(tag)
-      } else {
-        nextTags.add(tag)
-      }
-      return nextTags
-    })
-  }, [])
+  const [collapsedTags, setCollapsedTags] = useState<ReadonlyArray<string>>([])
 
   const columns: ColumnDef<OpenApiTreeTableData>[] = useMemo(() => [
     {
@@ -42,7 +33,7 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
       header: 'Tag / Name / Path',
       cell: ({ row }) => (
         <Box sx={{ display: 'flex' }}>
-          <IconButton sx={{ p: 0, mr: 1 }} onClick={() => toggleTag(row.id)}>
+          <IconButton sx={{ p: 0, mr: 1 }} onClick={() => setCollapsedTags(tags => xor(tags, [row.id]))}>
             {row.getIsExpanded()
               ? <KeyboardArrowDownOutlinedIcon sx={{ fontSize: '16px' }} />
               : <KeyboardArrowRightOutlinedIcon sx={{ fontSize: '16px' }} />}
@@ -61,10 +52,10 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
       id: API_KIND_COLUMN_ID,
       header: 'Kind',
     },
-  ], [toggleTag])
+  ], [])
 
   const data: OpenApiTreeTableData[] = useMemo(() => {
-    const operationsByTag = groupOperationsByTags(operations)
+    const operationsByTag = groupOperationsByTags(sortBy(operations, 'operationKey'))
     // Keep distinct tags that compare equal in the browser locale in a consistent order.
     const tags = Object.keys(operationsByTag).sort()
     const tagGroups = sortByProperty(tags.map(tag => ({ tag: tag, operations: operationsByTag[tag] })), 'tag')
@@ -81,7 +72,7 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
     columns: columns,
     state: { columnVisibility },
     getRowId: row => row.tag,
-    getIsRowExpanded: row => !collapsedTags.has(row.id),
+    getIsRowExpanded: row => !collapsedTags.includes(row.id),
     onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
   })
