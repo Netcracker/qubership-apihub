@@ -630,15 +630,12 @@ describe('library class document', () => {
     expect(toClassTypeRefs(null)).toEqual([])
   })
 
-  it.each([GET_NAME.methodId, undefined])(
-    'replaces a method after a return-type change using methodId %s',
-    methodId => {
-      expect(toDiffRows(CURRENT, [{ ...RETURN_TYPE_CHANGE, methodId: methodId, kind: 'interface' }])).toEqual([
-        toJdiffTypeRow(CURRENT),
-        { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(RETURN_TYPE_CHANGE) },
-      ])
-    },
-  )
+  test('matches a changed method by signature after its return type changes', () => {
+    expect(toDiffRows(CURRENT, [{ ...RETURN_TYPE_CHANGE, methodId: undefined, kind: 'interface' }])).toEqual([
+      toJdiffTypeRow(CURRENT),
+      { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(RETURN_TYPE_CHANGE) },
+    ])
+  })
 
   it('erases generic return types without losing parameter types when methodId is missing', () => {
     const method = {

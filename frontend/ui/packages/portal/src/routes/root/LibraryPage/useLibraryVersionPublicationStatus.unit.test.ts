@@ -1,6 +1,6 @@
-import type { EffectCallback } from 'react'
+import type { DependencyList, EffectCallback } from 'react'
 
-import { LibraryBuildStatuses } from '@portal/entities/libraries'
+import { type LibraryBuildStatus, LibraryBuildStatuses } from '@portal/entities/libraries'
 import { useLibraryVersionPublicationStatus } from './useLibraryVersionPublicationStatus'
 
 jest.mock('react', () => ({
@@ -11,9 +11,21 @@ jest.mock('react', () => ({
   useState: (initial: unknown) => {
     const index = mockCursor++
     mockSlots[index] ??= { value: initial }
-    return [mockSlots[index].value, (value: unknown) => { mockSlots[index].value = value }]
+    return [mockSlots[index].value, (value: unknown) => {
+      mockSetState(value)
+      mockSlots[index].value = value
+    }]
   },
-  useEffect: (effect: EffectCallback) => { mockEffects.push(effect) },
+  useEffect: (effect: EffectCallback, deps?: DependencyList) => {
+    const index = mockCursor++
+    const previous = mockSlots[index]
+    if (previous && deps && previous.deps?.length === deps.length &&
+      deps.every((dep, i) => Object.is(dep, previous.deps?.[i]))) return
+    mockEffects.push(() => {
+      previous?.cleanup?.()
+      mockSlots[index] = { deps: deps, cleanup: effect() }
+    })
+  },
 }))
 jest.mock('./useLibraryVersions', () => ({ useInvalidateLibraryVersions: () => mockInvalidateVersions }))
 jest.mock('./LibraryVersionPage/useLibraryJavaApi', () => ({
@@ -21,7 +33,7 @@ jest.mock('./LibraryVersionPage/useLibraryJavaApi', () => ({
 }))
 jest.mock('./api/usePublishLibraryVersion', () => ({
   useLibraryBuildStatus: () => ({
-    data: { status: LibraryBuildStatuses.COMPLETE, version: '1.0' }, isError: false, error: null,
+    data: { status: mockBuildStatus, version: '1.0' }, isError: false, error: null,
   }),
 }))
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({
@@ -29,10 +41,17 @@ jest.mock('@portal/routes/root/BasePage/Notification', () => ({
   useShowErrorNotification: () => mockError,
 }))
 
-// The Node unit suite has no DOM renderer. Retain hook slots between renders and run effects explicitly.
-const mockSlots: { current?: unknown; value?: unknown }[] = []
+// Retain hook slots and commit only effects whose dependencies changed in the Node suite.
+const mockSlots: {
+  current?: unknown
+  value?: unknown
+  deps?: DependencyList
+  cleanup?: ReturnType<EffectCallback>
+}[] = []
 let mockCursor = 0
-const mockEffects: EffectCallback[] = []
+const mockEffects: (() => void)[] = []
+let mockBuildStatus: LibraryBuildStatus = LibraryBuildStatuses.RUNNING
+const mockSetState = jest.fn()
 const mockInvalidateVersions = jest.fn<Promise<void>, []>()
 const mockInvalidateJavaApi = jest.fn<Promise<void>, [string]>()
 const mockSuccess = jest.fn()
@@ -42,18 +61,25 @@ beforeEach(() => {
   mockSlots.length = 0
   mockEffects.length = 0
   jest.clearAllMocks()
+  mockBuildStatus = LibraryBuildStatuses.RUNNING
   mockInvalidateVersions.mockResolvedValue(undefined)
   mockInvalidateJavaApi.mockResolvedValue(undefined)
 })
 
-test('completes publication after invalidation, including effect cleanup and setup during a rerender', async () => {
+afterEach(() => {
+  mockSlots.forEach(slot => slot.cleanup?.())
+})
+
+test('completes a RUNNING build only after it becomes COMPLETE and invalidation finishes', async () => {
   let resolveInvalidation!: () => void
   mockInvalidateVersions.mockReturnValue(new Promise<void>(resolve => { resolveInvalidation = resolve }))
   expect(renderStatus()[0]).toBe(true)
-  const cleanups = mockEffects.splice(0).map(effect => effect())
-  cleanups.forEach(cleanup => cleanup?.())
+  expect(mockInvalidateVersions).not.toHaveBeenCalled()
+  mockBuildStatus = LibraryBuildStatuses.COMPLETE
+  expect(renderStatus()[0]).toBe(true)
+  expect(mockInvalidateVersions).toHaveBeenCalledTimes(1)
+  // An unchanged render must neither run cleanup nor restart publication.
   renderStatus()
-  mockEffects.splice(0).forEach(effect => effect())
   resolveInvalidation()
   await new Promise(resolve => setImmediate(resolve))
 
@@ -62,10 +88,26 @@ test('completes publication after invalidation, including effect cleanup and set
   expect(mockInvalidateVersions).toHaveBeenCalledTimes(1)
 })
 
+test('cleans up on unmount while invalidation is pending', async () => {
+  let resolveInvalidation!: () => void
+  mockInvalidateVersions.mockReturnValue(new Promise<void>(resolve => { resolveInvalidation = resolve }))
+  renderStatus()
+  mockBuildStatus = LibraryBuildStatuses.COMPLETE
+  renderStatus()
+  mockSlots.forEach(slot => slot.cleanup?.())
+  resolveInvalidation()
+  await new Promise(resolve => setImmediate(resolve))
+
+  expect(mockSuccess).not.toHaveBeenCalled()
+  expect(mockError).not.toHaveBeenCalled()
+  expect(mockSetState).not.toHaveBeenCalled()
+})
+
 test('preserves build completion when invalidation rejects without an unhandled rejection or stuck publishing', async () => {
   mockInvalidateVersions.mockRejectedValue(new Error('Cache refresh failed'))
   renderStatus()
-  mockEffects.splice(0).forEach(effect => effect())
+  mockBuildStatus = LibraryBuildStatuses.COMPLETE
+  renderStatus()
   await new Promise(resolve => setImmediate(resolve))
 
   expect(renderStatus()).toEqual([false, true, false, null, '1.0'])
@@ -76,5 +118,7 @@ function renderStatus(): ReturnType<typeof useLibraryVersionPublicationStatus> {
   mockCursor = 0
   // This harness runs hooks directly with the mocked Node hook lifecycle above.
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  return useLibraryVersionPublicationStatus('library', 'build')
+  const result = useLibraryVersionPublicationStatus('library', 'build')
+  mockEffects.splice(0).forEach(effect => effect())
+  return result
 }

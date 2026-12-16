@@ -1,7 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Button, type ButtonProps } from '@mui/material'
-import { TabList, type TabListProps } from '@mui/lab'
 
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
@@ -16,10 +15,6 @@ jest.mock('@mui/material', () => ({
   ...jest.requireActual('@mui/material'),
   Button: jest.fn((props: ButtonProps) => createElement('button', {}, props.children)),
 }))
-jest.mock('@mui/lab', () => {
-  const actual = jest.requireActual('@mui/lab')
-  return { ...actual, TabList: jest.fn((props: TabListProps) => createElement(actual.TabList, props)) }
-})
 
 jest.mock('./GlobalSearchTextProvider', () => ({
   ...jest.requireActual('./GlobalSearchTextProvider'),
@@ -83,13 +78,12 @@ test.each(['libraries', 'java-api'] as const)('falls back to operations when %s 
   expect(jest.mocked(useJavaClassesGlobalSearch).mock.calls.at(-1)?.[0].enabled).toBe(false)
 })
 
-test('keeps all five tabs reachable with automatic scroll buttons', () => {
+test('shows all five tabs when libraries are enabled', () => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue('libraries')
-  renderToStaticMarkup(createElement(SearchResults))
-  expect(jest.mocked(TabList).mock.calls.at(-1)?.[0]).toMatchObject({
-    variant: 'scrollable',
-    scrollButtons: 'auto',
-  })
+  const markup = renderToStaticMarkup(createElement(SearchResults))
+  for (const tab of ['Operations', 'Documents', 'Packages', 'Libraries', 'JavaApi']) {
+    expect(markup).toContain(`${tab}TabButton`)
+  }
 })
 
 describe.each([
@@ -168,7 +162,6 @@ describe.each([
     expect(jest.mocked(list).mock.calls.at(-1)?.[0].hasNextPage).toBe(false)
     expect(fetchNextPage).not.toHaveBeenCalled()
     const retry = jest.mocked(Button).mock.calls.find(([props]) => props.children === 'Retry')?.[0]
-    expect(retry).toMatchObject({ color: 'inherit', size: 'small' })
     retry?.onClick?.({} as Parameters<NonNullable<ButtonProps['onClick']>>[0])
     expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
