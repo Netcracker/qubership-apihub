@@ -11,7 +11,7 @@ export function useResizeObserver(
     // the previous frame. The table changes size inside this callback, so the browser can log a
     // ResizeObserver loop error; the layout is still correct.
     const observer = new ResizeObserver(([firstEntry]) => {
-      const width = containerWidthOf(firstEntry)
+      const width = getContainerWidth(firstEntry)
       if (width) {
         flushSync(() => resizeContainerWidth(width))
       }
@@ -25,6 +25,6 @@ export function useResizeObserver(
 
 // Rounds down: a fractional width rounded up makes the columns wider than the container, so the table scrolls sideways
 // by a fraction of a pixel.
-export function containerWidthOf({ contentRect }: { contentRect: Pick<DOMRectReadOnly, 'width'> }): number {
+export function getContainerWidth({ contentRect }: { contentRect: Pick<DOMRectReadOnly, 'width'> }): number {
   return Math.floor(contentRect.width)
 }

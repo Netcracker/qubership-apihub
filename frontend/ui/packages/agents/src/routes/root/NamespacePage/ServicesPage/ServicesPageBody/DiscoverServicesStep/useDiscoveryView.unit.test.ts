@@ -6,8 +6,8 @@ import {
   RUNNING_DISCOVERY_STATUS,
 } from '@agents/entities/statuses'
 import {
-  discoveryViewOf,
   FAILED_DISCOVERY_VIEW,
+  getDiscoveryView,
   LOADING_DISCOVERY_VIEW,
   NO_SERVICES_DISCOVERY_VIEW,
   NOT_RUN_DISCOVERY_VIEW,
@@ -16,49 +16,49 @@ import {
 
 const SERVICE: Service = { key: 'api-linter-service', specs: [] }
 
-describe('discoveryViewOf', () => {
+describe('getDiscoveryView', () => {
   it('shows the loading view until the first answer arrives', () => {
-    expect(discoveryViewOf({ status: NONE_DISCOVERY_STATUS, services: [] }, true, false)).toBe(LOADING_DISCOVERY_VIEW)
+    expect(getDiscoveryView({ status: NONE_DISCOVERY_STATUS, services: [] }, true, false)).toBe(LOADING_DISCOVERY_VIEW)
   })
 
   it('offers to run a discovery when none has run', () => {
-    expect(discoveryViewOf({ status: NONE_DISCOVERY_STATUS, services: [] }, false, false)).toBe(NOT_RUN_DISCOVERY_VIEW)
+    expect(getDiscoveryView({ status: NONE_DISCOVERY_STATUS, services: [] }, false, false)).toBe(NOT_RUN_DISCOVERY_VIEW)
   })
 
   it('keeps the view of the start until a running discovery finds a service', () => {
-    expect(discoveryViewOf({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, FAILED_DISCOVERY_VIEW))
+    expect(getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, FAILED_DISCOVERY_VIEW))
       .toBe(FAILED_DISCOVERY_VIEW)
-    expect(discoveryViewOf({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, SERVICES_DISCOVERY_VIEW))
+    expect(getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, SERVICES_DISCOVERY_VIEW))
       .toBe(SERVICES_DISCOVERY_VIEW)
   })
 
   it('offers to run a discovery while one runs with no known start and no service found', () => {
-    expect(discoveryViewOf({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false))
+    expect(getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false))
       .toBe(NOT_RUN_DISCOVERY_VIEW)
   })
 
   it('shows the services of a running discovery once it finds one', () => {
     expect(
-      discoveryViewOf({ status: RUNNING_DISCOVERY_STATUS, services: [SERVICE] }, false, false, NOT_RUN_DISCOVERY_VIEW),
+      getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [SERVICE] }, false, false, NOT_RUN_DISCOVERY_VIEW),
     )
       .toBe(SERVICES_DISCOVERY_VIEW)
   })
 
   it('shows the failed state when the discovery failed', () => {
-    expect(discoveryViewOf({ status: ERROR_DISCOVERY_STATUS, services: [] }, false, false)).toBe(FAILED_DISCOVERY_VIEW)
+    expect(getDiscoveryView({ status: ERROR_DISCOVERY_STATUS, services: [] }, false, false)).toBe(FAILED_DISCOVERY_VIEW)
   })
 
   it('shows the failed state when the services request fails', () => {
-    expect(discoveryViewOf({ status: NONE_DISCOVERY_STATUS, services: [] }, false, true)).toBe(FAILED_DISCOVERY_VIEW)
+    expect(getDiscoveryView({ status: NONE_DISCOVERY_STATUS, services: [] }, false, true)).toBe(FAILED_DISCOVERY_VIEW)
   })
 
   it('shows that no service was found when a finished discovery found none', () => {
-    expect(discoveryViewOf({ status: COMPLETE_DISCOVERY_STATUS, services: [] }, false, false))
+    expect(getDiscoveryView({ status: COMPLETE_DISCOVERY_STATUS, services: [] }, false, false))
       .toBe(NO_SERVICES_DISCOVERY_VIEW)
   })
 
   it('shows the services that a finished discovery found', () => {
-    expect(discoveryViewOf({ status: COMPLETE_DISCOVERY_STATUS, services: [SERVICE] }, false, false))
+    expect(getDiscoveryView({ status: COMPLETE_DISCOVERY_STATUS, services: [SERVICE] }, false, false))
       .toBe(SERVICES_DISCOVERY_VIEW)
   })
 })

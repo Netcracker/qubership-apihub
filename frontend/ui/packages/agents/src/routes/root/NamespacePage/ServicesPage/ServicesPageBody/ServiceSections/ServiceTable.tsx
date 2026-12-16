@@ -42,7 +42,7 @@ import { DEFAULT_NUMBER_SKELETON_ROWS } from '@netcracker/qubership-apihub-ui-sh
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 import type { Service } from '@agents/entities/services'
-import { selectAllStateOf } from './serviceRows'
+import { getSelectAllState } from './serviceRows'
 
 export const SERVICE_OR_DOCUMENTATION_COLUMN_ID = 'service-or-documentation'
 export const SERVICE_LABELS_COLUMN_ID = 'service-labels'
@@ -131,13 +131,13 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
   })
 
   const tableColumns = useMemo<ColumnDef<TRow>[]>(() => [
-    ...(hasSelection ? [selectionColumnOf<TRow>()] : []),
+    ...(hasSelection ? [getSelectionColumn<TRow>()] : []),
     ...columns.map(({ id, header, cell }): ColumnDef<TRow> => ({
       id: id,
       header: header,
       cell: ({ row }) => cell(row),
     })),
-    ...(link ? [linkColumnOf(link)] : []),
+    ...(link ? [getLinkColumn(link)] : []),
   ], [columns, hasSelection, link])
 
   // The step keeps the selected service keys, so every section of the step shows the same selection
@@ -156,7 +156,7 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
     columns: tableColumns,
     columnResizeMode: 'onChange',
     state: { expanded: expanded, rowSelection: rowSelection },
-    getRowId: serviceTableRowIdOf,
+    getRowId: getServiceTableRowId,
     getSubRows: row => row.children,
     // Only a service row has a checkbox, and selecting it leaves its documents as they are
     enableRowSelection: ({ original: { service } }) => !!service && !!selection?.isSelectable(service),
@@ -219,7 +219,7 @@ type SelectAllCheckboxProps<TRow> = {
 
 // Counts the rows of this section only: the selection of the step also holds the keys of its other sections
 function SelectAllCheckbox<TRow>({ table }: SelectAllCheckboxProps<TRow>): ReactElement {
-  const { checked, indeterminate, disabled } = selectAllStateOf(
+  const { checked, indeterminate, disabled } = getSelectAllState(
     table.getCoreRowModel().rows.map(row => ({
       canSelect: row.getCanSelect(),
       isSelected: row.getIsSelected(),
@@ -356,7 +356,7 @@ const HeadTableCell = styled(TableCell)({
   },
 })
 
-function selectionColumnOf<TRow extends ServiceTableRow<TRow>>(): ColumnDef<TRow> {
+function getSelectionColumn<TRow extends ServiceTableRow<TRow>>(): ColumnDef<TRow> {
   return {
     id: SELECTION_COLUMN_ID,
     header: ({ table }) => <SelectAllCheckbox table={table} />,
@@ -374,7 +374,7 @@ function selectionColumnOf<TRow extends ServiceTableRow<TRow>>(): ColumnDef<TRow
   }
 }
 
-function linkColumnOf<TRow>(link: ServiceTableLink<TRow>): ColumnDef<TRow> {
+function getLinkColumn<TRow>(link: ServiceTableLink<TRow>): ColumnDef<TRow> {
   return {
     id: LINK_COLUMN_ID,
     cell: ({ row }) => link(row),
@@ -382,7 +382,11 @@ function linkColumnOf<TRow>(link: ServiceTableLink<TRow>): ColumnDef<TRow> {
 }
 
 // A service row takes the key of its service as its id, so that a search keeps the selection and the open rows
-function serviceTableRowIdOf<TRow extends ServiceTableRow<TRow>>(row: TRow, index: number, parent?: Row<TRow>): string {
+function getServiceTableRowId<TRow extends ServiceTableRow<TRow>>(
+  row: TRow,
+  index: number,
+  parent?: Row<TRow>,
+): string {
   if (parent) {
     return `${parent.id}.${index}`
   }

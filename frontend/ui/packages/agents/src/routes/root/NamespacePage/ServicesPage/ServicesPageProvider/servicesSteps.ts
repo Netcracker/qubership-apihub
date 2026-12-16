@@ -75,7 +75,7 @@ export function toSteps({ activeStepIndex, statuses }: StepsState): ReadonlyArra
  * Whether each step can open, from its tab or from "Next": the open step always, the first step always, and a later
  * step when the step before it can open and can be left for it, as `isLeavable` decides.
  */
-export function openableStepsOf(
+export function getOpenableSteps(
   steps: ReadonlyArray<Step>,
   isLeavable: (step: Step) => boolean,
 ): ReadonlyArray<boolean> {
@@ -89,7 +89,7 @@ export function openableStepsOf(
 }
 
 export function withStepOpened(state: StepsState, key: StepKey): StepsState {
-  const index = stepIndexOf(key)
+  const index = getStepIndex(key)
   // The same state renders nothing when the open step is opened again
   if (index === state.activeStepIndex) {
     return state
@@ -105,7 +105,7 @@ export function withStepOpened(state: StepsState, key: StepKey): StepsState {
  * can be left again. If one of them is open, the given step opens in its place.
  */
 export function withStepsResetAfter(state: StepsState, key: StepKey): StepsState {
-  const index = stepIndexOf(key)
+  const index = getStepIndex(key)
   return {
     activeStepIndex: Math.min(state.activeStepIndex, index),
     statuses: state.statuses.map((status, stepIndex) => (stepIndex > index ? NONE_STEP_STATUS : status)),
@@ -117,7 +117,7 @@ export function withStepsResetAfter(state: StepsState, key: StepKey): StepsState
  * effect renders nothing new.
  */
 export function withStepStatus(state: StepsState, key: StepKey, status: StepStatus): StepsState {
-  const index = stepIndexOf(key)
+  const index = getStepIndex(key)
   if (state.statuses[index] === status) {
     return state
   }
@@ -127,6 +127,6 @@ export function withStepStatus(state: StepsState, key: StepKey, status: StepStat
   }
 }
 
-function stepIndexOf(key: StepKey): number {
+function getStepIndex(key: StepKey): number {
   return STEP_DEFINITIONS.findIndex(step => step.key === key)
 }

@@ -17,7 +17,7 @@ type LabelledService = Readonly<{
 const API_DOCUMENTS_EXPECTED_COMPONENT = 'backend'
 const API_DOCUMENTS_NOT_EXPECTED_COMPONENTS: ReadonlyArray<string> = ['frontend', 'job', 'operator', 'mesh-gateway']
 
-export function serviceLabelWarningOf({ specs, labels }: LabelledService): ServiceLabelWarning | undefined {
+export function getServiceLabelWarning({ specs, labels }: LabelledService): ServiceLabelWarning | undefined {
   const component = labels?.[SERVICE_COMPONENT_LABEL_KEY]
   const hasApiDocuments = isNotEmpty(specs)
   if (component === API_DOCUMENTS_EXPECTED_COMPONENT && !hasApiDocuments) {

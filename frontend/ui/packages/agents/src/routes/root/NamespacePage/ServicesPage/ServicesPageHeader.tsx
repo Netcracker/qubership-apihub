@@ -99,7 +99,7 @@ type WizardStepTabProps = {
 const WizardStepTab: FC<WizardStepTabProps> = ({ step, openable }) => {
   const { key, name, tooltip, status, active } = step
   const openStep = useOpenStep()
-  const look = stepLookOf(step)
+  const look = getStepLook(step)
   const caption = STEP_STATUS_TO_STATUS_MESSAGE_MAP[status]
   const hintId = useId()
 
@@ -248,7 +248,7 @@ const StepProgress = styled(CircularProgress)({
 
 // The status decides the color before the open step does: an open step that failed is red. A step that is not open
 // and has no status stays grey, whether or not it was opened before.
-function stepLookOf({ active, status }: Step): StepLook {
+function getStepLook({ active, status }: Step): StepLook {
   if (status === ERROR_STEP_STATUS) {
     return FAILED_STEP_LOOK
   }

@@ -6,7 +6,7 @@ import {
   COMPLETE_STEP_STATUS,
   CREATE_SNAPSHOT_STEP_KEY,
   DISCOVER_SERVICES_STEP_KEY,
-  openableStepsOf,
+  getOpenableSteps,
   PROMOTE_VERSION_STEP_KEY,
   type Step,
   type StepKey,
@@ -34,5 +34,5 @@ export function useOpenableSteps(): ReadonlyArray<boolean> {
   }
   const isLeavable = ({ key, status }: Step): boolean => status === COMPLETE_STEP_STATUS && isLeavableByStepKey[key]
 
-  return openableStepsOf(steps, isLeavable)
+  return getOpenableSteps(steps, isLeavable)
 }

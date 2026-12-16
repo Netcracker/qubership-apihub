@@ -6,9 +6,9 @@ import { WarningOutlinedIcon } from '@netcracker/qubership-apihub-ui-shared/icon
 
 import type { Service } from '@agents/entities/services'
 import {
+  getServiceLabelWarning,
   MISSING_API_DOCUMENTS_LABEL_WARNING,
   type ServiceLabelWarning,
-  serviceLabelWarningOf,
   UNEXPECTED_API_DOCUMENTS_LABEL_WARNING,
 } from './serviceLabelWarnings'
 
@@ -32,7 +32,7 @@ const SERVICE_LABEL_WARNING_TO_ICON_MAP: Record<ServiceLabelWarning, ReactNode> 
 export const ServiceLabelWarningIndicator: FC<ServiceLabelWarningIndicatorProps> = memo<
   ServiceLabelWarningIndicatorProps
 >(({ service }) => {
-  const warning = serviceLabelWarningOf(service)
+  const warning = getServiceLabelWarning(service)
   if (warning === undefined) {
     return null
   }

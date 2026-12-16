@@ -2,9 +2,9 @@ import {
   COMPLETE_STEP_STATUS,
   CREATE_SNAPSHOT_STEP_KEY,
   DISCOVER_SERVICES_STEP_KEY,
+  getOpenableSteps,
   INITIAL_STEPS_STATE,
   NONE_STEP_STATUS,
-  openableStepsOf,
   RUNNING_STEP_STATUS,
   type Step,
   type StepsState,
@@ -29,20 +29,20 @@ const isSucceeded = ({ status }: Step): boolean => status === COMPLETE_STEP_STAT
 
 describe('servicesSteps', () => {
   it('opens only the first step at the start', () => {
-    expect(openableStepsOf(toSteps(INITIAL_STEPS_STATE), isSucceeded)).toEqual([true, false, false])
+    expect(getOpenableSteps(toSteps(INITIAL_STEPS_STATE), isSucceeded)).toEqual([true, false, false])
   })
 
   it('keeps the later steps openable when an earlier step opens', () => {
     const steps = toSteps(withStepOpened(PROMOTE_VERSION_OPEN, DISCOVER_SERVICES_STEP_KEY))
 
-    expect(openableStepsOf(steps, isSucceeded)).toEqual([true, true, true])
+    expect(getOpenableSteps(steps, isSucceeded)).toEqual([true, true, true])
   })
 
   it('opens no step after a step that cannot be left', () => {
     const steps = toSteps(CREATE_SNAPSHOT_SUCCEEDED)
     const isLeavable = (step: Step): boolean => isSucceeded(step) && step.key !== CREATE_SNAPSHOT_STEP_KEY
 
-    expect(openableStepsOf(steps, isLeavable)).toEqual([true, true, false])
+    expect(getOpenableSteps(steps, isLeavable)).toEqual([true, true, false])
   })
 
   it('keeps the open step openable when a step before it cannot be left', () => {
@@ -51,7 +51,7 @@ describe('servicesSteps', () => {
       statuses: [RUNNING_STEP_STATUS, ...PROMOTE_VERSION_OPEN.statuses.slice(1)],
     })
 
-    expect(openableStepsOf(steps, isSucceeded)).toEqual([true, false, true])
+    expect(getOpenableSteps(steps, isSucceeded)).toEqual([true, false, true])
   })
 
   it('shows a check mark on a succeeded step that is not open, and the number on the open step', () => {

@@ -1,4 +1,4 @@
-import { filterRowsBySearch, selectAllStateOf } from './serviceRows'
+import { filterRowsBySearch, getSelectAllState } from './serviceRows'
 
 describe('serviceRows', () => {
   it('matches the service name, the baseline package name and id, and a label, in any letter case', () => {
@@ -20,21 +20,21 @@ describe('serviceRows', () => {
   })
 
   it('checks the header when every row that can be selected is selected', () => {
-    expect(selectAllStateOf([
+    expect(getSelectAllState([
       { canSelect: true, isSelected: true },
       { canSelect: false, isSelected: false },
     ])).toEqual({ checked: true, indeterminate: false, disabled: false })
   })
 
   it('shows a partial selection of the rows that can be selected', () => {
-    expect(selectAllStateOf([
+    expect(getSelectAllState([
       { canSelect: true, isSelected: true },
       { canSelect: true, isSelected: false },
     ])).toEqual({ checked: false, indeterminate: true, disabled: false })
   })
 
   it('disables the header while no row can be selected, and shows the selected rows', () => {
-    expect(selectAllStateOf([
+    expect(getSelectAllState([
       { canSelect: false, isSelected: true },
       { canSelect: false, isSelected: false },
     ])).toEqual({ checked: false, indeterminate: true, disabled: true })

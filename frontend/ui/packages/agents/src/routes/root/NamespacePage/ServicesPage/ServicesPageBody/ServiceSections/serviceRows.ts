@@ -37,7 +37,7 @@ export function filterRowsBySearch<TRow extends SearchableServiceRow>(rows: TRow
   }
   const query = searchValue.toLowerCase()
   return rows.filter(({ service }) =>
-    !!service && searchableTextsOf(service).some(text => text.toLowerCase().includes(query)),
+    !!service && getSearchableTexts(service).some(text => text.toLowerCase().includes(query)),
   )
 }
 
@@ -45,7 +45,7 @@ export function filterRowsBySearch<TRow extends SearchableServiceRow>(rows: TRow
  * Returns the state of the header checkbox from the rows that can be selected. While none can, as during a
  * publication, the checkbox is disabled and shows whether all or some of the rows are selected.
  */
-export function selectAllStateOf(rows: ReadonlyArray<SelectableRowState>): SelectAllState {
+export function getSelectAllState(rows: ReadonlyArray<SelectableRowState>): SelectAllState {
   const selectableRows = rows.filter(({ canSelect }) => canSelect)
   const countedRows = isNotEmpty(selectableRows) ? selectableRows : rows
   const selectedCount = countedRows.filter(({ isSelected }) => isSelected).length
@@ -57,7 +57,7 @@ export function selectAllStateOf(rows: ReadonlyArray<SelectableRowState>): Selec
   }
 }
 
-function searchableTextsOf({ key, baseline, labels }: SearchableService): string[] {
+function getSearchableTexts({ key, baseline, labels }: SearchableService): string[] {
   return [
     key,
     ...(baseline ? [baseline.name, baseline.packageKey] : []),

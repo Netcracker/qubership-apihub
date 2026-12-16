@@ -18,7 +18,7 @@ import {
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
   type DiscoveredServiceGroup,
-  discoveredServiceGroupOf,
+  getDiscoveredServiceGroup,
   WITH_BASELINE_PACKAGE_GROUP,
   WITHOUT_API_DOCUMENTS_GROUP,
   WITHOUT_BASELINE_PACKAGE_GROUP,
@@ -106,7 +106,7 @@ export const DiscoveredServices: FC<DiscoveredServicesProps> = memo<DiscoveredSe
         columns: DISCOVERED_SERVICE_COLUMNS,
         link: viewPackageLink,
         rows: services
-          .filter(service => discoveredServiceGroupOf(service) === group)
+          .filter(service => getDiscoveredServiceGroup(service) === group)
           .map(service => ({
             service: service,
             children: service.specs?.map(spec => ({ spec })),

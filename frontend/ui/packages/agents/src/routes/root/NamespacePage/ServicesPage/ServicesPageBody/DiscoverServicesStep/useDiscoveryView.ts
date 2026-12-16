@@ -24,11 +24,11 @@ export type DiscoveryView =
   | typeof NO_SERVICES_DISCOVERY_VIEW
   | typeof SERVICES_DISCOVERY_VIEW
 
-/** Returns the view of Discover Services for the services query of the page, by {@link discoveryViewOf}. */
+/** Returns the view of Discover Services for the services query of the page, by {@link getDiscoveryView}. */
 export function useDiscoveryView(): DiscoveryView {
   const [discovery, isLoading, isError] = useServices()
   const startView = useDiscoveryStartView()
-  return discoveryViewOf(discovery, isLoading, isError, startView)
+  return getDiscoveryView(discovery, isLoading, isError, startView)
 }
 
 /**
@@ -37,7 +37,7 @@ export function useDiscoveryView(): DiscoveryView {
  * started, or `not-run` when `startView` is undefined. A services request that failed with no result gives the
  * failed view.
  */
-export function discoveryViewOf(
+export function getDiscoveryView(
   { status, services }: Services,
   isLoading: IsLoading,
   isError: IsError,
