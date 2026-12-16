@@ -6,17 +6,18 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { MavenLibraryCreateDto, MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
 import { AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useAvailableLibraryRoles'
 import { LIBRARY_MEMBERS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useLibraryMembers'
+import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryChangesQueryKeys'
 import { COMPARISON_LIBRARIES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useComparisonLibraries'
 import {
   CHANGES_QUERY_KEY,
   SUMMARY_QUERY_KEY,
 } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryChanges'
 import { CLASSES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryClasses'
+import { LIBRARY_CLASS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import {
-  LIBRARY_CLASS_CHANGES_QUERY_KEY,
-  LIBRARY_CLASS_QUERY_KEY,
-} from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
-import { LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+  LIBRARY_ACTIVITY_HISTORY_QUERY_KEY,
+  useInvalidateLibraryActivityHistory,
+} from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import { libraryAvailableVersionsQueryPrefix } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { libraryVersionQueryPrefix, libraryVersionsQueryKey } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'

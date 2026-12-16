@@ -4,6 +4,7 @@ import { getPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryComparisonDefaultVersion } from './libraryVersionOptions'
 
 const VERSION: LibraryVersion = {
+  createdBy: { type: 'user', id: 'alice' },
   libraryId: 'current-library',
   version: '2.0',
   previousVersion: '1.0',

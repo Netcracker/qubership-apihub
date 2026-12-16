@@ -8,11 +8,11 @@ import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Chang
 import { CustomChip } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
-import { UserView } from '@netcracker/qubership-apihub-ui-shared/components/Users/UserView'
+import { PrincipalView } from '@netcracker/qubership-apihub-ui-shared/components/PrincipalView'
 import { CopyIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CopyIcon'
 
-import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { ContractsSummary } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/ContractsSummary'
 import { SummaryPanels } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummaryPanel'
 import { SummarySection } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummarySection'
@@ -79,7 +79,11 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
         )
         : EMPTY_VALUE,
     },
-    { id: 'publisher', label: 'Published by', value: version.createdBy ? <UserView name={version.createdBy} /> : EMPTY_VALUE },
+    {
+      id: 'publisher',
+      label: 'Published by',
+      value: version.createdBy ? <PrincipalView value={version.createdBy} /> : EMPTY_VALUE,
+    },
     { id: 'date', label: 'Publication Date', value: <FormattedDate value={version.createdAt} /> },
     {
       id: 'gav',
@@ -152,6 +156,10 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
                       {
                         label: 'Total number of annotation types',
                         value: version.statistics?.annotationTypeCount ?? EMPTY_VALUE,
+                      },
+                      {
+                        label: 'Total number of records',
+                        value: version.statistics?.recordCount ?? EMPTY_VALUE,
                       },
                     ],
                   }}

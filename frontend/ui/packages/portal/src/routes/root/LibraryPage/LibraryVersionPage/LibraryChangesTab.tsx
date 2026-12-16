@@ -2,7 +2,7 @@ import { Alert, Link } from '@mui/material'
 import { type FC, memo, useCallback, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router'
 
-import type { JavaApiChangeDescription, JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { ChangeSeverityFilters } from '@netcracker/qubership-apihub-ui-shared/components/ChangeSeverityFilters'
 import { CATEGORY_OPERATION } from '@netcracker/qubership-apihub-ui-shared/components/ChangesTooltip'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -18,10 +18,10 @@ import type { LibraryVersion } from '@portal/entities/libraries'
 import { useSetBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
 import {
-  filterJavaClasses,
   getJavaClassPageLink,
   getPreviousLibraryVersion,
   JAVA_CHANGE_SEVERITIES,
+  toLibraryClassKinds,
 } from './javaapi/javaApi'
 import { JavaChangesTable } from './javaapi/JavaChangesTable'
 import { JavaTypeFilter, useJavaTypeFilter } from './javaapi/JavaTypeFilter'
@@ -44,17 +44,16 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
     version.libraryId,
     version.version,
     previous,
-    filtersActive,
+    {
+      textFilter: searchValue.trim() || undefined,
+      kinds: toLibraryClassKinds(javaType),
+      severities: severityFilters.length ? severityFilters : undefined,
+    },
   )
   const { hideFiltersPanel, toggleHideFiltersPanel } = usePortalPageSettingsContext()
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
-  const matchingClasses = filterJavaClasses(data?.classes ?? [], searchValue, javaType)
-  const classes = severityFilters.length
-    ? matchingClasses.filter(({ changes }: JavaApiClassListItem) => {
-      return changes.some(({ severity }: JavaApiChangeDescription) => severityFilters.includes(severity))
-    })
-    : matchingClasses
+  const classes = data?.classes ?? []
   // the server compares with these defaults when the query names no other version
   const previousLibraryId = previous.previousLibraryId ?? version.libraryId
   const previousVersion = previous.previousVersion ?? version.previousVersion
@@ -73,6 +72,9 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
   let body = (
     <ListBox>
       <JavaChangesTable
+        libraryId={version.libraryId}
+        version={version.version}
+        previous={previous}
         classes={classes}
         emptyMessage={filtersActive ? 'No changes match your filters.' : 'No changes'}
         prepareLinkFn={prepareLinkFn}

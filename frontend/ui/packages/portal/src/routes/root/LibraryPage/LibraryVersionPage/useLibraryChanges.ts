@@ -1,12 +1,18 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import { JavaApiChangesClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiClassListItem, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import type { LibraryChangeDto, LibraryChangesDto, LibraryChangesSummaryDto } from '@portal/entities/libraries'
-import { useAutoFetchInfinitePages } from '@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages'
+import type {
+  LibraryChangedClassDto,
+  LibraryChangedClassesDto,
+  LibraryChangesDto,
+  LibraryChangesSummaryDto,
+  LibraryClassDto,
+} from '@portal/entities/libraries'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import {
@@ -15,12 +21,27 @@ import {
   setPreviousLibraryVersion,
   toChangesSummary,
 } from './javaapi/javaApi'
+import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from './libraryChangesQueryKeys'
 
 export const CHANGES_QUERY_KEY = 'library-changes'
 export const SUMMARY_QUERY_KEY = 'library-changes-summary'
 const PAGE_SIZE = 100
 
 const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']
+
+type LibraryChangesFilters = {
+  textFilter?: string
+  kinds?: readonly LibraryClassDto['kind'][]
+  severities?: readonly ChangeSeverity[]
+}
+
+const KIND_TO_TYPE_KIND: Record<LibraryClassDto['kind'], JavaApiTypeKind> = {
+  class: 'CLASS',
+  interface: 'INTERFACE',
+  enum: 'ENUM',
+  annotation: 'ANNOTATION',
+  record: 'RECORD',
+}
 
 type LibraryChangesResult = {
   data: Readonly<{ classes: readonly JavaApiClassListItem[] }> | null | undefined
@@ -71,38 +92,34 @@ export function useLibraryChanges(
   libraryId: Key | undefined,
   version: string | undefined,
   previous: PreviousLibraryVersion | undefined,
-  loadAll: boolean,
+  { textFilter, kinds, severities }: LibraryChangesFilters,
 ): LibraryChangesResult {
-  const queryKey = [CHANGES_QUERY_KEY, libraryId, version, previous?.previousLibraryId, previous?.previousVersion]
+  const queryKey = [
+    CHANGES_QUERY_KEY,
+    libraryId,
+    version,
+    previous?.previousLibraryId,
+    previous?.previousVersion,
+    textFilter,
+    kinds,
+    severities,
+  ]
   const { data, isLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
-    LibraryChangesDto | null,
+    LibraryChangedClassesDto | null,
     Error
   >({
     queryKey: queryKey,
     queryFn: ({ pageParam = 0, signal }) =>
-      getLibraryChanges<LibraryChangesDto>(
-        libraryId!,
-        version!,
-        'changes',
-        previous,
-        signal,
-        pageParam,
-      ),
+      getLibraryChangedClasses(libraryId!, version!, previous, { textFilter, kinds, severities }, signal, pageParam),
     enabled: !!libraryId && !!version,
     staleTime: Infinity,
-    getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === PAGE_SIZE ? allPages.length : undefined),
-  })
-  useAutoFetchInfinitePages({
-    isLoading: isLoading,
-    isFetchingNextPage: isFetchingNextPage,
-    hasNextPage: hasNextPage,
-    fetchNextPage: fetchNextPage,
-    enabled: loadAll && !error,
+    getNextPageParam: (lastPage, allPages) => (lastPage?.classes.length === PAGE_SIZE ? allPages.length : undefined),
   })
   const result = useMemo(() => {
     if (!data) return undefined
-    return buildLibraryChanges(data.pages, hasNextPage)
-  }, [data, hasNextPage])
+    if (data.pages.some(page => page === null)) return null
+    return { classes: data.pages.flatMap(page => page?.classes.map(toChangedClassListItem) ?? []) }
+  }, [data])
   return {
     data: result,
     isLoading: isLoading,
@@ -113,49 +130,72 @@ export function useLibraryChanges(
   }
 }
 
-export function buildLibraryChanges(
-  pages: readonly (LibraryChangesDto | null)[],
-  hasNextPage: boolean | undefined,
-): Readonly<{ classes: readonly JavaApiClassListItem[] }> | null {
-  if (pages.some(page => page === null)) return null
-  const changes: LibraryChangeDto[] = pages.flatMap(page => page?.changes ?? [])
-  const firstRowIndices = new Map<string, number>()
-  changes.forEach((row: LibraryChangeDto, index: number) => {
-    if (!firstRowIndices.has(row.classId)) firstRowIndices.set(row.classId, index)
-  })
-  const classes: JavaApiClassListItem[] = new JavaApiChangesClassListBuilder({ changes }).build()
-  const lastClassId: string | undefined = changes[changes.length - 1]?.classId
-  return {
-    classes: classes
-      // Rows of a class are contiguous, so only the last loaded class can still be incomplete.
-      .filter((javaClass: JavaApiClassListItem) => !hasNextPage || javaClass.className !== lastClassId)
-      .sort((left: JavaApiClassListItem, right: JavaApiClassListItem) =>
-        firstRowIndices.get(left.className)! - firstRowIndices.get(right.className)!,
-      ),
-  }
-}
-
 export function useInvalidateLibraryChanges(): InvalidateLibraryChanges {
   const queryClient = useQueryClient()
   return useCallback(async libraryId => {
-    const queryKeys = [[CHANGES_QUERY_KEY, libraryId], [SUMMARY_QUERY_KEY, libraryId]]
+    const queryKeys = [
+      [CHANGES_QUERY_KEY, libraryId],
+      [SUMMARY_QUERY_KEY, libraryId],
+      [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
+    ]
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
     queryKeys.forEach(queryKey => queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' }))
     await Promise.all(queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })))
   }, [queryClient])
 }
 
-export async function getLibraryChanges<T extends object>(
+export function getLibraryChangedClasses(
   libraryId: Key,
   version: string,
-  resource: 'changes' | 'changes/summary',
+  previous: PreviousLibraryVersion | undefined,
+  filters: LibraryChangesFilters,
+  signal?: AbortSignal,
+  page = 0,
+): Promise<LibraryChangedClassesDto | null> {
+  return getLibraryChanges(libraryId, version, 'changes', previous, signal, page, filters)
+}
+
+export function getLibraryClassChanges(
+  libraryId: Key,
+  version: string,
+  classId: string,
+  previous?: PreviousLibraryVersion,
+  signal?: AbortSignal,
+  page = 0,
+): Promise<LibraryChangesDto | null> {
+  return getLibraryChanges(libraryId, version, `classes/${encodeURIComponent(classId)}/changes`, previous, signal, page)
+}
+
+export function toChangedClassListItem(value: LibraryChangedClassDto): JavaApiClassListItem {
+  const packageEnd = value.classId.lastIndexOf('.')
+  const { methods, constructors, fields } = value.memberCounts
+  return {
+    className: value.classId,
+    displayName: value.classId.slice(packageEnd + 1).replaceAll('$', '.'),
+    packageName: value.classId.slice(0, Math.max(0, packageEnd)),
+    typeKind: KIND_TO_TYPE_KIND[value.kind],
+    changeAction: value.status,
+    changeCounts: value.changeCounts,
+    memberCount: methods + constructors + fields,
+    memberKindCounts: { METHOD: methods, CONSTRUCTOR: constructors, FIELD: fields },
+    changes: [],
+    elements: [],
+  }
+}
+
+async function getLibraryChanges<T extends object>(
+  libraryId: Key,
+  version: string,
+  resource: string,
   previous?: PreviousLibraryVersion,
   signal?: AbortSignal,
   page?: number,
-  classId?: string,
+  filters: LibraryChangesFilters = {},
 ): Promise<T | null> {
   const query = new URLSearchParams()
-  if (classId) query.set('classId', classId)
+  if (filters.textFilter) query.set('textFilter', filters.textFilter)
+  filters.kinds?.forEach(kind => query.append('kind', kind))
+  filters.severities?.forEach(severity => query.append('severity', severity))
   if (page !== undefined) {
     query.set('limit', String(PAGE_SIZE))
     query.set('page', String(page))

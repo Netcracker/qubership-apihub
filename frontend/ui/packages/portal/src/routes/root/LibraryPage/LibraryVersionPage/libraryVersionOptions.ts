@@ -1,4 +1,3 @@
-import { USER } from '@netcracker/qubership-apihub-ui-shared/entities/principals'
 import {
   RELEASE_VERSION_STATUS,
   type VersionStatus,
@@ -27,7 +26,7 @@ export function toLibraryVersionOption(version: LibraryVersion): PackageVersion 
     createdAt: version.createdAt,
     // A library version has no revisions, so its import is also its first publication.
     firstPublishedAt: version.createdAt,
-    createdBy: { type: USER, id: version.createdBy ?? '', name: version.createdBy },
+    createdBy: version.createdBy,
     versionLabels: version.labels,
     previousVersion: version.previousVersion,
     latestRevision: true,

@@ -1,5 +1,14 @@
-import { Skeleton, styled, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
-import type { Path } from 'react-router'
+import {
+  Alert,
+  Skeleton,
+  styled,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from '@mui/material'
 import {
   type ColumnDef,
   type ColumnSizingInfoState,
@@ -12,11 +21,13 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { type FC, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
+import type { Path } from 'react-router'
 
 import {
   type JavaApiChangeAction,
   JavaApiChangeActions,
   type JavaApiChangeDescription,
+  JavaApiChangesClassListBuilder,
   type JavaApiClassListItem,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
@@ -32,6 +43,7 @@ import {
   REMOVE_ACTION_TYPE,
   REPLACE_ACTION_TYPE,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { OperationChanges } from '@netcracker/qubership-apihub-ui-shared/entities/operation-changelog'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
@@ -43,7 +55,8 @@ import {
 import { sortChanges } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
 import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
 
-import { formatMemberCounts, toChangesSummary } from './javaApi'
+import { useLibraryClassChanges } from '../useLibraryJavaClass'
+import { formatMemberCounts, type PreviousLibraryVersion, toChangesSummary } from './javaApi'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
@@ -65,6 +78,9 @@ const CHANGE_ACTION_TYPES: Record<JavaApiChangeAction, ActionType> = {
 }
 
 type JavaChangesTableProps = Readonly<{
+  libraryId: Key
+  version: string
+  previous?: PreviousLibraryVersion
   classes: ReadonlyArray<JavaApiClassListItem>
   prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
   onLinkClick: () => void
@@ -76,6 +92,9 @@ type JavaChangesTableProps = Readonly<{
 
 export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
   classes,
+  libraryId,
+  version,
+  previous,
   prepareLinkFn,
   onLinkClick,
   fetchNextPage,
@@ -133,7 +152,8 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
     columns: columns,
     state: { expanded },
     getRowId: javaClass => javaClass.className,
-    getRowCanExpand: row => row.original.changes.length > 0,
+    getRowCanExpand: ({ original: { changeCounts, changes } }) =>
+      changeCounts.breaking + changeCounts['non-breaking'] + changeCounts.annotation > 0 || changes.length > 0,
     onExpandedChange: setExpanded,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
@@ -178,7 +198,14 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
                     </TableCell>
                   ))}
                 </ActionTableRow>
-                {row.getIsExpanded() && <JavaChangesSubTable changes={row.original.changes} />}
+                {row.getIsExpanded() && (
+                  <JavaChangesSubTable
+                    libraryId={libraryId}
+                    version={version}
+                    previous={previous}
+                    className={row.original.className}
+                  />
+                )}
               </Fragment>
             ))}
             {hasNextPage && (
@@ -198,7 +225,21 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
 })
 JavaChangesTable.displayName = 'JavaChangesTable'
 
-const JavaChangesSubTable: FC<Readonly<{ changes: ReadonlyArray<JavaApiChangeDescription> }>> = memo(({ changes }) => {
+const JavaChangesSubTable: FC<
+  Readonly<{
+    libraryId: Key
+    version: string
+    previous?: PreviousLibraryVersion
+    className: string
+  }>
+> = memo(({ libraryId, version, previous, className }) => {
+  const { data, isLoading, error } = useLibraryClassChanges(libraryId, version, previous, className)
+  const changes = useMemo<readonly JavaApiChangeDescription[]>(
+    () =>
+      new JavaApiChangesClassListBuilder({ changes: data?.changes ?? [] })
+        .build().find((item: JavaApiClassListItem) => item.className === className)?.changes ?? [],
+    [data, className],
+  )
   const changeLines: OperationChanges = useMemo(() => {
     const lines = changes.map(({ severity, description, typeChange }, index) => ({
       description: description,
@@ -212,7 +253,18 @@ const JavaChangesSubTable: FC<Readonly<{ changes: ReadonlyArray<JavaApiChangeDes
       ...sortChanges(lines.filter(line => !line.typeChange)),
     ]
   }, [changes])
-  return <ChangesSubTable changes={changeLines} isLoading={false} columnCount={COLUMN_MODELS.length} />
+  if (error || data === null) {
+    return (
+      <TableRow>
+        <TableCell colSpan={COLUMN_MODELS.length}>
+          <Alert severity={error ? 'error' : 'info'}>
+            {error?.message ?? 'No comparison has been computed for this version pair.'}
+          </Alert>
+        </TableCell>
+      </TableRow>
+    )
+  }
+  return <ChangesSubTable changes={changeLines} isLoading={isLoading} columnCount={COLUMN_MODELS.length} />
 })
 JavaChangesSubTable.displayName = 'JavaChangesSubTable'
 

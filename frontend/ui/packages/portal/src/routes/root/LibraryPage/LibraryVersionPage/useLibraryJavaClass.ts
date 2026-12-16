@@ -17,10 +17,10 @@ import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import type { JavaApiDocumentKind, PreviousLibraryVersion } from './javaapi/javaApi'
 import { toClassReportRows, toClassTypeRefs, toDiffRows, toJavaApiDocument } from './javaapi/libraryClassDocument'
-import { getLibraryChanges } from './useLibraryChanges'
+import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from './libraryChangesQueryKeys'
+import { getLibraryClassChanges } from './useLibraryChanges'
 
 export const LIBRARY_CLASS_QUERY_KEY = 'library-class'
-export const LIBRARY_CLASS_CHANGES_QUERY_KEY = 'library-class-changes'
 const PAGE_SIZE = 100
 
 type LibraryClassDetailsResult = {
@@ -68,7 +68,7 @@ export function useLibraryClassDetails(
   return { data: data, isLoading: isInitialLoading, error: error }
 }
 
-function useLibraryClassChanges(
+export function useLibraryClassChanges(
   libraryId: Key | undefined,
   version: string | undefined,
   previous: PreviousLibraryVersion | undefined,
@@ -87,7 +87,7 @@ function useLibraryClassChanges(
       classId,
     ],
     queryFn: ({ pageParam = 0, signal }) =>
-      getLibraryChanges<LibraryChangesDto>(libraryId!, version!, 'changes', previous, signal, pageParam, classId!),
+      getLibraryClassChanges(libraryId!, version!, classId!, previous, signal, pageParam),
     enabled: !!libraryId && !!version && !!classId,
     staleTime: Infinity,
     getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === PAGE_SIZE ? allPages.length : undefined),

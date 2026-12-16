@@ -1,11 +1,10 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { generatePath } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { IsError, IsFetching, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
+import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import type { LibraryMembersDto, LibraryMemberUpdateDto } from '@portal/entities/libraries'
 import {
   useShowErrorNotification,
   useShowInfoNotification,
@@ -14,9 +13,13 @@ import {
 import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import {
   ADD_CHANGE_ROLE_ACTION,
+  type AddPackageMemberPropsDto,
+  type ChangePackageMemberDto,
   type ChangeRoleAction,
   type PackageMembers,
+  type PackageMembersDto,
   REMOVE_CHANGE_ROLE_ACTION,
+  toPackageMembers,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
@@ -41,34 +44,37 @@ type ChangeLibraryMemberRoleData = {
 
 type AddLibraryMembersData = {
   libraryId: Key
-  userIds: Key[]
-  roleIds: Key[]
-}
+} & AddPackageMemberPropsDto
 
 export function useLibraryMembers(
   libraryId: Key,
   enabled = true,
-): [PackageMembers, IsLoading, Error | null, IsFetching] {
-  const { data, isInitialLoading, error, isFetching } = useQuery<LibraryMembersDto, Error, PackageMembers>({
+): [PackageMembers, IsLoading, Error | null] {
+  const { data, isInitialLoading, error } = useQuery<PackageMembersDto, Error, PackageMembers>({
     queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
     queryFn: () => getLibraryMembers(libraryId),
     enabled: !!libraryId && enabled,
-    select: toLibraryMembers,
+    select: value =>
+      toPackageMembers({
+        members: value.members.map(member => ({
+          ...member,
+          roles: [...member.roles.filter(role => !role.inheritance), ...member.roles.filter(role => role.inheritance)],
+        })),
+      }),
   })
 
   return [
     data ?? [],
     isInitialLoading,
     error,
-    isFetching,
   ]
 }
 
 async function getLibraryMembers(
   libraryId: Key,
-): Promise<LibraryMembersDto> {
+): Promise<PackageMembersDto> {
   const pathPattern = '/libraries/:libraryId/members'
-  return await portalRequestJson<LibraryMembersDto>(
+  return await portalRequestJson<PackageMembersDto>(
     generatePath(pathPattern, {
       libraryId: libraryId,
     }),
@@ -133,8 +139,9 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
 
   const { mutate, isLoading, isSuccess } = useMutation<void, Error, ChangeLibraryMemberRoleData>({
     mutationFn: ({ libraryId, userId, roleId, action }) =>
-      updateLibraryMember(libraryId, userId, {
-        roleIds: getLibraryMemberRoleIds(client, libraryId, userId, [roleId], action),
+      changeLibraryMemberRole(libraryId, userId, {
+        roleId: roleId,
+        action: action,
       }),
     onSuccess: async (_, { libraryId, userId, roleId, action }) => {
       const oppositeAction = action === ADD_CHANGE_ROLE_ACTION ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION
@@ -144,8 +151,9 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
           title: 'Undo',
           onClick: async () => {
             try {
-              await updateLibraryMember(libraryId, userId, {
-                roleIds: getLibraryMemberRoleIds(client, libraryId, userId, [roleId], oppositeAction),
+              await changeLibraryMemberRole(libraryId, userId, {
+                roleId: roleId,
+                action: oppositeAction,
               })
               await Promise.all([
                 client.invalidateQueries({
@@ -156,7 +164,9 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
               ])
             } catch (error) {
               if (!(error instanceof HttpError)) {
-                showErrorNotification({ message: error instanceof Error ? error.message : 'Unable to undo the role change' })
+                showErrorNotification({
+                  message: error instanceof Error ? error.message : 'Unable to undo the role change',
+                })
               }
             }
           },
@@ -178,10 +188,10 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
   return [mutate, isLoading, isSuccess]
 }
 
-async function updateLibraryMember(
+async function changeLibraryMemberRole(
   libraryId: Key,
   userId: Key,
-  value: LibraryMemberUpdateDto,
+  value: ChangePackageMemberDto,
 ): Promise<void> {
   const pathPattern = '/libraries/:libraryId/members/:userId'
   return await portalRequestVoid(
@@ -190,7 +200,7 @@ async function updateLibraryMember(
       userId: userId,
     }),
     {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(value),
     },
@@ -207,13 +217,16 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
   const showErrorNotification = useShowErrorNotification()
 
   const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddLibraryMembersData>({
-    mutationFn: async ({ libraryId, userIds, roleIds }) => {
-      for (const userId of userIds) {
-        await updateLibraryMember(libraryId, userId, {
-          roleIds: getLibraryMemberRoleIds(client, libraryId, userId, roleIds),
-        })
-      }
-    },
+    mutationFn: ({ libraryId, emails, roleIds }) =>
+      portalRequestVoid(
+        `/libraries/${encodeURIComponent(libraryId)}/members`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emails, roleIds }),
+        },
+        { basePath: LIBRARIES_API_BASE_PATH },
+      ),
     onSuccess: () => {
       showNotification({ message: 'Library members have been added' })
     },
@@ -236,45 +249,4 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
     isSuccess,
     isError,
   ]
-}
-
-// TODO(libraries-backend): The service replaces a member's whole role list (PUT roleIds), so the UI rebuilds it
-// from the cached members and the tab blocks edits while that cache is not settled. Replace with add/remove-role
-// PATCH and an additive POST, as for package members, then mirror useUserPackageAccess.ts without the guard.
-function getLibraryMemberRoleIds(
-  client: QueryClient,
-  libraryId: Key,
-  userId: Key,
-  roleIds: Key[],
-  action: ChangeRoleAction = ADD_CHANGE_ROLE_ACTION,
-): Key[] {
-  const members = client.getQueryData<LibraryMembersDto>([LIBRARY_MEMBERS_QUERY_KEY, libraryId])
-  const directRoleIds = members?.members.find(member => member.user.userId === userId)?.roles
-    .filter(role => !role.inheritedFrom)
-    .map(role => role.roleId) ?? []
-
-  return action === ADD_CHANGE_ROLE_ACTION
-    ? [...new Set([...directRoleIds, ...roleIds])]
-    : directRoleIds.filter(roleId => !roleIds.includes(roleId))
-}
-
-function toLibraryMembers(value: LibraryMembersDto): PackageMembers {
-  return value.members.map(({ user, roles }) => ({
-    user: {
-      id: user.userId,
-      name: user.name,
-      gitIntegrationStatus: false,
-      systemRole: '',
-      accessTokenTTLSeconds: null,
-    },
-    // TODO(libraries-backend): The service lists direct members only, without roles inherited from the parent package.
-    // It returns 204 when deleting a non-member; the mock behaves differently.
-    roles: [...roles.filter(role => !role.inheritedFrom), ...roles.filter(role => role.inheritedFrom)].map(
-      ({ roleId, role, inheritedFrom }) => ({
-        roleId: roleId,
-        role: role,
-        inheritance: inheritedFrom,
-      }),
-    ),
-  }))
 }

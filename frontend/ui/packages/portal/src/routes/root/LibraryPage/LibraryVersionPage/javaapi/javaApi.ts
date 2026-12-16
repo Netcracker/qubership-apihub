@@ -9,7 +9,10 @@ import {
 
 import type { LibraryChangesSummaryDto, LibraryClassDto } from '@portal/entities/libraries'
 import { CONTRACTS_PAGE } from '@portal/routes'
-import { getLibraryJavaClassPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import {
+  getLibraryJavaClassPath,
+  getLibraryVersionPath,
+} from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { JAVA_CLASS_SEARCH_PARAM } from './useSelectedJavaClass'
 
 export const JAVA_TYPE_FILTER_SEARCH_PARAM = 'javaType'
@@ -158,7 +161,6 @@ export const NO_JAVA_CHANGES: JavaChangesSummary = {
 export function toChangesSummary(
   counts: Pick<LibraryChangesSummaryDto['changeCounts'], keyof JavaChangesSummary>,
 ): JavaChangesSummary {
-  // The service puts change types and severities in one object; the summary shows only the severities.
   return {
     [BREAKING_CHANGE_SEVERITY]: counts.breaking,
     [NON_BREAKING_CHANGE_SEVERITY]: counts['non-breaking'],

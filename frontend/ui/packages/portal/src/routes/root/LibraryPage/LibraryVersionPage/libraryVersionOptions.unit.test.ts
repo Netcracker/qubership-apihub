@@ -5,7 +5,7 @@ import {
 
 import type { LibraryVersion } from '@portal/entities/libraries'
 
-import { selectLibraryVersions } from './libraryVersionOptions'
+import { selectLibraryVersions, toLibraryVersionOption } from './libraryVersionOptions'
 
 const versions: LibraryVersion[] = [
   {
@@ -13,13 +13,39 @@ const versions: LibraryVersion[] = [
     version: '1.2',
     status: RELEASE_VERSION_STATUS,
     labels: ['Stable'],
-    createdBy: 'Alice',
+    createdBy: { type: 'user', id: 'alice', name: 'Alice', email: 'alice@example.com', avatarUrl: '' },
     createdAt: '2026-10-02T00:00:00Z',
   },
-  { libraryId: 'lib', version: '1.10', status: RELEASE_VERSION_STATUS, labels: [] },
-  { libraryId: 'lib', version: '3', status: DRAFT_VERSION_STATUS, labels: [], createdAt: '2026-10-01T00:00:00Z' },
-  { libraryId: 'lib', version: '2', status: DRAFT_VERSION_STATUS, labels: [], createdAt: '2026-10-02T00:00:00Z' },
-  { libraryId: 'lib', version: '4', status: DRAFT_VERSION_STATUS, labels: [] },
+  {
+    createdBy: { type: 'user', id: 'alice' },
+    libraryId: 'lib',
+    version: '1.10',
+    status: RELEASE_VERSION_STATUS,
+    labels: [],
+  },
+  {
+    createdBy: { type: 'user', id: 'alice' },
+    libraryId: 'lib',
+    version: '3',
+    status: DRAFT_VERSION_STATUS,
+    labels: [],
+    createdAt: '2026-10-01T00:00:00Z',
+  },
+  {
+    createdBy: { type: 'user', id: 'alice' },
+    libraryId: 'lib',
+    version: '2',
+    status: DRAFT_VERSION_STATUS,
+    labels: [],
+    createdAt: '2026-10-02T00:00:00Z',
+  },
+  {
+    createdBy: { type: 'user', id: 'alice' },
+    libraryId: 'lib',
+    version: '4',
+    status: DRAFT_VERSION_STATUS,
+    labels: [],
+  },
 ]
 
 describe('library version options', () => {
@@ -37,4 +63,13 @@ describe('library version options', () => {
     expect(selectLibraryVersions(versions, DRAFT_VERSION_STATUS, '').map(item => item.version)).toEqual(['2', '3', '4'])
     expect(versions.map(item => item.version)).toEqual(['1.2', '1.10', '3', '2', '4'])
   })
+})
+
+test.each(
+  [
+    { type: 'user', id: 'alice', name: 'Alice', email: 'alice@example.com', avatarUrl: '' },
+    { type: 'apiKey', id: 'key', name: 'Importer' },
+  ] as const,
+)('preserves the publishing principal %j', createdBy => {
+  expect(toLibraryVersionOption({ ...versions[0], createdBy }).createdBy).toEqual(createdBy)
 })

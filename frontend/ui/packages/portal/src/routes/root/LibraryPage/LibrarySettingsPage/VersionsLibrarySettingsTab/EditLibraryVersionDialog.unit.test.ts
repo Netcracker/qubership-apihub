@@ -12,40 +12,60 @@ jest.mock('react-hook-form', () => ({
   Controller: () => null,
   useWatch: () => 'release',
   useForm: () => ({
-    control: {}, formState: { isDirty: true },
+    control: {},
+    formState: { isDirty: true },
     handleSubmit: (submit: (value: { status: string }) => void) => () => submit({ status: 'release' }),
   }),
 }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/components/DialogForm', () => ({
   DialogForm: jest.fn(({ children }) => children),
 }))
-jest.mock('@netcracker/qubership-apihub-ui-shared/components/LabelsAutocomplete', () => ({ LabelsAutocomplete: () => null }))
+jest.mock(
+  '@netcracker/qubership-apihub-ui-shared/components/LabelsAutocomplete',
+  () => ({ LabelsAutocomplete: () => null }),
+)
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({ useShowSuccessNotification: () => jest.fn() }))
-jest.mock('@portal/routes/root/LibraryPage/libraryPermissions', () => ({ getManageableVersionStatuses: () => ['release'] }))
+jest.mock(
+  '@portal/routes/root/LibraryPage/libraryPermissions',
+  () => ({ getManageableVersionStatuses: () => ['release'] }),
+)
 jest.mock('@portal/routes/root/LibraryPage/useLibraryVersions', () => ({
-  useLibraryVersions: jest.fn(), useUpdateLibraryVersion: jest.fn(),
+  useLibraryVersions: jest.fn(),
+  useUpdateLibraryVersion: jest.fn(),
 }))
 
 const VERSION: LibraryVersion = {
-  libraryId: 'library', version: '2.0', previousVersion: '1.0', status: 'release', labels: [],
+  createdBy: { type: 'user', id: 'alice' },
+  libraryId: 'library',
+  version: '2.0',
+  previousVersion: '1.0',
+  status: 'release',
+  labels: [],
 }
 
-test.each([
-  [true, null, '1.0', 'release', true],
-  [false, new Error('Versions unavailable'), '1.0', 'release', true],
-  [false, null, '1.0', 'release', false],
-  [false, null, '1.0', 'draft', true],
-  [true, null, undefined, 'release', false],
-  [false, new Error('Versions unavailable'), undefined, 'release', false],
-] as const)(
+test.each(
+  [
+    [true, null, '1.0', 'release', true],
+    [false, new Error('Versions unavailable'), '1.0', 'release', true],
+    [false, null, '1.0', 'release', false],
+    [false, null, '1.0', 'draft', true],
+    [true, null, undefined, 'release', false],
+    [false, new Error('Versions unavailable'), undefined, 'release', false],
+  ] as const,
+)(
   'guards Release Save with loading=%s error=%p previous=%s previousStatus=%s',
   async (isLoading, error, previousVersion, previousStatus, blocked) => {
     const updateVersion = jest.fn()
     jest.mocked(useLibraryVersions).mockReturnValue({
-      versions: [{ ...VERSION, version: '1.0', status: previousStatus }], isLoading: isLoading, error: error,
+      versions: [{ ...VERSION, version: '1.0', status: previousStatus }],
+      isLoading: isLoading,
+      error: error,
     })
     jest.mocked(useUpdateLibraryVersion).mockReturnValue({
-      updateVersion: updateVersion, isLoading: false, isSuccess: false, error: null,
+      updateVersion: updateVersion,
+      isLoading: false,
+      isSuccess: false,
+      error: null,
     })
     const html = renderToStaticMarkup(createElement(EditLibraryVersionDialog, {
       version: { ...VERSION, previousVersion: previousVersion },

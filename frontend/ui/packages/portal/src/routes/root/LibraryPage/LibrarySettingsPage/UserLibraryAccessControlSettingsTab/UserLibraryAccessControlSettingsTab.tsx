@@ -49,7 +49,7 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
       library.libraryId,
       hasUserAccessManagementPermission,
     )
-    const [members, isMembersLoading, membersError, isMembersFetching] = useLibraryMembers(
+    const [members, isMembersLoading, membersError] = useLibraryMembers(
       library.libraryId,
       hasUserAccessManagementPermission,
     )
@@ -71,9 +71,9 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
       setUsersSearch(search)
     }, [])
 
-    const [addLibraryMembers, isAddingMembers] = useAddLibraryMembers()
+    const [addLibraryMembers] = useAddLibraryMembers()
     const [deleteLibraryMember, isDeletingLibraryMember] = useDeleteLibraryMember()
-    const [changeLibraryMemberRole, isChangingRole] = useChangeLibraryMemberRole()
+    const [changeLibraryMemberRole] = useChangeLibraryMemberRole()
     const handleDeleteMember = useCallback((member: PackageMember) => {
       deleteLibraryMember({
         libraryId: library.libraryId,
@@ -95,14 +95,12 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
       }
       addLibraryMembers({
         libraryId: library.libraryId,
-        userIds: users.map(user => user.key),
+        emails: users.map(user => user.email ?? ''),
         roleIds: roles.map(role => role.key),
       })
     }, [addLibraryMembers, library.libraryId])
 
-    const isMembersSettled = !membersError && !isMembersFetching && !isChangingRole && !isAddingMembers &&
-      !isDeletingLibraryMember
-    const canAddMember = hasUserAccessManagementPermission && isMembersSettled &&
+    const canAddMember = hasUserAccessManagementPermission &&
       availableRoles.length > 0
     const addMemberHint = 'You do not have an assignable role in the library'
 
@@ -158,7 +156,7 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
                       roles={roles}
                       availablePackageRoles={availableRoles}
                       packageMembers={members}
-                      hasUserAccessManagementPermission={hasUserAccessManagementPermission && isMembersSettled}
+                      hasUserAccessManagementPermission={hasUserAccessManagementPermission}
                       isLoading={isLoading}
                       searchValue={searchValue}
                       resourceName="library"

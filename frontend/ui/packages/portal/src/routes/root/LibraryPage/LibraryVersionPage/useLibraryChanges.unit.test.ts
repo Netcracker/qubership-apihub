@@ -1,79 +1,87 @@
-import { JavaApiChangesClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import type { LibraryChangeDto, LibraryChangesDto } from '@portal/entities/libraries'
+import type { LibraryChangedClassDto } from '@portal/entities/libraries'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { buildLibraryChanges, getLibraryChanges } from './useLibraryChanges'
+import { getLibraryChangedClasses, getLibraryClassChanges, toChangedClassListItem } from './useLibraryChanges'
 
 jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
 
-// The viewer is ESM-only in this Jest suite; test the page boundary logic independently of its builder.
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({
-  JavaApiChangesClassListBuilder: jest.fn(),
-}))
+beforeEach(() => jest.resetAllMocks())
 
-const build = jest.fn<JavaApiClassListItem[], []>()
-
-beforeEach(() => {
-  build.mockReset()
-  jest.mocked(JavaApiChangesClassListBuilder).mockReset()
-  jest.mocked(JavaApiChangesClassListBuilder).mockImplementation(() => ({ build }))
-})
-
-describe('buildLibraryChanges', () => {
-  test.each([
-    [true, ['a.First']],
-    [false, ['a.First', 'a.Last']],
-  ])('holds back the last class only while more pages remain (%s)', (hasNextPage, expected) => {
-    build.mockReturnValue([createClass('a.First'), createClass('a.Last')])
-    const result = buildLibraryChanges([
-      createPage(createChange('a.First', 'first'), createChange('a.Last', 'last')),
-    ], hasNextPage)
-
-    expect(result?.classes.map((javaClass: JavaApiClassListItem) => javaClass.className)).toEqual(expected)
-  })
-
-  test('flattens pages for the builder, preserves class order, and withholds the incomplete trailing class', () => {
-    const firstPage = createPage(createChange('a.First', 'first'), createChange('a.Split', 'first'))
-    const secondPage = createPage(createChange('a.Split', 'second'), createChange('a.Last', 'last'))
-    const firstClass = createClass('a.First')
-    const splitClass = createClass('a.Split')
-    build.mockReturnValue([firstClass, splitClass])
-
-    expect(
-      buildLibraryChanges([firstPage], true)?.classes.map(
-        (javaClass: JavaApiClassListItem) => javaClass.className,
-      ),
-    ).toEqual(['a.First'])
-    build.mockReturnValue([firstClass, splitClass, createClass('a.Last')])
-    const result = buildLibraryChanges([firstPage, secondPage], true)
-
-    expect(result?.classes).toEqual([firstClass, splitClass])
-    expect(JavaApiChangesClassListBuilder).toHaveBeenLastCalledWith({
-      changes: [...firstPage.changes, ...secondPage.changes],
-    })
-  })
-
-  test('keeps classes in first-row order rather than alphabetical order', () => {
-    build.mockReturnValue([createClass('a.alpha'), createClass('a.Zeta')])
-    const result = buildLibraryChanges([
-      createPage(createChange('a.Zeta', 'first'), createChange('a.Zeta', 'second')),
-      createPage(createChange('a.alpha', 'first')),
-    ], false)
-
-    expect(result?.classes.map((javaClass: JavaApiClassListItem) => javaClass.className)).toEqual(['a.Zeta', 'a.alpha'])
-  })
-
-  test('preserves a missing comparison as null', () => {
-    expect(buildLibraryChanges([null], false)).toBeNull()
+test.each(
+  [
+    ['a.Outer$Inner', 'Outer.Inner', 'a', 'annotation', 'ANNOTATION'],
+    ['Record', 'Record', '', 'record', 'RECORD'],
+  ] as const,
+)('maps changed class %s without inventing detail rows', (classId, displayName, packageName, kind, typeKind) => {
+  const dto: LibraryChangedClassDto = {
+    classId: classId,
+    kind: kind,
+    status: 'removed',
+    changeCounts: { breaking: 2, 'non-breaking': 1, annotation: 0 },
+    memberCounts: { methods: 2, constructors: 1, fields: 3 },
+  }
+  expect(toChangedClassListItem(dto)).toEqual({
+    className: classId,
+    displayName: displayName,
+    packageName: packageName,
+    typeKind: typeKind,
+    changeAction: 'removed',
+    changeCounts: dto.changeCounts,
+    memberCount: 6,
+    memberKindCounts: { METHOD: 2, CONSTRUCTOR: 1, FIELD: 3 },
+    changes: [],
+    elements: [],
   })
 })
 
-describe('getLibraryChanges', () => {
+test('encodes comparison, pagination, text and repeated kind and severity filters', async () => {
+  const { signal } = new AbortController()
+  await getLibraryChangedClasses(
+    'a/b',
+    '2/next',
+    { previousLibraryId: 'old/lib', previousVersion: '1+old' },
+    {
+      textFilter: 'Outer$Inner & More',
+      kinds: ['class', 'record'],
+      severities: ['breaking', 'non-breaking'],
+    },
+    signal,
+    2,
+  )
+  const [[path, , , receivedSignal]] = jest.mocked(requestJsonWithError).mock.calls
+  const [pathname, search] = String(path).split('?')
+  const query = new URLSearchParams(search)
+  expect(pathname).toBe('/libraries/a%2Fb/versions/2%2Fnext/changes')
+  expect(Object.fromEntries(query)).toMatchObject({
+    previousLibraryId: 'old/lib',
+    previousVersion: '1+old',
+    limit: '100',
+    page: '2',
+    textFilter: 'Outer$Inner & More',
+  })
+  expect(query.getAll('kind')).toEqual(['class', 'record'])
+  expect(query.getAll('severity')).toEqual(['breaking', 'non-breaking'])
+  expect(receivedSignal).toBe(signal)
+})
+
+test('encodes a class identifier in the per-class path and leaves comparison defaults to the server', async () => {
+  await getLibraryClassChanges('a/b', '2/next', 'a.Outer$Inner/Name')
+  const [[path]] = jest.mocked(requestJsonWithError).mock.calls
+  const [pathname, search] = String(path).split('?')
+  expect(pathname).toBe('/libraries/a%2Fb/versions/2%2Fnext/classes/a.Outer%24Inner%2FName/changes')
+  expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ limit: '100', page: '0' })
+})
+
+describe.each(
+  [
+    ['class list', () => getLibraryChangedClasses('library', '2.0', undefined, {})],
+    ['class details', () => getLibraryClassChanges('library', '2.0', 'a.Class')],
+  ] as const,
+)('%s errors', (_, request) => {
   test.each(['3200', 'LIBRARY_COMPARISON_NOT_FOUND'])('returns null for comparison-not-found code %s', async code => {
     jest.mocked(requestJsonWithError).mockRejectedValueOnce(new HttpError('Comparison missing', code, 404))
-
-    await expect(getLibraryChanges('library', '2.0', 'changes')).resolves.toBeNull()
+    await expect(request()).resolves.toBeNull()
   })
 
   test.each([
@@ -82,45 +90,6 @@ describe('getLibraryChanges', () => {
     new Error('Network failure'),
   ])('propagates other failures: %s', async error => {
     jest.mocked(requestJsonWithError).mockRejectedValueOnce(error)
-
-    await expect(getLibraryChanges('library', '2.0', 'changes')).rejects.toBe(error)
+    await expect(request()).rejects.toBe(error)
   })
 })
-
-function createClass(className: string): JavaApiClassListItem {
-  return {
-    className: className,
-    displayName: className,
-    packageName: 'a',
-    typeKind: 'CLASS',
-    memberCount: 0,
-    memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
-    changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-    changes: [],
-    elements: [],
-  }
-}
-
-function createChange(classId: string, method: string): LibraryChangeDto {
-  return {
-    changeId: `${classId}:${method}`,
-    classId: classId,
-    changeType: 'removed',
-    severity: 'breaking',
-    details: { elementType: 'METHOD', member: `void ${method}()`, status: 'REMOVED' },
-  }
-}
-
-function createPage(...changes: LibraryChangeDto[]): LibraryChangesDto {
-  return {
-    comparison: {
-      comparisonId: 'comparison',
-      libraryId: 'library',
-      version: '2.0',
-      previousLibraryId: 'library',
-      previousVersion: '1.0',
-      changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0, added: 0, removed: 0, changed: 0, deprecated: 0 },
-    },
-    changes: changes,
-  }
-}
