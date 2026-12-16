@@ -4,6 +4,7 @@ import { setPublicationDetails } from '@agents/entities/publish-details'
 import type { VersionValidationLevel } from '@netcracker/qubership-apihub-api-processor'
 import { BUILD_TYPE, VERSION_VALIDATION_LEVEL } from '@netcracker/qubership-apihub-api-processor'
 import { PackageVersionBuilder } from '@netcracker/qubership-apihub-api-processor/processor'
+import type { SystemConfigurationDto } from '@netcracker/qubership-apihub-ui-shared/types/system-configuration'
 import {
   packageVersionResolver,
   rawDocumentResolver,
@@ -21,6 +22,7 @@ import {
   type PublishStatus,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
+import { isInWebWorker } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { getSystemInfo } from '@netcracker/qubership-apihub-ui-shared/utils/system-info'
 import { expose } from 'comlink'
 import { getSpecBlob } from '../../useSpecRaw'
@@ -38,6 +40,7 @@ export type PublishServiceOptions = {
 }
 
 export type PackageVersionBuilderWorker = {
+  init: (systemConfigurationDto: SystemConfigurationDto, lastIdentityProviderId: string | null) => void
   publishService: (options: PublishServiceOptions) => Promise<PublishDetails>
 }
 
@@ -51,6 +54,12 @@ async function getValidationLevel(): Promise<VersionValidationLevel> {
 }
 
 const worker: PackageVersionBuilderWorker = {
+  init: (systemConfigurationDto, lastIdentityProviderId) => {
+    if (isInWebWorker(self)) {
+      self.systemConfigurationDto = systemConfigurationDto
+      self.lastIdentityProviderId = lastIdentityProviderId
+    }
+  },
   publishService: async ({ agentId, namespaceKey, workspaceKey, serviceConfig, builderId }) => {
     const abortController = new AbortController()
     const intervalId = setInterval(() => {

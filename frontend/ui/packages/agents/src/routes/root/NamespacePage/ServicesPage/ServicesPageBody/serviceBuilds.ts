@@ -1,5 +1,10 @@
 import { type Remote, wrap } from 'comlink'
 
+import {
+  SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID,
+  SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION,
+} from '@netcracker/qubership-apihub-ui-shared/utils/constants'
+
 import type { AgentKey, NamespaceKey, WorkspaceKey } from '@agents/entities/keys'
 import type { PublishConfig } from '@agents/entities/publish-config'
 import type { PackageVersionBuilderWorker } from './package-version-builder-worker'
@@ -34,6 +39,12 @@ export function startServiceBuilds(
 function getServiceBuilderWorker(): Remote<PackageVersionBuilderWorker> {
   if (!builderWorker) {
     builderWorker = wrap<PackageVersionBuilderWorker>(new Worker())
+    // The worker renews an expired session with these values and cannot read the storages itself. It handles the calls
+    // in order, so it has the values before the first build starts.
+    builderWorker.init(
+      JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION)!),
+      localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID),
+    )
   }
   return builderWorker
 }
