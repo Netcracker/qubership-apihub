@@ -32,13 +32,13 @@ export const TypeReference: FC<TypeReferenceProps> = memo<TypeReferenceProps>(({
   )
 
   if (!href) {
-    return <span className={cn('java-type-reference')} title={title}>{label}</span>
+    return <span title={title}>{label}</span>
   }
   return (
     <NavigationLink
       href={href}
       title={title}
-      className={cn('java-type-reference java-type-reference_link', hasIcon && 'java-type-reference_with-icon')}
+      className={cn('java-type-reference-link', hasIcon && 'java-type-reference-with-icon')}
     >
       {hasIcon && targetTypeKind && <JavaElementIcon kind={targetTypeKind} size="compact" />}
       {label}

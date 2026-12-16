@@ -47,13 +47,13 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
         <span className={cn('java-member-signature')}>
           {value.className
             ? (
-              <span className={cn('java-member-name')}>
+              <span>
                 <TypeReference type={value.className} showIcon={false} />
               </span>
             )
-            : <span className={cn('java-member-name')}>{value.name}</span>}
+            : <span>{value.name}</span>}
           {value.parameterTypes && (
-            <span className={cn('java-member-parameters')}>
+            <span>
               (
               {value.parameterTypes.map((parameterType, position) => (
                 <Fragment key={position}>

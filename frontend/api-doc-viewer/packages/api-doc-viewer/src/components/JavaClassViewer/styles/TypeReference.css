@@ -1,21 +1,17 @@
-/* stylelint-disable selector-class-pattern -- modifier classes shared with TS/TSX */
-
-.java-type-reference_link {
-  color: #0068ff;
+.java-type-reference-link {
   text-decoration: none;
 }
 
-.java-type-reference_link:hover {
-  color: #747bff;
+.java-type-reference-link:hover {
   text-decoration: underline;
 }
 
-.java-type-reference_with-icon {
+.java-type-reference-with-icon {
   position: relative;
   padding-left: 16px;
 }
 
-.java-type-reference_with-icon .java-element-icon_compact {
+.java-type-reference-with-icon .java-element-icon-compact {
   position: absolute;
   left: 0;
   top: 1.5px;

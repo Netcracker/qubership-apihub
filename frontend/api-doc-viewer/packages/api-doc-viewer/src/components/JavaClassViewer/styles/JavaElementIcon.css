@@ -1,5 +1,3 @@
-/* stylelint-disable selector-class-pattern -- modifier classes shared with TS/TSX */
-
 .java-element-icon {
   flex-shrink: 0;
   display: inline-flex;
@@ -16,7 +14,7 @@
   line-height: 1;
 }
 
-.java-element-icon_compact {
+.java-element-icon-compact {
   width: 12px;
   height: 12px;
   margin-right: 4px;
@@ -24,32 +22,4 @@
   vertical-align: middle;
   position: relative;
   top: -1px;
-}
-
-.java-element-icon_class {
-  background-color: #3d8bd9;
-}
-
-.java-element-icon_interface {
-  background-color: #3fa34d;
-}
-
-.java-element-icon_enum {
-  background-color: #9c5fc8;
-}
-
-.java-element-icon_annotation {
-  background-color: #5c9e31;
-}
-
-.java-element-icon_record {
-  background-color: #1b9aaa;
-}
-
-.java-element-icon_field {
-  background-color: #d99a1f;
-}
-
-.java-element-icon_method {
-  background-color: #e0603e;
 }
