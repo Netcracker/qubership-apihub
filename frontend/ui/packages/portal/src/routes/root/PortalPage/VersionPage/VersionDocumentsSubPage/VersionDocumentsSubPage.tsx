@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { DocumentsCard } from './DocumentsCard'
 import { DocumentsSidebar } from './DocumentsSidebar'
 import { CurrentDocumentsListProvider } from './CurrentDocumentsListProvider'

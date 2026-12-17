@@ -1,6 +1,6 @@
 import type { Key } from './types'
 import { API_V3, requestJson } from './requests'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { getPackageRedirectDetails } from './redirects'
 import type { PackageVersion, PackageVersions } from '../entities/versions'
 import type { PackageReference } from '../entities/version-references'
@@ -35,8 +35,8 @@ export async function getFullVersion(
   signal?: AbortSignal,
 ): Promise<VersionData> {
   const { packageKey, versionKey, enabled = true } = options
-  const packageId = encodeURIComponent(packageKey ?? '')
-  const versionId = encodeURIComponent(versionKey ?? '')
+  const packageId = packageKey ?? ''
+  const versionId = versionKey ?? ''
 
   let versionData = { version: '' }
   if (enabled && packageKey && versionKey) {

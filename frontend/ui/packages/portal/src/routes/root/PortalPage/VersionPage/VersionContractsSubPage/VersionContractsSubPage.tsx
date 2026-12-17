@@ -1,7 +1,7 @@
 import type { NumberSize, ResizeDirection } from 're-resizable'
 import type { FC, MutableRefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import type { Key } from '@portal/entities/keys'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'

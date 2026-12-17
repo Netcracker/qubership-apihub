@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "7a273390-34ea-4a2f-8f18-811a19c516bb",
-    "name": "Dashboard DDL and MCP contracts E2E",
-    "description": "Creates an isolated workspace, two referenced packages, and a dashboard; publishes v1 and v2 of every package; verifies dashboard DDL and MCP aggregation, scoping, exports, and DDL changelog behaviour; exercises manual DDL table groups (own-package and dashboard-scoped, including create/list/get/rename/delete and the duplicate-name, empty-name, not-found and version-not-allowed error paths); then removes all created packages.\n\nPrerequisites: the backend and build-task-consumer must be running, and apiKey must permit package creation and publication.\n\nRun from the repository root so multipart fixtures resolve:\nnewman run tests/api/DashboardContractsE2E.postman_collection.json --working-dir .\n\nA unique suffix is generated once per run. All package aliases remain within the API's 10-character limit.",
+    "name": "Dashboard DDL and MCP contracts verification",
+    "description": "Creates an isolated workspace, two referenced packages, and a dashboard; publishes v1 and v2 of every package; verifies dashboard DDL and MCP aggregation, scoping, exports, and DDL changelog behaviour; exercises manual DDL table groups (own-package and dashboard-scoped, including create/list/get/rename/delete and the duplicate-name, empty-name, not-found and version-not-allowed error paths); then removes all created packages.\n\nPrerequisites: the backend and build-task-consumer must be running, and apiKey must permit package creation and publication.\n\nRun from the repository root so multipart fixtures resolve:\nnewman run tests/api/DashboardContracts.postman_collection.json --working-dir .\n\nA unique suffix is generated once per run. All package aliases remain within the API's 10-character limit.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {

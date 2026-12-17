@@ -5,7 +5,7 @@ import {
   useInfiniteQuery,
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { PackageKey, VersionKey } from '../../entities/keys'
 import {
@@ -114,8 +114,8 @@ export async function requestNotificationsJson(
   searchParams: URLSearchParams,
   signal?: AbortSignal,
 ): Promise<VersionNotificationsDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   return await requestJson<VersionNotificationsDto>(
     `${generatePath(pathPattern, { packageId, versionId })}?${searchParams}`,

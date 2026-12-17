@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import * as React from 'react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { OperationGroupTable } from './OperationGroupTable'
 import { usePackageVersionContent } from '../../../../usePackageVersionContent'
 import { CreateOperationGroupDialog } from './CreateOperationGroupDialog'

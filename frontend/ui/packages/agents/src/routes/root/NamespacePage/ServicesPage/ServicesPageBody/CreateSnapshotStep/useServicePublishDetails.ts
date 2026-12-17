@@ -9,7 +9,7 @@ import { onQueryUnauthorized } from '@netcracker/qubership-apihub-ui-shared/util
 import type { QueryFilters } from '@tanstack/query-core'
 import { useIsFetching, useQuery } from '@tanstack/react-query'
 import { wrap, type Remote } from 'comlink'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import type { PackageVersionBuilderWorker } from '../package-version-builder-worker'
 import Worker from '../package-version-builder-worker?worker'
 

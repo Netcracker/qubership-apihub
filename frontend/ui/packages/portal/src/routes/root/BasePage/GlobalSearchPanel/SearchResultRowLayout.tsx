@@ -1,7 +1,7 @@
 import { Box, Link, styled, Typography, type TypographyProps } from '@mui/material'
 import { type FC, memo } from 'react'
 import { Marker } from 'react-mark.js'
-import { NavLink, type To } from 'react-router-dom'
+import { NavLink, type To } from 'react-router'
 
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'

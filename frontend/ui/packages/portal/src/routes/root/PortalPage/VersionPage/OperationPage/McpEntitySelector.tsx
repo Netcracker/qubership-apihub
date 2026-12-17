@@ -1,6 +1,6 @@
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import { Box, Button, Typography } from '@mui/material'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import { type FC, memo, useCallback, useState } from 'react'
 
 import { MenuButtonItems } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/MenuButton'

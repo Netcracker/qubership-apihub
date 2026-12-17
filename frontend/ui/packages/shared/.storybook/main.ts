@@ -79,6 +79,11 @@ const config: StorybookConfig = {
       define: {
         'process.env': {},
       },
+      /* As in packages/portal and packages/agents. The dev server always serves the Monaco workers as ES modules,
+         and a build without this option bundles them as classic scripts. */
+      worker: {
+        format: 'es',
+      },
       resolve: {
         /* Array form because the icons entry matches on a pattern, which the
            object form cannot express. */

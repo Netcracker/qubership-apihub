@@ -13,7 +13,7 @@ export function useRulesetMetadata(rulesetId: Key): [Ruleset | undefined, IsLoad
 
   const { data, isLoading, error } = useQuery<RulesetDto, Error, Ruleset>({
     queryKey: [QUERY_KEY_RULESET_METADATA, rulesetKey],
-    queryFn: () => getRulesetMetadata(rulesetKey),
+    queryFn: () => getRulesetMetadata(rulesetId),
   })
 
   return [data, isLoading, error]

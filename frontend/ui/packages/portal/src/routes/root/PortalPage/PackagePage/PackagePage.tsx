@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useMemo } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router'
 import { usePackage } from '../../usePackage'
 import { PackagePagePlaceholder } from './PackagePagePlaceholder'
 import { PackagePageToolbar } from './PackagePageToolbar'

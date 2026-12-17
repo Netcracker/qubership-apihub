@@ -1,10 +1,10 @@
 import type { GraphQLSchema } from 'graphql'
-import { buildSchema } from 'graphql/utilities'
 import { FILE_KIND, TextFile } from '../../types'
 import { getFileExtension } from '../../utils'
 import { GRAPHQL_DOCUMENT_TYPE, GRAPHQL_FILE_FORMAT } from './graphql.consts'
 import { loadYaml } from '@netcracker/qubership-apihub-api-unifier'
 import { parseRecognized, RecognizedFileParseError } from '../../errors'
+import { buildGraphQLSchema } from './graphql-schema'
 
 // The start of a type system definition, anywhere in the text: a keyword and what the grammar puts after it.
 // GraphQL has no version key, so this is what tells a schema that does not build from a file that was never
@@ -72,10 +72,10 @@ export const parseGraphQLFile = async (fileId: string, source: Blob): Promise<Te
       }
     }
 
-    // `buildSchema` validates as it builds, so a schema that is sound GraphQL syntax still throws here
+    // SDL validation can reject a schema even when its syntax is valid.
     let schema: GraphQLSchema
     try {
-      schema = buildSchema(sourceString, { noLocation: true })
+      schema = buildGraphQLSchema(sourceString)
     } catch (error) {
       // the extension is not enough to blame a file for not being a schema: text that defines nothing of
       // the type system and does not build is some other file

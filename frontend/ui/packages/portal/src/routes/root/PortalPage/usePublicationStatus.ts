@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import {
   API_V1,
   API_V2,
@@ -78,8 +78,8 @@ export async function getPublishStatus(
   packageKey: Key,
   publishKey: Key,
 ): Promise<PublishStatusDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const publishId = encodeURIComponent(publishKey)
+  const packageId = packageKey
+  const publishId = publishKey
 
   const pathPattern = '/packages/:packageId/publish/:publishId/status'
   return await requestJson<PublishStatusDto>(
@@ -144,10 +144,10 @@ export async function getOperationGroupPublishStatus(
   publishKey: Key,
   apiType: ApiType,
 ): Promise<PublishStatusDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const publishId = encodeURIComponent(publishKey)
-  const encodedGroupName = encodeURIComponent(groupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const publishId = publishKey
+  const encodedGroupName = groupName
 
   const pathPattern = '/packages/:packageId/versions/:versionId/:apiType/groups/:encodedGroupName/publish/:publishId/status'
   return await requestJson<PublishStatusDto>(
@@ -225,8 +225,8 @@ export async function getDashboardVersionFromCSVPublicationStatuses(
   packageKey: Key,
   publishKey: Key,
 ): Promise<PublishStatusDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const publishId = encodeURIComponent(publishKey)
+  const packageId = packageKey
+  const publishId = publishKey
 
   const pathPattern = '/packages/:packageId/publish/:publishId/withOperationsGroup/status'
   return await requestJson<PublishStatusDto>(
