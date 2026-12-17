@@ -1,5 +1,6 @@
 import type { Dispatch, FC, PropsWithChildren, SetStateAction } from 'react'
 import { createContext, memo, useCallback, useContext, useState } from 'react'
+import isEqual from 'lodash-es/isEqual'
 import type { ServiceKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PublishConfig } from '@agents/entities/publish-config'
 import type { BwcStatus } from '../ServicesPageBody/PromoteVersionStep/servicesToPromote'
@@ -125,8 +126,7 @@ export function useSnapshotPublications(): SnapshotPublicationsContext {
   const { snapshotPublications, failedCreateSnapshotOptions } = useContext(SnapshotPublicationsStateContext)
   const setState = useContext(SetSnapshotPublicationsStateContext)
   const setFormData = useContext(SetCreateSnapshotFormDataContext)
-  const setPromoteVersionFormData = useContext(SetPromoteVersionFormDataContext)
-  const setPromotedVersions = useContext(SetPromotedVersionsContext)
+  const resetPromotedVersions = useResetPromotedVersions()
 
   const addSnapshotPublication = (snapshotPublication: SnapshotPublication): void =>
     setState(state => ({ snapshotPublications: [...state.snapshotPublications, snapshotPublication] }))
@@ -137,9 +137,8 @@ export function useSnapshotPublications(): SnapshotPublicationsContext {
   const resetSnapshotPublications = useCallback(() => {
     setState(EMPTY_SNAPSHOT_PUBLICATIONS_STATE)
     setFormData(EMPTY_CREATE_SNAPSHOT_FORM_DATA)
-    setPromoteVersionFormData(EMPTY_PROMOTE_VERSION_FORM_DATA)
-    setPromotedVersions(EMPTY_PROMOTED_VERSIONS)
-  }, [setFormData, setPromoteVersionFormData, setPromotedVersions, setState])
+    resetPromotedVersions()
+  }, [resetPromotedVersions, setFormData, setState])
 
   return {
     snapshotPublications,
@@ -152,41 +151,64 @@ export function useSnapshotPublications(): SnapshotPublicationsContext {
 
 type CreateSnapshotFormDataContext = {
   createSnapshotFormData: CreateSnapshotFormData
+  isCreateSnapshotFormDataEmpty: boolean
   setCreateSnapshotFormData: Dispatch<SetStateAction<CreateSnapshotFormData>>
 }
 
 export function useCreateSnapshotFormData(): CreateSnapshotFormDataContext {
+  const createSnapshotFormData = useContext(CreateSnapshotFormDataContext)
+
   return {
-    createSnapshotFormData: useContext(CreateSnapshotFormDataContext),
+    createSnapshotFormData: createSnapshotFormData,
+    isCreateSnapshotFormDataEmpty: isEqual(createSnapshotFormData, EMPTY_CREATE_SNAPSHOT_FORM_DATA),
     setCreateSnapshotFormData: useContext(SetCreateSnapshotFormDataContext),
   }
 }
 
 type PromoteVersionFormDataContext = {
   promoteVersionFormData: PromoteVersionFormData
+  isPromoteVersionFormDataEmpty: boolean
   setPromoteVersionFormData: Dispatch<SetStateAction<PromoteVersionFormData>>
 }
 
 export function usePromoteVersionFormData(): PromoteVersionFormDataContext {
+  const promoteVersionFormData = useContext(PromoteVersionFormDataContext)
+
   return {
-    promoteVersionFormData: useContext(PromoteVersionFormDataContext),
+    promoteVersionFormData: promoteVersionFormData,
+    isPromoteVersionFormDataEmpty: isEqual(promoteVersionFormData, EMPTY_PROMOTE_VERSION_FORM_DATA),
     setPromoteVersionFormData: useContext(SetPromoteVersionFormDataContext),
   }
 }
+
+type ResetPromotedVersions = () => void
 
 type PromotedVersionsContext = {
   /** The versions promoted on Promote Version, in the order they were promoted. */
   promotedVersions: ReadonlyArray<PromotedVersion>
   addPromotedVersion: (promotedVersion: PromotedVersion) => void
+  /** Clears the promoted versions and the fields of Promote Version. */
+  resetPromotedVersions: ResetPromotedVersions
 }
 
 export function usePromotedVersions(): PromotedVersionsContext {
   const setPromotedVersions = useContext(SetPromotedVersionsContext)
+  const resetPromotedVersions = useResetPromotedVersions()
   const addPromotedVersion = (promotedVersion: PromotedVersion): void =>
     setPromotedVersions(promotedVersions => [...promotedVersions, promotedVersion])
 
   return {
     promotedVersions: useContext(PromotedVersionsContext),
     addPromotedVersion: addPromotedVersion,
+    resetPromotedVersions: resetPromotedVersions,
   }
+}
+
+function useResetPromotedVersions(): ResetPromotedVersions {
+  const setPromotedVersions = useContext(SetPromotedVersionsContext)
+  const setFormData = useContext(SetPromoteVersionFormDataContext)
+  return useCallback<ResetPromotedVersions>(() => {
+    setPromotedVersions(EMPTY_PROMOTED_VERSIONS)
+    setFormData(EMPTY_PROMOTE_VERSION_FORM_DATA)
+  }, [setFormData, setPromotedVersions])
 }

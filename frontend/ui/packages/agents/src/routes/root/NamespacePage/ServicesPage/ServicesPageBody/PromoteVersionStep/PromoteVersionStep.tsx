@@ -24,7 +24,7 @@ import {
   usePromotedVersions,
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { StepToolbar, StepToolbarFields } from '../StepToolbar'
+import { STEP_FIELD_WIDTH, StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { BwcStatusFilter } from './BwcStatusFilter'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
@@ -42,6 +42,9 @@ import { usePromoteVersion } from './usePromoteVersion'
 import { useIsPromoteVersionStepRunning } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'
 
+// The widest minimum that leaves room for three digits in both BWC counters at the minimum width of the page
+const FIELD_MIN_WIDTH = 140
+
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
@@ -54,9 +57,10 @@ const PROMOTION_NOT_STARTED_MESSAGE =
 export const PromoteVersionStep: FC = memo(() => {
   const {
     promoteVersionFormData: { status, version, serviceKeys, searchValue, bwcStatusFilter },
+    isPromoteVersionFormDataEmpty,
     setPromoteVersionFormData,
   } = usePromoteVersionFormData()
-  const { promotedVersions, addPromotedVersion } = usePromotedVersions()
+  const { promotedVersions, addPromotedVersion, resetPromotedVersions } = usePromotedVersions()
   const showErrorNotification = useShowErrorNotification()
   const promoteVersion = usePromoteVersion({
     onPromoted: promotedVersion => {
@@ -93,6 +97,7 @@ export const PromoteVersionStep: FC = memo(() => {
   const versionError = getPromotionVersionError(version, listedServicesToPromote, selectedServiceKeys)
 
   const isPromoteEnabled = versionError === undefined && isNotEmpty(selectedServiceKeys) && !isRunning
+  const isResetEnabled = (isNotEmpty(promotedVersions) || !isPromoteVersionFormDataEmpty) && !isRunning
 
   const handleStatusChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
     const selectedStatus = VERSION_STATUSES.find(versionStatus => versionStatus === event.target.value)
@@ -130,7 +135,7 @@ export const PromoteVersionStep: FC = memo(() => {
   return (
     <Form onSubmit={handleSubmit}>
       <StepToolbar>
-        <StepToolbarFields>
+        <PromoteVersionFields>
           <OutlinedTextField
             data-testid="StatusSelect"
             select
@@ -166,7 +171,9 @@ export const PromoteVersionStep: FC = memo(() => {
             )}
             onInputChange={handleVersionInputChange}
           />
-        </StepToolbarFields>
+        </PromoteVersionFields>
+
+        <StepToolbarResetButton disabled={!isResetEnabled} onClick={resetPromotedVersions} />
 
         <Button
           data-testid="PromoteVersionButton"
@@ -210,6 +217,10 @@ const Form = styled('form')({
   flexDirection: 'column',
   flex: 1,
   minHeight: 0,
+})
+
+const PromoteVersionFields = styled(StepToolbarFields)({
+  gridTemplateColumns: `repeat(2, minmax(${FIELD_MIN_WIDTH}px, ${STEP_FIELD_WIDTH}px))`,
 })
 
 const SearchAndFilter = styled(Box)(({ theme }) => ({

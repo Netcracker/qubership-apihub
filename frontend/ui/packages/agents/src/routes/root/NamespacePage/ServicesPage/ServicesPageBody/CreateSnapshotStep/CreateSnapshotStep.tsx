@@ -34,7 +34,8 @@ import {
   useCreateSnapshotFormData,
   useSnapshotPublications,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { StepToolbar, StepToolbarFields } from '../StepToolbar'
+import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
+import { StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
@@ -53,6 +54,7 @@ const SNAPSHOT_CREATION_FAILED_LINES: ReadonlyArray<string> = [
 export const CreateSnapshotStep: FC = memo(() => {
   const {
     createSnapshotFormData: { name, baseline, serviceKeys, searchValue },
+    isCreateSnapshotFormDataEmpty,
     setCreateSnapshotFormData,
   } = useCreateSnapshotFormData()
   const {
@@ -60,6 +62,7 @@ export const CreateSnapshotStep: FC = memo(() => {
     failedCreateSnapshotOptions,
     addSnapshotPublication,
     setFailedCreateSnapshotOptions,
+    resetSnapshotPublications,
   } = useSnapshotPublications()
   const createSnapshot = useCreateSnapshot({
     onCreated: snapshotPublication => {
@@ -70,6 +73,7 @@ export const CreateSnapshotStep: FC = memo(() => {
     onFailed: setFailedCreateSnapshotOptions,
   })
   const isRunning = useIsCreateSnapshotStepRunning()
+  const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
   const snapshotNameOptions = useVersionOptions()
   const baselineHintId = useId()
 
@@ -100,6 +104,11 @@ export const CreateSnapshotStep: FC = memo(() => {
     !problem.isBlocking &&
     isNotEmpty(selectedServiceKeys) &&
     !isRunning
+
+  const isResetEnabled = (isNotEmpty(snapshotPublications) || !isCreateSnapshotFormDataEmpty) &&
+    !isRunning &&
+    // The reset clears the promoted versions too, and the outcome of a running promotion would then show nowhere
+    !isPromoteVersionStepRunning
 
   const handleNameInputChange = (_: SyntheticEvent, value: string): void =>
     setCreateSnapshotFormData(formData => ({ ...formData, name: value }))
@@ -207,6 +216,8 @@ export const CreateSnapshotStep: FC = memo(() => {
             onChange={handleBaselineChange}
           />
         </StepToolbarFields>
+
+        <StepToolbarResetButton disabled={!isResetEnabled} onClick={resetSnapshotPublications} />
 
         <Button
           data-testid="CreateSnapshotButton"
