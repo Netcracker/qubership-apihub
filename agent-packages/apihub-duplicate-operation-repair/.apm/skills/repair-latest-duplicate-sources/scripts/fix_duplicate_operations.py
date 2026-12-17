@@ -28,6 +28,9 @@ from urllib.parse import urlparse
 
 import yaml
 
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+YAML_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 KIND_VALUES = {"bwc", "no-bwc", "experimental"}
 PATH_PARAM_RE = re.compile(r"\{[^}]+\}")
@@ -42,7 +45,7 @@ def load_document(path: Path):
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".json":
         return json.loads(text), "json", text
-    return yaml.safe_load(text), "yaml", text
+    return yaml.load(text, Loader=YAML_LOADER), "yaml", text
 
 
 def dump_json(document) -> str:
@@ -50,7 +53,7 @@ def dump_json(document) -> str:
 
 
 def dump_yaml(document) -> str:
-    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+    return yaml.dump(document, Dumper=YAML_DUMPER, sort_keys=False, allow_unicode=True)
 
 
 def base_path_from_servers(servers) -> str:
@@ -66,11 +69,23 @@ def base_path_from_servers(servers) -> str:
             if isinstance(spec, dict):
                 default = str(spec.get("default") or "")
             server_url = server_url.replace("{" + name + "}", default)
-    parsed = urlparse(
+    candidate = (
         server_url
         if "://" in server_url
         else "https://localhost" + (server_url if server_url.startswith("/") else "/" + server_url)
     )
+    parsed = urlparse(candidate)
+    # Match WHATWG `new URL(serverUrl, 'https://localhost')` in api-diff:
+    # invalid host/port (e.g. `http://<ip_address>:<port_no>/...`) falls back to "".
+    host = parsed.hostname or ""
+    if any(ch in parsed.netloc for ch in "<>{} \t\r\n"):
+        return ""
+    try:
+        _ = parsed.port
+    except ValueError:
+        return ""
+    if not host:
+        return ""
     pathname = parsed.path or ""
     if len(pathname) > 1 and pathname.endswith("/"):
         pathname = pathname[:-1]
@@ -435,7 +450,7 @@ def drop_empty_paths(lines: list[str]) -> list[str]:
 
 
 def apply_yaml_structured(path: Path, file_actions: list[dict]) -> None:
-    document = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    document = yaml.load(path.read_text(encoding="utf-8-sig"), Loader=YAML_LOADER)
     for action in file_actions:
         path_item = document["paths"][action["operation_path"]]
         if action["action"] == "remove-operation":

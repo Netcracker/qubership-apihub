@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-15T12:29:45.373417+00:00'
+generated_at: '2026-12-17T09:15:13.115973+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - claude
@@ -993,16 +993,16 @@ dependencies:
     .agents/skills/delete-nonlatest-duplicate-revisions/SKILL.md: sha256:619440e1eabaa21902f8808b99b807e7fc6912f31578ee7f2dbe8a7267c8ebb4
     .agents/skills/delete-nonlatest-duplicate-revisions/scripts/render_delete_sql.py: sha256:ed7d7ee1db35bee4b1eacbbc2cb85ff8de18fdc967a230ae0c55a86384a0559d
     .agents/skills/repair-latest-duplicate-sources/SKILL.md: sha256:17cc331118801ccd5af94d26c82d8bcfee0f210cf86cd98f6ae72a4a76d4c7ca
-    .agents/skills/repair-latest-duplicate-sources/scripts/fix_duplicate_operations.py: sha256:a185e5900465e9ac9460af8848ce3e9494a5c67fd01c70ff2bafd050cf63c3eb
+    .agents/skills/repair-latest-duplicate-sources/scripts/fix_duplicate_operations.py: sha256:1db1d977a0fee7f085708d356e15d63443dd9522e9ff053d1ec246fed20d8be0
     .agents/skills/repair-latest-duplicate-sources/scripts/replace_revision_sources.py: sha256:3f37761378fc0352f365fc716521142ecf44376c3b9010bddec02e884d11a1a2
     .claude/skills/delete-nonlatest-duplicate-revisions/SKILL.md: sha256:619440e1eabaa21902f8808b99b807e7fc6912f31578ee7f2dbe8a7267c8ebb4
     .claude/skills/delete-nonlatest-duplicate-revisions/scripts/render_delete_sql.py: sha256:ed7d7ee1db35bee4b1eacbbc2cb85ff8de18fdc967a230ae0c55a86384a0559d
     .claude/skills/repair-latest-duplicate-sources/SKILL.md: sha256:17cc331118801ccd5af94d26c82d8bcfee0f210cf86cd98f6ae72a4a76d4c7ca
-    .claude/skills/repair-latest-duplicate-sources/scripts/fix_duplicate_operations.py: sha256:a185e5900465e9ac9460af8848ce3e9494a5c67fd01c70ff2bafd050cf63c3eb
+    .claude/skills/repair-latest-duplicate-sources/scripts/fix_duplicate_operations.py: sha256:1db1d977a0fee7f085708d356e15d63443dd9522e9ff053d1ec246fed20d8be0
     .claude/skills/repair-latest-duplicate-sources/scripts/replace_revision_sources.py: sha256:3f37761378fc0352f365fc716521142ecf44376c3b9010bddec02e884d11a1a2
   source: local
   local_path: ./agent-packages/apihub-duplicate-operation-repair
-  content_hash: sha256:1707156305781037d4554b50fc40e5b66256d9c89bd1bda138c7d87e930f1212
+  content_hash: sha256:408cf6ff2cfdba9d0066c2d329094efe502dc6952fb3327228dcbb28102527a6
 - repo_url: _local/apihub-frontend-gates
   name: apihub-frontend-gates
   version: 1.0.0
@@ -4319,7 +4319,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-duplicate-operation-repair
   active_owner: ./agent-packages/apihub-duplicate-operation-repair
-  content_hash: sha256:a185e5900465e9ac9460af8848ce3e9494a5c67fd01c70ff2bafd050cf63c3eb
+  content_hash: sha256:1db1d977a0fee7f085708d356e15d63443dd9522e9ff053d1ec246fed20d8be0
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-latest-duplicate-sources/scripts/replace_revision_sources.py
@@ -6389,7 +6389,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-duplicate-operation-repair
   active_owner: ./agent-packages/apihub-duplicate-operation-repair
-  content_hash: sha256:a185e5900465e9ac9460af8848ce3e9494a5c67fd01c70ff2bafd050cf63c3eb
+  content_hash: sha256:1db1d977a0fee7f085708d356e15d63443dd9522e9ff053d1ec246fed20d8be0
 - kind: project-relative
   target: cursor
   value: .agents/skills/repair-latest-duplicate-sources/scripts/replace_revision_sources.py
