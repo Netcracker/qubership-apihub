@@ -17,6 +17,7 @@ import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/compon
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { PUBLISH_STATUSES, VERSION_STATUSES } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 import type { VersionKey } from '@agents/entities/keys'
 import { useShowErrorNotification } from '../../../../BasePage/NotificationHandler'
@@ -42,8 +43,8 @@ import { usePromoteVersion } from './usePromoteVersion'
 import { useIsPromoteVersionStepRunning } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'
 
-// The widest minimum that leaves room for three digits in both BWC counters at the minimum width of the page
-const FIELD_MIN_WIDTH = 140
+// Leaves room for three digits in both BWC counters at the minimum width of the page
+const FIELD_MIN_WIDTH: Pixel = 140
 
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
