@@ -121,7 +121,7 @@ def repack(source_dir: Path, destination: Path, disk_to_zip: dict[str, str] | No
 def parse_ids_file(path: Path) -> list[tuple[str, str, int]]:
     items: list[tuple[str, str, int]] = []
     seen: set[tuple[str, str, int]] = set()
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for line_no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), start=1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue

@@ -447,7 +447,7 @@ def main() -> None:
         if not os.environ.get(name):
             raise SystemExit(f"{name} is not set")
 
-    revisions = parse_revisions(args.input.read_text(encoding="utf-8"))
+    revisions = parse_revisions(args.input.read_text(encoding="utf-8-sig"))
     by_version: dict[tuple[str, str], list[int]] = defaultdict(list)
     for package_id, version, revision in revisions:
         by_version[(package_id, version)].append(revision)

@@ -28,7 +28,19 @@ from urllib.parse import urlparse
 
 import yaml
 
-YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_BASE_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+class _YamlLoader(_BASE_YAML_LOADER):
+    """YAML loader matching js-yaml (YAML 1.2) for unquoted '=' scalars."""
+
+
+_YamlLoader.add_constructor(
+    "tag:yaml.org,2002:value",
+    lambda loader, node: loader.construct_scalar(node),
+)
+
+YAML_LOADER = _YamlLoader
 YAML_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
