@@ -8792,7 +8792,9 @@ paths:
                 - groupName
               properties:
                 groupName:
-                  description: Name of new group. Name must be unique within one API type.
+                  description: |
+                    Name of new group. The name must be unique among the Manual groups of the same API type.
+                    A Manual group, a Path Prefix group and an Auto group can share a name.
                   type: string
                 description:
                   description: Description of created group.
@@ -9504,7 +9506,8 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. Name must be unique within one API type.\
+                    Name of new group. The name must be unique among the groups of the same API type and group type.\
+                    A Manual group, a Path Prefix group and an Auto group can share a name.\
                     Group name can be changed only for manual group.
                   type: string
                 description:
