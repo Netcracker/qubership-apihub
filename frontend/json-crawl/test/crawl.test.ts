@@ -77,43 +77,58 @@ describe('crawl test', () => {
     expect(Array.from(visitedKeys)).toEqual(['a', 'b'])
   })
 
-  it('keeps stored child paths intact without mutating parent or sibling paths', () => {
+  it('keeps stored child paths intact without mutating parent, sibling, or resolver paths', async () => {
     const source = {
       a: { x: 1, y: 2 },
       b: { z: 3 },
     }
-    const storedPaths: JsonPath[] = []
-    const rulePaths: JsonPath[] = []
-    const rules: CrawlRules<{ tag?: string }> = {
-      '/**': ({ path }) => {
-        rulePaths.push(path)
-        return { tag: 'visited' }
-      },
-    }
-
-    syncCrawl(source, (ctx) => {
-      storedPaths.push(ctx.path)
-    }, { rules })
-
-    expect(storedPaths).toEqual([
+    const expectedHookPaths: JsonPath[] = [
       [],
       ['a'],
       ['a', 'x'],
       ['a', 'y'],
       ['b'],
       ['b', 'z'],
-    ])
-    // Child path passed into getNodeRules is the exact same array instance passed to hooks
-    expect(rulePaths).toEqual([
+    ]
+    const expectedRulePaths: JsonPath[] = [
       ['a'],
       ['a', 'x'],
       ['a', 'y'],
       ['b'],
       ['b', 'z'],
-    ])
-    expect(rulePaths[0]).toBe(storedPaths[1])
-    expect(storedPaths[1]).not.toBe(storedPaths[2])
-    expect(storedPaths[2]).not.toBe(storedPaths[3])
+    ]
+
+    const syncStoredPaths: JsonPath[] = []
+    const syncRulePaths: JsonPath[] = []
+    const mutatingRules = (rulePaths: JsonPath[]): CrawlRules<{ tag?: string }> => ({
+      '/**': ({ path }) => {
+        rulePaths.push([...path])
+        path.push('mutated')
+        return { tag: 'visited' }
+      },
+      '/a': ({ path }) => {
+        path.pop()
+        return {}
+      },
+    })
+
+    syncCrawl(source, (ctx) => {
+      syncStoredPaths.push(ctx.path)
+    }, { rules: mutatingRules(syncRulePaths) })
+
+    expect(syncStoredPaths).toEqual(expectedHookPaths)
+    expect(syncRulePaths).toEqual(expectedRulePaths)
+    expect(syncStoredPaths[1]).not.toBe(syncStoredPaths[2])
+    expect(syncStoredPaths[2]).not.toBe(syncStoredPaths[3])
+
+    const asyncStoredPaths: JsonPath[] = []
+    const asyncRulePaths: JsonPath[] = []
+    await crawl(source, async (ctx) => {
+      asyncStoredPaths.push(ctx.path)
+    }, { rules: mutatingRules(asyncRulePaths) })
+
+    expect(asyncStoredPaths).toEqual(expectedHookPaths)
+    expect(asyncRulePaths).toEqual(expectedRulePaths)
   })
 
   it('reuses context on unchanged hook responses and updates on value, state, and rules changes', () => {
