@@ -127,6 +127,7 @@ describe('Prefix Rules', () => {
     const second = getNodeRules(rules, 'x-custom', ['x-custom'], 'b')
 
     expect(first).toBe(second)
+    expect(Object.isFrozen(first)).toBe(true)
     expect(first).toEqual({
       '/**': globalRule,
       rule: 'specific',
@@ -202,6 +203,7 @@ describe('Prefix Rules', () => {
     const first = getNodeRules(rules, 'x-exact', ['x-exact'], 'v1')
     const second = getNodeRules(rules, 'x-exact', ['x-exact'], 'v2')
     expect(first).toBe(second)
+    expect(Object.isFrozen(first)).toBe(true)
     expect(first).toEqual({
       rule: 'specific',
       localFlag: true,

@@ -13,6 +13,15 @@ const prefixKeysCache = new WeakMap<object, string[]>()
 const globalMergedRuleViews: GlobalMergedRuleViewCache = new WeakMap()
 const nonGlobalMergedRuleViews: MergedRuleViewCacheLevel1 = new WeakMap()
 
+/**
+ * Resolves the effective rules for a child node by combining `'/**'`, `'/*'`,
+ * `'/^'`, and exact-key matches in priority order.
+ *
+ * Prefix maps and rule fragments are cached by object identity, so callers must
+ * treat rule objects as immutable once passed here and return new objects from
+ * rule functions for dynamic cases. Cached merged views are frozen and shared
+ * across calls.
+ */
 export const getNodeRules = <R extends {} = {}>(
   rules: CrawlRules<R> | undefined,
   key: PropertyKey,
@@ -157,13 +166,13 @@ function getMergedGlobalRuleView<R extends {} = {}>(
     const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
     let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
     if (!view) {
-      view = {
+      view = Object.freeze({
         '/**': rawGlobalRules,
         ...globalRules,
         ...(localRules ?? EMPTY_RULE_PART),
         ...(prefixRules ?? EMPTY_RULE_PART),
         ...(matchedRules ?? EMPTY_RULE_PART),
-      } as CrawlRules<R>
+      }) as CrawlRules<R>
       byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
     }
     return view
@@ -192,11 +201,11 @@ function getMergedLocalRuleView<R extends {} = {}>(
     const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
     let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
     if (!view) {
-      view = {
+      view = Object.freeze({
         ...(localRules ?? EMPTY_RULE_PART),
         ...(prefixRules ?? EMPTY_RULE_PART),
         ...(matchedRules ?? EMPTY_RULE_PART),
-      } as CrawlRules<R>
+      }) as CrawlRules<R>
       byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
     }
     return view
