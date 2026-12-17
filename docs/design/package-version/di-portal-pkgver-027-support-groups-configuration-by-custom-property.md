@@ -21,7 +21,7 @@ An Auto group is supported for REST API and AsyncAPI operations only.
 An Auto group is supported for packages and for dashboards. The operations of a dashboard version are those of
 the package versions that it references, except the excluded references, and the rule of an Auto group of a
 dashboard selects among them. The extensions of all the references are shown together in one list, whatever
-the referenced package. The form and the rules in this design are the same for a dashboard.
+the referenced package. The form and the rules in this design are the same for a dashboard. A dashboard has no Path Prefix groups, because the item "API Specific Configuration" is not shown in the settings of a dashboard, so the checks of the path prefix in this design do not apply to it.
 
 A package holds either Path Prefix groups or Auto groups, never both. Manual groups can be created in any case.
 
