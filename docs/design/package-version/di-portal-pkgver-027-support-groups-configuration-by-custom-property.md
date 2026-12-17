@@ -31,8 +31,8 @@ retain stricter checks when they create or rename a group through the
 
 The Portal loads extensions and values for the revision when the user opens "Create Auto Group".
 
-Changes to a group affect only the selected revision. A published revision can be visible before its
-[inherited Auto groups](#auto-groups-after-publication) appear.
+Changes to a group affect only the selected revision. A published revision can be visible before the
+operations of its [inherited Auto groups](#auto-groups-after-publication) are calculated.
 
 A rule contains up to 10 conditions with up to 10 values each. The server lists strings of up to 400 Unicode
 code points, including multiline strings. The limit applies separately to each element of a string array.
@@ -172,6 +172,11 @@ The user is on the "Groups" tab.
 | Hovering a row shows the actions of the group, from left to right: add operations, edit, publish as package version, export operations, delete. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | Client-only: rendering. |
 | The action of adding operations is disabled for an Auto group. Hovering it opens the tooltip "Operations cannot be changed manually in the Auto group. Edit its rule to change them." For a Manual group the same action stays enabled. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` rejects `operations` with 400. |
 | In both packages and dashboards, the other actions are enabled and carry the tooltips "Edit group", "Publish as Package version", "Export operations from the group" and "Delete group". | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | See Use Cases 8 and 13 for delete and edit. `POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish` starts publication. `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish/{publishId}/status` returns its status. Export the selected group by API type, group type, and name. |
+| While the operations of an Auto group are being calculated, the column "Number of Operations" holds "Calculating" instead of a number. Hovering it opens the tooltip "The operations of this group have not been calculated yet." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The group carries membershipStatus = pending and no operationsCount. |
+| In that state the name of the group is plain text, the group does not open, and the actions of publishing as a package version and of exporting are disabled. Hovering a disabled action opens the tooltip "Available after the operations are calculated." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: the state of the row. |
+| In that state the actions of editing and of deleting stay enabled. Saving the group from the form starts the calculation again, with or without a change of the rule. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | PATCH of the group runs the calculation of the members, see the section about Auto groups after publication. |
+| The table carries no separate action of recalculation. The groups that stay in "Calculating" are taken by the background job on the server. |  | Client-only. |
+| If saving the group fails because the server is unavailable, the Portal shows the toast "Failed to start the recalculation. Try again later." |  | Client-only: the toast of the failed request. |
 
 #### Tooltips in Use Case 7
 
@@ -182,6 +187,8 @@ The user is on the "Groups" tab.
 | The action of publishing | "Publish as Package version" |
 | The action of exporting | "Export operations from the group" |
 | The action of deleting | "Delete group" |
+| The column "Number of Operations" with "Calculating" | "The operations of this group have not been calculated yet." |
+| The disabled action of publishing or exporting while the operations are being calculated | "Available after the operations are calculated." |
 
 ### **Use Case 8: Deleting an Auto group**
 
@@ -250,6 +257,7 @@ for the selected API type.
 | Hovering the icon opens the tooltip "An Auto group with this name already exists for {API Type} operations". | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: tooltip. |
 | A Manual group, a REST Path Prefix group, and an Auto group can all be named "billing" for REST API in the same revision. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | The new endpoints check the name within the selected revision, API type, and group type. |
 | The same name can be used for another API type, for example one group named "test-2" for REST API and another one named "test-2" for AsyncAPI. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | The lookup of the name includes apiType, so the same name is allowed for another API type. |
+| The form of a Manual group carries the same message with its own group type, "A Manual group with this name already exists for {API Type} operations". The old text without the group type is wrong now, because a Manual group and an Auto group can share a name. The text lives in [Manual groups](di-portal-pkgver-004-manage-manual-operations-group.md) and is changed there. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: the text of the error. |
 | "Create" is disabled until the name is changed. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: form state after the error. |
 
 #### Tooltips in Use Case 12
@@ -296,6 +304,8 @@ for the selected API type.
 | The action of publishing | "Publish as Package version" |
 | The action of exporting | "Export operations from the group" |
 | The action of deleting | "Delete group" |
+| The column "Number of Operations" with "Calculating" | "The operations of this group have not been calculated yet." |
+| The disabled action of publishing or exporting while the operations are being calculated | "Available after the operations are calculated." |
 
 ## **Backend**
 
@@ -308,6 +318,12 @@ template, the new group keeps its `template_filename` and references the same te
 
 For a dashboard group, `grouped_operation.group_id` identifies the group in the dashboard revision.
 Each member retains the source operation's `package_id`, `version`, `revision` and `operation_id`.
+
+`operation_group` holds the state of the membership of an Auto group in `membership_status`, with the values
+`pending` and `ready`. The publication transaction writes `pending`, the calculation writes `ready` together
+with the rows of `grouped_operation`. There is no value for a failed calculation. The optional fields
+`last_calculation_attempt_at` and `calculation_attempts` are written when the database is available and are
+used for diagnostics only, no behaviour depends on them.
 
 During migration, rows with `autogenerated = true` map to `pathPrefix` and all other rows map to `manual`.
 Migration and package moves preserve group membership, templates, and references.
@@ -346,6 +362,10 @@ The deprecated endpoints remain available. The v3 POST creates Manual groups onl
 renames, the name must be unique across all group types in the revision and API type. A duplicate name returns
 HTTP 400 with `params.groupName`. PATCH checks the target name only when it changes.
 
+Because a name is now unique within the pair of API type and group type, the message of the form of a Manual
+group names the group type as well: "A Manual group with this name already exists for {API Type} operations".
+The message without the group type is wrong now, since a Manual group and an Auto group can share a name.
+
 For requests that identify a group by name alone, the server checks all group types in the revision and API type
 before applying restrictions on the requested action.
 
@@ -367,6 +387,12 @@ The following deprecated REST export endpoints also resolve groups by name acros
 Both endpoints proceed for a single match, return HTTP 404 for no match and HTTP 409 for multiple matches.
 To export a group with an ambiguous name, use [`POST /api/v1/export`](#exporting-an-operation-group)
 with `groupName` and `groupType` in the request body.
+
+#### The state of the membership of an Auto group
+
+`operationGroups[]` of the version response carries `membershipStatus` for an Auto group, with the values
+`pending` and `ready`. `operationsCount` is returned only with `ready`, so the Portal does not read a
+missing calculation as an empty group. Manual and Path Prefix groups carry no `membershipStatus`.
 
 #### Group types in the version response
 
@@ -390,6 +416,10 @@ The following endpoints accept an optional `groupType` query parameter alongside
 | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/operations` | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/export/operations` |
 | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/deprecated` | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/export/operations/deprecated` |
 | `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/changes` | `GET /api/v3/packages/{packageId}/versions/{version}/{apiType}/export/changes` |
+
+An Auto group in the state `pending` is not offered in the filters by group and in the comparison of
+versions, and the endpoints above return HTTP 400 for it, because its members are not calculated yet and the
+user would get an empty result with no explanation.
 
 Resolve the group within the selected revision and API type. For changes, check that the comparison
 exists first, then use the groups of the current revision. Groups from the previous version do not affect the filter.
@@ -487,12 +517,10 @@ REST entry for `x-owner` contains `values: ["billing"]` and `valuesListable: tru
 #### Auto groups after publication
 
 `POST /api/v2/packages/{packageId}/publish` starts publication. The publication transaction saves the
-revision and sets the publish status to `complete`. It performs no work on Auto groups.
-`GET /api/v2/packages/{packageId}/publish/{publishId}/status` can therefore report `complete` before
-any inherited Auto groups appear in the revision.
-
-After publication commits, APIHUB creates all inherited Auto groups in a single separate transaction.
-For a dashboard, it evaluates the rules against the references of the new dashboard revision.
+revision, copies every inherited Auto group with its `rule` and sets the group to `pending`. It does not
+evaluate the rule, so the transaction is not stretched by the calculation.
+`GET /api/v2/packages/{packageId}/publish/{publishId}/status` can therefore report `complete` while the
+operations of the inherited groups are still being calculated.
 
 | Published revision | Source of Auto groups |
 | :---- | :---- |
@@ -501,11 +529,28 @@ For a dashboard, it evaluates the rules against the references of the new dashbo
 | Subsequent revision | Immediately preceding revision of the same version, even if it has no Auto groups. |
 
 Each inherited Auto group retains the source group's `groupName`, `groupType`, `apiType`, `description`,
-`rule` and REST export template, if present. APIHUB evaluates the rule against the new revision and saves
-the group, rule and matching operations together. A rule that matches no operations creates an empty group.
+`rule` and REST export template, if present.
 
-If any group fails, APIHUB rolls back the entire transaction and logs the error. No inherited Auto groups
-appear in the new revision. The source groups remain unchanged and publication status stays `complete`.
+After the publication transaction commits, APIHUB evaluates the rule of every `pending` group against the
+new revision. For a dashboard it evaluates the rule against the references of the new dashboard revision.
+The matching operations and the state `ready` are written in one transaction, so a failure in the middle
+never leaves a group marked as calculated with a part of its operations. A rule that matches no operations
+leaves an empty group in the state `ready`, which the Portal shows as 0 operations.
+
+A group has two states and APIHUB stores no state for a failed calculation. If the calculation does not
+finish, for example because the database is unavailable, the group stays `pending` and no state is written.
+A failed calculation and a calculation in progress are therefore the same state, which is what the system
+can tell for certain.
+
+A background job takes the groups that stay `pending` and evaluates their rules again, including after the
+database comes back. The calculation is idempotent: it removes the current members of the group and writes
+the new ones in one transaction, so a repeated run cannot duplicate operations. The same calculation runs
+when the rule of a group is saved, with or without a change, so saving an existing group is also a way to
+start it by hand.
+
+Because the rule is saved in the publication transaction, nothing is lost when the calculation fails: the
+group keeps its rule, the next revision inherits it as usual, and only the members have to be calculated
+again.
 
 #### Activity history
 
@@ -536,14 +581,20 @@ None of the changes below is implemented yet. The components are those of portal
   checks, extension discovery and rule evaluation. It includes the selected revision and the revisions in
   `published_version_reference` with `excluded = false` and `published_version.deleted_at IS NULL`.
 - `PackageService.RecalculateOperationGroups` updates only Path Prefix groups when the prefix changes.
-- `PublishedRepositoryPG.propagatePreviousOperationGroups` copies only Manual groups during publication.
+- `PublishedRepositoryPG.propagatePreviousOperationGroups` copies Manual groups during publication, and the
+  Auto groups with their rules in the state `pending`, without their members.
   Path Prefix recalculation affects only groups with `group_type = 'pathPrefix'`.
-- `PublishedService` starts Auto group inheritance after the publication transaction commits.
-  Migration builds skip inheritance.
+- `PublishedService` starts the calculation of the members of the inherited Auto groups after the publication
+  transaction commits. Migration builds skip inheritance.
 - `VersionService.getVersionOperationGroups` returns the type of every group and the rule of each Auto group.
 - `OperationService` and `VersionService` resolve group filters consistently for JSON lists and Excel exports.
   Repository queries use the resolved group ID to avoid combining groups or duplicating operations.
 - The Portal distinguishes duplicate and conflicting conditions when it selects the error banner in Use Case 9.
+- Publication writes the inherited Auto groups with their rules and the state `pending` inside the publication
+  transaction, and the calculation of the members runs after the transaction commits.
+- The calculation of the members writes the rows of `grouped_operation` and the state `ready` in one
+  transaction, and it starts by removing the current members, so a repeated run does not duplicate them.
+- A background job takes the groups that stay in `pending` and runs the calculation again.
 - Dashboards: the endpoint of the extensions and the calculation of an Auto group take the operations of the
   referenced package versions that are not excluded and not deleted, as the list of operations and the summary
   of the operation types of a dashboard version already do. The extensions are stored with each operation

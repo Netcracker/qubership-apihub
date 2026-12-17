@@ -3659,12 +3659,22 @@ paths:
                           allOf:
                           - $ref: "#/components/schemas/CreateOperationGroup"
                           - type: object
-                            required:
-                              - operationsCount
                             properties:
+                              membershipStatus:
+                                type: string
+                                enum: [pending, ready]
+                                description: |
+                                  The state of the membership of an Auto group. `pending` means that the rule of the group
+                                  is saved and its operations are not calculated yet. `ready` means that the operations are
+                                  calculated, an empty group included. There is no value for a failed calculation: a group
+                                  whose calculation did not finish stays `pending`.
+                                  Returned for an Auto group only.
                               operationsCount:
                                 type: number
-                                description: Number of operations in operation group
+                                description: |
+                                  Number of operations in operation group. Returned for an Auto group only when
+                                  `membershipStatus` is `ready`, so that a group whose operations are not calculated yet
+                                  is not read as an empty group.
                               ghostOperationsCount:
                                 type: number
                                 description: Number of ghost operations in operation group
@@ -16448,7 +16458,9 @@ components:
         of the same version.
 
         Each inherited group retains the source group's name, group type, API type, description, rule
-        and REST export template, if present. APIHUB recalculates membership against the new revision.
+        and REST export template, if present. The publication transaction saves the group with its rule and the
+        state `pending`, and the operations are calculated after the transaction commits. A group whose
+        calculation did not finish stays `pending`, and a background job calculates it again.
         All inherited groups, their rules and their memberships become visible together.
         A rule with no matches produces an empty group.
         If the calculation fails, no inherited auto groups appear and publication status stays `complete`.
