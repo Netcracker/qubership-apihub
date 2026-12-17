@@ -8666,7 +8666,7 @@ paths:
         The result covers the operations of all API types that support auto groups (rest and asyncapi), in one response.
         An API type whose specifications hold no extensions has no items in the response.
 
-        The values of an extension are returned only if they can be listed. The values cannot be listed if the value of the extension is an object, several objects, an array of objects, a text, or is longer than 400 characters.
+        The values of an extension are returned only if they can be listed. The values cannot be listed if the value of the extension is an object, an array of objects, or is longer than 400 characters.
         For such an extension `valuesListable` is false and `values` is empty.
 
         The result is used to fill in the conditions of an auto group.
@@ -15565,8 +15565,8 @@ components:
         valuesListable:
           type: boolean
           description: |
-            false if the values cannot be listed: the value is an object, several objects, an array of objects,
-            a text, or is longer than 400 characters. Only the condition with isPresent can use such an extension.
+            false if the values cannot be listed: the value is an object, an array of objects,
+            or is longer than 400 characters. Only the condition with isPresent can use such an extension.
         values:
           type: array
           description: |
