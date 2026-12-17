@@ -308,12 +308,39 @@ def plan_fixes(folder: Path) -> list[dict]:
         # 2. Resolve cross-document duplicates across surviving per-document claims.
         survivors.sort(key=lambda item: item["doc_key"])
         winner = survivors[0]
+        all_same_body = all(item["fingerprint"] == winner["fingerprint"] for item in survivors[1:])
+        all_same_audience = all(item["audience"] == winner["audience"] for item in survivors[1:])
+        all_same_kind = all(item["kind"] == winner["kind"] for item in survivors[1:])
+        op_kinds = {item["operation"].get("x-api-kind") for item in survivors}
+        # apiDiff compares operation-level x-api-kind literally, so stamping it only on
+        # losers while the winner inherits from info.x-api-kind creates a content diff.
+        if all_same_body and all_same_audience:
+            if all_same_kind and len(op_kinds) == 1:
+                continue
+            for item in survivors:
+                if item["operation"].get("x-api-kind") != winner["kind"]:
+                    actions.append({
+                        "action": "set-api-kind",
+                        "reason": "api-kind-mismatch",
+                        "file": item["path"],
+                        "rel_path": item["rel_path"],
+                        "encoding": item["encoding"],
+                        "operation_path": item["operation_path"],
+                        "method": item["method"],
+                        "slug": item["slug"],
+                        "winner": winner["rel_path"],
+                        "kind": winner["kind"],
+                        "operation_id": op_id,
+                    })
+            continue
+
         for item in survivors[1:]:
             same_body = item["fingerprint"] == winner["fingerprint"]
             same_audience = item["audience"] == winner["audience"]
             same_kind = item["kind"] == winner["kind"]
+            same_op_kind = item["operation"].get("x-api-kind") == winner["operation"].get("x-api-kind")
             # Identical claims are legal; the builder accepts them.
-            if same_body and same_audience and same_kind:
+            if same_body and same_audience and same_kind and same_op_kind:
                 continue
             if same_body and same_audience:
                 action_type = "set-api-kind"
@@ -553,6 +580,26 @@ def self_test() -> None:
         raise SystemExit(f"self-test kind alignment failed: {actions}")
     if "x-api-kind: bwc" not in (folder / "beta.yaml").read_text(encoding="utf-8"):
         raise SystemExit("self-test did not update op-level x-api-kind")
+
+    # 1b. Info-level x-api-kind mismatch stamps BOTH winner and loser operations so apiDiff sees zero content diff
+    info_kind = Path(tempfile.mkdtemp())
+    (info_kind / "alpha.yaml").write_text(
+        "openapi: 3.0.1\ninfo:\n  title: Alpha\n  x-api-kind: no-BWC\npaths:\n  /orders:\n    post:\n      summary: Create\n",
+        encoding="utf-8",
+    )
+    (info_kind / "beta.yaml").write_text(
+        "openapi: 3.0.1\ninfo:\n  title: Beta\n  x-api-kind: BWC\npaths:\n  /orders:\n    post:\n      summary: Create\n",
+        encoding="utf-8",
+    )
+    ik_actions = fix_folder(info_kind)
+    if len(ik_actions) != 2 or any(a["action"] != "set-api-kind" or a["kind"] != "no-bwc" for a in ik_actions):
+        raise SystemExit(f"self-test info-level kind alignment failed: {ik_actions}")
+    if "x-api-kind: no-bwc" not in (info_kind / "alpha.yaml").read_text(encoding="utf-8"):
+        raise SystemExit("self-test did not stamp x-api-kind on winner alpha.yaml")
+    if "x-api-kind: no-bwc" not in (info_kind / "beta.yaml").read_text(encoding="utf-8"):
+        raise SystemExit("self-test did not stamp x-api-kind on loser beta.yaml")
+    if fix_folder(info_kind):
+        raise SystemExit("self-test info-level kind alignment is not idempotent")
 
     # 2. Identical copies stay untouched
     same = Path(tempfile.mkdtemp())
