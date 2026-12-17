@@ -1,6 +1,8 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { PortalPage } from '@portal/pages/PortalPage'
+import { createApihubTDM } from '@services/test-data-manager'
+import { TEST_USER_1 } from '@test-data'
 import { OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION, SHORT_EXPECT, SHORT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import { VERSION_OPERATIONS_TAB_REST } from '@portal/entities'
 import { PK_REV_VAR, V_P_PKG_REV_1_N } from '@test-data/portal'
@@ -24,11 +26,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.contractsTab.click()
@@ -47,7 +58,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.contractsTab.click()
@@ -77,11 +88,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.apiChangesTab.click()
@@ -98,7 +118,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.apiChangesTab.click()
@@ -127,11 +147,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.deprecatedTab.click()
@@ -148,7 +177,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.deprecatedTab.click()
@@ -176,11 +205,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.documentsTab.click()
@@ -197,7 +235,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.documentsTab.click()
@@ -225,11 +263,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await portalPage.waitForTimeout(SHORT_TIMEOUT)
@@ -251,7 +298,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
         await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await portalPage.waitForTimeout(SHORT_TIMEOUT)
@@ -284,12 +331,21 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('Settings page', async () => {
 
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.toolbar.settingsBtn.click()
@@ -315,12 +371,21 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { compareSelectDialog } = versionPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await test.step('Comparison page', async () => {
 
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.toolbar.compareMenu.click()
@@ -346,10 +411,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.contractsTab.click()
@@ -372,10 +446,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.apiChangesTab.click()
@@ -395,10 +478,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.deprecatedTab.click()
@@ -418,10 +510,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.documentsTab.click()
@@ -441,11 +542,20 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` },
         VERSION_OPERATIONS_TAB_REST)
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.overviewTab.click()
@@ -465,10 +575,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { versionPackagePage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.toolbar.settingsBtn.click()
@@ -488,10 +607,19 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { compareSelectDialog } = versionPage
       const { publicationNotifications } = versionPage
 
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.toolbar.compareMenu.click()
