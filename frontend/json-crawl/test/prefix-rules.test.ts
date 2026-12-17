@@ -1,5 +1,6 @@
+import { crawl, syncCrawl } from '../src/crawl'
 import { getNodeRules } from '../src/rules'
-import { CrawlRules } from '../src/types'
+import { CrawlPrefixRules, CrawlRules } from '../src/types'
 import { anyArrayKeys } from '../src/utils'
 
 type TestRules = {
@@ -109,7 +110,7 @@ describe('Prefix Rules', () => {
     })
   })
 
-  it('memoizes merged rule views while preserving rule priority and global propagation', () => {
+  it('memoizes merged rule views within a traversal while preserving rule priority and global propagation', async () => {
     const globalRule = { rule: 'global', globalFlag: true }
     const localRule = { rule: 'local', localFlag: true }
     const prefixRule = { rule: 'prefix', prefixFlag: true }
@@ -123,12 +124,33 @@ describe('Prefix Rules', () => {
       '/x-custom': specificRule,
     } as CrawlRules<TestRules>
 
-    const first = getNodeRules(rules, 'x-custom', ['x-custom'], 'a')
-    const second = getNodeRules(rules, 'x-custom', ['x-custom'], 'b')
+    const syncSeen = new Map<PropertyKey, CrawlRules<TestRules> | undefined>()
+    syncCrawl(
+      { other1: 1, other2: 2, 'x-a': 3, 'x-b': 4, 'x-custom': 5 },
+      ({ key, rules: nodeRules }) => {
+        if (key !== undefined) {
+          syncSeen.set(key, nodeRules)
+        }
+      },
+      { rules },
+    )
 
-    expect(first).toBe(second)
-    expect(Object.isFrozen(first)).toBe(true)
-    expect(first).toEqual({
+    expect(syncSeen.get('other1')).toBe(syncSeen.get('other2'))
+    expect(syncSeen.get('other1')).toEqual({
+      '/**': globalRule,
+      rule: 'local',
+      globalFlag: true,
+      localFlag: true,
+    })
+    expect(syncSeen.get('x-a')).toBe(syncSeen.get('x-b'))
+    expect(syncSeen.get('x-a')).toEqual({
+      '/**': globalRule,
+      rule: 'prefix',
+      globalFlag: true,
+      localFlag: true,
+      prefixFlag: true,
+    })
+    expect(syncSeen.get('x-custom')).toEqual({
       '/**': globalRule,
       rule: 'specific',
       globalFlag: true,
@@ -137,18 +159,20 @@ describe('Prefix Rules', () => {
       specificFlag: true,
     })
 
-    const localFirst = getNodeRules(rules, 'other1', ['other1'], 1)
-    const localSecond = getNodeRules(rules, 'other2', ['other2'], 2)
-    expect(localFirst).toBe(localSecond)
-    expect(localFirst).toEqual({
-      '/**': globalRule,
-      rule: 'local',
-      globalFlag: true,
-      localFlag: true,
-    })
+    const asyncSeen = new Map<PropertyKey, CrawlRules<TestRules> | undefined>()
+    await crawl(
+      { other1: 1, other2: 2 },
+      ({ key, rules: nodeRules }) => {
+        if (key !== undefined) {
+          asyncSeen.set(key, nodeRules)
+        }
+      },
+      { rules },
+    )
+    expect(asyncSeen.get('other1')).toBe(asyncSeen.get('other2'))
   })
 
-  it('keeps dynamic global rule functions isolated per returned rule object', () => {
+  it('keeps dynamic global rule functions isolated per returned rule object within a traversal', () => {
     const firstGlobal = { rule: 'first', globalFlag: true }
     const secondGlobal = { rule: 'second', globalFlag: true }
     const globalFn = ({ value }: { value: unknown }) => (value === 1 ? firstGlobal : secondGlobal)
@@ -157,15 +181,22 @@ describe('Prefix Rules', () => {
       '/*': { localFlag: true },
     } as CrawlRules<TestRules>
 
-    const view1a = getNodeRules(rules, 'a', ['a'], 1)
-    const view1b = getNodeRules(rules, 'b', ['b'], 1)
-    const view2 = getNodeRules(rules, 'a', ['a'], 2)
+    const seen = new Map<PropertyKey, CrawlRules<TestRules> | undefined>()
+    syncCrawl(
+      { a: 1, b: 1, c: 2 },
+      ({ key, rules: nodeRules }) => {
+        if (key !== undefined) {
+          seen.set(key, nodeRules)
+        }
+      },
+      { rules },
+    )
 
-    expect(view1a).toBe(view1b)
-    expect(view1a).not.toBe(view2)
-    expect(view1a?.['/**']).toBe(globalFn)
-    expect(view1a?.rule).toBe('first')
-    expect(view2?.rule).toBe('second')
+    expect(seen.get('a')).toBe(seen.get('b'))
+    expect(seen.get('a')).not.toBe(seen.get('c'))
+    expect(seen.get('a')?.['/**']).toBe(globalFn)
+    expect(seen.get('a')?.rule).toBe('first')
+    expect(seen.get('c')?.rule).toBe('second')
   })
 
   it('preserves subtree /** override over parent global rules', () => {
@@ -191,7 +222,7 @@ describe('Prefix Rules', () => {
     })
   })
 
-  it('memoizes merged non-global rule views without /**', () => {
+  it('memoizes merged non-global rule views within a traversal without /**', () => {
     const rules = {
       '/*': { rule: 'local', localFlag: true },
       '/^': {
@@ -200,16 +231,61 @@ describe('Prefix Rules', () => {
       '/x-exact': { rule: 'specific', specificFlag: true },
     } as CrawlRules<TestRules>
 
-    const first = getNodeRules(rules, 'x-exact', ['x-exact'], 'v1')
-    const second = getNodeRules(rules, 'x-exact', ['x-exact'], 'v2')
-    expect(first).toBe(second)
-    expect(Object.isFrozen(first)).toBe(true)
-    expect(first).toEqual({
+    const seen = new Map<PropertyKey, CrawlRules<TestRules> | undefined>()
+    syncCrawl(
+      { 'x-one': 1, 'x-two': 2, 'x-exact': 3 },
+      ({ key, rules: nodeRules }) => {
+        if (key !== undefined) {
+          seen.set(key, nodeRules)
+        }
+      },
+      { rules },
+    )
+
+    expect(seen.get('x-one')).toBe(seen.get('x-two'))
+    expect(seen.get('x-one')).toEqual({
+      rule: 'prefix',
+      localFlag: true,
+      prefixFlag: true,
+    })
+    expect(seen.get('x-exact')).toEqual({
       rule: 'specific',
       localFlag: true,
       prefixFlag: true,
       specificFlag: true,
     })
+  })
+
+  it('reflects in-place rule and prefix map updates across getNodeRules and separate traversals', () => {
+    const prefixMap: CrawlPrefixRules<TestRules> = {
+      'x-': { rule: 'short' },
+    }
+    const rules = {
+      '/*': { rule: 'local' },
+      '/^': prefixMap,
+    } as CrawlRules<TestRules>
+
+    expect(getNodeRules(rules, 'x-foo', ['x-foo'], 1)?.rule).toBe('short')
+
+    const readRuleInCrawl = (keyToRead: string): string | undefined => {
+      let matched: string | undefined
+      syncCrawl({ [keyToRead]: 1 }, ({ key, rules: nodeRules }) => {
+        if (key === keyToRead) {
+          matched = nodeRules?.rule
+        }
+      }, { rules })
+      return matched
+    }
+
+    expect(readRuleInCrawl('x-foo')).toBe('short')
+
+    prefixMap['x-f'] = { rule: 'longer' }
+    expect(getNodeRules(rules, 'x-foo', ['x-foo'], 1)?.rule).toBe('longer')
+    expect(readRuleInCrawl('x-foo')).toBe('longer')
+
+    delete prefixMap['x-f']
+    expect(getNodeRules(rules, 'x-foo', ['x-foo'], 1)?.rule).toBe('short')
+    expect(readRuleInCrawl('x-foo')).toBe('short')
   })
 
   it('returns numeric, negative, non-numeric, and symbol keys from anyArrayKeys', () => {

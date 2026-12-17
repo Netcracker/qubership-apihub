@@ -45,23 +45,13 @@ export type CrawlRulesFunc<R extends {}> = (ctx: CrawlRulesContext) => CrawlRule
 export type CrawlRulesKey = `/${string}`
 export type CrawlChildType<R extends {}> = CrawlRules<R> | CrawlRulesFunc<R>
 
-/**
+/** 
  * Prefix rules mapping where keys must be non-empty strings representing prefixes.
  * Empty string keys are ignored at runtime.
- *
- * Prefix maps are cached by object identity in `getNodeRules` and must not be
- * mutated after being passed to a crawler or `getNodeRules`. Return a new map
- * from a `CrawlPrefixRulesFunc` for dynamic prefixes.
  */
-export type CrawlPrefixRules<R extends {}> = Readonly<Record<string, CrawlChildType<R | {}>>>
+export type CrawlPrefixRules<R extends {}> = Record<string, CrawlChildType<R | {}>>
 export type CrawlPrefixRulesFunc<R extends {}> = (ctx: CrawlRulesContext) => CrawlPrefixRules<R> | undefined
 
-/**
- * Rule tree applied during traversal. Rule objects and `'/^'` prefix maps are
- * cached by object identity in `getNodeRules` and must not be mutated after
- * being passed to a crawler or `getNodeRules`. Return a new object from a rule
- * function when rules vary dynamically.
- */
 export type CrawlRules<R extends {} = {}> = {
   [K in CrawlRulesKey | '/*' | '/**']: CrawlChildType<R | {}>
 } & {
