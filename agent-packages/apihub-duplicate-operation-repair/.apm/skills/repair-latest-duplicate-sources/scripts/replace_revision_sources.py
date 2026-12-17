@@ -83,14 +83,38 @@ def list_relative_files(root: Path) -> list[str]:
     )
 
 
-def repack(source_dir: Path, destination: Path) -> None:
+def extract_with_map(archive_path: Path, extracted: Path) -> dict[str, str]:
+    """Extract archive_path into extracted and return {disk_rel_posix: original_zip_name}.
+
+    On Windows, zipfile.extract() replaces characters illegal in NTFS paths
+    (such as ':') with '_'. Recording each original entry name lets repack()
+    restore exact archive paths so ValidatePublishSources accepts the ZIP.
+    """
+    disk_to_zip: dict[str, str] = {}
+    with zipfile.ZipFile(archive_path) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            target_path = Path(archive.extract(info, extracted))
+            disk_rel = target_path.relative_to(extracted).as_posix()
+            if disk_rel in disk_to_zip and disk_to_zip[disk_rel] != info.filename:
+                raise SystemExit(
+                    f"{archive_path.name}: filesystem path collision for "
+                    f"{disk_to_zip[disk_rel]!r} and {info.filename!r}"
+                )
+            disk_to_zip[disk_rel] = info.filename
+    return disk_to_zip
+
+
+def repack(source_dir: Path, destination: Path, disk_to_zip: dict[str, str] | None = None) -> None:
     files = sorted(
         (path for path in source_dir.rglob("*") if path.is_file()),
         key=lambda item: item.relative_to(source_dir).as_posix(),
     )
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path in files:
-            arcname = path.relative_to(source_dir).as_posix()
+            disk_rel = path.relative_to(source_dir).as_posix()
+            arcname = disk_to_zip.get(disk_rel, disk_rel) if disk_to_zip else disk_rel
             archive.write(path, arcname=arcname)
 
 
@@ -267,8 +291,7 @@ def replace_one(
     archive_path = work_dir / "original" / f"{label}.zip"
     archive_path.parent.mkdir(parents=True, exist_ok=True)
     archive_path.write_bytes(payload)
-    with zipfile.ZipFile(archive_path) as archive:
-        archive.extractall(extracted)
+    disk_to_zip = extract_with_map(archive_path, extracted)
     before = list_relative_files(extracted)
     actions = fix_folder(extracted, dry_run=dry_run)
     if not actions:
@@ -287,7 +310,7 @@ def replace_one(
         raise SystemExit(f"{label}: the fixer changed the file list ({before} -> {after})")
     fixed_zip = work_dir / "fixed" / f"{label}.zip"
     fixed_zip.parent.mkdir(parents=True, exist_ok=True)
-    repack(extracted, fixed_zip)
+    repack(extracted, fixed_zip, disk_to_zip)
     new_payload = fixed_zip.read_bytes()
     new_checksum = hashlib.sha512(new_payload).hexdigest()
     if new_checksum == old_checksum:
