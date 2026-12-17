@@ -8664,6 +8664,8 @@ paths:
       description: |
         Get the custom extensions ("x-" properties) written in the specifications of the version, with their values.
         The result covers the operations of all API types that support auto groups (rest and asyncapi), in one response.
+        For a dashboard, the operations of the version are the operations of the referenced package versions that are not excluded.
+        The extensions of all of them are returned together, whatever the referenced package.
         An API type whose specifications hold no extensions has no items in the response.
 
         The values of an extension are returned only if they can be listed. The values of an extension cannot be listed if its value in at least one operation of the version is an object, an array of objects, or is longer than 400 characters.
@@ -15471,6 +15473,8 @@ components:
 
         The operations of the group are calculated again for the current revision each time the rule changes
         and each time a version or a revision is published.
+
+        For a dashboard, the rule selects among the operations of the referenced package versions that are not excluded.
 
         The groups are inherited at publication:
         * A new version copies the groups, with their rules, from the newest revision of the previous version.

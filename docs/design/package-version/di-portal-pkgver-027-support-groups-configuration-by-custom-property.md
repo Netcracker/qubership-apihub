@@ -18,7 +18,10 @@ The design covers creating, editing and deleting an Auto group, the rule and its
 
 An Auto group is supported for REST API and AsyncAPI operations only.
 
-An Auto group is supported for packages and for dashboards. The operations of a dashboard version are those of the package versions that it references, and the rule of an Auto group of a dashboard selects among them. The form and the rules in this design are the same for a dashboard.
+An Auto group is supported for packages and for dashboards. The operations of a dashboard version are those of
+the package versions that it references, except the excluded references, and the rule of an Auto group of a
+dashboard selects among them. The extensions of all the references are shown together in one list, whatever
+the referenced package. The form and the rules in this design are the same for a dashboard.
 
 A package holds either Path Prefix groups or Auto groups, never both. Manual groups can be created in any case.
 
@@ -356,7 +359,11 @@ None of the changes below is implemented yet. The components are those of portal
 - Package (PackageService, the view of the package): the new field hasAutoGroups, and the rejection of a non-empty restGroupingPrefix when the package has an Auto group. The recalculation of the path prefix groups is in PackageService.RecalculateOperationGroups.
 - Publication (PublishedService.RecalculateOperationGroups, PublishedRepositoryPG.propagatePreviousOperationGroups): inherit the groups with their rules from the newest revision of the previous version for a new version, and from the preceding revision for a new revision of a version, and calculate them before the revision is exposed as published and before the publish status is complete.
 - Version (VersionService.getVersionOperationGroups): return isAutoGroup and rule in operationGroups[].
-- Dashboards: the endpoint of the extensions and the calculation of an Auto group must take the operations of the referenced package versions. TBD: how the endpoint of the extensions finds them.
+- Dashboards: the endpoint of the extensions and the calculation of an Auto group take the operations of the
+  referenced package versions that are not excluded and not deleted, as the list of operations and the summary
+  of the operation types of a dashboard version already do. The extensions are stored with each operation
+  (custom_tags), and the links of a group to operations of the references are stored in grouped_operation, as
+  for a manual group of a dashboard.
 - New endpoint of the extensions of a version: a controller, a service and a repository query that read the extensions of the operations of the version. The way to read the values is TBD.
 - Error codes (exception/ErrorCodes.go): the codes 6018 and 6019 are not defined yet.
 - Route registration (main.go): the new route of the extensions.
