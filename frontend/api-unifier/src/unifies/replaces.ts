@@ -43,6 +43,8 @@ export const TO_EMPTY_ARRAY_MAPPING: ReplaceMapping = {
 }
 
 export const valueReplaces: (map: Record<string, ReplaceMapping>) => UnifyFunction = (map) => {
+  const mapEntries = Object.entries(map)
+  const mapKeys = Object.keys(map)
   return {
     forward: (jso, { options }) => {
       if (!isObject(jso) || isArray(jso)) {
@@ -55,7 +57,7 @@ export const valueReplaces: (map: Record<string, ReplaceMapping>) => UnifyFuncti
         return jso
       }
       let shallowJso: typeof jso = PLACE_HOLDER_JSO
-      Object.entries(map)
+      mapEntries
         .forEach(([propertyKey, f]) => {
           if (propertyKey in jso) {
             const value = jso[propertyKey]
@@ -81,10 +83,10 @@ export const valueReplaces: (map: Record<string, ReplaceMapping>) => UnifyFuncti
         return
       }
 
-      const candidates = Object.entries(map)
+      const candidates = mapEntries
         .flatMap(([key, f]) => key in jso ? [{ value: jso[key], key, f }] : [])
         .filter(({ key, value }) => !options.skip || (!options.skip(value, [...path, key])))
-      const ignorePropertyKeys: Set<PropertyKey> = new Set(Object.keys(map))
+      const ignorePropertyKeys: Set<PropertyKey> = new Set(mapKeys)
       options.ignoreSymbols.forEach(s => ignorePropertyKeys.add(s))
       candidates
         .reverse()
