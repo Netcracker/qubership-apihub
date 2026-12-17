@@ -312,7 +312,9 @@ export const DEFAULT_OPTION_MERGE_ALL_OF = true
 export const DEFAULT_OPTION_MERGE_TRAITS = true
 export const DEFAULT_OPTION_UNIFY = false
 export const DEFAULT_OPTION_VALIDATE = false
-export const DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS: OriginLeafs = [{ parent: undefined, value: '#defaults' }]
+const DEFAULT_ORIGIN_FOR_DEFAULTS: ChainItem = Object.freeze({ parent: undefined, value: '#defaults' })
+export const DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS: OriginLeafs = [DEFAULT_ORIGIN_FOR_DEFAULTS]
+Object.freeze(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS)
 
 //todo extract to Json Crawl and refactor JsonPath to use it
 export interface ChainItem {

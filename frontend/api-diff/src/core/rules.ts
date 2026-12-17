@@ -1,5 +1,3 @@
-import { syncClone } from '@netcracker/qubership-apihub-json-crawl'
-
 import {
   ClassifyRule,
   ClassifyRuleTransformer,
@@ -15,19 +13,45 @@ import { breaking, DiffAction, nonBreaking, risky } from './constants'
 
 export type ReversePredicate = (ctx: CompareContext) => boolean
 
+const transformedRuleChildCaches = new WeakMap<CompareRulesTransformer, WeakMap<object, unknown>>()
+
 export const transformCompareRules = (rules: CompareRules, transformer: CompareRulesTransformer): CompareRules => {
-  return syncClone(rules, ({ value, key, state, path }) => {
-    if (key && (!isString(key) || !key.startsWith('/'))) {
-      state.node[key] = value
-      return { done: true }
+  if (typeof rules === 'function') {
+    const rulesFn = rules as (...args: unknown[]) => CompareRules
+    return ((...args: unknown[]) => transformCompareRules(rulesFn(...args), transformer)) as unknown as CompareRules
+  }
+  if (!isObject(rules) || Array.isArray(rules)) {
+    return rules
+  }
+  let cache = transformedRuleChildCaches.get(transformer)
+  if (!cache) {
+    cache = new WeakMap<object, unknown>()
+    transformedRuleChildCaches.set(transformer, cache)
+  }
+  const root = transformer(rules) as Record<PropertyKey, unknown>
+  const result: Record<PropertyKey, unknown> = {}
+  for (const key of Reflect.ownKeys(root)) {
+    const child = root[key]
+    if (
+      !isString(key) ||
+      !key.startsWith('/') ||
+      child === null ||
+      Array.isArray(child) ||
+      (typeof child !== 'object' && typeof child !== 'function')
+    ) {
+      result[key] = child
+      continue
     }
-    if (typeof value === 'function') {
-      //case for not.
-      return { value: (...args: unknown[]) => transformCompareRules(value(...args), transformer) }
-    } else if (!Array.isArray(value) && isObject(value)) {
-      return { value: transformer(value as CompareRules) }
+    let transformed = cache.get(child)
+    if (transformed === undefined) {
+      transformed = typeof child === 'function'
+        ? (...args: unknown[]) => transformCompareRules((child as (...args: unknown[]) => CompareRules)(...args), transformer)
+        : transformCompareRules(child as CompareRules, transformer)
+      cache.set(child, transformed)
     }
-  }) as CompareRules
+    result[key] = transformed
+  }
+  return result as CompareRules
 }
 
 export const reverseClassifyRuleTransformer: CompareRulesTransformer = (value) => {

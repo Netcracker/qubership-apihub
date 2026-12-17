@@ -41,9 +41,14 @@ export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: C
 
     const key = node.keys[node.keyIndex++]
 
-    const [value, path, rules] = nodes.length > 1
-      ? [node.data[key], [...node.path, key], getNodeRules(node.rules, key, [...node.path, key], node.data[key])]
-      : [node.data, node.path, _rules] // root node
+    let value: unknown = node.data
+    let path: JsonPath = node.path
+    let rules: CrawlRules<R> | undefined = _rules // root node
+    if (nodes.length > 1) {
+      value = node.data[key]
+      path = [...node.path, key]
+      rules = getNodeRules(node.rules, key, path, value)
+    }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
     const afterHooksHooks: Runnable[] = []
@@ -52,20 +57,26 @@ export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: C
     // execute hooks
     for (const hook of hooks) {
       if (!hook || typeof hook !== 'function') { continue }
-      const {
-        terminate,
-        done,
-        exitHook,
-        afterHooksHook,
-        ...rest
-      } = await hook(context) ?? {}
-      if (terminate) { return }
-      exitHook && exitHooks.push(exitHook)
-      afterHooksHook && afterHooksHooks.push(afterHooksHook)
-      context = { ...context, ...rest }
-      if (done) {
+      const response = await hook(context)
+      if (!response) { continue }
+      if (response.terminate) { return }
+      if (response.exitHook) { exitHooks.push(response.exitHook) }
+      if (response.afterHooksHook) { afterHooksHooks.push(response.afterHooksHook) }
+      if (response.done) {
         context = null
         break
+      }
+      const hasValue: boolean = 'value' in response && response.value !== context.value
+      const hasState: boolean = 'state' in response && response.state !== context.state
+      const hasRules: boolean = 'rules' in response && response.rules !== context.rules
+      if (hasValue || hasState || hasRules) {
+        context = {
+          value: hasValue ? response.value : context.value,
+          path: path,
+          key: key,
+          state: hasState ? (response.state as T) : context.state,
+          rules: hasRules ? response.rules : context.rules,
+        }
       }
     }
     while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
@@ -122,9 +133,14 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
 
     const key = node.keys[node.keyIndex++]
 
-    const [value, path, rules] = key !== undefined
-      ? [node.data[key], [...node.path, key], getNodeRules(node.rules, key, [...node.path, key], node.data[key])]
-      : [node.data, node.path, _rules] // root node
+    let value: unknown = node.data
+    let path: JsonPath = node.path
+    let rules: CrawlRules<R> | undefined = _rules // root node
+    if (key !== undefined) {
+      value = node.data[key]
+      path = [...node.path, key]
+      rules = getNodeRules(node.rules, key, path, value)
+    }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
     const afterHooksHooks: Runnable[] = []
@@ -133,20 +149,26 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
     // execute hooks
     for (const hook of hooks) {
       if (!hook || typeof hook !== 'function') { continue }
-      const {
-        terminate,
-        done,
-        exitHook,
-        afterHooksHook,
-        ...rest
-      } = hook(context) ?? {}
-      if (terminate) { return }
-      exitHook && exitHooks.push(exitHook)
-      afterHooksHook && afterHooksHooks.push(afterHooksHook)
-      context = { ...context, ...rest }
-      if (done) {
+      const response = hook(context)
+      if (!response) { continue }
+      if (response.terminate) { return }
+      if (response.exitHook) { exitHooks.push(response.exitHook) }
+      if (response.afterHooksHook) { afterHooksHooks.push(response.afterHooksHook) }
+      if (response.done) {
         context = null
         break
+      }
+      const hasValue: boolean = 'value' in response && response.value !== context.value
+      const hasState: boolean = 'state' in response && response.state !== context.state
+      const hasRules: boolean = 'rules' in response && response.rules !== context.rules
+      if (hasValue || hasState || hasRules) {
+        context = {
+          value: hasValue ? response.value : context.value,
+          path: path,
+          key: key,
+          state: hasState ? (response.state as T) : context.state,
+          rules: hasRules ? response.rules : context.rules,
+        }
       }
     }
     while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
