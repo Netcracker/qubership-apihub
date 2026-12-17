@@ -1,5 +1,6 @@
 import type { CrawlContext, CrawlHook, CrawlParams, CrawlRules, JsonPath, Runnable, SyncCrawlHook } from './types'
-import { getNodeRules, mergeRules } from './rules'
+import { mergeRules } from './rules'
+import { createRuleResolutionCache, resolveNodeRules, type RuleResolutionCache } from './rule-resolution'
 import { anyArrayKeys, isArray, isObject } from './utils'
 
 interface CrawlNode<T extends {}, R extends {}> {
@@ -25,6 +26,7 @@ interface CrawlNode<T extends {}, R extends {}> {
 export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: CrawlHook<T, R> | CrawlHook<T, R>[] | SyncCrawlHook<T, R> | SyncCrawlHook<T, R>[], params: CrawlParams<T, R> = {}): Promise<void> => {
   hooks = isArray(hooks) ? hooks : [hooks]
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
+  let ruleCache: RuleResolutionCache | undefined
 
   const nodes: CrawlNode<T, R>[] = [{ data, state: params.state!, path: [], keys: [], keyIndex: -1, rules: _rules! }]
   while (nodes.length > 0) {
@@ -47,7 +49,12 @@ export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: C
     if (nodes.length > 1) {
       value = node.data[key]
       path = [...node.path, key]
-      rules = getNodeRules(node.rules, key, path, value)
+      if (node.rules) {
+        ruleCache ??= createRuleResolutionCache()
+        rules = resolveNodeRules(node.rules, key, path, value, ruleCache)
+      } else {
+        rules = undefined
+      }
     }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
@@ -108,6 +115,7 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
 ): void => {
   hooks = isArray(hooks) ? hooks : [hooks]
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
+  let ruleCache: RuleResolutionCache | undefined
 
   const nodes: CrawlNode<T, R>[] = []
   // default mode (no skip root level) OR data is not an object
@@ -139,7 +147,12 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
     if (key !== undefined) {
       value = node.data[key]
       path = [...node.path, key]
-      rules = getNodeRules(node.rules, key, path, value)
+      if (node.rules) {
+        ruleCache ??= createRuleResolutionCache()
+        rules = resolveNodeRules(node.rules, key, path, value, ruleCache)
+      } else {
+        rules = undefined
+      }
     }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }

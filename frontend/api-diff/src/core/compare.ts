@@ -148,7 +148,13 @@ export const createChildContext = (
   }
 }
 
-const buildPathsIdentifier = (paths: JsonPath[]) => {
+const buildPathsIdentifier = (paths: JsonPath[]): string => {
+  if (paths.length === 0) {
+    return ''
+  }
+  if (paths.length === 1) {
+    return paths[0].join('|')
+  }
   return paths.map(path => path.join('|')).sort().join('\n')
 }
 

@@ -27,6 +27,7 @@ const resolveDefaultValue = (
 }
 
 export const valueDefaults: (map: DefaultValueMapping) => UnifyFunction = (map) => {
+  const mapEntries = Object.entries(map)
   return {
     forward: (jso, ctx) => {
       const { options, origins } = ctx
@@ -44,7 +45,7 @@ export const valueDefaults: (map: DefaultValueMapping) => UnifyFunction = (map) 
       const overrideDefaultsKeys = new Set(Object.keys(defaultsMeta))
       let hasDefaults = false
       const originsForDefaults = options.originsFlag ? options.createOriginsForDefaults(origins) : undefined
-      Object.entries(map)
+      mapEntries
         .forEach(([propertyKey, defaultValueOrFunction]) => {
           // Calculate the default value - either static or dynamic
           const defaultValue = resolveDefaultValue(defaultValueOrFunction, jso as Record<string, any>, ctx)
@@ -107,7 +108,7 @@ export const valueDefaults: (map: DefaultValueMapping) => UnifyFunction = (map) 
       if (options.defaultsFlag) {
         delete jso[options.defaultsFlag]
       }
-      const candidates = Object.entries(map)
+      const candidates = mapEntries
         .flatMap(([key, defaultValueOrFunction]) => {
           if (!(key in jso)) {
             return []

@@ -101,7 +101,22 @@ export const pathMask = {
   escapedTilde: /~0/g,
 }
 
+const PARSE_POINTER_CACHE_MAX_SIZE = 50000
+const parsePointerCache = new Map<string, readonly string[]>()
+
 export function parsePointer(pointer: string): string[] {
+  let parsed = parsePointerCache.get(pointer)
+  if (parsed === undefined) {
+    parsed = parsePointerUncached(pointer)
+    if (parsePointerCache.size >= PARSE_POINTER_CACHE_MAX_SIZE) {
+      parsePointerCache.clear()
+    }
+    parsePointerCache.set(pointer, parsed)
+  }
+  return parsed.slice()
+}
+
+function parsePointerUncached(pointer: string): string[] {
   return pointer.split('/').map((i) => decodeURIComponent(i.replace(pathMask.escapedSlash, '/').replace(pathMask.escapedTilde, '~'))).slice(1)
 }
 

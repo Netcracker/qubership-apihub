@@ -15,9 +15,12 @@ import { mergePatchWithOrigins, copySymbolProperties } from './utils'
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3 } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
 import { createIgnoreSymbolsHook } from './ignore-symbols'
+import { hasAnyObjectKey } from './object-scan'
 import { RULES } from './rules'
 import { createSelfOriginsCloneHook } from './origins'
 import { ASYNCAPI_PROPERTY_TRAITS } from './rules/asyncapi.const'
+
+const TRAITS_TRIGGER_KEYS: readonly string[] = [ASYNCAPI_PROPERTY_TRAITS]
 
 /* Problems with traits merge
 
@@ -54,19 +57,24 @@ export const mergeTraits = (value: unknown, options?: MergeTraitsOptions & Resol
     return value
   }
 
+  const ignoreSymbols = new Set([
+    ...(options?.originsFlag ? [options.originsFlag] : []),
+    ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
+    ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
+    ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
+    ...(options?.firstReferenceKeyProperty ? [options.firstReferenceKeyProperty] : []),
+    ...(options?.lastReferenceKeyProperty ? [options.lastReferenceKeyProperty] : []),
+    ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
+  ])
+  if (!hasAnyObjectKey(value, TRAITS_TRIGGER_KEYS, ignoreSymbols)) {
+    return value
+  }
+
   const internalMergeTraitsOptions: InternalMergeTraitsOptions = {
     mergeTraits: DEFAULT_OPTION_MERGE_TRAITS,
     originsAlreadyDefined: DEFAULT_OPTION_ORIGINS_ALREADY_DEFINED,
     ...options,
-    ignoreSymbols: new Set([
-      ...(options?.originsFlag ? [options.originsFlag] : []),
-      ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
-      ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
-      ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
-      ...(options?.firstReferenceKeyProperty ? [options.firstReferenceKeyProperty] : []),
-      ...(options?.lastReferenceKeyProperty ? [options.lastReferenceKeyProperty] : []),
-      ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
-    ]),
+    ignoreSymbols,
   }
 
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeTraitsState, NormalizationRule>()

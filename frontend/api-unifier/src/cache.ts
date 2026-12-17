@@ -2,6 +2,8 @@ import { isArray } from '@netcracker/qubership-apihub-json-crawl'
 
 type Footprint = string
 
+const SMALL_FOOTPRINT_ARRAY_THRESHOLD = 8
+
 export interface EvaluationCacheService {
   cacheEvaluationResultByFootprint<Source, Result>(
     jso: Source,
@@ -30,15 +32,47 @@ export const createEvaluationCacheService: () => EvaluationCacheService = () => 
   }
 
   const uniqueInstancesFootprint = (jso: unknown): Footprint => {
-    const rawItems = isArray(jso) ? jso.map(instanceMap => instanceToFootprint(instanceMap)) : [instanceToFootprint(jso)]
-    const usedItems = new Set(rawItems)
-    return rawItems.reduceRight((collector, currentValue) => {
-      if (usedItems.has(currentValue)) {
-        collector.push(currentValue)
-        usedItems.delete(currentValue)
+    if (!isArray(jso)) {
+      return instanceToFootprint(jso)
+    }
+    const length = jso.length
+    if (length === 0) {
+      return ''
+    }
+    if (length === 1) {
+      return instanceToFootprint(jso[0])
+    }
+    const ids: Footprint[] = new Array(length)
+    for (let i = 0; i < length; i++) {
+      ids[i] = instanceToFootprint(jso[i])
+    }
+    if (length <= SMALL_FOOTPRINT_ARRAY_THRESHOLD) {
+      let footprint = ''
+      for (let i = length - 1; i >= 0; i--) {
+        const id = ids[i]
+        let isDuplicate = false
+        for (let k = i + 1; k < length; k++) {
+          if (ids[k] === id) {
+            isDuplicate = true
+            break
+          }
+        }
+        if (!isDuplicate) {
+          footprint = footprint === '' ? id : `${footprint},${id}`
+        }
       }
-      return collector
-    }, [] as Footprint[]).join()
+      return footprint
+    }
+    const seen = new Set<Footprint>()
+    const unique: Footprint[] = []
+    for (let i = length - 1; i >= 0; i--) {
+      const id = ids[i]
+      if (!seen.has(id)) {
+        seen.add(id)
+        unique.push(id)
+      }
+    }
+    return unique.join(',')
   }
 
   function cacheEvaluationResultByFootprint<Source, Result>(jso: Source, evaluate: (jso: Source) => Result, cyclicGuardResult?: Result, mergeResultWithGuard?: (result: Result, guard: Result) => Result): Result {
