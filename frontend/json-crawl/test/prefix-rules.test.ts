@@ -1,8 +1,13 @@
 import { getNodeRules } from '../src/rules'
 import { CrawlRules } from '../src/types'
+import { anyArrayKeys } from '../src/utils'
 
 type TestRules = {
   rule?: string
+  globalFlag?: boolean
+  localFlag?: boolean
+  prefixFlag?: boolean
+  specificFlag?: boolean
   keyWas?: any
   valueWas?: any
 }
@@ -103,4 +108,117 @@ describe('Prefix Rules', () => {
       valueWas: 'someValue'
     })
   })
-}) 
+
+  it('memoizes merged rule views while preserving rule priority and global propagation', () => {
+    const globalRule = { rule: 'global', globalFlag: true }
+    const localRule = { rule: 'local', localFlag: true }
+    const prefixRule = { rule: 'prefix', prefixFlag: true }
+    const specificRule = { rule: 'specific', specificFlag: true }
+    const rules = {
+      '/**': globalRule,
+      '/*': localRule,
+      '/^': {
+        'x-': prefixRule,
+      },
+      '/x-custom': specificRule,
+    } as CrawlRules<TestRules>
+
+    const first = getNodeRules(rules, 'x-custom', ['x-custom'], 'a')
+    const second = getNodeRules(rules, 'x-custom', ['x-custom'], 'b')
+
+    expect(first).toBe(second)
+    expect(first).toEqual({
+      '/**': globalRule,
+      rule: 'specific',
+      globalFlag: true,
+      localFlag: true,
+      prefixFlag: true,
+      specificFlag: true,
+    })
+
+    const localFirst = getNodeRules(rules, 'other1', ['other1'], 1)
+    const localSecond = getNodeRules(rules, 'other2', ['other2'], 2)
+    expect(localFirst).toBe(localSecond)
+    expect(localFirst).toEqual({
+      '/**': globalRule,
+      rule: 'local',
+      globalFlag: true,
+      localFlag: true,
+    })
+  })
+
+  it('keeps dynamic global rule functions isolated per returned rule object', () => {
+    const firstGlobal = { rule: 'first', globalFlag: true }
+    const secondGlobal = { rule: 'second', globalFlag: true }
+    const globalFn = ({ value }: { value: unknown }) => (value === 1 ? firstGlobal : secondGlobal)
+    const rules = {
+      '/**': globalFn,
+      '/*': { localFlag: true },
+    } as CrawlRules<TestRules>
+
+    const view1a = getNodeRules(rules, 'a', ['a'], 1)
+    const view1b = getNodeRules(rules, 'b', ['b'], 1)
+    const view2 = getNodeRules(rules, 'a', ['a'], 2)
+
+    expect(view1a).toBe(view1b)
+    expect(view1a).not.toBe(view2)
+    expect(view1a?.['/**']).toBe(globalFn)
+    expect(view1a?.rule).toBe('first')
+    expect(view2?.rule).toBe('second')
+  })
+
+  it('preserves subtree /** override over parent global rules', () => {
+    const parentGlobal = { rule: 'parent', globalFlag: true }
+    const childGlobal = { rule: 'child', globalFlag: false }
+    const rules = {
+      '/**': parentGlobal,
+      '/nested': {
+        '/**': childGlobal,
+        specificFlag: true,
+      },
+    } as CrawlRules<TestRules>
+
+    const nested = getNodeRules(rules, 'nested', ['nested'], {})
+    expect(nested?.['/**']).toBe(childGlobal)
+    expect(nested?.specificFlag).toBe(true)
+
+    const grandchild = getNodeRules(nested, 'leaf', ['nested', 'leaf'], 'v')
+    expect(grandchild).toEqual({
+      '/**': childGlobal,
+      rule: 'child',
+      globalFlag: false,
+    })
+  })
+
+  it('memoizes merged non-global rule views without /**', () => {
+    const rules = {
+      '/*': { rule: 'local', localFlag: true },
+      '/^': {
+        'x-': { rule: 'prefix', prefixFlag: true },
+      },
+      '/x-exact': { rule: 'specific', specificFlag: true },
+    } as CrawlRules<TestRules>
+
+    const first = getNodeRules(rules, 'x-exact', ['x-exact'], 'v1')
+    const second = getNodeRules(rules, 'x-exact', ['x-exact'], 'v2')
+    expect(first).toBe(second)
+    expect(first).toEqual({
+      rule: 'specific',
+      localFlag: true,
+      prefixFlag: true,
+      specificFlag: true,
+    })
+  })
+
+  it('returns numeric, negative, non-numeric, and symbol keys from anyArrayKeys', () => {
+    const sym = Symbol('meta')
+    const arr: unknown[] = []
+    arr[0] = 'a'
+    arr[3] = 'b'
+    ;(arr as unknown as Record<PropertyKey, unknown>)['-2'] = 'neg'
+    ;(arr as unknown as Record<PropertyKey, unknown>)['custom'] = 'str'
+    ;(arr as unknown as Record<PropertyKey, unknown>)[sym] = 'symVal'
+
+    expect(anyArrayKeys(arr)).toEqual([0, 3, -2, 'custom', sym])
+  })
+})

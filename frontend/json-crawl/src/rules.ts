@@ -1,4 +1,17 @@
-import type { CrawlChildType, CrawlRules, CrawlRulesKey, JsonPath, CrawlPrefixRules } from './types'
+import type { CrawlChildType, CrawlPrefixRules, CrawlRules, CrawlRulesKey, JsonPath } from './types'
+
+type MergedRuleViewCacheLevel3 = WeakMap<object, CrawlRules<Record<string, unknown>>>
+type MergedRuleViewCacheLevel2 = WeakMap<object, MergedRuleViewCacheLevel3>
+type MergedRuleViewCacheLevel1 = WeakMap<object, MergedRuleViewCacheLevel2>
+type MergedRuleViewCacheLevel0 = WeakMap<object, MergedRuleViewCacheLevel1>
+type GlobalMergedRuleViewCache = WeakMap<object, MergedRuleViewCacheLevel0>
+
+const MISSING_RULE_PART: object = {}
+const EMPTY_RULE_PART: Record<string, never> = {}
+
+const prefixKeysCache = new WeakMap<object, string[]>()
+const globalMergedRuleViews: GlobalMergedRuleViewCache = new WeakMap()
+const nonGlobalMergedRuleViews: MergedRuleViewCacheLevel1 = new WeakMap()
 
 export const getNodeRules = <R extends {} = {}>(
   rules: CrawlRules<R> | undefined,
@@ -13,26 +26,19 @@ export const getNodeRules = <R extends {} = {}>(
   const keyString = key.toString()
   const rulesKey: CrawlRulesKey = `/${keyString}`
 
-  const globalRules = (typeof rules['/**'] === 'function' ? rules['/**']({ key, path: [...path], value }) : rules['/**']) as CrawlRules<R> | undefined
+  const rawGlobalRules = rules['/**']
+  const globalRules = (typeof rawGlobalRules === 'function' ? rawGlobalRules({ key, path: [...path], value }) : rawGlobalRules) as CrawlRules<R> | undefined
   const localRules = (typeof rules['/*'] === 'function' ? rules['/*']({ key, path: [...path], value }) : rules['/*']) as CrawlRules<R> | undefined
 
   // Extract and process prefix rules
   let prefixRules: CrawlRules<R> | undefined
-  if (rules['/^']) {
-    const prefixRulesMap = (typeof rules['/^'] === 'function' ? rules['/^']({ key, path: [...path], value }) : rules['/^']) as CrawlPrefixRules<R> | undefined
+  const rawPrefixRules = rules['/^']
+  if (rawPrefixRules) {
+    const prefixRulesMap = (typeof rawPrefixRules === 'function' ? rawPrefixRules({ key, path: [...path], value }) : rawPrefixRules) as CrawlPrefixRules<R> | undefined
 
     if (prefixRulesMap) {
-      // Find all matching prefixes
-      const matchingPrefixes = Object.keys(prefixRulesMap).filter(prefix =>
-        prefix.length > 0 && keyString.startsWith(prefix)
-      )
-
-      // Select the longest matching prefix (most specific)
-      if (matchingPrefixes.length > 0) {
-        const longestPrefix = matchingPrefixes.reduce((longest, current) =>
-          current.length > longest.length ? current : longest
-        )
-
+      const longestPrefix = findLongestMatchingPrefix(prefixRulesMap, keyString)
+      if (longestPrefix !== undefined) {
         const prefixRule = prefixRulesMap[longestPrefix]
         prefixRules = (typeof prefixRule === 'function' ? prefixRule({ key, path: [...path], value }) : prefixRule) as CrawlRules<R>
       }
@@ -46,22 +52,23 @@ export const getNodeRules = <R extends {} = {}>(
     return
   }
 
-  let matchedRules: CrawlRules<R> | undefined = typeof node === 'function' ? node({ key, path: [...path], value }) : node
+  const matchedRules = (typeof node === 'function' ? node({ key, path: [...path], value }) : node) as CrawlRules<R> | undefined
 
-  // Apply rules in reverse priority order so higher priority rules override lower ones
-  // matchedRules starts as specific rules (highest priority)
-  
-  if (prefixRules) {
-    matchedRules = { ...prefixRules, ...(matchedRules ?? {}) }
-  }  
-  if (localRules) {
-    matchedRules = { ...localRules, ...(matchedRules ?? {}) }
-  }
   if (globalRules) {
-    return { '/**': rules['/**'], ...globalRules, ...(matchedRules ?? {}) }
+    return getMergedGlobalRuleView(rawGlobalRules, globalRules, localRules, prefixRules, matchedRules)
   }
 
-  return matchedRules
+  if (!prefixRules && !localRules) {
+    return matchedRules
+  }
+  if (!localRules && !matchedRules) {
+    return prefixRules
+  }
+  if (!prefixRules && !matchedRules) {
+    return localRules
+  }
+
+  return getMergedLocalRuleView(localRules, prefixRules, matchedRules)
 }
 
 export const mergeRules = <T extends {}, R extends {} = {}>(rules: CrawlRules<R>[]): CrawlRules<R> => {
@@ -91,4 +98,113 @@ export const mergeRules = <T extends {}, R extends {} = {}>(rules: CrawlRules<R>
   }
 
   return _rules
+}
+
+function isWeakMapKey(value: unknown): value is object {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function'
+}
+
+function getOrCreateWeakMap<V extends WeakMap<object, unknown>>(
+  cache: WeakMap<object, V>,
+  key: object,
+): V {
+  let subCache = cache.get(key)
+  if (!subCache) {
+    subCache = new WeakMap() as V
+    cache.set(key, subCache)
+  }
+  return subCache
+}
+
+function findLongestMatchingPrefix(prefixRulesMap: object, key: string): string | undefined {
+  let sortedPrefixes = prefixKeysCache.get(prefixRulesMap)
+  if (!sortedPrefixes) {
+    sortedPrefixes = Object.keys(prefixRulesMap)
+      .filter((prefix) => prefix.length > 0)
+      .sort((a, b) => b.length - a.length)
+    prefixKeysCache.set(prefixRulesMap, sortedPrefixes)
+  }
+  for (let i = 0; i < sortedPrefixes.length; i++) {
+    const prefix = sortedPrefixes[i]
+    if (key.startsWith(prefix)) {
+      return prefix
+    }
+  }
+  return undefined
+}
+
+function getMergedGlobalRuleView<R extends {} = {}>(
+  rawGlobalRules: unknown,
+  globalRules: CrawlRules<R>,
+  localRules: CrawlRules<R> | undefined,
+  prefixRules: CrawlRules<R> | undefined,
+  matchedRules: CrawlRules<R> | undefined,
+): CrawlRules<R> {
+  const localKey = localRules ?? MISSING_RULE_PART
+  const prefixKey = prefixRules ?? MISSING_RULE_PART
+  const matchedKey = matchedRules ?? MISSING_RULE_PART
+
+  if (
+    isWeakMapKey(rawGlobalRules) &&
+    isWeakMapKey(globalRules) &&
+    isWeakMapKey(localKey) &&
+    isWeakMapKey(prefixKey) &&
+    isWeakMapKey(matchedKey)
+  ) {
+    const byGlobal = getOrCreateWeakMap(globalMergedRuleViews, rawGlobalRules)
+    const byLocal = getOrCreateWeakMap(byGlobal, globalRules)
+    const byPrefix = getOrCreateWeakMap(byLocal, localKey)
+    const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
+    let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
+    if (!view) {
+      view = {
+        '/**': rawGlobalRules,
+        ...globalRules,
+        ...(localRules ?? EMPTY_RULE_PART),
+        ...(prefixRules ?? EMPTY_RULE_PART),
+        ...(matchedRules ?? EMPTY_RULE_PART),
+      } as CrawlRules<R>
+      byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
+    }
+    return view
+  }
+
+  return {
+    '/**': rawGlobalRules,
+    ...globalRules,
+    ...(localRules ?? EMPTY_RULE_PART),
+    ...(prefixRules ?? EMPTY_RULE_PART),
+    ...(matchedRules ?? EMPTY_RULE_PART),
+  } as CrawlRules<R>
+}
+
+function getMergedLocalRuleView<R extends {} = {}>(
+  localRules: CrawlRules<R> | undefined,
+  prefixRules: CrawlRules<R> | undefined,
+  matchedRules: CrawlRules<R> | undefined,
+): CrawlRules<R> {
+  const localKey = localRules ?? MISSING_RULE_PART
+  const prefixKey = prefixRules ?? MISSING_RULE_PART
+  const matchedKey = matchedRules ?? MISSING_RULE_PART
+
+  if (isWeakMapKey(localKey) && isWeakMapKey(prefixKey) && isWeakMapKey(matchedKey)) {
+    const byPrefix = getOrCreateWeakMap(nonGlobalMergedRuleViews, localKey)
+    const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
+    let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
+    if (!view) {
+      view = {
+        ...(localRules ?? EMPTY_RULE_PART),
+        ...(prefixRules ?? EMPTY_RULE_PART),
+        ...(matchedRules ?? EMPTY_RULE_PART),
+      } as CrawlRules<R>
+      byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
+    }
+    return view
+  }
+
+  return {
+    ...(localRules ?? EMPTY_RULE_PART),
+    ...(prefixRules ?? EMPTY_RULE_PART),
+    ...(matchedRules ?? EMPTY_RULE_PART),
+  } as CrawlRules<R>
 }
