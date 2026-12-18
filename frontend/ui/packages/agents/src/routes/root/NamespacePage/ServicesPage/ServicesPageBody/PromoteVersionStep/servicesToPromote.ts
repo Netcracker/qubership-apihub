@@ -97,7 +97,7 @@ type SnapshotService = Readonly<{
 }>
 
 /**
- * Leaves out a snapshot whose own publication failed: its details are read by its name, so the server would return
+ * Leaves out a snapshot whose own publication failed: its details are read by its name, so the backend would return
  * those of an earlier snapshot with that name.
  */
 export function getSnapshotsWithDetails(

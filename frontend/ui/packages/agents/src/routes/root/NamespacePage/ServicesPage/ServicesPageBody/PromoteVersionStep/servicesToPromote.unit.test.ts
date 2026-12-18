@@ -52,12 +52,14 @@ describe('servicesToPromote', () => {
         createService('service-a'),
         createService('service-b'),
         createService('service-n', false),
+        createService('service-r'),
         createService('service-u'),
         createService('service-x'),
       ],
       snapshotPublications: [
         createSnapshotPublication(1, BASELINE_VERSION, ['service-b', 'service-x']),
         createSnapshotPublication(2, NO_PREVIOUS_VERSION_OPTION, ['service-a', 'service-n']),
+        createSnapshotPublication(3, BASELINE_VERSION, ['service-r']),
       ],
       allPublishDetails: [
         createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
@@ -66,6 +68,8 @@ describe('servicesToPromote', () => {
         createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
         createPublishDetails('service-n-publish', COMPLETE_PUBLISH_STATUS),
         createPublishDetails('snapshot-2-publish', COMPLETE_PUBLISH_STATUS),
+        createPublishDetails('service-r-publish', COMPLETE_PUBLISH_STATUS),
+        createPublishDetails('snapshot-3-publish', RUNNING_PUBLISH_STATUS),
       ],
       snapshotPublicationInfos: new Map(),
     })
@@ -153,7 +157,7 @@ describe('servicesToPromote', () => {
       createPublishDetails('service-c-publish', COMPLETE_PUBLISH_STATUS),
       createPublishDetails('snapshot-2-publish', RUNNING_PUBLISH_STATUS),
       createPublishDetails('service-d-publish', ERROR_PUBLISH_STATUS),
-      createPublishDetails('snapshot-3-publish', ERROR_PUBLISH_STATUS),
+      createPublishDetails('snapshot-3-publish', COMPLETE_PUBLISH_STATUS),
       createPublishDetails('service-e-publish', COMPLETE_PUBLISH_STATUS),
       createPublishDetails('snapshot-4-publish', ERROR_PUBLISH_STATUS),
     ])).toEqual([snapshotPublications[0]])
