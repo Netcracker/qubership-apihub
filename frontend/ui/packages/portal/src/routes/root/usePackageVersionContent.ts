@@ -1,4 +1,4 @@
-import type { QueryKey, UseQueryOptions } from '@tanstack/react-query'
+import type { QueryKey } from '@tanstack/react-query'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Key, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type {
@@ -7,7 +7,6 @@ import type {
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-contents'
 import type { InvalidateQuery, IsLoading, RefetchQuery } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
-import { DEFAULT_REFETCH_INTERVAL } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import {
   getPackageVersionContent, PACKAGE_VERSION_CONTENT_QUERY_KEY,
   toPackageVersionContent,
@@ -109,17 +108,4 @@ export function useAsyncInvalidatePackageVersionContentByVersion(): InvalidateQu
 
 function hasVersionKeyIn(queryKey: QueryKey, versionKey: Key): boolean {
   return queryKey.some(queryKeyPart => queryKeyPart === versionKey)
-}
-
-export function getCurrentPackageVersionContent(
-  packageKey: Key,
-  versionKey: Key,
-): UseQueryOptions<PackageVersionContentDto, Error, PackageVersionContent> {
-  return {
-    queryKey: [PACKAGE_VERSION_CONTENT_QUERY_KEY],
-    queryFn: ({ signal }) => getPackageVersionContent(packageKey, versionKey, signal),
-    select: toPackageVersionContent,
-    enabled: !!packageKey && !!versionKey && versionKey !== SPECIAL_VERSION_KEY,
-    refetchInterval: DEFAULT_REFETCH_INTERVAL,
-  }
 }

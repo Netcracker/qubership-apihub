@@ -1,16 +1,18 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { PortalPage } from '@portal/pages/PortalPage'
+import { createApihubTDM } from '@services/test-data-manager'
+import { TEST_USER_1 } from '@test-data'
 import { OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION, SHORT_EXPECT, SHORT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import { VERSION_OPERATIONS_TAB_REST } from '@portal/entities'
 import { PK_REV_VAR, V_P_PKG_REV_1_N } from '@test-data/portal'
 
-test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () => {
+test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
 
   const testPackage = PK_REV_VAR
   const testVersion = V_P_PKG_REV_1_N
 
-  test('[P-COPR-3.1] Outdated revision notification on the "Contracts" tab',
+  test('[P-COPR-3.1] Publication notification on the "Contracts" tab',
     {
       tag: ['@smoke', '@flaky'],
       annotation: [
@@ -22,42 +24,56 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
 
-      await test.step('With "Yes" button clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
-
-        await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
-        })
-
-        await versionPage.contractsTab.click()
-
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
-
-        await oldRevisionDialog.yesBtn.click()
-
-        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
       })
 
-      await test.step('With "Cancel" button clicking', async () => {
+      await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.contractsTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
+        await expect(notification.mainLocator).toContainText('New revision published')
 
-        await oldRevisionDialog.cancelBtn.click()
+        await notification.revisionLnk.click()
+
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
+        await expect(notification.mainLocator).not.toBeVisible()
+      })
+
+      await test.step('With "Close" button clicking', async () => {
+        await portalPage.gotoPackage(testPackage)
+
+        await test.step('Publish new revision', async () => {
+          await tdmUser1.publishVersion(testVersion)
+        })
+
+        await versionPage.contractsTab.click()
+
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
+
+        await notification.closeBtn.click()
 
         await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(notification.mainLocator).not.toBeVisible()
       })
     })
 
-  test.skip('[P-COPR-3.2] Outdated revision notification on the "API Changes" tab',
+  test.skip('[P-COPR-3.2] Publication notification on the "API Changes" tab',
     {
       tag: ['@flaky'],
       annotation: [
@@ -70,42 +86,53 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
 
-      await test.step('With "Yes" button clicking', async () => {
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
+      await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.apiChangesTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.yesBtn.click()
+        await notification.revisionLnk.click()
 
         await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
 
-      await test.step('With "Cancel" button clicking', async () => {
+      await test.step('With "Close" button clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.apiChangesTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.cancelBtn.click()
+        await notification.closeBtn.click()
 
         await expect(versionPage.toolbar.versionSlt).toContainText('@')
       })
     })
 
-  test.skip('[P-COPR-3.3] Outdated revision notification on the "Deprecated" tab',
+  test.skip('[P-COPR-3.3] Publication notification on the "Deprecated" tab',
     {
       tag: ['@flaky'],
       annotation: [
@@ -118,42 +145,53 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
 
-      await test.step('With "Yes" button clicking', async () => {
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
+      await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.deprecatedTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.yesBtn.click()
+        await notification.revisionLnk.click()
 
         await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
 
-      await test.step('With "Cancel" button clicking', async () => {
+      await test.step('With "Close" button clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.deprecatedTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.cancelBtn.click()
+        await notification.closeBtn.click()
 
         await expect(versionPage.toolbar.versionSlt).toContainText('@')
       })
     })
 
-  test('[P-COPR-3.4] Outdated revision notification on the "Documents" tab',
+  test('[P-COPR-3.4] Publication notification on the "Documents" tab',
     {
       tag: ['@flaky'],
       annotation: [
@@ -165,42 +203,53 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
 
-      await test.step('With "Yes" button clicking', async () => {
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
+      await test.step('With revision link clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.documentsTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.yesBtn.click()
+        await notification.revisionLnk.click()
 
         await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
 
-      await test.step('With "Cancel" button clicking', async () => {
+      await test.step('With "Close" button clicking', async () => {
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.documentsTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        const notification = publicationNotifications.notification()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.cancelBtn.click()
+        await notification.closeBtn.click()
 
         await expect(versionPage.toolbar.versionSlt).toContainText('@')
       })
     })
 
-  test('[P-COPR-3.5] Outdated revision notification on the "Overview" tab',
+  test('[P-COPR-3.5] Publication notification on the "Overview" tab',
     {
       tag: ['@flaky'],
       annotation: [
@@ -212,52 +261,63 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
 
-      await test.step('With "Yes" button clicking', async () => {
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
+
+      await test.step('With revision link clicking', async () => {
         await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await portalPage.waitForTimeout(SHORT_TIMEOUT)
-        if (await oldRevisionDialog.yesBtn.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
+        const notification = publicationNotifications.notification()
+        if (await notification.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
           return
         }
 
         await versionPage.overviewTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.yesBtn.click()
+        await notification.revisionLnk.click()
 
         await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
 
-      await test.step('With "Cancel" button clicking', async () => {
+      await test.step('With "Close" button clicking', async () => {
         await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await portalPage.waitForTimeout(SHORT_TIMEOUT)
-        if (await oldRevisionDialog.yesBtn.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
+        const notification = publicationNotifications.notification()
+        if (await notification.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
           return
         }
 
         await versionPage.overviewTab.click()
 
-        await expect(oldRevisionDialog.yesBtn).toBeVisible()
+        await expect(notification.mainLocator).toBeVisible()
 
-        await oldRevisionDialog.cancelBtn.click()
+        await notification.closeBtn.click()
 
         await expect(versionPage.toolbar.versionSlt).toContainText('@')
       })
     })
 
-  test('[P-COPR-3.6] Outdated revision notification on the "Settings" page',
+  test('[P-COPR-3.6] Publication notification on the "Settings" page',
     {
       tag: ['@smoke', '@flaky'],
       annotation: [
@@ -269,24 +329,34 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await test.step('Settings page', async () => {
 
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.toolbar.settingsBtn.click()
         await portalPage.waitForTimeout(SHORT_EXPECT)
 
-        await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+        // The publication notification is global: it is shown on the package settings page too
+        await expect(publicationNotifications.notification().mainLocator).toBeVisible()
       })
     })
 
-  test('[P-COPR-3.7] Outdated revision notification on the "Comparison" page',
+  test('[P-COPR-3.7] Publication notification on the "Comparison" page',
     {
       tag: ['@smoke', '@flaky'],
       annotation: [
@@ -298,14 +368,24 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog, compareSelectDialog } = versionPage
+      const { compareSelectDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await test.step('Comparison page', async () => {
 
         await portalPage.gotoPackage(testPackage)
 
         await test.step('Publish new revision', async () => {
-          await apihubTDM.publishVersion(testVersion)
+          await tdmUser1.publishVersion(testVersion)
         })
 
         await versionPage.toolbar.compareMenu.click()
@@ -315,11 +395,12 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
         await portalPage.waitForTimeout(SHORT_EXPECT)
 
-        await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+        // The publication notification is global: it is shown on the comparison page too
+        await expect(publicationNotifications.notification().mainLocator).toBeVisible()
       })
     })
 
-  test('[P-COPR-3.8-N] Outdated revision notification on the "Contracts" tab (Negative)',
+  test('[P-COPR-3.8-N] Publication notification on the "Contracts" tab when a specific revision is opened',
     {
       tag: '@smoke',
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
@@ -328,22 +409,34 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.contractsTab.click()
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      // The notification is informational and does not navigate away from the opened revision
+      const notification = publicationNotifications.notification()
+      await expect(notification.mainLocator).toBeVisible()
+      await expect(versionPage.toolbar.versionSlt).toContainText('@1')
     })
 
-  test('[P-COPR-3.9-N] Outdated revision notification on the "API Changes" tab (Negative)',
+  test('[P-COPR-3.9-N] Publication notification on the "API Changes" tab when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -351,22 +444,31 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.apiChangesTab.click()
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 
-  test('[P-COPR-3.10-N] Outdated revision notification on the "Deprecated" tab (Negative)',
+  test('[P-COPR-3.10-N] Publication notification on the "Deprecated" tab when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -374,22 +476,31 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.deprecatedTab.click()
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 
-  test('[P-COPR-3.11-N] Outdated revision notification on the "Documents" tab (Negative)',
+  test('[P-COPR-3.11-N] Publication notification on the "Documents" tab when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -397,22 +508,31 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.documentsTab.click()
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 
-  test('[P-COPR-3.12-N] Outdated revision notification on the "Overview" tab (Negative)',
+  test('[P-COPR-3.12-N] Publication notification on the "Overview" tab when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -420,23 +540,32 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` },
         VERSION_OPERATIONS_TAB_REST)
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.overviewTab.click()
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 
-  test('[P-COPR-3.13-N] Outdated revision notification on the "Settings" page (Negative)',
+  test('[P-COPR-3.13-N] Publication notification on the "Settings" page when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -444,21 +573,30 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.toolbar.settingsBtn.click()
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 
-  test('[P-COPR-3.14-N] Outdated revision notification on the "Comparison" page (Negative)',
+  test('[P-COPR-3.14-N] Publication notification on the "Comparison" page when a specific revision is opened',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8412` },
     },
@@ -466,12 +604,22 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       const portalPage = new PortalPage(page)
       const { versionPackagePage: versionPage } = portalPage
-      const { oldRevisionDialog, compareSelectDialog } = versionPage
+      const { compareSelectDialog } = versionPage
+      const { publicationNotifications } = versionPage
+
+      // The events contract does not deliver a publication to its author (PR #1192), so the
+      // collaborator publishes while the sysadmin browser observes.
+      const tdmUser1 = await createApihubTDM(TEST_USER_1)
+      await apihubTDM.addMembersToPackage({
+        packageId: testPackage.packageId,
+        emails: [TEST_USER_1.email],
+        roleIds: ['editor'],
+      })
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
       await test.step('Publish new revision', async () => {
-        await apihubTDM.publishVersion(testVersion)
+        await tdmUser1.publishVersion(testVersion)
       })
 
       await versionPage.toolbar.compareMenu.click()
@@ -481,6 +629,6 @@ test.describe('13.1.1.2 Package revisions (Outdated revision notification)', () 
 
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
-      await expect(oldRevisionDialog.yesBtn).not.toBeVisible()
+      await expect(publicationNotifications.notification().mainLocator).toBeVisible()
     })
 })

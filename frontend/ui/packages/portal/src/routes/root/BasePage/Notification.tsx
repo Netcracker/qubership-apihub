@@ -1,121 +1,148 @@
 import type { FC, ReactElement } from 'react'
 import * as React from 'react'
-import { memo, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 import { useEvent } from 'react-use'
-import type { ButtonType, LinkType, NotificationDetail } from '../../EventBusProvider'
+import type { NotificationDetail } from '../../EventBusProvider'
 import {
   SHOW_ERROR_NOTIFICATION,
   SHOW_INFO_NOTIFICATION,
+  SHOW_NOTIFICATION,
   SHOW_SUCCESS_NOTIFICATION,
   SHOW_WARNING_NOTIFICATION,
   useEventBus,
 } from '../../EventBusProvider'
-import { Box, Button, IconButton, Link, Slide, Snackbar, SnackbarContent, Typography } from '@mui/material'
+import { Box, Button, IconButton, Link, Paper, Typography } from '@mui/material'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import InfoIcon from '@mui/icons-material/Info'
 import { YellowWarningIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningIcon'
+import { ActivityMessageContent } from '@portal/components/ActivityMessageContent'
+import type { QueuedNotification } from './notificationsQueue'
+import { dismissNotification, enqueueNotification } from './notificationsQueue'
 
+// The global notification stack: success/error/info/warning notifications and publication notifications
+// share one queue (max 3 visible, the newest on top), so they can never overlap each other.
 export const Notification: FC = memo(() => {
-  const [open, setOpen] = useState(false)
-  const [message, setMessage] = useState('')
-  const [link, setLink] = useState<LinkType>()
-  const [title, setTitle] = useState('')
-  const [type, setType] = useState<NotificationType>(SUCCESS_NOTIFICATION_TYPE)
-  const [button, setButton] = useState<ButtonType>()
+  const [state, setState] = useState({ visible: [] as QueuedNotification[], queued: [] as QueuedNotification[] })
+  const idRef = useRef(0)
+  const nextId = useCallback((): string => `notification-${++idRef.current}`, [])
 
-  useEvent(SHOW_SUCCESS_NOTIFICATION, ({ detail: { title = 'Success', message, link, button } }) => {
-    setType(SUCCESS_NOTIFICATION_TYPE)
-    setTitle(title)
-    setMessage(message)
-    setLink(link)
-    setOpen(true)
-    setButton(button)
+  const push = useCallback((notification: Omit<QueuedNotification, 'id'> & { id?: string }) => {
+    const { id, ...rest } = notification
+    setState(current => enqueueNotification(current, { ...rest, id: id ?? nextId() }))
+  }, [nextId])
+
+  const dismiss = useCallback((notificationId: string) => {
+    setState(current => dismissNotification(current, notificationId))
+  }, [])
+
+  useEvent(SHOW_SUCCESS_NOTIFICATION, ({ detail: { title = 'Success', message, link, button } }: CustomEvent<NotificationDetail>) => {
+    push({ severity: SUCCESS_NOTIFICATION_TYPE, title: title, message: message, link: link, button: button })
   })
 
-  useEvent(SHOW_ERROR_NOTIFICATION, ({
-    detail: {
-      title = 'Error',
-      message = 'Something went wrong',
-      link,
-      button,
-    },
-  }) => {
-    setType(ERROR_NOTIFICATION_TYPE)
-    setTitle(title)
-    setMessage(message)
-    setLink(link)
-    setOpen(true)
-    setButton(button)
+  useEvent(SHOW_ERROR_NOTIFICATION, ({ detail: { title = 'Error', message = 'Something went wrong', link, button } }: CustomEvent<NotificationDetail>) => {
+    push({ severity: ERROR_NOTIFICATION_TYPE, title: title, message: message, link: link, button: button })
   })
 
-  useEvent(SHOW_INFO_NOTIFICATION, ({ detail: { message, link, button } }) => {
-    setType(INFO_NOTIFICATION_TYPE)
-    setTitle('')
-    setMessage(message)
-    setLink(link)
-    setOpen(true)
-    setButton(button)
+  useEvent(SHOW_INFO_NOTIFICATION, ({ detail: { title = '', message, link, button } }: CustomEvent<NotificationDetail>) => {
+    push({ severity: INFO_NOTIFICATION_TYPE, title: title, message: message, link: link, button: button })
   })
 
-  useEvent(SHOW_WARNING_NOTIFICATION, ({ detail: { message, link, button } }) => {
-    setType(WARNING_NOTIFICATION_TYPE)
-    setTitle('')
-    setMessage(message)
-    setLink(link)
-    setOpen(true)
-    setButton(button)
+  useEvent(SHOW_WARNING_NOTIFICATION, ({ detail: { title = '', message, link, button } }: CustomEvent<NotificationDetail>) => {
+    push({ severity: WARNING_NOTIFICATION_TYPE, title: title, message: message, link: link, button: button })
   })
 
-  if (!open) {
-    return null
-  }
+  useEvent(SHOW_NOTIFICATION, ({ detail }: CustomEvent<QueuedNotification>) => {
+    push(detail)
+  })
 
   return (
-    <Snackbar
-      open={open}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      TransitionComponent={(props) => <Slide {...props} direction="up"/>}
-      onClose={() => setOpen(false)}
+    <Box
       data-testid="Snackbar"
+      role="status"
+      aria-live="polite"
+      sx={{
+        position: 'fixed',
+        bottom: 24,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: (theme) => theme.zIndex.snackbar,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
+      }}
     >
-      <SnackbarContent
-        message={
-          <Box sx={{ display: 'flex' }}>
-            {NOTIFICATION_TYPE_ICON_MAP[type]}
-            <Box sx={{ display: 'flex', flexDirection: 'column', ml: 1, pr: 3, overflow: 'hidden' }}>
-              <Typography variant="subtitle1">{title}</Typography>
-              <Typography
-                variant="body2"
-                sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}
-              >
-                {message}
-              </Typography>
-              {link && <Link variant="subtitle2" href={link.href}>{link.name}</Link>}
-              {button &&
-                <Button
-                  sx={{ p: 0, mr: 'auto', minWidth: 0, display: 'inline-block' }}
-                  onClick={() => {
-                    button.onClick()
-                    setOpen(false)
-                  }}
-                >
-                  {button.title}
-                </Button>
-              }
-            </Box>
+      {state.visible.map(notification => (
+        <NotificationItem key={notification.id} notification={notification} onDismiss={dismiss}/>
+      ))}
+    </Box>
+  )
+})
 
-            <IconButton
-              sx={{ position: 'absolute', right: 8, top: 8, color: '#353C4E' }}
-              onClick={() => setOpen(false)}
+type NotificationItemProps = {
+  notification: QueuedNotification
+  onDismiss: (notificationId: string) => void
+}
+
+const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDismiss }) => {
+  const { id, severity, persistent, title, message, link, button, messageTemplate, links } = notification
+  const isPublication = messageTemplate !== undefined
+
+  return (
+    <Paper
+      elevation={6}
+      data-testid={isPublication ? 'PublicationNotification' : 'SimpleNotification'}
+      // Error notifications are announced immediately; everything else goes through the polite live region
+      // of the stack container.
+      role={severity === ERROR_NOTIFICATION_TYPE ? 'alert' : undefined}
+      sx={{ minWidth: 320, maxWidth: 480, position: 'relative', bgcolor: 'background.paper' }}
+    >
+      <Box sx={{ display: 'flex', p: 2, pr: 5 }}>
+        {SEVERITY_ICON_MAP[severity]}
+        <Box sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          {title &&
+            <Typography variant="subtitle1">
+              {title}
+            </Typography>
+          }
+          {message &&
+            <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+              {message}
+            </Typography>
+          }
+          {messageTemplate &&
+            <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+              <ActivityMessageContent
+                message={{ messageTemplate: messageTemplate, links: links }}
+                onLinkClick={() => onDismiss(id)}
+              />
+            </Typography>
+          }
+          {link && <Link variant="subtitle2" href={link.href}>{link.name}</Link>}
+          {button &&
+            <Button
+              sx={{ p: 0, mr: 'auto', minWidth: 0, display: 'inline-block' }}
+              onClick={() => {
+                button.onClick()
+                if (!persistent) {
+                  onDismiss(id)
+                }
+              }}
             >
-              <CloseOutlinedIcon fontSize="small"/>
-            </IconButton>
-          </Box>
-        }
-      />
-    </Snackbar>
+              {button.title}
+            </Button>
+          }
+        </Box>
+      </Box>
+      <IconButton
+        sx={{ position: 'absolute', right: 8, top: 8, color: '#353C4E' }}
+        onClick={() => onDismiss(id)}
+        data-testid={isPublication ? 'ClosePublicationNotification' : 'CloseOutlinedIcon'}
+      >
+        <CloseOutlinedIcon fontSize="small"/>
+      </IconButton>
+    </Paper>
   )
 })
 
@@ -150,7 +177,12 @@ export function useShowWarningNotification(): (detail: NotificationDetail) => vo
   return (detail: NotificationDetail) => showWarningNotification(detail)
 }
 
-const NOTIFICATION_TYPE_ICON_MAP: Record<NotificationType, ReactElement> = {
+export function useShowNotification(): (detail: QueuedNotification) => void {
+  const { showNotification } = useEventBus()
+  return (detail: QueuedNotification) => showNotification(detail)
+}
+
+const SEVERITY_ICON_MAP: Record<NotificationType, ReactElement> = {
   [SUCCESS_NOTIFICATION_TYPE]: <CheckCircleOutlinedIcon color="secondary" data-testid="SuccessIcon"/>,
   [ERROR_NOTIFICATION_TYPE]: <ErrorOutlinedIcon color="error" data-testid="ErrorIcon"/>,
   [INFO_NOTIFICATION_TYPE]: <InfoIcon color="primary" data-testid="InfoIcon"/>,
