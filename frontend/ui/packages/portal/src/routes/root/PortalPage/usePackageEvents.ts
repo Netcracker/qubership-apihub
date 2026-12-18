@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -24,9 +24,8 @@ type PackageInfo = Pick<Package, 'key' | 'name' | 'kind'>
 // The stream starts when the package object is loaded and is closed only when the package key (or its displayed
 // name/kind) changes or the route unmounts. The memo keeps the effect identity stable across package refetches, so
 // background refetches do not reconnect the stream.
-// The stream is also paused while the tab is hidden: an inactive tab holds an HTTP/1.1 connection slot without
-// showing notifications (the browser keeps the TCP connection of a frozen background tab open), and missed events
-// are accepted by design (the stream has no replay). The stream reconnects immediately when the tab becomes visible.
+// The tab-visibility pause (close the stream while the tab is hidden) is temporarily disabled for testing,
+// see the TODO in the hook body.
 // The dedup tracker survives package switches, so already shown events are not repeated.
 export function usePackageEvents(packageKey: Key | undefined, packageObject: Package | null): void {
   const queryClient = useQueryClient()
@@ -34,7 +33,11 @@ export function usePackageEvents(packageKey: Key | undefined, packageObject: Pac
   const trackerRef = useRef(new PublicationEventTracker())
   const showNotificationRef = useRef(showNotification)
   showNotificationRef.current = showNotification
-  const [isTabVisible, setIsTabVisible] = useState(() => document.visibilityState === 'visible')
+  // TODO: the tab-visibility pause is temporarily disabled for testing — the stream must stay connected in a
+  // background tab so the reconnect/notification behaviour there can be verified. Restore together with the
+  // visibilitychange listener below.
+  const isTabVisible = true
+  // const [isTabVisible, setIsTabVisible] = useState(() => document.visibilityState === 'visible')
   const packageInfoCacheRef = useRef<(PackageInfo & { info: PackageInfo }) | null>(null)
   const packageInfo = useMemo<PackageInfo | null>(() => {
     if (!packageObject) {
@@ -50,13 +53,13 @@ export function usePackageEvents(packageKey: Key | undefined, packageObject: Pac
     return info
   }, [packageObject])
 
-  useEffect(() => {
-    const onVisibilityChange = (): void => {
-      setIsTabVisible(document.visibilityState === 'visible')
-    }
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
-  }, [])
+  // useEffect(() => {
+  //   const onVisibilityChange = (): void => {
+  //     setIsTabVisible(document.visibilityState === 'visible')
+  //   }
+  //   document.addEventListener('visibilitychange', onVisibilityChange)
+  //   return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  // }, [])
 
   useEffect(() => {
     if (!packageKey || !packageInfo || !isTabVisible) {

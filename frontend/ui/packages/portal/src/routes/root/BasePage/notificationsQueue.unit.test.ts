@@ -10,6 +10,10 @@ function notification(id: string): QueuedNotification {
   }
 }
 
+function persistentNotification(id: string): QueuedNotification {
+  return { ...notification(id), persistent: true }
+}
+
 function state(ids: string[]): NotificationStackState {
   return { visible: ids.map(notification), queued: [] }
 }
@@ -48,5 +52,16 @@ describe('notifications queue', () => {
 
     expect(result.visible.map(({ id }) => id)).toEqual(['2', '1'])
     expect(result.queued).toEqual([])
+  })
+
+  it('stacks persistent notifications the same way as simple ones', () => {
+    let result = enqueueNotification(state(['3', '2']), persistentNotification('pub-1'))
+
+    expect(result.visible.map(({ id }) => id)).toEqual(['pub-1', '3', '2'])
+
+    result = enqueueNotification(result, notification('simple-1'))
+
+    expect(result.visible.map(({ id }) => id)).toEqual(['pub-1', '3', '2'])
+    expect(result.queued.map(({ id }) => id)).toEqual(['simple-1'])
   })
 })
