@@ -258,6 +258,7 @@ func (g *systemInfoServiceImpl) setDefaults() {
 	viper.SetDefault("s3Storage.migrationTimeouts.bulkDeleteMinutes", 180)    // 3 hours, covers the VACUUM FULL that follows deletion
 	viper.SetDefault("olric.discoveryMode", "local")
 	viper.SetDefault("olric.replicaCount", 1)
+	viper.SetDefault("olric.bindAddr", "0.0.0.0")
 	viper.SetDefault("olric.bindPort", 47375)
 	viper.SetDefault("olric.memberlistPort", 47376)
 	viper.SetDefault("cleanup.builds.schedule", "0 1 * * 0")              // at 01:00 AM on Sunday

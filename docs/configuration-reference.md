@@ -48,6 +48,19 @@ above when in doubt.
 **Kubernetes agent** (optional extension, not started by default Compose bundle): configured like the backend pattern —
 **`config.yaml`** from [`config.template.yaml`](../backend/agent/config.template.yaml), plus Ingress for **`agentUrl`**.
 
+### Backend Olric bind address
+
+When `olric.discoveryMode` is `local`, `olric.bindAddr` sets the IPv4 address for the Olric and Memberlist listeners
+and for their TCP port checks. The default is `0.0.0.0` (all IPv4 interfaces). In `lan` mode, Olric uses its existing
+cluster discovery settings.
+
+When running the backend directly on your workstation, set `olric.bindAddr` to `127.0.0.1` in the backend's
+`config.yaml` to keep its listeners on loopback as network interfaces change. If you run the API Linter on the same
+host, use `127.0.0.1` as the host in the linter's `technicalParameters.apihub.url` so it can find the backend's
+Memberlist listener. Keep the default in the Compose backend config so peers in other containers can connect.
+
+In Helm, the matching value is `qubershipApihubBackend.env.olric.bindAddr`; the chart defaults to `lan` mode.
+
 ---
 
 ## 2. Helm — mapping `values.yaml` → runtime (integration first)

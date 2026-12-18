@@ -152,7 +152,8 @@ type OlricConfig struct {
 	DiscoveryMode string
 	ReplicaCount  int
 	Namespace     string
-	// BindPort and MemberlistPort are the local-mode Olric ports; if busy, a random free port
+	BindAddr      string `validate:"ipv4"`
+	// BindPort and MemberlistPort are the local-mode Olric ports; if busy, an available port
 	// is used instead. Override to run multiple local instances of the service side by side
 	// (e.g. for manual testing).
 	BindPort       int
