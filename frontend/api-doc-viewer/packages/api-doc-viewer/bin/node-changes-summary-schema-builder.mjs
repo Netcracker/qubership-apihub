@@ -6,4 +6,5 @@ export {
   buildCase5Schema,
   buildCase6Schema,
   buildCase7Schema,
+  buildCase8Schema,
 } from "../src/stories/shared/node-changes-summary-schema-builder.ts";

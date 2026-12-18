@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { UpdatingOperations } from '../entities'
 import { useInvalidateVersionContent } from '../../../../../../usePackageVersionContent'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { EditOperationGroupContentDetails } from '@portal/routes/EventBusProvider'
 import { DEFAULT_API_TYPE } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
 import { portalRequestVoid } from '@portal/utils/requests'
@@ -77,9 +77,9 @@ async function updateOperationGroup(
   } = parameters
 
   const { description, template, operations, groupName: rawGroupName } = body
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
-  const groupName = encodeURIComponent(rawGroupName)
+  const packageId = packageKey
+  const versionId = versionKey
+  const groupName = rawGroupName
 
   const formData = new FormData()
   formData.append('groupName', rawGroupName)

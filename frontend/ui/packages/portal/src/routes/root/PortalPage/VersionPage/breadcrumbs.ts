@@ -1,5 +1,5 @@
 import { getGroupPath, getOverviewPath, getWorkspacePath } from '../../../NavigationProvider'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { Package, ParentPackage } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { DASHBOARD_KIND, GROUP_KIND, PACKAGE_KIND, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'

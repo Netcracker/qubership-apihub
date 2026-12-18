@@ -1,5 +1,5 @@
 import { useLocation } from 'react-use'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 export const COMPARE_MODE = 'compare'
 

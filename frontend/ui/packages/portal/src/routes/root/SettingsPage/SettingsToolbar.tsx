@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useCallback, useMemo } from 'react'
 import { Button } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 import { LARGE_TOOLBAR_SIZE, Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'

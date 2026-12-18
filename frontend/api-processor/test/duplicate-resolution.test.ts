@@ -12,20 +12,19 @@ import { NotificationMessage } from '../src/types/package/notifications'
  *
  * Which claimant is indexed, what each of them is told, and when the answer must not depend on the order the
  * config listed them in. An operation is identified by its api type and its id, so only documents of one api
- * type can contest an id, and the severity of the contest follows that type: AsyncAPI and a compared REST
- * difference an `Error`, GraphQL a `Warning`.
+ * type can contest an id, and the severity of the contest follows that type: AsyncAPI an `Error`, REST and
+ * GraphQL a `Warning`.
  *
- * A REST contest is judged by content as well: two documents that describe the id identically are not a
- * collision. The engine behind that is covered by `contested-operations.test.ts` and `rest-duplicates.test.ts`,
- * the build-level case by `operation-id-collisions.test.ts`.
+ * REST content comparison is temporarily disabled. Its implementation stays covered by
+ * `contested-operations.test.ts` and `rest-duplicates.test.ts` for when it is enabled again.
  *
  * What an `Error` then costs the document is `tolerant-publication.test.ts`; the category, severity and
  * release verdict of each duplicate diagnostic are rows in `notification-catalogue.test.ts`.
  */
 
 /**
- * The two REST documents that both derive `res-data-post`, differing in a response description so the content
- * check keeps the collision. The identical pair of the same shape is `duplicate-resolution`.
+ * The two REST documents that both derive `res-data-post`, differing in a response description.
+ * The identical pair of the same shape is `duplicate-resolution`.
  */
 const CONTESTED_PAIR = 'operation-id-collisions/same-path-different-documents'
 
@@ -384,12 +383,61 @@ describe('The editor preview agrees with the publication', () => {
 })
 
 /*
- * A REST collision is settled by comparing the documents that claim the id, and the preview has to settle it the
- * way a publication does, down to the text of the message. The rebuild has no built operations left to read —
- * the index keeps the winner of each id and nothing else — so the claim every document keeps carries the
- * metadata the comparison needs.
+ * REST collisions remain warnings while content comparison is disabled. Both a release publication and an
+ * incremental rebuild must report every claimant, regardless of differences between the documents.
  */
-describe('The editor preview compares the documents behind a REST collision', () => {
+// TODO(api-processor): remove this temporary warning suite when REST content comparison is enabled again.
+describe('The editor preview and publication warn about REST collisions', () => {
+  const files = [{ fileId: 'spec1.json' }, { fileId: 'spec2.json' }]
+  const filesWithNoBwcLabel = [{ fileId: 'spec1.json' }, { fileId: 'spec2.json', labels: ['apihub/x-api-kind: no-bwc'] }]
+  const message = 'Duplicated operationId \'res-data-post\' found in different documents: \'spec1\' and \'spec2\''
+
+  const collisionsIn = ({ notifications }: { notifications: NotificationMessage[] }): Array<Partial<NotificationMessage>> =>
+    notificationsInCategory(notifications, MESSAGE_CATEGORY.DuplicateOperationId)
+      .map(({ documentId, severity, message }) => ({ documentId, severity, message }))
+      .sort((left, right) => (left.documentId ?? '').localeCompare(right.documentId ?? ''))
+
+  test.each([
+    ['identical documents', 'duplicate-resolution', files],
+    ['different content', CONTESTED_PAIR, files],
+    // a label never reaches the operation subtree, so only the operation metadata tells the documents apart
+    ['different api kinds', 'duplicate-resolution', filesWithNoBwcLabel],
+    ['different api audiences', 'operation-id-collisions/same-path-different-api-audience', files],
+  ] as Array<[string, string, BuildConfig['files']]>)(
+    'should report what a publication reports for %s',
+    async (name, project, pairFiles) => {
+      const status = VERSION_STATUS.RELEASE
+      const registry = LocalRegistry.openPackage(project)
+      // the project is where the files are read from; `packageId` is where the version is published
+      const published = await registry.publish(project, {
+        packageId: `preview-parity/published/${name}`, version: 'v1', status, files: pairFiles,
+      })
+
+      const config = {
+        packageId: `preview-parity/previewed/${name}`,
+        version: 'v1',
+        status,
+        buildType: BUILD_TYPE.BUILD,
+        files: pairFiles,
+      } as BuildConfig
+      const editor = new Editor(project, config, {}, registry)
+      await editor.run()
+      // the rebuild is what grades from the claim lists; a first build grades from what it just built
+      const rebuilt = await editor.update(config, ['spec2.json'])
+
+      const expected = ['spec1', 'spec2'].map(documentId => ({ documentId, severity: MESSAGE_SEVERITY.Warning, message }))
+      expect(collisionsIn(published)).toEqual(expected)
+      expect(collisionsIn(rebuilt)).toEqual(expected)
+      // the smallest slug owns the id whether or not the documents agree
+      expect(operationOf(published, 'res-data-post').documentId).toBe('spec1')
+    },
+    90000,
+  )
+})
+
+// TODO(api-processor): enable this suite when restApiBuilder.compareContestedOperations is restored.
+// Keep these content-comparison expectations while the feature from PR #1012 is disabled.
+describe.skip('The editor preview compares the documents behind a REST collision', () => {
   const files = [{ fileId: 'spec1.json' }, { fileId: 'spec2.json' }]
   const filesWithNoBwcLabel = [{ fileId: 'spec1.json' }, { fileId: 'spec2.json', labels: ['apihub/x-api-kind: no-bwc'] }]
   const collisionMessage = (reason: string): string =>

@@ -14,6 +14,100 @@ const { extractJson, validate } = require('./contract')
 const { runAgent } = require('./opencode')
 const log = require('./log')
 
+const FAILURE_LIMIT = 500
+const GENERIC_SERVER_ERROR = /^Unexpected server error\b/i
+
+function clipFailure(text) {
+  const oneLine = String(text ?? '').replace(/\s+/g, ' ').trim()
+  return oneLine.length > FAILURE_LIMIT ? oneLine.slice(0, FAILURE_LIMIT - 1) + '…' : oneLine
+}
+
+/** Reads one logfmt `key="value"` or `key=value` field from a log line, or null when absent. */
+function logfmtField(line, key) {
+  const quoted = new RegExp(`(?:^|\\s)${key}=("(?:\\\\.|[^"\\\\])*")`)
+  const quotedMatch = line.match(quoted)
+  if (quotedMatch) {
+    try {
+      const value = JSON.parse(quotedMatch[1])
+      if (typeof value === 'string' && value.trim()) return value
+    } catch {
+      const raw = quotedMatch[1].slice(1, -1)
+      if (raw.trim()) return raw
+    }
+  }
+  const bare = new RegExp(`(?:^|\\s)${key}=([^\\s"]+)`)
+  const bareMatch = line.match(bare)
+  if (bareMatch && bareMatch[1].trim()) return bareMatch[1]
+  return null
+}
+
+/**
+ * Extracts the error summary from opencode's `level=ERROR` stderr lines. Prefers a line whose `ref=` matches `ref`
+ * when given, else the last `level=ERROR` line. Drops stack traces carried in `cause=`.
+ */
+function extractStderrError(stderrTail, ref = null) {
+  const errorLines = String(stderrTail ?? '')
+    .split(/\r?\n/)
+    .filter((line) => /(?:^|\s)level=ERROR(?:\s|$)/.test(line))
+  if (errorLines.length === 0) return null
+  const matched = ref && errorLines.findLast((line) => logfmtField(line, 'ref') === ref)
+  const line = matched || errorLines[errorLines.length - 1]
+  const field = logfmtField(line, 'error') ?? logfmtField(line, 'message')
+  if (field) {
+    const firstLine = field.split(/\r?\n/).find((l) => l.trim()) ?? field
+    return clipFailure(firstLine)
+  }
+  return clipFailure(line.replace(/\s+cause="(?:\\.|[^"\\])*"/, ''))
+}
+
+/** Turns one `error` JSON event payload into `{ text, ref, generic }`, or null when empty. */
+function parseEventError(err) {
+  if (err === null || err === undefined) return null
+  if (typeof err === 'string') {
+    const text = clipFailure(err)
+    return text ? { text, ref: null, generic: GENERIC_SERVER_ERROR.test(text) } : null
+  }
+  if (typeof err === 'object') {
+    const name = typeof err.name === 'string' && err.name && err.name !== 'UnknownError' ? err.name : null
+    const rawMessage =
+      typeof err.data?.message === 'string'
+        ? err.data.message
+        : typeof err.message === 'string'
+          ? err.message
+          : null
+    const ref = typeof err.data?.ref === 'string' ? err.data.ref : typeof err.ref === 'string' ? err.ref : null
+    if (rawMessage && rawMessage.trim()) {
+      const headline = rawMessage.split(/\r?\n/).find((l) => l.trim()) ?? rawMessage
+      const generic = GENERIC_SERVER_ERROR.test(headline.trim())
+      const text = clipFailure(name ? `${name}: ${headline}` : headline)
+      return { text, ref, generic }
+    }
+    const serialized = clipFailure(JSON.stringify(err))
+    return serialized ? { text: serialized, ref, generic: false } : null
+  }
+  return null
+}
+
+/**
+ * Picks a concise failure reason for a non-zero opencode exit without a final answer.
+ *
+ * Prefers a specific `error` event from the JSON stream. When the last event is a generic server error (pointing to
+ * the server log via `ref`), or when no error event was emitted, reads the `error=` or `message=` field from the
+ * matching or last `level=ERROR` line in stderr so stack traces and shutdown logs do not hide the cause. Falls back
+ * to the last 500 characters of stderr when no structured error is present.
+ */
+function failureDetail(errors, stderrTail) {
+  const parsed = (errors ?? []).map(parseEventError).filter(Boolean)
+  const lastEvent = parsed[parsed.length - 1] ?? null
+  if (lastEvent && !lastEvent.generic) return lastEvent.text
+  const stderrError = extractStderrError(stderrTail, lastEvent?.ref ?? null)
+  if (stderrError) return stderrError
+  const specificEvent = parsed.findLast((e) => !e.generic)
+  if (specificEvent) return specificEvent.text
+  if (lastEvent) return lastEvent.text
+  return String(stderrTail ?? '').slice(-FAILURE_LIMIT)
+}
+
 /**
  * Runs `agent` with `inputFile` and `files` attached and returns its output, validated against the schema `schema`
  * of lib/contract.js.
@@ -66,7 +160,7 @@ async function callAgent({
   })
   fs.writeFileSync(path.join(out, `${agent}${suffix}.final.md`), summary.finalText)
   if (result.exitCode !== 0 && !summary.finalText) {
-    throw new Error(`${agent} exited with ${result.exitCode}: ${result.stderrTail.slice(-500)}`)
+    throw new Error(`${agent} exited with ${result.exitCode}: ${failureDetail(summary.errors, result.stderrTail)}`)
   }
   let output
   try {
@@ -80,4 +174,4 @@ async function callAgent({
   return output
 }
 
-module.exports = { callAgent }
+module.exports = { callAgent, failureDetail }

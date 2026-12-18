@@ -4,7 +4,7 @@ import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/ali
 import { requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { API_LINTER_API_V1 } from './constants'
 
 const QUERY_KEY_RULESET_ACTIVATION_HISTORY = 'query-key-ruleset-activation-history'
@@ -22,7 +22,7 @@ export function useRulesetActivationHistory(rulesetId: Key): [RulesetActivationH
 
 function getRulesetActivationHistory(rulesetId: Key): Promise<RulesetActivationHistory> {
   const pattern = '/rulesets/:rulesetId/activation'
-  const rulesetKey = encodeURIComponent(rulesetId)
+  const rulesetKey = rulesetId
   const endpoint = generatePath(pattern, { rulesetId: rulesetKey })
 
   return requestJson<RulesetActivationHistory>(

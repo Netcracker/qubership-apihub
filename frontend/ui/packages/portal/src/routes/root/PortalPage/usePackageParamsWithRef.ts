@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { usePackageRef } from '../useRefPackage'
 import { useMemo } from 'react'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'

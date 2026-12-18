@@ -13,11 +13,11 @@ import type { ChangesSummary } from '@netcracker/qubership-apihub-ui-shared/enti
 import {
   DEFAULT_CHANGE_SEVERITY_MAP,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { DefaultWarningIcon, RedWarningIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningIcon'
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import {
   useAggregatedValidationSummaryByPackageVersion,
@@ -378,7 +378,7 @@ function buildOperationValidationMetrics({
               }
               placement="right"
             >
-              <InfoContextIcon fontSize='extra-small' />
+              <InfoIcon color='action' fontSize='extra-small' />
             </Tooltip>
           </Box>
         ),

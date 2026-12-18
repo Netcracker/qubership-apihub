@@ -1,7 +1,7 @@
 import type { FC, ReactNode } from 'react'
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { OperationTitleWithMeta as OperationTitle } from './OperationTitleWithMeta'
-import type { Path } from '@remix-run/router/history'
+import type { Path } from 'react-router'
 import Box from '@mui/material/Box'
 import { CustomListItemButton, LIST_ITEM_SIZE_BIG } from '../CustomListItemButton'
 import { Divider, Skeleton } from '@mui/material'

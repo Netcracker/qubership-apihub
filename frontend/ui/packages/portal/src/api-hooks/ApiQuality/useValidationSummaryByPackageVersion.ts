@@ -32,7 +32,7 @@ export function useValidationSummaryByPackageVersion(
 
   const { data, isLoading, error, refetch } = useQuery<ValidationSummaryDto, Error, ValidationSummary>({
     queryKey: [QUERY_KEY_VALIDATION_SUMMARY_FOR_PACKAGE_VERSION, packageKey, versionKey],
-    queryFn: () => getValidationSummaryByPackageVersion(packageKey, versionKey),
+    queryFn: () => getValidationSummaryByPackageVersion(packageId, version),
     enabled: linterEnabled,
     onSuccess: (summary: ValidationSummaryDto) => {
       setClientValidationStatusBySummary(summary, setClientValidationStatus)

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 
 import type { DiffType } from '@netcracker/qubership-apihub-api-diff'
 
@@ -40,8 +40,8 @@ export async function downloadDdlChangesAsExcel(
     previousVersionPackageId,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
   const severityDto = replaceStringDiffTypeForDTO(severityFilter)
 
   const queryParams = optionalSearchParams({

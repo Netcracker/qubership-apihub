@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useVersionWithRevision } from './useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { portalRequestJson } from '@portal/utils/requests'
 import type { VersionReferences, VersionReferencesDto } from '@netcracker/qubership-apihub-ui-shared/entities/version-references'
 import { toVersionReferences } from '@netcracker/qubership-apihub-ui-shared/entities/version-references'
@@ -60,8 +60,8 @@ export async function getReferences(
   version: Key,
   signal?: AbortSignal,
 ): Promise<VersionReferencesDto> {
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
 
   const pathPattern = '/packages/:packageId/versions/:versionId/references'
   return await portalRequestJson<VersionReferencesDto>(

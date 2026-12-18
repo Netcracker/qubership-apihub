@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { Box } from '@mui/material'
 import { DocumentPreviewContentBody } from './DocumentPreviewContentBody'
 import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'

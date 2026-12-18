@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { Key } from '@portal/entities/keys'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useHash } from 'react-use'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { SEARCH_TEXT_PARAM_KEY } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'

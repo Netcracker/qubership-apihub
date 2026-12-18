@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { memo, useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useVersionSearchParam } from '../../useVersionSearchParam'
 import { usePackageSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/routes/package/usePackageSearchParam'
 import { useRefSearchParam } from '../useRefSearchParam'

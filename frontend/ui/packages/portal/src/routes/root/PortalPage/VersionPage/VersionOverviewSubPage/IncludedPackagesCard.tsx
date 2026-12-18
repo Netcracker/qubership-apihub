@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import { memo, useState } from 'react'
 import { useSetReferences } from '../../PackagesAndDashboardsTree/useSetReferences'
 import { PackagesAndDashboardsTree } from '../../PackagesAndDashboardsTree/PackagesAndDashboardsTree'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import type { PackageReferenceWithStatus } from '@portal/routes/root/PortalPage/DashboardPage/configure-dashboard'
 

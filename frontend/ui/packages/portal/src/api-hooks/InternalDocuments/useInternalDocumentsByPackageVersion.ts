@@ -29,8 +29,8 @@ function getInternalDocumentsByPackageVersion(
 ): Promise<InternalDocuments> {
   const endpointPattern = '/packages/:packageId/versions/:version/version-internal-documents'
   const endpoint = generatePath(endpointPattern, {
-    packageId: encodeURIComponent(packageKey),
-    version: encodeURIComponent(versionKey),
+    packageId: packageKey,
+    version: versionKey,
   })
 
   return requestJson<InternalDocuments>(

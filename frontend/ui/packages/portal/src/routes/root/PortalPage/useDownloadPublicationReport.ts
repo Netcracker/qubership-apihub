@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
 import type { Key } from '@portal/entities/keys'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { portalRequestBlob } from '@portal/utils/requests'
 import { useShowErrorNotification } from '@portal/routes/root/BasePage/Notification'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
@@ -25,8 +25,8 @@ export const downloadPublicationReport = async ({
   versionKey,
   publishKey,
 }: Options): Promise<void> => {
-  const packageId = encodeURIComponent(packageKey)
-  const publishId = encodeURIComponent(publishKey)
+  const packageId = packageKey
+  const publishId = publishKey
 
   const pathPattern = '/packages/:packageId/publish/:publishId/withOperationsGroup/report'
   const response = await portalRequestBlob(

@@ -69,17 +69,18 @@ flowchart LR
 | Playbooks | `agent-packages/apihub-autonomous-agent/` | Skills that tell a role how to do its work in this repository |
 
 The roles and the models that play them by default (the variables are in
-[the technical details](./technical-details.md#openai-models)):
+[the technical details](./technical-details.md#openai-models), and the selection rationale is in
+[ADR 0014](../adr/0014-autonomous-agent-openai-models.md)):
 
 | Role | Flow | Model variable | Default | Edits files |
 |---|---|---|---|---|
 | `pr-reviewer` | A | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | no |
-| `verifier` | A | `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-sol:medium` | no |
+| `verifier` | A | `AGENT_MODEL_VERIFY` | `openai/gpt-6.1-terra:medium` | no |
 | `analyst` | B, C | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | no |
-| `implementer` | C | `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.1-sol:high` | yes |
+| `implementer` | C | `AGENT_MODEL_IMPLEMENT` | `openai/gpt-6.2-sol:high` | yes |
 | `self-reviewer` | C | `AGENT_MODEL_REVIEW` | `openai/gpt-6-luna:max` | no |
 | `assistant` | D | `AGENT_MODEL_LIGHT` | `openai/gpt-6-luna:medium` | no |
-| `ci-triager` | D | `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-sol:medium` | no |
+| `ci-triager` | D | `AGENT_MODEL_TRIAGE` | `openai/gpt-6.1-terra:medium` | no |
 
 The rule behind the choice: a better model writes, a different and cheaper one reviews. `lib/config.js` refuses to
 start when `AGENT_MODEL_IMPLEMENT` and `AGENT_MODEL_REVIEW` name the same model.
@@ -420,7 +421,7 @@ sequenceDiagram
 | The analysis has open questions | refused, unless a person steers (`kind` `human`, `review`, or `update`) |
 | The issue changed since the analysis | the work step runs the analyst first; `needs-info` or `unsuitable` stops the run |
 | The implementer reports that it cannot continue, or no change | `blocked`, nothing pushed; the stop reason is the implementer's `stopReason`, or `stuck` for no change |
-| The diff of the whole pull request is above the limit (`Bug` 20 files or 600 lines, `Task` 30 or 1,000), measured after the last round and again in `publish` | `blocked`, nothing pushed |
+| The diff of the whole pull request is above the limit (`Bug` 50 files or 5000 lines, `Task` 50 or 5000), measured after the last round and again in `publish` | `blocked`, nothing pushed |
 | The diff touches a protected path (`.github/workflows/`, `.agents/`, `.claude/`, `.cursor/`, `tools/agent/`, `agent-packages/`, any `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `opencode.jsonc`, or `.opencode/`) | `blocked`, nothing pushed |
 | Local checks and self-review pass | pull request as a draft, `phase` `waiting-ci` |
 | Anything else after a push | draft pull request, `needs-human:budget-exhausted`, `phase` `needs-human` |

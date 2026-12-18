@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useVersionWithRevision } from '../../../useVersionWithRevision'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { Key, PackageKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type {
   ApiAudience,
@@ -158,8 +158,8 @@ async function getDeprecatedOperations(
     limit,
   } = options
 
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(versionKey)
+  const packageId = packageKey
+  const versionId = versionKey
 
   const queryParams = optionalSearchParams({
     textFilter: { value: textFilter },

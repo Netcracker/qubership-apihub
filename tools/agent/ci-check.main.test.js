@@ -295,7 +295,7 @@ test('red and change: no rerun, the cost and the check are recorded, the reply s
     assert.ok(reply.includes('**What I did.** Nothing: the change causes the failure'))
     assert.ok(!reply.includes('/agent retry'), 'a pull request of a person gets no retry hint')
     assert.ok(!reply.includes('AI cost of this pull request'), 'the cumulative cost text is gone')
-    assert.ok(reply.endsWith(`<sub>[Run](${RUN})</sub>\n\n<sub>🤖 gpt-6.1-sol medium in=100 cached=50 out=20 usd=0.25</sub>`))
+    assert.ok(reply.endsWith(`<sub>[Run](${RUN})</sub>\n\n<sub>🤖 gpt-6.1-terra medium in=100 cached=50 out=20 usd=0.25</sub>`))
     assert.deepEqual(reactions(ctx.gh), ['eyes', 'rocket'])
 
     // The files of the run.
@@ -312,7 +312,7 @@ test('the triager gets the diff refs, the signature, the report, and the notes i
     assert.equal(ctx.runAgent.runs.length, 1)
     const [call] = ctx.runAgent.runs
     assert.equal(call.agent, 'ci-triager')
-    assert.deepEqual(call.model, { id: 'openai/gpt-6.1-sol', variant: 'medium' })
+    assert.deepEqual(call.model, { id: 'openai/gpt-6.1-terra', variant: 'medium' })
     const text = call.inputText
     assert.equal(text, ctx.out('ci-check-input.md'))
     assert.ok(text.includes('- Base ref: `origin/develop`'))
@@ -555,7 +555,7 @@ test('a broken contract: the reply says so, the cost stays, the reaction is conf
     assert.equal(saved.ciChecks, undefined)
     const [, , reply] = replies(ctx.gh, 123)[0]
     assert.ok(reply.startsWith('@carol, I could not finish the CI check: '))
-    assert.ok(reply.endsWith('<sub>🤖 gpt-6.1-sol medium in=100 cached=50 out=20 usd=0.25</sub>'))
+    assert.ok(reply.endsWith('<sub>🤖 gpt-6.1-terra medium in=100 cached=50 out=20 usd=0.25</sub>'))
     assert.deepEqual(reactions(ctx.gh), ['eyes', 'confused'])
     assert.deepEqual(ctx.gh.calls.filter((c) => c[0] === 'rerunFailedJobs'), [])
   })

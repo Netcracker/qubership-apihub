@@ -1,7 +1,7 @@
 import type { DiffType } from '@netcracker/qubership-apihub-api-diff'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import { useCallback, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 
 import { CONTRACT_TYPE_DDL } from '@netcracker/qubership-apihub-ui-shared/entities/contract-types'
 import type { DdlContractEntity } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-ddl'
