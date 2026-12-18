@@ -497,6 +497,25 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
 }
 
 function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptions & DenormalizeOptions): unknown {
+  const dirty: Set<unknown> = new Set()
+  if (options.metaKey !== undefined && isObject(merged)) {
+    const metaKey = options.metaKey
+    const parents: Map<unknown, unknown[]> = new Map([[merged, []]])
+    const stack: unknown[] = [merged]
+    const queue: unknown[] = []
+    while (stack.length) {
+      const node = stack.pop() as Record<PropertyKey, unknown>
+      if (metaKey in node) { dirty.add(node); queue.push(node) }
+      for (const k of Reflect.ownKeys(node)) {
+        if (k === metaKey || options.ignoreSymbols?.includes(k as symbol) || k === options.originsFlag || k === options.defaultsFlag) { continue }
+        const child = node[k]
+        if (!isObject(child)) { continue }
+        const known = parents.get(child)
+        if (known) { known.push(node) } else { parents.set(child, [node]); stack.push(child) }
+      }
+    }
+    while (queue.length) { for (const p of parents.get(queue.pop()) ?? []) { if (!dirty.has(p)) { dirty.add(p); queue.push(p) } } }
+  }
   const jsoWithoutDiff: Set<unknown> = new Set()
   const jsoWithDiff: Set<unknown> = new Set()
   return denormalize(merged,
@@ -520,6 +539,9 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
             }
           }
           //inner diffs
+          // deUnify passes the CLONED value, so the lookup goes through the same key of the merged original
+          const original = jso !== undefined ? (jso as Record<PropertyKey, unknown>)[key] : undefined
+          if (isObject(original)) { return dirty.has(original) }
           if (isObject(value)) {
             let found = false
             const operationObjects: Set<unknown> = new Set()
