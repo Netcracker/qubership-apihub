@@ -137,7 +137,7 @@ kubectl create secret generic api-management-agent-backend-credentials \
   -n qubership-apihub-api-management-agent
 ```
 
-2. Enable the mount and set the CIP gateway URL:
+1. Enable the mount and set the CIP gateway URL:
 
 ```yaml
 qubershipApihubApiManagementAgent:

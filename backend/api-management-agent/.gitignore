@@ -9,6 +9,8 @@
 /config.yaml
 /qubership-apihub-agent
 /qubership-apihub-agent.exe
+/api-management-agent
+/api-management-agent.exe
 
 *.bak
 *.iml

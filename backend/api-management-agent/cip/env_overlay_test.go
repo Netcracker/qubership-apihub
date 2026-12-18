@@ -72,8 +72,8 @@ func withIdp(idp IdpSettings, change func(*IdpSettings)) Settings {
 }
 
 func TestAccessControlTenantFromEnv(t *testing.T) {
-	env := map[string]string{EnvAccessControlTenantID: " e3a4a1a2-cfd8-4a6b-9724-8be2f1c6eba0 "}
-	if got := AccessControlTenantFromEnv(func(key string) string { return env[key] }); got != "e3a4a1a2-cfd8-4a6b-9724-8be2f1c6eba0" {
+	env := map[string]string{EnvAccessControlTenantID: " test-tenant-id "}
+	if got := AccessControlTenantFromEnv(func(key string) string { return env[key] }); got != "test-tenant-id" {
 		t.Fatalf("got %q", got)
 	}
 	if got := AccessControlTenantFromEnv(func(string) string { return "" }); got != "" {

@@ -584,7 +584,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     serviceUnavailable503:
-      description: Service unavailable — the agent cannot handle the request (for example, overload, maintenance, or a dependency outage). The response body follows the `ErrorResponse` schema.
+      description: Service unavailable â€” the agent cannot handle the request (for example, overload, maintenance, or a dependency outage). The response body follows the `ErrorResponse` schema.
       content:
         application/json:
           schema:

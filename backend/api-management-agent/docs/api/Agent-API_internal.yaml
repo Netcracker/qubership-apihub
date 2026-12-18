@@ -1153,14 +1153,14 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     internalServerError500:
       description: |
-        Internal server error — unexpected failure on the server side. Retry may succeed; contact support if the problem persists.
+        Internal server error â€” unexpected failure on the server side. Retry may succeed; contact support if the problem persists.
         The response body follows the ErrorResponse schema; the optional debug field may include diagnostic details only in non-production environments.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     serviceUnavailable503:
-      description: Service unavailable — temporary overload or maintenance.
+      description: Service unavailable â€” temporary overload or maintenance.
       content:
         application/json:
           schema:
