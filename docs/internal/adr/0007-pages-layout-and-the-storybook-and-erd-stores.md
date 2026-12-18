@@ -51,7 +51,7 @@ We will deploy one Pages site from `pages.yml` (pull request #883) under
   override the ref.
 - Storybooks are stored as OCI artifacts in the registry and assembled into the site. They get the rest of a 900 MiB
   budget after the other sites; the build fails when the other sites exceed 300 MiB.
-- ERDs are rendered in CI by `erd.yml`: it applies the SQL migrations to an empty PostgreSQL 16 service, runs
+- ERDs are rendered in CI by `erd.yml`: it applies the SQL migrations to an empty PostgreSQL 18 service, runs
   SchemaSpy, and stores the result as `ghcr.io/netcracker/erd-<backend>:mig-<key>`, where the key hashes the tree of
   `resources/migrations/` and the generator files (`tools/ci/erd*`, `erd.yml`). A render happens only when that key
   is new. The committed ERD left Git.
