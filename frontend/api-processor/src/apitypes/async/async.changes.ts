@@ -63,8 +63,16 @@ export const compareDocuments: DocumentsCompare = async (
   const comparisonInternalDocumentId = createComparisonInternalDocumentId(previousVersion, previousPackageId, prevDoc?.slug, currentVersion, currentPackageId, currDoc?.slug)
   const prevFile = prevDoc && await rawDocumentResolver(previousVersion, previousPackageId, prevDoc.slug)
   const currFile = currDoc && await rawDocumentResolver(currentVersion, currentPackageId, currDoc.slug)
-  let prevDocData = prevFile && JSON.parse(await prevFile.text()) as AsyncAPIV3.AsyncAPIObject
-  let currDocData = currFile && JSON.parse(await currFile.text()) as AsyncAPIV3.AsyncAPIObject
+  const prevText = prevFile ? await prevFile.text() : undefined
+  const currText = currFile ? await currFile.text() : undefined
+
+  // Identical documents produce no diffs; apiKind only reclassifies emitted diffs.
+  if (prevText && currText && prevText === currText) {
+    return { operationChanges: [], tags: new Set() }
+  }
+
+  let prevDocData = prevText !== undefined ? JSON.parse(prevText) as AsyncAPIV3.AsyncAPIObject : undefined
+  let currDocData = currText !== undefined ? JSON.parse(currText) as AsyncAPIV3.AsyncAPIObject : undefined
 
   // Create an empty counterpart of the document for the case when one of the documents is empty
   if (!prevDocData && currDocData) {
