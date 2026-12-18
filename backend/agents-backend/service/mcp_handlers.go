@@ -48,8 +48,9 @@ func (m mcpService) StartDiscoveryTool(ctx context.Context, req mcp.CallToolRequ
 	}
 	failOnError := req.GetBool("failOnError", false)
 	services := req.GetStringSlice("services", nil)
+	labels := req.GetStringSlice("labels", nil)
 
-	err = m.discoveryService.StartDiscovery(ctx, agentId, namespace, workspaceId, failOnError, view.DiscoveryRequest{Services: services})
+	err = m.discoveryService.StartDiscovery(ctx, agentId, namespace, workspaceId, failOnError, view.DiscoveryRequest{Services: services, Labels: labels})
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -57,6 +58,7 @@ func (m mcpService) StartDiscoveryTool(ctx context.Context, req mcp.CallToolRequ
 	return mcp.NewToolResultStructuredOnly(map[string]any{
 		"started":           true,
 		"requestedServices": services,
+		"requestedLabels":   labels,
 	}), nil
 }
 
@@ -66,7 +68,8 @@ func (m mcpService) ListDiscoveredServicesTool(ctx context.Context, req mcp.Call
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 
-	serviceList, err := m.discoveryService.GetDiscoveredServices(ctx, agentId, namespace, workspaceId, discoveryScope(req))
+	services, labels := discoveryScope(req)
+	serviceList, err := m.discoveryService.GetDiscoveredServices(ctx, agentId, namespace, workspaceId, services, labels)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -101,7 +104,8 @@ func (m mcpService) GetServiceSpecificationTool(ctx context.Context, req mcp.Cal
 		}.Error()), nil
 	}
 
-	specBytes, err := m.agentClient.GetServiceSpecification(ctx, namespace, workspaceId, serviceId, fileId, agent.AgentUrl, discoveryScope(req))
+	services, labels := discoveryScope(req)
+	specBytes, err := m.agentClient.GetServiceSpecification(ctx, namespace, workspaceId, serviceId, fileId, agent.AgentUrl, services, labels)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -120,8 +124,8 @@ func requireDiscoveryTarget(req mcp.CallToolRequest) (agentId string, namespace 
 	return
 }
 
-// discoveryScope returns the optional services argument in the form of the services query parameter of the
-// agent API: a comma-separated list of service names, or an empty string for the unscoped discovery result.
-func discoveryScope(req mcp.CallToolRequest) string {
-	return strings.Join(req.GetStringSlice("services", nil), ",")
+// discoveryScope returns the optional services and labels arguments in the form of the services and labels query
+// parameters of the agent API: comma-separated lists, or empty strings for the unscoped discovery result.
+func discoveryScope(req mcp.CallToolRequest) (services string, labels string) {
+	return strings.Join(req.GetStringSlice("services", nil), ","), strings.Join(req.GetStringSlice("labels", nil), ",")
 }

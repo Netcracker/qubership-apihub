@@ -166,6 +166,11 @@ var startDiscoverySchema = json.RawMessage(`{
 			"items": {"type": "string"},
 			"description": "Names of the services to discover (serviceName). Omit it, or pass an empty list, to discover the whole namespace."
 		},
+		"labels": {
+			"type": "array",
+			"items": {"type": "string"},
+			"description": "Kubernetes labels in key=value format; a service is discovered if it carries any of them. With services, both filters apply. Omit it to discover services regardless of their labels."
+		},
 		"failOnError": {
 			"type": "boolean",
 			"description": "If true, the whole run fails when any service fails to be discovered. If false, failures are reported per service in the error field of list_discovered_services. Default: false.",
@@ -194,6 +199,11 @@ var listDiscoveredServicesSchema = json.RawMessage(`{
 			"type": "array",
 			"items": {"type": "string"},
 			"description": "The services list passed to start_discovery. A scoped discovery stores its own result, so pass the same list to read it. Omit it to read the result of the discovery of the whole namespace."
+		},
+		"labels": {
+			"type": "array",
+			"items": {"type": "string"},
+			"description": "The labels list passed to start_discovery. Pass the same list, together with the same services, to read the result of that discovery."
 		}
 	},
 	"required": ["agentId", "namespace", "workspaceId"]
@@ -226,6 +236,11 @@ var getServiceSpecificationSchema = json.RawMessage(`{
 			"type": "array",
 			"items": {"type": "string"},
 			"description": "The services list of the scoped discovery that found the specification. Omit it for the discovery of the whole namespace."
+		},
+		"labels": {
+			"type": "array",
+			"items": {"type": "string"},
+			"description": "The labels list of the scoped discovery that found the specification. Omit it if that discovery had no labels."
 		}
 	},
 	"required": ["agentId", "namespace", "workspaceId", "serviceId", "fileId"]
@@ -272,11 +287,11 @@ When to use:
 - The user asks which services and APIs were discovered in a namespace, or why a service or specification is missing.
 - After start_discovery, to check whether the run has finished.
 
-Pass the same services list that was passed to start_discovery: a scoped discovery has its own result.`
+Pass the same services and labels lists that were passed to start_discovery: a scoped discovery has its own result.`
 
 const toolDescriptionGetServiceSpecification = `Returns the content of one specification file of a discovered service, as text (for example, an OpenAPI document in JSON or YAML).
 
-Take serviceId and fileId from the output of list_discovered_services. If that discovery was scoped, pass the same services list.
+Take serviceId and fileId from the output of list_discovered_services. If that discovery was scoped, pass the same services and labels lists.
 
 When to use:
 - The user asks to show or check a discovered specification.

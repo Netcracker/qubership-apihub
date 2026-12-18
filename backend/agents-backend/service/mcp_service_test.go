@@ -62,7 +62,8 @@ type recordingDiscoveryService struct {
 	DiscoveryService
 	failOnError bool
 	request     view.DiscoveryRequest
-	scope       string
+	services    string
+	labels      string
 }
 
 func (d *recordingDiscoveryService) StartDiscovery(_ context.Context, _ string, _ string, _ string, failOnError bool, req view.DiscoveryRequest) error {
@@ -71,18 +72,21 @@ func (d *recordingDiscoveryService) StartDiscovery(_ context.Context, _ string, 
 	return nil
 }
 
-func (d *recordingDiscoveryService) GetDiscoveredServices(_ context.Context, _ string, _ string, _ string, discoveryServices string) (*view.ServiceListResponse, error) {
-	d.scope = discoveryServices
+func (d *recordingDiscoveryService) GetDiscoveredServices(_ context.Context, _ string, _ string, _ string, discoveryServices string, discoveryLabels string) (*view.ServiceListResponse, error) {
+	d.services = discoveryServices
+	d.labels = discoveryLabels
 	return &view.ServiceListResponse{Status: view.StatusComplete}, nil
 }
 
 type specAgentClient struct {
 	client.AgentClient
-	scope string
+	services string
+	labels   string
 }
 
-func (c *specAgentClient) GetServiceSpecification(_ context.Context, _ string, _ string, _ string, _ string, _ string, discoveryServices string) ([]byte, error) {
-	c.scope = discoveryServices
+func (c *specAgentClient) GetServiceSpecification(_ context.Context, _ string, _ string, _ string, _ string, _ string, discoveryServices string, discoveryLabels string) ([]byte, error) {
+	c.services = discoveryServices
+	c.labels = discoveryLabels
 	return []byte("openapi: 3.0.0"), nil
 }
 
@@ -104,6 +108,7 @@ func TestStartDiscoveryToolPassesServicesAndFailOnError(t *testing.T) {
 
 	result, err := m.StartDiscoveryTool(context.Background(), makeToolRequest(discoveryTargetArguments(map[string]any{
 		"services":    []any{"svc-a", "svc-b"},
+		"labels":      []any{"app=a"},
 		"failOnError": true,
 	})))
 	if err != nil || result.IsError {
@@ -115,16 +120,23 @@ func TestStartDiscoveryToolPassesServicesAndFailOnError(t *testing.T) {
 	if got := discovery.request.Services; len(got) != 2 || got[0] != "svc-a" || got[1] != "svc-b" {
 		t.Errorf("services = %v, want [svc-a svc-b]", got)
 	}
+	if got := discovery.request.Labels; len(got) != 1 || got[0] != "app=a" {
+		t.Errorf("labels = %v, want [app=a]", got)
+	}
 }
 
 func TestListDiscoveredServicesToolScope(t *testing.T) {
 	tests := []struct {
-		name     string
-		services any
-		want     string
+		name         string
+		services     any
+		labels       any
+		wantServices string
+		wantLabels   string
 	}{
-		{name: "unscoped", services: nil, want: ""},
-		{name: "scoped", services: []any{"svc-a", "svc-b"}, want: "svc-a,svc-b"},
+		{name: "unscoped"},
+		{name: "scoped by services", services: []any{"svc-a", "svc-b"}, wantServices: "svc-a,svc-b"},
+		{name: "scoped by labels", labels: []any{"app=a", "tier="}, wantLabels: "app=a,tier="},
+		{name: "scoped by both", services: []any{"svc-a"}, labels: []any{"app=a"}, wantServices: "svc-a", wantLabels: "app=a"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -134,13 +146,16 @@ func TestListDiscoveredServicesToolScope(t *testing.T) {
 			if tt.services != nil {
 				extra["services"] = tt.services
 			}
+			if tt.labels != nil {
+				extra["labels"] = tt.labels
+			}
 
 			result, err := m.ListDiscoveredServicesTool(context.Background(), makeToolRequest(discoveryTargetArguments(extra)))
 			if err != nil || result.IsError {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
-			if discovery.scope != tt.want {
-				t.Errorf("scope = %q, want %q", discovery.scope, tt.want)
+			if discovery.services != tt.wantServices || discovery.labels != tt.wantLabels {
+				t.Errorf("scope = (%q, %q), want (%q, %q)", discovery.services, discovery.labels, tt.wantServices, tt.wantLabels)
 			}
 		})
 	}
@@ -160,8 +175,8 @@ func TestGetServiceSpecificationToolReturnsText(t *testing.T) {
 	if err != nil || result.IsError {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if agentClient.scope != "" {
-		t.Errorf("scope = %q, want empty", agentClient.scope)
+	if agentClient.services != "" || agentClient.labels != "" {
+		t.Errorf("scope = (%q, %q), want empty", agentClient.services, agentClient.labels)
 	}
 	if len(result.Content) != 1 {
 		t.Fatalf("got %d content items, want 1", len(result.Content))
