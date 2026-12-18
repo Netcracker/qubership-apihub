@@ -3659,12 +3659,21 @@ paths:
                           allOf:
                           - $ref: "#/components/schemas/CreateOperationGroup"
                           - type: object
-                            required:
-                              - operationsCount
                             properties:
+                              recalculationRequired:
+                                type: boolean
+                                description: |
+                                  `true` when the operations of an Auto group are not calculated: the rule of the group is
+                                  saved, its members are not written yet, and nothing recalculates the group on the server.
+                                  The Portal marks such a group, and the user starts the calculation again by saving the
+                                  group from its form. `false` when the operations are calculated, an empty group included.
+                                  Returned for an Auto group only.
                               operationsCount:
                                 type: number
-                                description: Number of operations in operation group
+                                description: |
+                                  Number of operations in operation group. For an Auto group with
+                                  `recalculationRequired` set to true the value is 0 because the members are not
+                                  calculated, so it must not be read as an empty group.
                               ghostOperationsCount:
                                 type: number
                                 description: Number of ghost operations in operation group
@@ -8782,7 +8791,9 @@ paths:
                 - groupName
               properties:
                 groupName:
-                  description: Name of new group. Name must be unique within one API type.
+                  description: |
+                    Name of new group. The name must be unique among the Manual groups of the same API type.
+                    A Manual group, a Path Prefix group and an Auto group can share a name.
                   type: string
                 description:
                   description: Description of created group.
@@ -9494,7 +9505,8 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. Name must be unique within one API type.\
+                    Name of new group. The name must be unique among the groups of the same API type and group type.\
+                    A Manual group, a Path Prefix group and an Auto group can share a name.\
                     Group name can be changed only for manual group.
                   type: string
                 description:
@@ -16448,10 +16460,14 @@ components:
         of the same version.
 
         Each inherited group retains the source group's name, group type, API type, description, rule
-        and REST export template, if present. APIHUB recalculates membership against the new revision.
-        All inherited groups, their rules and their memberships become visible together.
-        A rule with no matches produces an empty group.
-        If the calculation fails, no inherited auto groups appear and publication status stays `complete`.
+        and REST export template, if present. The publication transaction saves the group with its rule and
+        `recalculationRequired` set to true, and the operations are calculated after the transaction commits,
+        in one transaction per group. A rule with no matches produces an empty group with `recalculationRequired`
+        set to false.
+        A group whose calculation did not finish keeps `recalculationRequired` set to true. Nothing recalculates
+        it on the server, and the user starts the calculation again by saving the group from its form.
+        The group and its rule are saved in the publication transaction in any case, so the publication status
+        stays `complete` and the next revision inherits the rule as usual.
       type: object
       required:
         - operator

@@ -31,8 +31,8 @@ retain stricter checks when they create or rename a group through the
 
 The Portal loads extensions and values for the revision when the user opens "Create Auto Group".
 
-Changes to a group affect only the selected revision. A published revision can be visible before its
-[inherited Auto groups](#auto-groups-after-publication) appear.
+Changes to a group affect only the selected revision. A published revision can be visible before the
+operations of its [inherited Auto groups](#auto-groups-after-publication) are calculated.
 
 A rule contains up to 10 conditions with up to 10 values each. The server lists strings of up to 400 Unicode
 code points, including multiline strings. The limit applies separately to each element of a string array.
@@ -172,6 +172,10 @@ The user is on the "Groups" tab.
 | Hovering a row shows the actions of the group, from left to right: add operations, edit, publish as package version, export operations, delete. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | Client-only: rendering. |
 | The action of adding operations is disabled for an Auto group. Hovering it opens the tooltip "Operations cannot be changed manually in the Auto group. Edit its rule to change them." For a Manual group the same action stays enabled. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` rejects `operations` with 400. |
 | In both packages and dashboards, the other actions are enabled and carry the tooltips "Edit group", "Publish as Package version", "Export operations from the group" and "Delete group". | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | See Use Cases 8 and 13 for delete and edit. `POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish` starts publication. `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish/{publishId}/status` returns its status. Export the selected group by API type, group type, and name. |
+| When the operations of an Auto group are not calculated, the error icon is shown to the right of the name of the group, and the column "Number of Operations" is empty. Hovering the icon opens the tooltip "The calculation of the operations of this group failed. Edit the group and click \"Update\" to try again." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The group carries `recalculationRequired: true`. Only an Auto group can be in this state. |
+| In that state the name of the group is plain text, the group does not open, and the actions of publishing as a package version and of exporting are disabled. Hovering a disabled action opens the tooltip "Available after the operations are calculated." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: the state of the row. |
+| In that state the actions of editing and of deleting stay enabled. The user starts the calculation again by editing the group and clicking "Update", with or without a change of the rule, see Use Case 13. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | `PATCH` of the group runs the calculation of the members, see the section about Auto groups after publication. |
+| The table carries no separate action of recalculation, and the state does not clear by itself, because nothing recalculates the group on the server. |  | Client-only. |
 
 #### Tooltips in Use Case 7
 
@@ -182,6 +186,8 @@ The user is on the "Groups" tab.
 | The action of publishing | "Publish as Package version" |
 | The action of exporting | "Export operations from the group" |
 | The action of deleting | "Delete group" |
+| The error icon next to the name of an Auto group whose operations are not calculated | "The calculation of the operations of this group failed. Edit the group and click \"Update\" to try again." |
+| The disabled action of publishing or exporting while the operations are not calculated | "Available after the operations are calculated." |
 
 ### **Use Case 8: Deleting an Auto group**
 
@@ -250,6 +256,7 @@ for the selected API type.
 | Hovering the icon opens the tooltip "An Auto group with this name already exists for {API Type} operations". | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: tooltip. |
 | A Manual group, a REST Path Prefix group, and an Auto group can all be named "billing" for REST API in the same revision. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | The new endpoints check the name within the selected revision, API type, and group type. |
 | The same name can be used for another API type, for example one group named "test-2" for REST API and another one named "test-2" for AsyncAPI. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | The lookup of the name includes apiType, so the same name is allowed for another API type. |
+| The form of a Manual group carries the same message with its own group type, "A Manual group with this name already exists for {API Type} operations". The old text without the group type is wrong now, because a Manual group and an Auto group can share a name. The text lives in [Manual groups](di-portal-pkgver-004-manage-manual-operations-group.md) and is changed there. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: the text of the error. |
 | "Create" is disabled until the name is changed. | [1.17](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8623-450844) | Client-only: form state after the error. |
 
 #### Tooltips in Use Case 12
@@ -268,11 +275,13 @@ for the selected API type.
 | For a saved "Is present" condition, "Values" is empty and disabled. Users can change "Operator" if the extension has selectable values. |  | Opening the form preserves the saved rule even if the selectable values have changed. |
 | Users can edit the group name, description and conditions. "API Type" is disabled. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | The API type is fixed by the `apiType` path parameter. |
 | For REST API, users can upload, download, replace or remove the OpenAPI specification template. |  | The Portal shows `exportTemplateFileName` when a template exists. It downloads the file with `GET /api/v2/packages/{packageId}/versions/{version}/rest/groups/auto/{groupName}/template`. |
-| The buttons of the popup are "Update" and "Cancel". "Update" is disabled until something is changed. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | Client-only: form state. |
+| The buttons of the popup are "Update" and "Cancel". "Update" is disabled until something is changed. For a group whose operations are not calculated, "Update" is enabled as soon as the popup opens, because clicking it is the way to start the calculation again. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | Client-only: form state. The Portal enables the button for a group that carries `recalculationRequired: true`. |
 | After the first change the section shows the message with the title "Apply changes" and the text "Changes will be applied to this revision only", and "Update" becomes enabled. The message is not shown when the popup is opened. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410), [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: form state. |
 | Conditions are added, filled in and deleted as in Use Case 5 and Use Case 6\. The radio buttons "All conditions (AND)" and "Any condition (OR)" appear as soon as the section holds more than one condition. | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: the form. The extensions are loaded as in Use Case 4. |
 | The checks of Use Case 9 and Use Case 12 work here as well, after the user clicks "Update". | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` accepts changes to `groupName`, `description`, `rule` and, for REST API, `template` as multipart form fields. A rule change recalculates membership for this revision. A successful update returns 204. |
 | The group that is being edited is left out of the check of the name, so the name can be kept as it is. |  | The server checks name availability only on rename. |
+| For a group whose operations are not calculated, clicking "Update" saves the group and starts the calculation of its operations again, with or without a change of the rule. On success the popup closes and the row shows the number of the operations. | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` runs the calculation of the members. |
+| If the request fails, for example because the server is unavailable, the popup stays open, the group keeps the error icon, and the Portal shows the toast with the title "Error" and the text "Failed to start the recalculation. Try again later." | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: the toast of the failed request. |
 | "Cancel" closes the popup, and the changes are not saved. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410), [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: no request. |
 
 ## **Tooltips**
@@ -296,6 +305,8 @@ for the selected API type.
 | The action of publishing | "Publish as Package version" |
 | The action of exporting | "Export operations from the group" |
 | The action of deleting | "Delete group" |
+| The error icon next to the name of an Auto group whose operations are not calculated | "The calculation of the operations of this group failed. Edit the group and click \"Update\" to try again." |
+| The disabled action of publishing or exporting while the operations are not calculated | "Available after the operations are calculated." |
 
 ## **Backend**
 
@@ -308,6 +319,13 @@ template, the new group keeps its `template_filename` and references the same te
 
 For a dashboard group, `grouped_operation.group_id` identifies the group in the dashboard revision.
 Each member retains the source operation's `package_id`, `version`, `revision` and `operation_id`.
+
+`operation_group` holds `recalculation_required` for an Auto group. The publication transaction writes `true`
+when it copies the group with its rule, and the calculation writes `false` together with the rows of
+`grouped_operation`. A group whose calculation does not finish therefore keeps `true`, including when the
+database is unavailable and nothing can be written at all. The version response returns the field as
+`recalculationRequired`. The field is not used for Manual and Path Prefix groups, whose members are written
+in the publication transaction itself.
 
 During migration, rows with `autogenerated = true` map to `pathPrefix` and all other rows map to `manual`.
 Migration and package moves preserve group membership, templates, and references.
@@ -346,6 +364,10 @@ The deprecated endpoints remain available. The v3 POST creates Manual groups onl
 renames, the name must be unique across all group types in the revision and API type. A duplicate name returns
 HTTP 400 with `params.groupName`. PATCH checks the target name only when it changes.
 
+Because a name is now unique within the pair of API type and group type, the message of the form of a Manual
+group names the group type as well: "A Manual group with this name already exists for {API Type} operations".
+The message without the group type is wrong now, since a Manual group and an Auto group can share a name.
+
 For requests that identify a group by name alone, the server checks all group types in the revision and API type
 before applying restrictions on the requested action.
 
@@ -367,6 +389,13 @@ The following deprecated REST export endpoints also resolve groups by name acros
 Both endpoints proceed for a single match, return HTTP 404 for no match and HTTP 409 for multiple matches.
 To export a group with an ambiguous name, use [`POST /api/v1/export`](#exporting-an-operation-group)
 with `groupName` and `groupType` in the request body.
+
+#### The operations of an Auto group
+
+`operationGroups[]` of the version response carries `recalculationRequired` for an Auto group. `true` means
+that the operations of the group are not calculated, so the Portal shows the error icon and leaves the column
+"Number of Operations" empty instead of reading `operationsCount` as an empty group. `operationsCount` is
+returned in both states. Manual and Path Prefix groups carry no `recalculationRequired`.
 
 #### Group types in the version response
 
@@ -390,6 +419,10 @@ The following endpoints accept an optional `groupType` query parameter alongside
 | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/operations` | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/export/operations` |
 | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/deprecated` | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/export/operations/deprecated` |
 | `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/changes` | `GET /api/v3/packages/{packageId}/versions/{version}/{apiType}/export/changes` |
+
+An Auto group whose operations are not calculated, that is `recalculationRequired: true`, is not offered in
+the filters by group and in the comparison of versions, and the endpoints above return HTTP 400 for it,
+because its members are not calculated yet and the user would get an empty result with no explanation.
 
 Resolve the group within the selected revision and API type. For changes, check that the comparison
 exists first, then use the groups of the current revision. Groups from the previous version do not affect the filter.
@@ -487,12 +520,10 @@ REST entry for `x-owner` contains `values: ["billing"]` and `valuesListable: tru
 #### Auto groups after publication
 
 `POST /api/v2/packages/{packageId}/publish` starts publication. The publication transaction saves the
-revision and sets the publish status to `complete`. It performs no work on Auto groups.
-`GET /api/v2/packages/{packageId}/publish/{publishId}/status` can therefore report `complete` before
-any inherited Auto groups appear in the revision.
-
-After publication commits, APIHUB creates all inherited Auto groups in a single separate transaction.
-For a dashboard, it evaluates the rules against the references of the new dashboard revision.
+revision, copies every inherited Auto group with its `rule` and writes `recalculation_required = true`. It does not
+evaluate the rule, so the transaction is not stretched by the calculation.
+`GET /api/v2/packages/{packageId}/publish/{publishId}/status` can therefore report `complete` while the
+operations of the inherited groups are still being calculated.
 
 | Published revision | Source of Auto groups |
 | :---- | :---- |
@@ -501,11 +532,28 @@ For a dashboard, it evaluates the rules against the references of the new dashbo
 | Subsequent revision | Immediately preceding revision of the same version, even if it has no Auto groups. |
 
 Each inherited Auto group retains the source group's `groupName`, `groupType`, `apiType`, `description`,
-`rule` and REST export template, if present. APIHUB evaluates the rule against the new revision and saves
-the group, rule and matching operations together. A rule that matches no operations creates an empty group.
+`rule` and REST export template, if present.
 
-If any group fails, APIHUB rolls back the entire transaction and logs the error. No inherited Auto groups
-appear in the new revision. The source groups remain unchanged and publication status stays `complete`.
+After the publication transaction commits, APIHUB evaluates the rule of every Auto group it has just copied
+against the new revision. For a dashboard it evaluates the rule against the references of the new dashboard
+revision. The matching operations and `recalculation_required = false` are written in one transaction, so a
+failure in the middle never leaves a group marked as calculated with a part of its operations. A rule that
+matches no operations leaves an empty group with `recalculation_required = false`, which the Portal shows as
+0 operations.
+
+APIHUB stores no state for a failed calculation. If the calculation does not finish, for example because the
+database is unavailable, the group keeps `recalculation_required = true` and nothing is written. This is the
+value the group is created with, so a calculation that never started and a calculation that died halfway
+look the same, which is what the system can tell for certain.
+
+Nothing recalculates such a group on the server. The user sees the error icon next to the name of the group
+and starts the calculation again from the form, by clicking "Update" with or without a change of the rule.
+The calculation is idempotent: it removes the current members of the group and writes the new ones in one
+transaction, so a repeated run cannot duplicate operations.
+
+Because the rule is saved in the publication transaction, nothing is lost when the calculation fails: the
+group keeps its rule, the next revision inherits it as usual, and only the members have to be calculated
+again.
 
 #### Activity history
 
@@ -536,14 +584,21 @@ None of the changes below is implemented yet. The components are those of portal
   checks, extension discovery and rule evaluation. It includes the selected revision and the revisions in
   `published_version_reference` with `excluded = false` and `published_version.deleted_at IS NULL`.
 - `PackageService.RecalculateOperationGroups` updates only Path Prefix groups when the prefix changes.
-- `PublishedRepositoryPG.propagatePreviousOperationGroups` copies only Manual groups during publication.
+- `PublishedRepositoryPG.propagatePreviousOperationGroups` copies Manual groups during publication, and the
+  Auto groups with their rules and `recalculation_required = true`, without their members.
   Path Prefix recalculation affects only groups with `group_type = 'pathPrefix'`.
-- `PublishedService` starts Auto group inheritance after the publication transaction commits.
-  Migration builds skip inheritance.
+- `PublishedService` starts the calculation of the members of the inherited Auto groups after the publication
+  transaction commits. Migration builds skip inheritance.
 - `VersionService.getVersionOperationGroups` returns the type of every group and the rule of each Auto group.
 - `OperationService` and `VersionService` resolve group filters consistently for JSON lists and Excel exports.
   Repository queries use the resolved group ID to avoid combining groups or duplicating operations.
 - The Portal distinguishes duplicate and conflicting conditions when it selects the error banner in Use Case 9.
+- Publication writes the inherited Auto groups with their rules and `recalculation_required = true` inside the
+  publication transaction, and the calculation of the members runs after the transaction commits.
+- The calculation of the members writes the rows of `grouped_operation` and `recalculation_required = false`
+  in one transaction, and it starts by removing the current members, so a repeated run does not duplicate them.
+- Nothing recalculates a group on its own. `OperationGroupService` runs the calculation again when the user
+  saves the group from the form, with or without a change of the rule.
 - Dashboards: the endpoint of the extensions and the calculation of an Auto group take the operations of the
   referenced package versions that are not excluded and not deleted, as the list of operations and the summary
   of the operation types of a dashboard version already do. The extensions are stored with each operation
