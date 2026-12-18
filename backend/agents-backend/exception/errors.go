@@ -80,3 +80,7 @@ const ApihubSystemInfoUnavailableMsg = "Failed to get APIHUB system info: $error
 
 const InvalidValidationRulesSeverity = "19"
 const InvalidValidationRulesSeverityMsg = "APIHUB system info did not report a valid validation rules severity for broken refs: '$brokenRefs'"
+
+const InvalidPreviousVersion = "20"
+const PreviousVersionNotFoundMsg = "Previous version '$version' not found in package '$packageId'"
+const PreviousVersionNotReleaseMsg = "Previous version '$version' in package '$packageId' is not a release version"
