@@ -273,7 +273,11 @@ paths:
       description: |
         Start export of package version, one document or operations group. Use ```GET /api/v1/export/{exportId}/status``` to get status of export and exported file itself.\
         Export of document is currently available for documents with type openapi-3-1, openapi-3-0, or openapi-2-0 and is intended to retrieve content with some transformations. For other document types, use GET /api/v2/packages/{packageId}/versions/{version}/files/{slug} to obtain the original document content.\
-        Export of operations group is currently available for groups with apiType = REST, GraphQL or AsyncAPI.
+        For group exports, `exportedEntity` selects the API type (REST, GraphQL, or AsyncAPI).
+        After checking read access, the server resolves `groupName` in the requested revision and API type
+        before queuing the export. If supplied, `groupType` must match the group.
+        No match returns 404. If the name matches multiple types and `groupType` is omitted, the server
+        returns 409. Neither response starts an export.
       operationId: postExport
       requestBody:
         description: |
@@ -309,7 +313,9 @@ paths:
                     format: uuid
                     example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
         "400":
-          description: Bad request
+          description: |
+            Invalid export parameters, including an unknown `groupType`, and an Auto group whose operations
+            are not calculated, that is `calculated` is false.
           content:
             application/json:
               schema:
@@ -332,7 +338,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
         "404":
-          description: Not found
+          description: Resource not found, including when no group matches the requested name and optional type.
           content:
             application/json:
               schema:
@@ -342,6 +348,14 @@ paths:
                   $ref: "#/components/examples/PackageNotFound"
                 VersionNotFound:
                   $ref: "#/components/examples/VersionNotFound"
+                OperationGroupNotFound:
+                  $ref: "#/components/examples/OperationGroupNotFound"
+        "409":
+          description: Multiple groups share the requested name. Specify `groupType` in the request body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -503,7 +517,8 @@ paths:
             * new_version - publish_new_version.
             * package_version - patch_version_meta, delete_version, publish_new_revision, delete_revision.
             * package_management - create_package, delete_package, patch_package_meta.
-            * operations_group - create_manual_group, delete_manual_group, update_operations_group_parameters
+            * operations_group - create_manual_group, delete_manual_group, create_auto_group, delete_auto_group,
+              update_operations_group_parameters
           in: query
           schema:
             type: array
@@ -582,6 +597,8 @@ paths:
                             - patch_package_meta
                             - create_manual_group
                             - delete_manual_group
+                            - create_auto_group
+                            - delete_auto_group
                             - update_operations_group_parameters
                             - update_document_shareability
                         params:
@@ -691,11 +708,13 @@ paths:
                                       - serviceName
                                       - defaultRole
                             - type: object
-                              title: ParamsForPostDeleteManualGroups
+                              title: ParamsForCreateDeleteOperationsGroup
                               description: |
-                                params for the following events:
-                                * create_manual_group
-                                * deleted_manual_group
+                                Parameters for `create_manual_group`, `delete_manual_group`, `create_auto_group`
+                                and `delete_auto_group`. Auto groups use `rest` or `asyncapi`.
+                                Automatic inheritance during publication generates no group activity events.
+                              not:
+                                required: [isPrefixGroup]
                               required:
                                 - version
                                 - groupName
@@ -710,7 +729,7 @@ paths:
                                   default: false
                                   description: If parameter is not returned, then it is latest revision.
                                 groupName:
-                                  description: Manual group name
+                                  description: Operation group name
                                   type: string
                                 apiType:
                                   type: string
@@ -722,11 +741,13 @@ paths:
                             - type: object
                               title: ParamsForPatchOperationsGroup
                               description: |
-                                params for the update_operations_group_parameters event
+                                Parameters for `update_operations_group_parameters`. New events include `groupType`.
+                                For older events without it, `isPrefixGroup` identifies path prefix groups when
+                                true and manual groups when false.
                               required:
                                 - version
                                 - groupName
-                                - groupsParams
+                                - groupParameters
                                 - isPrefixGroup
                                 - apiType
                               properties:
@@ -745,10 +766,14 @@ paths:
                                   type: boolean
                                   default: false
                                 groupName:
-                                  description: Manual group name
+                                  description: Operation group name
                                   type: string
-                                groupsParams:
-                                  description: List of parameters that was updated in group
+                                groupType:
+                                  $ref: "#/components/schemas/OperationGroupType"
+                                groupParameters:
+                                  description: |
+                                    Fields changed by the user. Only auto groups can report `rule`.
+                                    Recalculating membership after a rule change does not add `operations`.
                                   type: array
                                   items:
                                     type: string
@@ -757,9 +782,10 @@ paths:
                                       - description
                                       - template
                                       - operations
+                                      - rule
                                 isPrefixGroup:
                                   type: boolean
-                                  description: true - if the group created automatically via restGroupingPrefix.
+                                  description: True only for path prefix groups.
                             - type: object
                               title: ParamsForDeleteRevision
                               description: |
@@ -1477,8 +1503,8 @@ paths:
             * new_version - publish_new_version.
             * package_version - patch_version_meta, delete_version, publish_new_revision, delete_revision.
             * package_management - create_package, delete_package, patch_package_meta.
-            * operations_group - create_manual_group, delete_manual_group,
-            update_operations_group_parameters
+            * operations_group - create_manual_group, delete_manual_group, create_auto_group, delete_auto_group,
+              update_operations_group_parameters
           in: query
           schema:
             type: array
@@ -1563,6 +1589,8 @@ paths:
                             - patch_package_meta
                             - create_manual_group
                             - delete_manual_group
+                            - create_auto_group
+                            - delete_auto_group
                             - update_operations_group_parameters
                             - update_document_shareability
                         params:
@@ -1675,11 +1703,13 @@ paths:
                                       - serviceName
                                       - defaultRole
                             - type: object
-                              title: ParamsForPostDeleteManualGroups
+                              title: ParamsForCreateDeleteOperationsGroup
                               description: |
-                                params for the following events:
-                                * create_manual_group
-                                * deleted_manual_group
+                                Parameters for `create_manual_group`, `delete_manual_group`, `create_auto_group`
+                                and `delete_auto_group`. Auto groups use `rest` or `asyncapi`.
+                                Automatic inheritance during publication generates no group activity events.
+                              not:
+                                required: [isPrefixGroup]
                               required:
                                 - version
                                 - groupName
@@ -1694,7 +1724,7 @@ paths:
                                   default: false
                                   description: If parameter is not returned, then it is latest revision.
                                 groupName:
-                                  description: Manual group name
+                                  description: Operation group name
                                   type: string
                                 apiType:
                                   type: string
@@ -1706,11 +1736,13 @@ paths:
                             - type: object
                               title: ParamsForPatchOperationsGroup
                               description: |
-                                params for the update_operations_group_parameters event
+                                Parameters for `update_operations_group_parameters`. New events include `groupType`.
+                                For older events without it, `isPrefixGroup` identifies path prefix groups when
+                                true and manual groups when false.
                               required:
                                 - version
                                 - groupName
-                                - groupsParams
+                                - groupParameters
                                 - isPrefixGroup
                                 - apiType
                               properties:
@@ -1723,10 +1755,14 @@ paths:
                                   type: boolean
                                   default: false
                                 groupName:
-                                  description: Manual group name
+                                  description: Operation group name
                                   type: string
-                                groupsParams:
-                                  description: List of parameters that was updated in group
+                                groupType:
+                                  $ref: "#/components/schemas/OperationGroupType"
+                                groupParameters:
+                                  description: |
+                                    Fields changed by the user. Only auto groups can report `rule`.
+                                    Recalculating membership after a rule change does not add `operations`.
                                   type: array
                                   items:
                                     type: string
@@ -1735,9 +1771,10 @@ paths:
                                       - description
                                       - template
                                       - operations
+                                      - rule
                                 isPrefixGroup:
                                   type: boolean
-                                  description: true - if the group created automatically via restGroupingPrefix.
+                                  description: True only for path prefix groups.
                                 apiType:
                                   type: string
                                   enum:
@@ -2338,6 +2375,10 @@ paths:
         The 202 response and the publish process Id will be returned in success.
         * **No building** - only references publication. Files array in config and sources are empty. In this case the build process won't be started.
         The 204 response will be returned in success.
+
+        After publication completes, APIHUB creates inherited auto groups using the rules in `AutoGroupRule`.
+        The published revision can be visible before these groups appear. If group creation fails, the
+        revision remains published without the inherited auto groups.
       operationId: postPackagesIdPublish
       parameters:
         - name: clientBuild
@@ -2485,7 +2526,9 @@ paths:
         - Publish
         - Admin
       summary: Get publish process status
-      description: Get publish process status.
+      description: |
+        The status `complete` indicates that the revision is published. APIHUB creates inherited auto groups
+        afterward. A failure to create those groups leaves the publication status at `complete`.
       operationId: getPackagesIdPublishIdStatus
       responses:
         "200":
@@ -3613,17 +3656,26 @@ paths:
                       operationGroups:
                         type: array
                         description: |
-                          List of groups.
+                          Groups in this revision. Identify each group by `apiType`, `groupType`, and `groupName`.
                         items:
                           allOf:
                           - $ref: "#/components/schemas/CreateOperationGroup"
                           - type: object
-                            required:
-                              - operationsCount
                             properties:
+                              calculated:
+                                type: boolean
+                                description: |
+                                  `false` when the operations of an Auto group are not calculated: the rule of the group is
+                                  saved, its members are not written yet, and nothing recalculates the group on the server.
+                                  The Portal marks such a group, and the user starts the calculation again by saving the
+                                  group from its form. `true` when the operations are calculated, an empty group included.
+                                  Returned for an Auto group only.
                               operationsCount:
                                 type: number
-                                description: Number of operations in operation group
+                                description: |
+                                  Number of operations in operation group. For an Auto group with
+                                  `calculated` set to false the value is 0 because the members are not calculated,
+                                  so it must not be read as an empty group.
                               ghostOperationsCount:
                                 type: number
                                 description: Number of ghost operations in operation group
@@ -3885,24 +3937,9 @@ paths:
           schema:
             type: boolean
             default: false
-        - name: group
-          in: query
-          description: |
-            Name of the group for filtering.\
-            The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: string
-            example: v1
-        - name: emptyGroup
-          in: query
-          description: |
-            Flag for filtering operations without a group.\
-            The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: boolean
-            default: false
+        - $ref: "#/components/parameters/groupQueryParam"
+        - $ref: "#/components/parameters/groupTypeQueryParam"
+        - $ref: "#/components/parameters/emptyGroupQueryParam"
         - name: textFilter
           in: query
           description: |
@@ -3914,7 +3951,7 @@ paths:
         - $ref: "#/components/parameters/page"
       responses:
         "200":
-          description: Success
+          description: The `operations` array is empty when no operations match the filters.
           content:
             application/json:
               schema:
@@ -3991,6 +4028,12 @@ paths:
               schema:
                 type: string
               description: New packageId of moved package
+        "400":
+          description: Invalid request parameters, including incompatible group filters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
           content:
@@ -4006,6 +4049,12 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -4050,24 +4099,9 @@ paths:
         schema:
           type: boolean
           default: false
-      - name: group
-        in: query
-        description: |
-          Name of the group for filtering.\
-          The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-          Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-        schema:
-          type: string
-          example: v1
-      - name: emptyGroup
-        in: query
-        description: |
-          Flag for filtering operations without a group.\
-          The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-          Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-        schema:
-          type: boolean
-          default: false
+      - $ref: "#/components/parameters/groupQueryParam"
+      - $ref: "#/components/parameters/groupTypeQueryParam"
+      - $ref: "#/components/parameters/emptyGroupQueryParam"
       - name: textFilter
         in: query
         description: |
@@ -4124,7 +4158,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
         "404":
-          description: Not found
+          description: The requested resource does not exist or the report has no rows after filtering.
           content:
             application/json:
               schema:
@@ -4134,6 +4168,12 @@ paths:
                   $ref: "#/components/examples/PackageNotFound"
                 VersionNotFound:
                   $ref: "#/components/examples/VersionNotFound"
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -4643,7 +4683,10 @@ paths:
         - Operation groups
       summary: Async document transformation
       description: |
-        Async task for document transformation. Document transformation is required for exporting operations group.
+        Start document transformation for a REST operation group.
+        The group name must identify a single group across all group types in the selected revision and API type.
+        If the name is ambiguous, use `POST /api/v1/export` with `groupName` and `groupType` in the request body.
+
         * **200 Documents transformation completed successfully** if documents were already transformed.
 
         * **202 Accepted** will be returned after starting process for documents transformation.
@@ -4777,6 +4820,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The requested version or group was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Multiple group types share the requested name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -4826,7 +4881,9 @@ paths:
         - Operation groups
       summary: Export operations group as OpenAPI documents
       description: |
-        Export all operations from an operations group (with apiType = REST API) as OpenAPI specification(s).
+        Download the transformed OpenAPI documents for a REST operation group.
+        The group name must identify a single group across all group types in the selected revision and API type.
+        If the name is ambiguous, use `POST /api/v1/export` with `groupName` and `groupType` in the request body.
       operationId: getPackagesIdVersionsIdExportGroupNameV3
       parameters:
         - name: format
@@ -4895,12 +4952,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Not found
+          description: The group or the requested transformed documents were not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: Multiple group types share the requested name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -6219,22 +6282,9 @@ paths:
           schema:
             type: boolean
             default: false
-        - name: group
-          in: query
-          description: |
-            Name of the group for filtering.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: string
-            example: v1
-        - name: emptyGroup
-          in: query
-          description: |
-            Flag for filtering operations without a group.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: boolean
-            default: false
+        - $ref: "#/components/parameters/groupQueryParam"
+        - $ref: "#/components/parameters/groupTypeQueryParam"
+        - $ref: "#/components/parameters/emptyGroupQueryParam"
         - name: kind
           description: |
             Operation kind.
@@ -6283,7 +6333,7 @@ paths:
         - $ref: "#/components/parameters/page"
       responses:
         "200":
-          description: Success
+          description: The `operations` array is empty when no operations match the filters.
           content:
             application/json:
               schema:
@@ -6351,6 +6401,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -7767,27 +7823,14 @@ paths:
           schema:
             type: boolean
             default: false
-        - name: group
-          in: query
-          description: |
-            Name of the group for filtering.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: string
-            example: v1
-        - name: emptyGroup
-          in: query
-          description: |
-            Flag for filtering operations without a group.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: boolean
-            default: false
+        - $ref: "#/components/parameters/groupQueryParam"
+        - $ref: "#/components/parameters/groupTypeQueryParam"
+        - $ref: "#/components/parameters/emptyGroupQueryParam"
         - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/page"
       responses:
         "200":
-          description: Success
+          description: The `operations` array is empty when no operations match the filters.
           content:
             application/json:
               schema:
@@ -7862,6 +7905,12 @@ paths:
               schema:
                 type: string
               description: New packageId of moved package
+        "400":
+          description: Invalid request parameters, including incompatible group filters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
           content:
@@ -7877,6 +7926,12 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -8077,24 +8132,9 @@ paths:
               - no-bwc
               - experimental
             default: all
-        - name: group
-          in: query
-          description: |
-            Name of the group for filtering.\
-            The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: string
-            example: v1
-        - name: emptyGroup
-          in: query
-          description: |
-            Flag for filtering operations without a group.\
-            The filter is applied only to the groups of current version. Groups from previous version will be ignored.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: boolean
-            default: false
+        - $ref: "#/components/parameters/groupQueryParam"
+        - $ref: "#/components/parameters/groupTypeQueryParam"
+        - $ref: "#/components/parameters/emptyGroupQueryParam"
         - name: refPackageId
           description: Filter by package id of ref package, shall be used in case of dashboard.
           in: query
@@ -8142,12 +8182,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Not found
+          description: The requested resource does not exist or the report has no rows after filtering.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -8213,22 +8259,9 @@ paths:
           schema:
             type: boolean
             default: false
-        - name: group
-          in: query
-          description: |
-            Name of the group for filtering.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: string
-            example: v1
-        - name: emptyGroup
-          in: query
-          description: |
-            Flag for filtering operations without a group.\
-            Either "group" or "emptyGroup" (= true) can be sent in the request, if both of them are specified then 400 will be returned in the response.
-          schema:
-            type: boolean
-            default: false
+        - $ref: "#/components/parameters/groupQueryParam"
+        - $ref: "#/components/parameters/groupTypeQueryParam"
+        - $ref: "#/components/parameters/emptyGroupQueryParam"
         - name: refPackageId
           description: Filter by package id of ref package, shall be used in case of dashboard.
           in: query
@@ -8276,12 +8309,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Not found
+          description: The requested resource does not exist or the report has no rows after filtering.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -8647,15 +8686,99 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/operations/extensions":
+    get:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Get custom extensions of the operations of a version
+      description: |
+        Get the custom extensions ("x-" properties) written in the specifications of the version, with their values.
+        The result covers the operations of all API types that support auto groups (rest and asyncapi), in one response.
+        For a dashboard, the operations of the version are the operations of the referenced package versions that are not excluded.
+        The extensions of all of them are returned together, whatever the referenced package.
+        An API type whose specifications hold no extensions has no items in the response.
+
+        The values of an extension are returned only if they can be listed. The values of an extension cannot be listed if, in at least one operation of the version, its value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400 Unicode code points, as the value or as an element of an array.
+        For such an extension `valuesListable` is false and `values` is empty, even if the other operations hold values that could be listed.
+
+        The server lists strings, numbers and booleans. It also lists the elements of a nonempty array of
+        strings, numbers and booleans, in any mix. It converts numbers and booleans to strings. An empty array
+        contributes no values and does not prevent the listing.
+        The 400 Unicode code point limit applies to each string separately, including multiline strings.
+      operationId: getPackageIdVersionOperationExtensions
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - extensions
+                properties:
+                  extensions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OperationExtension"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
   "/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups":
     post:
+      deprecated: true
+      x-deprecation-reason: Use POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType} instead.
       tags:
         - Versions
         - Operation groups
       summary: Create manual operation group
       description: |
-        Create manual operation group.\
-        Manual groups can be created for both packages and dashboards. One group can contain operations of one API type only.
+        Create a manual group in a package or dashboard. The group contains operations of one API type.
+        If any group in this revision and API type already has the requested name, the server returns 400.
+        To create an auto group, use the v4 endpoint with `groupType` set to `auto`.
       operationId: PostPackageIdVersionApiTypeGroupsV3
       parameters:
         - $ref: "#/components/parameters/packageId"
@@ -8671,7 +8794,9 @@ paths:
                 - groupName
               properties:
                 groupName:
-                  description: Name of new group. Name must be unique within one API type.
+                  description: |
+                    Name of new group. The name must be unique among the Manual groups of the same API type.
+                    A Manual group, a Path Prefix group and an Auto group can share a name.
                   type: string
                 description:
                   description: Description of created group.
@@ -8731,14 +8856,146 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}":
+    post:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Create operation group
+      description: |
+        Create a manual or auto group in a package or dashboard revision. The name must be unique
+        within the selected API type and group type. A group of another type can have the same name.
+        For `manual`, omit `rule`.
+        For `auto`, supply `rule`. The revision must contain operations of the selected type (`rest` or `asyncapi`).
+        For dashboards, this check includes operations from referenced revisions as described in `AutoGroupRule`.
+        The server includes all matches before returning the response, even if more than 5,000 operations match.
+
+        The request is rejected with 400 if `rule` is invalid:
+        * a condition names an extension without the lowercase `x-` prefix
+        * the rule holds more than 10 conditions, or a condition holds more than 10 values;
+        * a condition has no values and its operator is not isPresent, or has values and its operator is isPresent;
+        * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and no set of values can satisfy both of them. That is the case when both use `exactly` with different values, when one uses `exactly` and the other uses `anyOf` with no value in common with it, and when one uses `exactly` and the other uses `allOf` with a value that `exactly` does not list. Other pairs can be satisfied together and are not a conflict;
+        * duplicate conditions: two conditions have the same extension, the same operator and the same set of values.
+
+        For duplicate or conflicting conditions, the HTTP 400 response lists the affected extension names in
+        `params.extensions`.
+      operationId: postPackageIdVersionApiTypeGroupsV4
+      parameters:
+        - name: groupType
+          in: path
+          required: true
+          description: Type of group to create. The package configuration controls path prefix groups.
+          schema:
+            type: string
+            enum: [manual, auto]
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/apiType"
+      requestBody:
+        description: New version group
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - groupName
+              properties:
+                groupName:
+                  description: Group name within the selected API type and group type.
+                  type: string
+                description:
+                  description: Description of created group.
+                  type: string
+                rule:
+                  description: |
+                    JSON-encoded `AutoGroupRule`. Required for `auto` and forbidden for `manual`.
+                    The extensions and their values are returned by `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions`.
+                  type: string
+                  example: '{"operator":"and","conditions":[{"extension":"x-vendors","operator":"anyOf","values":["Dich","Dms"]}]}'
+                template:
+                  description: |
+                    Optional OpenAPI template for `mergedSpecification` exports of manual and auto REST groups.
+                    Upload a YAML or JSON file. Other API types do not support templates.
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Created
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParams:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: The requested package or dashboard version was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                VersionNotFound:
+                  value:
+                    status: 404
+                    code: "49"
+                    message: "Published version $version not found for package $packageId"
+                    params:
+                      packageId: billing
+                      version: "1.0"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
   "/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}":
     get:
+        deprecated: true
+        x-deprecation-reason: Use GET /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/operations instead.
         tags:
           - Versions
           - Operation groups
         summary: Get list of operations for operation group
         operationId: getPackagesIdVersionsIdApiTypeGroupsGroupName
         description: |
+          Return 404 if the group does not exist or 409 if the name matches multiple group types.
           Get list of operations from operation group. The result list depends on the API type.
         parameters:
           - $ref: "#/components/parameters/apiType"
@@ -8886,6 +9143,12 @@ paths:
                 schema:
                   $ref: "#/components/schemas/ErrorResponse"
                 examples: {}
+          "409":
+            description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/ErrorResponse"
           "500":
             description: Internal Server Error
             content:
@@ -8898,12 +9161,17 @@ paths:
                   RequestTimeout:
                     $ref: "#/components/examples/RequestTimeout"
     delete:
+      deprecated: true
+      x-deprecation-reason: Use DELETE /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName} instead.
       tags:
         - Versions
         - Operation groups
       summary: Delete operation group
       description: |
-        Delete version group.
+        Look up the name across all group types in the selected revision and API type.
+        Return 404 for no match or 409 for multiple matches before checking the group type.
+        Delete a matching manual group. If only an auto or path prefix group matches, return 400.
+        Use DELETE v3 to delete an auto group.
       operationId: getPackagesIdVersionsIdApiTypeGroups
       parameters:
         - $ref: "#/components/parameters/apiType"
@@ -8925,6 +9193,256 @@ paths:
                 schema:
                   type: string
                 description: New packageId of moved package
+        "400":
+          description: This endpoint does not allow deletion of the selected group type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/operations":
+    get:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Get list of operations for operation group
+      operationId: getGroupedOperationsV3
+      description: |
+        List operations in the group identified by type and name. The result depends on the API type.
+      parameters:
+        - $ref: "#/components/parameters/groupType"
+        - $ref: "#/components/parameters/apiType"
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/groupName"
+        - $ref: "#/components/parameters/apiAudience"
+        - $ref: "#/components/parameters/asyncapiChannel"
+        - $ref: "#/components/parameters/asyncapiProtocol"
+        - name: textFilter
+          in: query
+          description: |
+            Filter by title/path/method.
+            For AsyncAPI: searches by message title(or messageId), channel title(or channelId) or operation action.
+          schema:
+            type: string
+        - name: documentSlug
+          in: query
+          description: Filter by document
+          schema:
+            type: string
+            example: "billing-rating-catalog-integration-service1-json"
+        - name: tag
+          in: query
+          description: |
+            Name of the tag for filtering/grouping.
+            A full match is required. To get the list of available tags use GET /tags API.
+          schema:
+            type: string
+            example: RestControllerV5
+        - name: emptyTag
+          in: query
+          description: |
+            Flag, filtering the operations without tags at all.
+
+            In response will be returned the list of operations, on what the tag is not filled in.
+
+            This attribute has a higher priority than the **tag**. In case, then **emptyTag: true**, it will override the **tag** filter.
+          schema:
+            type: boolean
+            default: false
+        - name: onlyAddable
+          in: query
+          description: |
+            Flag for filtering operations that are not included in this group
+
+            true - will return all operations from version except operations that are already included in this group
+
+            false - will return all operations that are included in this group
+          schema:
+            type: boolean
+            default: false
+        - name: kind
+          description: |
+            Operation kind.
+            * bwc - API with backward compatibility support (a.k.a. public).
+            * no-bwc - API without backward compatibility support (a.k.a. internal).
+            * experimental - APIs for feature testing. Usage is not recommended.
+          in: query
+          schema:
+            type: string
+            enum:
+              - all
+              - bwc
+              - no-bwc
+              - experimental
+            default: all
+        - name: deprecated
+          description: Filter operations by 'deprecated' status.
+          in: query
+          schema:
+            type: string
+            enum:
+              - "all"
+              - "true"
+              - "false"
+            default: all
+        - name: refPackageId
+          description: Filter by package id of ref package, shall be used in case of dashboard.
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                description: List of group operations.
+                type: object
+                properties:
+                  operations:
+                    type: array
+                    description: |
+                      List of operations included in the group. When `onlyAddable` is true, the list contains
+                      operations that are not included in the group.
+                    items:
+                      allOf:
+                        - oneOf:
+                            - $ref: "#/components/schemas/RestOperation"
+                            - $ref: "#/components/schemas/GraphQLOperation"
+                            - $ref: "#/components/schemas/ProtobufOperation"
+                            - $ref: "#/components/schemas/AsyncAPIOperation"
+                        - type: object
+                          properties:
+                            packageRef:
+                              description: |
+                                Parent package and version link.
+                                Created by the concatenation of the packageId and version name with At sign.
+                              type: string
+                              example: "QS.CloudQSS.CPQ.Q-TMF@2023.2"
+                  packages:
+                    $ref: "#/components/schemas/PackagesMap"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParams:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}":
+    delete:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Delete operation group
+      description: |
+        Delete the specified manual or auto group from the selected revision.
+        Return 404 if the type and name do not match a group, even if another type has the same name.
+        Direct deletion of a path prefix group returns 400.
+      operationId: deletePackageIdVersionApiTypeGroupNameV3
+      parameters:
+        - $ref: "#/components/parameters/groupType"
+        - $ref: "#/components/parameters/apiType"
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/groupName"
+      responses:
+        "204":
+          description: No content
+          content: {}
+        "301":
+            description: Moved Permanently
+            headers:
+              Location:
+                schema:
+                  type: string
+                description: Current endpoint with new packageId of moved package
+              X-New-Package-Id:
+                schema:
+                  type: string
+                description: New packageId of moved package
+        "400":
+          description: This endpoint does not allow deletion of the selected group type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
           content:
@@ -8959,12 +9477,17 @@ paths:
                   $ref: "#/components/examples/RequestTimeout"
   "/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}":
     patch:
+      deprecated: true
+      x-deprecation-reason: Use PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName} instead.
       tags:
         - Versions
         - Operation groups
       summary: Update parameters of operation group
       description: |
-        Update parameters of operations group.
+        Look up the original name across all group types in the selected revision and API type.
+        Return 404 for no match or 409 for multiple matches before checking the group type.
+        If only an auto group matches, reject every update with 400. Use PATCH v4 to update that group.
+        Only manual groups can be renamed. A new name already used by any group type returns 400.
       operationId: patchPackageIdVersionApiTypeGroupName
       parameters:
         - name: groupName
@@ -8985,7 +9508,8 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. Name must be unique within one API type.\
+                    Name of new group. The name must be unique among the groups of the same API type and group type.\
+                    A Manual group, a Path Prefix group and an Auto group can share a name.\
                     Group name can be changed only for manual group.
                   type: string
                 description:
@@ -9066,6 +9590,156 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}":
+    patch:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Update parameters of operation group
+      description: |
+        Update the group identified by type and name. If only a different group type has that name, return 404.
+        A group keeps its type. A new name must be unique within the revision, API type, and group type.
+
+        For an auto group, you can change `groupName`, `description`, `rule` and, for REST only, `template`.
+        If you send `rule`, the server recalculates membership for the current revision before returning
+        the response. Changing only the template leaves membership unchanged.
+        The same validation rules apply as for `POST`. For duplicate or conflicting conditions, the HTTP 400
+        response lists the affected extension names in `params.extensions`.
+        The group that is being updated is left out of the check of the name, so the name can be kept as it is.
+        Only manual groups accept `operations`. Sending this field for a path prefix or auto group
+        returns 400 regardless of other fields in the request. The 5,000-operation limit applies only
+        to manual groups.
+        `rule` cannot be sent for a manual or a path prefix group: the request is rejected with 400.
+      operationId: patchPackageIdVersionApiTypeGroupNameV4
+      parameters:
+        - $ref: "#/components/parameters/groupType"
+        - name: groupName
+          description: Old groupName
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/apiType"
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+      requestBody:
+        description: Version group update parameters
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                groupName:
+                  description: |
+                    New name within the selected API type and group type.\
+                    Group name can be changed only for a manual or an auto group.
+                  type: string
+                description:
+                  description: Description of the operation group (can be updated for a manual, an auto or a rest path prefix group)
+                  type: string
+                rule:
+                  description: |
+                    New rule of an auto group, as a JSON string of `AutoGroupRule`. The whole rule is replaced.
+                    The extensions and their values are returned by `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions`.
+                  type: string
+                  example: '{"operator":"or","conditions":[{"extension":"x-owner","operator":"anyOf","values":["billing"]}]}'
+                template:
+                  description: |
+                    OpenAPI template for `mergedSpecification` exports of manual, path prefix and auto REST groups.
+                    Upload a YAML or JSON file to add or replace the template. Send an empty form field to remove it.
+                    Omit the field to keep the current template. Other API types do not support templates.
+                  type: string
+                  format: binary
+                operations:
+                  type: array
+                  maxItems: 5000
+                  description: Operations in a manual group.
+                  items:
+                    type: object
+                    required:
+                      - operationId
+                    properties:
+                      packageId:
+                        description: |
+                          ID of package.\
+                          PackageId and version shall be specified in case of dashboard to identify source package.
+                          If packageId and version are not specified, this will mean that the source of the operation is the current package version.
+                        type: string
+                        example: "QS.CloudQSS.CPQ.Q-TMF"
+                      version:
+                        description: Version and revision of the package.
+                        type: string
+                        example: "2023.3@3"
+                      operationId:
+                        description: Operation unique identifier.
+                        type: string
+                        example: get-quoteManagement-v5-quote
+      responses:
+        "204":
+          description: No content
+          content: {}
+        "301":
+            description: Moved Permanently
+            headers:
+              Location:
+                schema:
+                  type: string
+                description: Current endpoint with new packageId of moved package
+              X-New-Package-Id:
+                schema:
+                  type: string
+                description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParams:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+                AutoGroupDuplicateCondition:
+                  $ref: "#/components/examples/AutoGroupDuplicateCondition"
+                AutoGroupConflictingConditions:
+                  $ref: "#/components/examples/AutoGroupConflictingConditions"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
         "500":
           description: Internal Server Error
           content:
@@ -9079,15 +9753,99 @@ paths:
                   $ref: "#/components/examples/RequestTimeout"
   "/api/v1/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/template":
     get:
+      deprecated: true
+      x-deprecation-reason: Use GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/template instead.
       tags:
         - Versions
         - Operation groups
       summary: Get export template of operation group
       description: |
-        Export OpenAPI specification template from an operation group (manual or rest path prefix).
+        Return 404 if the group does not exist or 409 if the name matches multiple group types.
+        Get the export template of an operation group.
         This feature is supported only for apiType = rest.
       operationId: getPackageIdVersionApiTypeGroupNameTemplate
       parameters:
+        - $ref: "#/components/parameters/apiType"
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/groupName"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                description: template
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                description: file name
+                example: attachment; filename="<file name>.xlsx"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParams:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "409":
+          description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/template":
+    get:
+      tags:
+        - Versions
+        - Operation groups
+      summary: Get export template of operation group
+      description: |
+        Download the OpenAPI template for the specified manual, path prefix or auto REST group.
+        Return 404 if the group does not exist or has no template.
+      operationId: getOperationGroupTemplateV2
+      parameters:
+        - $ref: "#/components/parameters/groupType"
         - $ref: "#/components/parameters/apiType"
         - $ref: "#/components/parameters/packageId"
         - $ref: "#/components/parameters/version"
@@ -9801,13 +10559,108 @@ paths:
         schema:
           type: string
     get:
+      deprecated: true
+      x-deprecation-reason: Use GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/documents instead.
       tags:
         - Documents
         - Versions
       summary: Get documents of operations from operation group.
       description: |
+        Return 404 if the group does not exist or 409 if the name matches multiple group types.
         Get list of package version documents of operations from operation group.
       operationId: getPackagesIdVersionsIdTransformationDocumentsV3
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                description: List of documents in a package.
+                type: object
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/PackageTransformationFile"
+                        - type: object
+                          properties:
+                            packageRef:
+                              description: |
+                                Referenced package and version link. Created by the concatenation of the packageId and version name with At sign.\
+                                Parameter is required if operation is called for the package with kind = dashboard; otherwise, parameter will not be returned.
+                              type: string
+                              example: "QS.CloudQSS.CPQ.Q-TMF@2023.2"
+                  packages:
+                    $ref: "#/components/schemas/PackagesMap"
+              examples: {}
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/documents":
+    parameters:
+      - $ref: "#/components/parameters/groupType"
+      - $ref: "#/components/parameters/packageId"
+      - $ref: "#/components/parameters/version"
+      - $ref: "#/components/parameters/apiType"
+      - name: groupName
+        in: path
+        required: true
+        description: Name of the operation group
+        schema:
+          type: string
+    get:
+      tags:
+        - Documents
+        - Versions
+      summary: Get documents of operations from operation group.
+      description: |
+        List the documents that contain operations in the specified group.
+      operationId: getPackagesIdVersionsIdTransformationDocumentsV4
       parameters:
         - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/page"
@@ -9895,11 +10748,14 @@ paths:
         schema:
           type: string
     post:
+      deprecated: true
+      x-deprecation-reason: Use POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish instead.
       tags:
         - Operation groups
         - Publish
       summary: Start operation group publication
       description: |
+        Return 404 if the group does not exist or 409 if the name matches multiple group types.
         Start operation group publish process.\
         In this process all operations from operation group will be published to the selected package version.
       operationId: postOperationGroupPublish
@@ -9986,6 +10842,137 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: Multiple group types share the requested name. Specify the group type in the new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish":
+    parameters:
+      - $ref: "#/components/parameters/groupType"
+      - $ref: "#/components/parameters/packageId"
+      - $ref: "#/components/parameters/version"
+      - name: apiType
+        description: Type of the API.
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+            - rest
+            - graphql
+            - asyncapi
+      - name: groupName
+        in: path
+        required: true
+        description: Name of the operation group
+        schema:
+          type: string
+    post:
+      tags:
+        - Operation groups
+        - Publish
+      summary: Start operation group publication
+      description: |
+        Publish all operations in the specified group to the selected package version.
+      operationId: postOperationGroupPublishV4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - packageId
+                - version
+                - status
+              properties:
+                packageId:
+                  description: Package unique identifier (full alias).
+                  type: string
+                  example: QS.CQSS.CPQ.TMF
+                version:
+                  description: Version name for publication in package.
+                  type: string
+                  example: "2022.3"
+                previousVersion:
+                  description: Name of the previous published version in package.
+                  type: string
+                  example: "2022.2"
+                previousVersionPackageId:
+                  description: Package id of the previous version. The parameter may be empty if the value is equal to the packageId.
+                  type: string
+                  example: "QS.CloudQSS.CPQ.Q-TMF"
+                status:
+                  $ref: "#/components/schemas/VersionStatusEnum"
+                versionLabels:
+                  description: List of version labels in package.
+                  type: array
+                  items:
+                    type: string
+                  example: ["part-of:CloudQSS-CPQBE"]
+      responses:
+        "202":
+          description: Publish process started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publishId:
+                    type: string
+                    description: Publish process Id
+                    format: uuid
+                    example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
+        "400":
+          description: |
+            Bad request, including an Auto group whose operations are not calculated, that is `calculated`
+            is false.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParams:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+                PreviousVersionNotRelease:
+                  $ref: "#/components/examples/PreviousVersionNotRelease"
+                VersionReferencedAsPreviousByRelease:
+                  $ref: "#/components/examples/VersionReferencedAsPreviousByRelease"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
         "500":
           description: Internal Server Error
           content:
@@ -10019,13 +11006,100 @@ paths:
           type: string
       - $ref: "#/components/parameters/publishId"
     get:
+      deprecated: true
+      x-deprecation-reason: Use GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish/{publishId}/status instead.
       tags:
         - Operation groups
         - Publish
       summary: Get operation group publication status
       description: |
-        Get operation group publish status.
+        Get the status of the publication identified by `publishId`.
       operationId: getOperationGroupPublishStatus
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    description: Publish process status.
+                    type: string
+                    enum:
+                      - running
+                      - error
+                      - complete
+                      - none
+                  message:
+                    description: The message for **error** status.
+                    type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish/{publishId}/status":
+    parameters:
+      - $ref: "#/components/parameters/groupType"
+      - $ref: "#/components/parameters/packageId"
+      - $ref: "#/components/parameters/version"
+      - name: apiType
+        description: Type of the API.
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+            - rest
+            - graphql
+            - asyncapi
+      - name: groupName
+        in: path
+        required: true
+        description: Name of the operation group
+        schema:
+          type: string
+      - $ref: "#/components/parameters/publishId"
+    get:
+      tags:
+        - Operation groups
+        - Publish
+      summary: Get operation group publication status
+      description: |
+        After checking read access to the package or dashboard, the server looks up the publication
+        by `publishId` alone. It does not match the publication against `version`, `apiType`, `groupType`
+        or `groupName`.
+      operationId: getOperationGroupPublishStatusV4
       responses:
         "200":
           description: Success
@@ -12442,6 +13516,41 @@ components:
       schema:
         type: string
         example: "kafka"
+    groupQueryParam:
+      name: group
+      in: query
+      description: |
+        Filter by group name in the requested revision and API type. For comparisons, use the current
+        revision only. If the name matches multiple group types, supply `groupType` or the server returns 409.
+        An unknown name matches no operations. Combining `group` with `emptyGroup=true` returns 400.
+      schema:
+        type: string
+        example: v1
+    groupTypeQueryParam:
+      name: groupType
+      in: query
+      description: |
+        Restrict the `group` filter to this group type. If the name and type do not match a group, no
+        operations match. Supplying `groupType` without `group` or with `emptyGroup=true` returns 400.
+      schema:
+        $ref: "#/components/schemas/OperationGroupType"
+    emptyGroupQueryParam:
+      name: emptyGroup
+      in: query
+      description: |
+        Set to true to select operations that belong to no group of any type in the requested revision.
+        For comparisons, only groups in the current revision count. Combining `emptyGroup=true` with
+        `group` or `groupType` returns 400.
+      schema:
+        type: boolean
+        default: false
+    groupType:
+      name: groupType
+      in: path
+      required: true
+      description: Type of the operation group.
+      schema:
+        $ref: "#/components/schemas/OperationGroupType"
     groupName:
       name: groupName
       in: path
@@ -13286,6 +14395,8 @@ components:
         groupName:
           description: Name of the operations group to export. Group must have apiType = REST
           type: string
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         operationsSpecTransformation:
           description: |
             Type of OpenAPI specification transformation. Available options are:
@@ -13342,6 +14453,8 @@ components:
         groupName:
           description: Name of the operations group to export. Group must have apiType = GraphQL
           type: string
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
     ExportAsyncapiOperationsGroup:
       type: object
       title: Export AsyncAPI operations group
@@ -13371,6 +14484,8 @@ components:
         groupName:
           description: Name of the operations group to export. Group must have apiType = AsyncAPI
           type: string
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         format:
           description: Format of the exported file.
           type: string
@@ -13498,7 +14613,8 @@ components:
         restGroupingPrefix:
           description: |
             Regular expression used as criteria for grouping operations.
-            Groups for the package version are calculated during publication of this version.
+            APIHUB calculates path prefix groups after publishing a revision.
+            Path prefix groups can coexist with manual and auto groups.
           type: string
           example: "/api/v1/{group}/"
     PackageExportConfig:
@@ -15291,31 +16407,183 @@ components:
           description: Number of unclassified changes.
           type: integer
           default: 0
+    OperationGroupType:
+      type: string
+      enum: [manual, pathPrefix, auto]
     CreateOperationGroup:
-      description: Version group.
+      description: Operation group in a package version revision.
       type: object
       required:
         - groupName
         - apiType
+        - groupType
         - isPrefixGroup
       properties:
         groupName:
           type: string
-          description: Unique group name.
+          description: Name unique within the revision, API type, and group type.
           example: New_operation_group
         apiType:
           $ref: "#/components/schemas/ApiType"
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         description:
           type: string
           description: Description of group.
         isPrefixGroup:
           type: boolean
-          description: true - if the group created automatically via restGroupingPrefix.
+          deprecated: true
+          description: |
+            Use `groupType` to identify the group type. This field is true for `pathPrefix` and false for
+            `manual` and `auto`.
           example: false
+        rule:
+          allOf:
+            - $ref: "#/components/schemas/AutoGroupRule"
+          description: Required when `groupType` is `auto`. Omitted for `manual` and `pathPrefix`.
         exportTemplateFileName:
           type: string
           description: The name of the export template file, if there is one.
           example: template123.json
+    AutoGroupRule:
+      description: |
+        An auto group and its rule belong to a package or dashboard revision. A rule holds up to 10 conditions.
+        For dashboards, the rule also applies to operations in the exact package revisions referenced by
+        the dashboard revision. APIHUB skips excluded references and deleted revisions.
+
+        Creating an auto group or changing its rule calculates membership for the selected revision
+        before the request returns.
+
+        For a dashboard, the rule selects among the operations of the referenced package versions that are not excluded.
+
+        The groups are inherited at publication:
+        * A new version copies the groups, with their rules, from the newest revision of the previous version.
+        The previous version is `previousVersion` of the build config, in the package `previousVersionPackageId`.
+        If `previousVersionPackageId` is not specified, the previous version is looked up in the current package.
+        If no previous version is specified, the new version inherits no groups.
+        * A new revision of an existing version copies the groups, with their rules, from the preceding revision
+        of the same version.
+
+        Each inherited group retains the source group's name, group type, API type, description, rule
+        and REST export template, if present. The publication transaction saves the group with its rule and
+        `calculated` set to false, and the operations are calculated after the transaction commits,
+        in one transaction per group. A rule with no matches produces an empty group with `calculated`
+        set to true.
+        A group whose calculation did not finish keeps `calculated` set to false. Nothing recalculates
+        it on the server, and the user starts the calculation again by saving the group from its form.
+        The group and its rule are saved in the publication transaction in any case, so the publication status
+        stays `complete` and the next revision inherits the rule as usual.
+      type: object
+      required:
+        - operator
+        - conditions
+      properties:
+        operator:
+          type: string
+          description: |
+            How the conditions are combined.
+            * and - an operation matches if it matches all conditions.
+            * or - an operation matches if it matches at least one condition.
+          enum:
+            - and
+            - or
+          default: and
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/AutoGroupCondition"
+    AutoGroupCondition:
+      description: |
+        Condition on one custom extension ("x-" property) of an operation.
+        The same extension can be used in several conditions of one rule.
+
+        A missing extension matches no operator. If the key exists, `isPresent` matches even when the value is null.
+        For null, objects, empty arrays, arrays of objects and nested arrays, only `isPresent` matches.
+        This holds even when other operations have selectable values for the same extension.
+
+        `anyOf`, `allOf` and `exactly` compare the full set of extension values on the operation.
+        This includes strings longer than 400 Unicode code points. The limit applies only to the list of selectable values.
+        A string, number or boolean counts as one value. A nonempty array of strings, numbers and booleans,
+        in any mix, counts as one value per element. The server converts numbers and booleans to strings for
+        comparison. Order and duplicates do not matter.
+        For an operation with `x-vendors: ["Dich", "Dms"]`, the condition `anyOf ["Dich"]` matches,
+        `allOf ["Dich"]` matches, and `exactly ["Dms", "Dich"]` matches. `exactly ["Dich"]` does not match.
+      type: object
+      required:
+        - extension
+        - operator
+      properties:
+        extension:
+          type: string
+          pattern: '^x-'
+          description: Extension name starting with lowercase `x-`.
+          example: x-vendors
+        operator:
+          type: string
+          description: |
+            How the values are compared with the value of the extension in the operation.
+            * anyOf - matches an operation that has at least one of the values.
+            * allOf - matches an operation that has all of the values. Other values are allowed.
+            * exactly - matches an operation that has exactly the values and no others.
+            * isPresent - matches an operation that has the extension, whatever its value.
+              Available for every extension and required when `valuesListable` is false.
+          enum:
+            - anyOf
+            - allOf
+            - exactly
+            - isPresent
+        values:
+          type: array
+          maxItems: 10
+          description: |
+            Values of the extension. Required and not empty for anyOf, allOf and exactly.
+            Must be empty or absent for isPresent.
+          items:
+            type: string
+          example: ["Dich", "Dms"]
+    OperationExtension:
+      description: Custom extension ("x-" property) found in the operations of a version.
+      type: object
+      required:
+        - apiType
+        - name
+        - valuesListable
+        - values
+      properties:
+        apiType:
+          $ref: "#/components/schemas/ApiType"
+        name:
+          type: string
+          pattern: '^x-'
+          description: Extension name starting with lowercase `x-`.
+          example: x-vendors
+        valuesListable:
+          type: boolean
+          description: |
+            false if the values cannot be listed: in at least one operation of the version the value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400
+            Unicode code points, as the value or as an element of an array. It is false as well when `values`
+            is empty for any other reason, for example when every operation holds an empty array. Only the
+            condition with isPresent can use such an extension.
+        values:
+          type: array
+          uniqueItems: true
+          description: |
+            Selectable values for this extension name and API type across all operations in the revision,
+            including operations from the dashboard's active references.
+            A string, number or boolean contributes one string value. A nonempty array of strings, numbers
+            and booleans, in any mix, contributes one value per element. For example, `[200, "404"]`
+            contributes `"200"` and `"404"`. An empty array contributes no values; if no operation
+            contributes a value, `valuesListable` is false. A value that cannot be listed makes
+            `valuesListable` false for the whole extension.
+            The server checks each string separately, including multiline strings, against the 400 Unicode
+            code point limit.
+            Empty if `valuesListable` is false.
+          items:
+            type: string
+            maxLength: 400
+          example: ["Dich", "Dms", "B2B-Portal"]
     ChangeSeverity:
       description: Severity of the particular change.
       type: string
@@ -15843,6 +17111,30 @@ components:
         status: 400
         code: "APIHUB-COMMON-4001"
         message: "Incorrect input parameters"
+    OperationGroupNotFound:
+      description: No operation group matches the export request.
+      value:
+        status: 404
+        code: "6011"
+        message: "Operation group with groupName=payments doesn't exist"
+        params:
+          groupName: payments
+    AutoGroupDuplicateCondition:
+      description: Two conditions of the rule of an auto group have the same extension, operator and values. Response for the 400 error
+      value:
+        status: 400
+        code: "6018"
+        message: "The same condition on the extension is added more than once"
+        params:
+          extensions: ["x-vendors"]
+    AutoGroupConflictingConditions:
+      description: Conditions of the rule of an auto group on the same extension cannot be true at the same time. Response for the 400 error
+      value:
+        status: 400
+        code: "6019"
+        message: "Conditions on the extension cannot be true at the same time"
+        params:
+          extensions: ["x-vendors"]
     OverlappingDocumentIdParameters:
       description: Both documentId and emptyDocumentId = true are specified in the request
       value:
