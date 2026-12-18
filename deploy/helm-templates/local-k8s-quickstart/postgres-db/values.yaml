@@ -2,7 +2,8 @@ replicaCount: 1
 namespace: '{{ .Release.Namespace }}'
 image:
   repository: postgres
-  tag: "16.8"
+  # Pair this tag with PGDATA in the statefulset. PostgreSQL 18 refuses the data mount without it.
+  tag: "18.7"
   pullPolicy: IfNotPresent
 
 postgresql:
