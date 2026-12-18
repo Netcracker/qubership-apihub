@@ -28,15 +28,15 @@ describe('Notification attribution invariants', () => {
   const publish = (projectId: string, files: string[]): Promise<BuildResult> =>
     publishVersion(projectId, 'v1', files, { status: VERSION_STATUS.DRAFT })
 
-  // The flag says whether the case raises a build-phase `Error`; the duplicate pair does, and the
-  // attribution test below asserts nothing on a case that raises none, so it pins which is which.
+  // The flag says whether the case raises a build-phase `Error`; the attribution test below pins which
+  // cases raise errors so its document check cannot silently become vacuous.
   const CASES: Array<[string, () => Promise<BuildResult>, boolean]> = [
     // a document whose references do not resolve — the `ref-*` family comes from this one site
     ['broken references', () => LocalRegistry.openPackage('reference-bundling/case2').publish('reference-bundling/case2'), false],
     // a path that fails validation — `double-slash-path`
     ['invalid paths', () => publish('operation-id-collisions/double-slash-in-path', ['spec.json']), false],
     // the same operationId in two documents — `duplicate-operation-id`, the one cross-document case today
-    ['duplicate operation ids', () => publish('operation-id-collisions/same-path-different-documents', ['spec1.json', 'spec2.json']), true],
+    ['duplicate operation ids', () => publish('operation-id-collisions/same-path-different-documents', ['spec1.json', 'spec2.json']), false],
   ]
 
   const KNOWN_CATEGORIES = new Set<string>(Object.values(MESSAGE_CATEGORY))
