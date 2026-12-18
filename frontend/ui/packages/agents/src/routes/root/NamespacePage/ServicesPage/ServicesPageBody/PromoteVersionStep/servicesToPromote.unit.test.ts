@@ -34,7 +34,7 @@ import {
   getServiceKeysByBaselineVersion,
   getServicesOutsidePromotedVersions,
   getServicesToPromote,
-  getSnapshotsToPromote,
+  getSnapshotsWithDetails,
   isEveryServicePublished,
   PROMOTION_VERSION_EQUALS_BASELINE_ERROR,
   type ServiceToPromote,
@@ -138,14 +138,15 @@ describe('servicesToPromote', () => {
     ])
   })
 
-  test('reads the details only of the snapshots that ended with a published service', () => {
+  test('reads the details only of the published snapshots that ended with a published service', () => {
     const snapshotPublications = [
       createSnapshotPublication(1, BASELINE_VERSION, ['service-a', 'service-b']),
       createSnapshotPublication(2, BASELINE_VERSION, ['service-c']),
       createSnapshotPublication(3, BASELINE_VERSION, ['service-d']),
+      createSnapshotPublication(4, BASELINE_VERSION, ['service-e']),
     ]
 
-    expect(getSnapshotsToPromote(snapshotPublications, [
+    expect(getSnapshotsWithDetails(snapshotPublications, [
       createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
       createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
       createPublishDetails('snapshot-1-publish', COMPLETE_PUBLISH_STATUS),
@@ -153,6 +154,8 @@ describe('servicesToPromote', () => {
       createPublishDetails('snapshot-2-publish', RUNNING_PUBLISH_STATUS),
       createPublishDetails('service-d-publish', ERROR_PUBLISH_STATUS),
       createPublishDetails('snapshot-3-publish', ERROR_PUBLISH_STATUS),
+      createPublishDetails('service-e-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('snapshot-4-publish', ERROR_PUBLISH_STATUS),
     ])).toEqual([snapshotPublications[0]])
   })
 

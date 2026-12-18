@@ -6,7 +6,7 @@ import { useServices } from '../../../useServices'
 import { useSnapshotPublicationInfos } from '../../../useSnapshotPublicationInfo'
 import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
-import { getServicesToPromote, getSnapshotsToPromote, type ServiceToPromote } from './servicesToPromote'
+import { getServicesToPromote, getSnapshotsWithDetails, type ServiceToPromote } from './servicesToPromote'
 
 type ServicesToPromoteState = Readonly<{
   servicesToPromote: ReadonlyArray<ServiceToPromote>
@@ -18,7 +18,7 @@ export function useServicesToPromote(): ServicesToPromoteState {
   const { snapshotPublications } = useSnapshotPublications()
   const allPublishDetails = useSnapshotPublicationDetails(snapshotPublications)
   const { snapshotPublicationInfos, isInitialLoading } = useSnapshotPublicationInfos(
-    getSnapshotsToPromote(snapshotPublications, allPublishDetails).map(({ name }) => name),
+    getSnapshotsWithDetails(snapshotPublications, allPublishDetails).map(({ name }) => name),
   )
   const servicesToPromote = useMemo(
     () => getServicesToPromote({ services, snapshotPublications, allPublishDetails, snapshotPublicationInfos }),

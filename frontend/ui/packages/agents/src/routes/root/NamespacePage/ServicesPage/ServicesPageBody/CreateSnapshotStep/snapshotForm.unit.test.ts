@@ -1,27 +1,36 @@
 import type { Service } from '@agents/entities/services'
 import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
-import { getSnapshotVersionError, SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR, splitByBaselineVersion } from './snapshotForm'
+import {
+  getSnapshotVersionError,
+  SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR,
+  SNAPSHOT_VERSION_EXISTS_ERROR,
+  splitByBaselineVersion,
+} from './snapshotForm'
 
 describe('snapshotForm', () => {
-  it('accepts a snapshot version with a dot that differs from the baseline version', () => {
-    expect(getSnapshotVersionError('2025.4', '2025.3')).toBeUndefined()
+  it('accepts a snapshot version with a dot that differs from the baseline version and the created snapshots', () => {
+    expect(getSnapshotVersionError('2025.4', '2025.3', ['2025.4-a'])).toBeUndefined()
   })
 
   it('rejects a snapshot version with a restricted symbol', () => {
-    expect(getSnapshotVersionError('2025#4', '2025.3')).toBe('Only \'A-Za-z0-9_.~-\' characters are allowed')
+    expect(getSnapshotVersionError('2025#4', '2025.3', [])).toBe('Only \'A-Za-z0-9_.~-\' characters are allowed')
   })
 
   it('rejects a snapshot version equal to the baseline version', () => {
-    expect(getSnapshotVersionError('2025.3', '2025.3')).toBe(SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR)
+    expect(getSnapshotVersionError('2025.3', '2025.3', [])).toBe(SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR)
   })
 
   it('accepts an empty snapshot version while no baseline version is selected', () => {
-    expect(getSnapshotVersionError('', '')).toBeUndefined()
+    expect(getSnapshotVersionError('', '', [])).toBeUndefined()
   })
 
   it('rejects the option text as a snapshot version while the baseline is that option', () => {
-    expect(getSnapshotVersionError(NO_PREVIOUS_VERSION_OPTION, NO_PREVIOUS_VERSION_OPTION))
+    expect(getSnapshotVersionError(NO_PREVIOUS_VERSION_OPTION, NO_PREVIOUS_VERSION_OPTION, []))
       .toBe(SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR)
+  })
+
+  it('rejects the version of a created snapshot', () => {
+    expect(getSnapshotVersionError('2025.4', '2025.3', ['2025.4'])).toBe(SNAPSHOT_VERSION_EXISTS_ERROR)
   })
 
   it('matches only the services whose baseline package holds the baseline version', () => {

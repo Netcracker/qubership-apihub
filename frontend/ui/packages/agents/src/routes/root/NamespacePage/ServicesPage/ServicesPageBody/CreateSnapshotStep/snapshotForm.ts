@@ -5,6 +5,7 @@ import type { Service } from '@agents/entities/services'
 import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
 
 export const SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR = 'Snapshot version must not be the same as Baseline Version'
+export const SNAPSHOT_VERSION_EXISTS_ERROR = 'A snapshot with this version already exists'
 
 export type BaselineVersionSplit = Readonly<{
   matching: ReadonlyArray<Service>
@@ -15,13 +16,20 @@ export type BaselineVersionSplit = Readonly<{
  * Returns the error of a snapshot version, or `undefined` for a valid one. An empty version has no error: the field is
  * required, and "Create Snapshot" stays disabled while it is empty.
  */
-export function getSnapshotVersionError(snapshotVersion: VersionKey, baselineVersion: VersionKey): string | undefined {
+export function getSnapshotVersionError(
+  snapshotVersion: VersionKey,
+  baselineVersion: VersionKey,
+  createdSnapshotVersions: ReadonlyArray<VersionKey>,
+): string | undefined {
   const restrictedSymbolsCheck = checkVersionRestrictedSymbols(snapshotVersion)
   if (typeof restrictedSymbolsCheck === 'string') {
     return restrictedSymbolsCheck
   }
   if (snapshotVersion !== '' && snapshotVersion === baselineVersion) {
     return SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR
+  }
+  if (createdSnapshotVersions.includes(snapshotVersion)) {
+    return SNAPSHOT_VERSION_EXISTS_ERROR
   }
   return undefined
 }

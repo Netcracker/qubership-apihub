@@ -10,7 +10,6 @@ import {
   getSnapshotPublicationInfo, toSnapshotPublicationInfo,
 } from '@agents/entities/snapshot-publication-info'
 import type {
-  InvalidateQuery,
   IsInitialLoading,
   IsLoading,
   IsSuccess,
@@ -43,6 +42,8 @@ type SnapshotPublicationInfosQueryState = Readonly<{
   snapshotPublicationInfos: ReadonlyMap<SnapshotKey, SnapshotPublicationInfo>
   isInitialLoading: IsInitialLoading
 }>
+
+type ResetSnapshotPublicationInfo = (snapshotKey: SnapshotKey) => void
 
 export function useSnapshotPublicationInfo(options: {
   snapshotKey: SnapshotKey
@@ -96,15 +97,16 @@ export function useSnapshotPublicationInfos(
   }
 }
 
-export function useInvalidateSnapshotPublicationInfo(): InvalidateQuery<Partial<{
-  snapshotPublicationName: string
-}>> {
+/**
+ * Removes the cached details of a snapshot. A snapshot key without a revision stays the same when the snapshot is
+ * published again, so the details of the previous publication would otherwise show until the new ones arrive.
+ */
+export function useResetSnapshotPublicationInfo(): ResetSnapshotPublicationInfo {
   const { namespaceKey } = useParams()
   const client = useQueryClient()
 
-  return ({ snapshotPublicationName }) => client.invalidateQueries({
-    queryKey: [SNAPSHOT_PUBLICATION_INFO_QUERY_KEY, namespaceKey, snapshotPublicationName],
-    refetchType: 'all',
+  return snapshotKey => client.resetQueries({
+    queryKey: [SNAPSHOT_PUBLICATION_INFO_QUERY_KEY, namespaceKey, snapshotKey],
   })
 }
 

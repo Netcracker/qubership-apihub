@@ -96,13 +96,18 @@ type SnapshotService = Readonly<{
   serviceConfig: ServiceConfig
 }>
 
-export function getSnapshotsToPromote(
+/**
+ * Leaves out a snapshot whose own publication failed: its details are read by its name, so the server would return
+ * those of an earlier snapshot with that name.
+ */
+export function getSnapshotsWithDetails(
   snapshotPublications: ReadonlyArray<SnapshotPublication>,
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): ReadonlyArray<SnapshotPublication> {
-  return snapshotPublications.filter(snapshotPublication =>
-    getSnapshotPublishDetails(snapshotPublication, allPublishDetails).status !== RUNNING_PUBLISH_STATUS &&
-    isSnapshotCreated(snapshotPublication, allPublishDetails),
+  return getSnapshotsToPromote(snapshotPublications, allPublishDetails).filter(({ config: { snapshotConfig } }) =>
+    allPublishDetails.some(({ publishId, status }) =>
+      publishId === snapshotConfig?.publishId && status === COMPLETE_PUBLISH_STATUS,
+    ),
   )
 }
 
@@ -299,6 +304,16 @@ export function isEveryServicePublished(
     getPublishedServiceConfigs(configs, allPublishDetails).map(({ serviceId }) => serviceId),
   )
   return serviceKeys.every(key => publishedServiceKeys.has(key))
+}
+
+function getSnapshotsToPromote(
+  snapshotPublications: ReadonlyArray<SnapshotPublication>,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): ReadonlyArray<SnapshotPublication> {
+  return snapshotPublications.filter(snapshotPublication =>
+    getSnapshotPublishDetails(snapshotPublication, allPublishDetails).status !== RUNNING_PUBLISH_STATUS &&
+    isSnapshotCreated(snapshotPublication, allPublishDetails),
+  )
 }
 
 function getBwcStatus(changeSummary: ChangesSummary | undefined): BwcStatus | undefined {

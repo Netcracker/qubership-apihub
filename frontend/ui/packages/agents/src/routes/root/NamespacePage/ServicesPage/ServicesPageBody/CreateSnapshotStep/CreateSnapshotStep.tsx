@@ -79,7 +79,8 @@ export const CreateSnapshotStep: FC = memo(() => {
 
   const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline)
 
-  const nameError = getSnapshotVersionError(name, baseline)
+  const createdSnapshotVersions = snapshotPublications.map(({ name }) => name)
+  const nameError = getSnapshotVersionError(name, baseline, createdSnapshotVersions)
   const canSplitByBaselineVersion = name !== '' && baseline !== ''
 
   const servicesOutsideSnapshots = useMemo(
@@ -153,7 +154,7 @@ export const CreateSnapshotStep: FC = memo(() => {
             // A free-solo field keeps its text when the value is cleared, so the form data drives the text as well
             // and a created snapshot empties the field
             inputValue={name}
-            options={snapshotNameOptions}
+            options={snapshotNameOptions.filter(version => !createdSnapshotVersions.includes(version))}
             inputIndicator={nameError !== undefined && (
               <ErrorIndicator hasProblems tooltip={nameError} data-testid="SnapshotNameErrorIndicator" />
             )}
