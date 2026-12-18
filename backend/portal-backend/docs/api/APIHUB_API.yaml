@@ -313,7 +313,9 @@ paths:
                     format: uuid
                     example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
         "400":
-          description: Invalid export parameters, including an unknown `groupType`.
+          description: |
+            Invalid export parameters, including an unknown `groupType`, and an Auto group whose operations
+            are not calculated, that is `calculated` is false.
           content:
             application/json:
               schema:
@@ -3660,20 +3662,20 @@ paths:
                           - $ref: "#/components/schemas/CreateOperationGroup"
                           - type: object
                             properties:
-                              recalculationRequired:
+                              calculated:
                                 type: boolean
                                 description: |
-                                  `true` when the operations of an Auto group are not calculated: the rule of the group is
+                                  `false` when the operations of an Auto group are not calculated: the rule of the group is
                                   saved, its members are not written yet, and nothing recalculates the group on the server.
                                   The Portal marks such a group, and the user starts the calculation again by saving the
-                                  group from its form. `false` when the operations are calculated, an empty group included.
+                                  group from its form. `true` when the operations are calculated, an empty group included.
                                   Returned for an Auto group only.
                               operationsCount:
                                 type: number
                                 description: |
                                   Number of operations in operation group. For an Auto group with
-                                  `recalculationRequired` set to true the value is 0 because the members are not
-                                  calculated, so it must not be read as an empty group.
+                                  `calculated` set to false the value is 0 because the members are not calculated,
+                                  so it must not be read as an empty group.
                               ghostOperationsCount:
                                 type: number
                                 description: Number of ghost operations in operation group
@@ -8697,11 +8699,12 @@ paths:
         The extensions of all of them are returned together, whatever the referenced package.
         An API type whose specifications hold no extensions has no items in the response.
 
-        The values of an extension are returned only if they can be listed. The values of an extension cannot be listed if its value in at least one operation of the version is an object, an array of objects, or is longer than 400 characters.
+        The values of an extension are returned only if they can be listed. The values of an extension cannot be listed if, in at least one operation of the version, its value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400 Unicode code points, as the value or as an element of an array.
         For such an extension `valuesListable` is false and `values` is empty, even if the other operations hold values that could be listed.
 
-        The server lists strings, numbers and booleans. It also lists individual elements of nonempty arrays
-        that contain only strings, only numbers or only booleans. It converts numbers and booleans to strings.
+        The server lists strings, numbers and booleans. It also lists the elements of a nonempty array of
+        strings, numbers and booleans, in any mix. It converts numbers and booleans to strings. An empty array
+        contributes no values and does not prevent the listing.
         The 400 Unicode code point limit applies to each string separately, including multiline strings.
       operationId: getPackageIdVersionOperationExtensions
       parameters:
@@ -10933,7 +10936,9 @@ paths:
                     format: uuid
                     example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
         "400":
-          description: Bad request
+          description: |
+            Bad request, including an Auto group whose operations are not calculated, that is `calculated`
+            is false.
           content:
             application/json:
               schema:
@@ -16461,10 +16466,10 @@ components:
 
         Each inherited group retains the source group's name, group type, API type, description, rule
         and REST export template, if present. The publication transaction saves the group with its rule and
-        `recalculationRequired` set to true, and the operations are calculated after the transaction commits,
-        in one transaction per group. A rule with no matches produces an empty group with `recalculationRequired`
-        set to false.
-        A group whose calculation did not finish keeps `recalculationRequired` set to true. Nothing recalculates
+        `calculated` set to false, and the operations are calculated after the transaction commits,
+        in one transaction per group. A rule with no matches produces an empty group with `calculated`
+        set to true.
+        A group whose calculation did not finish keeps `calculated` set to false. Nothing recalculates
         it on the server, and the user starts the calculation again by saving the group from its form.
         The group and its rule are saved in the publication transaction in any case, so the publication status
         stays `complete` and the next revision inherits the rule as usual.
@@ -16495,14 +16500,14 @@ components:
         The same extension can be used in several conditions of one rule.
 
         A missing extension matches no operator. If the key exists, `isPresent` matches even when the value is null.
-        For null, objects, empty arrays, arrays of objects, mixed arrays and nested arrays, only `isPresent` matches.
+        For null, objects, empty arrays, arrays of objects and nested arrays, only `isPresent` matches.
         This holds even when other operations have selectable values for the same extension.
 
         `anyOf`, `allOf` and `exactly` compare the full set of extension values on the operation.
         This includes strings longer than 400 Unicode code points. The limit applies only to the list of selectable values.
-        A string, number or boolean counts as one value. A nonempty array must contain only strings,
-        only numbers or only booleans. The server checks the array type before converting numbers and
-        booleans to strings for comparison. Order and duplicates do not matter.
+        A string, number or boolean counts as one value. A nonempty array of strings, numbers and booleans,
+        in any mix, counts as one value per element. The server converts numbers and booleans to strings for
+        comparison. Order and duplicates do not matter.
         For an operation with `x-vendors: ["Dich", "Dms"]`, the condition `anyOf ["Dich"]` matches,
         `allOf ["Dich"]` matches, and `exactly ["Dms", "Dich"]` matches. `exactly ["Dich"]` does not match.
       type: object
@@ -16557,19 +16562,23 @@ components:
         valuesListable:
           type: boolean
           description: |
-            false if the values cannot be listed: in at least one operation of the version the value is an object,
-            an array of objects, or is longer than 400 characters. Only the condition with isPresent can use such an extension.
+            false if the values cannot be listed: in at least one operation of the version the value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400
+            Unicode code points, as the value or as an element of an array. It is false as well when `values`
+            is empty for any other reason, for example when every operation holds an empty array. Only the
+            condition with isPresent can use such an extension.
         values:
           type: array
           uniqueItems: true
           description: |
             Selectable values for this extension name and API type across all operations in the revision,
             including operations from the dashboard's active references.
-            A string, number or boolean contributes one string value. A nonempty array of only strings,
-            only numbers or only booleans contributes one value per element. For example, `[200, 404]`
-            contributes `"200"` and `"404"`. Null, objects and all other arrays contribute no values.
-            The server checks each string separately and omits any longer than 400 Unicode code points.
-            Multiline strings follow the same limit.
+            A string, number or boolean contributes one string value. A nonempty array of strings, numbers
+            and booleans, in any mix, contributes one value per element. For example, `[200, "404"]`
+            contributes `"200"` and `"404"`. An empty array contributes no values; if no operation
+            contributes a value, `valuesListable` is false. A value that cannot be listed makes
+            `valuesListable` false for the whole extension.
+            The server checks each string separately, including multiline strings, against the 400 Unicode
+            code point limit.
             Empty if `valuesListable` is false.
           items:
             type: string

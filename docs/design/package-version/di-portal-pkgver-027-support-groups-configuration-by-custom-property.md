@@ -10,7 +10,8 @@
 ## **Summary**
 
 An Auto group in a package or dashboard contains operations whose custom extensions match a rule.
-APIHUB calculates membership when a user creates the group or changes its rule. After publishing a revision,
+APIHUB calculates membership when a user creates the group, and again whenever the user saves the group
+from its form, with or without a change of the rule. After publishing a revision,
 APIHUB applies the inherited rules to its operations.
 
 ## **Assumptions**
@@ -34,8 +35,9 @@ The Portal loads extensions and values for the revision when the user opens "Cre
 Changes to a group affect only the selected revision. A published revision can be visible before the
 operations of its [inherited Auto groups](#auto-groups-after-publication) are calculated.
 
-A rule contains up to 10 conditions with up to 10 values each. The server lists strings of up to 400 Unicode
-code points, including multiline strings. The limit applies separately to each element of a string array.
+A rule contains up to 10 conditions with up to 10 values each. A string longer than 400 Unicode code points,
+as the value of an extension or as an element of an array, makes the values of that extension unlistable.
+The limit applies to each string separately, including multiline strings.
 "Is present" is available for every extension. It is the only operator when the extension has no selectable values.
 
 Users can export Auto groups and filter version comparisons by Auto group.
@@ -118,7 +120,7 @@ The user is on the "Groups" tab.
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
 | The field "Extension" opens the list of the extensions of the selected revision. The list holds a search field and is filtered by the entered substring. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Items are extensions[].name of the selected apiType from the response of GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions. The search is client-side. |
-| The field "Values" lists the distinct values of the selected extension, for example "x-vendors: \[Dich, Dms, B2B-Portal\]" offers "Dich", "Dms" and "B2B-Portal" separately. The values are shown when they can be listed, see the row about an extension whose values cannot be listed below. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The Portal shows extensions[].values when valuesListable = true. The server returns the distinct values over the operations of the version, as strings; a boolean or a number is returned as its string form; if the extension of an operation is an array of strings, each element is a separate value. |
+| The field "Values" lists the distinct values of the selected extension, for example "x-vendors: \[Dich, Dms, B2B-Portal\]" offers "Dich", "Dms" and "B2B-Portal" separately. The values are shown when they can be listed, see the row about an extension whose values cannot be listed below. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The Portal shows extensions[].values when valuesListable = true. The server returns the distinct values over the operations of the version, as strings; a boolean or a number is returned as its string form; if the extension of an operation is a nonempty array of strings, numbers and booleans, in any mix, each element is a separate value. |
 | Selecting an extension enables the fields "Operator" and "Values" and the link "Add condition". | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: form state. |
 | The field "Operator" opens the list with the items "Any of", "All of", "Exactly" and "Is present". The list holds the same items whether or not the values of the extension can be listed. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The API accepts anyOf, allOf, exactly and isPresent for rule.conditions[].operator. The first three compare the set of values that an operation has for the extension: a scalar is a set of one element, an array of strings is the set of its elements, the order and repeated elements do not matter. |
 | Selecting "Is present" clears and disables the field "Values". Selecting another operator enables "Values" again. |  | The Portal sends isPresent without values. |
@@ -129,7 +131,7 @@ The user is on the "Groups" tab.
 | A value that is not shown in the field is removed only in the list of the field "Values", by clearing its check mark. Every chip shown in the field carries a cross, a cut chip as well. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: form state. |
 | When a value shown as a chip is removed, the next value that was not shown takes its place in the field and is shown with a cross as well. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: form state. |
 | A condition holds up to 10 values. When 10 values are selected, the values that are not selected are disabled in the list, and hovering them opens the tooltip "A condition can hold up to 10 values". |  | Client-only: the limit in the form. The server also returns 400 for a condition with more than 10 values. |
-| The values of an extension cannot be listed when its value is an object or an array of objects, and also when the value is longer than 400 characters, in at least one operation of the version. One such operation is enough: the other operations then do not make the values selectable. For such an extension the user selects the extension only. The field "Operator" takes the value "Is present" and stays disabled, the field "Values" stays empty and disabled. | [1.12](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8564-52546) | extensions[].valuesListable = false and values = [] for such an extension: in at least one operation of the version the value is an object, an array of objects, or is longer than 400 characters. The condition is sent with operator = isPresent and without values. |
+| The values of an extension cannot be listed when, in at least one operation of the version, its value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400 characters, as the value or as an element of an array. One such operation is enough: the other operations then do not make the values selectable. An empty array contributes no values and does not prevent the listing, but when no operation of the version holds a value that can be shown, the list is empty and the values are not listed either. For such an extension the user selects the extension only. The field "Operator" takes the value "Is present" and stays disabled, the field "Values" stays empty and disabled. | [1.12](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8564-52546) | extensions[].valuesListable = false and values = [] for such an extension. The condition is sent with operator = isPresent and without values. |
 | Hovering the disabled field "Operator" opens the tooltip "Matches an operation that has this extension, whatever its value." Hovering the disabled field "Values" opens the tooltip "The values of this extension cannot be listed, so only its presence can be checked." | [1.12](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8564-52546) | Client-only: tooltips. |
 | Hovering the field "Values" disabled by the operator "Is present" opens the tooltip "The operator \"Is present\" checks only that the extension is there, so no values are needed." |  | Client-only: tooltip. |
 | When the row holds an extension, an operator and at least one value, and the fields "Group Name" and "API Type" are filled in, "Create" becomes enabled. For a condition with "Is present" the values are not needed. | [1.6](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378), [1.12](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8564-52546) | Client-only: form validation. A condition with isPresent needs no values. |
@@ -172,7 +174,7 @@ The user is on the "Groups" tab.
 | Hovering a row shows the actions of the group, from left to right: add operations, edit, publish as package version, export operations, delete. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | Client-only: rendering. |
 | The action of adding operations is disabled for an Auto group. Hovering it opens the tooltip "Operations cannot be changed manually in the Auto group. Edit its rule to change them." For a Manual group the same action stays enabled. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` rejects `operations` with 400. |
 | In both packages and dashboards, the other actions are enabled and carry the tooltips "Edit group", "Publish as Package version", "Export operations from the group" and "Delete group". | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8013-580456) | See Use Cases 8 and 13 for delete and edit. `POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish` starts publication. `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}/publish/{publishId}/status` returns its status. Export the selected group by API type, group type, and name. |
-| When the operations of an Auto group are not calculated, the error icon is shown to the right of the name of the group, and the column "Number of Operations" is empty. Hovering the icon opens the tooltip "The calculation of the operations of this group failed. Edit the group and click \"Update\" to try again." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The group carries `recalculationRequired: true`. Only an Auto group can be in this state. |
+| When the operations of an Auto group are not calculated, the error icon is shown to the right of the name of the group, and the column "Number of Operations" is empty. Hovering the icon opens the tooltip "The calculation of the operations of this group failed. Edit the group and click \"Update\" to try again." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | The group carries `calculated: false`. Only an Auto group can be in this state. |
 | In that state the name of the group is plain text, the group does not open, and the actions of publishing as a package version and of exporting are disabled. Hovering a disabled action opens the tooltip "Available after the operations are calculated." | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | Client-only: the state of the row. |
 | In that state the actions of editing and of deleting stay enabled. The user starts the calculation again by editing the group and clicking "Update", with or without a change of the rule, see Use Case 13. | [1.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-623378) | `PATCH` of the group runs the calculation of the members, see the section about Auto groups after publication. |
 | The table carries no separate action of recalculation, and the state does not clear by itself, because nothing recalculates the group on the server. |  | Client-only. |
@@ -275,13 +277,16 @@ for the selected API type.
 | For a saved "Is present" condition, "Values" is empty and disabled. Users can change "Operator" if the extension has selectable values. |  | Opening the form preserves the saved rule even if the selectable values have changed. |
 | Users can edit the group name, description and conditions. "API Type" is disabled. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | The API type is fixed by the `apiType` path parameter. |
 | For REST API, users can upload, download, replace or remove the OpenAPI specification template. |  | The Portal shows `exportTemplateFileName` when a template exists. It downloads the file with `GET /api/v2/packages/{packageId}/versions/{version}/rest/groups/auto/{groupName}/template`. |
-| The buttons of the popup are "Update" and "Cancel". "Update" is disabled until something is changed. For a group whose operations are not calculated, "Update" is enabled as soon as the popup opens, because clicking it is the way to start the calculation again. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | Client-only: form state. The Portal enables the button for a group that carries `recalculationRequired: true`. |
+| The buttons of the popup are "Update" and "Cancel". "Update" is disabled until something is changed. For a group whose operations are not calculated, "Update" is enabled as soon as the popup opens, because clicking it is the way to start the calculation again. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410) | Client-only: form state. The Portal enables the button for a group that carries `calculated: false`. |
 | After the first change the section shows the message with the title "Apply changes" and the text "Changes will be applied to this revision only", and "Update" becomes enabled. The message is not shown when the popup is opened. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410), [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: form state. |
 | Conditions are added, filled in and deleted as in Use Case 5 and Use Case 6\. The radio buttons "All conditions (AND)" and "Any condition (OR)" appear as soon as the section holds more than one condition. | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: the form. The extensions are loaded as in Use Case 4. |
 | The checks of Use Case 9 and Use Case 12 work here as well, after the user clicks "Update". | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` accepts changes to `groupName`, `description`, `rule` and, for REST API, `template` as multipart form fields. A rule change recalculates membership for this revision. A successful update returns 204. |
 | The group that is being edited is left out of the check of the name, so the name can be kept as it is. |  | The server checks name availability only on rename. |
 | For a group whose operations are not calculated, clicking "Update" saves the group and starts the calculation of its operations again, with or without a change of the rule. On success the popup closes and the row shows the number of the operations. | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | `PATCH /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/auto/{groupName}` runs the calculation of the members. |
-| If the request fails, for example because the server is unavailable, the popup stays open, the group keeps the error icon, and the Portal shows the toast with the title "Error" and the text "Failed to start the recalculation. Try again later." | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: the toast of the failed request. |
+| If the request of such a recalculation fails with HTTP 500 or does not reach the server, the popup stays open, the group keeps the error icon, and the Portal shows the toast with the title "Error" and the text "Failed to start the recalculation. Try again later." | [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: the toast of the failed request. |
+| When the user saves an ordinary change and the request fails with HTTP 500 or does not reach the server, the popup closes and the Portal shows the standard notification with the title "Error" and the text "Something went wrong", as in Use Case 10. |  | Client-only: notification. |
+| When the group no longer exists, the popup closes, the table is refreshed, and the Portal shows the notification with the title "Error" and the text "Something went wrong". |  | HTTP 404. The group was deleted in another session or the revision changed. |
+| When the user has no rights to change the group, the popup closes and the Portal shows the notification with the title "Error" and the text "Something went wrong". |  | HTTP 403. |
 | "Cancel" closes the popup, and the changes are not saved. | [2.1](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-627410), [2.2](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=8115-630458) | Client-only: no request. |
 
 ## **Tooltips**
@@ -320,12 +325,12 @@ template, the new group keeps its `template_filename` and references the same te
 For a dashboard group, `grouped_operation.group_id` identifies the group in the dashboard revision.
 Each member retains the source operation's `package_id`, `version`, `revision` and `operation_id`.
 
-`operation_group` holds `recalculation_required` for an Auto group. The publication transaction writes `true`
-when it copies the group with its rule, and the calculation writes `false` together with the rows of
-`grouped_operation`. A group whose calculation does not finish therefore keeps `true`, including when the
-database is unavailable and nothing can be written at all. The version response returns the field as
-`recalculationRequired`. The field is not used for Manual and Path Prefix groups, whose members are written
-in the publication transaction itself.
+`operation_group` holds `calculated` for an Auto group. The publication transaction writes `false` when it
+copies the group with its rule, and the calculation writes `true` together with the rows of
+`grouped_operation`. A group whose calculation does not finish therefore keeps `false`, including when the
+database is unavailable and nothing can be written at all. The version response returns the same field. The
+field is not used for Manual and Path Prefix groups, whose members are written in the publication
+transaction itself.
 
 During migration, rows with `autogenerated = true` map to `pathPrefix` and all other rows map to `manual`.
 Migration and package moves preserve group membership, templates, and references.
@@ -392,10 +397,15 @@ with `groupName` and `groupType` in the request body.
 
 #### The operations of an Auto group
 
-`operationGroups[]` of the version response carries `recalculationRequired` for an Auto group. `true` means
-that the operations of the group are not calculated, so the Portal shows the error icon and leaves the column
+`operationGroups[]` of the version response carries `calculated` for an Auto group. `false` means that the
+operations of the group are not calculated, so the Portal shows the error icon and leaves the column
 "Number of Operations" empty instead of reading `operationsCount` as an empty group. `operationsCount` is
-returned in both states. Manual and Path Prefix groups carry no `recalculationRequired`.
+returned in both states. Manual and Path Prefix groups carry no `calculated`.
+
+An Auto group with `calculated: false` cannot be published as a package version and cannot be exported.
+`POST /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish` and
+`POST /api/v1/export` return HTTP 400 for such a group, as the filters by group do, because the result would
+be an empty group and the caller would get no explanation. The Portal disables both actions in the table.
 
 #### Group types in the version response
 
@@ -420,7 +430,7 @@ The following endpoints accept an optional `groupType` query parameter alongside
 | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/deprecated` | `GET /api/v2/packages/{packageId}/versions/{version}/{apiType}/export/operations/deprecated` |
 | `GET /api/v4/packages/{packageId}/versions/{version}/{apiType}/changes` | `GET /api/v3/packages/{packageId}/versions/{version}/{apiType}/export/changes` |
 
-An Auto group whose operations are not calculated, that is `recalculationRequired: true`, is not offered in
+An Auto group whose operations are not calculated, that is `calculated: false`, is not offered in
 the filters by group and in the comparison of versions, and the endpoints above return HTTP 400 for it,
 because its members are not calculated yet and the user would get an empty result with no explanation.
 
@@ -496,31 +506,38 @@ The extension list and rule evaluation use only keys in `operation.custom_tags` 
 This applies equally to keys from the specification and from `externalMetadata`.
 
 `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions` returns one entry per API type
-and extension name in the revision. The server collects distinct selectable values across operations of that
-type. It sets `valuesListable` to true if and only if `values` is nonempty. An extension with no selectable
-values still appears with `valuesListable: false` and `values: []`.
+and extension name in the revision. The values of an extension are listed only if every operation of that
+type holds a value that can be shown in the list. If at least one operation holds a value that cannot, the
+entry carries `valuesListable: false` and `values: []`, even when the other operations hold values that
+could be listed, so that the user does not build a rule on a list that silently misses operations.
+`valuesListable` is false as well when the list ends up empty, for example when every operation holds an
+empty array, because there is nothing to select.
 
 APIHUB evaluates each operation separately. A missing key matches no operator. A key with any value,
 including `null`, matches `isPresent`.
 
-| Extension value | Values used by `anyOf`, `allOf` and `exactly` |
+| Value of the extension in an operation | Effect on the list of values |
 | :---- | :---- |
-| String, number or boolean | One string value. For example, `true` becomes `"true"`. |
-| Nonempty array of only strings, only numbers or only booleans | Distinct elements as strings. For example, `[200, 404]` becomes `["200", "404"]`. |
-| `null`, object, empty array or any other array | None. Only `isPresent` matches. |
+| String, number or boolean | One value in the list. For example, `true` becomes `"true"`. |
+| Nonempty array of strings, numbers and booleans, in any mix | One value per element. For example, `[200, "404"]` becomes `"200"` and `"404"`. |
+| Empty array | No values. The other operations still make the values listable. If no operation gives a value, the list is empty and `valuesListable` is false. |
+| `null`, an object, a nested array, or an array that contains an object or `null` | The values of the extension cannot be listed. |
+| A string longer than 400 Unicode code points, as the value or as an element of an array | The values of the extension cannot be listed. |
 
-APIHUB checks the array type before converting elements. Mixed arrays such as `["a", 1]` and `["a", null]`,
-arrays of objects and nested arrays contribute no selectable values. For supported values, the server
-applies the 400 Unicode code point limit to each string in the selection list. Comparisons use the full set.
+A number and a string that look the same give one value: `200` and `"200"` both become `"200"`, and a
+condition with that value matches both operations. The 400 Unicode code point limit applies to each string
+separately, including multiline strings. Comparisons use the full set of the values of the operation.
 
-For example, if 99 REST operations have `x-owner: billing` and one has `x-owner: {team: billing}`, the
-REST entry for `x-owner` contains `values: ["billing"]` and `valuesListable: true`. With `["billing"]`,
-`anyOf`, `allOf`, and `exactly` each match 99 operations. `isPresent` matches all 100.
+For example, if 99 REST operations have `x-owner: billing` and one has `x-owner: {team: billing}`, the REST
+entry for `x-owner` carries `values: []` and `valuesListable: false`, because one operation holds an object.
+Only `isPresent` can use that extension, and it matches all 100 operations. If that one operation held
+`x-owner: ["billing", 7]` instead, the entry would carry `values: ["billing", "7"]` and
+`valuesListable: true`, and `anyOf` with `["billing"]` would match all 100.
 
 #### Auto groups after publication
 
 `POST /api/v2/packages/{packageId}/publish` starts publication. The publication transaction saves the
-revision, copies every inherited Auto group with its `rule` and writes `recalculation_required = true`. It does not
+revision, copies every inherited Auto group with its `rule` and writes `calculated = false`. It does not
 evaluate the rule, so the transaction is not stretched by the calculation.
 `GET /api/v2/packages/{packageId}/publish/{publishId}/status` can therefore report `complete` while the
 operations of the inherited groups are still being calculated.
@@ -536,13 +553,13 @@ Each inherited Auto group retains the source group's `groupName`, `groupType`, `
 
 After the publication transaction commits, APIHUB evaluates the rule of every Auto group it has just copied
 against the new revision. For a dashboard it evaluates the rule against the references of the new dashboard
-revision. The matching operations and `recalculation_required = false` are written in one transaction, so a
+revision. The matching operations and `calculated = true` are written in one transaction, so a
 failure in the middle never leaves a group marked as calculated with a part of its operations. A rule that
-matches no operations leaves an empty group with `recalculation_required = false`, which the Portal shows as
+matches no operations leaves an empty group with `calculated = true`, which the Portal shows as
 0 operations.
 
 APIHUB stores no state for a failed calculation. If the calculation does not finish, for example because the
-database is unavailable, the group keeps `recalculation_required = true` and nothing is written. This is the
+database is unavailable, the group keeps `calculated = false` and nothing is written. This is the
 value the group is created with, so a calculation that never started and a calculation that died halfway
 look the same, which is what the system can tell for certain.
 
@@ -568,7 +585,8 @@ again.
 
 The `version` field includes the revision. For Auto groups, `groupParameters` lists the fields the user changed
 (`name`, `description`, `template` or `rule`). If the user changes only the rule, the list contains only `rule`,
-even when membership changes. Automatic inheritance during publication generates no group activity events.
+even when membership changes. A save that changes no field, which the user makes to start the calculation
+again, generates no event. Automatic inheritance during publication generates no group activity events.
 
 New group update events include `groupType` and retain `isPrefixGroup`, which is true only for `pathPrefix`.
 The Portal uses `groupType` to display the group type. For older updates without it, the Portal shows
@@ -585,7 +603,7 @@ None of the changes below is implemented yet. The components are those of portal
   `published_version_reference` with `excluded = false` and `published_version.deleted_at IS NULL`.
 - `PackageService.RecalculateOperationGroups` updates only Path Prefix groups when the prefix changes.
 - `PublishedRepositoryPG.propagatePreviousOperationGroups` copies Manual groups during publication, and the
-  Auto groups with their rules and `recalculation_required = true`, without their members.
+  Auto groups with their rules and `calculated = false`, without their members.
   Path Prefix recalculation affects only groups with `group_type = 'pathPrefix'`.
 - `PublishedService` starts the calculation of the members of the inherited Auto groups after the publication
   transaction commits. Migration builds skip inheritance.
@@ -593,9 +611,9 @@ None of the changes below is implemented yet. The components are those of portal
 - `OperationService` and `VersionService` resolve group filters consistently for JSON lists and Excel exports.
   Repository queries use the resolved group ID to avoid combining groups or duplicating operations.
 - The Portal distinguishes duplicate and conflicting conditions when it selects the error banner in Use Case 9.
-- Publication writes the inherited Auto groups with their rules and `recalculation_required = true` inside the
+- Publication writes the inherited Auto groups with their rules and `calculated = false` inside the
   publication transaction, and the calculation of the members runs after the transaction commits.
-- The calculation of the members writes the rows of `grouped_operation` and `recalculation_required = false`
+- The calculation of the members writes the rows of `grouped_operation` and `calculated = true`
   in one transaction, and it starts by removing the current members, so a repeated run does not duplicate them.
 - Nothing recalculates a group on its own. `OperationGroupService` runs the calculation again when the user
   saves the group from the form, with or without a change of the rule.
