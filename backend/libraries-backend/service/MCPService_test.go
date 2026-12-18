@@ -93,11 +93,11 @@ type fixedAuthorizationService struct {
 	allowed bool
 }
 
-func (a fixedAuthorizationService) HasLibraryPermission(context.Context, view.Library, view.RolePermission) (bool, error) {
+func (a fixedAuthorizationService) HasPermission(context.Context, view.CatalogItem, view.RolePermission) (bool, error) {
 	return a.allowed, nil
 }
 
-func (a fixedAuthorizationService) LibraryPermissions(context.Context, view.Library) ([]string, error) {
+func (a fixedAuthorizationService) Permissions(context.Context, view.CatalogItem) ([]string, error) {
 	return []string{string(view.ReadPermission)}, nil
 }
 
@@ -106,20 +106,20 @@ func TestMCPDeniedLibraryAccess(t *testing.T) {
 		libraryService:       entityOnlyLibraryService{},
 		authorizationService: fixedAuthorizationService{allowed: false},
 	}
-	for _, def := range mcpToolDefinitions() {
-		if def.Name == ToolNameListLibraries || def.Name == ToolNameCreateLibrary || def.Name == ToolNameSearchClasses {
-			continue
-		}
-		t.Run(def.Name, func(t *testing.T) {
-			result, err := def.Handler(m, context.Background(), toolRequest(map[string]any{
-				"libraryId": "lib-1",
-				"version":   "1.0.0",
-				"classId":   "cls-1",
-			}))
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if result == nil || !result.IsError {
+	for _, name := range []string{
+		ToolNameGetLibrary, ToolNameListLibraryVersions, ToolNameGetLibraryVersion, ToolNameListAvailableVersions,
+		ToolNameImportLibraryVersion, ToolNameListLibraryClasses, ToolNameGetLibraryClass, ToolNameListChanges, ToolNameSearchClasses,
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := callMCPTool(t, m, name, map[string]any{
+				"libraryId":  "lib-1",
+				"version":    "1.0.0",
+				"status":     "release",
+				"classId":    "cls-1",
+				"textFilter": "Foo",
+				"workspace":  "ws",
+			})
+			if !result.IsError {
 				t.Fatalf("want an error result, got %+v", result)
 			}
 		})
@@ -242,5 +242,150 @@ func TestContentServiceListClassesRejectsUnknownKind(t *testing.T) {
 	var customError *exception.CustomError
 	if !errors.As(err, &customError) || customError.Code != exception.InvalidParameterValue {
 		t.Errorf("got %v, want code %s", err, exception.InvalidParameterValue)
+	}
+}
+
+func (a fixedAuthorizationService) CanCreate(context.Context, string) (bool, error) {
+	return a.allowed, nil
+}
+
+type mcpTestCatalog struct {
+	CatalogItemService
+	list   view.CatalogListReq
+	search view.CatalogSearchReq
+}
+
+func (c *mcpTestCatalog) List(_ context.Context, req view.CatalogListReq) (*view.CatalogItems, error) {
+	c.list = req
+	return &view.CatalogItems{Items: []view.CatalogItem{{Kind: view.KindDashboard, CatalogItemId: "ws.app"}}}, nil
+}
+
+func (c *mcpTestCatalog) Search(_ context.Context, req view.CatalogSearchReq) (*view.CatalogItems, error) {
+	c.search = req
+	return &view.CatalogItems{Items: []view.CatalogItem{{Kind: view.KindLibrary, CatalogItemId: "ws.api"}}}, nil
+}
+
+func (c *mcpTestCatalog) Get(_ context.Context, id string) (*view.CatalogItem, error) {
+	return &view.CatalogItem{CatalogItemId: id, Kind: view.KindDashboard}, nil
+}
+
+func callMCPTool(t *testing.T, m *mcpService, name string, args map[string]any) *mcp.CallToolResult {
+	t.Helper()
+	tool := m.MakeMCPServer().GetTool(name)
+	if tool == nil {
+		t.Fatalf("missing tool %s", name)
+	}
+	result, err := tool.Handler(t.Context(), toolRequest(args))
+	if err != nil || result == nil {
+		t.Fatalf("tool %s returned %v, %v", name, result, err)
+	}
+	return result
+}
+
+func TestMCPCatalogDiscovery(t *testing.T) {
+	catalog := &mcpTestCatalog{}
+	m := &mcpService{catalogService: catalog}
+	result := callMCPTool(t, m, ToolNameListCatalogItems, map[string]any{
+		"parentPackageId": "ws", "kind": "dashboard", "onlyFavorite": true, "lastReleaseVersionDetails": true, "page": 2, "limit": 5,
+	})
+	if result.IsError || result.StructuredContent.(*view.CatalogItems).Items[0].CatalogItemId != "ws.app" {
+		t.Fatalf("unexpected result %+v", result)
+	}
+	if catalog.list.Kind != view.KindDashboard || !catalog.list.OnlyFavorite || !catalog.list.LastReleaseVersionDetails ||
+		catalog.list.ParentPackageId != "ws" || catalog.list.Page != 2 || catalog.list.Limit != 5 {
+		t.Fatalf("unexpected catalog filters %+v", catalog.list)
+	}
+
+	result = callMCPTool(t, m, ToolNameSearchCatalog, map[string]any{"workspace": "ws", "textFilter": "api", "kind": "library", "language": "java"})
+	if result.IsError || result.StructuredContent.(*view.CatalogItems).Items[0].CatalogItemId != "ws.api" {
+		t.Fatalf("unexpected result %+v", result)
+	}
+	if catalog.search.Kind != view.KindLibrary || catalog.search.Workspace != "ws" || catalog.search.TextFilter != "api" || catalog.search.Language != "java" {
+		t.Fatalf("unexpected search filters %+v", catalog.search)
+	}
+	if m.MakeMCPServer().GetTool("list_libraries") != nil {
+		t.Error("old discovery tool is still registered")
+	}
+}
+
+type mcpTestDashboard struct{ DashboardService }
+
+func (mcpTestDashboard) Get(_ context.Context, id string) (*view.Dashboard, error) {
+	return &view.Dashboard{DashboardId: id}, nil
+}
+
+func (mcpTestDashboard) Create(_ context.Context, req view.DashboardCreateReq) (*view.Dashboard, error) {
+	return &view.Dashboard{DashboardId: req.ParentPackageId + "." + req.Alias, Name: req.Name}, nil
+}
+
+type mcpDashboardBuild struct{ repository.BuildRepository }
+
+func (mcpDashboardBuild) Get(_ context.Context, id string, _ bool) (*entity.BuildEntity, error) {
+	return &entity.BuildEntity{
+		BuildId: id, CatalogItemId: "ws.app", BuildType: string(view.BuildTypePublishDashboard), Status: string(view.StatusRunning),
+	}, nil
+}
+
+func TestMCPDashboardPermissions(t *testing.T) {
+	catalog := &mcpTestCatalog{}
+	auth := &fixedAuthorizationService{}
+	m := &mcpService{
+		catalogService:       catalog,
+		dashboardService:     mcpTestDashboard{},
+		buildService:         NewBuildService(mcpDashboardBuild{}, nil, nil, catalog, auth),
+		authorizationService: auth,
+	}
+	args := map[string]any{"dashboardId": "ws.app", "parentPackageId": "ws", "alias": "app", "name": "App", "buildId": "b"}
+	for _, name := range []string{ToolNameCreateDashboard, ToolNameGetDashboard, ToolNameGetDashboardPublishStatus} {
+		if result := callMCPTool(t, m, name, args); !result.IsError {
+			t.Errorf("%s exposed dashboard without permission", name)
+		}
+	}
+	auth.allowed = true
+	for _, name := range []string{ToolNameCreateDashboard, ToolNameGetDashboard, ToolNameGetDashboardPublishStatus} {
+		if result := callMCPTool(t, m, name, args); result.IsError {
+			t.Errorf("%s returned %+v", name, result)
+		}
+	}
+	if result := callMCPTool(t, m, ToolNameGetImportStatus, args); !result.IsError {
+		t.Error("import tool exposed dashboard publication")
+	}
+}
+
+func TestMCPDashboardPublicationChecksAccessBeforeQueueing(t *testing.T) {
+	m := &mcpService{dashboardVersions: NewDashboardVersionService(nil, &mcpTestCatalog{}, fixedAuthorizationService{}, nil)}
+	result := callMCPTool(t, m, ToolNamePublishDashboard, map[string]any{
+		"dashboardId": "ws.app", "version": "2.0", "status": "release", "previousVersion": "1.0",
+		"references": []any{map[string]any{"libraryId": "ws.lib", "version": "2.5"}, map[string]any{"dashboardId": "ws.svc", "version": "1.0@3"}},
+	})
+	if !result.IsError || result.Content[0].(mcp.TextContent).Text != exception.InsufficientPrivilegesMsg {
+		t.Fatalf("expected permission error, got %+v", result)
+	}
+}
+
+func TestMCPDashboardReadToolsRequireDashboardAccess(t *testing.T) {
+	versions := NewDashboardVersionService(nil, &mcpTestCatalog{}, fixedAuthorizationService{}, nil)
+	m := &mcpService{
+		dashboardVersions:    versions,
+		dashboardContent:     NewDashboardContentService(versions, nil),
+		dashboardChanges:     NewDashboardChangesService(versions),
+		dashboardService:     mcpTestDashboard{},
+		authorizationService: fixedAuthorizationService{},
+	}
+	for _, def := range dashboardToolDefinitions() {
+		if !def.ReadOnly || def.Name == ToolNameGetDashboardPublishStatus {
+			continue
+		}
+		t.Run(def.Name, func(t *testing.T) {
+			args := map[string]any{"libraryId": "ws.lib", "version": "1.0@2", "classId": "A"}
+			if result := callMCPTool(t, &mcpService{}, def.Name, args); !result.IsError {
+				t.Errorf("tool %s accepted a libraryId", def.Name)
+			}
+			args["dashboardId"] = "ws.app"
+			result := callMCPTool(t, m, def.Name, args)
+			if !result.IsError || result.Content[0].(mcp.TextContent).Text != exception.InsufficientPrivilegesMsg {
+				t.Fatalf("expected permission error, got %+v", result)
+			}
+		})
 	}
 }

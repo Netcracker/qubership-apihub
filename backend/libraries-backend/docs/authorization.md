@@ -1,25 +1,29 @@
-# Libraries authorization
+# Catalog authorization
 
-A library call is allowed when the caller is a system administrator, holds the permission on the library's default
-role, holds it on a direct library role, or holds it on the parent package. The parent check includes roles on
-ancestor packages and each package's default role. Every authenticated user receives the library's default role the
-same way a package grants its default role; an API key does not. `GET /api/v1/libraries/{libraryId}` returns that
-set as `permissions`.
+Libraries and dashboards use the same Portal roles and permissions. A catalog item's ID is also its
+`libraryId` or `dashboardId`. Each resource API returns **404** when the ID belongs to the other kind.
 
-A caller who can read the library but lacks the permission for the operation receives **403**, code `1900`.
-A user who cannot read the library receives **404**, code `3000`, the same answer as a missing library.
-An API key whose package scope does not cover the library receives that same **404**. An API key inside its
-scope that lacks the permission receives **403**. A missing or unknown import status is **400** and is checked
-before the permission. The activity feed, like the library list, returns an empty array when the caller can read
-nothing.
+A user's permissions combine the item's default role, direct membership, and roles inherited from the parent
+Portal package. Inheritance includes ancestor packages and package default roles. A new item defaults to
+`viewer` when the request omits `defaultRole`. Set `defaultRole` to `none` to grant no access by default.
+Removing direct roles leaves the other grants in place.
+For example, a viewer of the parent package can edit an item while they hold a direct owner role on it.
+Removing that owner role leaves the user with read access.
+
+`GET /api/v1/libraries/{libraryId}` and `GET /api/v1/dashboards/{dashboardId}` include the caller's effective
+`permissions`. Users who lack read access receive **404**. A caller who can read the item but lacks a required
+permission receives **403**, code `1900`. A system administrator holds every permission.
+The **404** response for a hidden item matches the missing-item response for that resource. The code is
+`3400` for the catalog, `3000` for libraries, and `3401` for dashboards. Build status returns **404**, code
+`3305`, when the owning catalog item is hidden or missing.
 
 ## Who holds what
 
-| Principal | read | create and update | delete library | manage draft | manage release | manage members |
+| Principal | Read | Create and update | Delete item | Manage draft | Manage release | Manage members |
 |---|---|---|---|---|---|---|
 | No credential | | | | | | |
-| No package role, library default `none` | | | | | | |
-| Library default viewer, no other role | yes | | | | | |
+| No package or direct role, item default `none` | | | | | | |
+| Item default viewer, no other role | yes | | | | | |
 | Viewer | yes | | | | | |
 | Editor | yes | | | yes | yes | |
 | Owner | yes | yes | yes | yes | yes | |
@@ -29,96 +33,82 @@ nothing.
 | Viewer of an ancestor group | yes | | | | | |
 | System administrator | yes | yes | yes | yes | yes | yes |
 
-`manage_release_version`, `access_token_management`, and `document_shareability_management` do not grant any other
-libraries operation. Package admin is not the system role `System administrator`.
-
-Lib draft and Lib release are custom roles used to separate the two manage permissions. The built-in editor, owner,
-and admin roles hold both.
+Lib draft and Lib release are custom roles that separate the two management permissions.
+The built-in editor, owner, and admin roles hold both. The package admin role grants permissions within
+a package. The `System administrator` role applies across the service.
 
 ## Operations
 
-| Operation | Permission | Allowed | Denied |
-|---|---|---|---|
-| Read library, versions, classes, changes, build status, activity | read | Viewer and everyone above | No role |
-| List libraries, list activity | read | Viewer, a direct role with read, system administrator | No role |
-| List available roles | read | Viewer and everyone above | No role |
-| Favorite or unfavorite | read | Viewer | No role |
-| Patch a library | create and update | Owner, package admin, system administrator | Viewer, editor |
-| Create a library in the parent package | create and update on the parent | Owner, package admin, system administrator | Viewer, editor, no role |
-| Delete a library | delete library | Owner, package admin, system administrator | Editor |
-| Import with status `draft` | manage draft | Lib draft, editor, owner, package admin, system administrator | Viewer, Lib release |
-| Import with status `release` | manage release | Lib release, editor, owner, package admin, system administrator | Viewer, Lib draft |
-| Patch a version's status to `draft` | manage draft | Lib draft, editor, owner, package admin, system administrator | Viewer, Lib release |
-| Patch a version's status to `release` | manage release | Lib release, editor, owner, package admin, system administrator | Viewer, Lib draft |
-| Patch a version's labels | manage permission of the current status | Lib draft on a draft version; Lib release on a release version; editor and above on either | Viewer; Lib release on a draft version; Lib draft on a release version |
-| List versions available to import | manage draft or manage release | Lib draft, Lib release, editor and above | Viewer |
-| Delete a version | manage draft | Lib draft, editor and above | Viewer, Lib release |
-| List, set, or remove members | manage members | Package admin, system administrator | Owner, viewer |
-| Poll the build worker, read the log level | system administrator | System administrator, including an API key with that role | Viewer, package admin |
+| Operation | Required permission |
+|---|---|
+| Read item metadata, versions, revision history, activity, or build status | `read` on the item |
+| List available roles, add a favorite, or remove a favorite | `read` on the item |
+| Create a library or dashboard | `create_and_update_package` on the parent package |
+| Update a library or dashboard | `create_and_update_package` on the item |
+| Delete a library or dashboard | `delete_package` on the item |
+| List, add, update, or remove members | `user_access_management` on the item |
+| List versions available for import | `manage_draft_version` or `manage_release_version` on the library |
+| Import a library or publish a dashboard with status `draft` | `manage_draft_version` on the item |
+| Import a library or publish a dashboard with status `release` | `manage_release_version` on the item |
+| Change version status | Management permission for the new status |
+| Change labels | Management permission for the current status |
+| Delete a library version | `manage_draft_version` on the library |
+| Delete a dashboard revision | Management permission for its current status |
+| Read library classes and changes | `read` on the library and on any other library named in the comparison |
+| Poll worker tasks, report worker status, or manage log levels | System administrator |
 
-An omitted import status is **400**, code `15`. A status other than `draft` or `release` is **400**, code `9`. An
-empty parent package id is **400**, code `15`. An unknown parent package is **400**, code `3005`. A version patch
-that sets neither status nor labels is **400**, code `10`. These answers do not depend on the caller's role.
+A patch that changes both labels and status requires permission for both the current and new statuses.
+For example, changing a draft to a release requires `manage_release_version`. If the request also changes
+labels, it requires `manage_draft_version` as well.
 
-A status change is checked against the new status only, the same way portal-backend checks a version patch.
-Changing a draft version to release requires manage release and does not require manage draft. A request that
-changes status and labels requires both permissions. Changing labels of a missing version is **404** before the
-permission check, because the current status is what the check uses.
+Use `/api/v1/catalog/{catalogItemId}/members` for direct membership and
+`/api/v1/catalog/{catalogItemId}/availableRoles` to see which roles the caller can assign. The highest role
+the caller holds limits which roles they can assign. The list excludes `none`. Inherited roles belong to
+their Portal packages. Editing direct membership leaves those roles unchanged.
 
-A comparison that names a different previous library also requires read on that library. Read on the current
-library is not enough.
+### Dashboard dependencies
 
-A direct library role is added to the parent role. A viewer who is also given owner on the library can patch it.
-Clearing that direct role leaves the parent viewer role, and patch is forbidden again. An empty role list removes
-only the direct roles.
+Publication also requires read access to every library and nested dashboard in the submitted revision and
+its predecessor. The service pins each reference to a version or exact dashboard revision.
+
+The following operations check the caller's access to all dependencies again at read time.
+
+- Read the reference hierarchy or submitted jdeps report.
+- List classes or read class details, including the complete inventory with `usedOnly=false`.
+- Read comparison counts, affected classes, class changes, or the breakdown by reference.
+- Read a publication failure message through the build status endpoint.
+
+A missing or unreadable dependency blocks access to the result. The dependency check returns **404**, code
+`3402`, without listing the inaccessible IDs. Dashboard metadata, version metadata, and revision history
+remain available to a dashboard reader. When `lastReleaseVersionDetails=true`, the catalog omits the
+comparison summary if the caller cannot read every dependency.
 
 ## API keys
 
-An API key is a principal `portal-backend` issues for one package, or for every package when its package id
-is `*`. The roles on the key are package roles. Inside its scope the key holds the permissions of those roles
-on each library whose parent package is the scope package or a descendant. A key scoped to `*` covers every
-library, including a library with no parent. The key holds no direct library role, and neither the library's
-default role nor a package default role adds permissions for a key.
+Portal issues an API key for one package subtree or for all packages (`*`). The key's roles grant permissions
+within that scope. A key receives no user membership, item default role, or package default role. A key with
+the `System administrator` role can access every package regardless of scope. The service uses such a key
+for system operations.
 
-A key whose roles include `System administrator` is a system administrator. Package scope does not narrow
-that role, so the key can poll the worker and read the log level. The system access token is such a key.
+An out-of-scope item returns **404**. Within scope, a key missing the required permission receives **403**.
+A key without read access receives empty discovery results. A key scoped to one workspace can read a dashboard
+there but cannot read its linked inventory if a dependency belongs to another workspace.
 
-A key with no read permission receives an empty library list and **403** on a library inside its package scope.
-Outside that scope the same call is **404**.
+## Discovery and activity
 
-Search still asks `portal-backend` for the workspace roots, and that call applies the same scope.
+`GET /api/v1/catalog` lists the items the caller can read. Use `kind=library` or `kind=dashboard` to narrow
+the result. The service applies visibility and filters before pagination. Language and repository filters
+exclude dashboards.
 
-## List
+`GET /api/v1/catalog/search` and `GET /api/v1/catalog/search/classes` require a top-level `workspace` ID.
+Search stays inside that workspace even for administrators. Users can find items through a readable parent,
+the item's default role, or a direct role. Class and method results identify the library that owns the inventory.
 
-`GET /api/v1/libraries` returns the libraries the caller may read, and paging runs after that filter.
-A system administrator receives every matching library. So does an API key whose scope is `*` and whose
-roles include read. Any other API key receives libraries whose parent is its package or a descendant of
-that package, and only when its roles include read. A key with no read permission receives an empty page.
+`GET /api/v1/catalog/favorites` and `onlyFavorite=true` restrict results to the caller's own readable favorites.
+`GET /api/v1/catalog/activity` applies the same read checks. An item-specific activity feed can include events
+for a deleted item. The service checks read access against the retained catalog row.
 
-Any other caller receives a library when its parent package is readable, including through an ancestor
-or a package default role, when the library's own default role grants read, or when a direct library role
-grants read. A caller who can read no package and holds no such role receives an empty page when every
-matching library also has a default role of `none`.
-
-## Search
-
-Library search and class search take one workspace, the same way portal search does. `workspace` is the
-top-level package id. The result is limited to the visibility roots portal-backend returns for that
-workspace: packages the caller can read there, with a readable parent standing for its descendants. A
-workspace whose default role is `none` does not appear for a caller who cannot read it. A system
-administrator receives the workspace id as the only root, so the search stays inside that workspace. An
-empty root list matches nothing.
-
-## Open to any authenticated user
-
-These routes check the credential and then do not check a library permission. A user with no role receives the
-same answer as a viewer.
-
-| Operation | What comes back |
-|---|---|
-| List one's own favorites | Only that caller's rows. Writing a favorite still requires read |
-| List registries | The configured registries |
-| Service info | The service version |
+Any authenticated user can read service information and the configured registries.
 
 ## Credentials
 
@@ -131,5 +121,4 @@ same answer as a viewer.
 | Personal access token | Accepted | Accepted |
 | `GET /live` and `GET /ready` | Open, no credential | |
 
-The system access token used by the service is a system administrator, so it passes every library check and the
-worker and log checks.
+MCP applies the same catalog and dependency checks as REST.

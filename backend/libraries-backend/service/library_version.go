@@ -295,11 +295,11 @@ func (l libraryVersionServiceImpl) trackVersionPatch(ctx context.Context, librar
 	}
 	params["versionMeta"] = meta
 	l.track(ctx, view.ActivityEvent{
-		Type:      view.ATETPatchVersionMeta,
-		LibraryId: libraryId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
-		Params:    params,
+		Type:          view.ATETPatchVersionMeta,
+		CatalogItemId: libraryId,
+		Date:          time.Now(),
+		UserId:        secctx.GetUserId(ctx),
+		Params:        params,
 	})
 }
 
@@ -320,10 +320,10 @@ func (l libraryVersionServiceImpl) Delete(ctx context.Context, libraryId, versio
 		return err
 	}
 	l.track(ctx, view.ActivityEvent{
-		Type:      view.ATETDeleteVersion,
-		LibraryId: libraryId,
-		Date:      time.Now(),
-		UserId:    userId,
+		Type:          view.ATETDeleteVersion,
+		CatalogItemId: libraryId,
+		Date:          time.Now(),
+		UserId:        userId,
 		Params: map[string]interface{}{
 			"version": version,
 			"status":  current.Status,

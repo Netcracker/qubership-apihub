@@ -7,18 +7,19 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
-type LibraryEntity struct {
-	tableName struct{} `pg:"library,alias:library"`
+type CatalogItemEntity struct {
+	tableName struct{} `pg:"catalog,alias:catalog"`
 
+	Kind            view.CatalogKind       `pg:"kind,type:varchar,notnull"`
 	Id              string                 `pg:"id,pk,type:varchar"`
 	Alias           string                 `pg:"alias,type:varchar"`
 	Name            string                 `pg:"name,type:varchar"`
 	Description     string                 `pg:"description,type:text"`
-	Language        string                 `pg:"language,type:varchar,notnull"`
-	Repository      string                 `pg:"repository,type:varchar,notnull"`
+	Language        string                 `pg:"language,type:varchar"`
+	Repository      string                 `pg:"repository,type:varchar"`
 	ParentPackageId string                 `pg:"parent_package_id,type:varchar"`
-	Coordinates     map[string]interface{} `pg:"coordinates,type:jsonb,notnull"`
-	CoordinatesKey  string                 `pg:"coordinates_key,type:varchar,notnull"`
+	Coordinates     map[string]interface{} `pg:"coordinates,type:jsonb"`
+	CoordinatesKey  string                 `pg:"coordinates_key,type:varchar"`
 	DefaultRole     string                 `pg:"default_role,type:varchar,notnull"`
 	CreatedAt       time.Time              `pg:"created_at,type:timestamp without time zone,notnull"`
 	CreatedBy       string                 `pg:"created_by,type:varchar,notnull"`
@@ -26,11 +27,11 @@ type LibraryEntity struct {
 	DeletedBy       string                 `pg:"deleted_by,type:varchar"`
 }
 
-// LibraryWithFavoriteEntity carries the per-caller favorite flag that the library list query joins in.
-type LibraryWithFavoriteEntity struct {
-	tableName struct{} `pg:"library,alias:library"`
+// CatalogItemWithFavoriteEntity carries the per-caller favorite flag that the catalog query joins in.
+type CatalogItemWithFavoriteEntity struct {
+	tableName struct{} `pg:"catalog,alias:catalog"`
 
-	LibraryEntity
+	CatalogItemEntity
 	IsFavorite bool `pg:"is_favorite,type:boolean"`
 }
 
@@ -60,7 +61,7 @@ func coordinatesView(stored map[string]interface{}) view.LibraryCoordinates {
 	return coordinates
 }
 
-func MakeLibraryView(ent LibraryEntity, isFavorite bool) view.Library {
+func MakeLibraryView(ent CatalogItemEntity, isFavorite bool) view.Library {
 	return view.Library{
 		LibraryId:       ent.Id,
 		Alias:           ent.Alias,
@@ -78,13 +79,45 @@ func MakeLibraryView(ent LibraryEntity, isFavorite bool) view.Library {
 	}
 }
 
-func MakeLibrarySearchResultView(ent LibraryEntity) view.SearchResultLibrary {
-	return view.SearchResultLibrary{
-		LibraryId:      ent.Id,
-		Name:           ent.Name,
-		Alias:          ent.Alias,
-		Language:       view.Language(ent.Language),
-		Repository:     ent.Repository,
-		CoordinatesKey: ent.CoordinatesKey,
+func MakeCatalogItemView(ent CatalogItemEntity, isFavorite bool) view.CatalogItem {
+	result := view.CatalogItem{
+		CatalogItemId:   ent.Id,
+		Kind:            ent.Kind,
+		Alias:           ent.Alias,
+		Name:            ent.Name,
+		Description:     ent.Description,
+		ParentPackageId: ent.ParentPackageId,
+		DefaultRole:     ent.DefaultRole,
+		IsFavorite:      isFavorite,
+		CreatedAt:       ent.CreatedAt,
+		CreatedBy:       ent.CreatedBy,
 	}
+	if ent.Kind == view.KindLibrary {
+		coordinates := coordinatesView(ent.Coordinates)
+		result.Coordinates = &coordinates
+		result.Language = view.Language(ent.Language)
+		result.Repository = ent.Repository
+		result.CoordinatesKey = ent.CoordinatesKey
+	}
+	return result
+}
+
+func MakeDashboardView(ent CatalogItemEntity, isFavorite bool) view.Dashboard {
+	return view.Dashboard{
+		DashboardId:     ent.Id,
+		Alias:           ent.Alias,
+		Name:            ent.Name,
+		Description:     ent.Description,
+		ParentPackageId: ent.ParentPackageId,
+		DefaultRole:     ent.DefaultRole,
+		IsFavorite:      isFavorite,
+		CreatedAt:       ent.CreatedAt,
+		CreatedBy:       ent.CreatedBy,
+	}
+}
+
+type DashboardReleaseEntity struct {
+	DashboardId  string         `pg:"dashboard_id"`
+	Version      string         `pg:"version"`
+	ChangeCounts map[string]int `pg:"change_counts,type:jsonb"`
 }

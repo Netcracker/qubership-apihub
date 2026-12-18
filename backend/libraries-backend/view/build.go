@@ -25,6 +25,7 @@ type BuildType string
 const (
 	// BuildTypeImport imports one library version: the worker inventories the version and, when the
 	// metadata names a previous version, compares the two in the same build.
+	BuildTypePublishDashboard  BuildType = "publish-dashboard"
 	BuildTypeImport            BuildType = "import"
 	BuildTypeJavaUpgradeImpact BuildType = "java-upgrade-impact"
 )
@@ -32,10 +33,11 @@ const (
 // JavaBuildConfig is the config.json the task ZIP carries to java-task-consumer. The field names are the
 // worker's contract; see backend/java-task-consumer/docs/backend-api.md.
 type JavaBuildConfig struct {
-	BuildId   string                 `json:"buildId"`
-	LibraryId string                 `json:"libraryId"`
-	BuildType BuildType              `json:"buildType"`
-	Metadata  map[string]interface{} `json:"metadata,omitempty"`
+	BuildId     string                 `json:"buildId"`
+	LibraryId   string                 `json:"libraryId,omitempty"`
+	DashboardId string                 `json:"dashboardId,omitempty"`
+	BuildType   BuildType              `json:"buildType"`
+	Metadata    map[string]interface{} `json:"metadata,omitempty"`
 }
 
 // Metadata keys of an import task. The worker reads the coordinates and previousVersion. Labels and the
@@ -60,11 +62,12 @@ const (
 
 // BuildStatusResponse is what a caller polls after starting an import.
 type BuildStatusResponse struct {
-	BuildId   string      `json:"buildId"`
-	BuildType BuildType   `json:"buildType"`
-	LibraryId string      `json:"libraryId"`
-	Version   string      `json:"version"`
-	Status    BuildStatus `json:"status"`
+	BuildId     string      `json:"buildId"`
+	BuildType   BuildType   `json:"buildType"`
+	LibraryId   string      `json:"libraryId,omitempty"`
+	DashboardId string      `json:"dashboardId,omitempty"`
+	Version     string      `json:"version"`
+	Status      BuildStatus `json:"status"`
 	// Message is the build error when Status is error, and empty otherwise.
 	Message string `json:"message"`
 }

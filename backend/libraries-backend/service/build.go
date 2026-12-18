@@ -37,16 +37,19 @@ type BuildService interface {
 	GetStatus(ctx context.Context, buildId string) (*view.BuildStatusResponse, error)
 	// GetFreeBuild claims a queued build for a worker and renders it as a task ZIP. It returns nil when
 	// there is nothing to do.
-	GetFreeBuild(ctx context.Context, builderId string) ([]byte, error)
+	GetFreeBuild(ctx context.Context, builderId string, dashboards bool) ([]byte, error)
 	// PostStatus records what a worker reports about a build it was handed.
 	PostStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, data []byte, buildErrors string) error
 }
 
-func NewBuildService(buildRepository repository.BuildRepository, systemInfoService SystemInfoService, activity ActivityService) BuildService {
+func NewBuildService(buildRepository repository.BuildRepository, systemInfoService SystemInfoService, activity ActivityService,
+	catalog CatalogItemService, authorization AuthorizationService) BuildService {
 	return buildServiceImpl{
 		buildRepository:   buildRepository,
 		systemInfoService: systemInfoService,
 		activity:          activity,
+		catalog:           catalog,
+		authorization:     authorization,
 	}
 }
 
@@ -54,6 +57,8 @@ type buildServiceImpl struct {
 	buildRepository   repository.BuildRepository
 	systemInfoService SystemInfoService
 	activity          ActivityService
+	catalog           CatalogItemService
+	authorization     AuthorizationService
 }
 
 func (b buildServiceImpl) EnqueueImport(ctx context.Context, library view.Library, version string, status view.VersionStatus, previousVersion string, labels []string) (string, error) {
@@ -77,15 +82,15 @@ func (b buildServiceImpl) EnqueueImport(ctx context.Context, library view.Librar
 
 	now := time.Now()
 	build := entity.BuildEntity{
-		BuildId:    newBuildId(),
-		Status:     string(view.StatusNotStarted),
-		LibraryId:  library.LibraryId,
-		Version:    version,
-		BuildType:  string(view.BuildTypeImport),
-		CreatedAt:  now,
-		LastActive: now,
-		CreatedBy:  secctx.GetUserId(ctx),
-		Metadata:   metadata,
+		BuildId:       newBuildId(),
+		Status:        string(view.StatusNotStarted),
+		CatalogItemId: library.LibraryId,
+		Version:       version,
+		BuildType:     string(view.BuildTypeImport),
+		CreatedAt:     now,
+		LastActive:    now,
+		CreatedBy:     secctx.GetUserId(ctx),
+		Metadata:      metadata,
 	}
 	if err := b.buildRepository.Create(ctx, build); err != nil {
 		return "", fmt.Errorf("failed to queue the import build for %s %s: %w", library.LibraryId, version, err)
@@ -104,25 +109,46 @@ func (b buildServiceImpl) FindActiveImport(ctx context.Context, libraryId, versi
 }
 
 func (b buildServiceImpl) GetStatus(ctx context.Context, buildId string) (*view.BuildStatusResponse, error) {
-	build, err := b.buildRepository.Get(ctx, buildId)
+	build, err := b.buildRepository.Get(ctx, buildId, false)
 	if err != nil {
 		return nil, err
 	}
 	if build == nil {
-		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.BuildNotFound,
-			Message: exception.BuildNotFoundMsg,
-			Params:  map[string]interface{}{"buildId": buildId},
+		return nil, buildNotFound(buildId)
+	}
+	kind := view.KindLibrary
+	if view.BuildType(build.BuildType) == view.BuildTypePublishDashboard {
+		kind = view.KindDashboard
+	}
+	// Check the owner before the dependency graph so an error cannot reveal the owning item.
+	if err := requireResourcePermission(ctx, b.catalog, b.authorization, build.CatalogItemId, kind, view.ReadPermission); err != nil {
+		var custom *exception.CustomError
+		if errors.As(err, &custom) && custom.Status == http.StatusNotFound {
+			return nil, buildNotFound(buildId)
 		}
+		return nil, err
 	}
 	result := entity.MakeBuildStatusView(*build)
+	if result.DashboardId != "" && result.Message != "" {
+		if err := b.catalog.CheckDependencies(ctx, metadataStrings(build.Metadata, "dependencies")); err != nil {
+			return nil, err
+		}
+	}
 	return &result, nil
 }
 
-func (b buildServiceImpl) GetFreeBuild(ctx context.Context, builderId string) ([]byte, error) {
+func buildNotFound(id string) error {
+	return &exception.CustomError{
+		Status:  http.StatusNotFound,
+		Code:    exception.BuildNotFound,
+		Message: exception.BuildNotFoundMsg,
+		Params:  map[string]interface{}{"buildId": id},
+	}
+}
+
+func (b buildServiceImpl) GetFreeBuild(ctx context.Context, builderId string, dashboards bool) ([]byte, error) {
 	build, err := b.buildRepository.FindAndTakeFreeBuild(ctx, builderId,
-		b.systemInfoService.GetBuildKeepaliveTimeout(), b.systemInfoService.GetBuildRestartLimit())
+		b.systemInfoService.GetBuildKeepaliveTimeout(), b.systemInfoService.GetBuildRestartLimit(), dashboards)
 	if err != nil {
 		return nil, err
 	}
@@ -132,16 +158,19 @@ func (b buildServiceImpl) GetFreeBuild(ctx context.Context, builderId string) ([
 
 	taskConfig := view.JavaBuildConfig{
 		BuildId:   build.BuildId,
-		LibraryId: build.LibraryId,
+		LibraryId: build.CatalogItemId,
 		BuildType: view.BuildType(build.BuildType),
 		Metadata:  build.Metadata,
+	}
+	if taskConfig.BuildType == view.BuildTypePublishDashboard {
+		taskConfig.DashboardId, taskConfig.LibraryId = build.CatalogItemId, ""
 	}
 	taskZip, err := makeTaskZip(taskConfig)
 	if err != nil {
 		// The worker never sees this build; failing it keeps the queue from re-offering a task it cannot
 		// render.
 		details := fmt.Sprintf("Failed to render the task archive: %v", err)
-		if statusErr := b.buildRepository.UpdateStatus(ctx, build.BuildId, view.StatusError, details); statusErr != nil {
+		if statusErr := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, details); statusErr != nil {
 			log.Errorf("Failed to mark build %s as failed: %v", build.BuildId, statusErr)
 		}
 		return nil, err
@@ -172,7 +201,7 @@ func makeTaskZip(taskConfig view.JavaBuildConfig) ([]byte, error) {
 }
 
 func (b buildServiceImpl) PostStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, data []byte, buildErrors string) error {
-	build, err := b.buildRepository.Get(ctx, buildId)
+	build, err := b.buildRepository.Get(ctx, buildId, status == view.StatusComplete)
 	if err != nil {
 		return err
 	}
@@ -193,9 +222,15 @@ func (b buildServiceImpl) PostStatus(ctx context.Context, buildId, builderId str
 		}
 	}
 
+	if build.Status != string(view.StatusRunning) {
+		return &exception.CustomError{
+			Status: http.StatusConflict, Code: exception.InvalidBuildStatus, Message: exception.InvalidBuildStatusMsg,
+			Params: map[string]interface{}{"status": status},
+		}
+	}
 	switch status {
 	case view.StatusRunning:
-		return b.buildRepository.Heartbeat(ctx, buildId)
+		return b.buildRepository.Heartbeat(ctx, buildId, builderId)
 	case view.StatusError:
 		return b.completeWithError(ctx, build, buildErrors)
 	case view.StatusComplete:
@@ -210,10 +245,10 @@ func (b buildServiceImpl) PostStatus(ctx context.Context, buildId, builderId str
 }
 
 func (b buildServiceImpl) completeWithError(ctx context.Context, build *entity.BuildEntity, buildErrors string) error {
-	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, view.StatusError, buildErrors); err != nil {
+	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, buildErrors); err != nil {
 		return err
 	}
-	log.Errorf("Build %s for library %s version %s failed: %s", build.BuildId, build.LibraryId, build.Version, buildErrors)
+	log.Errorf("Build %s for catalog item %s version %s failed: %s", build.BuildId, build.CatalogItemId, build.Version, buildErrors)
 	return nil
 }
 
@@ -228,6 +263,8 @@ func (b buildServiceImpl) complete(ctx context.Context, build *entity.BuildEntit
 	}
 
 	switch view.BuildType(build.BuildType) {
+	case view.BuildTypePublishDashboard:
+		return b.completeDashboard(ctx, build, data)
 	case view.BuildTypeImport:
 		return b.completeImport(ctx, build, data)
 	case view.BuildTypeJavaUpgradeImpact:
@@ -236,7 +273,7 @@ func (b buildServiceImpl) complete(ctx context.Context, build *entity.BuildEntit
 		if err := b.buildRepository.StoreResult(ctx, build.BuildId, data); err != nil {
 			return err
 		}
-		return b.buildRepository.UpdateStatus(ctx, build.BuildId, view.StatusComplete, "")
+		return b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusComplete, "")
 	}
 	return fmt.Errorf("build %s has unknown build type '%s'", build.BuildId, build.BuildType)
 }
@@ -274,7 +311,7 @@ func (b buildServiceImpl) completeImport(ctx context.Context, build *entity.Buil
 	}
 	b.trackCompletedImport(build)
 	log.Infof("Build %s imported library %s version %s with %d classes, %d methods, and %d changes",
-		build.BuildId, build.LibraryId, build.Version, len(result.Content.Classes), len(result.Content.Methods), len(result.Changes))
+		build.BuildId, build.CatalogItemId, build.Version, len(result.Content.Classes), len(result.Content.Methods), len(result.Changes))
 	return nil
 }
 
@@ -293,19 +330,19 @@ func (b buildServiceImpl) trackCompletedImport(build *entity.BuildEntity) {
 		params["previousVersion"] = previousVersion
 	}
 	b.activity.TrackEvent(secctx.MakeSysadminContext(context.Background()), view.ActivityEvent{
-		Type:      view.ATETImportVersion,
-		LibraryId: build.LibraryId,
-		Date:      time.Now(),
-		UserId:    build.CreatedBy,
-		Params:    params,
+		Type:          view.ATETImportVersion,
+		CatalogItemId: build.CatalogItemId,
+		Date:          time.Now(),
+		UserId:        build.CreatedBy,
+		Params:        params,
 	})
 }
 
 // failBuild marks the build as failed after its result could not be processed. The caller returns the error
 // that caused it to the worker, so a failure to record the status is only logged.
 func (b buildServiceImpl) failBuild(ctx context.Context, build *entity.BuildEntity, details string) {
-	log.Errorf("Build %s for library %s version %s failed: %s", build.BuildId, build.LibraryId, build.Version, details)
-	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, view.StatusError, details); err != nil {
+	log.Errorf("Build %s for catalog item %s version %s failed: %s", build.BuildId, build.CatalogItemId, build.Version, details)
+	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, details); err != nil {
 		log.Errorf("Failed to mark build %s as failed: %v", build.BuildId, err)
 	}
 }

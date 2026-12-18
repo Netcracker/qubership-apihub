@@ -165,9 +165,13 @@ func (l libraryContentRepositoryImpl) SearchClasses(ctx context.Context, req vie
 		conditions += " AND matches.kind IN (?)"
 		args = append(args, pg.In(kinds))
 	}
-	clause, visArgs := ParentVisibilityClause("lib.parent_package_id", req.Visibility.Roots)
+	clause, visArgs := ParentVisibilityClause("catalog.parent_package_id", []string{req.Workspace})
 	conditions += " AND " + clause
 	args = append(args, visArgs...)
+	if clause, scopeArgs := ReadableCatalogClause(req.ReadScope); clause != "" {
+		conditions += " AND " + clause
+		args = append(args, scopeArgs...)
+	}
 	args = append(args, req.Limit, req.Limit*req.Page)
 
 	query := `
@@ -218,9 +222,10 @@ func (l libraryContentRepositoryImpl) SearchClasses(ctx context.Context, req vie
 			matches.method_id,
 			matches.signature
 		FROM matches
-		INNER JOIN library AS lib ON lib.id = matches.library_id
-		WHERE lib.deleted_at IS NULL` + conditions + `
-		ORDER BY matches.rank DESC, matches.qualified_name, matches.method_id
+		INNER JOIN catalog ON catalog.id = matches.library_id
+		INNER JOIN library_version AS v ON v.library_id = matches.library_id AND v.version = matches.version
+		WHERE catalog.deleted_at IS NULL AND v.deleted_at IS NULL` + conditions + `
+		ORDER BY matches.rank DESC, matches.qualified_name, matches.method_id, matches.library_id, matches.version
 		LIMIT ? OFFSET ?`
 
 	_, err := l.cp.GetConnection().WithContext(ctx).Query(&result, query, args...)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/responder"
@@ -77,7 +78,7 @@ func (c builderControllerImpl) FindFreeTask(w http.ResponseWriter, r *http.Reque
 	}
 	c.javaBuilderVersions.Record(builderId, workerVersion)
 
-	taskZip, err := c.buildService.GetFreeBuild(ctx, builderId)
+	taskZip, err := c.buildService.GetFreeBuild(ctx, builderId, slices.Contains(getListQueryParam(r, "capabilities"), string(view.BuildTypePublishDashboard)))
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get a free build", err)
 		return

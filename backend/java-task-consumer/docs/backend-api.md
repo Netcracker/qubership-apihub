@@ -17,19 +17,21 @@ privileges (same as `POST /api/v2/builders/{builderId}/tasks` today).
 ### Poll for a task
 
 ```http
-GET /api/v1/java-builders/{builderId}/tasks?version={workerVersion}
+GET /api/v1/java-builders/{builderId}/tasks?version={workerVersion}&capabilities=publish-dashboard
 ```
 
 | Query | Required | Meaning |
 |-------|----------|---------|
 | `version` | yes | `java-task-consumer` release version (JAR `Implementation-Version`) |
+| `capabilities` | no | Include `publish-dashboard` to accept dashboard publications alongside imports. |
 
 | Response | Meaning |
 |----------|---------|
 | `204 No Content` | No free tasks |
 | `200 OK` | Task assigned; body is `application/zip` |
 
-**Task ZIP** must contain `config.json` at the archive root.
+Workers that omit the dashboard capability continue to receive library builds only.
+The **task ZIP** must contain `config.json` at the archive root.
 
 ### Post build status
 
@@ -60,8 +62,9 @@ Success response: `204 No Content`.
 }
 ```
 
-libraries-backend queues only `import` builds. The other types remain for the debug harness and for callers
-that need one pipeline on its own.
+The configuration above applies to library tasks. The backend queues `import` and `publish-dashboard` builds.
+A dashboard task carries `dashboardId` in place of `libraryId`. Both identify rows in the shared catalog.
+The debug harness can run the individual Java pipelines.
 
 ### `import`
 
@@ -80,6 +83,56 @@ Imports one library version: the API report of `version` and, when `previousVers
 `previousVersion` is omitted for the first version of a library. The metadata may carry other fields, such as
 `labels` and `status`, that the worker does not read. `status` is `draft` or `release`. libraries-backend stores
 it on the version when the build completes.
+
+### `publish-dashboard`
+
+The backend pins each reference and the predecessor before queueing a task. It expands the graph into one
+pair per distinct service and exact source and target revisions. The worker receives `config.json` like this.
+
+```json
+{
+  "buildId": "pub-99",
+  "dashboardId": "demo-service",
+  "buildType": "publish-dashboard",
+  "metadata": {
+    "version": "1.0@1",
+    "status": "release",
+    "references": [{"libraryId":"demo-lib","version":"2.0.0"}],
+    "jdeps": "   demo.Owner -> demo.Widget lib-2.0.0.jar",
+    "pairs": [{
+      "id": "p0",
+      "dashboardId": "demo-service",
+      "version": "1.0@1",
+      "paths": [["demo-service"]],
+      "libraries": [{
+        "libraryId": "demo-lib",
+        "groupId": "com.example",
+        "artifactId": "lib",
+        "version": "2.0.0",
+        "classes": [{"classId":"demo.Widget","kind":"class"}]
+      }]
+    }]
+  }
+}
+```
+
+With no `metadata.previousVersion`, the worker records usage and returns no changes. Otherwise each pair
+carries the service's `previousVersion`, `version`, and the paths that lead to it. Each pair lists only
+direct libraries. A missing source or target version means an addition or removal.
+
+- The worker parses the root's `jdeps -verbose:class` report. It matches qualified names in the directly
+  linked target classes, removes duplicate edges, and sorts the consuming classes. A nonempty report
+  must contain a class dependency. An invalid report fails the build.
+- Nested pairs carry their own `usage` and `previousUsage` maps from class names to consumer lists.
+  Missing or null maps include every applicable change. An empty map includes none.
+- `pair.changes` contains cached filtered changes for that service pair. `library.changes` contains
+  full `ApiChange` entries for the exact library version pair. An empty array at either level is a cache
+  hit. A missing or null array requires comparison.
+- Equal library versions have no changes. The worker computes each missing library diff once per build
+  and filters it independently for each service. Upgrades and removals use source usage. Additions use
+  target usage. All member changes on a used class qualify.
+- The worker synthesizes one class change per added or removed library inventory entry from `classes`
+  or `previousClasses`. It returns additions and removals only within the service comparison.
 
 ### `java-api-report`
 
@@ -140,7 +193,23 @@ runtime). Private registries: configure credentials in Docker config (`DOCKER_CO
 
 ## Result ZIP
 
-Each entry is canonical `DiffReport` JSON from jdiff-engine.
+For `publish-dashboard`, the result ZIP contains one `report.json`. The example above produces this report.
+
+```json
+{
+  "usage": {"demo.Widget": ["demo.Owner"]},
+  "pairs": [{"id":"p0","changes":[]}],
+  "diffs": []
+}
+```
+
+Each pair ID identifies its service revisions and all reference paths in the input. Each filtered change
+has a `libraryId`, a `change` in the engine's `ApiChange` format, and a `usedBy` array of consuming class names.
+Each new full diff has a `libraryId`, `previousVersion`, `version`, and an unfiltered `report` of type `DiffReport`.
+The backend validates the result and stores the revision, usage, comparisons, and new library diffs in one
+transaction. A failed build leaves no revision or partial cache entry.
+
+For other build types each entry is canonical `DiffReport` JSON from jdiff-engine.
 
 | Entry | Present |
 |-------|---------|
@@ -160,9 +229,3 @@ Backend must bind a polled task to that `builderId` and validate it on status po
 The provider side of this contract is [`backend/libraries-backend`](../../libraries-backend/README.md); its HTTP
 surface is [`LIBRARIES_API.yaml`](../../libraries-backend/docs/api/LIBRARIES_API.yaml) and its schema is
 [`data-model.md`](../../libraries-backend/docs/data-model.md).
-
-## Suggested backend entities
-
-- Separate queue table or `build_type = java` discriminator on existing build tasks
-- Store the result ZIP in the build result table on `complete`
-- Expose the build status to callers, as `GET /api/v1/builds/{buildId}/status` does

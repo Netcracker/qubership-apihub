@@ -182,18 +182,28 @@ func (l libraryVersionRepositoryImpl) Patch(ctx context.Context, libraryId, vers
 }
 
 func (l libraryVersionRepositoryImpl) SoftDelete(ctx context.Context, libraryId, version, userId string) error {
-	result, err := l.cp.GetConnection().ModelContext(ctx, (*entity.LibraryVersionEntity)(nil)).
-		Set("deleted_at = ?", time.Now()).
-		Set("deleted_by = ?", userId).
-		Where("library_id = ?", libraryId).
-		Where("version = ?", version).
-		Where("deleted_at is null").
-		Update()
-	if err != nil {
-		return err
-	}
-	if result.RowsAffected() == 0 {
-		return pg.ErrNoRows
-	}
-	return nil
+	return l.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		var locked string
+		if _, err := tx.QueryOneContext(ctx, pg.Scan(&locked),
+			`SELECT id FROM catalog WHERE id = ? AND kind = ? AND deleted_at IS NULL FOR UPDATE`, libraryId, view.KindLibrary); err != nil {
+			return err
+		}
+		if err := CheckNotReferenced(ctx, tx, libraryId, version); err != nil {
+			return err
+		}
+		result, err := tx.ModelContext(ctx, (*entity.LibraryVersionEntity)(nil)).
+			Set("deleted_at = ?", time.Now()).
+			Set("deleted_by = ?", userId).
+			Where("library_id = ?", libraryId).
+			Where("version = ?", version).
+			Where("deleted_at is null").
+			Update()
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected() == 0 {
+			return pg.ErrNoRows
+		}
+		return nil
+	})
 }

@@ -46,34 +46,41 @@ CREATE TABLE IF NOT EXISTS public.repository
 
 -- coordinates is jsonb because its shape depends on language; coordinates_key is the normalised string the
 -- service computes on write, so lookup and uniqueness do not have to reach into the document.
-CREATE TABLE IF NOT EXISTS public.library
+CREATE TABLE IF NOT EXISTS public.catalog
 (
     id varchar NOT NULL,
-    alias varchar,
-    name varchar,
+    kind varchar NOT NULL,
+    alias varchar NOT NULL,
+    name varchar NOT NULL,
     description text,
-    language varchar NOT NULL, -- 'java' | 'go' | 'js'
-    repository varchar NOT NULL,
-    parent_package_id varchar, -- portal-backend package_group.id, cross-service
-    coordinates jsonb NOT NULL,
-    coordinates_key varchar NOT NULL,
+    language varchar, -- 'java' | 'go' | 'js'
+    repository varchar,
+    parent_package_id varchar NOT NULL, -- portal-backend package_group.id, cross-service
+    coordinates jsonb,
+    coordinates_key varchar,
     default_role varchar DEFAULT 'viewer' NOT NULL,
     created_at timestamp without time zone NOT NULL,
     created_by varchar NOT NULL,
     deleted_at timestamp without time zone,
     deleted_by varchar,
-    CONSTRAINT pk_library PRIMARY KEY (id),
-    CONSTRAINT fk_library_repository FOREIGN KEY (repository) REFERENCES public.repository (repository)
+    CONSTRAINT catalog_kind_fields CHECK (
+        (kind = 'library' AND language IS NOT NULL AND repository IS NOT NULL
+            AND coordinates IS NOT NULL AND coordinates_key IS NOT NULL)
+        OR (kind = 'dashboard' AND language IS NULL AND repository IS NULL
+            AND coordinates IS NULL AND coordinates_key IS NULL)
+    ),
+    CONSTRAINT pk_catalog PRIMARY KEY (id),
+    CONSTRAINT fk_catalog_repository FOREIGN KEY (repository) REFERENCES public.repository (repository)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- A partial index rather than a UNIQUE constraint: a soft-deleted library must not keep its coordinates
 -- reserved, otherwise the same library can never be tracked again.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_library_repository_coordinates
-    ON public.library (repository, coordinates_key)
+    ON public.catalog (repository, coordinates_key)
     WHERE deleted_at IS NULL;
 
-CREATE INDEX IF NOT EXISTS idx_library_parent_package_id ON public.library (parent_package_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_parent_package_id ON public.catalog (parent_package_id);
 
 -- A library version is never republished under the same version string, so there is no revision counter.
 CREATE TABLE IF NOT EXISTS public.library_version
@@ -94,7 +101,7 @@ CREATE TABLE IF NOT EXISTS public.library_version
     deleted_at timestamp without time zone,
     deleted_by varchar,
     CONSTRAINT pk_library_version PRIMARY KEY (library_id, version),
-    CONSTRAINT fk_library_version_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    CONSTRAINT fk_library_version_catalog FOREIGN KEY (library_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -198,9 +205,9 @@ CREATE TABLE IF NOT EXISTS public.build
     build_id varchar NOT NULL,
     status varchar NOT NULL, -- 'none' | 'running' | 'complete' | 'error'
     details varchar,
-    library_id varchar NOT NULL,
+    catalog_item_id varchar NOT NULL,
     version varchar NOT NULL,
-    build_type varchar NOT NULL, -- 'import' | 'java-upgrade-impact'
+    build_type varchar NOT NULL, -- 'import' | 'java-upgrade-impact' | 'publish-dashboard'
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     last_active timestamp without time zone DEFAULT now() NOT NULL,
     created_by varchar NOT NULL,
@@ -210,7 +217,7 @@ CREATE TABLE IF NOT EXISTS public.build
     priority integer DEFAULT 0 NOT NULL,
     metadata jsonb, -- the config.json metadata the worker receives
     CONSTRAINT pk_build PRIMARY KEY (build_id),
-    CONSTRAINT fk_build_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    CONSTRAINT fk_build_catalog FOREIGN KEY (catalog_item_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -218,7 +225,10 @@ CREATE TABLE IF NOT EXISTS public.build
 CREATE INDEX IF NOT EXISTS idx_build_status_priority_created
     ON public.build (status, priority DESC, created_at);
 
-CREATE INDEX IF NOT EXISTS idx_build_library_version ON public.build (library_id, version);
+CREATE INDEX IF NOT EXISTS idx_build_catalog_item_version ON public.build (catalog_item_id, version);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dashboard_publication ON public.build (catalog_item_id, version)
+    WHERE build_type = 'publish-dashboard' AND status IN ('none', 'running');
 
 CREATE TABLE IF NOT EXISTS public.build_result
 (
@@ -229,43 +239,43 @@ CREATE TABLE IF NOT EXISTS public.build_result
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS public.favorite_libraries
+CREATE TABLE IF NOT EXISTS public.catalog_item_favorite
 (
     user_id varchar NOT NULL,
-    library_id varchar NOT NULL,
-    CONSTRAINT pk_favorite_libraries PRIMARY KEY (user_id, library_id),
-    CONSTRAINT fk_favorite_libraries_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    catalog_item_id varchar NOT NULL,
+    CONSTRAINT pk_catalog_item_favorite PRIMARY KEY (user_id, catalog_item_id),
+    CONSTRAINT fk_catalog_item_favorite_catalog FOREIGN KEY (catalog_item_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE
 );
 
 -- There is no local role table: the role catalogue is portal-backend's, so the two systems stay consistent
 -- by construction. roles holds the role ids portal-backend defines.
-CREATE TABLE IF NOT EXISTS public.library_member_role
+CREATE TABLE IF NOT EXISTS public.catalog_item_member_role
 (
-    library_id varchar NOT NULL,
+    catalog_item_id varchar NOT NULL,
     user_id varchar NOT NULL,
     roles varchar [] DEFAULT '{}',
     created_at timestamp without time zone NOT NULL,
     created_by varchar NOT NULL,
     updated_at timestamp without time zone,
     updated_by varchar,
-    CONSTRAINT pk_library_member_role PRIMARY KEY (library_id, user_id),
-    CONSTRAINT fk_library_member_role_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    CONSTRAINT pk_catalog_item_member_role PRIMARY KEY (catalog_item_id, user_id),
+    CONSTRAINT fk_catalog_item_member_role_catalog FOREIGN KEY (catalog_item_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- Search lives in narrow tables keyed by the searchable entity, the shape portal-backend uses for
 -- operation search. The service rebuilds a row's search_vector whenever the source fields change.
-CREATE TABLE IF NOT EXISTS public.library_search
+CREATE TABLE IF NOT EXISTS public.catalog_item_search
 (
-    library_id varchar NOT NULL,
+    catalog_item_id varchar NOT NULL,
     search_vector tsvector NOT NULL,
-    CONSTRAINT pk_library_search PRIMARY KEY (library_id),
-    CONSTRAINT fk_library_search_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    CONSTRAINT pk_catalog_item_search PRIMARY KEY (catalog_item_id),
+    CONSTRAINT fk_catalog_item_search_catalog FOREIGN KEY (catalog_item_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS idx_library_search_vector ON public.library_search USING gin (search_vector);
+CREATE INDEX IF NOT EXISTS idx_catalog_item_search_vector ON public.catalog_item_search USING gin (search_vector);
 
 CREATE TABLE IF NOT EXISTS public.library_class_search
 (
@@ -297,15 +307,15 @@ CREATE TABLE IF NOT EXISTS public.library_method_search
 CREATE INDEX IF NOT EXISTS idx_library_method_search_vector
     ON public.library_method_search USING gin (search_vector);
 
--- Listing readable libraries looks up direct roles by user_id. The primary key leads with library_id.
-CREATE INDEX IF NOT EXISTS idx_library_member_role_user ON public.library_member_role (user_id);
+-- Listing readable catalog items looks up direct roles by user_id. The primary key leads with catalog_item_id.
+CREATE INDEX IF NOT EXISTS idx_catalog_item_member_role_user ON public.catalog_item_member_role (user_id);
 
 CREATE TABLE IF NOT EXISTS public.activity
 (
     id varchar NOT NULL,
     event_type varchar NOT NULL,
     params jsonb,
-    library_id varchar NOT NULL,
+    catalog_item_id varchar NOT NULL,
     date timestamp without time zone NOT NULL,
     user_id varchar NOT NULL,
     user_name varchar,
@@ -313,11 +323,94 @@ CREATE TABLE IF NOT EXISTS public.activity
     user_avatar_url varchar,
     principal_type varchar NOT NULL, -- 'user' | 'apiKey'
     CONSTRAINT pk_activity PRIMARY KEY (id),
-    CONSTRAINT fk_activity_library FOREIGN KEY (library_id) REFERENCES public.library (id)
+    CONSTRAINT fk_activity_catalog FOREIGN KEY (catalog_item_id) REFERENCES public.catalog (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- The library feed reads one library's newest page. The global feed sorts by date across libraries.
-CREATE INDEX IF NOT EXISTS idx_activity_library_date ON public.activity (library_id, date, id);
+-- The item feed reads one catalog item's newest page. The global feed sorts by date across items.
+CREATE INDEX IF NOT EXISTS idx_activity_catalog_item_date ON public.activity (catalog_item_id, date, id);
 
 CREATE INDEX IF NOT EXISTS idx_activity_date ON public.activity (date, id);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_version (
+    dashboard_id varchar NOT NULL REFERENCES public.catalog(id),
+    version varchar NOT NULL CHECK (version <> '' AND position('@' IN version) = 0),
+    revision integer NOT NULL CHECK (revision > 0),
+    previous_version varchar,
+    status varchar NOT NULL CHECK (status IN ('draft', 'release')),
+    labels varchar[],
+    jdeps text,
+    dependencies varchar[] NOT NULL,
+    build_id varchar NOT NULL UNIQUE REFERENCES public.build(build_id),
+    created_at timestamp NOT NULL DEFAULT now(),
+    created_by varchar NOT NULL,
+    deleted_at timestamp,
+    deleted_by varchar,
+    PRIMARY KEY (dashboard_id, version, revision)
+);
+CREATE INDEX IF NOT EXISTS idx_dashboard_predecessor ON public.dashboard_version (dashboard_id, previous_version)
+    WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS public.dashboard_reference (
+    dashboard_id varchar NOT NULL,
+    version varchar NOT NULL,
+    revision integer NOT NULL,
+    catalog_item_id varchar NOT NULL REFERENCES public.catalog(id),
+    reference_version varchar NOT NULL,
+    ordinal integer NOT NULL,
+    PRIMARY KEY (dashboard_id, version, revision, catalog_item_id),
+    FOREIGN KEY (dashboard_id, version, revision) REFERENCES public.dashboard_version ON DELETE CASCADE,
+    CHECK (dashboard_id <> catalog_item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_dashboard_reference_target ON public.dashboard_reference (catalog_item_id, reference_version);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_class_usage (
+    dashboard_id varchar NOT NULL,
+    version varchar NOT NULL,
+    revision integer NOT NULL,
+    class_id varchar NOT NULL,
+    used_by varchar[] NOT NULL,
+    PRIMARY KEY (dashboard_id, version, revision, class_id),
+    FOREIGN KEY (dashboard_id, version, revision) REFERENCES public.dashboard_version ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_version_comparison (
+    dashboard_id varchar NOT NULL,
+    version varchar NOT NULL,
+    revision integer NOT NULL,
+    comparison_id varchar UNIQUE NOT NULL,
+    change_counts jsonb NOT NULL,
+    PRIMARY KEY (dashboard_id, version, revision),
+    FOREIGN KEY (dashboard_id, version, revision) REFERENCES public.dashboard_version ON DELETE CASCADE
+);
+
+-- A service pair can occur along several paths. Keep one breakdown row per pair and library, including zero changes.
+CREATE TABLE IF NOT EXISTS public.dashboard_comparison_reference (
+    comparison_id varchar NOT NULL REFERENCES public.dashboard_version_comparison(comparison_id) ON DELETE CASCADE,
+    pair_id varchar NOT NULL,
+    dashboard_id varchar NOT NULL REFERENCES public.catalog(id),
+    dashboard_version varchar NOT NULL,
+    previous_dashboard_version varchar NOT NULL,
+    library_id varchar NOT NULL REFERENCES public.catalog(id),
+    version varchar NOT NULL,
+    previous_version varchar NOT NULL,
+    paths jsonb NOT NULL,
+    change_counts jsonb NOT NULL,
+    PRIMARY KEY (comparison_id, pair_id, library_id)
+);
+CREATE INDEX IF NOT EXISTS idx_dashboard_pair ON public.dashboard_comparison_reference
+    (dashboard_id, dashboard_version, previous_dashboard_version, library_id);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_version_changes (
+    comparison_id varchar NOT NULL,
+    pair_id varchar NOT NULL,
+    library_id varchar NOT NULL,
+    change_id varchar NOT NULL,
+    class_id varchar NOT NULL,
+    change jsonb NOT NULL,
+    used_by varchar[] NOT NULL,
+    PRIMARY KEY (comparison_id, pair_id, library_id, change_id),
+    FOREIGN KEY (comparison_id, pair_id, library_id)
+        REFERENCES public.dashboard_comparison_reference ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_dashboard_change_class ON public.dashboard_version_changes (comparison_id, class_id);

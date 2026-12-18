@@ -23,31 +23,31 @@ func (r *recordingActivity) GetActivityHistory(context.Context, view.ActivityHis
 	return nil, nil
 }
 
-func (r *recordingActivity) GetLibraryActivity(context.Context, string, view.ActivityHistoryReq) (*view.ActivityHistory, error) {
+func (r *recordingActivity) GetCatalogItemActivity(context.Context, string, view.ActivityHistoryReq) (*view.ActivityHistory, error) {
 	return nil, nil
 }
 
 type activityRepoFake struct {
 	repository.ActivityRepository
-	rows       []entity.EnrichedActivityEntity
-	applyScope bool
-	libraryId  string
-	types      []string
+	rows          []entity.EnrichedActivityEntity
+	applyScope    bool
+	catalogItemId string
+	types         []string
 }
 
-func (f *activityRepoFake) List(_ context.Context, _ string, _ view.LibraryReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error) {
+func (f *activityRepoFake) List(_ context.Context, _ string, _ view.CatalogReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error) {
 	f.applyScope = applyScope
-	f.libraryId = req.LibraryId
+	f.catalogItemId = req.CatalogItemId
 	f.types = req.Types
 	return f.rows, nil
 }
 
 type activityLibraryRepo struct {
-	repository.LibraryRepository
-	library *entity.LibraryEntity
+	repository.CatalogRepository
+	library *entity.CatalogItemEntity
 }
 
-func (r activityLibraryRepo) GetIncludingDeleted(context.Context, string) (*entity.LibraryEntity, error) {
+func (r activityLibraryRepo) GetIncludingDeleted(context.Context, string) (*entity.CatalogItemEntity, error) {
 	return r.library, nil
 }
 
@@ -66,7 +66,7 @@ func TestEventTypesForGroupsRejectsAnUnknownGroup(t *testing.T) {
 		t.Fatalf("unknown = %q", unknown)
 	}
 	types, unknown := view.EventTypesForGroups([]string{view.ActivityGroupNewVersion, view.ActivityGroupVersion})
-	if unknown != "" || len(types) != 3 || types[0] != string(view.ATETImportVersion) {
+	if unknown != "" || len(types) != 4 || types[0] != string(view.ATETImportVersion) {
 		t.Fatalf("types = %v, unknown = %q", types, unknown)
 	}
 }
@@ -78,8 +78,8 @@ func TestGetActivityHistoryIsEmptyWithoutReadAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(history.Events) != 0 || repo.libraryId != "" {
-		t.Fatalf("events = %d, repo called with library %q", len(history.Events), repo.libraryId)
+	if len(history.Events) != 0 || repo.catalogItemId != "" {
+		t.Fatalf("events = %d, repo called with library %q", len(history.Events), repo.catalogItemId)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestGetActivityHistoryFormatsAVersionPatch(t *testing.T) {
 	repo := &activityRepoFake{rows: []entity.EnrichedActivityEntity{{
 		ActivityEntity: entity.ActivityEntity{
 			Type:          string(view.ATETPatchVersionMeta),
-			LibraryId:     "lib",
+			CatalogItemId: "lib",
 			UserId:        "ada",
 			UserName:      "Ada",
 			PrincipalType: string(view.PTUser),
@@ -100,7 +100,7 @@ func TestGetActivityHistoryFormatsAVersionPatch(t *testing.T) {
 				"newVersionLabels": []interface{}{"lts"},
 			},
 		},
-		LibraryName: "Commons Lang",
+		CatalogItemName: "Commons Lang",
 	}}}
 	svc := activityServiceImpl{repo: repo}
 	history, err := svc.GetActivityHistory(sysadminContext(), view.ActivityHistoryReq{Types: []string{view.ActivityGroupVersion}})
@@ -115,16 +115,16 @@ func TestGetActivityHistoryFormatsAVersionPatch(t *testing.T) {
 	}
 	item := history.Events[0]
 	meta := item.Params["versionMeta"].([]string)
-	if item.LibraryName != "Commons Lang" || item.Principal.Name != "Ada" || meta[0] != "status from 'draft' to 'release'" || meta[1] != "labels from [old] to [lts]" {
+	if item.CatalogItemName != "Commons Lang" || item.Principal.Name != "Ada" || meta[0] != "status from 'draft' to 'release'" || meta[1] != "labels from [old] to [lts]" {
 		t.Fatalf("item = %+v", item)
 	}
 }
 
-func TestGetLibraryActivityReportsAMissingLibrary(t *testing.T) {
-	svc := activityServiceImpl{libraries: activityLibraryRepo{}}
-	_, err := svc.GetLibraryActivity(context.Background(), "missing", view.ActivityHistoryReq{})
+func TestGetCatalogItemActivityReportsAMissingLibrary(t *testing.T) {
+	svc := activityServiceImpl{catalog: activityLibraryRepo{}}
+	_, err := svc.GetCatalogItemActivity(context.Background(), "missing", view.ActivityHistoryReq{})
 	customErr, ok := err.(*exception.CustomError)
-	if !ok || customErr.Code != exception.LibraryNotFound {
+	if !ok || customErr.Code != exception.CatalogItemNotFound {
 		t.Fatalf("got %v", err)
 	}
 }

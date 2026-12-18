@@ -20,6 +20,11 @@ func NewMCPService(
 	searchService SearchService,
 	changesService ChangesService,
 	authorizationService AuthorizationService,
+	catalogService CatalogItemService,
+	dashboardService DashboardService,
+	versions *DashboardVersionService,
+	inventories *DashboardContentService,
+	comparisons *DashboardChangesService,
 ) MCPService {
 	return &mcpService{
 		libraryService:        libraryService,
@@ -29,6 +34,11 @@ func NewMCPService(
 		searchService:         searchService,
 		changesService:        changesService,
 		authorizationService:  authorizationService,
+		catalogService:        catalogService,
+		dashboardService:      dashboardService,
+		dashboardVersions:     versions,
+		dashboardContent:      inventories,
+		dashboardChanges:      comparisons,
 	}
 }
 
@@ -40,6 +50,11 @@ type mcpService struct {
 	searchService         SearchService
 	changesService        ChangesService
 	authorizationService  AuthorizationService
+	catalogService        CatalogItemService
+	dashboardService      DashboardService
+	dashboardVersions     *DashboardVersionService
+	dashboardContent      *DashboardContentService
+	dashboardChanges      *DashboardChangesService
 }
 
 const (
@@ -48,7 +63,8 @@ const (
 )
 
 const (
-	ToolNameListLibraries         = "list_libraries"
+	ToolNameListCatalogItems      = "list_catalog_items"
+	ToolNameSearchCatalog         = "search_catalog"
 	ToolNameGetLibrary            = "get_library"
 	ToolNameCreateLibrary         = "create_library"
 	ToolNameListLibraryVersions   = "list_library_versions"
@@ -98,13 +114,20 @@ func (m *mcpService) MakeMCPServer() *mcpserver.MCPServer {
 }
 
 func mcpToolDefinitions() []mcpToolDefinition {
-	return []mcpToolDefinition{
+	definitions := []mcpToolDefinition{
 		{
-			Name:        ToolNameListLibraries,
-			Description: toolDescriptionListLibraries,
-			Schema:      listLibrariesSchema,
+			Name:        ToolNameSearchCatalog,
+			Description: "Search the catalog of a workspace by words in names, aliases, descriptions, or coordinates.",
+			Schema:      searchCatalogSchema,
 			ReadOnly:    true,
-			Handler:     (*mcpService).executeListLibraries,
+			Handler:     (*mcpService).executeSearchCatalog,
+		},
+		{
+			Name:        ToolNameListCatalogItems,
+			Description: toolDescriptionListCatalogItems,
+			Schema:      listCatalogItemsSchema,
+			ReadOnly:    true,
+			Handler:     (*mcpService).executeListCatalogItems,
 		},
 		{
 			Name:        ToolNameGetLibrary,
@@ -149,7 +172,7 @@ func mcpToolDefinitions() []mcpToolDefinition {
 		{
 			Name:        ToolNameGetImportStatus,
 			Description: toolDescriptionGetImportStatus,
-			Schema:      getImportStatusSchema,
+			Schema:      buildStatusSchema,
 			ReadOnly:    true,
 			Handler:     (*mcpService).executeGetImportStatus,
 		},
@@ -182,24 +205,22 @@ func mcpToolDefinitions() []mcpToolDefinition {
 			Handler:     (*mcpService).executeListChanges,
 		},
 	}
+	return append(definitions, dashboardToolDefinitions()...)
 }
 
-const mcpInstructionsLibraries = `The apihub-libraries-mcp server exposes the Java libraries tracked by the APIHUB Libraries service: libraries, their imported versions, the classes and methods of each version, and the API changes between versions.
+const mcpInstructionsLibraries = `The APIHUB catalog contains libraries and dashboards.
+Use list_catalog_items or search_catalog to find readable items. Pass catalogItemId as libraryId or dashboardId according to kind.
 
-DATA:
-- A library is one Maven artifact (groupId:artifactId) in a configured repository. libraryId identifies it in every other tool.
-- A version is imported from the repository by an asynchronous build. The version, its content (classes and methods), and its comparison with the previous version appear together when the build completes; until then the version does not exist.
+For a library, use list_available_versions and import_library_version, then poll get_import_status with the returned buildId.
+Read imported classes with list_library_classes and get_library_class. Use list_changes for library comparisons.
 
-TYPICAL FLOWS:
-1. Find a library: list_libraries with textFilter, then get_library.
-2. Import a new version: list_available_versions, then import_library_version, then poll get_import_status with the returned buildId until status is complete or error.
-3. Read the API: list_library_classes and get_library_class for one version, or search_classes across libraries.
-4. Review changes: list_changes for a version against its previous version (or an explicit previousVersion).
-5. Track a library that is not in APIHUB yet: create_library, then flow 2.
+For a dashboard, use create_dashboard and publish_dashboard, then poll get_dashboard_publish_status.
+A version such as 2.0 resolves to its latest revision. Use 2.0@3 for revision 3.
+Use list_dashboard_revisions to inspect history and get_dashboard_references to follow pinned dependencies.
+Inventory tools default to usedOnly=true. Reading inventory, usage, or comparisons requires access to all dependencies.
 
-RESPONSES:
-- All list tools are paged with limit (1-100, default 100) and page (0-based).
-- A version imported with an empty previousVersion has no comparison.`
+A build finishes with status complete or error. A version with no predecessor has no comparison.
+Paged tools accept limit (1-100, default 100) and page (0-based).`
 
 const limitPageProperties = `
 		"limit": {
@@ -217,7 +238,7 @@ const limitPageProperties = `
 const libraryIdProperty = `
 		"libraryId": {
 			"type": "string",
-			"description": "Library ID, as returned by list_libraries"
+			"description": "The catalogItemId of a library"
 		}`
 
 const versionProperty = `
@@ -240,35 +261,29 @@ var libraryVersionSchema = json.RawMessage(`{
 	"required": ["libraryId", "version"]
 }`)
 
-const toolDescriptionListLibraries = `Lists the libraries the caller may read, ordered by name.
+const toolDescriptionListCatalogItems = `List readable libraries and dashboards. Language and repository filters select libraries only. Use kind and catalogItemId to choose the next tool and its resource ID.`
 
-Use it to find the libraryId of a library by name, alias, or Maven coordinates (textFilter), or to browse the libraries of a repository or a parent package.`
+const catalogFilterProperties = `
+		"kind": {"type": "string", "enum": ["library", "dashboard"]},
+		"textFilter": {"type": "string"},
+		"repository": {"type": "string"},
+		"language": {"type": "string", "enum": ["java", "go", "js"]}`
 
-var listLibrariesSchema = json.RawMessage(`{
+var listCatalogItemsSchema = json.RawMessage(`{
 	"type": "object",
-	"properties": {
-		"textFilter": {
-			"type": "string",
-			"description": "Substring of the library name, alias, or coordinates (for example commons-lang3)"
-		},
-		"repository": {
-			"type": "string",
-			"description": "Only the libraries of this repository"
-		},
-		"language": {
-			"type": "string",
-			"enum": ["java", "go", "js"],
-			"description": "Only the libraries of this language"
-		},
-		"parentPackageId": {
-			"type": "string",
-			"description": "Only the libraries attached to this APIHUB package"
-		},
-		"onlyFavorite": {
-			"type": "boolean",
-			"description": "Only the libraries the caller marked as favorite"
-		},` + limitPageProperties + `
+	"properties": {` + catalogFilterProperties + `,
+		"parentPackageId": {"type": "string"},
+		"onlyFavorite": {"type": "boolean"},
+		"lastReleaseVersionDetails": {"type": "boolean"},` + limitPageProperties + `
 	}
+}`)
+
+var searchCatalogSchema = json.RawMessage(`{
+	"type": "object",
+	"properties": {` + catalogFilterProperties + `,
+		"workspace": {"type": "string", "description": "Top-level package ID"},` + limitPageProperties + `
+	},
+	"required": ["workspace", "textFilter"]
 }`)
 
 const toolDescriptionGetLibrary = `Returns one library: name, alias, language, repository, Maven coordinates, parent package, default role, and the caller's permissions.`
@@ -362,12 +377,12 @@ Poll get_import_status with the buildId to follow the build. status is draft or 
 
 const toolDescriptionGetImportStatus = `Returns the status of an import build started by import_library_version: none (queued), running, complete, or error. When the status is error, message holds the build error. Requires read access to the library.`
 
-var getImportStatusSchema = json.RawMessage(`{
+var buildStatusSchema = json.RawMessage(`{
 	"type": "object",
 	"properties": {
 		"buildId": {
 			"type": "string",
-			"description": "Build id returned by import_library_version"
+			"description": "Build ID returned by import_library_version or publish_dashboard"
 		}
 	},
 	"required": ["buildId"]
@@ -427,7 +442,7 @@ var getLibraryClassSchema = json.RawMessage(`{
 	"required": ["libraryId", "version", "classId"]
 }`)
 
-const toolDescriptionSearchClasses = `Full-text search over the classes and methods of one workspace. Only libraries in packages the caller can read inside that workspace are included. workspace is the top-level package id and must not contain a dot. A result is either a class or a method of a class (methodId and signature are set).`
+const toolDescriptionSearchClasses = `Full-text search over the classes and methods of one workspace. Results include only libraries the caller can read. workspace is the top-level package id and must not contain a dot. A result is either a class or a method of a class (methodId and signature are set).`
 
 var searchClassesSchema = json.RawMessage(`{
 	"type": "object",

@@ -112,6 +112,7 @@ class BuildFlowWireMockTest {
     }
 
     private static String pollUrl() {
-        return "/api/v1/java-builders/" + BUILDER_ID + "/tasks?version=" + TEST_WORKER_VERSION;
+        return "/api/v1/java-builders/" + BUILDER_ID + "/tasks?version=" + TEST_WORKER_VERSION
+                + "&capabilities=publish-dashboard";
     }
 }

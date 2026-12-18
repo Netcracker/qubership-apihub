@@ -10,14 +10,14 @@ import (
 )
 
 type MemberRepository interface {
-	List(ctx context.Context, libraryId string) ([]entity.LibraryMemberRoleEntity, error)
-	Get(ctx context.Context, libraryId, userId string) (*entity.LibraryMemberRoleEntity, error)
-	AddRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error
-	RemoveRole(ctx context.Context, libraryId, userId, roleId, actingUserId string) (bool, error)
-	Delete(ctx context.Context, libraryId, userId string) error
+	List(ctx context.Context, catalogItemId string) ([]entity.CatalogMemberRoleEntity, error)
+	Get(ctx context.Context, catalogItemId, userId string) (*entity.CatalogMemberRoleEntity, error)
+	AddRoles(ctx context.Context, catalogItemId, userId string, roles []string, actingUserId string) error
+	RemoveRole(ctx context.Context, catalogItemId, userId, roleId, actingUserId string) (bool, error)
+	Delete(ctx context.Context, catalogItemId, userId string) error
 
-	AddFavorite(ctx context.Context, userId, libraryId string) error
-	RemoveFavorite(ctx context.Context, userId, libraryId string) error
+	AddFavorite(ctx context.Context, userId, catalogItemId string) error
+	RemoveFavorite(ctx context.Context, userId, catalogItemId string) error
 }
 
 func NewMemberRepository(cp db.ConnectionProvider) MemberRepository {
@@ -28,10 +28,10 @@ type memberRepositoryImpl struct {
 	cp db.ConnectionProvider
 }
 
-func (m memberRepositoryImpl) List(ctx context.Context, libraryId string) ([]entity.LibraryMemberRoleEntity, error) {
-	result := make([]entity.LibraryMemberRoleEntity, 0)
+func (m memberRepositoryImpl) List(ctx context.Context, catalogItemId string) ([]entity.CatalogMemberRoleEntity, error) {
+	result := make([]entity.CatalogMemberRoleEntity, 0)
 	err := m.cp.GetConnection().ModelContext(ctx, &result).
-		Where("library_id = ?", libraryId).
+		Where("catalog_item_id = ?", catalogItemId).
 		Order("user_id").
 		Select()
 	if err != nil && err != pg.ErrNoRows {
@@ -40,10 +40,10 @@ func (m memberRepositoryImpl) List(ctx context.Context, libraryId string) ([]ent
 	return result, nil
 }
 
-func (m memberRepositoryImpl) Get(ctx context.Context, libraryId, userId string) (*entity.LibraryMemberRoleEntity, error) {
-	result := new(entity.LibraryMemberRoleEntity)
+func (m memberRepositoryImpl) Get(ctx context.Context, catalogItemId, userId string) (*entity.CatalogMemberRoleEntity, error) {
+	result := new(entity.CatalogMemberRoleEntity)
 	err := m.cp.GetConnection().ModelContext(ctx, result).
-		Where("library_id = ?", libraryId).
+		Where("catalog_item_id = ?", catalogItemId).
 		Where("user_id = ?", userId).
 		First()
 	if err != nil {
@@ -55,21 +55,21 @@ func (m memberRepositoryImpl) Get(ctx context.Context, libraryId, userId string)
 	return result, nil
 }
 
-func (m memberRepositoryImpl) AddRoles(ctx context.Context, libraryId, userId string, roles []string, actingUserId string) error {
+func (m memberRepositoryImpl) AddRoles(ctx context.Context, catalogItemId, userId string, roles []string, actingUserId string) error {
 	now := time.Now()
-	member := entity.LibraryMemberRoleEntity{
-		LibraryId: libraryId,
-		UserId:    userId,
-		Roles:     roles,
-		CreatedAt: now,
-		CreatedBy: actingUserId,
+	member := entity.CatalogMemberRoleEntity{
+		CatalogItemId: catalogItemId,
+		UserId:        userId,
+		Roles:         roles,
+		CreatedAt:     now,
+		CreatedBy:     actingUserId,
 	}
 	_, err := m.cp.GetConnection().ModelContext(ctx, &member).
-		OnConflict("(library_id, user_id) DO UPDATE").
+		OnConflict("(catalog_item_id, user_id) DO UPDATE").
 		Set(`roles = ARRAY(
 			SELECT member_role FROM (
 				SELECT member_role, MIN(role_position) AS first_position
-				FROM unnest(COALESCE(library_member_role.roles, ARRAY[]::varchar[]) || EXCLUDED.roles)
+				FROM unnest(COALESCE(catalog_item_member_role.roles, ARRAY[]::varchar[]) || EXCLUDED.roles)
 					WITH ORDINALITY AS combined(member_role, role_position)
 				GROUP BY member_role
 			) AS unique_roles ORDER BY first_position
@@ -80,10 +80,10 @@ func (m memberRepositoryImpl) AddRoles(ctx context.Context, libraryId, userId st
 	return err
 }
 
-func (m memberRepositoryImpl) RemoveRole(ctx context.Context, libraryId, userId, roleId, actingUserId string) (bool, error) {
+func (m memberRepositoryImpl) RemoveRole(ctx context.Context, catalogItemId, userId, roleId, actingUserId string) (bool, error) {
 	now := time.Now()
-	result, err := m.cp.GetConnection().ModelContext(ctx, (*entity.LibraryMemberRoleEntity)(nil)).
-		Where("library_id = ?", libraryId).
+	result, err := m.cp.GetConnection().ModelContext(ctx, (*entity.CatalogMemberRoleEntity)(nil)).
+		Where("catalog_item_id = ?", catalogItemId).
 		Where("user_id = ?", userId).
 		Where("? = ANY(roles)", roleId).
 		Set("roles = array_remove(roles, ?)", roleId).
@@ -96,26 +96,26 @@ func (m memberRepositoryImpl) RemoveRole(ctx context.Context, libraryId, userId,
 	return result.RowsAffected() > 0, nil
 }
 
-func (m memberRepositoryImpl) Delete(ctx context.Context, libraryId, userId string) error {
-	_, err := m.cp.GetConnection().ModelContext(ctx, (*entity.LibraryMemberRoleEntity)(nil)).
-		Where("library_id = ?", libraryId).
+func (m memberRepositoryImpl) Delete(ctx context.Context, catalogItemId, userId string) error {
+	_, err := m.cp.GetConnection().ModelContext(ctx, (*entity.CatalogMemberRoleEntity)(nil)).
+		Where("catalog_item_id = ?", catalogItemId).
 		Where("user_id = ?", userId).
 		Delete()
 	return err
 }
 
-func (m memberRepositoryImpl) AddFavorite(ctx context.Context, userId, libraryId string) error {
-	favorite := entity.FavoriteLibraryEntity{UserId: userId, LibraryId: libraryId}
+func (m memberRepositoryImpl) AddFavorite(ctx context.Context, userId, catalogItemId string) error {
+	favorite := entity.CatalogFavoriteEntity{UserId: userId, CatalogItemId: catalogItemId}
 	_, err := m.cp.GetConnection().ModelContext(ctx, &favorite).
-		OnConflict("(user_id, library_id) DO NOTHING").
+		OnConflict("(user_id, catalog_item_id) DO NOTHING").
 		Insert()
 	return err
 }
 
-func (m memberRepositoryImpl) RemoveFavorite(ctx context.Context, userId, libraryId string) error {
-	_, err := m.cp.GetConnection().ModelContext(ctx, (*entity.FavoriteLibraryEntity)(nil)).
+func (m memberRepositoryImpl) RemoveFavorite(ctx context.Context, userId, catalogItemId string) error {
+	_, err := m.cp.GetConnection().ModelContext(ctx, (*entity.CatalogFavoriteEntity)(nil)).
 		Where("user_id = ?", userId).
-		Where("library_id = ?", libraryId).
+		Where("catalog_item_id = ?", catalogItemId).
 		Delete()
 	return err
 }

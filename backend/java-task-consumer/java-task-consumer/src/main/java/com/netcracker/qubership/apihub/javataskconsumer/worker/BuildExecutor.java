@@ -43,6 +43,8 @@ final class BuildExecutor implements BuildRunner {
             case JAVA_API_DIFF -> Map.of(ResultPackager.REPORT_ENTRY, buildService.runApiDiff(metadata));
             case JAVA_UPGRADE_IMPACT -> Map.of(ResultPackager.REPORT_ENTRY, buildService.runUpgradeImpact(metadata));
             case IMPORT -> runImport(metadata);
+            case PUBLISH_DASHBOARD -> Map.of(ResultPackager.REPORT_ENTRY,
+                    buildService.publishDashboard(task.config().dashboardId(), metadata));
         };
     }
 

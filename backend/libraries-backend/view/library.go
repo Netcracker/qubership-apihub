@@ -130,11 +130,7 @@ type LibraryCreateReq struct {
 
 // LibraryUpdateReq is a PATCH body: a nil field is left untouched. Alias, parent package, repository,
 // language, and coordinates are immutable after creation and therefore absent here.
-type LibraryUpdateReq struct {
-	Name        *string `json:"name,omitempty"`
-	Description *string `json:"description,omitempty"`
-	DefaultRole *string `json:"defaultRole,omitempty"`
-}
+type LibraryUpdateReq = CatalogUpdateReq
 
 type Library struct {
 	LibraryId       string             `json:"libraryId"`
@@ -152,8 +148,6 @@ type Library struct {
 	CreatedBy       string             `json:"createdBy"`
 	// Permissions is what the caller may do with this library. An empty list is omitted.
 	Permissions []string `json:"permissions,omitempty"`
-	// LastReleaseVersionDetails is set only when the list request asked for it and the library has a release.
-	LastReleaseVersionDetails *LastReleaseVersionDetails `json:"lastReleaseVersionDetails,omitempty"`
 }
 
 // LastReleaseVersionDetails is the portal-backend package-list shape used for Latest Release / BWC Status columns.
@@ -172,29 +166,12 @@ type LastReleaseChangeSummary struct {
 	Unclassified int `json:"unclassified"`
 }
 
-type Libraries struct {
-	Libraries []Library `json:"libraries"`
-}
-
-type LibraryListReq struct {
-	Repository                string
-	Language                  Language
-	ParentPackageId           string
-	TextFilter                string
-	OnlyFavorite              bool
-	LastReleaseVersionDetails bool
-	Limit                     int
-	Page                      int
-	ReadScope                 LibraryReadScope
-}
-
-// LibraryReadScope limits a library list to libraries the caller may read.
-// Unrestricted skips the filter. Otherwise a library matches when its parent is a root or a
-// descendant of one, when its default role is listed in ReadRoleIds, or when the caller holds a
-// direct role listed in ReadRoleIds.
-type LibraryReadScope struct {
-	Unrestricted bool
-	Roots        []string
-	UserId       string
-	ReadRoleIds  []string
+// CatalogItem returns the fields used for authorization.
+func (l Library) CatalogItem() CatalogItem {
+	return CatalogItem{
+		CatalogItemId:   l.LibraryId,
+		Kind:            KindLibrary,
+		ParentPackageId: l.ParentPackageId,
+		DefaultRole:     l.DefaultRole,
+	}
 }

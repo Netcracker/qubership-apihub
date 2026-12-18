@@ -12,12 +12,12 @@ import (
 
 type listFixtures struct {
 	client.ApihubClient
-	repository.LibraryRepository
+	repository.CatalogRepository
 
 	visibility view.CallerPackageVisibility
 	visErr     error
 	called     bool
-	got        view.LibraryListReq
+	got        view.CatalogListReq
 }
 
 func (f *listFixtures) GetCallerPackageVisibilityRoots(context.Context) (view.CallerPackageVisibility, error) {
@@ -32,20 +32,20 @@ func (f *listFixtures) GetExistingRoles(context.Context) (*view.PackageRoles, er
 	}}, nil
 }
 
-func (f *listFixtures) List(_ context.Context, _ string, req view.LibraryListReq) ([]entity.LibraryWithFavoriteEntity, error) {
+func (f *listFixtures) List(_ context.Context, _ string, req view.CatalogListReq) ([]entity.CatalogItemWithFavoriteEntity, error) {
 	f.called = true
 	f.got = req
-	return []entity.LibraryWithFavoriteEntity{}, nil
+	return []entity.CatalogItemWithFavoriteEntity{}, nil
 }
 
-func newListService(f *listFixtures) LibraryService {
-	return NewLibraryService(f, nil, nil, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil), nil, nil)
+func newListService(f *listFixtures) CatalogItemService {
+	return NewCatalogItemService(f, nil, nil, nil, NewSearchVisibilityService(f), NewAuthorizationService(f, nil))
 }
 
-func TestListLibrariesFiltersByRead(t *testing.T) {
+func TestListCatalogItemsFiltersByRead(t *testing.T) {
 	t.Run("system administrator sees every library", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		_, err := newListService(fixtures).List(sysadminContext(), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(sysadminContext(), view.CatalogListReq{})
 		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
 			t.Fatalf("sysadmin: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
 		}
@@ -53,7 +53,7 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("a caller sees readable parents and direct read roles", func(t *testing.T) {
 		fixtures := &listFixtures{visibility: view.CallerPackageVisibility{Roots: []string{"ws"}}}
-		_, err := newListService(fixtures).List(callerContext("alice"), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(callerContext("alice"), view.CatalogListReq{})
 		scope := fixtures.got.ReadScope
 		if err != nil || !fixtures.called || scope.Unrestricted || scope.UserId != "alice" || len(scope.Roots) != 1 || scope.Roots[0] != "ws" {
 			t.Fatalf("user: called %v scope %+v err=%v", fixtures.called, scope, err)
@@ -65,7 +65,7 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("an unrestricted portal answer skips the filter", func(t *testing.T) {
 		fixtures := &listFixtures{visibility: view.CallerPackageVisibility{Unrestricted: true}}
-		_, err := newListService(fixtures).List(callerContext("key"), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(callerContext("key"), view.CatalogListReq{})
 		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
 			t.Fatalf("unrestricted: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
 		}
@@ -73,15 +73,15 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("a caller with no user id receives an empty page", func(t *testing.T) {
 		fixtures := &listFixtures{}
-		result, err := newListService(fixtures).List(context.Background(), view.LibraryListReq{})
-		if err != nil || fixtures.called || result == nil || len(result.Libraries) != 0 {
+		result, err := newListService(fixtures).List(context.Background(), view.CatalogListReq{})
+		if err != nil || fixtures.called || result == nil || len(result.Items) != 0 {
 			t.Fatalf("empty caller: called %v result %+v err=%v", fixtures.called, result, err)
 		}
 	})
 
 	t.Run("an api key is limited to its package", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", "viewer"), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", "viewer"), view.CatalogListReq{})
 		scope := fixtures.got.ReadScope
 		if err != nil || !fixtures.called || scope.Unrestricted || scope.UserId != "" || len(scope.Roots) != 1 || scope.Roots[0] != "QS.PKG" {
 			t.Fatalf("scoped key: called %v scope %+v err=%v", fixtures.called, scope, err)
@@ -93,7 +93,7 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("an api key that can read every package skips the filter", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		_, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "viewer"), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "viewer"), view.CatalogListReq{})
 		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
 			t.Fatalf("unrestricted key: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
 		}
@@ -101,7 +101,7 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("an api key with the system administrator role sees every library", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", view.SysadmRole), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(apiKeyContext("QS.PKG", view.SysadmRole), view.CatalogListReq{})
 		if err != nil || !fixtures.called || !fixtures.got.ReadScope.Unrestricted {
 			t.Fatalf("sysadmin key: called %v scope %+v err=%v", fixtures.called, fixtures.got.ReadScope, err)
 		}
@@ -109,15 +109,15 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 
 	t.Run("an api key without read receives an empty page", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		result, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "none"), view.LibraryListReq{})
-		if err != nil || fixtures.called || result == nil || len(result.Libraries) != 0 {
+		result, err := newListService(fixtures).List(apiKeyContext(view.AllPackagesApikeyScope, "none"), view.CatalogListReq{})
+		if err != nil || fixtures.called || result == nil || len(result.Items) != 0 {
 			t.Fatalf("key without read: called %v result %+v err=%v", fixtures.called, result, err)
 		}
 	})
 
 	t.Run("a portal failure is returned", func(t *testing.T) {
 		fixtures := &listFixtures{visErr: context.Canceled}
-		_, err := newListService(fixtures).List(callerContext("alice"), view.LibraryListReq{})
+		_, err := newListService(fixtures).List(callerContext("alice"), view.CatalogListReq{})
 		if err == nil || fixtures.called {
 			t.Fatalf("portal failure: called %v err=%v", fixtures.called, err)
 		}
@@ -127,10 +127,10 @@ func TestListLibrariesFiltersByRead(t *testing.T) {
 type detailsListFixtures struct {
 	listFixtures
 
-	libraries []entity.LibraryWithFavoriteEntity
+	libraries []entity.CatalogItemWithFavoriteEntity
 }
 
-func (f *detailsListFixtures) List(_ context.Context, _ string, req view.LibraryListReq) ([]entity.LibraryWithFavoriteEntity, error) {
+func (f *detailsListFixtures) List(_ context.Context, _ string, req view.CatalogListReq) ([]entity.CatalogItemWithFavoriteEntity, error) {
 	f.called = true
 	f.got = req
 	return f.libraries, nil
@@ -168,16 +168,15 @@ func newDetailsListService(
 	libraries *detailsListFixtures,
 	versions *detailsVersionRepo,
 	comparisons *detailsComparisonRepo,
-) LibraryService {
-	return NewLibraryService(libraries, nil, versions, comparisons, nil, nil,
-		NewSearchVisibilityService(libraries), NewAuthorizationService(libraries, nil), nil, nil)
+) CatalogItemService {
+	return NewCatalogItemService(libraries, nil, versions, comparisons, NewSearchVisibilityService(libraries), NewAuthorizationService(libraries, nil))
 }
 
-func TestListLibrariesLastReleaseVersionDetails(t *testing.T) {
-	libraries := []entity.LibraryWithFavoriteEntity{
-		{LibraryEntity: entity.LibraryEntity{Id: "lib.with-summary"}, IsFavorite: false},
-		{LibraryEntity: entity.LibraryEntity{Id: "lib.version-only"}, IsFavorite: false},
-		{LibraryEntity: entity.LibraryEntity{Id: "lib.no-release"}, IsFavorite: false},
+func TestListCatalogItemsLastReleaseVersionDetails(t *testing.T) {
+	libraries := []entity.CatalogItemWithFavoriteEntity{
+		{CatalogItemEntity: entity.CatalogItemEntity{Kind: view.KindLibrary, Id: "lib.with-summary"}, IsFavorite: false},
+		{CatalogItemEntity: entity.CatalogItemEntity{Kind: view.KindLibrary, Id: "lib.version-only"}, IsFavorite: false},
+		{CatalogItemEntity: entity.CatalogItemEntity{Kind: view.KindLibrary, Id: "lib.no-release"}, IsFavorite: false},
 	}
 
 	t.Run("flag false skips enrichment", func(t *testing.T) {
@@ -187,16 +186,16 @@ func TestListLibrariesLastReleaseVersionDetails(t *testing.T) {
 		}
 		versions := &detailsVersionRepo{}
 		comparisons := &detailsComparisonRepo{}
-		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.LibraryListReq{})
+		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.CatalogListReq{})
 		if err != nil {
 			t.Fatalf("list failed: %v", err)
 		}
 		if versions.releasesCalled || comparisons.comparisonsCalled {
 			t.Fatalf("enrichment repos were called")
 		}
-		for _, library := range result.Libraries {
+		for _, library := range result.Items {
 			if library.LastReleaseVersionDetails != nil {
-				t.Fatalf("library %s has details %+v", library.LibraryId, library.LastReleaseVersionDetails)
+				t.Fatalf("library %s has details %+v", library.CatalogItemId, library.LastReleaseVersionDetails)
 			}
 		}
 	})
@@ -223,7 +222,7 @@ func TestListLibrariesLastReleaseVersionDetails(t *testing.T) {
 				},
 			},
 		}
-		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.LibraryListReq{
+		result, err := newDetailsListService(librariesRepo, versions, comparisons).List(callerContext("alice"), view.CatalogListReq{
 			LastReleaseVersionDetails: true,
 		})
 		if err != nil {
@@ -236,9 +235,9 @@ func TestListLibrariesLastReleaseVersionDetails(t *testing.T) {
 			t.Fatalf("comparison keys are %+v", comparisons.gotKeys)
 		}
 
-		byId := map[string]view.Library{}
-		for _, library := range result.Libraries {
-			byId[library.LibraryId] = library
+		byId := map[string]view.CatalogItem{}
+		for _, library := range result.Items {
+			byId[library.CatalogItemId] = library
 		}
 
 		withSummary := byId["lib.with-summary"].LastReleaseVersionDetails

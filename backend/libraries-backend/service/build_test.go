@@ -94,11 +94,11 @@ func importBuild(metadata map[string]interface{}) entity.BuildEntity {
 		metadata[view.BuildMetadataVersionStatus] = string(view.VersionStatusRelease)
 	}
 	return entity.BuildEntity{
-		BuildId:   "build-1",
-		LibraryId: "lib-1",
-		Version:   "2.0.0",
-		BuildType: string(view.BuildTypeImport),
-		Metadata:  metadata,
+		BuildId:       "build-1",
+		CatalogItemId: "lib-1",
+		Version:       "2.0.0",
+		BuildType:     string(view.BuildTypeImport),
+		Metadata:      metadata,
 	}
 }
 
@@ -125,9 +125,9 @@ func TestCompletedImportRecordsTheRequester(t *testing.T) {
 	activity := &recordingActivity{}
 	svc := buildServiceImpl{activity: activity}
 	svc.trackCompletedImport(&entity.BuildEntity{
-		LibraryId: "lib",
-		Version:   "1.2.0",
-		CreatedBy: "ada",
+		CatalogItemId: "lib",
+		Version:       "1.2.0",
+		CreatedBy:     "ada",
 		Metadata: map[string]interface{}{
 			view.BuildMetadataVersionStatus:   "release",
 			view.BuildMetadataPreviousVersion: "1.0.0",
@@ -137,14 +137,14 @@ func TestCompletedImportRecordsTheRequester(t *testing.T) {
 		t.Fatalf("events = %d", len(activity.events))
 	}
 	event := activity.events[0]
-	if event.Type != view.ATETImportVersion || event.UserId != "ada" || event.LibraryId != "lib" {
+	if event.Type != view.ATETImportVersion || event.UserId != "ada" || event.CatalogItemId != "lib" {
 		t.Fatalf("event = %+v", event)
 	}
 	if event.Params["version"] != "1.2.0" || event.Params["status"] != "release" || event.Params["previousVersion"] != "1.0.0" {
 		t.Fatalf("params = %+v", event.Params)
 	}
 
-	svc.trackCompletedImport(&entity.BuildEntity{LibraryId: "lib", Version: "1.0.0"})
+	svc.trackCompletedImport(&entity.BuildEntity{CatalogItemId: "lib", Version: "1.0.0"})
 	if len(activity.events) != 1 {
 		t.Fatalf("an import with no requester recorded %d events", len(activity.events))
 	}

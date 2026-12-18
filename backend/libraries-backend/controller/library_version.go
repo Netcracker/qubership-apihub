@@ -103,7 +103,7 @@ func (c libraryVersionControllerImpl) ImportLibraryVersion(w http.ResponseWriter
 		return
 	}
 	permission, _ := req.Status.ManagePermission()
-	if !permit(ctx, w, c.responder, c.authorizationService, *library, permission) {
+	if !permit(ctx, w, c.responder, c.authorizationService, library.CatalogItem(), permission) {
 		return
 	}
 
@@ -200,7 +200,7 @@ func (c libraryVersionControllerImpl) PatchLibraryVersion(w http.ResponseWriter,
 		return
 	}
 	for _, permission := range permissions {
-		if !permit(ctx, w, c.responder, c.authorizationService, *library, permission) {
+		if !permit(ctx, w, c.responder, c.authorizationService, library.CatalogItem(), permission) {
 			return
 		}
 	}
@@ -269,7 +269,7 @@ func (c libraryVersionControllerImpl) GetAvailableRemoteVersions(w http.Response
 	c.responder.RespondWithJson(w, http.StatusOK, versions)
 }
 
-// GetBuildStatus requires read access to the library the build belongs to.
+// GetBuildStatus requires read access to the catalog item that owns the build.
 func (c libraryVersionControllerImpl) GetBuildStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
 	buildId := getStringParam(r, "buildId")
@@ -277,9 +277,6 @@ func (c libraryVersionControllerImpl) GetBuildStatus(w http.ResponseWriter, r *h
 	status, err := c.buildService.GetStatus(ctx, buildId)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the build status", err)
-		return
-	}
-	if authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, status.LibraryId, view.ReadPermission) == nil {
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, status)

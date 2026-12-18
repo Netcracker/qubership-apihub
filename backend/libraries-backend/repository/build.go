@@ -13,12 +13,12 @@ import (
 
 type BuildRepository interface {
 	Create(ctx context.Context, build entity.BuildEntity) error
-	Get(ctx context.Context, buildId string) (*entity.BuildEntity, error)
+	Get(ctx context.Context, buildId string, includeInputs bool) (*entity.BuildEntity, error)
 	// FindAndTakeFreeBuild claims the next queued build for a worker. It returns nil when the queue holds
 	// nothing for it to do.
-	FindAndTakeFreeBuild(ctx context.Context, builderId string, keepaliveTimeout time.Duration, restartLimit int) (*entity.BuildEntity, error)
-	UpdateStatus(ctx context.Context, buildId string, status view.BuildStatus, details string) error
-	Heartbeat(ctx context.Context, buildId string) error
+	FindAndTakeFreeBuild(ctx context.Context, builderId string, keepaliveTimeout time.Duration, restartLimit int, dashboards bool) (*entity.BuildEntity, error)
+	UpdateStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, details string) error
+	Heartbeat(ctx context.Context, buildId, builderId string) error
 	StoreResult(ctx context.Context, buildId string, data []byte) error
 	GetResult(ctx context.Context, buildId string) ([]byte, error)
 	// FindActiveBuild returns the newest build of the given type for the library version that is queued or
@@ -28,6 +28,7 @@ type BuildRepository interface {
 	// build complete, all in one transaction. It fails with ErrBuildNotRunning when the build is not
 	// running and with ErrVersionAlreadyExists when the version exists.
 	PublishImport(ctx context.Context, buildId string, result ImportResult) error
+	PublishDashboard(ctx context.Context, build entity.BuildEntity, result DashboardResult) error
 }
 
 func NewBuildRepository(cp db.ConnectionProvider) BuildRepository {
@@ -43,11 +44,15 @@ func (b buildRepositoryImpl) Create(ctx context.Context, build entity.BuildEntit
 	return err
 }
 
-func (b buildRepositoryImpl) Get(ctx context.Context, buildId string) (*entity.BuildEntity, error) {
+func (b buildRepositoryImpl) Get(ctx context.Context, buildId string, includeInputs bool) (*entity.BuildEntity, error) {
 	result := new(entity.BuildEntity)
-	err := b.cp.GetConnection().ModelContext(ctx, result).
-		Where("build_id = ?", buildId).
-		First()
+	query := b.cp.GetConnection().ModelContext(ctx, result).Where("build_id = ?", buildId)
+	// Polls and heartbeats do not need the inventories, cached changes and jdeps in a publication task.
+	if !includeInputs {
+		query = query.ExcludeColumn("metadata").ColumnExpr(`CASE WHEN details <> '' AND build_type = ?
+			THEN jsonb_build_object('dependencies', metadata->'dependencies') END AS metadata`, view.BuildTypePublishDashboard)
+	}
+	err := query.First()
 	if err != nil {
 		if err == pg.ErrNoRows {
 			return nil, nil
@@ -63,20 +68,20 @@ func (b buildRepositoryImpl) Get(ctx context.Context, buildId string) (*entity.B
 // (status, priority DESC, created_at) serves the ordering.
 const queueCandidateQuery = `
 	SELECT * FROM build
-	WHERE status = ?
-		OR (status = ? AND last_active < (now() - ?::interval))
+	WHERE (? OR build_type <> 'publish-dashboard')
+		AND (status = ? OR (status = ? AND last_active < (now() - ?::interval)))
 	ORDER BY priority DESC, created_at ASC
 	LIMIT 1
 	FOR NO KEY UPDATE SKIP LOCKED`
 
-func (b buildRepositoryImpl) FindAndTakeFreeBuild(ctx context.Context, builderId string, keepaliveTimeout time.Duration, restartLimit int) (*entity.BuildEntity, error) {
+func (b buildRepositoryImpl) FindAndTakeFreeBuild(ctx context.Context, builderId string, keepaliveTimeout time.Duration, restartLimit int, dashboards bool) (*entity.BuildEntity, error) {
 	for {
 		var claimed *entity.BuildEntity
 		abandoned := false
 
 		err := b.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 			var candidates []entity.BuildEntity
-			_, err := tx.QueryContext(ctx, &candidates, queueCandidateQuery,
+			_, err := tx.QueryContext(ctx, &candidates, queueCandidateQuery, dashboards,
 				string(view.StatusNotStarted), string(view.StatusRunning), keepaliveTimeout.String())
 			if err != nil {
 				if err == pg.ErrNoRows {
@@ -136,20 +141,20 @@ func (b buildRepositoryImpl) FindAndTakeFreeBuild(ctx context.Context, builderId
 	}
 }
 
-func (b buildRepositoryImpl) UpdateStatus(ctx context.Context, buildId string, status view.BuildStatus, details string) error {
+func (b buildRepositoryImpl) UpdateStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, details string) error {
 	_, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
 		Set("status = ?", string(status)).
 		Set("details = ?", details).
 		Set("last_active = now()").
-		Where("build_id = ?", buildId).
+		Where("build_id = ? AND builder_id = ? AND status = ?", buildId, builderId, view.StatusRunning).
 		Update()
 	return err
 }
 
-func (b buildRepositoryImpl) Heartbeat(ctx context.Context, buildId string) error {
+func (b buildRepositoryImpl) Heartbeat(ctx context.Context, buildId, builderId string) error {
 	_, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
 		Set("last_active = now()").
-		Where("build_id = ?", buildId).
+		Where("build_id = ? AND builder_id = ? AND status = ?", buildId, builderId, view.StatusRunning).
 		Update()
 	return err
 }

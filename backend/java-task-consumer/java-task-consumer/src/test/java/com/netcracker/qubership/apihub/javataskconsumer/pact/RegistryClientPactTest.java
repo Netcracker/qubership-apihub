@@ -2,18 +2,22 @@ package com.netcracker.qubership.apihub.javataskconsumer.pact;
 
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.API_KEY;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.BUILDER_ID;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.CONSUMER;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.MULTIPART_CONTENT_TYPE_REGEX;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.LIBRARY_ID;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.POLL_PATH;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.PROVIDER;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.BUILD_ID;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_NO_TASKS;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.CONSUMER;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.DASHBOARD_CONFIG_JSON;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.DASHBOARD_REPORT;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.LIBRARY_ID;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.MULTIPART_CONTENT_TYPE_REGEX;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.POLL_PATH;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.POLL_QUERY;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.PROVIDER;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_BUILD_EXISTS;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_DASHBOARD_QUEUED;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_DASHBOARD_RUNNING;
+import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_NO_TASKS;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATE_TASK_QUEUED;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.STATUS_PATH;
 import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.TASK_CONFIG_JSON;
-import static com.netcracker.qubership.apihub.javataskconsumer.pact.LibrariesBackendPact.WORKER_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -48,7 +52,7 @@ class RegistryClientPactTest {
                 .given(STATE_NO_TASKS)
                 .uponReceiving("a poll when the java build queue is empty")
                 .path(POLL_PATH)
-                .query("version=" + WORKER_VERSION)
+                .query(POLL_QUERY)
                 .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
@@ -62,13 +66,44 @@ class RegistryClientPactTest {
                 .given(STATE_TASK_QUEUED)
                 .uponReceiving("a poll that takes an import task")
                 .path(POLL_PATH)
-                .query("version=" + WORKER_VERSION)
+                .query(POLL_QUERY)
                 .method("GET")
                 .headers("api-key", API_KEY)
                 .willRespondWith()
                 .status(200)
                 .withBinaryData(TestSupport.taskZip(TASK_CONFIG_JSON), "application/zip")
                 .toPact();
+    }
+
+    @Pact(consumer = CONSUMER)
+    RequestResponsePact dashboardAvailable(PactDslWithProvider builder) throws Exception {
+        return builder
+                .given(STATE_DASHBOARD_QUEUED)
+                .uponReceiving("a poll that takes a publish-dashboard task")
+                .path(POLL_PATH)
+                .query(POLL_QUERY)
+                .method("GET")
+                .headers("api-key", API_KEY)
+                .willRespondWith()
+                .status(200)
+                .withBinaryData(TestSupport.taskZip(DASHBOARD_CONFIG_JSON), "application/zip")
+                .toPact();
+    }
+
+    @Pact(consumer = CONSUMER)
+    RequestResponsePact dashboardComplete(PactDslWithProvider builder) throws Exception {
+        byte[] zip = ResultPackager.zipReport(DASHBOARD_REPORT.getBytes(StandardCharsets.UTF_8));
+        return withNonEmptyMultipartBody(builder
+                .given(STATE_DASHBOARD_RUNNING)
+                .uponReceiving("a complete dashboard publication with usage and comparisons")
+                .path(STATUS_PATH)
+                .method("POST")
+                .headers("api-key", API_KEY)
+                .matchHeader("Content-Type", MULTIPART_CONTENT_TYPE_REGEX, PactMultipart.contentType())
+                .body(PactMultipart.complete(zip))
+                .willRespondWith()
+                .status(204)
+                .toPact());
     }
 
     @Pact(consumer = CONSUMER)
@@ -135,6 +170,23 @@ class RegistryClientPactTest {
         assertThat(task.get().config().buildType()).isEqualTo(BuildType.IMPORT);
         assertThat(task.get().config().metadata().get("version").asText()).isEqualTo("2.0.0");
         assertThat(task.get().config().metadata().get("previousVersion").asText()).isEqualTo("1.0.0");
+    }
+
+    @Test
+    @PactTestFor(pactMethod = "dashboardAvailable")
+    void findTaskParsesDashboardPublication(MockServer mockServer, @TempDir Path workDir) {
+        BuildTask task = newClient(mockServer, workDir).findTask().orElseThrow();
+        assertThat(task.buildId()).isEqualTo(BUILD_ID);
+        assertThat(task.config().dashboardId()).isEqualTo("demo-service");
+        assertThat(task.config().buildType()).isEqualTo(BuildType.PUBLISH_DASHBOARD);
+        assertThat(task.config().metadata().at("/pairs/0/id").asText()).isEqualTo("p0");
+    }
+
+    @Test
+    @PactTestFor(pactMethod = "dashboardComplete")
+    void postDashboardPublication(MockServer mockServer, @TempDir Path workDir) throws Exception {
+        byte[] zip = ResultPackager.zipReport(DASHBOARD_REPORT.getBytes(StandardCharsets.UTF_8));
+        newClient(mockServer, workDir).postBuildStatus(BUILD_ID, BuildStatus.COMPLETE, zip, null);
     }
 
     @Test

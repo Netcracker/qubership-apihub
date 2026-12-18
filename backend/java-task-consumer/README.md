@@ -1,13 +1,13 @@
 # APIHUB Java task consumer
 
 The Java task consumer is a stateless worker for **Java API specification builds**: API inventory, jar-to-jar API diff,
-and dependency-upgrade impact analysis. It uses the vendored `jdiff-engine` (from the `qubership-java-diff-service`
+dashboard publication, and upgrade impact. It uses the vendored `jdiff-engine` (from the `qubership-java-diff-service`
 proof of concept), plain Java with no application framework, **japicmp**, and **jdeps**. The module is a Maven reactor
 and ships the image `qubership-apihub-java-task-consumer`.
 
 The worker polls the libraries backend for tasks and reports their status; it takes no inbound calls. See the
 [architecture overview](../../docs/architecture/overview.md) for the whole product and the
-[`libraries-backend` placeholder](../libraries-backend/README.md) for the service it talks to.
+[libraries backend](../libraries-backend/README.md) for the service it talks to.
 
 ```text
 libraries-backend  <-- HTTP poll + status -->  java-task-consumer
@@ -17,6 +17,7 @@ libraries-backend  <-- HTTP poll + status -->  java-task-consumer
 | Build type | Engine pipeline | Tools |
 |------------|-----------------|-------|
 | `import` | `ApiReportPipeline`, then `ApiDiffPipeline` when `previousVersion` is set | japicmp |
+| `publish-dashboard` | `DashboardPipeline`, including `ApiDiffPipeline` on cache misses | jdeps reports and japicmp |
 | `java-api-report` | `ApiReportPipeline` | japicmp (same jar as old and new) |
 | `java-api-diff` | `ApiDiffPipeline` | japicmp |
 | `java-upgrade-impact` | `UpgradeImpactPipeline` | japicmp + jdeps |
@@ -144,11 +145,12 @@ The worker talks to the **libraries backend**, not to the main APIHUB backend. T
 
 | Operation | Method and path |
 |-----------|-----------------|
-| Take task | `POST /api/v1/java-builders/{builderId}/tasks`: `204` or a ZIP |
+| Take task | `GET /api/v1/java-builders/{builderId}/tasks?version=…&capabilities=publish-dashboard`: `204` or a ZIP |
 | Status | `POST /api/v1/java-builders/{builderId}/status` |
 
 The task ZIP contains `config.json`. The result ZIP contains `report.json` and, for an `import` build with a
-`previousVersion`, `diff.json` (each a `DiffReport`).
+`previousVersion`, `diff.json`. A [dashboard publication](docs/backend-api.md#publish-dashboard) returns normalized
+class usage, filtered changes by service, and newly computed full library comparisons in `report.json`.
 Regenerate the Pact file with:
 
 ```bash

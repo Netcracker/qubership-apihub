@@ -30,7 +30,7 @@ type ImportResult struct {
 }
 
 // getBuildForUpdate locks the build row against a concurrent status post for the same build.
-const getBuildForUpdate = "SELECT * FROM build WHERE build_id = ? LIMIT 1 FOR NO KEY UPDATE"
+const getBuildForUpdate = "SELECT status, builder_id, restart_count FROM build WHERE build_id = ? FOR NO KEY UPDATE"
 
 func (b buildRepositoryImpl) PublishImport(ctx context.Context, buildId string, result ImportResult) error {
 	return b.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
@@ -119,7 +119,7 @@ func (b buildRepositoryImpl) PublishImport(ctx context.Context, buildId string, 
 func (b buildRepositoryImpl) FindActiveBuild(ctx context.Context, libraryId, version string, buildType view.BuildType) (*entity.BuildEntity, error) {
 	result := new(entity.BuildEntity)
 	err := b.cp.GetConnection().ModelContext(ctx, result).
-		Where("library_id = ?", libraryId).
+		Where("catalog_item_id = ?", libraryId).
 		Where("version = ?", version).
 		Where("build_type = ?", string(buildType)).
 		Where("status in (?)", pg.In([]string{string(view.StatusNotStarted), string(view.StatusRunning)})).

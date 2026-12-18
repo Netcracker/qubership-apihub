@@ -20,25 +20,25 @@ import (
 // permissions change rarely, and every permission check would otherwise cost an extra HTTP round trip.
 const roleCatalogueTTL = 5 * time.Minute
 
-// AuthorizationService answers what the caller may do with a library. This service defines no roles of its
+// AuthorizationService answers what the caller may do with an item. This service defines no roles of its
 // own: the catalogue and the roles a caller inherits from the parent package come from portal-backend.
-// A user also holds the library's default role; an API key does not. Only a direct assignment on the
-// library lives here.
+// A user also holds the item's default role; an API key does not. Only a direct assignment on the
+// item lives here.
 type AuthorizationService interface {
-	// HasLibraryPermission reports whether the caller holds permission on the library.
-	// A user without read permission receives the library-not-found error, as does an API key whose
-	// package scope does not cover the library. An API key inside its scope that lacks the permission
+	// HasPermission reports whether the caller holds permission on the item.
+	// A user without read permission receives the item-not-found error, as does an API key whose
+	// package scope does not cover the item. An API key inside its scope that lacks the permission
 	// returns false and a nil error.
-	HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error)
-	// LibraryPermissions returns the permissions the caller holds on the library. A user holds the
-	// permissions of the library's default role, of direct roles on the library, and of the parent
-	// package. An API key holds the permissions of its roles when the library is inside its package
-	// scope, and does not receive the library's default role. A system administrator holds every
+	HasPermission(ctx context.Context, item view.CatalogItem, permission view.RolePermission) (bool, error)
+	// Permissions returns the permissions the caller holds on the item. A user holds the
+	// permissions of the item's default role, of direct roles on the item, and of the parent
+	// package. An API key holds the permissions of its roles when the item is inside its package
+	// scope, and does not receive the item's default role. A system administrator holds every
 	// permission.
-	LibraryPermissions(ctx context.Context, library view.Library) ([]string, error)
-	// CanCreateLibrary is checked against the parent package, because the library does not exist yet.
+	Permissions(ctx context.Context, item view.CatalogItem) ([]string, error)
+	// CanCreate is checked against the parent package, because the item does not exist yet.
 	// It returns an error with status 400 when parentPackageId is empty or names no package in portal-backend.
-	CanCreateLibrary(ctx context.Context, parentPackageId string) (bool, error)
+	CanCreate(ctx context.Context, parentPackageId string) (bool, error)
 	// RolePermissions resolves role ids against the portal-backend catalogue.
 	RolePermissions(ctx context.Context, roleIds []string) (map[string][]view.RolePermission, error)
 	// KnownRoles returns the catalogue, so a role id can be validated and named before it is stored.
@@ -61,13 +61,13 @@ type authorizationServiceImpl struct {
 	catalogueFetched time.Time
 }
 
-func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, library view.Library, permission view.RolePermission) (bool, error) {
+func (a *authorizationServiceImpl) HasPermission(ctx context.Context, item view.CatalogItem, permission view.RolePermission) (bool, error) {
 	if secctx.IsSysadm(ctx) {
 		return true, nil
 	}
 	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
-		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
-			return false, libraryNotVisible(library.LibraryId, fmt.Sprintf("Library %s is out of scope for the api key", library.LibraryId))
+		if !apiKeyCoversPackage(scope, item.ParentPackageId) {
+			return false, resourceNotFound(item.CatalogItemId, item.Kind)
 		}
 		return a.apiKeyHolds(ctx, permission)
 	}
@@ -76,24 +76,24 @@ func (a *authorizationServiceImpl) HasLibraryPermission(ctx context.Context, lib
 		return false, nil
 	}
 
-	// The library's default role, direct roles, and the parent package. The parent read is skipped when
+	// The item's default role, direct roles, and the parent package. The parent read is skipped when
 	// the default and direct roles already include read and the requested permission.
-	held, err := a.userLibraryPermissions(ctx, library, userId, permission)
+	held, err := a.userItemPermissions(ctx, item, userId, permission)
 	if err != nil {
 		return false, err
 	}
 	if !holds(held, view.ReadPermission) {
-		return false, libraryNotVisible(library.LibraryId, fmt.Sprintf("The user has no read permission for library %s", library.LibraryId))
+		return false, resourceNotFound(item.CatalogItemId, item.Kind)
 	}
 	return holds(held, permission), nil
 }
 
-func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, library view.Library) ([]string, error) {
+func (a *authorizationServiceImpl) Permissions(ctx context.Context, item view.CatalogItem) ([]string, error) {
 	if secctx.IsSysadm(ctx) {
 		return permissionIDs(view.AllRolePermissions()), nil
 	}
 	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
-		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
+		if !apiKeyCoversPackage(scope, item.ParentPackageId) {
 			return []string{}, nil
 		}
 		return a.apiKeyPermissionIDs(ctx)
@@ -103,14 +103,14 @@ func (a *authorizationServiceImpl) LibraryPermissions(ctx context.Context, libra
 		return []string{}, nil
 	}
 
-	held, err := a.userLibraryPermissions(ctx, library, userId, "")
+	held, err := a.userItemPermissions(ctx, item, userId, "")
 	if err != nil {
 		return nil, err
 	}
 	return orderedPermissions(held), nil
 }
 
-func (a *authorizationServiceImpl) CanCreateLibrary(ctx context.Context, parentPackageId string) (bool, error) {
+func (a *authorizationServiceImpl) CanCreate(ctx context.Context, parentPackageId string) (bool, error) {
 	if parentPackageId == "" {
 		return false, &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -188,20 +188,20 @@ func (a *authorizationServiceImpl) apiKeyPermissionIDs(ctx context.Context) ([]s
 	return orderedPermissions(held), nil
 }
 
-// userLibraryPermissions returns the permissions a user holds on the library: its default role, any
+// userItemPermissions returns the permissions a user holds on the item: its default role, any
 // direct assignment, and the parent package. When wanted is set and already held together with read,
 // the parent package is not read. An API key does not use this path.
-func (a *authorizationServiceImpl) userLibraryPermissions(
+func (a *authorizationServiceImpl) userItemPermissions(
 	ctx context.Context,
-	library view.Library,
+	item view.CatalogItem,
 	userId string,
 	wanted view.RolePermission,
 ) (map[string]struct{}, error) {
-	held, err := a.rolePermissionsHeld(ctx, []string{library.DefaultRole})
+	held, err := a.rolePermissionsHeld(ctx, []string{item.DefaultRole})
 	if err != nil {
 		return nil, err
 	}
-	direct, err := a.directPermissions(ctx, library.LibraryId, userId)
+	direct, err := a.directPermissions(ctx, item.CatalogItemId, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -211,8 +211,8 @@ func (a *authorizationServiceImpl) userLibraryPermissions(
 	if wanted != "" && holds(held, view.ReadPermission) && holds(held, wanted) {
 		return held, nil
 	}
-	if library.ParentPackageId != "" {
-		parentPermissions, err := a.callerPackagePermissions(ctx, library.ParentPackageId)
+	if item.ParentPackageId != "" {
+		parentPermissions, err := a.callerPackagePermissions(ctx, item.ParentPackageId)
 		if err != nil {
 			return nil, err
 		}
@@ -223,12 +223,12 @@ func (a *authorizationServiceImpl) userLibraryPermissions(
 	return held, nil
 }
 
-// directPermissions returns the permissions of the roles assigned to the caller on the library itself.
-func (a *authorizationServiceImpl) directPermissions(ctx context.Context, libraryId, userId string) (map[string]struct{}, error) {
+// directPermissions returns the permissions of the roles assigned to the caller on the item itself.
+func (a *authorizationServiceImpl) directPermissions(ctx context.Context, catalogItemId, userId string) (map[string]struct{}, error) {
 	held := map[string]struct{}{}
-	member, err := a.memberRepository.Get(ctx, libraryId, userId)
+	member, err := a.memberRepository.Get(ctx, catalogItemId, userId)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, libraryId, err)
+		return nil, fmt.Errorf("failed to read the roles of user %s on catalog item %s: %w", userId, catalogItemId, err)
 	}
 	if member == nil || len(member.Roles) == 0 {
 		return held, nil
@@ -256,18 +256,6 @@ func (a *authorizationServiceImpl) rolePermissionsHeld(ctx context.Context, role
 func holds(held map[string]struct{}, permission view.RolePermission) bool {
 	_, ok := held[string(permission)]
 	return ok
-}
-
-// libraryNotVisible is the not-found error returned when the library exists and the caller must not learn of it.
-// Debug stays off the response unless the service is configured to include it.
-func libraryNotVisible(libraryId, debug string) error {
-	return &exception.CustomError{
-		Status:  http.StatusNotFound,
-		Code:    exception.LibraryNotFound,
-		Message: exception.LibraryNotFoundMsg,
-		Params:  map[string]interface{}{"libraryId": libraryId},
-		Debug:   debug,
-	}
 }
 
 func (a *authorizationServiceImpl) hasPackagePermission(ctx context.Context, packageId string, permission view.RolePermission) (bool, error) {
@@ -323,7 +311,7 @@ func (a *authorizationServiceImpl) KnownRoles(ctx context.Context) (map[string]v
 	}
 
 	// Read with the service's own token: the catalogue is global, and reading it requires privileges a
-	// library member does not need to hold.
+	// item member does not need to hold.
 	roles, err := a.apihubClient.GetExistingRoles(secctx.MakeSysadminContext(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the APIHUB role catalogue: %w", err)

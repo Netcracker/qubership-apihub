@@ -3,7 +3,6 @@ package controller
 import (
 	"net/http"
 
-	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/service"
@@ -12,18 +11,18 @@ import (
 
 type ActivityController interface {
 	GetActivityHistory(w http.ResponseWriter, r *http.Request)
-	GetLibraryActivity(w http.ResponseWriter, r *http.Request)
+	GetCatalogItemActivity(w http.ResponseWriter, r *http.Request)
 }
 
 func NewActivityController(
 	activityService service.ActivityService,
-	libraryService service.LibraryService,
+	catalogService service.CatalogItemService,
 	authorizationService service.AuthorizationService,
 	resp responder.Responder,
 ) ActivityController {
 	return activityControllerImpl{
 		activityService:      activityService,
-		libraryService:       libraryService,
+		catalogService:       catalogService,
 		authorizationService: authorizationService,
 		responder:            resp,
 	}
@@ -31,7 +30,7 @@ func NewActivityController(
 
 type activityControllerImpl struct {
 	activityService      service.ActivityService
-	libraryService       service.LibraryService
+	catalogService       service.CatalogItemService
 	authorizationService service.AuthorizationService
 	responder            responder.Responder
 }
@@ -50,26 +49,16 @@ func (c activityControllerImpl) GetActivityHistory(w http.ResponseWriter, r *htt
 	c.responder.RespondWithJson(w, http.StatusOK, history)
 }
 
-func (c activityControllerImpl) GetLibraryActivity(w http.ResponseWriter, r *http.Request) {
+func (c activityControllerImpl) GetCatalogItemActivity(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
+	catalogItemId := getStringParam(r, "catalogItemId")
 
-	library, err := c.libraryService.GetIncludingDeleted(ctx, libraryId)
+	item, err := c.catalogService.GetIncludingDeleted(ctx, catalogItemId)
 	if err != nil {
-		c.responder.RespondWithError(w, "Failed to get the library", err)
+		c.responder.RespondWithError(w, "Failed to get the catalog item", err)
 		return
 	}
-	allowed, err := c.authorizationService.HasLibraryPermission(ctx, *library, view.ReadPermission)
-	if err != nil {
-		c.responder.RespondWithError(w, "Failed to check user privileges", err)
-		return
-	}
-	if !allowed {
-		c.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusForbidden,
-			Code:    exception.InsufficientPrivileges,
-			Message: exception.InsufficientPrivilegesMsg,
-		})
+	if !permitCatalog(ctx, w, c.responder, c.authorizationService, *item, view.ReadPermission) {
 		return
 	}
 
@@ -77,7 +66,7 @@ func (c activityControllerImpl) GetLibraryActivity(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	history, err := c.activityService.GetLibraryActivity(ctx, libraryId, req)
+	history, err := c.activityService.GetCatalogItemActivity(ctx, catalogItemId, req)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the activity history", err)
 		return

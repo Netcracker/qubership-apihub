@@ -61,7 +61,7 @@ const UserNotFoundMsg = "User with userId = $userId not found"
 const UserByEmailNotFound = "6000"
 const UserByEmailNotFoundMsg = "User with email = '$email' not found"
 const MemberRoleNotFound = "4006"
-const MemberRoleNotFoundMsg = "User '$userId' doesn't have '$roleId' role for $libraryId"
+const MemberRoleNotFoundMsg = "User '$userId' doesn't have '$roleId' role for $catalogItemId"
 const UnsupportedMemberUpdateAction = "4000"
 const UnsupportedMemberUpdateActionMsg = "Action '$action' is not supported"
 
@@ -76,8 +76,8 @@ const LibraryAlreadyExistsMsg = "A library with the same repository and coordina
 const InvalidCoordinates = "3002"
 const InvalidCoordinatesMsg = "Coordinates are not valid for language '$language': $details"
 
-const LibraryIdAlreadyExists = "3004"
-const LibraryIdAlreadyExistsMsg = "A library with id $libraryId already exists or was deleted; choose another alias"
+const CatalogItemIdAlreadyExists = "3004"
+const CatalogItemIdAlreadyExistsMsg = "Catalog item $catalogItemId already exists or was deleted. Choose another alias."
 
 const ParentPackageNotFound = "3005"
 const ParentPackageNotFoundMsg = "Parent package '$packageId' is not found"
@@ -126,3 +126,12 @@ const InvalidBuildResultMsg = "Failed to read the build result: $details"
 
 const BuildNotFound = "3305"
 const BuildNotFoundMsg = "Build $buildId is not found"
+
+const CatalogItemNotFound = "3400"
+const CatalogItemNotFoundMsg = "Catalog item $catalogItemId was not found"
+
+const DashboardNotFound = "3401"
+const DashboardNotFoundMsg = "Dashboard $dashboardId was not found"
+
+const DashboardDependenciesNotVisible = "3402"
+const DashboardDependenciesNotVisibleMsg = "A dashboard dependency is missing or unreadable"

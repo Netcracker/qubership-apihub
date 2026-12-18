@@ -14,13 +14,14 @@ type SearchService interface {
 	SearchClasses(ctx context.Context, req view.SearchClassesReq) (*view.SearchClassesResult, error)
 }
 
-func NewSearchService(contentRepository repository.LibraryContentRepository, searchVisibility SearchVisibilityService) SearchService {
-	return searchServiceImpl{contentRepository: contentRepository, searchVisibility: searchVisibility}
+func NewSearchService(contentRepository repository.LibraryContentRepository, searchVisibility SearchVisibilityService, authorization AuthorizationService) SearchService {
+	return searchServiceImpl{contentRepository: contentRepository, searchVisibility: searchVisibility, authorization: authorization}
 }
 
 type searchServiceImpl struct {
 	contentRepository repository.LibraryContentRepository
 	searchVisibility  SearchVisibilityService
+	authorization     AuthorizationService
 }
 
 func (s searchServiceImpl) SearchClasses(ctx context.Context, req view.SearchClassesReq) (*view.SearchClassesResult, error) {
@@ -29,11 +30,17 @@ func (s searchServiceImpl) SearchClasses(ctx context.Context, req view.SearchCla
 			return nil, invalidParameter("kind", kind)
 		}
 	}
-	visibility, err := s.searchVisibility.Resolve(ctx, req.Workspace)
+	if err := validateWorkspace(req.Workspace); err != nil {
+		return nil, err
+	}
+	scope, empty, err := resolveReadScope(ctx, s.authorization, s.searchVisibility, req.Workspace)
 	if err != nil {
 		return nil, err
 	}
-	req.Visibility = visibility
+	if empty {
+		return &view.SearchClassesResult{Classes: []view.SearchResultClass{}}, nil
+	}
+	req.ReadScope = scope
 
 	ents, err := s.contentRepository.SearchClasses(ctx, req)
 	if err != nil {

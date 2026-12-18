@@ -12,7 +12,7 @@ The suite tests the product from outside, through the backend API; see the
 | Path | Content |
 |------|---------|
 | `e2e/` | The regression collections, numbered by purpose (`1_1_Smoke_Portal`, `1_2_Smoke_Agent`, ..., `5_Migration`) |
-| `use_cases/` | Scenario collections: `shareability`, `libraries-commons-lang`, `libraries-authorization` |
+| `use_cases/` | Scenario collections for `shareability` and `libraries-catalog` |
 | `Syntetic_test_data.postman_collection.json` | Fast creation of sample data |
 | `environment/` | `local`, `local_k8s`, and `Env1` Postman environments |
 | `working-directory/` | Fixture files that the requests upload |
@@ -84,32 +84,45 @@ for Kind, Compose, Compose with Keycloak, and nightly runs.
 the variables `Username`, `User_email`, `Password`, and `at-api-key`. `local_k8s.postman_environment.json` is the
 variant for the Kind cluster.
 
-`LIBRARIES_HOST` is the base URL of libraries-backend. Compose publishes that service on port 8093, so the value is
-`localhost:8093`. On Kind, forward the service before you run the collection:
+## Catalog scenario
+
+[Libraries and dashboards](use_cases/libraries-catalog.postman_collection.json) runs separately from the default
+CI suite. It needs Portal, libraries-backend, a Java worker that supports `publish-dashboard`, and a configured
+Maven repository. Run it on a test stack where no active library tracks `commons-lang:commons-lang` in that repository.
+
+The collection creates two workspaces and imports Commons Lang 2.4, 2.5, and 2.6. It checks catalog discovery,
+favorites, membership, activity, and the library comparison before publishing dashboard revisions. It verifies
+jdeps filtering, pinned nested references, access with a scoped viewer key, and rollback after a failed build.
+The Shop dashboard reaches Billing through both Cart and Checkout. The comparison keeps both paths, counts
+Billing once, and counts Cart's own use of the same library separately. The collection revokes the viewer key
+and deletes the test data during the run.
+
+Set `at-api-key` to a system administrator key and `User_email` to an existing Portal user's email. Set
+`LIBRARIES_REPOSITORY` to the configured repository ID, such as `maven2`. For Compose, set `SERVER_HOST` to
+`localhost:8081` and `LIBRARIES_HOST` to `localhost:8093`. For Kind, use `localhost:18081` and `localhost:8093`
+and forward both services in separate terminals.
 
 ```bash
 kubectl port-forward -n qubership-apihub svc/qubership-apihub-libraries-backend 8093:8080
 ```
 
-`environment/local_kind_libraries.postman_environment.json.template` is the Kind environment for
-`use_cases/libraries-commons-lang.postman_collection.json` and
-`use_cases/libraries-authorization.postman_collection.json`. Copy it to
-`local_kind_libraries.postman_environment.json` and set `at-api-key` to the libraries-backend access token.
-The copy is gitignored. Set `SERVER_HOST` to the portal. On Kind, port-forward it:
-
 ```bash
 kubectl port-forward -n qubership-apihub svc/qubership-apihub-backend 18081:8080
 ```
 
-`use_cases/libraries-authorization.postman_collection.json` creates a workspace, two libraries, and one user per
-role, then checks which calls each user may make. It is not in the default CI list.
+From the repository root, copy the environment and fill in the values above in the ignored copy.
 
-`LIBRARIES_REPOSITORY` is the repository id from the libraries-backend registry configuration. The local Maven Central
-registry uses `maven2`. `use_cases/libraries-commons-lang.postman_collection.json` creates `commons-lang:commons-lang`
-under the library id `cmnslang` (the alias, because no parent package is set), imports 1.0.1, then imports 2.6 with
-1.0.1 as the previous version, and reads each version's inventory and the comparison. Override `LIBRARY_GROUP_ID`,
-`LIBRARY_ARTIFACT_ID`, `LIBRARY_VERSION`, `LIBRARY_NEXT_VERSION`, and `CONTENT_PACKAGE_PREFIX` to track a different
-library. It is not in the default CI list: it needs the Java worker and a configured Maven registry.
+```bash
+cd tests/postman-collections
+cp environment/Env1.postman_environment.json environment/local_kind_libraries.postman_environment.json
+```
+
+Run the entire collection so the cleanup requests run after the assertions.
+
+```bash
+newman run use_cases/libraries-catalog.postman_collection.json \
+  -e environment/local_kind_libraries.postman_environment.json
+```
 
 ## API specifications
 

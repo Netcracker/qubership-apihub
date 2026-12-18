@@ -4,10 +4,10 @@
   },
   "interactions": [
     {
-      "description": "a poll that takes an import task",
+      "description": "a poll that takes a publish-dashboard task",
       "providerStates": [
         {
-          "name": "an import task is queued for builder builder-test-1"
+          "name": "a dashboard publication is queued for builder builder-test-1"
         }
       ],
       "request": {
@@ -17,13 +17,16 @@
         "method": "GET",
         "path": "/api/v1/java-builders/builder-test-1/tasks",
         "query": {
+          "capabilities": [
+            "publish-dashboard"
+          ],
           "version": [
             "0.1.0-SNAPSHOT"
           ]
         }
       },
       "response": {
-        "body": "UEsDBBQACAgIALqbg10AAAAAAAAAAAAAAAALAAAAY29uZmlnLmpzb25FzMEOwiAMgOE7T0E4u2V6m2/g3XgvoxoSENLBsmXZu1sgi8f+X9tdSKl0ts48jLpLFbPuxlFdSnZWE9DWwKAPHZdG9eK5RSxkfQyUGnhMYCAB951nLh8KObYfU/A9ruCjw7rNCpTsG6bUFs7/DAvSbMO31Fs/9MPZI+FiQ55ff79WZz7EIX5QSwcIze/WdYcAAADRAAAAUEsBAhQAFAAICAgAupuDXc3v1nWHAAAA0QAAAAsAAAAAAAAAAAAAAAAAAAAAAGNvbmZpZy5qc29uUEsFBgAAAAABAAEAOQAAAMAAAAAAAA==",
+        "body": "UEsDBBQACAgIAG4Bkl0AAAAAAAAAAAAAAAALAAAAY29uZmlnLmpzb26NUTtvgzAQ3vkVyHOwSLd0qLp26hKpQ8Rw4EtwysM6m7QI8d/rF4R0qDrBfY/7zndTkqasHGQj3gR7TpkayuxwYDsHC9B12QNFSmDbZxrpJisMAu87jgqjs5G6zlZX0LRoQIABK5lsbZEbkpZ95zx7nr/uvc7i2oAZtIMJGwSNC0F4RsKuQkeeJtbIkoBGN1UYygJsd+/LnnjOczYX0X8VqHxfWzg9f//qkNLsJVQfUlzQpLZJ5o38CrREK5AUUn1tERnWlEfFP9b016N9hKl9xOnRWhSrJDxY4sMkKz5ucv0m7oIL9YMKdNW3HL+hVQ1uFUBGnqEyQfTLvhk6rHTDVQ1ovVzEF+s94kbtST5l50BP23tEd/zxnzmZkx9QSwcI8uDk5x0BAACEAgAAUEsBAhQAFAAICAgAbgGSXfLg5OcdAQAAhAIAAAsAAAAAAAAAAAAAAAAAAAAAAGNvbmZpZy5qc29uUEsFBgAAAAABAAEAOQAAAFYBAAAAAA==",
         "headers": {
           "Content-Type": "application/zip"
         },
@@ -44,6 +47,92 @@
       }
     },
     {
+      "description": "a poll that takes an import task",
+      "providerStates": [
+        {
+          "name": "an import task is queued for builder builder-test-1"
+        }
+      ],
+      "request": {
+        "headers": {
+          "api-key": "test-api-key"
+        },
+        "method": "GET",
+        "path": "/api/v1/java-builders/builder-test-1/tasks",
+        "query": {
+          "capabilities": [
+            "publish-dashboard"
+          ],
+          "version": [
+            "0.1.0-SNAPSHOT"
+          ]
+        }
+      },
+      "response": {
+        "body": "UEsDBBQACAgIAG4Bkl0AAAAAAAAAAAAAAAALAAAAY29uZmlnLmpzb25FzMEOwiAMgOE7T0E4u2V6m2/g3XgvoxoSENLBsmXZu1sgi8f+X9tdSKl0ts48jLpLFbPuxlFdSnZWE9DWwKAPHZdG9eK5RSxkfQyUGnhMYCAB951nLh8KObYfU/A9ruCjw7rNCpTsG6bUFs7/DAvSbMO31Fs/9MPZI+FiQ55ff79WZz7EIX5QSwcIze/WdYcAAADRAAAAUEsBAhQAFAAICAgAbgGSXc3v1nWHAAAA0QAAAAsAAAAAAAAAAAAAAAAAAAAAAGNvbmZpZy5qc29uUEsFBgAAAAABAAEAOQAAAMAAAAAAAA==",
+        "headers": {
+          "Content-Type": "application/zip"
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "contentType",
+                  "value": "application/zip"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a complete dashboard publication with usage and comparisons",
+      "providerStates": [
+        {
+          "name": "dashboard publication pub-99 is running on builder builder-test-1"
+        }
+      ],
+      "request": {
+        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpjb21wbGV0ZQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkSWQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0KcHViLTk5DQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZGF0YSI7IGZpbGVuYW1lPSJwYWNrYWdlLnppcCINCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vemlwDQoNClBLAwQUAAgICABuAZJdAAAAAAAAAAAAAAAACwAAAHJlcG9ydC5qc29uq+ZSUFAqLU5MT1WyUqhWSknNzdcLz0xJTy0B8qMhfP/yvNQipdhaHZDagsTMomKQXLVSZoqSlVKBgZKOUnJGYl56KlA4OrY2FqwsJTMtDawslquWCwBQSwcIsnCDI1YAAABlAAAAUEsBAhQAFAAICAgAbgGSXbJwgyNWAAAAZQAAAAsAAAAAAAAAAAAAAAAAAAAAAHJlcG9ydC5qc29uUEsFBgAAAAABAAEAOQAAAI8AAAAAAA0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlLS0NCg==",
+        "headers": {
+          "Content-Type": "multipart/form-data; boundary=----JavaTaskConsumerPactExample",
+          "api-key": "test-api-key"
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "multipart/form-data;\\s*boundary=.+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/api/v1/java-builders/builder-test-1/status"
+      },
+      "response": {
+        "status": 204
+      }
+    },
+    {
       "description": "a complete status with a result ZIP",
       "providerStates": [
         {
@@ -51,7 +140,7 @@
         }
       ],
       "request": {
-        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpjb21wbGV0ZQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkSWQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0KcHViLTk5DQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZGF0YSI7IGZpbGVuYW1lPSJwYWNrYWdlLnppcCINCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vemlwDQoNClBLAwQUAAgICAC7m4NdAAAAAAAAAAAAAAAACwAAAHJlcG9ydC5qc29uq1bKzU9JVbJSSizI1C1KLcgvKlGqBQBQSwcIu3ibTBcAAAAVAAAAUEsBAhQAFAAICAgAu5uDXbt4m0wXAAAAFQAAAAsAAAAAAAAAAAAAAAAAAAAAAHJlcG9ydC5qc29uUEsFBgAAAAABAAEAOQAAAFAAAAAAAA0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlLS0NCg==",
+        "body": "LS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InN0YXR1cyINCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOA0KDQpjb21wbGV0ZQ0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJ1aWxkSWQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0KcHViLTk5DQotLS0tLS1KYXZhVGFza0NvbnN1bWVyUGFjdEV4YW1wbGUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZGF0YSI7IGZpbGVuYW1lPSJwYWNrYWdlLnppcCINCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vemlwDQoNClBLAwQUAAgICABuAZJdAAAAAAAAAAAAAAAACwAAAHJlcG9ydC5qc29uq1bKzU9JVbJSSizI1C1KLcgvKlGqBQBQSwcIu3ibTBcAAAAVAAAAUEsBAhQAFAAICAgAbgGSXbt4m0wXAAAAFQAAAAsAAAAAAAAAAAAAAAAAAAAAAHJlcG9ydC5qc29uUEsFBgAAAAABAAEAOQAAAFAAAAAAAA0KLS0tLS0tSmF2YVRhc2tDb25zdW1lclBhY3RFeGFtcGxlLS0NCg==",
         "headers": {
           "Content-Type": "multipart/form-data; boundary=----JavaTaskConsumerPactExample",
           "api-key": "test-api-key"
@@ -186,6 +275,9 @@
         "method": "GET",
         "path": "/api/v1/java-builders/builder-test-1/tasks",
         "query": {
+          "capabilities": [
+            "publish-dashboard"
+          ],
           "version": [
             "0.1.0-SNAPSHOT"
           ]
@@ -198,7 +290,7 @@
   ],
   "metadata": {
     "pact-jvm": {
-      "version": "4.7.6"
+      "version": "4.7.7"
     },
     "pactSpecification": {
       "version": "3.0.0"

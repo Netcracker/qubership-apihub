@@ -248,7 +248,7 @@ func TestIsReportableChange(t *testing.T) {
 }
 
 func TestMakeComparisonWithNoChangesReportsZeroCounts(t *testing.T) {
-	build := entity.BuildEntity{LibraryId: "lib-1", Version: "2.0.0"}
+	build := entity.BuildEntity{CatalogItemId: "lib-1", Version: "2.0.0"}
 	comparison, changes, err := makeComparison(build, "1.0.0", view.DiffReport{})
 	if err != nil {
 		t.Fatalf("makeComparison failed: %v", err)
@@ -274,7 +274,7 @@ func TestMakeComparisonWithNoChangesReportsZeroCounts(t *testing.T) {
 }
 
 func TestMakeComparisonDropsModifiedClassWithNoDelta(t *testing.T) {
-	build := entity.BuildEntity{LibraryId: "lib-1", Version: "2.18.2"}
+	build := entity.BuildEntity{CatalogItemId: "lib-1", Version: "2.18.2"}
 	diff := view.DiffReport{Artifacts: []view.ArtifactReport{{Changes: []view.ApiChange{
 		{
 			ClassName:   "com.example.Outer",
@@ -600,11 +600,11 @@ func TestInventoryBuilderDeduplicatesData(t *testing.T) {
 
 func TestMakeImportResult(t *testing.T) {
 	build := entity.BuildEntity{
-		BuildId:   "build-1",
-		LibraryId: "lib-1",
-		Version:   "2.0.0",
-		BuildType: string(view.BuildTypeImport),
-		CreatedBy: "user-1",
+		BuildId:       "build-1",
+		CatalogItemId: "lib-1",
+		Version:       "2.0.0",
+		BuildType:     string(view.BuildTypeImport),
+		CreatedBy:     "user-1",
 		// Metadata read back from jsonb holds a list as []interface{}.
 		Metadata: map[string]interface{}{
 			view.BuildMetadataVersionStatus:   string(view.VersionStatusDraft),
@@ -659,9 +659,9 @@ func TestMakeImportResult(t *testing.T) {
 
 func TestMakeImportResultCountsAllClassKinds(t *testing.T) {
 	build := entity.BuildEntity{
-		BuildId:   "build-records",
-		LibraryId: "lib-1",
-		Version:   "1.0.0",
+		BuildId:       "build-records",
+		CatalogItemId: "lib-1",
+		Version:       "1.0.0",
 		Metadata: map[string]interface{}{
 			view.BuildMetadataVersionStatus: string(view.VersionStatusRelease),
 		},
@@ -707,10 +707,10 @@ func TestMakeImportResultCountsAllClassKinds(t *testing.T) {
 
 func TestMakeImportResultWithoutDiff(t *testing.T) {
 	build := entity.BuildEntity{
-		BuildId:   "build-1",
-		LibraryId: "lib-1",
-		Version:   "1.0.0",
-		BuildType: string(view.BuildTypeImport),
+		BuildId:       "build-1",
+		CatalogItemId: "lib-1",
+		Version:       "1.0.0",
+		BuildType:     string(view.BuildTypeImport),
 		Metadata: map[string]interface{}{
 			view.BuildMetadataVersionStatus: string(view.VersionStatusRelease),
 		},
@@ -732,7 +732,7 @@ func TestMakeImportResultWithoutDiff(t *testing.T) {
 }
 
 func TestMakeImportResultRejectsVersionStatus(t *testing.T) {
-	build := entity.BuildEntity{BuildId: "build-1", LibraryId: "lib-1", Version: "1.0.0"}
+	build := entity.BuildEntity{BuildId: "build-1", CatalogItemId: "lib-1", Version: "1.0.0"}
 	_, err := makeImportResult(build, view.DiffReport{}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "metadata status") {
 		t.Fatalf("got error %v, want a metadata status error", err)

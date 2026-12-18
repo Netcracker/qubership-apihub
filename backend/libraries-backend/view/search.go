@@ -1,18 +1,5 @@
 package view
 
-type SearchResultLibrary struct {
-	LibraryId      string   `json:"libraryId"`
-	Name           string   `json:"name"`
-	Alias          string   `json:"alias,omitempty"`
-	Language       Language `json:"language,omitempty"`
-	Repository     string   `json:"repository,omitempty"`
-	CoordinatesKey string   `json:"coordinatesKey,omitempty"`
-}
-
-type SearchLibrariesResult struct {
-	Libraries []SearchResultLibrary `json:"libraries"`
-}
-
 type SearchResultClass struct {
 	LibraryId     string    `json:"libraryId"`
 	Version       string    `json:"version"`
@@ -46,14 +33,14 @@ type CallerPackageVisibility struct {
 	Roots        []string `json:"roots"`
 }
 
-type SearchLibrariesReq struct {
+type CatalogSearchReq struct {
+	Kind       CatalogKind
 	Workspace  string
 	TextFilter string
 	Language   Language
 	Repository string
 	Limit      int
 	Page       int
-	Visibility SearchVisibility
 }
 
 type SearchClassesReq struct {
@@ -64,5 +51,5 @@ type SearchClassesReq struct {
 	Kind       []ClassKind
 	Limit      int
 	Page       int
-	Visibility SearchVisibility
+	ReadScope  CatalogReadScope
 }

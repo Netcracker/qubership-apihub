@@ -13,9 +13,9 @@ import (
 
 type ActivityRepository interface {
 	Create(ctx context.Context, ent *entity.ActivityEntity) error
-	// List returns events newest first. applyScope limits the rows to libraries the caller may read.
-	// A query for one library passes applyScope false: the caller already checked read on that library.
-	List(ctx context.Context, userId string, scope view.LibraryReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error)
+	// List returns events newest first. applyScope limits the rows to items the caller may read.
+	// A query for one item passes applyScope false: the caller already checked read on that item.
+	List(ctx context.Context, userId string, scope view.CatalogReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error)
 }
 
 func NewActivityRepository(cp db.ConnectionProvider) ActivityRepository {
@@ -31,23 +31,23 @@ func (a activityRepositoryImpl) Create(ctx context.Context, ent *entity.Activity
 	return err
 }
 
-func (a activityRepositoryImpl) List(ctx context.Context, userId string, scope view.LibraryReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error) {
+func (a activityRepositoryImpl) List(ctx context.Context, userId string, scope view.CatalogReadScope, applyScope bool, req view.ActivityHistoryReq) ([]entity.EnrichedActivityEntity, error) {
 	result := make([]entity.EnrichedActivityEntity, 0)
 	query := a.cp.GetConnection().ModelContext(ctx, &result).
 		ColumnExpr("at.*").
-		ColumnExpr("library.name AS library_name").
-		Join("inner join library on library.id = at.library_id")
+		ColumnExpr("catalog.name AS catalog_item_name, catalog.kind").
+		Join("inner join catalog on catalog.id = at.catalog_item_id")
 
 	if applyScope {
-		if clause, args := ReadableLibraryClause(scope); clause != "" {
+		if clause, args := ReadableCatalogClause(scope); clause != "" {
 			query = query.Where(clause, args...)
 		}
 	}
-	if req.LibraryId != "" {
-		query = query.Where("at.library_id = ?", req.LibraryId)
+	if req.CatalogItemId != "" {
+		query = query.Where("at.catalog_item_id = ?", req.CatalogItemId)
 	}
 	if req.OnlyFavorite {
-		query = query.Join("inner join favorite_libraries as fav on fav.library_id = at.library_id and fav.user_id = ?", userId)
+		query = query.Join("inner join catalog_item_favorite as fav on fav.catalog_item_id = at.catalog_item_id and fav.user_id = ?", userId)
 	}
 	if len(req.Types) > 0 {
 		query = query.Where("at.event_type = any(?)", pg.Array(req.Types))
@@ -55,7 +55,7 @@ func (a activityRepositoryImpl) List(ctx context.Context, userId string, scope v
 	if req.TextFilter != "" {
 		textFilter := "%" + utils.LikeEscaped(strings.ToLower(req.TextFilter)) + "%"
 		query = query.WhereGroup(func(q *pg.Query) (*pg.Query, error) {
-			return q.WhereOr("lower(library.name) like ?", textFilter).
+			return q.WhereOr("lower(catalog.name) like ?", textFilter).
 				WhereOr("lower(at.user_name) like ?", textFilter), nil
 		})
 	}

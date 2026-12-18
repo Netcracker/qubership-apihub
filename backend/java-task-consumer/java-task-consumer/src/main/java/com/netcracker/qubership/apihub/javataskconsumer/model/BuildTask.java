@@ -1,8 +1,6 @@
 package com.netcracker.qubership.apihub.javataskconsumer.model;
 
-import java.nio.file.Path;
-
-public record BuildTask(JavaBuildConfig config, Path sourcesZip) {
+public record BuildTask(JavaBuildConfig config) {
 
     public String buildId() {
         return config.buildId();

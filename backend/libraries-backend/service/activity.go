@@ -26,19 +26,19 @@ type ActivityService interface {
 	// caused it.
 	TrackEvent(ctx context.Context, event view.ActivityEvent)
 	GetActivityHistory(ctx context.Context, req view.ActivityHistoryReq) (*view.ActivityHistory, error)
-	GetLibraryActivity(ctx context.Context, libraryId string, req view.ActivityHistoryReq) (*view.ActivityHistory, error)
+	GetCatalogItemActivity(ctx context.Context, catalogItemId string, req view.ActivityHistoryReq) (*view.ActivityHistory, error)
 }
 
 func NewActivityService(
 	activityRepository repository.ActivityRepository,
-	libraryRepository repository.LibraryRepository,
+	catalogRepository repository.CatalogRepository,
 	authorizationService AuthorizationService,
 	searchVisibility SearchVisibilityService,
 	users client.ApihubClient,
 ) ActivityService {
 	return activityServiceImpl{
 		repo:          activityRepository,
-		libraries:     libraryRepository,
+		catalog:       catalogRepository,
 		authorization: authorizationService,
 		visibility:    searchVisibility,
 		users:         users,
@@ -47,7 +47,7 @@ func NewActivityService(
 
 type activityServiceImpl struct {
 	repo          repository.ActivityRepository
-	libraries     repository.LibraryRepository
+	catalog       repository.CatalogRepository
 	authorization AuthorizationService
 	visibility    SearchVisibilityService
 	users         client.ApihubClient
@@ -60,7 +60,7 @@ func (a activityServiceImpl) TrackEvent(ctx context.Context, event view.Activity
 		defer cancel()
 		a.fillPrincipal(bgCtx, &ent)
 		if err := a.repo.Create(bgCtx, &ent); err != nil {
-			log.Errorf("Failed to save activity event %s for library %s: %v", ent.Type, ent.LibraryId, err)
+			log.Errorf("Failed to save activity event %s for catalog item %s: %v", ent.Type, ent.CatalogItemId, err)
 		}
 	})
 }
@@ -95,7 +95,7 @@ func (a activityServiceImpl) GetActivityHistory(ctx context.Context, req view.Ac
 	}
 	req.Types = types
 
-	scope, empty, err := resolveLibraryReadScope(ctx, a.authorization, a.visibility)
+	scope, empty, err := resolveCatalogReadScope(ctx, a.authorization, a.visibility)
 	if err != nil {
 		return nil, err
 	}
@@ -110,26 +110,26 @@ func (a activityServiceImpl) GetActivityHistory(ctx context.Context, req view.Ac
 	return activityHistory(ents), nil
 }
 
-func (a activityServiceImpl) GetLibraryActivity(ctx context.Context, libraryId string, req view.ActivityHistoryReq) (*view.ActivityHistory, error) {
+func (a activityServiceImpl) GetCatalogItemActivity(ctx context.Context, catalogItemId string, req view.ActivityHistoryReq) (*view.ActivityHistory, error) {
 	types, err := eventTypesForFilter(req.Types)
 	if err != nil {
 		return nil, err
 	}
 	req.Types = types
-	req.LibraryId = libraryId
+	req.CatalogItemId = catalogItemId
 	req.OnlyFavorite = false
 
-	library, err := a.libraries.GetIncludingDeleted(ctx, libraryId)
+	item, err := a.catalog.GetIncludingDeleted(ctx, catalogItemId)
 	if err != nil {
 		return nil, err
 	}
-	if library == nil {
-		return nil, libraryNotFound(libraryId)
+	if item == nil {
+		return nil, catalogItemNotFound(catalogItemId)
 	}
 
-	ents, err := a.repo.List(ctx, secctx.GetUserId(ctx), view.LibraryReadScope{}, false, req)
+	ents, err := a.repo.List(ctx, secctx.GetUserId(ctx), view.CatalogReadScope{}, false, req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get activity events for library %s: %w", libraryId, err)
+		return nil, fmt.Errorf("failed to get activity events for catalog item %s: %w", catalogItemId, err)
 	}
 	return activityHistory(ents), nil
 }
@@ -168,8 +168,12 @@ func formatActivityParams(eventType string, params map[string]interface{}) {
 			"status": changeText("status", params["oldStatus"], params["newStatus"]),
 			"labels": labelsChangeText(params["oldVersionLabels"], params["newVersionLabels"]),
 		})
-	case view.ATETPatchLibraryMeta:
-		rewriteMeta(params, "libraryMeta", map[string]string{
+	case view.ATETPatchLibraryMeta, view.ATETPatchDashboardMeta:
+		key := "libraryMeta"
+		if view.ATEventType(eventType) == view.ATETPatchDashboardMeta {
+			key = "dashboardMeta"
+		}
+		rewriteMeta(params, key, map[string]string{
 			"name":        changeText("name", params["oldName"], params["newName"]),
 			"description": changeText("description", params["oldDescription"], params["newDescription"]),
 			"defaultRole": changeText("defaultRole", params["oldDefaultRole"], params["newDefaultRole"]),

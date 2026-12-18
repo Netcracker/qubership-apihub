@@ -2,60 +2,19 @@ openapi: 3.0.3
 info:
   title: APIHUB Libraries Backend API
   description: |
-    Proposed API for `libraries-backend`, the planned service that tracks external library registries (Maven, npm,
-    Go modules), ingests parsed build output for each tracked library version, and serves Java build tasks to
-    [java-task-consumer](../../../java-task-consumer/README.md).
+    Discover libraries and dashboards in the catalog. Both use the same IDs and inherit roles from their
+    parent Portal package. Use the item's `kind` to select `/libraries/{libraryId}` or `/dashboards/{dashboardId}`
+    and pass its `catalogItemId` unchanged. The other resource returns 404 for this ID.
 
-    **Status: implemented.** This document is the HTTP-contract counterpart to
-    [data-model.md](../data-model.md) (the PostgreSQL schema) and follows the same conventions already
-    used by `portal-backend` (see `APIHUB_API.yaml`) wherever the two services' concepts line up: `library` mirrors
-    `package_group`, `library_version` mirrors `published_version`, roles and permissions are read from
-    `portal-backend`'s own catalogue rather than redefined here.
+    Library versions have no revisions. Every successful dashboard publication creates a revision with
+    pinned references. For example, `2.0` selects the latest revision and `2.0@3` selects revision 3.
+    Dashboard metadata requires access to the dashboard. Reading its references, class inventory, usage,
+    or comparison also requires access to all dependencies involved.
 
-    ## Design notes
-
-    - **Comparison.** `library_version_comparison` / `library_version_changes` (see data model) back a `changes`
-      sub-resource under a version, mirroring `portal-backend`'s `GET /packages/{packageId}/versions/{version}/changes`
-      and `.../changes/summary`. Unlike `portal-backend`, the comparison key also carries a `previousLibraryId`, so
-      a comparison can cross libraries (an upgrade-impact style diff), not only compare a version against its own
-      predecessor. A comparison is **not** created by a direct POST. The `import` build of a version that has a
-      predecessor computes it together with the inventory (see [`Build` queue](../data-model.md#build-queue)),
-      and the service writes the version, its content, and its comparison in one transaction. The `changes`
-      endpoints are read-only and return `404` for a version without a predecessor.
-    - **Worker status** is `POST /api/v1/java-builders/{builderId}/status` (multipart `buildId`, `status`, and
-      `data` or `errors`), grouped with poll under `/api/v1/java-builders/…` instead of a library-scoped v3 path.
-      The task ZIP's `config.json` carries `buildId` (same value as `build.build_id`).
-    - **Favorites and members use a resource style, not `portal-backend`'s action style.** `portal-backend` favors
-      a package via `POST /packages/{packageId}/favor` / `.../disfavor` and surfaces the result as an `isFavorite`
-      flag; the sketch for this service used a `favorites/libraries` collection with `PUT`/`DELETE` instead. Kept
-      as sketched — it is a valid, slightly more RESTful alternative — but it is a deliberate convention
-      divergence worth knowing about, not an oversight.
-    - **Member management mirrors `portal-backend`.** `POST /members` adds users by email with roles, and
-      `PATCH /members/{userId}` atomically adds or removes one role. Full-set replacement with `PUT` is not
-      supported.
-    - **The import request names the version status, `draft` or `release`.** The version is created with that
-      status when its import build completes. Until then the version does not exist; the caller follows the
-      import with `GET /api/v1/builds/{buildId}/status`. `draft` requires `manage_draft_version`, and `release`
-      requires `manage_release_version`.
-    - **Version metadata is patched in place.** `PATCH /api/v1/libraries/{libraryId}/versions/{version}` changes
-      `status` and `labels`. A field that is omitted stays unchanged. An empty `labels` array clears the labels.
-      A status change requires the manage permission of the new status. A label change requires the manage
-      permission of the version's current status. A request that changes both requires both permissions.
-
-    - **Only `java` can import a version.** `language` accepts `java`, `go`, and `js` so a library can be tracked
-      in any of them, but only Java has a build worker. Importing a version of a `go` or `js` library answers
-      `400 LANGUAGE_NOT_SUPPORTED` rather than queueing a task nothing can run.
-
-    - **Registries and repositories are administrative.** Both endpoints require system administrator privileges:
-      they expose the internal base URLs of the configured registries, which an ordinary library reader does not
-      need.
-    - **Registries and repositories are read-only here.** `data-model.md` states registry credentials live in
-      config/secret store, not the database — these two endpoints expose what is already configured; they are
-      not a registry-management CRUD API.
-    - **Activity history** records library, version, and member changes. `GET /api/v1/activity` returns the
-      events the caller may read. `GET /api/v1/libraries/{libraryId}/activity` returns one library, including
-      a library that has been deleted. An import is recorded when its build has created the version. A queued
-      or failed import has no event.
+    Imports and publications run asynchronously. Use the returned `buildId` to poll
+    `GET /api/v1/builds/{buildId}/status`. Only successful builds create versions and activity events.
+    An import with a predecessor stores a full comparison. Dashboard comparisons use class-level usage
+    and leave the underlying library comparisons and configured predecessors intact.
   contact:
     name: Netcracker Opensource Group
     email: opensourcegroup@netcracker.com
@@ -88,10 +47,14 @@ tags:
     description: Configured external registries (Maven, npm, Go module hosts).
   - name: Repositories
     description: Repositories grouping libraries within a registry.
+  - name: Catalog
+    description: Discovery of accessible libraries and dashboards.
+  - name: Dashboards
+    description: Dashboard management, publication, revision history, inventory, and comparisons.
   - name: Libraries
     description: Tracked library management.
   - name: Activity
-    description: History of library, version, and member changes.
+    description: History of catalog item, version, and member changes.
   - name: Versions
     description: Library version management.
   - name: Content
@@ -101,11 +64,11 @@ tags:
   - name: Builders
     description: Java build worker poll/status endpoints (api-key only, used by java-task-consumer).
   - name: Favorites
-    description: Per-user favorite libraries.
+    description: Per-user favorite catalog items.
   - name: Roles
-    description: Library member and role management.
+    description: Catalog member and role management.
   - name: Search
-    description: Search across libraries, classes, and methods.
+    description: Search across catalog items, classes, and methods.
   - name: Admin
     description: APIs for technical administration.
   - name: System
@@ -163,25 +126,25 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/activity":
+  "/api/v1/catalog/activity":
     get:
       tags:
         - Activity
       summary: Get activity history
       description: |
-        Return the newest events first. Only events from libraries the caller may read are included. A caller
-        with no read access receives an empty `events` array. Deleting a library does not remove its events.
+        Return the newest events first. Only events from catalog items the caller may read are included. A caller
+        with no read access receives an empty `events` array. Deleting a catalog item does not remove its events.
       operationId: getActivity
       parameters:
         - name: onlyFavorite
           in: query
-          description: When true, return only events of libraries the caller has favorited.
+          description: When true, return only events of catalog items the caller has favorited.
           schema:
             type: boolean
             default: false
         - name: textFilter
           in: query
-          description: Filter by library name or by the name of the user or API key that caused the event.
+          description: Filter by item name or by the name of the user or API key that caused the event.
           schema:
             type: string
         - name: types
@@ -189,8 +152,9 @@ paths:
           description: |
             Filter by event group. Repeat the parameter or pass a comma-separated list.
             * `library_members`: grant_role, update_role, delete_role.
-            * `library_management`: create_library, delete_library, patch_library_meta.
-            * `new_version`: import_version.
+            * `library_management`: create_library, delete_library, patch_library_meta,
+              create_dashboard, delete_dashboard, patch_dashboard_meta.
+            * `new_version`: import_version, publish_dashboard.
             * `library_version`: patch_version_meta, delete_version.
           schema:
             type: array
@@ -216,18 +180,17 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries":
+  "/api/v1/catalog":
     get:
       tags:
-        - Libraries
-      summary: Get libraries list
+        - Catalog
+      summary: List catalog items
       description: |
-        Retrieve the libraries list. Only libraries the caller may read are returned, and paging is applied after
-        that filter, matching `portal-backend`'s `GET /packages` behavior. Read includes the library's default
-        role, a direct library role, and read on the parent package, including ancestors and package default
-        roles. A system administrator receives every matching library.
-      operationId: getLibraries
+        Returns the items the caller may read through a direct role, the item's default role, or its
+        parent package. Filtering precedes pagination. Language and repository filters exclude dashboards.
+      operationId: getCatalogItems
       parameters:
+        - $ref: "#/components/parameters/catalogKind"
         - name: repository
           in: query
           description: Filter by repository.
@@ -240,7 +203,7 @@ paths:
             $ref: "#/components/schemas/LanguageEnum"
         - name: parentPackageId
           in: query
-          description: Filter by the `portal-backend` package group a library's docs surface under.
+          description: Filter by the parent Portal package.
           schema:
             type: string
         - name: textFilter
@@ -250,16 +213,14 @@ paths:
             type: string
         - name: onlyFavorite
           in: query
-          description: Filter to only favorite libraries for the caller.
+          description: Return only the caller's favorites.
           schema:
             type: boolean
             default: false
         - name: lastReleaseVersionDetails
           in: query
           description: |
-            When true, each library may include `lastReleaseVersionDetails` with the latest release version
-            and a slim change summary against its previous version (portal-backend package list shape, for UI
-            reuse). Omitted on a library that has no release version.
+            Include the latest release and its comparison summary when available.
           schema:
             type: boolean
             default: false
@@ -271,18 +232,14 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  libraries:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Library"
+                $ref: "#/components/schemas/CatalogItems"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  "/api/v1/libraries":
     post:
       tags:
         - Libraries
@@ -381,7 +338,7 @@ paths:
       tags:
         - Libraries
       summary: Delete library
-      description: Soft-delete a library and, by cascade, its versions, members, and favorites.
+      description: Soft-delete the library. A dashboard reference prevents deletion.
       operationId: deleteLibrary
       responses:
         "204":
@@ -392,20 +349,22 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/LibraryNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries/{libraryId}/activity":
+  "/api/v1/catalog/{catalogItemId}/activity":
     get:
       tags:
         - Activity
-      summary: Get activity history for a library
+      summary: Get activity history for a catalog item
       description: |
-        Return the newest events of one library first. Requires read on the library. A deleted library keeps
-        its history, and read is checked the same way as for a live library. An import event is recorded when
+        Return the newest events of one catalog item first. Requires read on the item. A deleted item keeps
+        its history, and read is checked the same way as for a live item. An import event is recorded when
         the build has created the version.
-      operationId: getLibraryActivity
+      operationId: getCatalogItemActivity
       parameters:
-        - $ref: "#/components/parameters/libraryId"
+        - $ref: "#/components/parameters/catalogItemId"
         - name: textFilter
           in: query
           description: Filter by the name of the user or API key that caused the event.
@@ -416,8 +375,9 @@ paths:
           description: |
             Filter by event group. Repeat the parameter or pass a comma-separated list.
             * `library_members`: grant_role, update_role, delete_role.
-            * `library_management`: create_library, delete_library, patch_library_meta.
-            * `new_version`: import_version.
+            * `library_management`: create_library, delete_library, patch_library_meta,
+              create_dashboard, delete_dashboard, patch_dashboard_meta.
+            * `new_version`: import_version, publish_dashboard.
             * `library_version`: patch_version_meta, delete_version.
           schema:
             type: array
@@ -444,7 +404,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          $ref: "#/components/responses/CatalogItemNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/libraries/{libraryId}/versions":
@@ -516,7 +476,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LibraryVersionImportResponse"
+                $ref: "#/components/schemas/BuildAccepted"
         "400":
           description: Bad request
           content:
@@ -569,7 +529,7 @@ paths:
       - name: buildId
         in: path
         required: true
-        description: Build id returned by the import request.
+        description: Build ID returned by an import or dashboard publication.
         schema:
           type: string
     get:
@@ -577,9 +537,8 @@ paths:
         - Versions
       summary: Get the status of a build
       description: |
-        Returns the status of a build, such as the `import` build that `POST .../versions` queued. Poll it until
-        `status` is `complete`, when the version exists with all its content, or `error`, when `message` holds the
-        build error and no version was created. Requires read access to the library of the build.
+        Poll until `status` is `complete` or `error`. A failed build returns the error in `message` and creates
+        no version or revision. Requires read access to the catalog item.
       operationId: getBuildStatus
       responses:
         "200":
@@ -777,6 +736,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/LibraryVersionNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/libraries/{libraryId}/versions/{version}/classes":
@@ -1010,6 +971,569 @@ paths:
           $ref: "#/components/responses/ComparisonNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards":
+    post:
+      tags:
+        - Dashboards
+      summary: Create a dashboard
+      operationId: createDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+    get:
+      tags:
+        - Dashboards
+      summary: Get dashboard metadata and caller permissions
+      operationId: getDashboard
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Dashboards
+      summary: Update dashboard metadata
+      operationId: patchDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardUpdate"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Dashboards
+      summary: Delete a dashboard
+      operationId: deleteDashboard
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/publish":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+    post:
+      tags:
+        - Dashboards
+      summary: Publish a dashboard revision
+      description: |
+        The service resolves and pins all references and the predecessor before queuing the build.
+        Publication requires the manage permission for the requested status and read access to dependencies.
+        Only one build may publish a given dashboard version at a time.
+      operationId: publishDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardPublish"
+      responses:
+        "202":
+          description: Publication queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+    get:
+      tags:
+        - Dashboards
+      summary: List the latest revision of each dashboard version
+      operationId: getDashboardVersions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/VersionStatusEnum"
+        - name: textFilter
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: Get a dashboard revision
+      operationId: getDashboardVersion
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags:
+        - Dashboards
+      summary: Update revision status or labels
+      operationId: patchDashboardVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryVersionPatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - Dashboards
+      summary: Delete a dashboard revision
+      operationId: deleteDashboardVersion
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/revisions":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: List revision history
+      operationId: getDashboardRevisions
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions]
+                properties:
+                  revisions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/references":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: Get the resolved reference hierarchy
+      operationId: getDashboardReferences
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardReferences"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/jdeps":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: Get the submitted jdeps report
+      description: |
+        Returns 404 if the revision has no report.
+      operationId: getDashboardJdeps
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jdeps]
+                properties:
+                  jdeps:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/classes":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: List referenced classes
+      operationId: getDashboardClasses
+      parameters:
+        - $ref: "#/components/parameters/usedOnly"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [classes]
+                properties:
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardClass"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/classes/{classId}":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+      - $ref: "#/components/parameters/classId"
+    get:
+      tags:
+        - Dashboards
+      summary: Get class details for each referencing service
+      operationId: getDashboardClass
+      parameters:
+        - $ref: "#/components/parameters/usedOnly"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [classes]
+                properties:
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardClassDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/changes/summary":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: Get aggregate comparison statistics
+      description: |
+        A revision without a predecessor has no comparison and returns 404.
+      operationId: getDashboardChangeSummary
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardChangeSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/changes":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: List affected classes
+      operationId: getDashboardChanges
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comparison, classes]
+                properties:
+                  comparison:
+                    $ref: "#/components/schemas/DashboardChangeSummary"
+                  classes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardChangedClass"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/classes/{classId}/changes":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+      - $ref: "#/components/parameters/classId"
+    get:
+      tags:
+        - Dashboards
+      summary: List detailed API changes for a class
+      operationId: getDashboardClassChanges
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comparison, changes]
+                properties:
+                  comparison:
+                    $ref: "#/components/schemas/DashboardChangeSummary"
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/api/v1/dashboards/{dashboardId}/versions/{version}/changes/references":
+    parameters:
+      - $ref: "#/components/parameters/dashboardId"
+      - $ref: "#/components/parameters/dashboardVersion"
+    get:
+      tags:
+        - Dashboards
+      summary: List comparison statistics by service and library pair
+      operationId: getDashboardComparisonReferences
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comparison, references]
+                properties:
+                  comparison:
+                    $ref: "#/components/schemas/DashboardChangeSummary"
+                  references:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardComparisonReference"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/DashboardResourceNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   "/api/v1/system/info":
     get:
       tags:
@@ -1053,6 +1577,14 @@ paths:
           description: Release version of the java-task-consumer worker.
           schema:
             type: string
+        - name: capabilities
+          in: query
+          description: |
+            Advertise support for dashboard publication. A worker that omits this capability
+            cannot claim a publish-dashboard task.
+          schema:
+            type: string
+            example: publish-dashboard
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -1102,7 +1634,7 @@ paths:
                 data:
                   type: string
                   format: binary
-                  description: Required when `status=complete`. ZIP containing `report.json`.
+                  description: Required when `status=complete`. Result ZIP for the assigned build type.
                 errors:
                   type: string
                   description: Required when `status=error`. Human-readable error text.
@@ -1129,14 +1661,15 @@ paths:
                     message: "Build pub-99 is not found"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/favorites/libraries":
+  "/api/v1/catalog/favorites":
     get:
       tags:
         - Favorites
-      summary: Get favorite libraries
-      description: List libraries favorited by the caller (the user is taken from the token info).
-      operationId: getFavoriteLibraries
+      summary: Get favorite catalog items
+      description: List catalog items favorited by the caller (the user is taken from the token info).
+      operationId: getFavoriteCatalogItems
       parameters:
+        - $ref: "#/components/parameters/catalogKind"
         - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/page"
       responses:
@@ -1145,62 +1678,59 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  libraries:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Library"
+                $ref: "#/components/schemas/CatalogItems"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/favorites/libraries/{libraryId}":
+  "/api/v1/catalog/favorites/{catalogItemId}":
     parameters:
-      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/catalogItemId"
     put:
       tags:
         - Favorites
-      summary: Favorite a library
-      description: Idempotent. Adds the library to the caller's favorites.
-      operationId: putFavoriteLibrary
+      summary: Favorite a catalog item
+      description: Idempotent. Adds the catalog item to the caller's favorites.
+      operationId: putFavoriteCatalogItem
       responses:
         "204":
           description: No content
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          $ref: "#/components/responses/CatalogItemNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
     delete:
       tags:
         - Favorites
-      summary: Unfavorite a library
-      description: Idempotent. Removes the library from the caller's favorites.
-      operationId: deleteFavoriteLibrary
+      summary: Unfavorite a catalog item
+      description: Idempotent. Removes the catalog item from the caller's favorites.
+      operationId: deleteFavoriteCatalogItem
       responses:
         "204":
           description: No content
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          $ref: "#/components/responses/CatalogItemNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries/{libraryId}/availableRoles":
+  "/api/v1/catalog/{catalogItemId}/availableRoles":
     parameters:
-      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/catalogItemId"
     get:
       tags:
         - Roles
-      summary: Get available roles for a library
+      summary: Get available roles for a catalog item
       description: |
-        Roles the caller may assign on this library. Requires `read`. The list is every catalogue role at or
+        Roles the caller may assign on this catalog item. Requires `read`. The list is every catalog role at or
         below the caller's highest rank, except `none`. That rank is the higher of the caller's direct roles
-        on the library and the roles available on the parent package. A system administrator receives every
+        on the catalog item and the roles available on the parent package. A system administrator receives every
         role except `none`.
-      operationId: getLibraryAvailableRoles
+      operationId: getCatalogItemAvailableRoles
       responses:
         "200":
           description: Success
@@ -1213,20 +1743,20 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          $ref: "#/components/responses/CatalogItemNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries/{libraryId}/members":
+  "/api/v1/catalog/{catalogItemId}/members":
     parameters:
-      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/catalogItemId"
     get:
       tags:
         - Roles
-      summary: Get the library's members list
+      summary: List catalog item members
       description: |
-        Returns users with direct library roles and roles inherited from the parent package hierarchy. Users with
+        Returns users with direct catalog item roles and roles inherited from the parent package hierarchy. Users with
         full profile details are included once, with inheritance metadata on each inherited role.
-      operationId: getLibraryMembers
+      operationId: getCatalogItemMembers
       responses:
         "200":
           description: Success
@@ -1244,15 +1774,15 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/LibraryNotFound"
+          $ref: "#/components/responses/CatalogItemNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
     post:
       tags:
         - Roles
-      summary: Add members to the library
-      description: Add users found by email to the library with the specified roles. Existing roles are preserved.
-      operationId: postLibraryMembers
+      summary: Add members to the catalog item
+      description: Add users found by email to the catalog item with the specified roles. Existing roles are preserved.
+      operationId: postCatalogItemMembers
       requestBody:
         required: true
         content:
@@ -1298,25 +1828,25 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          description: The library or a user with the supplied email was not found.
+          description: The catalog item or a user with the supplied email was not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/libraries/{libraryId}/members/{userId}":
+  "/api/v1/catalog/{catalogItemId}/members/{userId}":
     parameters:
-      - $ref: "#/components/parameters/libraryId"
+      - $ref: "#/components/parameters/catalogItemId"
       - $ref: "#/components/parameters/userId"
     patch:
       tags:
         - Roles
       summary: Add or remove one member role
       description: |
-        Add or remove one direct role on the library. Role identifiers are slugs from `portal-backend`'s role
-        catalogue. Removing a direct role leaves any inherited role in place.
-      operationId: patchLibraryMember
+        Add or remove one direct role on the catalog item. Role identifiers are slugs from `portal-backend`'s role
+        catalog. Removing a direct role leaves any inherited role in place.
+      operationId: patchCatalogItemMember
       requestBody:
         required: true
         content:
@@ -1344,7 +1874,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          description: The library or user was not found.
+          description: The catalog item or user was not found.
           content:
             application/json:
               schema:
@@ -1355,8 +1885,8 @@ paths:
       tags:
         - Roles
       summary: Remove a member
-      description: Removes the user's direct role assignment on the library.
-      operationId: deleteLibraryMember
+      description: Removes the user's direct role assignment on the catalog item.
+      operationId: deleteCatalogItemMember
       responses:
         "204":
           description: No content
@@ -1365,7 +1895,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          description: The library was not found or the direct member does not exist.
+          description: The catalog item was not found or the direct member does not exist.
           content:
             application/json:
               schema:
@@ -1380,16 +1910,17 @@ paths:
                       userId: no-such-user-xyz
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/search/libraries":
+  "/api/v1/catalog/search":
     get:
       tags:
         - Search
-      summary: Search libraries
+      summary: Search catalog items
       description: |
-        Full-text search over library name, alias, description, and coordinates inside one workspace.
-        A library is returned only when its parent package is visible in that workspace.
-      operationId: searchLibraries
+        Full-text search over item name, alias, description, and coordinates inside one workspace.
+        Language and repository filters exclude dashboards.
+      operationId: searchCatalogItems
       parameters:
+        - $ref: "#/components/parameters/catalogKind"
         - name: workspace
           in: query
           required: true
@@ -1419,19 +1950,14 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  libraries:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/SearchResultLibrary"
+                $ref: "#/components/schemas/CatalogItems"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
-  "/api/v1/search/classes":
+  "/api/v1/catalog/search/classes":
     get:
       tags:
         - Search
@@ -1492,6 +2018,49 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 components:
   parameters:
+    catalogKind:
+      name: kind
+      in: query
+      description: Omit to include libraries and dashboards.
+      schema:
+        $ref: "#/components/schemas/CatalogKind"
+    catalogItemId:
+      name: catalogItemId
+      in: path
+      required: true
+      schema:
+        type: string
+        example: workspace.orders
+    dashboardId:
+      name: dashboardId
+      in: path
+      required: true
+      schema:
+        type: string
+        example: workspace.orders
+    dashboardVersion:
+      name: version
+      in: path
+      required: true
+      description: A version name for the latest revision or a version with an explicit revision.
+      schema:
+        type: string
+        example: "2.0@3"
+    classId:
+      name: classId
+      in: path
+      required: true
+      description: Fully qualified class name.
+      schema:
+        type: string
+        example: org.apache.commons.lang.StringUtils
+    usedOnly:
+      name: usedOnly
+      in: query
+      description: Return only classes used by the referencing service. Omit the jdeps report to include all classes.
+      schema:
+        type: boolean
+        default: true
     registryId:
       name: registryId
       in: path
@@ -1527,7 +2096,7 @@ components:
       in: query
       description: |
         Previous version to compare against. If neither `previousLibraryId` nor `previousVersion` is specified,
-        the previous **release** version of this library is used.
+        the configured predecessor of this library version is used.
       schema:
         type: string
     severity:
@@ -1589,6 +2158,24 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     InternalServerError:
       description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    CatalogItemNotFound:
+      description: No visible catalog item of the requested kind has this ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    DashboardResourceNotFound:
+      description: The requested dashboard, revision, dependency, report, or comparison is missing or inaccessible.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: The ID is taken, a build is in progress, or another revision depends on this resource.
       content:
         application/json:
           schema:
@@ -1679,6 +2266,65 @@ components:
           type: object
         debug:
           type: string
+    CatalogKind:
+      type: string
+      enum: [library, dashboard]
+    CatalogItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+    CatalogItem:
+      oneOf:
+        - $ref: "#/components/schemas/LibraryCatalogItem"
+        - $ref: "#/components/schemas/DashboardCatalogItem"
+      discriminator:
+        propertyName: kind
+        mapping:
+          library: "#/components/schemas/LibraryCatalogItem"
+          dashboard: "#/components/schemas/DashboardCatalogItem"
+    CatalogItemDetails:
+      type: object
+      required: [catalogItemId, kind, isFavorite]
+      properties:
+        catalogItemId:
+          type: string
+          description: Pass this ID as libraryId or dashboardId according to kind.
+        kind:
+          $ref: "#/components/schemas/CatalogKind"
+        isFavorite:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        lastReleaseVersionDetails:
+          $ref: "#/components/schemas/LastReleaseVersionDetails"
+    LibraryCatalogItem:
+      allOf:
+        - $ref: "#/components/schemas/CatalogItemDetails"
+        - $ref: "#/components/schemas/LibraryCreate"
+        - type: object
+          required: [coordinatesKey]
+          properties:
+            kind:
+              type: string
+              enum: [library]
+            coordinatesKey:
+              type: string
+    DashboardCatalogItem:
+      allOf:
+        - $ref: "#/components/schemas/CatalogItemDetails"
+        - $ref: "#/components/schemas/DashboardCreate"
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum: [dashboard]
     LanguageEnum:
       type: string
       enum:
@@ -1708,6 +2354,7 @@ components:
       enum:
         - import
         - java-upgrade-impact
+        - publish-dashboard
     ChangeSeverityEnum:
       type: string
       enum:
@@ -1803,6 +2450,255 @@ components:
         - $ref: "#/components/schemas/MavenCoordinates"
         - $ref: "#/components/schemas/GoModuleCoordinates"
         - $ref: "#/components/schemas/NpmCoordinates"
+    DashboardCreate:
+      type: object
+      required: [alias, name, parentPackageId]
+      properties:
+        alias:
+          type: string
+          pattern: "^[a-zA-Z0-9_-]+$"
+          example: orders
+        name:
+          type: string
+          example: Orders Service
+        description:
+          type: string
+        parentPackageId:
+          type: string
+          example: workspace
+        defaultRole:
+          type: string
+          default: viewer
+    DashboardUpdate:
+      type: object
+      description: Alias and parent package are immutable.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        defaultRole:
+          type: string
+    Dashboard:
+      allOf:
+        - $ref: "#/components/schemas/DashboardCreate"
+        - type: object
+          required: [dashboardId, isFavorite]
+          properties:
+            dashboardId:
+              type: string
+              example: workspace.orders
+            isFavorite:
+              type: boolean
+            permissions:
+              type: array
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+            createdBy:
+              type: string
+    LibraryVersionReference:
+      type: object
+      required: [libraryId, version]
+      properties:
+        libraryId:
+          type: string
+        version:
+          type: string
+          description: The exact imported library version.
+    DashboardVersionReference:
+      type: object
+      required: [dashboardId, version]
+      properties:
+        dashboardId:
+          type: string
+        version:
+          type: string
+          description: A bare dashboard version resolves to the latest revision when the build is queued.
+    DashboardPublish:
+      type: object
+      required: [version, status, references]
+      properties:
+        version:
+          type: string
+          description: Version name without a revision suffix.
+          pattern: "^[^@]+$"
+        status:
+          $ref: "#/components/schemas/VersionStatusEnum"
+        previousVersion:
+          type: string
+          description: Predecessor of this dashboard, optionally pinned. Omit to publish without a comparison.
+        labels:
+          type: array
+          items:
+            type: string
+        references:
+          type: array
+          description: Each item may occur once as a direct reference. Dashboard references must be acyclic.
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/LibraryVersionReference"
+              - $ref: "#/components/schemas/DashboardVersionReference"
+        jdeps:
+          type: string
+          description: |
+            Raw jdeps output for directly referenced libraries. Omit to include the full inventory.
+            A report with no matching classes selects no classes.
+      example:
+        version: "2.0"
+        status: release
+        previousVersion: "1.0"
+        references:
+          - libraryId: workspace.commons
+            version: "2.6"
+          - dashboardId: workspace.billing
+            version: "3.0@2"
+        jdeps: "   com.example.OrderService -> org.apache.commons.lang.StringUtils commons-lang-2.6.jar"
+    DashboardVersion:
+      type: object
+      required: [dashboardId, version, revision, status, createdAt, createdBy, buildId]
+      properties:
+        dashboardId:
+          type: string
+        version:
+          type: string
+          example: "2.0@3"
+        revision:
+          type: integer
+          minimum: 1
+        previousVersion:
+          type: string
+          example: "1.0@1"
+        status:
+          $ref: "#/components/schemas/VersionStatusEnum"
+        labels:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        buildId:
+          type: string
+    DashboardReferences:
+      type: object
+      required: [references]
+      properties:
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResolvedReference"
+    ResolvedReference:
+      oneOf:
+        - $ref: "#/components/schemas/LibraryVersionReference"
+        - allOf:
+            - $ref: "#/components/schemas/DashboardVersionReference"
+            - type: object
+              properties:
+                references:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ResolvedReference"
+    DashboardProvenance:
+      type: object
+      required: [dashboardId, libraryId, paths]
+      properties:
+        dashboardId:
+          type: string
+          description: Service dashboard that references the library directly.
+        dashboardVersion:
+          type: string
+          description: Pinned service revision on the target side, when present.
+        libraryId:
+          type: string
+        version:
+          type: string
+          description: Target library version, omitted for a removed dependency.
+        paths:
+          type: array
+          description: All paths to this service. Multiple paths to the same revision pair count once.
+          items:
+            type: array
+            items:
+              type: string
+    DashboardUsage:
+      type: object
+      properties:
+        usedBy:
+          type: array
+          description: Consuming classes identified in the service's jdeps report.
+          items:
+            type: string
+    DashboardClass:
+      allOf:
+        - $ref: "#/components/schemas/LibraryClass"
+        - $ref: "#/components/schemas/DashboardProvenance"
+        - $ref: "#/components/schemas/DashboardUsage"
+    DashboardClassDetails:
+      allOf:
+        - $ref: "#/components/schemas/LibraryClassDetails"
+        - $ref: "#/components/schemas/DashboardProvenance"
+        - $ref: "#/components/schemas/DashboardUsage"
+    DashboardChangeSummary:
+      type: object
+      description: Counts per affected service, using source usage for upgrades and removals and target usage for additions.
+      required: [dashboardId, version, previousVersion, comparisonId, changeCounts, changeTypeCounts]
+      properties:
+        dashboardId:
+          type: string
+        version:
+          type: string
+        previousVersion:
+          type: string
+        comparisonId:
+          type: string
+        changeCounts:
+          $ref: "#/components/schemas/ChangeCounts"
+        changeTypeCounts:
+          $ref: "#/components/schemas/ChangeTypeCounts"
+    DashboardComparisonPair:
+      allOf:
+        - $ref: "#/components/schemas/DashboardProvenance"
+        - type: object
+          properties:
+            previousDashboardVersion:
+              type: string
+              description: Pinned service revision on the source side, when present.
+            previousVersion:
+              type: string
+              description: Source library version, omitted for a new dependency.
+    DashboardChangedClass:
+      allOf:
+        - $ref: "#/components/schemas/DashboardComparisonPair"
+        - $ref: "#/components/schemas/DashboardUsage"
+        - type: object
+          required: [classId, kind, changeCounts]
+          properties:
+            classId:
+              type: string
+            kind:
+              $ref: "#/components/schemas/ClassKindEnum"
+            changeCounts:
+              $ref: "#/components/schemas/ChangeCounts"
+    DashboardChange:
+      allOf:
+        - $ref: "#/components/schemas/Change"
+        - $ref: "#/components/schemas/DashboardComparisonPair"
+        - $ref: "#/components/schemas/DashboardUsage"
+    DashboardComparisonReference:
+      allOf:
+        - $ref: "#/components/schemas/DashboardComparisonPair"
+        - type: object
+          required: [changeCounts, changeTypeCounts]
+          properties:
+            changeCounts:
+              $ref: "#/components/schemas/ChangeCounts"
+            changeTypeCounts:
+              $ref: "#/components/schemas/ChangeTypeCounts"
     LibraryCreate:
       type: object
       required:
@@ -1817,7 +2713,7 @@ components:
           type: string
           description: Library short alias (abbreviation).
           maxLength: 10
-          pattern: "^[a-zA-Z0-9-_]"
+          pattern: "^[a-zA-Z0-9_-]+$"
         name:
           type: string
         description:
@@ -1886,20 +2782,13 @@ components:
               format: date-time
             createdBy:
               type: string
-            lastReleaseVersionDetails:
-              description: |
-                Latest release version and its change summary versus the previous version. Present only when
-                `lastReleaseVersionDetails=true` and the library has a release version. `summary` is omitted when
-                that release has no stored comparison.
-              allOf:
-                - $ref: "#/components/schemas/LastReleaseVersionDetails"
     LastReleaseVersionDetails:
       type: object
       required:
         - version
       properties:
         version:
-          description: Latest release version of the library (`status=release`, newest by `created_at`).
+          description: Latest release. A dashboard version includes the revision number.
           type: string
           example: "2.17.1"
         summary:
@@ -1995,23 +2884,25 @@ components:
           items:
             type: string
           example: ["lts"]
-    LibraryVersionImportResponse:
+    BuildAccepted:
       type: object
       required:
         - buildId
       properties:
         buildId:
           type: string
-          description: Id of the queued import build. Poll `GET /api/v1/builds/{buildId}/status` with it.
+          description: ID of the queued build. Poll `GET /api/v1/builds/{buildId}/status` with it.
     BuildStatus:
       type: object
       required:
         - buildId
         - buildType
-        - libraryId
         - version
         - status
         - message
+      oneOf:
+        - required: [libraryId]
+        - required: [dashboardId]
       properties:
         buildId:
           type: string
@@ -2019,6 +2910,10 @@ components:
           $ref: "#/components/schemas/BuildTypeEnum"
         libraryId:
           type: string
+          description: Present for a library build.
+        dashboardId:
+          type: string
+          description: Present for a dashboard publication.
         version:
           type: string
         status:
@@ -2123,6 +3018,37 @@ components:
               version:
                 type: string
                 example: "2.17.2"
+    ChangeCounts:
+      description: Counts by severity. All keys are always present; keys without changes have a value of 0.
+      type: object
+      required:
+        - breaking
+        - non-breaking
+        - annotation
+      properties:
+        breaking:
+          type: integer
+        non-breaking:
+          type: integer
+        annotation:
+          type: integer
+    ChangeTypeCounts:
+      description: Counts by change type. All keys are always present; keys without changes have a value of 0.
+      type: object
+      required:
+        - added
+        - removed
+        - changed
+        - deprecated
+      properties:
+        added:
+          type: integer
+        removed:
+          type: integer
+        changed:
+          type: integer
+        deprecated:
+          type: integer
     ChangeSummary:
       type: object
       required:
@@ -2145,36 +3071,9 @@ components:
         previousVersion:
           type: string
         changeCounts:
-          description: Counts by severity. All keys are always present; keys without changes have a value of 0.
-          type: object
-          required:
-            - breaking
-            - non-breaking
-            - annotation
-          properties:
-            breaking:
-              type: integer
-            non-breaking:
-              type: integer
-            annotation:
-              type: integer
+          $ref: "#/components/schemas/ChangeCounts"
         changeTypeCounts:
-          description: Counts by change type. All keys are always present; keys without changes have a value of 0.
-          type: object
-          required:
-            - added
-            - removed
-            - changed
-            - deprecated
-          properties:
-            added:
-              type: integer
-            removed:
-              type: integer
-            changed:
-              type: integer
-            deprecated:
-              type: integer
+          $ref: "#/components/schemas/ChangeTypeCounts"
         openCount:
           type: integer
         noContent:
@@ -2305,8 +3204,9 @@ components:
       required:
         - date
         - principal
-        - libraryId
-        - libraryName
+        - catalogItemId
+        - catalogItemName
+        - kind
         - eventType
       properties:
         date:
@@ -2315,17 +3215,23 @@ components:
           description: When the event was recorded.
         principal:
           $ref: "#/components/schemas/ActivityPrincipal"
-        libraryId:
+        catalogItemId:
           type: string
-        libraryName:
+        catalogItemName:
           type: string
-          description: Library name at read time, including a library that has since been deleted.
+          description: Catalog item name at read time, including a deleted item.
+        kind:
+          $ref: "#/components/schemas/CatalogKind"
         eventType:
           type: string
           enum:
             - create_library
             - delete_library
             - patch_library_meta
+            - create_dashboard
+            - delete_dashboard
+            - patch_dashboard_meta
+            - publish_dashboard
             - import_version
             - patch_version_meta
             - delete_version
@@ -2429,7 +3335,7 @@ components:
               role:
                 type: string
               inheritance:
-                description: Present when the role comes from a parent package, not the library itself.
+                description: Present when the role comes from a parent package, not the item itself.
                 type: object
                 required:
                   - packageId
@@ -2442,24 +3348,6 @@ components:
                     type: string
                   name:
                     type: string
-    SearchResultLibrary:
-      type: object
-      required:
-        - libraryId
-        - name
-      properties:
-        libraryId:
-          type: string
-        name:
-          type: string
-        alias:
-          type: string
-        language:
-          $ref: "#/components/schemas/LanguageEnum"
-        repository:
-          type: string
-        coordinatesKey:
-          type: string
     JavaModifier:
       type: string
       description: |

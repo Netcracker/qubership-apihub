@@ -17,23 +17,44 @@ const (
 	mcpMaxLimit     = 100
 )
 
-const mcpInsufficientPrivilegesMsg = "insufficient privileges for library %s"
+const (
+	mcpInsufficientPrivilegesMsg = "insufficient privileges for library %s"
+)
 
-func (m *mcpService) executeListLibraries(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (m *mcpService) executeListCatalogItems(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	limit, page, errResult := mcpPaging(req)
 	if errResult != nil {
 		return errResult, nil
 	}
-	result, err := m.libraryService.List(ctx, view.LibraryListReq{
-		Repository:      req.GetString("repository", ""),
-		Language:        view.Language(req.GetString("language", "")),
-		ParentPackageId: req.GetString("parentPackageId", ""),
-		TextFilter:      req.GetString("textFilter", ""),
-		OnlyFavorite:    req.GetBool("onlyFavorite", false),
-		Limit:           limit,
-		Page:            page,
+	result, err := m.catalogService.List(ctx, view.CatalogListReq{
+		Kind:                      view.CatalogKind(req.GetString("kind", "")),
+		LastReleaseVersionDetails: req.GetBool("lastReleaseVersionDetails", false),
+		Repository:                req.GetString("repository", ""),
+		Language:                  view.Language(req.GetString("language", "")),
+		ParentPackageId:           req.GetString("parentPackageId", ""),
+		TextFilter:                req.GetString("textFilter", ""),
+		OnlyFavorite:              req.GetBool("onlyFavorite", false),
+		Limit:                     limit,
+		Page:                      page,
 	})
-	return mcpResult(ToolNameListLibraries, result, err)
+	return mcpResult(ToolNameListCatalogItems, result, err)
+}
+
+func (m *mcpService) executeSearchCatalog(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	limit, page, errResult := mcpPaging(req)
+	if errResult != nil {
+		return errResult, nil
+	}
+	result, err := m.catalogService.Search(ctx, view.CatalogSearchReq{
+		Kind:       view.CatalogKind(req.GetString("kind", "")),
+		Workspace:  req.GetString("workspace", ""),
+		Repository: req.GetString("repository", ""),
+		Language:   view.Language(req.GetString("language", "")),
+		TextFilter: req.GetString("textFilter", ""),
+		Limit:      limit,
+		Page:       page,
+	})
+	return mcpResult(ToolNameSearchCatalog, result, err)
 }
 
 func (m *mcpService) executeGetLibrary(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -41,14 +62,11 @@ func (m *mcpService) executeGetLibrary(ctx context.Context, req mcp.CallToolRequ
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	if _, errResult := m.authorizeLibrary(ctx, libraryId, view.ReadPermission); errResult != nil {
+	result, errResult := m.authorizeLibrary(ctx, libraryId, view.ReadPermission)
+	if errResult != nil {
 		return errResult, nil
 	}
-	result, err := m.libraryService.Get(ctx, libraryId)
-	if err != nil {
-		return mcpResult(ToolNameGetLibrary, result, err)
-	}
-	permissions, err := m.authorizationService.LibraryPermissions(ctx, *result)
+	permissions, err := m.authorizationService.Permissions(ctx, result.CatalogItem())
 	if err != nil {
 		return mcpResult(ToolNameGetLibrary, nil, err)
 	}
@@ -61,7 +79,7 @@ func (m *mcpService) executeCreateLibrary(ctx context.Context, req mcp.CallToolR
 	if err := req.BindArguments(&createReq); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
-	allowed, err := m.authorizationService.CanCreateLibrary(ctx, createReq.ParentPackageId)
+	allowed, err := m.authorizationService.CanCreate(ctx, createReq.ParentPackageId)
 	if err != nil {
 		return mcpResult(ToolNameCreateLibrary, nil, err)
 	}
@@ -158,18 +176,26 @@ func (m *mcpService) executeImportLibraryVersion(ctx context.Context, req mcp.Ca
 }
 
 func (m *mcpService) executeGetImportStatus(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return m.buildStatus(ctx, req, ToolNameGetImportStatus, view.KindLibrary)
+}
+
+func (m *mcpService) buildStatus(ctx context.Context, req mcp.CallToolRequest, toolName string, kind view.CatalogKind) (*mcp.CallToolResult, error) {
 	buildId, err := req.RequireString("buildId")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 	result, err := m.buildService.GetStatus(ctx, buildId)
 	if err != nil {
-		return mcpResult(ToolNameGetImportStatus, nil, err)
+		return mcpResult(toolName, nil, err)
 	}
-	if _, errResult := m.authorizeLibrary(ctx, result.LibraryId, view.ReadPermission); errResult != nil {
-		return errResult, nil
+	id := result.LibraryId
+	if kind == view.KindDashboard {
+		id = result.DashboardId
 	}
-	return mcpResult(ToolNameGetImportStatus, result, nil)
+	if id == "" {
+		return mcpResult(toolName, nil, buildNotFound(buildId))
+	}
+	return mcpResult(toolName, result, nil)
 }
 
 func (m *mcpService) executeListLibraryClasses(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -209,8 +235,7 @@ func (m *mcpService) executeGetLibraryClass(ctx context.Context, req mcp.CallToo
 	return mcpResult(ToolNameGetLibraryClass, result, err)
 }
 
-// executeSearchClasses searches one workspace. A library outside the packages the caller can read in that
-// workspace is omitted. Naming libraryId still requires read on that library.
+// A caller who names a specific library must have read permission on it.
 func (m *mcpService) executeSearchClasses(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	textFilter, err := req.RequireString("textFilter")
 	if err != nil || textFilter == "" {
@@ -299,7 +324,7 @@ func (m *mcpService) authorizeLibraryAny(ctx context.Context, libraryId string, 
 		return nil, result
 	}
 	for _, permission := range permissions {
-		allowed, err := m.authorizationService.HasLibraryPermission(ctx, *library, permission)
+		allowed, err := m.authorizationService.HasPermission(ctx, library.CatalogItem(), permission)
 		if err != nil {
 			result, _ := mcpResult("authorize", nil, err)
 			return nil, result

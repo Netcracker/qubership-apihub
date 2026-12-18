@@ -20,13 +20,13 @@ type MemberController interface {
 
 func NewMemberController(
 	memberService service.MemberService,
-	libraryService service.LibraryService,
+	catalogService service.CatalogItemService,
 	authorizationService service.AuthorizationService,
 	resp responder.Responder,
 ) MemberController {
 	return memberControllerImpl{
 		memberService:        memberService,
-		libraryService:       libraryService,
+		catalogService:       catalogService,
 		authorizationService: authorizationService,
 		responder:            resp,
 	}
@@ -34,23 +34,23 @@ func NewMemberController(
 
 type memberControllerImpl struct {
 	memberService        service.MemberService
-	libraryService       service.LibraryService
+	catalogService       service.CatalogItemService
 	authorizationService service.AuthorizationService
 	responder            responder.Responder
 }
 
 func (c memberControllerImpl) GetMembers(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
+	catalogItemId := getStringParam(r, "catalogItemId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.UserAccessManagementPermission)
-	if library == nil {
+	item := authorizeCatalog(ctx, w, c.responder, c.catalogService, c.authorizationService, catalogItemId, view.UserAccessManagementPermission)
+	if item == nil {
 		return
 	}
 
-	members, err := c.memberService.List(ctx, *library)
+	members, err := c.memberService.List(ctx, *item)
 	if err != nil {
-		c.responder.RespondWithError(w, "Failed to get the library members", err)
+		c.responder.RespondWithError(w, "Failed to get the catalog members", err)
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusOK, members)
@@ -58,14 +58,14 @@ func (c memberControllerImpl) GetMembers(w http.ResponseWriter, r *http.Request)
 
 func (c memberControllerImpl) GetAvailableRoles(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
+	catalogItemId := getStringParam(r, "catalogItemId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.ReadPermission)
-	if library == nil {
+	item := authorizeCatalog(ctx, w, c.responder, c.catalogService, c.authorizationService, catalogItemId, view.ReadPermission)
+	if item == nil {
 		return
 	}
 
-	roles, err := c.memberService.AvailableRoles(ctx, *library)
+	roles, err := c.memberService.AvailableRoles(ctx, *item)
 	if err != nil {
 		c.responder.RespondWithError(w, "Failed to get the available roles", err)
 		return
@@ -76,10 +76,10 @@ func (c memberControllerImpl) GetAvailableRoles(w http.ResponseWriter, r *http.R
 func (c memberControllerImpl) AddMembers(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
+	catalogItemId := getStringParam(r, "catalogItemId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.UserAccessManagementPermission)
-	if library == nil {
+	item := authorizeCatalog(ctx, w, c.responder, c.catalogService, c.authorizationService, catalogItemId, view.UserAccessManagementPermission)
+	if item == nil {
 		return
 	}
 
@@ -97,9 +97,9 @@ func (c memberControllerImpl) AddMembers(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	members, err := c.memberService.AddMembers(ctx, *library, req.Emails, req.RoleIds)
+	members, err := c.memberService.AddMembers(ctx, *item, req.Emails, req.RoleIds)
 	if err != nil {
-		c.responder.RespondWithError(w, "Failed to add library members", err)
+		c.responder.RespondWithError(w, "Failed to add catalog members", err)
 		return
 	}
 	c.responder.RespondWithJson(w, http.StatusCreated, members)
@@ -108,9 +108,9 @@ func (c memberControllerImpl) AddMembers(w http.ResponseWriter, r *http.Request)
 func (c memberControllerImpl) PatchMember(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.UserAccessManagementPermission)
-	if library == nil {
+	catalogItemId := getStringParam(r, "catalogItemId")
+	item := authorizeCatalog(ctx, w, c.responder, c.catalogService, c.authorizationService, catalogItemId, view.UserAccessManagementPermission)
+	if item == nil {
 		return
 	}
 	userId, err := getUnescapedStringParam(r, "userId")
@@ -137,8 +137,8 @@ func (c memberControllerImpl) PatchMember(w http.ResponseWriter, r *http.Request
 		})
 		return
 	}
-	if err := c.memberService.UpdateRole(ctx, *library, userId, req.RoleId, req.Action); err != nil {
-		c.responder.RespondWithError(w, "Failed to update the library member", err)
+	if err := c.memberService.UpdateRole(ctx, *item, userId, req.RoleId, req.Action); err != nil {
+		c.responder.RespondWithError(w, "Failed to update the catalog member", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -146,10 +146,10 @@ func (c memberControllerImpl) PatchMember(w http.ResponseWriter, r *http.Request
 
 func (c memberControllerImpl) DeleteMember(w http.ResponseWriter, r *http.Request) {
 	ctx := secctx.MakeUserContext(r)
-	libraryId := getStringParam(r, "libraryId")
+	catalogItemId := getStringParam(r, "catalogItemId")
 
-	library := authorize(ctx, w, c.responder, c.libraryService, c.authorizationService, libraryId, view.UserAccessManagementPermission)
-	if library == nil {
+	item := authorizeCatalog(ctx, w, c.responder, c.catalogService, c.authorizationService, catalogItemId, view.UserAccessManagementPermission)
+	if item == nil {
 		return
 	}
 
@@ -165,7 +165,7 @@ func (c memberControllerImpl) DeleteMember(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := c.memberService.Delete(ctx, *library, userId); err != nil {
+	if err := c.memberService.Delete(ctx, *item, userId); err != nil {
 		c.responder.RespondWithError(w, "Failed to remove the member", err)
 		return
 	}

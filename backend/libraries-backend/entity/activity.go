@@ -13,7 +13,7 @@ type ActivityEntity struct {
 	Id            string                 `pg:"id,pk,type:varchar"`
 	Type          string                 `pg:"event_type,type:varchar"`
 	Params        map[string]interface{} `pg:"params,type:jsonb"`
-	LibraryId     string                 `pg:"library_id,type:varchar"`
+	CatalogItemId string                 `pg:"catalog_item_id,type:varchar"`
 	Date          time.Time              `pg:"date,type:timestamp without time zone"`
 	UserId        string                 `pg:"user_id,type:varchar"`
 	UserName      string                 `pg:"user_name,type:varchar"`
@@ -26,17 +26,18 @@ type EnrichedActivityEntity struct {
 	tableName struct{} `pg:"activity,alias:at"`
 
 	ActivityEntity
-	LibraryName string `pg:"library_name,type:varchar"`
+	Kind            view.CatalogKind `pg:"kind,type:varchar"`
+	CatalogItemName string           `pg:"catalog_item_name,type:varchar"`
 }
 
 func MakeActivityEntity(event view.ActivityEvent) ActivityEntity {
 	return ActivityEntity{
-		Id:        uuid.NewString(),
-		Type:      string(event.Type),
-		Params:    event.Params,
-		LibraryId: event.LibraryId,
-		Date:      event.Date,
-		UserId:    event.UserId,
+		Id:            uuid.NewString(),
+		Type:          string(event.Type),
+		Params:        event.Params,
+		CatalogItemId: event.CatalogItemId,
+		Date:          event.Date,
+		UserId:        event.UserId,
 	}
 }
 
@@ -54,9 +55,10 @@ func MakeActivityHistoryItem(ent EnrichedActivityEntity) view.ActivityHistoryIte
 			Email:     ent.UserEmail,
 			AvatarUrl: ent.UserAvatarUrl,
 		},
-		LibraryId:   ent.LibraryId,
-		LibraryName: ent.LibraryName,
-		EventType:   view.ATEventType(ent.Type),
-		Params:      ent.Params,
+		CatalogItemId:   ent.CatalogItemId,
+		CatalogItemName: ent.CatalogItemName,
+		Kind:            ent.Kind,
+		EventType:       view.ATEventType(ent.Type),
+		Params:          ent.Params,
 	}
 }

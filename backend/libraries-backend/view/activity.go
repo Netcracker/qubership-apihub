@@ -12,15 +12,19 @@ const (
 type ATEventType string
 
 const (
-	ATETGrantRole        ATEventType = "grant_role"
-	ATETUpdateRole       ATEventType = "update_role"
-	ATETDeleteRole       ATEventType = "delete_role"
-	ATETCreateLibrary    ATEventType = "create_library"
-	ATETDeleteLibrary    ATEventType = "delete_library"
-	ATETPatchLibraryMeta ATEventType = "patch_library_meta"
-	ATETImportVersion    ATEventType = "import_version"
-	ATETPatchVersionMeta ATEventType = "patch_version_meta"
-	ATETDeleteVersion    ATEventType = "delete_version"
+	ATETGrantRole          ATEventType = "grant_role"
+	ATETUpdateRole         ATEventType = "update_role"
+	ATETDeleteRole         ATEventType = "delete_role"
+	ATETCreateDashboard    ATEventType = "create_dashboard"
+	ATETDeleteDashboard    ATEventType = "delete_dashboard"
+	ATETPatchDashboardMeta ATEventType = "patch_dashboard_meta"
+	ATETPublishDashboard   ATEventType = "publish_dashboard"
+	ATETCreateLibrary      ATEventType = "create_library"
+	ATETDeleteLibrary      ATEventType = "delete_library"
+	ATETPatchLibraryMeta   ATEventType = "patch_library_meta"
+	ATETImportVersion      ATEventType = "import_version"
+	ATETPatchVersionMeta   ATEventType = "patch_version_meta"
+	ATETDeleteVersion      ATEventType = "delete_version"
 )
 
 const (
@@ -31,11 +35,11 @@ const (
 )
 
 type ActivityEvent struct {
-	Type      ATEventType
-	LibraryId string
-	Date      time.Time
-	UserId    string
-	Params    map[string]interface{}
+	Type          ATEventType
+	CatalogItemId string
+	Date          time.Time
+	UserId        string
+	Params        map[string]interface{}
 }
 
 type EventRoleView struct {
@@ -44,12 +48,12 @@ type EventRoleView struct {
 }
 
 type ActivityHistoryReq struct {
-	OnlyFavorite bool
-	TextFilter   string
-	Types        []string
-	Limit        int
-	Page         int
-	LibraryId    string
+	OnlyFavorite  bool
+	TextFilter    string
+	Types         []string
+	Limit         int
+	Page          int
+	CatalogItemId string
 }
 
 type ActivityPrincipal struct {
@@ -61,12 +65,13 @@ type ActivityPrincipal struct {
 }
 
 type ActivityHistoryItem struct {
-	Date        time.Time              `json:"date"`
-	Principal   ActivityPrincipal      `json:"principal"`
-	LibraryId   string                 `json:"libraryId"`
-	LibraryName string                 `json:"libraryName"`
-	EventType   ATEventType            `json:"eventType"`
-	Params      map[string]interface{} `json:"params,omitempty"`
+	Date            time.Time              `json:"date"`
+	Principal       ActivityPrincipal      `json:"principal"`
+	CatalogItemId   string                 `json:"catalogItemId"`
+	Kind            CatalogKind            `json:"kind"`
+	CatalogItemName string                 `json:"catalogItemName"`
+	EventType       ATEventType            `json:"eventType"`
+	Params          map[string]interface{} `json:"params,omitempty"`
 }
 
 type ActivityHistory struct {
@@ -85,9 +90,10 @@ func EventTypesForGroups(groups []string) (types []string, unknown string) {
 		case ActivityGroupMembers:
 			types = append(types, string(ATETGrantRole), string(ATETUpdateRole), string(ATETDeleteRole))
 		case ActivityGroupManagement:
-			types = append(types, string(ATETCreateLibrary), string(ATETDeleteLibrary), string(ATETPatchLibraryMeta))
+			types = append(types, string(ATETCreateLibrary), string(ATETDeleteLibrary), string(ATETPatchLibraryMeta),
+				string(ATETCreateDashboard), string(ATETDeleteDashboard), string(ATETPatchDashboardMeta))
 		case ActivityGroupNewVersion:
-			types = append(types, string(ATETImportVersion))
+			types = append(types, string(ATETImportVersion), string(ATETPublishDashboard))
 		case ActivityGroupVersion:
 			types = append(types, string(ATETPatchVersionMeta), string(ATETDeleteVersion))
 		default:

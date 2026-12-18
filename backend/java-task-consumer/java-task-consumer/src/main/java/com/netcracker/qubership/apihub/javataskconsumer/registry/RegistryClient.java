@@ -8,6 +8,7 @@ import com.netcracker.qubership.apihub.javataskconsumer.model.JavaBuildConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -15,8 +16,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,7 +43,8 @@ public final class RegistryClient {
     public Optional<BuildTask> findTask() {
         String version = URLEncoder.encode(config.workerVersion(), StandardCharsets.UTF_8);
         String url = config.backendBaseUrl()
-                + "/api/v1/java-builders/" + encode(config.builderId()) + "/tasks?version=" + version;
+                + "/api/v1/java-builders/" + encode(config.builderId()) + "/tasks?version=" + version
+                + "&capabilities=publish-dashboard";
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMinutes(2))
@@ -96,23 +96,15 @@ public final class RegistryClient {
     }
 
     private BuildTask parseTaskZip(byte[] zipBytes) throws IOException {
-        Path tempZip = config.workDir().resolve("task-" + UUID.randomUUID() + ".zip");
-        Files.write(tempZip, zipBytes);
-        String configJson = null;
-        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(tempZip))) {
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if ("config.json".equals(entry.getName())) {
-                    configJson = new String(zis.readAllBytes(), StandardCharsets.UTF_8);
-                    break;
+                    return new BuildTask(objectMapper.readValue(zis, JavaBuildConfig.class));
                 }
             }
         }
-        if (configJson == null) {
-            throw new IOException("config.json not found in task ZIP");
-        }
-        JavaBuildConfig buildConfig = objectMapper.readValue(configJson, JavaBuildConfig.class);
-        return new BuildTask(buildConfig, tempZip);
+        throw new IOException("config.json not found in task ZIP");
     }
 
     private <T> HttpResponse<T> sendWithRetry(

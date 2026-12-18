@@ -26,21 +26,8 @@ type searchVisibilityServiceImpl struct {
 }
 
 func (s searchVisibilityServiceImpl) Resolve(ctx context.Context, workspaceId string) (view.SearchVisibility, error) {
-	if workspaceId == "" {
-		return view.SearchVisibility{}, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.RequiredParamsMissing,
-			Message: exception.RequiredParamsMissingMsg,
-			Params:  map[string]interface{}{"params": "workspace"},
-		}
-	}
-	if strings.Contains(workspaceId, ".") {
-		return view.SearchVisibility{}, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.InvalidParameterValue,
-			Message: exception.InvalidParameterValueMsg,
-			Params:  map[string]interface{}{"param": "workspace", "value": workspaceId},
-		}
+	if err := validateWorkspace(workspaceId); err != nil {
+		return view.SearchVisibility{}, err
 	}
 	roots, err := s.apihubClient.GetWorkspacePackageVisibilityRoots(ctx, workspaceId)
 	if err != nil {
@@ -61,4 +48,24 @@ func (s searchVisibilityServiceImpl) ResolveCaller(ctx context.Context) (view.Ca
 		visibility.Roots = []string{}
 	}
 	return visibility, nil
+}
+
+func validateWorkspace(workspaceId string) error {
+	if workspaceId == "" {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RequiredParamsMissing,
+			Message: exception.RequiredParamsMissingMsg,
+			Params:  map[string]interface{}{"params": "workspace"},
+		}
+	}
+	if strings.Contains(workspaceId, ".") {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "workspace", "value": workspaceId},
+		}
+	}
+	return nil
 }

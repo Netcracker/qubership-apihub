@@ -18,16 +18,16 @@ import (
 )
 
 type MemberService interface {
-	List(ctx context.Context, library view.Library) (*view.Members, error)
-	// AvailableRoles lists the roles the caller may assign on the library. The ceiling is the highest
-	// rank among the library's default role, the caller's direct roles on the library, and the roles
+	List(ctx context.Context, item view.CatalogItem) (*view.Members, error)
+	// AvailableRoles lists the roles the caller may assign on the item. The ceiling is the highest
+	// rank among the item's default role, the caller's direct roles on the item, and the roles
 	// available on the parent package. An API key's ceiling is the highest rank among its own roles,
-	// and only when the library is inside its package scope; the library's default role does not raise
+	// and only when the item is inside its package scope; the item's default role does not raise
 	// it. A system administrator receives every role except none.
-	AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error)
-	AddMembers(ctx context.Context, library view.Library, emails, roleIds []string) (*view.Members, error)
-	UpdateRole(ctx context.Context, library view.Library, userId, roleId, action string) error
-	Delete(ctx context.Context, library view.Library, userId string) error
+	AvailableRoles(ctx context.Context, item view.CatalogItem) (*view.PackageRoles, error)
+	AddMembers(ctx context.Context, item view.CatalogItem, emails, roleIds []string) (*view.Members, error)
+	UpdateRole(ctx context.Context, item view.CatalogItem, userId, roleId, action string) error
+	Delete(ctx context.Context, item view.CatalogItem, userId string) error
 }
 
 func NewMemberService(
@@ -51,8 +51,8 @@ type memberServiceImpl struct {
 	activity             ActivityService
 }
 
-func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*view.Members, error) {
-	memberEnts, err := m.memberRepository.List(ctx, library.LibraryId)
+func (m memberServiceImpl) List(ctx context.Context, item view.CatalogItem) (*view.Members, error) {
+	memberEnts, err := m.memberRepository.List(ctx, item.CatalogItemId)
 	if err != nil {
 		return nil, err
 	}
@@ -64,15 +64,15 @@ func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*vie
 
 	result := view.Members{Members: make([]view.Member, 0, len(memberEnts))}
 	memberIndexes := make(map[string]int)
-	if library.ParentPackageId != "" {
-		inherited, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), library.ParentPackageId)
+	if item.ParentPackageId != "" {
+		inherited, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), item.ParentPackageId)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get inherited members of package %s: %w",
-				library.ParentPackageId, err)
+				item.ParentPackageId, err)
 		}
 		if inherited == nil {
 			return nil, fmt.Errorf("failed to get inherited members of package %s: empty response",
-				library.ParentPackageId)
+				item.ParentPackageId)
 		}
 		for _, member := range inherited.Members {
 			memberIndexes[member.User.Id] = len(result.Members)
@@ -92,8 +92,8 @@ func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*vie
 			}
 			member := view.Member{User: view.MemberUser{Id: memberEnt.UserId}}
 			if user == nil {
-				return nil, fmt.Errorf("user %s not found while listing members of library %s",
-					memberEnt.UserId, library.LibraryId)
+				return nil, fmt.Errorf("user %s not found while listing members of item %s",
+					memberEnt.UserId, item.CatalogItemId)
 			}
 			member.User = view.MemberUser{
 				Id:        user.Id,
@@ -120,7 +120,7 @@ func (m memberServiceImpl) List(ctx context.Context, library view.Library) (*vie
 	return &result, nil
 }
 
-func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Library) (*view.PackageRoles, error) {
+func (m memberServiceImpl) AvailableRoles(ctx context.Context, item view.CatalogItem) (*view.PackageRoles, error) {
 	catalogue, err := m.authorizationService.KnownRoles(ctx)
 	if err != nil {
 		return nil, err
@@ -129,7 +129,7 @@ func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Libr
 		return &view.PackageRoles{Roles: rolesAtOrBelow(catalogue, math.MaxInt)}, nil
 	}
 	if scope := secctx.GetApiKeyPackageId(ctx); scope != "" {
-		if !apiKeyCoversPackage(scope, library.ParentPackageId) {
+		if !apiKeyCoversPackage(scope, item.ParentPackageId) {
 			return &view.PackageRoles{Roles: []view.PackageRole{}}, nil
 		}
 		maxRank := -1
@@ -142,14 +142,14 @@ func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Libr
 	}
 
 	maxRank := -1
-	if role, known := catalogue[library.DefaultRole]; known && role.Rank > maxRank {
+	if role, known := catalogue[item.DefaultRole]; known && role.Rank > maxRank {
 		maxRank = role.Rank
 	}
 	userId := secctx.GetUserId(ctx)
 	if userId != "" {
-		member, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+		member, err := m.memberRepository.Get(ctx, item.CatalogItemId, userId)
 		if err != nil {
-			return nil, fmt.Errorf("failed to read the roles of user %s on library %s: %w", userId, library.LibraryId, err)
+			return nil, fmt.Errorf("failed to read the roles of user %s on catalog item %s: %w", userId, item.CatalogItemId, err)
 		}
 		if member != nil {
 			for _, roleId := range member.Roles {
@@ -159,8 +159,8 @@ func (m memberServiceImpl) AvailableRoles(ctx context.Context, library view.Libr
 			}
 		}
 	}
-	if library.ParentPackageId != "" {
-		parentRoles, err := m.apihubClient.GetAvailableRoles(ctx, library.ParentPackageId)
+	if item.ParentPackageId != "" {
+		parentRoles, err := m.apihubClient.GetAvailableRoles(ctx, item.ParentPackageId)
 		if err != nil {
 			return nil, err
 		}
@@ -193,16 +193,16 @@ func rolesAtOrBelow(catalogue map[string]view.PackageRole, maxRank int) []view.P
 	return roles
 }
 
-func (m memberServiceImpl) AddMembers(ctx context.Context, library view.Library, emails, roleIds []string) (*view.Members, error) {
+func (m memberServiceImpl) AddMembers(ctx context.Context, item view.CatalogItem, emails, roleIds []string) (*view.Members, error) {
 	if len(emails) == 0 || len(roleIds) == 0 {
 		return nil, requiredMemberParamsError("emails, roleIds")
 	}
 	roleIds = uniqueStrings(roleIds)
-	catalogue, err := m.validateAssignableRoles(ctx, library, roleIds)
+	catalogue, err := m.validateAssignableRoles(ctx, item, roleIds)
 	if err != nil {
 		return nil, err
 	}
-	inherited, err := m.inheritedRoleIds(ctx, library)
+	inherited, err := m.inheritedRoleIds(ctx, item)
 	if err != nil {
 		return nil, err
 	}
@@ -228,10 +228,10 @@ func (m memberServiceImpl) AddMembers(ctx context.Context, library view.Library,
 	}
 	resolved, err := m.apihubClient.ResolveUsersByEmails(secctx.MakeSysadminContext(ctx), normalizedEmails)
 	if err != nil {
-		return nil, fmt.Errorf("failed to resolve library members by email: %w", err)
+		return nil, fmt.Errorf("failed to resolve catalog members by email: %w", err)
 	}
 	if resolved == nil {
-		return nil, fmt.Errorf("failed to resolve library members by email: empty response")
+		return nil, fmt.Errorf("failed to resolve catalog members by email: empty response")
 	}
 	resolvedByEmail := make(map[string]view.User, len(resolved.Users))
 	for _, user := range resolved.Users {
@@ -261,15 +261,15 @@ func (m memberServiceImpl) AddMembers(ctx context.Context, library view.Library,
 		if len(rolesToAdd) == 0 {
 			continue
 		}
-		if err := m.memberRepository.AddRoles(ctx, library.LibraryId, user.Id, rolesToAdd, secctx.GetUserId(ctx)); err != nil {
+		if err := m.memberRepository.AddRoles(ctx, item.CatalogItemId, user.Id, rolesToAdd, secctx.GetUserId(ctx)); err != nil {
 			return nil, err
 		}
-		m.trackRoles(ctx, library.LibraryId, view.ATETGrantRole, user.Id, user.Name, catalogue, rolesToAdd)
+		m.trackRoles(ctx, item.CatalogItemId, view.ATETGrantRole, user.Id, user.Name, catalogue, rolesToAdd)
 	}
-	return m.List(ctx, library)
+	return m.List(ctx, item)
 }
 
-func (m memberServiceImpl) UpdateRole(ctx context.Context, library view.Library, userId, roleId, action string) error {
+func (m memberServiceImpl) UpdateRole(ctx context.Context, item view.CatalogItem, userId, roleId, action string) error {
 	if action != view.ActionAddRole && action != view.ActionRemoveRole {
 		return &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -278,7 +278,7 @@ func (m memberServiceImpl) UpdateRole(ctx context.Context, library view.Library,
 			Params:  map[string]interface{}{"action": action},
 		}
 	}
-	catalogue, err := m.validateAssignableRoles(ctx, library, []string{roleId})
+	catalogue, err := m.validateAssignableRoles(ctx, item, []string{roleId})
 	if err != nil {
 		return err
 	}
@@ -296,17 +296,17 @@ func (m memberServiceImpl) UpdateRole(ctx context.Context, library view.Library,
 	}
 
 	if action == view.ActionAddRole {
-		inherited, err := m.inheritedRoleIds(ctx, library)
+		inherited, err := m.inheritedRoleIds(ctx, item)
 		if err != nil {
 			return err
 		}
 		if !inherited[userId][roleId] {
-			if err := m.memberRepository.AddRoles(ctx, library.LibraryId, userId, []string{roleId}, secctx.GetUserId(ctx)); err != nil {
+			if err := m.memberRepository.AddRoles(ctx, item.CatalogItemId, userId, []string{roleId}, secctx.GetUserId(ctx)); err != nil {
 				return err
 			}
 		}
 	} else {
-		removed, err := m.memberRepository.RemoveRole(ctx, library.LibraryId, userId, roleId, secctx.GetUserId(ctx))
+		removed, err := m.memberRepository.RemoveRole(ctx, item.CatalogItemId, userId, roleId, secctx.GetUserId(ctx))
 		if err != nil {
 			return err
 		}
@@ -315,20 +315,20 @@ func (m memberServiceImpl) UpdateRole(ctx context.Context, library view.Library,
 				Status:  http.StatusBadRequest,
 				Code:    exception.MemberRoleNotFound,
 				Message: exception.MemberRoleNotFoundMsg,
-				Params:  map[string]interface{}{"userId": userId, "roleId": roleId, "libraryId": library.LibraryId},
+				Params:  map[string]interface{}{"userId": userId, "roleId": roleId, "catalogItemId": item.CatalogItemId},
 			}
 		}
 	}
-	m.trackRoleUpdate(ctx, library.LibraryId, userId, user.Name, catalogue[roleId], action)
+	m.trackRoleUpdate(ctx, item.CatalogItemId, userId, user.Name, catalogue[roleId], action)
 	return nil
 }
 
-func (m memberServiceImpl) validateAssignableRoles(ctx context.Context, library view.Library, roleIds []string) (map[string]view.PackageRole, error) {
+func (m memberServiceImpl) validateAssignableRoles(ctx context.Context, item view.CatalogItem, roleIds []string) (map[string]view.PackageRole, error) {
 	catalogue, err := m.authorizationService.KnownRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	available, err := m.AvailableRoles(ctx, library)
+	available, err := m.AvailableRoles(ctx, item)
 	if err != nil {
 		return nil, err
 	}
@@ -358,17 +358,17 @@ func (m memberServiceImpl) validateAssignableRoles(ctx context.Context, library 
 	return catalogue, nil
 }
 
-func (m memberServiceImpl) inheritedRoleIds(ctx context.Context, library view.Library) (map[string]map[string]bool, error) {
+func (m memberServiceImpl) inheritedRoleIds(ctx context.Context, item view.CatalogItem) (map[string]map[string]bool, error) {
 	result := make(map[string]map[string]bool)
-	if library.ParentPackageId == "" {
+	if item.ParentPackageId == "" {
 		return result, nil
 	}
-	members, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), library.ParentPackageId)
+	members, err := m.apihubClient.GetPackageMembers(secctx.MakeSysadminContext(ctx), item.ParentPackageId)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get inherited members of package %s: %w", library.ParentPackageId, err)
+		return nil, fmt.Errorf("failed to get inherited members of package %s: %w", item.ParentPackageId, err)
 	}
 	if members == nil {
-		return nil, fmt.Errorf("failed to get inherited members of package %s: empty response", library.ParentPackageId)
+		return nil, fmt.Errorf("failed to get inherited members of package %s: empty response", item.ParentPackageId)
 	}
 	for _, member := range members.Members {
 		roles := make(map[string]bool, len(member.Roles))
@@ -380,12 +380,12 @@ func (m memberServiceImpl) inheritedRoleIds(ctx context.Context, library view.Li
 	return result, nil
 }
 
-func (m memberServiceImpl) trackRoleUpdate(ctx context.Context, libraryId, userId, memberName string, role view.PackageRole, action string) {
+func (m memberServiceImpl) trackRoleUpdate(ctx context.Context, catalogItemId, userId, memberName string, role view.PackageRole, action string) {
 	m.track(ctx, view.ActivityEvent{
-		Type:      view.ATETUpdateRole,
-		LibraryId: libraryId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
+		Type:          view.ATETUpdateRole,
+		CatalogItemId: catalogItemId,
+		Date:          time.Now(),
+		UserId:        secctx.GetUserId(ctx),
 		Params: map[string]interface{}{
 			"memberId":   userId,
 			"memberName": memberName,
@@ -418,8 +418,8 @@ func requiredMemberParamsError(params string) error {
 	}
 }
 
-func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, userId string) error {
-	existing, err := m.memberRepository.Get(ctx, library.LibraryId, userId)
+func (m memberServiceImpl) Delete(ctx context.Context, item view.CatalogItem, userId string) error {
+	existing, err := m.memberRepository.Get(ctx, item.CatalogItemId, userId)
 	if err != nil {
 		return err
 	}
@@ -431,10 +431,10 @@ func (m memberServiceImpl) Delete(ctx context.Context, library view.Library, use
 			Params:  map[string]interface{}{"userId": userId},
 		}
 	}
-	return m.removeRoles(ctx, library, userId, existing)
+	return m.removeRoles(ctx, item, userId, existing)
 }
 
-func (m memberServiceImpl) removeRoles(ctx context.Context, library view.Library, userId string, existing *entity.LibraryMemberRoleEntity) error {
+func (m memberServiceImpl) removeRoles(ctx context.Context, item view.CatalogItem, userId string, existing *entity.CatalogMemberRoleEntity) error {
 	var params map[string]interface{}
 	if existing != nil && len(existing.Roles) > 0 && m.activity != nil {
 		catalogue, err := m.authorizationService.KnownRoles(ctx)
@@ -447,16 +447,16 @@ func (m memberServiceImpl) removeRoles(ctx context.Context, library view.Library
 		}
 		params = roleEventParams(userId, name, catalogue, existing.Roles)
 	}
-	if err := m.memberRepository.Delete(ctx, library.LibraryId, userId); err != nil {
+	if err := m.memberRepository.Delete(ctx, item.CatalogItemId, userId); err != nil {
 		return err
 	}
 	if params != nil {
 		m.track(ctx, view.ActivityEvent{
-			Type:      view.ATETDeleteRole,
-			LibraryId: library.LibraryId,
-			Date:      time.Now(),
-			UserId:    secctx.GetUserId(ctx),
-			Params:    params,
+			Type:          view.ATETDeleteRole,
+			CatalogItemId: item.CatalogItemId,
+			Date:          time.Now(),
+			UserId:        secctx.GetUserId(ctx),
+			Params:        params,
 		})
 	}
 	return nil
@@ -473,13 +473,13 @@ func (m memberServiceImpl) memberName(ctx context.Context, userId string) (strin
 	return user.Name, nil
 }
 
-func (m memberServiceImpl) trackRoles(ctx context.Context, libraryId string, eventType view.ATEventType, userId, memberName string, catalogue map[string]view.PackageRole, roleIds []string) {
+func (m memberServiceImpl) trackRoles(ctx context.Context, catalogItemId string, eventType view.ATEventType, userId, memberName string, catalogue map[string]view.PackageRole, roleIds []string) {
 	m.track(ctx, view.ActivityEvent{
-		Type:      eventType,
-		LibraryId: libraryId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
-		Params:    roleEventParams(userId, memberName, catalogue, roleIds),
+		Type:          eventType,
+		CatalogItemId: catalogItemId,
+		Date:          time.Now(),
+		UserId:        secctx.GetUserId(ctx),
+		Params:        roleEventParams(userId, memberName, catalogue, roleIds),
 	})
 }
 

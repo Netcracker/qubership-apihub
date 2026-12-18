@@ -1,34 +1,16 @@
-# libraries-backend — data model
+# Libraries backend data model
 
-Status: implemented. The initial schema is created by
-[`resources/migrations/1_init.up.sql`](../resources/migrations/1_init.up.sql) and updated by later migrations; read the
-migrations for the authoritative definition and this document for the reasoning. The
-[Deviations](#deviations-in-the-implemented-schema) section lists where the two differ on purpose.
+The service owns a PostgreSQL database separate from the Portal database. Portal package IDs and user IDs
+are cross-service references. The [initial migration](../resources/migrations/1_init.up.sql) creates the
+catalog, library and dashboard tables, and shared build queue.
 
-This document describes the PostgreSQL schema of `libraries-backend`, the service that tracks external
-library registries (Maven, npm, Go modules) and serves Java build tasks to
-[java-task-consumer](../../java-task-consumer/README.md). It follows the conventions already used in
-`portal-backend`: `character varying` IDs, a human-readable `id` built from the `alias`, soft delete via
-`created_at`/`created_by`/`deleted_at`/`deleted_by`, JSONB for structured blobs, Postgres arrays for flat lists,
-content-addressed storage for large diffable payloads, and `tsvector`/GIN indexes for search. See
-[backend-api.md](../../java-task-consumer/docs/backend-api.md) for the HTTP contract this schema has to support,
-and [pact-libraries-backend.md](../../java-task-consumer/docs/pact-libraries-backend.md) for the executable
-contract.
+## Installation and rollback
 
-## Assumptions
+Use an empty database for the initial schema. Development databases created with an earlier unreleased
+schema need to be recreated. Back up any data you need to keep first.
 
-- `libraries-backend` runs its own PostgreSQL schema, separate from `portal-backend`'s database. `parent_package_id`,
-  `created_by`, and `user_id` are therefore plain `character varying` cross-service references, not foreign keys.
-- `library.parent_package_id` points at an existing `portal-backend` `package_group.id`, so a tracked library's
-  docs surface under that package in the portal UI.
-- Library content means the parsed build output: the list of classes and their nested methods, not a cached copy of
-  the raw artifact (jar, npm tarball, Go module zip).
-- Search stays scoped to this service; it does not federate with `portal-backend`'s existing package search.
-- `build_id` is the `buildId` the worker receives in `config.json` and reports on
-  `POST /api/v1/java-builders/{builderId}/status`, matching the existing
-  `build-task-consumer` pattern. The path was renamed from `packageId` when the service was implemented; see
-  [backend-api.md](../../java-task-consumer/docs/backend-api.md).
-- Metrics are not implemented; see [Resolved questions](#resolved-questions).
+The [down migration](../resources/migrations/1_init.down.sql) drops all application tables and their data.
+It leaves the migration tracking tables in place.
 
 ## Registries
 
@@ -66,41 +48,36 @@ CREATE TABLE IF NOT EXISTS repository (
 );
 ```
 
-## Libraries
+## Catalog
 
-Mirrors `package_group`: a human-readable `id` (the parent package id and `alias` joined with a dot, or the `alias`
-alone without a parent; immutable, like `alias` and `parent_package_id`), soft delete, `default_role`. `coordinates`
-is JSONB because its shape depends on `language` (Maven GAV, Go module path, or npm package name). `coordinates_key`
-is a normalised string the service computes on write (for example `groupId:artifactId` or the module path), so
-uniqueness and indexing do not have to reach into JSONB.
+`catalog.id` is the primary key for both kinds. The service joins the Portal parent package ID and alias
+with a dot to form this immutable ID. The API calls it `catalogItemId`, `libraryId`, or `dashboardId`
+depending on the resource. Soft deletion keeps the ID reserved.
 
-```sql
-CREATE TABLE IF NOT EXISTS library (
-    id                 character varying NOT NULL,
-    alias              character varying,
-    name               character varying,
-    description        text,
-    language           character varying NOT NULL, -- 'java' | 'go' | 'js'
-    repository         character varying NOT NULL,
-    parent_package_id  character varying, -- portal-backend package_group.id, cross-service
-    coordinates        jsonb NOT NULL,
-    coordinates_key    character varying NOT NULL, -- app-computed, for lookup/uniqueness
-    default_role       character varying DEFAULT 'viewer' NOT NULL,
-    created_at         timestamp without time zone NOT NULL,
-    created_by         character varying NOT NULL,
-    deleted_at         timestamp without time zone,
-    deleted_by         character varying,
-    CONSTRAINT pk_library PRIMARY KEY (id),
-    CONSTRAINT fk_library_repository FOREIGN KEY (repository) REFERENCES repository(repository)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
+| Columns | Library | Dashboard |
+|---|---|---|
+| `kind` | `library` | `dashboard` |
+| `id`, `name`, `alias`, `parent_package_id`, `default_role` | Required | Required |
+| `created_by`, `created_at` | Required | Required |
+| `description`, `deleted_by`, `deleted_at` | Optional | Optional |
+| `language`, `repository`, `coordinates`, `coordinates_key` | Required | NULL |
 
--- A partial unique index, not a UNIQUE constraint: a soft-deleted library must not keep its coordinates
--- reserved, or the same library could never be tracked again.
-CREATE UNIQUE INDEX uq_library_repository_coordinates
-    ON library (repository, coordinates_key)
-    WHERE deleted_at IS NULL;
-```
+The `catalog_kind_fields` constraint enforces the two shapes. The partial unique index on
+`(repository, coordinates_key)` prevents duplicate active libraries and frees the coordinates on deletion.
+The repository references `repository.repository`. The shape of the JSONB coordinates depends on the
+language. The service computes a normalized key such as `groupId:artifactId` when creating a library.
+
+The following tables reference `catalog.id` through `catalog_item_id`.
+
+| Table | Contents |
+|---|---|
+| `catalog_item_favorite` | One row per user and item |
+| `catalog_item_member_role` | One array of Portal role IDs per item and user, with creation and update metadata |
+| `catalog_item_search` | GIN-indexed search vector for the name, alias, description, and coordinates key |
+| `activity` | Event type, parameters, date, and the principal's identity at the time of the event |
+| `build` | Queue and build history for imports and dashboard publications |
+
+See [authorization](authorization.md) for role inheritance and API key scope.
 
 ## Library versions
 
@@ -112,7 +89,7 @@ CREATE TABLE IF NOT EXISTS library_version (
     library_id       character varying NOT NULL,
     version          character varying NOT NULL,
     previous_version character varying,
-    status           character varying NOT NULL, -- 'draft' | 'release' 
+    status           character varying NOT NULL, -- 'draft' | 'release'
     labels           character varying[],
     metadata         jsonb,
     created_at       timestamp without time zone NOT NULL,
@@ -125,7 +102,7 @@ CREATE TABLE IF NOT EXISTS library_version (
     deleted_at       timestamp without time zone,
     deleted_by       character varying,
     CONSTRAINT pk_library_version PRIMARY KEY (library_id, version),
-    CONSTRAINT fk_library_version_library FOREIGN KEY (library_id) REFERENCES library(id)
+    CONSTRAINT fk_library_version_library FOREIGN KEY (library_id) REFERENCES catalog(id)
         ON DELETE CASCADE ON UPDATE CASCADE
 );
 ```
@@ -233,195 +210,66 @@ CREATE TABLE IF NOT EXISTS library_version_changes (
 );
 ```
 
+A dashboard publication can populate additional exact version pairs in these tables. It leaves
+`library_version.previous_version` unchanged, so the default comparison still uses the configured predecessor.
+The service stores field changes with their class and includes the member signature in `details`.
+
+## Dashboard revisions
+
+`dashboard_version` uses the primary key `(dashboard_id, version, revision)`. The dashboard ID references
+`catalog.id`. A successful publication assigns the next positive revision of the bare version name.
+Soft-deleted revisions retain their numbers. Reads by bare version select the highest active revision.
+The version list selects that revision before filtering by status. The catalog displays the most recently
+published release among those latest revisions.
+
+Each revision records its status, labels, creator, build ID, optional raw jdeps report, and optional predecessor
+as an exact version such as `1.0@2`. The `dependencies` array holds the distinct catalog IDs in the target
+and predecessor graphs for access checks. The revision is immutable except for status, labels, and soft deletion.
+
+- `dashboard_reference` stores the submitted order, catalog item ID, and exact referenced version for each
+  direct dependency. Its primary key permits a single reference per item within a revision.
+- `dashboard_class_usage` stores each matched class and its consuming class names. A null jdeps report means
+  all linked classes are eligible. A report with no matches has no usage rows and selects zero classes.
+- The inventory query follows pinned children, groups all paths to a service revision, and joins its direct
+  library versions to `library_class`. Class details reuse the library inventory.
+
+## Dashboard comparisons
+
+The backend pairs references by catalog ID within each service. It groups identical pairs of dashboard ID,
+source revision, and target revision reached through different paths. Distinct services contribute separately.
+A child's configured predecessor can differ from the source pinned by its parent.
+
+| Table | Contents |
+|---|---|
+| `dashboard_version_comparison` | One aggregate per target revision with a predecessor, including comparisons with zero changes |
+| `dashboard_comparison_reference` | Per-pair library versions, counts, and all dashboard paths to that service |
+| `dashboard_version_changes` | Filtered API changes keyed by comparison, service pair, library, and change ID, with consuming classes |
+
+The index on service ID and exact revision pair supports reuse of a child's direct results. The service
+rebuilds paths for each parent. A change to a used class includes its member changes. Upgrades and removals
+use source usage, and additions use target usage. Parent jdeps applies only to the parent's direct libraries.
+
 ## Build queue
 
-Mirrors `build`/`build_result` in `portal-backend`, which is also what `java-task-consumer` already expects by
-contract ([backend-api.md](../../java-task-consumer/docs/backend-api.md)): poll by `builderId`, post `status` with
-`running` / `complete` / `error`.
+The [worker contract](../../java-task-consumer/docs/backend-api.md) specifies polling, capability negotiation,
+heartbeats, and result ZIPs. A queued row has status `none`. Workers claim eligible rows using
+`FOR NO KEY UPDATE SKIP LOCKED` and update `last_active` while running. The queue retries timed-out builds
+up to the configured restart limit. `build_result` stores the completed build's ZIP.
 
-```sql
-CREATE TABLE IF NOT EXISTS build (
-    build_id      character varying NOT NULL,
-    status        character varying NOT NULL, -- 'none' | 'running' | 'complete' | 'error'
-    details       character varying,
-    library_id    character varying NOT NULL,
-    version       character varying NOT NULL,
-    build_type    character varying NOT NULL, -- 'import' | 'java-upgrade-impact'
-    created_at    timestamp without time zone DEFAULT now() NOT NULL,
-    last_active   timestamp without time zone DEFAULT now() NOT NULL,
-    created_by    character varying NOT NULL,
-    restart_count integer DEFAULT 0 NOT NULL,
-    started_at    timestamp without time zone,
-    builder_id    character varying,
-    priority      integer DEFAULT 0 NOT NULL,
-    metadata      jsonb, -- task metadata: coordinates, version, status, previousVersion, labels / subject+upgrades
-    CONSTRAINT pk_build PRIMARY KEY (build_id),
-    CONSTRAINT fk_build_library FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE CASCADE
-);
+Publication stores the resolved inputs in `build.metadata`, including exact references, service pairs, and
+any cached changes. The partial unique index on the dashboard ID and bare version allows one queued or running
+publication per version. Deletion locks the catalog row and checks published references and pending builds.
+On completion, the service locks the build and verifies worker ownership. One transaction writes the revision,
+usage, references, comparison rows, any missing full library diffs, the result, and the completed status.
+A failed transaction leaves the revision number available for a retry.
 
-CREATE TABLE IF NOT EXISTS build_result (
-    build_id character varying NOT NULL,
-    data     bytea NOT NULL, -- the result ZIP of an import build, or report.json of an upgrade-impact build
-    CONSTRAINT pk_build_result PRIMARY KEY (build_id),
-    CONSTRAINT fk_build_result_build FOREIGN KEY (build_id) REFERENCES build(build_id)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
-```
+## Search and activity
 
-## Favourites
+Catalog items, classes, and methods have separate GIN indexes in `catalog_item_search`,
+`library_class_search`, and `library_method_search`. Indexing and querying share the `simple` configuration
+and the normalization in [repository/common.go](../repository/common.go). It splits dotted and hyphenated
+identifiers into searchable terms. Class and method search retain their library-specific keys.
 
-Same two-column junction as `favorite_packages`.
-
-```sql
-CREATE TABLE IF NOT EXISTS favorite_libraries (
-    user_id    character varying NOT NULL,
-    library_id character varying NOT NULL,
-    CONSTRAINT pk_favorite_libraries PRIMARY KEY (user_id, library_id),
-    CONSTRAINT fk_favorite_libraries_library FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE
-);
-```
-
-## Roles and permissions
-
-`libraries-backend` has no local `role` table. It reuses `portal-backend`'s role catalogue instead of duplicating
-it, so the two systems stay consistent for a given user by construction rather than by syncing two copies. Role ids
-are the lowercase slugs that catalogue defines (`viewer`, `editor`, `admin`, and any custom role). `default_role`
-stores one of those ids, and a library created without a role gets `viewer`. Every authenticated user holds that
-role on the library; an API key does not. `library_member_role` mirrors `package_member_role`: roles live in an
-array column rather than one row per role, storing the role ids `portal-backend` defines.
-
-```sql
-CREATE TABLE IF NOT EXISTS library_member_role (
-    library_id character varying NOT NULL,
-    user_id    character varying NOT NULL,
-    roles      character varying[] DEFAULT '{}',
-    created_at timestamp without time zone NOT NULL,
-    created_by character varying NOT NULL,
-    updated_at timestamp without time zone,
-    updated_by character varying,
-    CONSTRAINT pk_library_member_role PRIMARY KEY (library_id, user_id),
-    CONSTRAINT fk_library_member_role_library FOREIGN KEY (library_id) REFERENCES library(id)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
-```
-
-## Search
-
-A dedicated search table, not a column on `library` itself — the same shape `portal-backend` uses for operation
-search (`fts_latest_release_operation_data`): a narrow table keyed by the searchable entity, holding a `tsvector`
-and a GIN index on it. The application (re)builds the row's `search_vector` whenever the source fields change.
-
-```sql
-CREATE TABLE IF NOT EXISTS library_search (
-    library_id    character varying NOT NULL,
-    search_vector tsvector NOT NULL,
-    CONSTRAINT pk_library_search PRIMARY KEY (library_id),
-    CONSTRAINT fk_library_search_library FOREIGN KEY (library_id) REFERENCES library(id)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
-
-CREATE INDEX idx_library_search_vector ON library_search USING gin (search_vector);
-```
-
-`search_vector` is built from `library.name`, `alias`, `description`, and `coordinates_key`. Class- and
-method-level search use the equivalent tables, keyed by the entity they index:
-
-```sql
-CREATE TABLE IF NOT EXISTS library_class_search (
-    library_id    character varying NOT NULL,
-    version       character varying NOT NULL,
-    class_id      character varying NOT NULL,
-    search_vector tsvector NOT NULL,
-    CONSTRAINT pk_library_class_search PRIMARY KEY (library_id, version, class_id),
-    CONSTRAINT fk_library_class_search_class FOREIGN KEY (library_id, version, class_id)
-        REFERENCES library_class(library_id, version, class_id) ON DELETE CASCADE ON UPDATE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS library_method_search (
-    library_id    character varying NOT NULL,
-    version       character varying NOT NULL,
-    class_id      character varying NOT NULL,
-    method_id     character varying NOT NULL,
-    search_vector tsvector NOT NULL,
-    CONSTRAINT pk_library_method_search PRIMARY KEY (library_id, version, class_id, method_id),
-    CONSTRAINT fk_library_method_search_method FOREIGN KEY (library_id, version, class_id, method_id)
-        REFERENCES library_method(library_id, version, class_id, method_id) ON DELETE CASCADE ON UPDATE CASCADE
-);
-```
-
-Both carry a GIN index on `search_vector`, like `library_search`.
-
-Every vector is built with the `simple` text-search configuration, and both the indexed text and the query text pass
-through the same normalisation (`regexp_replace(..., '[^a-zA-Z0-9_]+', ' ', 'g')`, see `repository/common.go`). An
-English stemmer would fold `Mapping` and `maps` into one token, and the default parser keeps `jackson-databind` and
-`com.example.Foo` as single compound tokens, so a search for one segment would never match the whole name.
-
-## Activity history
-
-`activity` stores one row per library, version, or member change. The row keeps the actor (`user_id`, and the name,
-email, and avatar captured at write time) because this service has no user table. `principal_type` is `user` or
-`apiKey`. `params` is the event payload. `library_id` references `library`, so a hard delete of a library takes its
-events with it. A soft delete does not: the library row stays, and the history endpoints still return those events.
-
-```sql
-CREATE TABLE IF NOT EXISTS activity (
-    id               character varying NOT NULL,
-    event_type       character varying NOT NULL,
-    params           jsonb,
-    library_id       character varying NOT NULL,
-    date             timestamp without time zone NOT NULL,
-    user_id          character varying NOT NULL,
-    user_name        character varying,
-    user_email       character varying,
-    user_avatar_url  character varying,
-    principal_type   character varying NOT NULL, -- 'user' | 'apiKey'
-    CONSTRAINT pk_activity PRIMARY KEY (id),
-    CONSTRAINT fk_activity_library FOREIGN KEY (library_id) REFERENCES library(id)
-        ON DELETE CASCADE ON UPDATE CASCADE
-);
-
-CREATE INDEX idx_activity_library_date ON activity (library_id, date, id);
-CREATE INDEX idx_activity_date ON activity (date, id);
-```
-
-The library feed filters on `library_id` and reads one page, so `idx_activity_library_date` is the access path. The
-global feed sorts by `date` across the libraries the caller may read (the same parent-package and direct-role filter
-as the library list) and uses `idx_activity_date`. A page is at most 100 rows. The table grows with user actions, not
-with classes or methods.
-
-An `import_version` event is written when the import build has created the version. A queued or failed import
-has no event.
-
-## Deviations in the implemented schema
-
-The migration departs from the proposal above in four places, each deliberate:
-
-- **`uq_library_repository_coordinates` is a partial unique index**, not a `UNIQUE` constraint, so soft-deleting a
-  library frees its coordinates. A constraint cannot be partial.
-- **`library_method_data` exists.** It was commented out in the proposal, but `library_method.data_hash` references
-  it, so the table is required for the foreign key to resolve.
-- **`build.status` has a fourth value, `none`**, for a queued build nobody has taken. The three values the proposal
-  lists are what the worker reports; the queue needs a not-started state as well, matching `portal-backend`'s `build`.
-- **`build.restart_count` is `DEFAULT 0 NOT NULL`.** The queue compares it against a limit on every poll, so a null
-  would have to be handled on a hot path for no benefit.
-
-Two columns are kept for shape but carry less meaning than in `portal-backend`:
-
-- **`library_version_comparison.open_count`** equals the total number of changes. Nothing in this service reviews a
-  change, so every change counts as open.
-- **`library_class.modifiers` and `library_method.modifiers` are filled on import** from the jdiff report's
-  structured `modifiers` list (effective modifiers as `javap` prints them). Versions imported before that report
-  field existed keep an empty array until they are imported again. Modifier *changes* still also appear as prose in
-  `details` for the Changes tab.
-
-Fields of a class have no normalised row: the data model has classes and methods only, so a `FIELD` entry is stored
-inside the class body and a field-level change is recorded as a class-level change with the member named in
-`details`. This keeps `method_id` meaning "a method of this class".
-
-## Resolved questions
-
-- **Metrics.** Not implemented, and no counters were added. `build` already records `created_at`, `started_at`,
-  `last_active`, and `status` per build, which answers "when was this last built" without a new column. Revisit when
-  a requirement names the metric it needs.
-- **Database ownership.** `libraries-backend` has its own PostgreSQL database (`apihub_libraries`), so
-  `parent_package_id`, `created_by`, and `user_id` stay plain `character varying` cross-service references.
+The per-item activity index uses `(catalog_item_id, date, id)`. The global index uses `(date, id)`.
+Both feeds apply read permissions before pagination and keep events for soft-deleted items.
+Successful imports and publications record the requester as the actor.

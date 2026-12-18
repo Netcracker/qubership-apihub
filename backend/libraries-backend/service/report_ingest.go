@@ -22,7 +22,7 @@ func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *vi
 			build.BuildId, status)
 	}
 
-	inventory := newInventoryBuilder(build.LibraryId, build.Version)
+	inventory := newInventoryBuilder(build.CatalogItemId, build.Version)
 	for _, artifact := range report.Artifacts {
 		for _, change := range artifact.Changes {
 			inventory.add(change)
@@ -36,7 +36,7 @@ func makeImportResult(build entity.BuildEntity, report view.DiffReport, diff *vi
 	statistics := classStatistics(content.Classes)
 	result := &repository.ImportResult{
 		Version: entity.LibraryVersionEntity{
-			LibraryId:       build.LibraryId,
+			LibraryId:       build.CatalogItemId,
 			Version:         build.Version,
 			PreviousVersion: previousVersion,
 			Status:          string(status),
@@ -134,9 +134,9 @@ func makeComparison(build entity.BuildEntity, previousVersion string, diff view.
 	changeCounts := view.ComparisonCountsOrZero(severityCounts, changeTypeCounts)
 
 	comparison := &entity.LibraryVersionComparisonEntity{
-		LibraryId:         build.LibraryId,
+		LibraryId:         build.CatalogItemId,
 		Version:           build.Version,
-		PreviousLibraryId: build.LibraryId,
+		PreviousLibraryId: build.CatalogItemId,
 		PreviousVersion:   previousVersion,
 		ComparisonId:      comparisonId,
 		ChangeCounts:      changeCounts,

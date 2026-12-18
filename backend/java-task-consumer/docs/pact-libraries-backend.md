@@ -31,27 +31,31 @@ stale. Change `RegistryClientPactTest` and regenerate.
 
 ## Interactions
 
-Five interactions cover the worker loop. Example IDs are fixed so provider states stay simple:
+Seven interactions cover the worker loop. Example IDs are fixed so provider states stay simple:
 
 - `builderId` = `builder-test-1`
 - `libraryId` = `demo-lib`
+- `dashboardId` = `demo-service`
 - `buildId` = `pub-99`
 - `api-key` header = `test-api-key`
 
 | Provider state | Request | Expected response |
 |----------------|---------|-------------------|
-| `no java build tasks are available` | `POST /api/v1/java-builders/builder-test-1/tasks` | `204` |
+| `no java build tasks are available` | `GET /api/v1/java-builders/builder-test-1/tasks` | `204` |
 | `an import task is queued for builder builder-test-1` | same poll | `200` + `Content-Type: application/zip` |
+| `a dashboard publication is queued for builder builder-test-1` | same poll | `200` + `Content-Type: application/zip` |
+| `dashboard publication pub-99 is running on builder builder-test-1` | status `complete` with dashboard ZIP | `204` |
 | `java build pub-99 exists for builder builder-test-1` | `POST /api/v1/java-builders/builder-test-1/status` with `status=running` | `204` |
 | same | status `complete` plus part `data` (`package.zip`) | `204` |
 | same | status `error` plus part `errors=engine failed` | `204` |
 
-Poll is an empty POST. Status is `multipart/form-data` with text parts `status` and `buildId`.
+Every poll sends `version=0.1.0-SNAPSHOT&capabilities=publish-dashboard` in the query.
+Status is `multipart/form-data` with text parts `status` and `buildId`.
 `complete` adds file part `data`; `error` adds text part `errors`.
 
 ## Matching rules (what must match vs what is an example)
 
-- **Must match:** method, path, `api-key` header, response status.
+- **Must match:** method, path, query, `api-key` header, response status.
 - **Poll `200` body:** content type `application/zip` only. Bytes of the ZIP are an example.
   Return any ZIP that contains `config.json` at the archive root (see [backend-api.md](backend-api.md)).
 - **Status request body:** header `Content-Type` matches `multipart/form-data; boundary=...` (any
@@ -73,6 +77,8 @@ Suggested mapping:
 |-------|--------|
 | `no java build tasks are available` | Empty the Java build queue for `builder-test-1`. |
 | `an import task is queued for builder builder-test-1` | Enqueue one task whose ZIP contains `config.json` from the pact example (or any valid `import` config with the example ids). |
+| `a dashboard publication is queued for builder builder-test-1` | Enqueue the dashboard task in the pact example. |
+| `dashboard publication pub-99 is running on builder builder-test-1` | Assign the dashboard task in the example to `builder-test-1`. |
 | `java build pub-99 exists for builder builder-test-1` | Ensure build `pub-99` is assigned to `builder-test-1` and accepts status posts. |
 
 Auth: accept `api-key: test-api-key` in the verification environment (or disable auth for the
@@ -136,6 +142,14 @@ func TestLibrariesBackendPact(t *testing.T) {
                 // enqueue task ZIP with config.json
                 return nil, nil
             },
+            "a dashboard publication is queued for builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
+                // enqueue the dashboard task
+                return nil, nil
+            },
+            "dashboard publication pub-99 is running on builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
+                // assign the dashboard task
+                return nil, nil
+            },
             "java build pub-99 exists for builder builder-test-1": func(setup bool, s provider.ProviderState) (provider.ProviderStateResponse, error) {
                 // ensure build row exists and is assigned to the builder
                 return nil, nil
@@ -169,9 +183,8 @@ Minimum `config.json` for the queued-task state:
 }
 ```
 
-`buildType` values JTC implements: `import`, `java-api-report`, `java-api-diff`, `java-upgrade-impact`.
-The pact records one successful poll; the other types share the same HTTP envelope. Metadata schemas
-are in [backend-api.md](backend-api.md).
+The second successful poll returns a [dashboard publication](backend-api.md#publish-dashboard).
+The Pact includes both completion requests. The dashboard example exercises usage on a first revision.
 
 ## What this pact does not cover
 

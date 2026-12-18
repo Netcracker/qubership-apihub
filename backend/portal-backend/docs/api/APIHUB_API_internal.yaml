@@ -128,7 +128,7 @@ paths:
         its descendants. `unrestricted` is true for a system administrator and for an API key that can
         read every package; `roots` is then empty and the caller is not limited by package. An empty
         `roots` list with `unrestricted` false matches no package. libraries-backend uses this to filter
-        `GET /api/v1/libraries`.
+        `GET /api/v1/catalog`.
       operationId: getCallerPackageVisibilityRoots
       responses:
         "200":

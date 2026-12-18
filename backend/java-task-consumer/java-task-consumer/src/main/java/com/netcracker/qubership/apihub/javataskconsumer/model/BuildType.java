@@ -14,5 +14,7 @@ public enum BuildType {
      * {@code previousVersion}, the diff against it, delivered together in one result ZIP.
      */
     @JsonProperty("import")
-    IMPORT
+    IMPORT,
+    @JsonProperty("publish-dashboard")
+    PUBLISH_DASHBOARD
 }

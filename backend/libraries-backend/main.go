@@ -131,7 +131,7 @@ func main() {
 	log.Info("go_guardian is set up")
 
 	registryRepository := repository.NewRegistryRepository(cp)
-	libraryRepository := repository.NewLibraryRepository(cp)
+	catalogRepository := repository.NewCatalogRepository(cp)
 	libraryVersionRepository := repository.NewLibraryVersionRepository(cp)
 	libraryContentRepository := repository.NewLibraryContentRepository(cp)
 	comparisonRepository := repository.NewComparisonRepository(cp)
@@ -153,25 +153,35 @@ func main() {
 		log.Fatalf("Failed to create the registry client: %v", err)
 	}
 	searchVisibilityService := service.NewSearchVisibilityService(apihubClient)
-	activityService := service.NewActivityService(activityRepository, libraryRepository, authorizationService, searchVisibilityService, apihubClient)
-	buildService := service.NewBuildService(buildRepository, systemInfoService, activityService)
+	activityService := service.NewActivityService(activityRepository, catalogRepository, authorizationService, searchVisibilityService, apihubClient)
 	memberService := service.NewMemberService(memberRepository, authorizationService, apihubClient, activityService)
-	libraryService := service.NewLibraryService(libraryRepository, memberRepository, libraryVersionRepository, comparisonRepository, registryService, registryClient, searchVisibilityService, authorizationService, memberService, activityService)
+	catalogService := service.NewCatalogItemService(catalogRepository, memberRepository, libraryVersionRepository,
+		comparisonRepository, searchVisibilityService, authorizationService)
+	libraryService := service.NewLibraryService(catalogRepository, registryService, registryClient, authorizationService,
+		memberService, activityService)
+	dashboardService := service.NewDashboardService(catalogRepository, authorizationService, memberService, activityService)
+	dashboardRepository := repository.NewDashboardRepository(cp)
+	buildService := service.NewBuildService(buildRepository, systemInfoService, activityService, catalogService, authorizationService)
 	libraryVersionService := service.NewLibraryVersionService(libraryVersionRepository, buildService, registryService,
 		registryClient, apihubClient, activityService)
 	changesService := service.NewChangesService(comparisonRepository, libraryVersionRepository)
-	searchService := service.NewSearchService(libraryContentRepository, searchVisibilityService)
+	searchService := service.NewSearchService(libraryContentRepository, searchVisibilityService, authorizationService)
 	contentService := service.NewContentService(libraryContentRepository, libraryVersionRepository)
+	dashboardVersions := service.NewDashboardVersionService(dashboardRepository, catalogService, authorizationService, activityService)
+	dashboardContent := service.NewDashboardContentService(dashboardVersions, contentService)
+	dashboardChanges := service.NewDashboardChangesService(dashboardVersions)
 	mcpService := service.NewMCPService(libraryService, libraryVersionService, buildService, contentService, searchService,
-		changesService, authorizationService)
+		changesService, authorizationService, catalogService, dashboardService, dashboardVersions, dashboardContent, dashboardChanges)
 
 	registryController := controller.NewRegistryController(registryService, resp)
+	catalogController := controller.NewCatalogController(catalogService, authorizationService, resp)
+	dashboardController := controller.NewDashboardController(dashboardService, authorizationService, resp)
 	libraryController := controller.NewLibraryController(libraryService, authorizationService, resp)
 	libraryVersionController := controller.NewLibraryVersionController(libraryVersionService, buildService, libraryService, authorizationService, resp)
 	changesController := controller.NewChangesController(changesService, libraryService, authorizationService, resp)
 	builderController := controller.NewBuilderController(buildService, javaTaskConsumerVersionService, resp)
-	memberController := controller.NewMemberController(memberService, libraryService, authorizationService, resp)
-	activityController := controller.NewActivityController(activityService, libraryService, authorizationService, resp)
+	memberController := controller.NewMemberController(memberService, catalogService, authorizationService, resp)
+	activityController := controller.NewActivityController(activityService, catalogService, authorizationService, resp)
 	searchController := controller.NewSearchController(searchService, resp)
 	contentController := controller.NewContentController(contentService, libraryService, authorizationService, resp)
 	mcpController := controller.NewMCPController(mcpService)
@@ -179,21 +189,55 @@ func main() {
 	backendVersion := service.BackendVersionFromEnv()
 	systemInfoController := controller.NewSystemInfoController(backendVersion, javaTaskConsumerVersionService, resp)
 	logsController := controller.NewLogsController(resp)
+	dashboardVersionController := controller.NewDashboardVersionController(dashboardVersions, dashboardContent, dashboardChanges, resp)
 
 	// Registries and repositories
 	r.HandleFunc("/api/v1/registries", authenticator.Secure(registryController.GetRegistries)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/registries/{registryId}/repositories", authenticator.Secure(registryController.GetRepositories)).Methods(http.MethodGet)
 
+	// Catalog
+	r.HandleFunc("/api/v1/catalog/activity", authenticator.Secure(activityController.GetActivityHistory)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog", authenticator.Secure(catalogController.GetCatalog)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/activity", authenticator.Secure(activityController.GetCatalogItemActivity)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/favorites", authenticator.Secure(catalogController.GetFavorites)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/favorites/{catalogItemId}", authenticator.Secure(catalogController.PutFavorite)).Methods(http.MethodPut)
+	r.HandleFunc("/api/v1/catalog/favorites/{catalogItemId}", authenticator.Secure(catalogController.DeleteFavorite)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/availableRoles", authenticator.Secure(memberController.GetAvailableRoles)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/members", authenticator.Secure(memberController.GetMembers)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/members", authenticator.Secure(memberController.AddMembers)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/members/{userId}", authenticator.Secure(memberController.PatchMember)).Methods(http.MethodPatch)
+	r.HandleFunc("/api/v1/catalog/{catalogItemId}/members/{userId}", authenticator.Secure(memberController.DeleteMember)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v1/catalog/search", authenticator.Secure(catalogController.SearchCatalog)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/catalog/search/classes", authenticator.Secure(searchController.SearchClasses)).Methods(http.MethodGet)
+
 	// Libraries
-	r.HandleFunc("/api/v1/activity", authenticator.Secure(activityController.GetActivityHistory)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.GetLibraries)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries", authenticator.Secure(libraryController.CreateLibrary)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.GetLibrary)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.PatchLibrary)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v1/libraries/{libraryId}", authenticator.Secure(libraryController.DeleteLibrary)).Methods(http.MethodDelete)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/activity", authenticator.Secure(activityController.GetLibraryActivity)).Methods(http.MethodGet)
 
-	// Versions
+	// Dashboards
+	r.HandleFunc("/api/v1/dashboards", authenticator.Secure(dashboardController.CreateDashboard)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}", authenticator.Secure(dashboardController.GetDashboard)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}", authenticator.Secure(dashboardController.PatchDashboard)).Methods(http.MethodPatch)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}", authenticator.Secure(dashboardController.DeleteDashboard)).Methods(http.MethodDelete)
+
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/publish", authenticator.Secure(dashboardVersionController.Publish)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions", authenticator.Secure(dashboardVersionController.List)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}", authenticator.Secure(dashboardVersionController.Get)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}", authenticator.Secure(dashboardVersionController.Patch)).Methods(http.MethodPatch)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}", authenticator.Secure(dashboardVersionController.Delete)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/revisions", authenticator.Secure(dashboardVersionController.List)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/references", authenticator.Secure(dashboardVersionController.References)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/jdeps", authenticator.Secure(dashboardVersionController.Jdeps)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/classes", authenticator.Secure(dashboardVersionController.Classes)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/classes/{classId}", authenticator.Secure(dashboardVersionController.Classes)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/changes/summary", authenticator.Secure(dashboardVersionController.Summary)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/changes", authenticator.Secure(dashboardVersionController.Changes)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/classes/{classId}/changes", authenticator.Secure(dashboardVersionController.Changes)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/dashboards/{dashboardId}/versions/{version}/changes/references", authenticator.Secure(dashboardVersionController.ReferenceChanges)).Methods(http.MethodGet)
+
+	// Library versions
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.GetLibraryVersions)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/versions", authenticator.Secure(libraryVersionController.ImportLibraryVersion)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/libraries/{libraryId}/available-versions", authenticator.Secure(libraryVersionController.GetAvailableRemoteVersions)).Methods(http.MethodGet)
@@ -214,22 +258,6 @@ func main() {
 	// Java build worker loop
 	r.HandleFunc("/api/v1/java-builders/{builderId}/tasks", authenticator.Secure(builderController.FindFreeTask)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/java-builders/{builderId}/status", authenticator.Secure(builderController.PostStatus)).Methods(http.MethodPost)
-
-	// Favorites
-	r.HandleFunc("/api/v1/favorites/libraries", authenticator.Secure(libraryController.GetFavoriteLibraries)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/favorites/libraries/{libraryId}", authenticator.Secure(libraryController.PutFavoriteLibrary)).Methods(http.MethodPut)
-	r.HandleFunc("/api/v1/favorites/libraries/{libraryId}", authenticator.Secure(libraryController.DeleteFavoriteLibrary)).Methods(http.MethodDelete)
-
-	// Members and roles
-	r.HandleFunc("/api/v1/libraries/{libraryId}/availableRoles", authenticator.Secure(memberController.GetAvailableRoles)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/members", authenticator.Secure(memberController.GetMembers)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/members", authenticator.Secure(memberController.AddMembers)).Methods(http.MethodPost)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.PatchMember)).Methods(http.MethodPatch)
-	r.HandleFunc("/api/v1/libraries/{libraryId}/members/{userId}", authenticator.Secure(memberController.DeleteMember)).Methods(http.MethodDelete)
-
-	// Search
-	r.HandleFunc("/api/v1/search/libraries", authenticator.Secure(libraryController.SearchLibraries)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/search/classes", authenticator.Secure(searchController.SearchClasses)).Methods(http.MethodGet)
 
 	r.HandleFunc("/api/v1/debug/logs/setLevel", authenticator.Secure(logsController.SetLogLevel)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/debug/logs/checkLevel", authenticator.Secure(logsController.CheckLogLevel)).Methods(http.MethodGet)

@@ -10,8 +10,7 @@ import (
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
-// ChangesService serves the stored result of a comparison. It never computes one: a comparison is produced
-// by a java-api-diff build, so these reads report 404 until that build has finished.
+// ChangesService reads full comparisons stored by library imports and dashboard publications.
 type ChangesService interface {
 	GetSummary(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string) (*view.ChangeSummary, error)
 	GetChanges(ctx context.Context, libraryId, version, previousLibraryId, previousVersion string, req view.ChangeListReq) (*view.VersionChanges, error)

@@ -30,10 +30,10 @@ java-task-consumer/
   HealthServer        — GET /live (com.sun.net.httpserver)
 
 jdiff-engine/
-  pipeline.*          — ApiReport, ApiDiff, UpgradeImpact (from PoC)
+  pipeline.*          — ApiReport, ApiDiff, UpgradeImpact, Dashboard
   resolve.JarSource   — GavJarSource | DockerImageJarSource (daemonless OCI registry pull, /app)
   japicmp / jdeps     — subprocess runners (from PoC)
-  model.DiffReport    — canonical JSON output
+  model.*             — DiffReport for library builds, DashboardReport for dashboard publications
 ```
 
 ## Backend contract
@@ -43,7 +43,7 @@ Mirrors `build-task-consumer` with a **separate Java task queue**:
 
 | Call | Endpoint | Notes |
 |------|----------|-------|
-| Poll | `POST /api/v1/java-builders/{builderId}/tasks` | `api-key` header; sysadmin; `204` or ZIP |
+| Poll | `GET /api/v1/java-builders/{builderId}/tasks?version=…&capabilities=publish-dashboard` | `api-key` header; sysadmin; `204` or ZIP |
 | Status | `POST /api/v1/java-builders/{builderId}/status` | multipart: `status`, `buildId`, `data` or `errors` |
 
 ### `config.json`
@@ -56,6 +56,10 @@ Mirrors `build-task-consumer` with a **separate Java task queue**:
   "metadata": { }
 }
 ```
+
+A [dashboard task](backend-api.md#publish-dashboard) uses `buildType: "publish-dashboard"` and `dashboardId`.
+The backend sends pinned service pairs, library inventories, and cached comparisons. The worker parses submitted
+jdeps output and calls japicmp only for missing library comparisons.
 
 #### `java-api-report` metadata
 
@@ -91,7 +95,8 @@ old and new JARs of the requested upgrades, not the subject's POM.
 
 ### Result
 
-ZIP with `report.json` and, for an `import` build with a `previousVersion`, `diff.json`; each holds a `DiffReport`.
+The result ZIP holds `report.json` and, for an `import` build with a `previousVersion`, `diff.json`.
+A dashboard publication returns a `DashboardReport` that links each filtered comparison to the service pair ID.
 See [backend-api.md](backend-api.md#result-zip).
 
 ## Deployment
