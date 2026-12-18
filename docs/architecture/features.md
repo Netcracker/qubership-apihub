@@ -243,6 +243,13 @@
   - `get_rest_api_operations_specification` — Get OpenAPI spec for an operation
   - `get_rest_api_operation_diff` — Get diff between operation versions
 - **AI assistant**: Honey uses the backend MCP tools for catalog-assisted conversations.
+- **Agents backend MCP server**: Agents Backend exposes its own MCP endpoint (`/api/v1/mcp` and `/api/v1/mcp/`) for
+  troubleshooting service discovery. It accepts an APIHUB API key or a personal access token.
+  - `list_agents`: List the registered discovery agents
+  - `list_agent_namespaces`: List the namespaces that an agent can discover
+  - `start_discovery`: Start an asynchronous discovery run of a namespace; the only tool that changes state
+  - `list_discovered_services`: List the services found by the last discovery run, with its status
+  - `get_service_specification`: Get a specification file of a discovered service
 - **Catalog contracts**: MCP endpoints, tools, prompts, and resources can also be published as MCP contracts and browsed
   in the Portal. These contracts are separate from the MCP server protocol endpoint.
 
