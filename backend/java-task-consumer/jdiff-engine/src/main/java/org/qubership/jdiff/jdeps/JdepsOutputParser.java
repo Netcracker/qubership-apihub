@@ -29,27 +29,53 @@ public final class JdepsOutputParser {
         if (jdepsStdout == null || jdepsStdout.isEmpty()) {
             return usages;
         }
-        for (String rawLine : jdepsStdout.split("\r?\n")) {
-            if (rawLine.isEmpty() || !Character.isWhitespace(rawLine.charAt(0))) {
+        jdepsStdout.lines().filter(line -> !line.isBlank() && Character.isWhitespace(line.charAt(0)))
+                .map(JdepsOutputParser::edge)
+                .filter(edge -> edge != null && dependencyJarFileNames.contains(edge.providerJar()))
+                .forEach(usages::add);
+        return usages;
+    }
+
+    /**
+     * Parses a submitted class report. The backend links classes by qualified name, so even an
+     * unresolved provider ("not found") can identify a class in the inventory.
+     */
+    public static Set<ClassUsage> parseReport(String report) {
+        Set<ClassUsage> usages = new LinkedHashSet<>();
+        var lines = report.lines().iterator();
+        int number = 0;
+        while (lines.hasNext()) {
+            String line = lines.next();
+            number++;
+            if (line.isBlank()) {
                 continue;
             }
-            String line = rawLine.trim();
-            int arrowIdx = line.indexOf("->");
-            if (arrowIdx < 0) {
+            if (!Character.isWhitespace(line.charAt(0)) && line.indexOf(" -> ") > 0) {
                 continue;
             }
-            String owner = line.substring(0, arrowIdx).trim();
-            String rest = line.substring(arrowIdx + 2).trim();
-            String[] parts = rest.split("\\s+");
-            if (parts.length < 2) {
-                continue;
+            ClassUsage edge = edge(line);
+            if (edge == null) {
+                throw new IllegalArgumentException("Invalid jdeps class dependency at line " + number);
             }
-            String used = parts[0];
-            String provider = parts[parts.length - 1];
-            if (dependencyJarFileNames.contains(provider)) {
-                usages.add(new ClassUsage(owner, used, provider));
-            }
+            usages.add(edge);
+        }
+        if (usages.isEmpty()) {
+            throw new IllegalArgumentException("Expected class dependencies from jdeps -verbose:class");
         }
         return usages;
+    }
+
+    private static ClassUsage edge(String rawLine) {
+        String line = rawLine.trim();
+        int arrow = line.indexOf("->");
+        if (arrow < 1) {
+            return null;
+        }
+        String owner = line.substring(0, arrow).trim();
+        String[] parts = line.substring(arrow + 2).trim().split("\\s+", 2);
+        if (owner.chars().anyMatch(Character::isWhitespace) || parts.length < 2) {
+            return null;
+        }
+        return new ClassUsage(owner, parts[0], parts[1]);
     }
 }

@@ -3,6 +3,8 @@ package com.netcracker.qubership.apihub.javataskconsumer.config;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.netcracker.qubership.apihub.javataskconsumer.WorkerVersion;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -11,6 +13,7 @@ public record WorkerConfig(
         String backendAddress,
         String apiKey,
         String builderId,
+        String workerVersion,
         long requestIntervalMs,
         long statusIntervalMs,
         int healthPort,
@@ -38,6 +41,7 @@ public record WorkerConfig(
                 backend,
                 apiKey,
                 builderId,
+                WorkerVersion.current(),
                 requestInterval,
                 statusInterval,
                 healthPort,

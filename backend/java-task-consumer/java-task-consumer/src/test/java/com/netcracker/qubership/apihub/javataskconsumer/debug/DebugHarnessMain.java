@@ -4,6 +4,7 @@ import com.netcracker.qubership.apihub.javataskconsumer.config.WorkerConfig;
 import com.netcracker.qubership.apihub.javataskconsumer.health.HealthServer;
 import com.netcracker.qubership.apihub.javataskconsumer.registry.RegistryClient;
 import com.netcracker.qubership.apihub.javataskconsumer.worker.BuildOrchestrator;
+import com.netcracker.qubership.apihub.javataskconsumer.support.TestSupport;
 import com.netcracker.qubership.apihub.javataskconsumer.worker.TaskPoller;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -56,6 +57,7 @@ public final class DebugHarnessMain {
                     "127.0.0.1:" + bound,
                     API_KEY,
                     BUILDER_ID,
+                    TestSupport.TEST_WORKER_VERSION,
                     pollMs,
                     heartbeatMs,
                     healthPort,

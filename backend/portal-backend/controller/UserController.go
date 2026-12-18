@@ -18,6 +18,7 @@ import (
 type UserController interface {
 	GetUserAvatar(w http.ResponseWriter, r *http.Request)
 	GetUsers(w http.ResponseWriter, r *http.Request)
+	ResolveUsersByEmails(w http.ResponseWriter, r *http.Request)
 	GetUserById(w http.ResponseWriter, r *http.Request)
 	CreateInternalUser(w http.ResponseWriter, r *http.Request)
 	CreatePrivatePackageForUser(w http.ResponseWriter, r *http.Request)
@@ -169,6 +170,44 @@ func (u userControllerImpl) GetUserById(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	u.responder.RespondWithJson(w, http.StatusOK, user)
+}
+
+func (u userControllerImpl) ResolveUsersByEmails(w http.ResponseWriter, r *http.Request) {
+	ctx := secctx.MakeUserContext(r)
+	if !secctx.IsSysadm(ctx) {
+		u.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusForbidden,
+			Code:    exception.InsufficientPrivileges,
+			Message: exception.InsufficientPrivilegesMsg,
+		})
+		return
+	}
+	defer r.Body.Close()
+	var req view.ResolveUsersByEmailsReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		u.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.BadRequestBody,
+			Message: exception.BadRequestBodyMsg,
+			Debug:   err.Error(),
+		})
+		return
+	}
+	if len(req.Emails) == 0 {
+		u.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.RequiredParamsMissing,
+			Message: exception.RequiredParamsMissingMsg,
+			Params:  map[string]interface{}{"params": "emails"},
+		})
+		return
+	}
+	users, err := u.service.ResolveUsersByEmails(ctx, req.Emails)
+	if err != nil {
+		u.responder.RespondWithError(w, r, "Failed to resolve users by email", err)
+		return
+	}
+	u.responder.RespondWithJson(w, http.StatusOK, users)
 }
 
 func (u userControllerImpl) CreateInternalUser(w http.ResponseWriter, r *http.Request) {

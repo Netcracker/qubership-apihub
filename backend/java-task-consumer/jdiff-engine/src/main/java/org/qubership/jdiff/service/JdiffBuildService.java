@@ -7,6 +7,8 @@ import org.qubership.jdiff.config.JdiffEngineConfig;
 import org.qubership.jdiff.model.DiffReport;
 import org.qubership.jdiff.model.Gav;
 import org.qubership.jdiff.model.JsonSupport;
+import org.qubership.jdiff.pipeline.DashboardPipeline;
+import org.qubership.jdiff.pipeline.DashboardRequest;
 import org.qubership.jdiff.pipeline.UpgradeRequest;
 import org.qubership.jdiff.resolve.DockerImageJarSource;
 import org.qubership.jdiff.resolve.GavJarSource;
@@ -39,6 +41,12 @@ public final class JdiffBuildService {
         String newVersion = requiredText(metadata, "newVersion");
         DiffReport report = factory.apiDiffPipeline().run(groupId, artifactId, oldVersion, newVersion);
         return JsonSupport.toJsonBytes(report);
+    }
+
+    public byte[] publishDashboard(String dashboardId, JsonNode metadata) {
+        DashboardRequest request = JsonSupport.mapper().convertValue(metadata, DashboardRequest.class);
+        DashboardPipeline pipeline = new DashboardPipeline(factory.apiDiffPipeline());
+        return JsonSupport.toJsonBytes(pipeline.run(dashboardId, request));
     }
 
     public byte[] runUpgradeImpact(JsonNode metadata) {

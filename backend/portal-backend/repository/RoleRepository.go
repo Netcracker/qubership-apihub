@@ -30,6 +30,10 @@ type RoleRepository interface {
 	GetUserPermissions(ctx context.Context, packageId string, userId string) ([]string, error)
 	GetAllUserPermissions(ctx context.Context, userId string) ([]string, error)
 	GetWorkspacePackageReadAccess(ctx context.Context, workspaceId string, principal entity.VisibilityPrincipal) ([]entity.PackageReadAccessEntity, error)
+	// GetReadablePackageIds lists every live package the user may read, including through an ancestor role
+	// or a default role. The caller compresses the ids. The scan covers package_group once; membership
+	// lookup uses package_member_role_user_id_idx.
+	GetReadablePackageIds(ctx context.Context, userId string) ([]string, error)
 	SetRoleRanks(ctx context.Context, entities []entity.RoleEntity) error
 	GetUsersBySystemRole(ctx context.Context, systemRole string) ([]entity.UserEntity, error)
 }
@@ -528,4 +532,50 @@ func (r roleRepositoryImpl) GetWorkspacePackageReadAccess(ctx context.Context, w
 		return nil, err
 	}
 	return result, nil
+}
+
+func (r roleRepositoryImpl) GetReadablePackageIds(ctx context.Context, userId string) ([]string, error) {
+	if userId == "" {
+		return []string{}, nil
+	}
+	var rows []struct {
+		Id string `pg:"id"`
+	}
+	query := `
+		SELECT wp.id
+		FROM package_group wp
+		WHERE wp.deleted_at IS NULL
+		  AND EXISTS (
+			SELECT 1 FROM role r
+			WHERE 'read' = ANY(r.permissions)
+			  AND r.id IN (
+				SELECT unnest(pmr.roles)
+				FROM package_member_role pmr
+				WHERE pmr.user_id = ?
+				  AND (
+					pmr.package_id = wp.id
+					OR (wp.id ~>=~ (pmr.package_id || '.') AND wp.id ~<~ (pmr.package_id || '/'))
+				  )
+				UNION
+				SELECT pg2.default_role
+				FROM package_group pg2
+				WHERE pg2.deleted_at IS NULL
+				  AND (
+					pg2.id = wp.id
+					OR (wp.id ~>=~ (pg2.id || '.') AND wp.id ~<~ (pg2.id || '/'))
+				  )
+			  )
+		  )`
+	_, err := r.cp.GetConnection().WithContext(ctx).Query(&rows, query, userId)
+	if err != nil {
+		if err == pg.ErrNoRows {
+			return []string{}, nil
+		}
+		return nil, err
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.Id)
+	}
+	return ids, nil
 }

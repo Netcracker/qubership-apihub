@@ -70,5 +70,5 @@
 ## Backend follow-up (separate track)
 
 - New tables/entities for Java builds (or extend existing build queue with `builderType=java`)
-- Routes: `/api/v2/java-builders/{id}/tasks`, `/api/v3/.../java-publish/.../status`
+- Routes: `/api/v1/java-builders/{id}/tasks`, `/api/v1/java-builders/{id}/status`
 - UI triggers for Java build types

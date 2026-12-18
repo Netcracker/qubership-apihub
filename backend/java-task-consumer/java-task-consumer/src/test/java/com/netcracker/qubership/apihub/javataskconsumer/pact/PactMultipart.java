@@ -20,20 +20,20 @@ final class PactMultipart {
     }
 
     static MultipartEntityBuilder running() {
-        return base().addTextBody("status", "running").addTextBody("builderId", LibrariesBackendPact.BUILDER_ID);
+        return base().addTextBody("status", "running").addTextBody("buildId", LibrariesBackendPact.BUILD_ID);
     }
 
     static MultipartEntityBuilder complete(byte[] resultZip) {
         return base()
                 .addTextBody("status", "complete")
-                .addTextBody("builderId", LibrariesBackendPact.BUILDER_ID)
+                .addTextBody("buildId", LibrariesBackendPact.BUILD_ID)
                 .addBinaryBody("data", resultZip, ContentType.create("application/zip"), "package.zip");
     }
 
     static MultipartEntityBuilder error(String message) {
         return base()
                 .addTextBody("status", "error")
-                .addTextBody("builderId", LibrariesBackendPact.BUILDER_ID)
+                .addTextBody("buildId", LibrariesBackendPact.BUILD_ID)
                 .addTextBody("errors", message);
     }
 
