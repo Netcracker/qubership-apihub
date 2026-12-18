@@ -1,4 +1,4 @@
-import { test } from '@fixtures'
+import { registerVersionFiles, test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { FILE_ICON, GRAPHQL_ICON, MARKDOWN_ICON, OPENAPI_ICON, SWAGGER_ICON } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
@@ -22,7 +22,7 @@ import {
   V_P_PKG_DOCUMENTS_R,
 } from '@test-data/portal'
 import { TICKET_BASE_URL } from '@test-setup'
-import { mockLongDocumentList } from './7.3-documents-view-package.support'
+import { mockDocumentOperations, mockLongDocumentList } from './7.3-documents-view-package.support'
 
 test.describe('7.3 Documents viewing (Package)', () => {
 
@@ -309,12 +309,11 @@ test.describe('7.3 Documents viewing (Package)', () => {
       })
     })
 
-  test.skip('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
+  test('[P-DCPVW-7] Expanding / collapsing Tags and search on the Document details page',
     {
       tag: '@smoke',
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-4981` },
-        { type: 'Issue', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
       ],
     },
     async ({ sysadminPage: page }) => {
@@ -352,6 +351,109 @@ test.describe('7.3 Documents viewing (Package)', () => {
 
         await expect.soft(documentsTab.oasView.table.getTagRow()).toHaveCount(3)
         await expect.soft(documentsTab.oasView.table.getOperationRow()).toHaveCount(9 + 5 + 7)
+      })
+    })
+
+  test('P-DCPVW-7-BUG-1300-M Tags keep their order and collapsed state during a search',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const portalPage = new PortalPage(page)
+      const { documentsTab } = portalPage.versionPackagePage
+      const { table } = documentsTab.oasView
+      const { searchbar } = documentsTab.toolbar
+      const { slug } = FILE_P_PETSTORE30
+      const operations = [
+        { operationId: 'users-10-get', title: 'Get users', tags: ['user'] },
+        { operationId: 'users-2-add', title: 'Register users', tags: ['user'] },
+        { operationId: 'pets-find', title: 'Find pets', tags: ['pet'] },
+        { operationId: 'stores-find', title: 'Find stores', tags: ['store'] },
+        { operationId: 'admins-get', title: 'Get admins', tags: ['admin'] },
+        { operationId: 'health-get', title: 'Get health', tags: [] },
+        { operationId: 'a-tag-get', title: 'Get tag details', tags: ['tag1'] },
+        { operationId: 'b-tag-find', title: 'Find first tag', tags: ['tag01'] },
+        { operationId: 'c-tag-find', title: 'Find second tag', tags: ['tag1'] },
+      ]
+      const allTags = ['default', 'admin', 'pet', 'store', 'tag01', 'tag1', 'user']
+      const foundTags = ['pet', 'store', 'tag01', 'tag1']
+
+      await mockDocumentOperations(page, testVersion, slug, operations)
+
+      await portalPage.gotoDocument(testVersion, slug)
+
+      await documentsTab.toolbar.operationsBtn.click()
+
+      await test.step('Verify the order of the tags and the operations', async () => {
+        await expect.soft(table.getTagRow()).toHaveText(allTags)
+        await expect.soft(table.getOperationRow())
+          .toHaveText([
+            /Get health/, /Get admins/, /Find pets/, /Find stores/, /Find first tag/,
+            /Get tag details/, /Find second tag/, /Register users/, /Get users/,
+          ])
+      })
+
+      await test.step('Collapse a tag during a search', async () => {
+        await searchbar.fill('find')
+        await expect(table.getTagRow()).toHaveText(foundTags)
+
+        await table.getTagRow('pet').collapseBtn.click()
+      })
+
+      await test.step('Clear the search', async () => {
+        await searchbar.clear()
+
+        await expect.soft(table.getTagRow()).toHaveText(allTags)
+        await expect.soft(table.getTagRow('pet').expandBtn).toBeVisible()
+        await expect.soft(table.getOperationRow()).toHaveCount(operations.length - 1)
+      })
+
+      await test.step('Search with the collapsed tag', async () => {
+        await searchbar.fill('find')
+
+        await expect.soft(table.getTagRow()).toHaveText(foundTags)
+        await expect.soft(table.getTagRow('pet').expandBtn).toBeVisible()
+        await expect.soft(table.getOperationRow()).toHaveText([/Find stores/, /Find first tag/, /Find second tag/])
+      })
+    })
+
+  test('P-DCPVW-7-BUG-1300 Opening another document expands all its tags',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/1300' },
+    },
+    async ({ sysadminPage: page, usedResources }) => {
+
+      const portalPage = new PortalPage(page)
+      const { documentsTab } = portalPage.versionPackagePage
+      const { table } = documentsTab.oasView
+      const firstDocument = FILE_P_PETSTORE30
+      const secondDocument = FILE_P_PETSTORE31
+
+      registerVersionFiles(usedResources, { ...testVersion, files: [{ file: firstDocument }, { file: secondDocument }] })
+      await portalPage.gotoDocument(testVersion, firstDocument.slug)
+      await documentsTab.toolbar.operationsBtn.click()
+      await expect(table.getOperationRow()).toHaveCount(9 + 5 + 7)
+
+      await test.step('Collapse a tag in the second document', async () => {
+        const { docName, docTitle, docVersion } = secondDocument.testMeta!
+        await documentsTab.sidebar.getFileButton(docName).click()
+        await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+
+        await table.getTagRow('pet').collapseBtn.click()
+        await expect(table.getTagRow('pet').expandBtn).toBeVisible()
+      })
+
+      // Returning to the cached document exercises a switch without a loading screen unmounting the table.
+      await test.step('Verify that all tags are expanded on return to the first document', async () => {
+        const { docName, docTitle, docVersion } = firstDocument.testMeta!
+        await documentsTab.sidebar.getFileButton(docName).click()
+        await expect(documentsTab.toolbar.title).toHaveText(`${docTitle}${docVersion}`)
+
+        await expect(table.getTagRow('pet').collapseBtn).toBeVisible()
+        await expect(table.getOperationRow()).toHaveCount(9 + 5 + 7)
       })
     })
 
