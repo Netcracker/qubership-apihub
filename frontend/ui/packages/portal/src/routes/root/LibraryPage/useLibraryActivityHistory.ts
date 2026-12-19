@@ -5,8 +5,8 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
 import type {
-  LibraryActivityHistoryDto,
-  LibraryActivityItemDto,
+  CatalogActivityHistoryDto,
+  CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
@@ -23,7 +23,7 @@ type LibraryActivityHistoryOptions = {
 }
 
 type LibraryActivityHistoryResult = {
-  activities: ReadonlyArray<LibraryActivityItemDto>
+  activities: ReadonlyArray<CatalogActivityItemDto>
   isLoading: boolean
   isFetchingNextPage: boolean
   hasNextPage: boolean | undefined
@@ -36,7 +36,7 @@ type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
 export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
   const { libraryId, textFilter = '', types = [], limit = 100, enabled } = options
   const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
-    LibraryActivityHistoryDto,
+    CatalogActivityHistoryDto,
     Error
   >({
     queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId, textFilter, types.join(','), limit],
@@ -69,15 +69,15 @@ export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivity
 async function fetchLibraryActivityHistory(
   options: LibraryActivityHistoryOptions & { libraryId: Key; limit: number; page: number },
   signal?: AbortSignal,
-): Promise<LibraryActivityHistoryDto> {
+): Promise<CatalogActivityHistoryDto> {
   const searchParams = optionalSearchParams({
     textFilter: { value: options.textFilter ?? '' },
     types: { value: options.types },
     limit: { value: options.limit },
     page: { value: options.page },
   })
-  return requestJsonWithError<LibraryActivityHistoryDto>(
-    `/libraries/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
+  return requestJsonWithError<CatalogActivityHistoryDto>(
+    `/catalog/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },
     signal,

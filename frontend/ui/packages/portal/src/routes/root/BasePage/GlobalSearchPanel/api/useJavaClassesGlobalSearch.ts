@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef } from 'react'
 import { useInfiniteQuery, type UseInfiniteQueryResult } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -19,12 +19,17 @@ type JavaClassesGlobalSearchOptions = {
 }
 
 type JavaClassesGlobalSearchResult =
-  & Pick<UseInfiniteQueryResult<JavaClassSearchResultsDto, Error>,
-    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'>
+  & Pick<
+    UseInfiniteQueryResult<JavaClassSearchResultsDto, Error>,
+    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'
+  >
   & { classes: JavaClassSearchResultDto[]; isLoading: boolean; isFetchNextPageError: boolean }
 
 export function useJavaClassesGlobalSearch({
-  workspace, textFilter, enabled, limit = SEARCH_RESULTS_PAGE_SIZE,
+  workspace,
+  textFilter,
+  enabled,
+  limit = SEARCH_RESULTS_PAGE_SIZE,
 }: JavaClassesGlobalSearchOptions): JavaClassesGlobalSearchResult {
   const librariesEnabled = useLibrariesEnabled()
   const normalizedWorkspace = normalizeTopLevelWorkspace(workspace)
@@ -39,7 +44,8 @@ export function useJavaClassesGlobalSearch({
     error,
     refetch,
   } = useInfiniteQuery<
-    JavaClassSearchResultsDto, Error
+    JavaClassSearchResultsDto,
+    Error
   >({
     queryKey: ['java-classes-global-search', normalizedWorkspace, normalizedTextFilter, limit],
     enabled: librariesEnabled && enabled && !!normalizedWorkspace && !!normalizedTextFilter,
@@ -54,7 +60,10 @@ export function useJavaClassesGlobalSearch({
         page: { value: pageParam ?? 0 },
       })
       return requestJsonWithError<JavaClassSearchResultsDto>(
-        `/search/classes?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal,
+        `/catalog/search/classes?${query}`,
+        { method: 'GET' },
+        { basePath: LIBRARIES_API_BASE_PATH },
+        signal,
       )
     },
     getNextPageParam: (lastPage, allPages) => (lastPage.classes.length === limit ? allPages.length : undefined),

@@ -7,7 +7,8 @@ import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/Body
 
 import { ActivityListContent } from '@portal/components/ActivityList/ActivityListBody'
 import { ActivityListItemContent } from '@portal/components/ActivityList/ActivityListItemContent'
-import type { LibraryActivityType } from '@portal/entities/libraryActivities'
+import { CatalogItemKinds } from '@portal/entities/libraries'
+import type { LibraryActivityItemDto, LibraryActivityType } from '@portal/entities/libraryActivities'
 import { useLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import { LibraryActivityFilters } from './LibraryActivityFilters'
 import { getLibraryActivityMessage, isKnownLibraryActivity } from './libraryActivityMessages'
@@ -24,7 +25,10 @@ export const LibraryActivityTab: FC = () => {
   })
   // As in the package activity list, an event type this UI does not know is skipped, not shown as an empty row.
   const knownActivities = useMemo(() =>
-    activities.filter(activity => {
+    activities.filter((activity): activity is LibraryActivityItemDto => {
+      if (activity.kind !== CatalogItemKinds.LIBRARY) {
+        return false
+      }
       if (isKnownLibraryActivity(activity)) {
         return true
       }

@@ -21,7 +21,7 @@ import { Swapper } from '@netcracker/qubership-apihub-ui-shared/components/Swapp
 import { VersionOptionItem } from '@netcracker/qubership-apihub-ui-shared/components/VersionOptionItem'
 import type { PackageVersion } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
 
-import type { LibraryVersion, MavenLibraryDto } from '@portal/entities/libraries'
+import type { LibraryCatalogItem, LibraryVersion } from '@portal/entities/libraries'
 import { API_CHANGES_PAGE } from '../../../../routes'
 import { useLibraryVersions } from '../useLibraryVersions'
 import { getPreviousLibraryVersion } from './javaapi/javaApi'
@@ -142,7 +142,7 @@ type ComparisonSelectorsProps = Readonly<{
   title: 'Previous' | 'Current'
   control: Control<ComparisonFormData>
   setValue: UseFormSetValue<ComparisonFormData>
-  libraries: ReadonlyArray<MavenLibraryDto>
+  libraries: ReadonlyArray<LibraryCatalogItem>
   isLoading: boolean
 }>
 

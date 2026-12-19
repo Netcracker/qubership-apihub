@@ -1,10 +1,15 @@
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  useInfiniteQuery,
+  type UseInfiniteQueryOptions,
+} from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { InfiniteQueryObserver, QueryClient, useInfiniteQuery, type UseInfiniteQueryOptions } from '@tanstack/react-query'
 
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
-import type { JavaClassSearchResultsDto, LibrarySearchResultsDto } from '@portal/entities/libraries'
+import type { CatalogItemsDto, JavaClassSearchResultsDto } from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
@@ -16,7 +21,8 @@ jest.mock('@tanstack/react-query', () => ({
   useInfiniteQuery: jest.fn(),
 }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
-  handleAuthentication: jest.fn(), isTokenRefreshed: () => false,
+  handleAuthentication: jest.fn(),
+  isTokenRefreshed: () => false,
 }))
 jest.mock('@portal/routes/root/useLibrariesEnabled', () => ({ useLibrariesEnabled: jest.fn() }))
 jest.mock('@portal/utils/requests', () => ({
@@ -24,7 +30,7 @@ jest.mock('@portal/utils/requests', () => ({
   portalRequestJson: jest.fn(),
 }))
 
-type SearchPage = LibrarySearchResultsDto | JavaClassSearchResultsDto
+type SearchPage = CatalogItemsDto | JavaClassSearchResultsDto
 type SearchOptions = UseInfiniteQueryOptions<SearchPage, Error>
 
 beforeEach(() => {
@@ -36,16 +42,38 @@ beforeEach(() => {
 })
 
 const searches = [
-  { name: 'libraries', hook: useLibrariesGlobalSearch, item: { libraryId: 'w.lib', name: 'Example' } },
+  {
+    name: 'libraries',
+    hook: useLibrariesGlobalSearch,
+    path: '/catalog/search',
+    field: 'items',
+    item: { catalogItemId: 'w.lib', kind: 'library', name: 'Example' },
+  },
   {
     name: 'classes',
+    path: '/catalog/search/classes',
+    field: 'classes',
     hook: useJavaClassesGlobalSearch,
     item: { libraryId: 'w.lib', version: '1', classId: 'Example', qualifiedName: 'org.Example' },
   },
 ]
 
+// Catalog identities become library route parameters only after the page has loaded.
+test('maps catalog search hits to library links', () => {
+  const result = new InfiniteQueryObserver(new QueryClient(), { queryKey: ['hits'], enabled: false }).getCurrentResult()
+  jest.mocked(useInfiniteQuery).mockReturnValueOnce({
+    ...result,
+    data: { pages: [{ items: [searches[0].item] }], pageParams: [0] },
+  } as ReturnType<typeof useInfiniteQuery>)
+  renderToStaticMarkup(createElement(() => {
+    const { libraries } = useLibrariesGlobalSearch({ workspace: 'w', textFilter: 'Example', enabled: true })
+    expect(libraries).toMatchObject([{ libraryId: 'w.lib', name: 'Example' }])
+    return null
+  }))
+})
+
 // Library and class searches share request validation, pagination, and cancellation contracts.
-describe.each(searches)('$name global search', ({ name, hook, item }) => {
+describe.each(searches)('$name global search', ({ field, path, hook, item }) => {
   function getOptions(options: Parameters<typeof hook>[0]): SearchOptions {
     function Harness(): null {
       hook(options)
@@ -61,10 +89,12 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
     const onFetchError = jest.fn()
     const originalDispatchEvent = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
     Object.defineProperty(globalThis, 'dispatchEvent', { configurable: true, value: onFetchError })
-    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
-      JSON.stringify({ message: 'Search failed', code: 'SEARCH_ERROR' }),
-      { status: status, headers: { 'Content-Type': 'application/json' } },
-    ))
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({ message: 'Search failed', code: 'SEARCH_ERROR' }),
+        { status: status, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
     jest.mocked(portalRequestJson).mockImplementation(jest.requireActual('@portal/utils/requests').portalRequestJson)
     const controller = new AbortController()
     try {
@@ -73,8 +103,10 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
         message: 'Search failed',
       })
       expect(onFetchError.mock.calls.filter(([event]) => event.type === FETCH_ERROR_EVENT)).toEqual([])
-      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(LIBRARIES_API_BASE_PATH),
-        expect.objectContaining({ signal: controller.signal }))
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining(LIBRARIES_API_BASE_PATH),
+        expect.objectContaining({ signal: controller.signal }),
+      )
     } finally {
       fetchMock.mockRestore()
       if (originalDispatchEvent) {
@@ -89,13 +121,16 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
   // Requests trim filters and advance from page zero; a short page ends pagination.
   test('sends normalized filters, zero-based pages and cancellation signal', async () => {
     const options = getOptions({
-      workspace: ' w ', textFilter: ' Example & more ', enabled: true, limit: 2,
+      workspace: ' w ',
+      textFilter: ' Example & more ',
+      enabled: true,
+      limit: 2,
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, cacheTime: 0 } } })
     const observer = new InfiniteQueryObserver(client, options)
     jest.mocked(portalRequestJson)
-      .mockResolvedValueOnce({ [name]: [item, item] })
-      .mockResolvedValueOnce({ [name]: [item] })
+      .mockResolvedValueOnce({ [field]: [item, item] })
+      .mockResolvedValueOnce({ [field]: [item] })
     try {
       await observer.refetch()
       expect(observer.getCurrentResult().hasNextPage).toBe(true)
@@ -104,9 +139,13 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
       expect(portalRequestJson).toHaveBeenCalledTimes(2)
       for (const [index, [url, init, requestOptions, signal]] of jest.mocked(portalRequestJson).mock.calls.entries()) {
         const parsed = new URL(String(url), 'https://example.test')
-        expect(parsed.pathname).toBe(`/search/${name}`)
+        expect(parsed.pathname).toBe(path)
         expect(Object.fromEntries(parsed.searchParams)).toEqual({
-          workspace: 'w', textFilter: 'Example & more', limit: '2', page: String(index),
+          ...(field === 'items' ? { kind: 'library' } : {}),
+          workspace: 'w',
+          textFilter: 'Example & more',
+          limit: '2',
+          page: String(index),
         })
         expect(init).toEqual({ method: 'GET' })
         expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH, customErrorHandler: expect.any(Function) })
@@ -118,12 +157,14 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
   })
 
   // Only a nonblank top-level workspace enables requests.
-  test.each([
-    ['a missing workspace', undefined],
-    ['an empty workspace', ''],
-    ['a blank workspace', '   '],
-    ['a nested workspace', 'w.sub'],
-  ] as const)('disables search for %s without requesting', async (_case, workspace) => {
+  test.each(
+    [
+      ['a missing workspace', undefined],
+      ['an empty workspace', ''],
+      ['a blank workspace', '   '],
+      ['a nested workspace', 'w.sub'],
+    ] as const,
+  )('disables search for %s without requesting', async (_case, workspace) => {
     const options = getOptions({ workspace: workspace, textFilter: 'Example', enabled: true })
     await expectDisabled(options)
   })
@@ -143,12 +184,14 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
   test('enables a top-level workspace and defaults the page size', async () => {
     const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true })
     expect(options.enabled).toBe(true)
-    jest.mocked(portalRequestJson).mockResolvedValue({ [name]: [] })
+    jest.mocked(portalRequestJson).mockResolvedValue({ [field]: [] })
     const client = new QueryClient()
     try {
       await new InfiniteQueryObserver(client, options).refetch()
       const [[url]] = jest.mocked(portalRequestJson).mock.calls
-      expect(new URL(String(url), 'https://example.test').searchParams.get('limit')).toBe(String(SEARCH_RESULTS_PAGE_SIZE))
+      expect(new URL(String(url), 'https://example.test').searchParams.get('limit')).toBe(
+        String(SEARCH_RESULTS_PAGE_SIZE),
+      )
     } finally {
       client.clear()
     }

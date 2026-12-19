@@ -7,23 +7,24 @@ import {
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { LibraryActivityHistoryDto, LibraryActivityItemDto } from '@portal/entities/libraryActivities'
+import type { CatalogActivityHistoryDto, CatalogActivityItemDto } from '@portal/entities/libraryActivities'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { useLibraryActivityHistory } from './useLibraryActivityHistory'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
-  useQuery: (options: UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>) => mockQuery(options),
-  useInfiniteQuery: (options: UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>) => mockQuery(options),
+  useInfiniteQuery: (options: UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>) => mockQuery(options),
 }))
 jest.mock('@portal/utils/requestJsonWithError', () => ({
   requestJsonWithError: jest.fn(),
 }))
 
-type QueryResult = Pick<UseInfiniteQueryResult<LibraryActivityHistoryDto, Error>,
-  'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'>
+type QueryResult = Pick<
+  UseInfiniteQueryResult<CatalogActivityHistoryDto, Error>,
+  'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'
+>
 
-const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>]>(() => ({
+const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>]>(() => ({
   data: undefined,
   isInitialLoading: false,
   isFetchingNextPage: false,
@@ -32,11 +33,12 @@ const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<LibraryActivityH
   error: null,
 }))
 
-const event: LibraryActivityItemDto = {
+const event: CatalogActivityItemDto = {
   date: '2026-01-01T00:00:00Z',
   principal: { id: 'user', type: 'user', name: 'User' },
-  libraryId: 'library',
-  libraryName: 'Library',
+  catalogItemId: 'library',
+  kind: 'library',
+  catalogItemName: 'Library',
   eventType: 'create_library',
 }
 
@@ -62,7 +64,7 @@ test('requests page zero with the default limit and preserves encoded library ID
     await client.fetchInfiniteQuery(mockQuery.mock.calls[0][0])
     const [[path]] = jest.mocked(requestJsonWithError).mock.calls
     const url = new URL(String(path), 'http://localhost')
-    expect(url.pathname).toBe('/libraries/group%2Flibrary/activity')
+    expect(url.pathname).toBe('/catalog/group%2Flibrary/activity')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       textFilter: 'a & b',
       types: 'new_version,library_members',
@@ -94,10 +96,12 @@ test('advances zero-based pages after full batches and stops after a short or em
     const result = await observer.fetchNextPage()
     expect(result.data?.pages).toEqual(pages)
     expect(result.hasNextPage).toBe(false)
-    expect(jest.mocked(requestJsonWithError).mock.calls.map(([path]) => {
-      const params = new URL(String(path), 'http://localhost').searchParams
-      return [params.get('limit'), params.get('page')]
-    })).toEqual([['2', '0'], ['2', '1'], ['2', '2']])
+    expect(
+      jest.mocked(requestJsonWithError).mock.calls.map(([path]) => {
+        const params = new URL(String(path), 'http://localhost').searchParams
+        return [params.get('limit'), params.get('page')]
+      }),
+    ).toEqual([['2', '0'], ['2', '1'], ['2', '2']])
     expect(options.getNextPageParam?.({ events: [] }, pages)).toBeUndefined()
   } finally {
     client.clear()

@@ -55,25 +55,57 @@ export type MavenLibraryDto =
     coordinatesKey: string
     isFavorite: boolean
     permissions?: PackagePermission[]
-    lastReleaseVersionDetails?: Readonly<{ version: string; summary?: PackageSummary }>
     createdAt?: string
     createdBy?: string
   }>
 
 export type MavenLibraryUpdateDto = Partial<Pick<MavenLibraryCreateDto, 'name' | 'description' | 'defaultRole'>>
 
-export type LibrariesDto = Readonly<{
-  libraries: MavenLibraryDto[]
+type LibraryLanguage = 'java' | 'go' | 'js'
+
+export const CatalogItemKinds = {
+  LIBRARY: 'library',
+  DASHBOARD: 'dashboard',
+} as const
+
+export type CatalogItemKind = typeof CatalogItemKinds[keyof typeof CatalogItemKinds]
+
+type CatalogItemCoordinatesDto =
+  & Partial<MavenLibraryCreateDto['coordinates']>
+  & Readonly<{
+    modulePath?: string
+    packageName?: string
+    scope?: string
+  }>
+
+export type CatalogItemDto = Readonly<{
+  catalogItemId: Key
+  kind: CatalogItemKind
+  alias: string
+  name: string
+  description?: string
+  parentPackageId: Key
+  defaultRole: string
+  isFavorite: boolean
+  createdAt: string
+  createdBy: string
+  language?: LibraryLanguage
+  repository?: string
+  coordinates?: CatalogItemCoordinatesDto
+  coordinatesKey?: string
+  lastReleaseVersionDetails?: Readonly<{ version: string; summary?: PackageSummary }>
 }>
 
-type LibraryLanguage = 'java' | 'go' | 'js'
+export type CatalogItemsDto = Readonly<{ items: readonly CatalogItemDto[] }>
+
+export type LibraryCatalogItem =
+  & Pick<CatalogItemDto, 'name' | 'description' | 'parentPackageId' | 'isFavorite' | 'lastReleaseVersionDetails'>
+  & Readonly<{ libraryId: Key }>
 
 export type LibrarySearchResultDto =
   & Pick<MavenLibraryDto, 'libraryId' | 'name'>
   & Partial<Pick<MavenLibraryDto, 'alias' | 'repository' | 'coordinatesKey'>>
   & Readonly<{ language?: LibraryLanguage }>
-
-export type LibrarySearchResultsDto = Readonly<{ libraries: LibrarySearchResultDto[] }>
 
 export type JavaClassSearchResultDto =
   & Pick<LibraryVersionDto, 'libraryId' | 'version'>
@@ -304,6 +336,28 @@ export type LibraryChangesDto = Readonly<{
   changes: readonly LibraryChangeDto[]
   nestedChanges?: readonly LibraryNestedClassChangeDto[]
 }>
+
+export function toLibraryCatalogItems(items: readonly CatalogItemDto[]): LibraryCatalogItem[] {
+  return items.filter(item => item.kind === CatalogItemKinds.LIBRARY).map(item => ({
+    libraryId: item.catalogItemId,
+    name: item.name,
+    description: item.description,
+    parentPackageId: item.parentPackageId,
+    isFavorite: item.isFavorite,
+    lastReleaseVersionDetails: item.lastReleaseVersionDetails,
+  }))
+}
+
+export function toLibrarySearchResults(items: readonly CatalogItemDto[]): LibrarySearchResultDto[] {
+  return items.filter(item => item.kind === CatalogItemKinds.LIBRARY).map(item => ({
+    libraryId: item.catalogItemId,
+    name: item.name,
+    alias: item.alias,
+    repository: item.repository,
+    coordinatesKey: item.coordinatesKey,
+    language: item.language,
+  }))
+}
 
 export function toLibraryVersion(value: LibraryVersionDto): LibraryVersion {
   return { ...value, labels: value.labels ?? [] }

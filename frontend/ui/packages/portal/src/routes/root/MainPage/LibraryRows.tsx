@@ -10,13 +10,13 @@ import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
-import type { MavenLibraryDto } from '@portal/entities/libraries'
+import type { LibraryCatalogItem } from '@portal/entities/libraries'
+import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 import { FavoriteIconButton } from '@portal/routes/root/MainPage/FavoriteIconButton'
 import { useDisfavorLibrary, useFavorLibrary } from '@portal/routes/root/useLibrary'
-import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 
 type LibraryRowsProps = {
-  libraries: readonly MavenLibraryDto[]
+  libraries: readonly LibraryCatalogItem[]
   columns: readonly string[]
   error: Error | null
   level?: number
@@ -31,7 +31,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
   const { disfavorLibrary, isLoading: isDisfavoring, libraryId: disfavoringLibraryId } = useDisfavorLibrary()
   const isUpdatingFavorite = isFavoring || isDisfavoring
 
-  const renderCell = (column: string, library: MavenLibraryDto): ReactNode => {
+  const renderCell = (column: string, library: LibraryCatalogItem): ReactNode => {
     switch (column) {
       case 'favorite':
         return (

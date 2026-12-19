@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { generatePath } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
@@ -73,11 +72,8 @@ export function useLibraryMembers(
 async function getLibraryMembers(
   libraryId: Key,
 ): Promise<PackageMembersDto> {
-  const pathPattern = '/libraries/:libraryId/members'
   return await portalRequestJson<PackageMembersDto>(
-    generatePath(pathPattern, {
-      libraryId: libraryId,
-    }),
+    catalogMembersPath(libraryId),
     {
       method: 'GET',
     },
@@ -118,12 +114,8 @@ async function deleteLibraryMember(
   libraryId: Key,
   userId: Key,
 ): Promise<void> {
-  const pathPattern = '/libraries/:libraryId/members/:userId'
   return await portalRequestVoid(
-    generatePath(pathPattern, {
-      libraryId: libraryId,
-      userId: userId,
-    }),
+    catalogMembersPath(libraryId, userId),
     {
       method: 'DELETE',
     },
@@ -197,12 +189,8 @@ async function changeLibraryMemberRole(
   userId: Key,
   value: ChangePackageMemberDto,
 ): Promise<void> {
-  const pathPattern = '/libraries/:libraryId/members/:userId'
   return await portalRequestVoid(
-    generatePath(pathPattern, {
-      libraryId: libraryId,
-      userId: userId,
-    }),
+    catalogMembersPath(libraryId, userId),
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -223,7 +211,7 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
   const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddLibraryMembersData>({
     mutationFn: ({ libraryId, emails, roleIds }) =>
       portalRequestVoid(
-        `/libraries/${encodeURIComponent(libraryId)}/members`,
+        catalogMembersPath(libraryId),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -255,4 +243,9 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
     isSuccess,
     isError,
   ]
+}
+
+function catalogMembersPath(libraryId: Key, userId?: Key): string {
+  const path = `/catalog/${encodeURIComponent(libraryId)}/members`
+  return userId === undefined ? path : `${path}/${encodeURIComponent(userId)}`
 }

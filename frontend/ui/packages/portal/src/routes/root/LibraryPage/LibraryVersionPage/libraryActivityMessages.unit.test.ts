@@ -6,8 +6,9 @@ import { getLibraryActivityMessage, isKnownLibraryActivity } from './libraryActi
 const baseActivity = {
   date: '2026-12-03T06:43:21Z',
   principal: { type: 'user', id: 'user' },
-  libraryId: 'w.databind',
-  libraryName: 'Jackson databind',
+  catalogItemId: 'w.databind',
+  kind: 'library',
+  catalogItemName: 'Jackson databind',
 } as const
 
 const memberParams = { memberId: 'member', memberName: 'Reader', roles: [{ roleId: 'read', role: 'Viewer' }] }
@@ -40,7 +41,8 @@ describe('library activity messages', () => {
     [
       'version import with a comparison',
       {
-        ...baseActivity, eventType: 'import_version',
+        ...baseActivity,
+        eventType: 'import_version',
         params: { version: '2.18.2', status: 'release', previousVersion: '2.13.5' },
       },
       { messageTemplate: 'Published version {link} (release), compared with 2.13.5', links: [versionLink] },
@@ -48,7 +50,8 @@ describe('library activity messages', () => {
     [
       'version metadata update',
       {
-        ...baseActivity, eventType: 'patch_version_meta',
+        ...baseActivity,
+        eventType: 'patch_version_meta',
         params: { version: '2.18.2', versionMeta: ['status from \'draft\' to \'release\''] },
       },
       { messageTemplate: 'Changed version {link}: status from \'draft\' to \'release\'', links: [versionLink] },
@@ -66,7 +69,8 @@ describe('library activity messages', () => {
     [
       'role addition',
       {
-        ...baseActivity, eventType: 'update_role',
+        ...baseActivity,
+        eventType: 'update_role',
         params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'add' },
       },
       { messageTemplate: 'Granted Editor to Reader' },
@@ -74,7 +78,8 @@ describe('library activity messages', () => {
     [
       'role removal',
       {
-        ...baseActivity, eventType: 'update_role',
+        ...baseActivity,
+        eventType: 'update_role',
         params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'remove' },
       },
       { messageTemplate: 'Removed Editor from Reader' },
@@ -104,8 +109,13 @@ describe('library activity messages', () => {
     expect(message.messageTemplate.replace('\u2060', '')).toContain(`'New ${LINK_PLACEHOLDER}'`)
   })
 
-  test('returns an empty message for an unknown event', () => {
-    const activity = { ...baseActivity, eventType: 'unknown' } as unknown as LibraryActivityItemDto
+  // Dashboard role events share names with library events but must never produce library messages.
+  test.each(
+    [
+      { ...baseActivity, eventType: 'unknown' },
+      { ...baseActivity, kind: 'dashboard', eventType: 'grant_role', params: memberParams },
+    ] as const,
+  )('ignores $kind event $eventType', activity => {
     expect(isKnownLibraryActivity(activity)).toBe(false)
     expect(getLibraryActivityMessage(activity)).toEqual(EMPTY_ACTIVITY_MESSAGE)
   })

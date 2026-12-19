@@ -1,10 +1,15 @@
-import { useCallback, useMemo, useRef } from 'react'
 import { useInfiniteQuery, type UseInfiniteQueryResult } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
-import type { LibrarySearchResultDto, LibrarySearchResultsDto } from '@portal/entities/libraries'
+import {
+  CatalogItemKinds,
+  type CatalogItemsDto,
+  type LibrarySearchResultDto,
+  toLibrarySearchResults,
+} from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
@@ -19,12 +24,17 @@ type LibrariesGlobalSearchOptions = {
 }
 
 type LibrariesGlobalSearchResult =
-  & Pick<UseInfiniteQueryResult<LibrarySearchResultsDto, Error>,
-    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'>
+  & Pick<
+    UseInfiniteQueryResult<CatalogItemsDto, Error>,
+    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'
+  >
   & { libraries: LibrarySearchResultDto[]; isLoading: boolean; isFetchNextPageError: boolean }
 
 export function useLibrariesGlobalSearch({
-  workspace, textFilter, enabled, limit = SEARCH_RESULTS_PAGE_SIZE,
+  workspace,
+  textFilter,
+  enabled,
+  limit = SEARCH_RESULTS_PAGE_SIZE,
 }: LibrariesGlobalSearchOptions): LibrariesGlobalSearchResult {
   const librariesEnabled = useLibrariesEnabled()
   const normalizedWorkspace = normalizeTopLevelWorkspace(workspace)
@@ -39,7 +49,8 @@ export function useLibrariesGlobalSearch({
     error,
     refetch,
   } = useInfiniteQuery<
-    LibrarySearchResultsDto, Error
+    CatalogItemsDto,
+    Error
   >({
     queryKey: ['libraries-global-search', normalizedWorkspace, normalizedTextFilter, limit],
     enabled: librariesEnabled && enabled && !!normalizedWorkspace && !!normalizedTextFilter,
@@ -48,22 +59,26 @@ export function useLibrariesGlobalSearch({
         isNextPageFetchRef.current = false
       }
       const query = optionalSearchParams({
+        kind: { value: CatalogItemKinds.LIBRARY },
         workspace: { value: normalizedWorkspace },
         textFilter: { value: normalizedTextFilter },
         limit: { value: limit },
         page: { value: pageParam ?? 0 },
       })
-      return requestJsonWithError<LibrarySearchResultsDto>(
-        `/search/libraries?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal,
+      return requestJsonWithError<CatalogItemsDto>(
+        `/catalog/search?${query}`,
+        { method: 'GET' },
+        { basePath: LIBRARIES_API_BASE_PATH },
+        signal,
       )
     },
-    getNextPageParam: (lastPage, allPages) => (lastPage.libraries.length === limit ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage.items.length === limit ? allPages.length : undefined),
   })
   const fetchNextPage = useCallback<typeof queryFetchNextPage>((options) => {
     isNextPageFetchRef.current = true
     return queryFetchNextPage(options)
   }, [queryFetchNextPage])
-  const libraries = useMemo(() => data?.pages.flatMap(page => page.libraries) ?? [], [data?.pages])
+  const libraries = useMemo(() => data?.pages.flatMap(page => toLibrarySearchResults(page.items)) ?? [], [data?.pages])
   return {
     libraries: libraries,
     isLoading: isInitialLoading,

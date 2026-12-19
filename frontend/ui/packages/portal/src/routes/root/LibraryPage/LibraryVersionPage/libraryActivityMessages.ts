@@ -1,6 +1,8 @@
 import { generatePath } from 'react-router'
 
+import { CatalogItemKinds } from '@portal/entities/libraries'
 import {
+  type CatalogActivityItemDto,
   LIBRARY_ACTIVITY_EVENT_TYPES,
   type LibraryActivityItemDto,
 } from '@portal/entities/libraryActivities'
@@ -13,20 +15,24 @@ import {
 import { LIBRARY_PAGE_PATH_PATTERN } from '../../../../routes'
 import { getLibraryVersionPath } from './libraryVersion'
 
-export function isKnownLibraryActivity(activity: LibraryActivityItemDto): boolean {
-  return LIBRARY_ACTIVITY_EVENT_TYPES.includes(activity.eventType)
+export function isKnownLibraryActivity(activity: CatalogActivityItemDto): activity is LibraryActivityItemDto {
+  return activity.kind === CatalogItemKinds.LIBRARY &&
+    LIBRARY_ACTIVITY_EVENT_TYPES.some(type => type === activity.eventType)
 }
 
-export function getLibraryActivityMessage(activity: LibraryActivityItemDto): ActivityMessage {
+export function getLibraryActivityMessage(activity: CatalogActivityItemDto): ActivityMessage {
+  if (!isKnownLibraryActivity(activity)) {
+    return EMPTY_ACTIVITY_MESSAGE
+  }
   const libraryLink = {
-    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: activity.libraryId }),
-    displayName: activity.libraryName,
+    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: activity.catalogItemId }),
+    displayName: activity.catalogItemName,
   }
   switch (activity.eventType) {
     case 'create_library':
       return { messageTemplate: `Created library ${LINK_PLACEHOLDER}`, links: [libraryLink] }
     case 'delete_library':
-      return { messageTemplate: `Deleted library ${asActivityText(activity.libraryName)}` }
+      return { messageTemplate: `Deleted library ${asActivityText(activity.catalogItemName)}` }
     case 'patch_library_meta':
       return {
         messageTemplate: `Changed library ${LINK_PLACEHOLDER}: ${
@@ -40,7 +46,7 @@ export function getLibraryActivityMessage(activity: LibraryActivityItemDto): Act
         messageTemplate: `Published version ${LINK_PLACEHOLDER} (${status})${
           previousVersion ? `, compared with ${asActivityText(previousVersion)}` : ''
         }`,
-        links: [{ path: getLibraryVersionPath(activity.libraryId, version), displayName: version }],
+        links: [{ path: getLibraryVersionPath(activity.catalogItemId, version), displayName: version }],
       }
     }
     case 'patch_version_meta':
@@ -49,7 +55,7 @@ export function getLibraryActivityMessage(activity: LibraryActivityItemDto): Act
           asActivityText(activity.params.versionMeta.join(', '))
         }`,
         links: [{
-          path: getLibraryVersionPath(activity.libraryId, activity.params.version),
+          path: getLibraryVersionPath(activity.catalogItemId, activity.params.version),
           displayName: activity.params.version,
         }],
       }

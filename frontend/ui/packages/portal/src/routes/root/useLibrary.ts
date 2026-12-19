@@ -203,14 +203,14 @@ export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key)
 }
 
 async function favorLibrary(libraryId: Key): Promise<void> {
-  return portalRequestVoid(`/favorites/libraries/${encodeURIComponent(libraryId)}`, { method: 'PUT' }, {
+  return portalRequestVoid(`/catalog/favorites/${encodeURIComponent(libraryId)}`, { method: 'PUT' }, {
     basePath: LIBRARIES_API_BASE_PATH,
   })
 }
 
 async function disfavorLibrary(libraryId: Key): Promise<void> {
   return portalRequestVoid(
-    `/favorites/libraries/${encodeURIComponent(libraryId)}`,
+    `/catalog/favorites/${encodeURIComponent(libraryId)}`,
     { method: 'DELETE' },
     { basePath: LIBRARIES_API_BASE_PATH },
   )

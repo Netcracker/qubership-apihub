@@ -2,6 +2,8 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Principal } from '@netcracker/qubership-apihub-ui-shared/entities/principals'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
+import type { CatalogItemKind } from './libraries'
+
 export const LIBRARY_ACTIVITY_TYPES = {
   'library_management': 'Library management',
   'new_version': 'New version',
@@ -79,17 +81,24 @@ type LibraryActivityPrincipalDto =
 type LibraryActivityItemBaseDto = Readonly<{
   date: string
   principal: LibraryActivityPrincipalDto
-  libraryId: Key
-  libraryName: string
+  catalogItemId: Key
+  catalogItemName: string
+  kind: CatalogItemKind
 }>
+
+export type CatalogActivityItemDto =
+  & LibraryActivityItemBaseDto
+  & Readonly<{
+    eventType: string
+    params?: Readonly<Record<string, unknown>>
+  }>
+
+export type CatalogActivityHistoryDto = Readonly<{ events: readonly CatalogActivityItemDto[] }>
 
 export type LibraryActivityItemDto = {
   [Event in LibraryActivityEventType]:
     & LibraryActivityItemBaseDto
-    & Readonly<{ eventType: Event }>
-    & (LibraryActivityParams[Event] extends undefined
-      ? Readonly<{ params?: undefined }>
+    & Readonly<{ kind: 'library'; eventType: Event }>
+    & (LibraryActivityParams[Event] extends undefined ? Readonly<{ params?: undefined }>
       : Readonly<{ params: LibraryActivityParams[Event] }>)
 }[LibraryActivityEventType]
-
-export type LibraryActivityHistoryDto = Readonly<{ events: readonly LibraryActivityItemDto[] }>

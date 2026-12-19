@@ -27,7 +27,7 @@ export function useAvailableLibraryRoles(libraryId: Key, enabled = true): [Roles
 
 async function getAvailableLibraryRoles(libraryId: Key): Promise<RolesDto> {
   return portalRequestJson<RolesDto>(
-    `/libraries/${encodeURIComponent(libraryId)}/availableRoles`,
+    `/catalog/${encodeURIComponent(libraryId)}/availableRoles`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },
   )

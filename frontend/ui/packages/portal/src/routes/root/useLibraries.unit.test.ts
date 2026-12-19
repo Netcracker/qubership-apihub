@@ -1,6 +1,6 @@
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { useQuery, type UseQueryOptions } from '@tanstack/react-query'
 
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
@@ -35,7 +35,9 @@ test('updates group names and changes the libraries query key only when membersh
       jest.mocked(useQuery)
         .mockReturnValueOnce({ data: groups, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
         .mockReturnValueOnce({
-          data: { libraries: libraries }, isInitialLoading: false, error: null,
+          data: { libraries: libraries },
+          isInitialLoading: false,
+          error: null,
         } as ReturnType<typeof useQuery>)
       renderToStaticMarkup(createElement(Harness))
       keys.push((jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions).queryKey)
@@ -49,21 +51,58 @@ test('updates group names and changes the libraries query key only when membersh
   }
 })
 
+// The server page size includes items that the Library UI filters out.
+test('loads the next catalog page before filtering favorite libraries', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ items: Array(100).fill({ kind: 'dashboard' }) }))
+    .mockResolvedValueOnce(Response.json({ items: [{ catalogItemId: 'w.lib', kind: 'library', name: 'Library' }] }))
+  try {
+    jest.mocked(useQuery).mockReturnValue({ isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
+    renderToStaticMarkup(createElement(() => {
+      useLibraries({ onlyFavorite: true, lastReleaseVersionDetails: true })
+      return null
+    }))
+    const options = jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions
+    const queryFn = options.queryFn as (context: { signal: AbortSignal }) => Promise<unknown>
+    await expect(queryFn({ signal: new AbortController().signal })).resolves.toMatchObject({
+      libraries: [{ libraryId: 'w.lib', name: 'Library' }],
+    })
+    const url = new URL(String(fetchMock.mock.calls[1][0]), 'http://localhost')
+    expect(url.pathname).toBe('/libraries-backend/api/v1/catalog')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      kind: 'library',
+      language: 'java',
+      onlyFavorite: 'true',
+      textFilter: '',
+      lastReleaseVersionDetails: 'true',
+      page: '1',
+      limit: '100',
+    })
+  } finally {
+    fetchMock.mockRestore()
+    jest.mocked(useQuery).mockReset()
+  }
+})
+
 // Library service failures remain available inline instead of dispatching the global fetch error event.
 test.each([404, 500])('keeps a libraries %s response inline without dispatching FETCH_ERROR_EVENT', async status => {
   const dispatch = jest.fn()
   const originalDispatch = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
   Object.defineProperty(globalThis, 'dispatchEvent', { configurable: true, value: dispatch })
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
-    JSON.stringify({ message: 'Libraries unavailable', status: status }),
-    { status: status, headers: { 'Content-Type': 'application/json' } },
-  ))
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(
+      JSON.stringify({ message: 'Libraries unavailable', status: status }),
+      { status: status, headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
   function Harness(): null {
     useLibraries({ parentPackageId: 'w' })
     return null
   }
   try {
-    jest.mocked(useQuery).mockReturnValue({ data: undefined, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
+    jest.mocked(useQuery).mockReturnValue(
+      { data: undefined, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>,
+    )
     renderToStaticMarkup(createElement(Harness))
     const options = jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions
     const queryFn = options.queryFn as (context: { signal: AbortSignal }) => Promise<unknown>
@@ -71,7 +110,10 @@ test.each([404, 500])('keeps a libraries %s response inline without dispatching 
       message: 'Libraries unavailable',
       status: status,
     })
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/libraries-backend/api/v1/libraries?'), expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/libraries-backend/api/v1/catalog?'),
+      expect.anything(),
+    )
     expect(dispatch.mock.calls.filter(([event]) => event.type === FETCH_ERROR_EVENT)).toEqual([])
   } finally {
     fetchMock.mockRestore()

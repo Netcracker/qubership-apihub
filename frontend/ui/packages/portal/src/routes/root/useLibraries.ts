@@ -1,19 +1,24 @@
-import { useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { GROUP_KIND, type Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { getPackages } from '@netcracker/qubership-apihub-ui-shared/hooks/packages/usePackages'
 
-import type { LibrariesDto, MavenLibraryDto } from '@portal/entities/libraries'
+import {
+  CatalogItemKinds,
+  type CatalogItemsDto,
+  type LibraryCatalogItem,
+  toLibraryCatalogItems,
+} from '@portal/entities/libraries'
 import { fetchAllPages } from '@portal/utils/pagination'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import { useLibrariesEnabled } from './useLibrariesEnabled'
 import { PACKAGES_QUERY_KEY } from './usePackages'
 
 const LIBRARIES_QUERY_KEY = 'libraries'
-const EMPTY_LIBRARIES: MavenLibraryDto[] = []
+const EMPTY_LIBRARIES: LibraryCatalogItem[] = []
 const EMPTY_GROUPS: Package[] = []
 
 type LibrariesOptions = {
@@ -25,7 +30,7 @@ type LibrariesOptions = {
 }
 
 type LibrariesResult = {
-  libraries: MavenLibraryDto[]
+  libraries: LibraryCatalogItem[]
 }
 
 type InvalidateLibraries = () => Promise<void>
@@ -81,7 +86,8 @@ export function useLibraries({
         withDescendants ? groups : EMPTY_GROUPS,
         signal,
       ),
-    enabled: enabled && (!!parentPackageId || onlyFavorite) && (!withDescendants || (!areGroupsLoading && !groupsError)),
+    enabled: enabled && (!!parentPackageId || onlyFavorite) &&
+      (!withDescendants || (!areGroupsLoading && !groupsError)),
   })
 
   return {
@@ -119,9 +125,10 @@ async function getParentLibraries({
   textFilter = '',
   onlyFavorite = false,
   lastReleaseVersionDetails = false,
-}: LibrariesOptions, signal?: AbortSignal): Promise<MavenLibraryDto[]> {
-  return fetchAllPages(async (page, limit) => {
+}: LibrariesOptions, signal?: AbortSignal): Promise<LibraryCatalogItem[]> {
+  const items = await fetchAllPages(async (page, limit) => {
     const query = new URLSearchParams({
+      kind: CatalogItemKinds.LIBRARY,
       language: 'java',
       textFilter: textFilter,
       onlyFavorite: String(onlyFavorite),
@@ -134,14 +141,15 @@ async function getParentLibraries({
     if (lastReleaseVersionDetails) {
       query.set('lastReleaseVersionDetails', 'true')
     }
-    const result = await requestJsonWithError<LibrariesDto>(
-      `/libraries?${query}`,
+    const result = await requestJsonWithError<CatalogItemsDto>(
+      `/catalog?${query}`,
       { method: 'GET' },
       { basePath: LIBRARIES_API_BASE_PATH },
       signal,
     )
-    return result.libraries
+    return result.items
   }, signal)
+  return toLibraryCatalogItems(items)
 }
 
 async function getDescendantGroups(parentPackageId: Key, signal?: AbortSignal): Promise<Package[]> {
