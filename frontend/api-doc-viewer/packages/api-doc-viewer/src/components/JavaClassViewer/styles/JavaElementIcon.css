@@ -1,0 +1,25 @@
+.java-element-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 50%;
+  color: #fff;
+  font-family: "Inter Variable", sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.java-element-icon-compact {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  font-size: 8px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}

@@ -1,0 +1,427 @@
+{
+  "tool" : "jdiff",
+  "toolVersion" : "0.1.0",
+  "mode" : "api-report",
+  "generatedAt" : "2026-01-01T00:00:00Z",
+  "input" : {
+    "gav" : "com.example:example-catalog-library:2.0.0"
+  },
+  "typeRefs" : [ {
+    "qualifiedName" : "com.example.catalog.service.LegacyOrderService",
+    "className" : "com.example.catalog.service.LegacyOrderService",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.service.LegacyOrderService.Config",
+    "className" : "com.example.catalog.service.LegacyOrderService$Config",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.service.AbstractOrderService",
+    "className" : "com.example.catalog.service.AbstractOrderService",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.Order",
+    "className" : "com.example.catalog.model.Order",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.Priority",
+    "className" : "com.example.catalog.model.Priority",
+    "typeKind" : "ENUM"
+  }, {
+    "qualifiedName" : "com.example.catalog.repository.OrderRepository",
+    "className" : "com.example.catalog.repository.OrderRepository",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.repository.TransitiveOrderRepository",
+    "className" : "com.example.catalog.repository.TransitiveOrderRepository",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.audit.Auditable",
+    "className" : "com.example.catalog.audit.Auditable",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.Ranked",
+    "className" : "com.example.catalog.model.Ranked",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.audit.Audited",
+    "className" : "com.example.catalog.audit.Audited",
+    "typeKind" : "ANNOTATION"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.OrderSummary",
+    "className" : "com.example.catalog.model.OrderSummary",
+    "typeKind" : "RECORD"
+  } ],
+  "artifacts" : [ {
+    "groupId" : "com.example",
+    "artifactId" : "example-catalog-library",
+    "oldVersion" : "2.0.0",
+    "newVersion" : "2.0.0",
+    "changes" : [ {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : true,
+      "superclass" : "com.example.catalog.service.AbstractOrderService",
+      "interfaces" : [ "com.example.catalog.repository.OrderRepository", "com.example.catalog.audit.Auditable", "java.io.Serializable" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Priority DEFAULT_PRIORITY",
+      "name" : "DEFAULT_PRIORITY",
+      "type" : "com.example.catalog.model.Priority",
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.service.LegacyOrderService$Config DEFAULT_CONFIG",
+      "name" : "DEFAULT_CONFIG",
+      "type" : "com.example.catalog.service.LegacyOrderService$Config",
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Order lastOrder",
+      "name" : "lastOrder",
+      "type" : "com.example.catalog.model.Order",
+      "modifiers" : [ "protected", "transient", "volatile" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "CONSTRUCTOR",
+      "member" : "LegacyOrderService(com.example.catalog.service.LegacyOrderService$Config)",
+      "modifiers" : [ "protected" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Order process(com.example.catalog.model.Order, com.example.catalog.repository.OrderRepository, com.example.catalog.model.Priority, com.example.catalog.audit.Audited)",
+      "modifiers" : [ "public", "synchronized" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.repository.OrderRepository repository(com.example.catalog.model.Order)",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.audit.Audited audit(com.example.catalog.audit.Audited)",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Priority[] priorities(com.example.catalog.model.Priority)",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService",
+      "elementType" : "METHOD",
+      "member" : "java.util.Optional find(java.lang.String)",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.LegacyOrderService$Config",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "ENUM",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "interfaces" : [ "com.example.catalog.model.Ranked", "java.lang.Comparable" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Priority HIGH",
+      "name" : "HIGH",
+      "type" : "com.example.catalog.model.Priority",
+      "enumConstant" : true,
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Priority LOW",
+      "name" : "LOW",
+      "type" : "com.example.catalog.model.Priority",
+      "enumConstant" : true,
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Priority DEFAULT",
+      "name" : "DEFAULT",
+      "type" : "com.example.catalog.model.Priority",
+      "enumConstant" : false,
+      "modifiers" : [ "public", "static", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Priority valueOf(java.lang.String)",
+      "modifiers" : [ "public", "static" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.Priority",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Priority[] values()",
+      "modifiers" : [ "public", "static" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.repository.TransitiveOrderRepository",
+      "elementType" : "INTERFACE",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : false,
+      "interfaces" : [ "com.example.catalog.repository.OrderRepository", "com.example.catalog.audit.Auditable", "com.example.catalog.model.Ranked", "java.io.Serializable", "java.lang.Cloneable", "java.util.function.Supplier" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.repository.TransitiveOrderRepository",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Order findById(java.lang.String)",
+      "modifiers" : [ "public", "default" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.repository.TransitiveOrderRepository",
+      "elementType" : "METHOD",
+      "member" : "java.util.Optional findByPriority(com.example.catalog.model.Priority, com.example.catalog.model.Order)",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : true,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "RECORD",
+      "modifiers" : [ "public", "final" ],
+      "deprecated" : false,
+      "interfaces" : [ "java.io.Serializable" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "FIELD",
+      "member" : "java.lang.String id",
+      "name" : "id",
+      "type" : "java.lang.String",
+      "modifiers" : [ "private", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.Priority priority",
+      "name" : "priority",
+      "type" : "com.example.catalog.model.Priority",
+      "modifiers" : [ "private", "final" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "CONSTRUCTOR",
+      "member" : "OrderSummary(java.lang.String, com.example.catalog.model.Priority)",
+      "modifiers" : [ "public" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "METHOD",
+      "member" : "java.lang.String id()",
+      "modifiers" : [ "public" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.model.OrderSummary",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.Priority priority()",
+      "modifiers" : [ "public" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.audit.Audited",
+      "elementType" : "ANNOTATION",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.audit.Audited",
+      "elementType" : "METHOD",
+      "member" : "java.lang.String value()",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.audit.Audited",
+      "elementType" : "METHOD",
+      "member" : "boolean required()",
+      "modifiers" : [ "public", "abstract" ],
+      "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    } ]
+  } ]
+}

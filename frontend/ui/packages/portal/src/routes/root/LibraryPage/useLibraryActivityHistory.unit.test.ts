@@ -1,0 +1,136 @@
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  type UseInfiniteQueryOptions,
+  type UseInfiniteQueryResult,
+} from '@tanstack/react-query'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import type { CatalogActivityHistoryDto, CatalogActivityItemDto } from '@portal/entities/libraryActivities'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { useLibraryActivityHistory } from './useLibraryActivityHistory'
+
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useInfiniteQuery: (options: UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>) => mockQuery(options),
+}))
+jest.mock('@portal/utils/requestJsonWithError', () => ({
+  requestJsonWithError: jest.fn(),
+}))
+
+type QueryResult = Pick<
+  UseInfiniteQueryResult<CatalogActivityHistoryDto, Error>,
+  'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'
+>
+
+const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>]>(() => ({
+  data: undefined,
+  isInitialLoading: false,
+  isFetchingNextPage: false,
+  hasNextPage: undefined,
+  fetchNextPage: jest.fn(),
+  error: null,
+}))
+
+const event: CatalogActivityItemDto = {
+  date: '2026-01-01T00:00:00Z',
+  principal: { id: 'user', type: 'user', name: 'User' },
+  catalogItemId: 'library',
+  kind: 'library',
+  catalogItemName: 'Library',
+  eventType: 'create_library',
+}
+
+beforeEach(() => {
+  mockQuery.mockClear()
+  jest.mocked(requestJsonWithError).mockReset()
+})
+
+// Activity requests encode library IDs and filters and default to page zero with 100 events.
+test('requests page zero with the default limit and preserves encoded library IDs and filters', async () => {
+  renderToStaticMarkup(createElement(() => {
+    useLibraryActivityHistory({
+      libraryId: 'group/library',
+      textFilter: 'a & b',
+      types: ['new_version', 'library_members'],
+      enabled: true,
+    })
+    return null
+  }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  jest.mocked(requestJsonWithError).mockResolvedValue({ events: [] })
+  try {
+    await client.fetchInfiniteQuery(mockQuery.mock.calls[0][0])
+    const [[path]] = jest.mocked(requestJsonWithError).mock.calls
+    const url = new URL(String(path), 'http://localhost')
+    expect(url.pathname).toBe('/catalog/group%2Flibrary/activity')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      textFilter: 'a & b',
+      types: 'new_version,library_members',
+      limit: '100',
+      page: '0',
+    })
+  } finally {
+    client.clear()
+  }
+})
+
+// Full activity batches advance the page index; a short or empty batch ends pagination.
+test('advances zero-based pages after full batches and stops after a short or empty batch', async () => {
+  renderToStaticMarkup(createElement(() => {
+    useLibraryActivityHistory({ libraryId: 'library', limit: 2, enabled: true })
+    return null
+  }))
+  const pages = [{ events: [event, event] }, { events: [event, event] }, { events: [event] }]
+  jest.mocked(requestJsonWithError)
+    .mockResolvedValueOnce(pages[0])
+    .mockResolvedValueOnce(pages[1])
+    .mockResolvedValueOnce(pages[2])
+  const [[options]] = mockQuery.mock.calls
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const observer = new InfiniteQueryObserver(client, options)
+  try {
+    expect((await observer.fetchNextPage()).hasNextPage).toBe(true)
+    expect((await observer.fetchNextPage()).hasNextPage).toBe(true)
+    const result = await observer.fetchNextPage()
+    expect(result.data?.pages).toEqual(pages)
+    expect(result.hasNextPage).toBe(false)
+    expect(
+      jest.mocked(requestJsonWithError).mock.calls.map(([path]) => {
+        const params = new URL(String(path), 'http://localhost').searchParams
+        return [params.get('limit'), params.get('page')]
+      }),
+    ).toEqual([['2', '0'], ['2', '1'], ['2', '2']])
+    expect(options.getNextPageParam?.({ events: [] }, pages)).toBeUndefined()
+  } finally {
+    client.clear()
+  }
+})
+
+// Fetching another page preserves the order and visibility of previously loaded activities.
+test('keeps all loaded activities visible while fetching the next page', () => {
+  const olderEvent = { ...event, date: '2025-12-31T00:00:00Z' }
+  const fetchNextPage = jest.fn()
+  mockQuery.mockReturnValueOnce({
+    data: { pages: [{ events: [event] }, { events: [olderEvent] }], pageParams: [0, 1] },
+    isInitialLoading: false,
+    isFetchingNextPage: true,
+    hasNextPage: true,
+    fetchNextPage: fetchNextPage,
+    error: null,
+  })
+  const results: ReturnType<typeof useLibraryActivityHistory>[] = []
+  renderToStaticMarkup(createElement(() => {
+    results.push(useLibraryActivityHistory({ libraryId: 'library', enabled: true }))
+    return null
+  }))
+  expect(results[0]).toEqual({
+    activities: [event, olderEvent],
+    isLoading: false,
+    isFetchingNextPage: true,
+    hasNextPage: true,
+    fetchNextPage: fetchNextPage,
+    error: null,
+  })
+})

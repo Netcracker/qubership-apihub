@@ -69,6 +69,9 @@ Chart: **[`deploy/helm-templates/qubership-apihub/`](../deploy/helm-templates/qu
 | `qubershipApihubAgentsBackend.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the agents-backend pod. Same [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) contract for HTTPS outbound calls to APIHUB and remote agents. Set **`enabled: true`** and **`secretName`**. |
 | `qubershipApihubAgentsBackend.goMemLimit` | Pod env **`GOMEMLIMIT`**. Default **`205MiB`** (~80% of default **`resource.memory.limit`** `256Mi`). |
 
+The Helm value `qubershipApihubUi.env.apihubLibrariesBackendAddress` sets the UI pod environment variable
+`APIHUB_LIBRARIES_BACKEND_ADDRESS`. Its default is `qubership-apihub-libraries-backend:8080`.
+
 Default **`extensions`** URLs use cluster DNS (`http://qubership-api-linter-service:8080`, …); Compose substitutes
 **`host.docker.internal`** — keep both sides coherent.
 

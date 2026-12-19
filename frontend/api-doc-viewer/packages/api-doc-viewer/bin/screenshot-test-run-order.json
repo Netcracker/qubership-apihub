@@ -132,5 +132,9 @@
     "testRun": "graphql-compatibility-suite",
     "storybookTitle": "GraphQL Compatibility Suite",
     "compatibility": true
+  },
+  {
+    "testRun": "javaapi-suite",
+    "storybookTitle": "Java API Suite"
   }
 ]
