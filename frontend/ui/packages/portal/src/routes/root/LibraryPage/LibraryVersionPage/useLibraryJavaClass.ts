@@ -74,7 +74,7 @@ export function useLibraryClassChanges(
   previous: PreviousLibraryVersion | undefined,
   classId: string | undefined,
 ): LibraryClassChangesResult {
-  const { data, isLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
+  const { data, isInitialLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
     LibraryChangesDto | null,
     Error
   >({
@@ -93,7 +93,7 @@ export function useLibraryClassChanges(
     getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === PAGE_SIZE ? allPages.length : undefined),
   })
   useAutoFetchInfinitePages({
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     isFetchingNextPage: isFetchingNextPage,
     hasNextPage: hasNextPage,
     fetchNextPage: fetchNextPage,
@@ -114,7 +114,7 @@ export function useLibraryClassChanges(
   const hasPendingPages = !!hasNextPage && !error
   return {
     data: result,
-    isLoading: isLoading || isFetchingNextPage || hasPendingPages,
+    isLoading: isInitialLoading || isFetchingNextPage || hasPendingPages,
     error: error,
   }
 }
@@ -137,37 +137,10 @@ export function useLibraryJavaClass(
     previous,
     kind === 'diff' ? className : undefined,
   )
-  const result = useMemo((): LibraryJavaClassData | null | undefined => {
-    let document: LibraryJavaApiDocumentDto
-    let raw: LibraryJavaClassRaw
-    if (kind === 'report') {
-      if (details === undefined) {
-        return undefined
-      }
-      document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
-      raw = { class: details }
-    } else {
-      if (classChanges === undefined || details === undefined) {
-        return undefined
-      }
-      if (classChanges === null) {
-        return null
-      }
-      const { changes, nestedChanges = [] } = classChanges
-      if (!details && !changes.length && !nestedChanges.length) {
-        return null
-      }
-      document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
-      raw = { class: details, changes: changes, nestedChanges: nestedChanges }
-    }
-    return {
-      document: document,
-      javaClass: new JavaApiClassListBuilder({ source: document })
-        .build()
-        .find((item: JavaApiClassListItem) => item.className === className),
-      raw: raw,
-    }
-  }, [kind, details, classChanges, className])
+  const result = useMemo(
+    () => buildLibraryJavaClassData(kind, className, details, classChanges),
+    [kind, details, classChanges, className],
+  )
   const isLoading = isDetailsLoading || (kind === 'diff' && isChangesLoading)
   return {
     data: isLoading ? undefined : result,
@@ -196,5 +169,44 @@ async function getLibraryClassDetails(
       return null
     }
     throw error
+  }
+}
+
+function buildLibraryJavaClassData(
+  kind: JavaApiDocumentKind,
+  className: string,
+  details: LibraryClassDetailsResult['data'],
+  classChanges: LibraryClassChangesResult['data'],
+): LibraryJavaClassData | null | undefined {
+  if (details === undefined) {
+    return undefined
+  }
+  if (kind === 'report') {
+    const document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
+    return {
+      document: document,
+      javaClass: new JavaApiClassListBuilder({ source: document })
+        .build()
+        .find((item: JavaApiClassListItem) => item.className === className),
+      raw: { class: details },
+    }
+  }
+  if (classChanges === undefined) {
+    return undefined
+  }
+  if (classChanges === null) {
+    return null
+  }
+  const { changes, nestedChanges = [] } = classChanges
+  if (!details && !changes.length && !nestedChanges.length) {
+    return null
+  }
+  const document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
+  return {
+    document: document,
+    javaClass: new JavaApiClassListBuilder({ source: document })
+      .build()
+      .find((item: JavaApiClassListItem) => item.className === className),
+    raw: { class: details, changes: changes, nestedChanges: nestedChanges },
   }
 }

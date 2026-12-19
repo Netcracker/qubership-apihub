@@ -1,7 +1,7 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { Alert, Box, IconButton, Link, Skeleton, styled, Typography } from '@mui/material'
 import { type FC, useCallback, useMemo } from 'react'
-import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
+import { createPath, generatePath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
@@ -12,18 +12,19 @@ import { JsonRawSpecView } from '@netcracker/qubership-apihub-ui-shared/componen
 import {
   DOC_SPEC_VIEW_MODE,
   RAW_SPEC_VIEW_MODE,
+  type SpecViewMode,
 } from '@netcracker/qubership-apihub-ui-shared/components/SpecViewToggler'
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
+import { API_CHANGES_PAGE, LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
-import { useSpecViewMode } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/useSpecViewMode'
-import { API_CHANGES_PAGE } from '@portal/routes'
-import { useLibrary } from '@portal/routes/root/useLibrary'
 import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
-import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
+import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+import { useSpecViewMode } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/useSpecViewMode'
+import { useLibrary } from '@portal/routes/root/useLibrary'
 import {
   getJavaClassPageLink,
   getJavaReferenceLink,
@@ -34,6 +35,12 @@ import {
 import { ViewerBox, ViewerScrollBox } from './JavaClassStyled'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkBuilder'
+
+type JavaClassCompareBodyProps = ReturnType<typeof useLibraryJavaClass> & {
+  viewMode: SpecViewMode
+  classKey: { className: string }
+  navigationLinkBuilder: ReturnType<typeof useJavaClassNavigationLinkBuilder>
+}
 
 export const JavaClassPage: FC = () => {
   const { libraryId = '', versionId = '', className = '' } = useParams()
@@ -97,40 +104,15 @@ const JavaClassComparePage: FC = () => {
     )
   }
 
-  let content = <Alert severity="info">Java type not found.</Alert>
-  if (isLoading) {
-    content = <Skeleton variant="rectangular" height="100%" />
-  } else if (error) {
-    content = <Alert severity="error">{error.message}</Alert>
-  } else if (!data) {
-    content = (
-      <Alert severity="info">
-        Class details are not available for this version yet
-      </Alert>
-    )
-  } else if (javaClass) {
-    content = viewMode === RAW_SPEC_VIEW_MODE ? <JsonRawSpecView data={rawData} /> : (
-      <ViewerBox>
-        <ViewerScrollBox>
-          <JavaClassViewer
-            source={data.document}
-            classKey={classKey}
-            // A class removed in this version has no API Reference page to open, so its type names stay plain text
-            navigationLinkBuilder={rawData?.class ? navigationLinkBuilder : undefined}
-            navigationLinkComponent={DocViewerNavigationLink}
-          />
-        </ViewerScrollBox>
-      </ViewerBox>
-    )
-  }
-
   return (
     <PageLayout
       toolbar={
         <Toolbar
           breadcrumbs={
             <LibraryBreadcrumbs library={library}>
-              <Link component={NavLink} to={`/portal/libraries/${encodeURIComponent(libraryId)}`}>{library.name}</Link>
+              <Link component={NavLink} to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId })}>
+                {library.name}
+              </Link>
               <Link component={NavLink} to={getLibraryVersionPath(libraryId, versionId)}>{versionId}</Link>
             </LibraryBreadcrumbs>
           }
@@ -153,11 +135,61 @@ const JavaClassComparePage: FC = () => {
           )}
         />
       }
-      body={<BodyBox data-testid="JavaClassPage">{content}</BodyBox>}
+      body={
+        <BodyBox data-testid="JavaClassPage">
+          <JavaClassCompareBody
+            data={data}
+            isLoading={isLoading}
+            error={error}
+            viewMode={viewMode}
+            classKey={classKey}
+            navigationLinkBuilder={navigationLinkBuilder}
+          />
+        </BodyBox>
+      }
     />
   )
 }
 JavaClassComparePage.displayName = 'JavaClassComparePage'
+
+const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
+  data,
+  isLoading,
+  error,
+  viewMode,
+  classKey,
+  navigationLinkBuilder,
+}) => {
+  if (isLoading) {
+    return <Skeleton variant="rectangular" height="100%" />
+  }
+  if (error) {
+    return <Alert severity="error">{error.message}</Alert>
+  }
+  if (!data) {
+    return <Alert severity="info">Class details are not available for this version yet</Alert>
+  }
+  if (!data.javaClass) {
+    return <Alert severity="info">Java type not found.</Alert>
+  }
+  if (viewMode === RAW_SPEC_VIEW_MODE) {
+    return <JsonRawSpecView data={data.raw} />
+  }
+  return (
+    <ViewerBox>
+      <ViewerScrollBox>
+        <JavaClassViewer
+          source={data.document}
+          classKey={classKey}
+          // A class removed in this version has no API Reference page to open, so its type names stay plain text
+          navigationLinkBuilder={data.raw.class ? navigationLinkBuilder : undefined}
+          navigationLinkComponent={DocViewerNavigationLink}
+        />
+      </ViewerScrollBox>
+    </ViewerBox>
+  )
+}
+JavaClassCompareBody.displayName = 'JavaClassCompareBody'
 
 const ToolbarHeaderRow = styled(Box)(({ theme }) => ({
   display: 'flex',

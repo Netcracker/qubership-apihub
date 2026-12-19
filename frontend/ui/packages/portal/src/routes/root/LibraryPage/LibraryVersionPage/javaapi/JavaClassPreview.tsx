@@ -31,6 +31,15 @@ type JavaClassPreviewProps = Readonly<{
   maxWidthHeaderToolbar: number
 }>
 
+type JavaClassPreviewBodyProps = Readonly<
+  & Pick<ReturnType<typeof useLibraryJavaClass>, 'data' | 'error'>
+  & Pick<JavaClassPreviewProps, 'navigationLinkBuilder'>
+  & {
+    classKey: { className: string } | undefined
+    viewMode: SpecViewMode
+  }
+>
+
 export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreviewProps>(({
   libraryId,
   version,
@@ -47,29 +56,6 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
   )
   const [viewMode, setViewMode] = useState<SpecViewMode>(DOC_SPEC_VIEW_MODE)
   const classKey = useMemo(() => (className ? { className } : undefined), [className])
-  const rawData = data?.raw
-  let content = classKey && data && (
-    <ViewerBox data-testid="JavaApiClassViewer">
-      <ViewerScrollBox>
-        <JavaClassViewer
-          source={data.document}
-          classKey={classKey}
-          navigationLinkBuilder={navigationLinkBuilder}
-          navigationLinkComponent={DocViewerNavigationLink}
-          noHeading
-        />
-      </ViewerScrollBox>
-    </ViewerBox>
-  )
-  if (viewMode === RAW_SPEC_VIEW_MODE) {
-    content = <JsonRawSpecView data={rawData} />
-  }
-  if (details === null) {
-    content = <Alert severity="info">Java type not found.</Alert>
-  }
-  if (error) {
-    content = <Alert severity="error">{error.message}</Alert>
-  }
   return (
     <ContractPreviewPanel
       title={titleClass && (
@@ -86,8 +72,49 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
       maxWidthHeaderToolbar={maxWidthHeaderToolbar}
       data-testid="JavaClassPreview"
     >
-      {content}
+      <JavaClassPreviewBody
+        data={data}
+        error={error}
+        classKey={classKey}
+        viewMode={viewMode}
+        navigationLinkBuilder={navigationLinkBuilder}
+      />
     </ContractPreviewPanel>
   )
 })
 JavaClassPreview.displayName = 'JavaClassPreview'
+
+const JavaClassPreviewBody: FC<JavaClassPreviewBodyProps> = ({
+  data,
+  error,
+  classKey,
+  viewMode,
+  navigationLinkBuilder,
+}) => {
+  if (error) {
+    return <Alert severity="error">{error.message}</Alert>
+  }
+  if (data?.raw.class === null) {
+    return <Alert severity="info">Java type not found.</Alert>
+  }
+  if (viewMode === RAW_SPEC_VIEW_MODE) {
+    return <JsonRawSpecView data={data?.raw} />
+  }
+  if (!classKey || !data) {
+    return null
+  }
+  return (
+    <ViewerBox data-testid="JavaApiClassViewer">
+      <ViewerScrollBox>
+        <JavaClassViewer
+          source={data.document}
+          classKey={classKey}
+          navigationLinkBuilder={navigationLinkBuilder}
+          navigationLinkComponent={DocViewerNavigationLink}
+          noHeading
+        />
+      </ViewerScrollBox>
+    </ViewerBox>
+  )
+}
+JavaClassPreviewBody.displayName = 'JavaClassPreviewBody'

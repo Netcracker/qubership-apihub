@@ -28,7 +28,27 @@ import { JavaTypeFilter, useJavaTypeFilter } from './javaapi/JavaTypeFilter'
 import { getLibraryVersionPath } from './libraryVersion'
 import { useLibraryChanges, useLibraryChangesSummary } from './useLibraryChanges'
 
-export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo(({ version }) => {
+type LibraryChangesTabProps = Readonly<{
+  version: LibraryVersion
+}>
+
+type LibraryChangesBodyProps = Readonly<
+  & Pick<
+    ReturnType<typeof useLibraryChanges>,
+    'data' | 'isLoading' | 'error' | 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'
+  >
+  & {
+    libraryId: LibraryVersion['libraryId']
+    version: LibraryVersion['version']
+    previous: ReturnType<typeof getPreviousLibraryVersion>
+    summaryError: Error | null
+    filtersActive: boolean
+    prepareLinkFn: (javaClass: JavaApiClassListItem) => { pathname: string; search: string }
+    onLinkClick: () => void
+  }
+>
+
+export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) => {
   const [query] = useSearchParams()
   const previous = getPreviousLibraryVersion(query)
   const { data: changesSummary, error: summaryError } = useLibraryChangesSummary(
@@ -37,15 +57,16 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
     previous,
   )
   const [searchValue, setSearchValue] = useState('')
+  const trimmedSearchValue = searchValue.trim()
   const [javaType] = useJavaTypeFilter()
   const [severityFilters, setSeverityFilters] = useSeverityFiltersSearchParam()
-  const filtersActive = !!searchValue || !!javaType || severityFilters.length > 0
+  const filtersActive = !!trimmedSearchValue || !!javaType || severityFilters.length > 0
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useLibraryChanges(
     version.libraryId,
     version.version,
     previous,
     {
-      textFilter: searchValue.trim() || undefined,
+      textFilter: trimmedSearchValue || undefined,
       kinds: toLibraryClassKinds(javaType),
       severities: severityFilters.length ? severityFilters : undefined,
     },
@@ -53,7 +74,6 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
   const { hideFiltersPanel, toggleHideFiltersPanel } = usePortalPageSettingsContext()
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
-  const classes = data?.classes ?? []
   // the server compares with these defaults when the query names no other version
   const previousLibraryId = previous.previousLibraryId ?? version.libraryId
   const previousVersion = previous.previousVersion ?? version.previousVersion
@@ -68,30 +88,6 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
   const onLinkClick = useCallback((): void => {
     setBackwardLocation(current => ({ ...current, fromOperation: { pathname, search } }))
   }, [pathname, search, setBackwardLocation])
-
-  let body = (
-    <ListBox>
-      <JavaChangesTable
-        libraryId={version.libraryId}
-        version={version.version}
-        previous={previous}
-        classes={classes}
-        emptyMessage={filtersActive ? 'No changes match your filters.' : 'No changes'}
-        prepareLinkFn={prepareLinkFn}
-        onLinkClick={onLinkClick}
-        fetchNextPage={fetchNextPage}
-        hasNextPage={hasNextPage}
-        isNextPageFetching={isFetchingNextPage}
-      />
-    </ListBox>
-  )
-  if (isLoading) {
-    body = <LoadingIndicator />
-  } else if (error || summaryError) {
-    body = <Alert severity="error">{error?.message ?? summaryError?.message}</Alert>
-  } else if (!data) {
-    body = <Alert severity="info">No comparison has been computed for this version pair.</Alert>
-  }
 
   return (
     <RichFiltersLayout
@@ -128,9 +124,68 @@ export const LibraryChangesTab: FC<Readonly<{ version: LibraryVersion }>> = memo
           category={CATEGORY_OPERATION}
         />
       )}
-      body={body}
+      body={
+        <LibraryChangesBody
+          libraryId={version.libraryId}
+          version={version.version}
+          previous={previous}
+          data={data}
+          isLoading={isLoading}
+          error={error}
+          summaryError={summaryError}
+          filtersActive={filtersActive}
+          prepareLinkFn={prepareLinkFn}
+          onLinkClick={onLinkClick}
+          fetchNextPage={fetchNextPage}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+        />
+      }
       data-testid="LibraryChangesTab"
     />
   )
 })
 LibraryChangesTab.displayName = 'LibraryChangesTab'
+
+const LibraryChangesBody: FC<LibraryChangesBodyProps> = ({
+  libraryId,
+  version,
+  previous,
+  data,
+  isLoading,
+  error,
+  summaryError,
+  filtersActive,
+  prepareLinkFn,
+  onLinkClick,
+  fetchNextPage,
+  hasNextPage,
+  isFetchingNextPage,
+}) => {
+  if (isLoading) {
+    return <LoadingIndicator />
+  }
+  if (error || summaryError) {
+    return <Alert severity="error">{error?.message ?? summaryError?.message}</Alert>
+  }
+  if (!data) {
+    return <Alert severity="info">No comparison has been computed for this version pair.</Alert>
+  }
+  return (
+    <ListBox>
+      <JavaChangesTable
+        libraryId={libraryId}
+        version={version}
+        previous={previous}
+        classes={data.classes}
+        emptyMessage={filtersActive ? 'No changes match your filters.' : 'No changes'}
+        prepareLinkFn={prepareLinkFn}
+        onLinkClick={onLinkClick}
+        fetchNextPage={fetchNextPage}
+        hasNextPage={hasNextPage}
+        isNextPageFetching={isFetchingNextPage}
+      />
+    </ListBox>
+  )
+}
+LibraryChangesBody.displayName = 'LibraryChangesBody'

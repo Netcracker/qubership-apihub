@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { LibraryAvailableVersionsDto } from '@portal/entities/libraries'
-import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 
 const LIBRARY_AVAILABLE_VERSIONS_LIMIT = 100
+const EMPTY_VERSIONS: string[] = []
 
 type LibraryAvailableVersionsResult = {
   versions: string[]
@@ -38,7 +40,11 @@ export function useLibraryAvailableVersions(libraryId: Key, textFilter: string):
     refetchOnMount: 'always',
   })
 
-  return { versions: data?.versions.map(version => version.version) ?? [], isLoading: isFetching, error: error }
+  const versions = useMemo(
+    () => data?.versions.map(version => version.version) ?? EMPTY_VERSIONS,
+    [data],
+  )
+  return { versions: versions, isLoading: isFetching, error: error }
 }
 
 export function useRemoveLibraryAvailableVersions(libraryId: Key): RemoveLibraryAvailableVersions {
@@ -58,7 +64,7 @@ async function getLibraryAvailableVersions(
     limit: String(LIBRARY_AVAILABLE_VERSIONS_LIMIT),
     page: '0',
   })
-  return portalRequestJson<LibraryAvailableVersionsDto>(
+  return requestJsonWithError<LibraryAvailableVersionsDto>(
     `/libraries/${encodeURIComponent(libraryId)}/available-versions?${query}`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },

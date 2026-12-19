@@ -7,7 +7,7 @@ import {
   NON_BREAKING_CHANGE_SEVERITY,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 
-import type { LibraryChangesSummaryDto, LibraryClassDto } from '@portal/entities/libraries'
+import { type LibraryChangesSummaryDto, type LibraryClassKind, LibraryClassKinds } from '@portal/entities/libraries'
 import { CONTRACTS_PAGE } from '@portal/routes'
 import {
   getLibraryJavaClassPath,
@@ -51,6 +51,20 @@ export const JAVA_TYPE_FILTER_OPTIONS: readonly JavaTypeFilterValue[] = [
   'RECORD',
 ]
 
+const JAVA_TYPE_TO_LIBRARY_CLASS_KIND: Record<JavaTypeFilterValue, LibraryClassKind> = {
+  CLASS: LibraryClassKinds.CLASS,
+  INTERFACE: LibraryClassKinds.INTERFACE,
+  ENUM: LibraryClassKinds.ENUM,
+  ANNOTATION: LibraryClassKinds.ANNOTATION,
+  RECORD: LibraryClassKinds.RECORD,
+}
+
+export const NO_JAVA_CHANGES: JavaChangesSummary = {
+  [BREAKING_CHANGE_SEVERITY]: 0,
+  [NON_BREAKING_CHANGE_SEVERITY]: 0,
+  [ANNOTATION_CHANGE_SEVERITY]: 0,
+}
+
 const MEMBER_KIND_TITLES = [
   ['FIELD', 'field', 'fields'],
   ['CONSTRUCTOR', 'constructor', 'constructors'],
@@ -68,21 +82,8 @@ export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCount
   return parts.length > 0 ? parts.join(separator) : '—'
 }
 
-export function toLibraryClassKinds(javaType: JavaTypeFilterValue | undefined): LibraryClassDto['kind'][] | undefined {
-  switch (javaType) {
-    case 'CLASS':
-      return ['class']
-    case 'INTERFACE':
-      return ['interface']
-    case 'ENUM':
-      return ['enum']
-    case 'ANNOTATION':
-      return ['annotation']
-    case 'RECORD':
-      return ['record']
-    default:
-      return undefined
-  }
+export function toLibraryClassKinds(javaType: JavaTypeFilterValue | undefined): LibraryClassKind[] | undefined {
+  return javaType ? [JAVA_TYPE_TO_LIBRARY_CLASS_KIND[javaType]] : undefined
 }
 
 export function filterJavaClasses(
@@ -156,18 +157,12 @@ export function setPreviousLibraryVersion(query: URLSearchParams, previous?: Pre
   }
 }
 
-export const NO_JAVA_CHANGES: JavaChangesSummary = {
-  [BREAKING_CHANGE_SEVERITY]: 0,
-  [NON_BREAKING_CHANGE_SEVERITY]: 0,
-  [ANNOTATION_CHANGE_SEVERITY]: 0,
-}
-
 export function toChangesSummary(
   counts: Pick<LibraryChangesSummaryDto['changeCounts'], keyof JavaChangesSummary>,
 ): JavaChangesSummary {
   return {
-    [BREAKING_CHANGE_SEVERITY]: counts.breaking,
-    [NON_BREAKING_CHANGE_SEVERITY]: counts['non-breaking'],
-    [ANNOTATION_CHANGE_SEVERITY]: counts.annotation,
+    [BREAKING_CHANGE_SEVERITY]: counts[BREAKING_CHANGE_SEVERITY],
+    [NON_BREAKING_CHANGE_SEVERITY]: counts[NON_BREAKING_CHANGE_SEVERITY],
+    [ANNOTATION_CHANGE_SEVERITY]: counts[ANNOTATION_CHANGE_SEVERITY],
   }
 }

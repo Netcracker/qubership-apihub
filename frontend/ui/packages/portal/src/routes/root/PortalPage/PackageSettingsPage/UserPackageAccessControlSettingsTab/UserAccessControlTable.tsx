@@ -62,9 +62,14 @@ export const UserAccessControlTable: FC<UserAccessControlTableProps> = (props) =
   const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false)
   const [deleteConfirmationData, setDeleteConfirmationData] = useState<PackageMember | undefined>(undefined)
   const onChangePackageMemberRole = useCallback((userId: Key, roleId: Key, checked: boolean) => {
+    const member = packageMembers.find(item => item.user.id === userId)
+    const role = roles.find(item => item.key === roleId)
+    if (!member || !role) {
+      return
+    }
     onChangeRole(
-      packageMembers.find(member => member.user.id === userId)!,
-      roles.find(role => role.key === roleId)!,
+      member,
+      role,
       checked ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION,
     )
   }, [onChangeRole, packageMembers, roles])
@@ -238,7 +243,11 @@ export const UserAccessControlTable: FC<UserAccessControlTableProps> = (props) =
         title={`Remove ${deleteConfirmationData?.user.name} from the ${resourceName}?`}
         loading={isDeletingMember}
         confirmButtonName="Remove"
-        onConfirm={() => onDeleteMember(deleteConfirmationData!)}
+        onConfirm={() => {
+          if (deleteConfirmationData) {
+            onDeleteMember(deleteConfirmationData)
+          }
+        }}
         onCancel={() => setDeleteConfirmationOpen(false)}
       />
     </>

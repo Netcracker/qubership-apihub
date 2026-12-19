@@ -2,7 +2,6 @@ import { generatePath } from 'react-router'
 
 import {
   LIBRARY_ACTIVITY_EVENT_TYPES,
-  type LibraryActivityEventType,
   type LibraryActivityItemDto,
 } from '@portal/entities/libraryActivities'
 import {
@@ -15,7 +14,7 @@ import { LIBRARY_PAGE_PATH_PATTERN } from '../../../../routes'
 import { getLibraryVersionPath } from './libraryVersion'
 
 export function isKnownLibraryActivity(activity: LibraryActivityItemDto): boolean {
-  return LIBRARY_ACTIVITY_EVENT_TYPES.includes(activity.eventType as LibraryActivityEventType)
+  return LIBRARY_ACTIVITY_EVENT_TYPES.includes(activity.eventType)
 }
 
 export function getLibraryActivityMessage(activity: LibraryActivityItemDto): ActivityMessage {
@@ -82,6 +81,7 @@ export function getLibraryActivityMessage(activity: LibraryActivityItemDto): Act
       return { messageTemplate: `Changed the roles of ${memberName} to ${roleNames}` }
     }
     default:
+      activity satisfies never
       return EMPTY_ACTIVITY_MESSAGE
   }
 }

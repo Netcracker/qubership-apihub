@@ -15,7 +15,7 @@ import { AddIcon } from '@netcracker/qubership-apihub-ui-shared/icons/AddIcon'
 import { EditIcon } from '@netcracker/qubership-apihub-ui-shared/icons/EditIcon'
 
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
-import { API_CHANGES_PAGE } from '../../../../routes'
+import { API_CHANGES_PAGE } from '@portal/routes'
 import { LibraryBreadcrumbs } from '../LibraryBreadcrumbs'
 import {
   canManageLibraryVersion,

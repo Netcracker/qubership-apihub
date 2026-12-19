@@ -9,6 +9,8 @@ import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-api
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
+import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
+
 import { useLibrary } from '../useLibrary'
 import { LibraryBreadcrumbs } from './LibraryBreadcrumbs'
 import { getManageableVersionStatuses } from './libraryPermissions'
@@ -54,6 +56,7 @@ export const LibraryPage: FC = () => {
             data-testid="LibraryToolbar"
             breadcrumbs={<LibraryBreadcrumbs library={library} />}
             header={<ToolbarTitle value={library.name} />}
+            action={<LibrarySettingsButton libraryId={library.libraryId} visible />}
           />
         }
         body={
@@ -63,7 +66,7 @@ export const LibraryPage: FC = () => {
             data-testid="LibraryEmptyState"
             message={
               <EmptyLibrary as="main">
-                <EmptyLibraryMessage variant="inherit">The library is empty.</EmptyLibraryMessage>
+                <EmptyLibraryMessage variant="h5">The library is empty.</EmptyLibraryMessage>
                 <Button
                   variant="contained"
                   disabled={!getManageableVersionStatuses(library).length}
@@ -84,11 +87,7 @@ export const LibraryPage: FC = () => {
 LibraryPage.displayName = 'LibraryPage'
 
 const EmptyLibraryMessage = styled(Typography)(({ theme }) => ({
-  color: theme.palette.common.black,
-  fontFamily: theme.typography.fontFamily,
-  fontWeight: theme.typography.fontWeightMedium,
   fontSize: theme.typography.pxToRem(20),
-  lineHeight: theme.typography.h5.lineHeight,
 }))
 
 const EmptyLibrary = styled(Box)(({ theme }) => ({

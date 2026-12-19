@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useInfiniteQuery, type UseInfiniteQueryResult } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -9,58 +9,69 @@ import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
-import { normalizeSearchLimit, normalizeTopLevelWorkspace } from './libraryGlobalSearch'
+import { normalizeTopLevelWorkspace } from './libraryGlobalSearch'
 
 type LibrariesGlobalSearchOptions = {
   workspace?: Key
   textFilter: string
-  language?: LibrarySearchResultDto['language']
-  repository?: string
   enabled: boolean
   limit?: number
 }
 
 type LibrariesGlobalSearchResult =
   & Pick<UseInfiniteQueryResult<LibrarySearchResultsDto, Error>,
-    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error'>
-  & { libraries: LibrarySearchResultDto[]; isLoading: boolean }
+    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'>
+  & { libraries: LibrarySearchResultDto[]; isLoading: boolean; isFetchNextPageError: boolean }
 
 export function useLibrariesGlobalSearch({
-  workspace, textFilter, language, repository, enabled, limit = SEARCH_RESULTS_PAGE_SIZE,
+  workspace, textFilter, enabled, limit = SEARCH_RESULTS_PAGE_SIZE,
 }: LibrariesGlobalSearchOptions): LibrariesGlobalSearchResult {
   const librariesEnabled = useLibrariesEnabled()
   const normalizedWorkspace = normalizeTopLevelWorkspace(workspace)
   const normalizedTextFilter = textFilter.trim()
-  const normalizedRepository = repository?.trim() || undefined
-  const normalizedLimit = normalizeSearchLimit(limit)
-  const { data, isInitialLoading, fetchNextPage, isFetchingNextPage, hasNextPage, error } = useInfiniteQuery<
+  const isNextPageFetchRef = useRef(false)
+  const {
+    data,
+    isInitialLoading,
+    fetchNextPage: queryFetchNextPage,
+    isFetchingNextPage,
+    hasNextPage,
+    error,
+    refetch,
+  } = useInfiniteQuery<
     LibrarySearchResultsDto, Error
   >({
-    queryKey: ['libraries-global-search', normalizedWorkspace, normalizedTextFilter,
-      language, normalizedRepository, normalizedLimit],
-    enabled: librariesEnabled && enabled && !!normalizedWorkspace && !!normalizedTextFilter && normalizedLimit !== undefined,
-    queryFn: ({ pageParam = 0, signal }) => {
+    queryKey: ['libraries-global-search', normalizedWorkspace, normalizedTextFilter, limit],
+    enabled: librariesEnabled && enabled && !!normalizedWorkspace && !!normalizedTextFilter,
+    queryFn: ({ pageParam, signal }) => {
+      if (pageParam === undefined) {
+        isNextPageFetchRef.current = false
+      }
       const query = optionalSearchParams({
         workspace: { value: normalizedWorkspace },
         textFilter: { value: normalizedTextFilter },
-        language: { value: language },
-        repository: { value: normalizedRepository },
-        limit: { value: normalizedLimit },
-        page: { value: pageParam },
+        limit: { value: limit },
+        page: { value: pageParam ?? 0 },
       })
       return requestJsonWithError<LibrarySearchResultsDto>(
         `/search/libraries?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal,
       )
     },
-    getNextPageParam: (lastPage, allPages) => (lastPage.libraries.length === normalizedLimit ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage.libraries.length === limit ? allPages.length : undefined),
   })
+  const fetchNextPage = useCallback<typeof queryFetchNextPage>((options) => {
+    isNextPageFetchRef.current = true
+    return queryFetchNextPage(options)
+  }, [queryFetchNextPage])
   const libraries = useMemo(() => data?.pages.flatMap(page => page.libraries) ?? [], [data?.pages])
   return {
     libraries: libraries,
     isLoading: isInitialLoading,
     fetchNextPage: fetchNextPage,
     isFetchingNextPage: isFetchingNextPage,
+    isFetchNextPageError: !!error && isNextPageFetchRef.current,
     hasNextPage: hasNextPage,
     error: error,
+    refetch: refetch,
   }
 }

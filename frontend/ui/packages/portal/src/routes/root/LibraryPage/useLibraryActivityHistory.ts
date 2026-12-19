@@ -9,7 +9,8 @@ import type {
   LibraryActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
-import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 
 export const LIBRARY_ACTIVITY_HISTORY_QUERY_KEY = 'library-activity-history-query-key'
 
@@ -33,8 +34,8 @@ type LibraryActivityHistoryResult = {
 type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
 
 export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
-  const { libraryId, textFilter = '', types = [], limit = 100, enabled = false } = options
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
+  const { libraryId, textFilter = '', types = [], limit = 100, enabled } = options
+  const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
     LibraryActivityHistoryDto,
     Error
   >({
@@ -50,7 +51,7 @@ export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions
   const activities = useMemo(() => data?.pages.flatMap(page => page.events) ?? [], [data])
   return {
     activities: activities,
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     isFetchingNextPage: isFetchingNextPage,
     hasNextPage: hasNextPage,
     fetchNextPage: fetchNextPage,
@@ -75,7 +76,7 @@ async function fetchLibraryActivityHistory(
     limit: { value: options.limit },
     page: { value: options.page },
   })
-  return portalRequestJson<LibraryActivityHistoryDto>(
+  return requestJsonWithError<LibraryActivityHistoryDto>(
     `/libraries/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },

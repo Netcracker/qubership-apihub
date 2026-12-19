@@ -43,13 +43,17 @@ export const LibraryRows: FC<LibraryRowsProps> = (
               if (isUpdatingFavorite) {
                 return
               }
-              library.isFavorite ? disfavorLibrary(library.libraryId) : favorLibrary(library.libraryId)
+              if (library.isFavorite) {
+                disfavorLibrary(library.libraryId)
+              } else {
+                favorLibrary(library.libraryId)
+              }
             }}
           >
             <FavoriteIconButton
               isFavorite={library.isFavorite}
-              isFetching={isFavoring && favoringLibraryId === library.libraryId ||
-                isDisfavoring && disfavoringLibraryId === library.libraryId}
+              isFetching={(isFavoring && favoringLibraryId === library.libraryId) ||
+                (isDisfavoring && disfavoringLibraryId === library.libraryId)}
             />
           </IconButton>
         )

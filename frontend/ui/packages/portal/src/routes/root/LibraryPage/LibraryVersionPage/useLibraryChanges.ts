@@ -6,12 +6,13 @@ import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/enti
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import type {
-  LibraryChangedClassDto,
-  LibraryChangedClassesDto,
-  LibraryChangesDto,
-  LibraryChangesSummaryDto,
-  LibraryClassDto,
+import {
+  type LibraryChangedClassDto,
+  type LibraryChangedClassesDto,
+  type LibraryChangesDto,
+  type LibraryChangesSummaryDto,
+  type LibraryClassKind,
+  LibraryClassKinds,
 } from '@portal/entities/libraries'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
@@ -31,16 +32,16 @@ const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']
 
 type LibraryChangesFilters = {
   textFilter?: string
-  kinds?: readonly LibraryClassDto['kind'][]
+  kinds?: readonly LibraryClassKind[]
   severities?: readonly ChangeSeverity[]
 }
 
-const KIND_TO_TYPE_KIND: Record<LibraryClassDto['kind'], JavaApiTypeKind> = {
-  class: 'CLASS',
-  interface: 'INTERFACE',
-  enum: 'ENUM',
-  annotation: 'ANNOTATION',
-  record: 'RECORD',
+const KIND_TO_TYPE_KIND: Record<LibraryClassKind, JavaApiTypeKind> = {
+  [LibraryClassKinds.CLASS]: 'CLASS',
+  [LibraryClassKinds.INTERFACE]: 'INTERFACE',
+  [LibraryClassKinds.ENUM]: 'ENUM',
+  [LibraryClassKinds.ANNOTATION]: 'ANNOTATION',
+  [LibraryClassKinds.RECORD]: 'RECORD',
 }
 
 type LibraryChangesResult = {
@@ -207,9 +208,12 @@ async function getLibraryChanges<T extends object>(
     query.set('page', String(page))
   }
   setPreviousLibraryVersion(query, previous)
+  const queryString = query.toString()
+  const path = `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/${resource}`
+  const url = queryString ? `${path}?${queryString}` : path
   try {
     return await requestJsonWithError<T>(
-      `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/${resource}?${query}`,
+      url,
       { method: 'GET' },
       { basePath: LIBRARIES_API_BASE_PATH },
       signal,

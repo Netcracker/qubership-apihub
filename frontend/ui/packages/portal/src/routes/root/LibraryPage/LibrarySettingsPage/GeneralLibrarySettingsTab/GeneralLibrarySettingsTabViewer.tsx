@@ -82,7 +82,7 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
           }
           body={
             <>
-              {error && <Alert severity="error">{error.message}</Alert>}
+              {error && <Alert severity="error" sx={{ mb: 2 }}>{error.message}</Alert>}
               <Grid container spacing={3}>
                 <Grid item xs={12} md={6}>
                   <TitledValue title="Library Name" value={library.name} data-testid="LibraryNameContent" />
@@ -114,7 +114,7 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
                 <Grid item xs={12}>
                   <TitledValue
                     title="Library Visibility"
-                    value={library.defaultRole?.toLowerCase() === PRIVATE_PACKAGE_ROLE
+                    value={library.defaultRole === PRIVATE_PACKAGE_ROLE
                       ? 'Private'
                       : `Public (default role - ${roleLabel})`}
                     data-testid="PackageVisibilityContent"

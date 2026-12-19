@@ -13,6 +13,8 @@ import { useLibrariesEnabled } from './useLibrariesEnabled'
 import { PACKAGES_QUERY_KEY } from './usePackages'
 
 const LIBRARIES_QUERY_KEY = 'libraries'
+const EMPTY_LIBRARIES: MavenLibraryDto[] = []
+const EMPTY_GROUPS: Package[] = []
 
 type LibrariesOptions = {
   parentPackageId?: Key
@@ -48,7 +50,10 @@ export function useLibraries({
 }: UseLibrariesOptions): LibrariesQueryResult {
   const enabled = useLibrariesEnabled() && isEnabledByCaller
   const withDescendants = !!parentPackageId && includeDescendants
-  const { data: groups = [], isInitialLoading: areGroupsLoading, error: groupsError } = useQuery<Package[], Error>({
+  const { data: groups = EMPTY_GROUPS, isInitialLoading: areGroupsLoading, error: groupsError } = useQuery<
+    Package[],
+    Error
+  >({
     queryKey: [PACKAGES_QUERY_KEY, 'library-descendants', parentPackageId],
     queryFn: ({ signal }) => getDescendantGroups(parentPackageId!, signal),
     enabled: enabled && withDescendants,
@@ -73,16 +78,16 @@ export function useLibraries({
           textFilter: textFilter,
           lastReleaseVersionDetails: lastReleaseVersionDetails,
         },
-        withDescendants ? groups : [],
+        withDescendants ? groups : EMPTY_GROUPS,
         signal,
       ),
-    enabled: enabled && (!!parentPackageId || onlyFavorite) && (!withDescendants || !areGroupsLoading && !groupsError),
+    enabled: enabled && (!!parentPackageId || onlyFavorite) && (!withDescendants || (!areGroupsLoading && !groupsError)),
   })
 
   return {
-    libraries: data?.libraries ?? [],
-    groups: withDescendants ? groups : [],
-    isLoading: withDescendants && areGroupsLoading || isInitialLoading,
+    libraries: data?.libraries ?? EMPTY_LIBRARIES,
+    groups: withDescendants ? groups : EMPTY_GROUPS,
+    isLoading: (withDescendants && areGroupsLoading) || isInitialLoading,
     error: withDescendants ? groupsError ?? error : error,
   }
 }

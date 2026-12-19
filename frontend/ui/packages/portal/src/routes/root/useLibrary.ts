@@ -82,7 +82,7 @@ const selectLibrary = (data: MavenLibraryDto): MavenLibraryDto => ({
 })
 
 export function useLibrary(libraryId: Key | undefined): LibraryResult {
-  const { data, isLoading, error } = useQuery<MavenLibraryDto, Error>({
+  const { data, isInitialLoading, error } = useQuery<MavenLibraryDto, Error>({
     queryKey: libraryQueryKey(libraryId),
     select: selectLibrary,
     queryFn: ({ signal }) => getLibrary(libraryId!, signal),
@@ -91,7 +91,7 @@ export function useLibrary(libraryId: Key | undefined): LibraryResult {
 
   return {
     library: data,
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     error: error,
   }
 }
@@ -225,7 +225,7 @@ async function createLibrary(value: MavenLibraryCreateDto): Promise<MavenLibrary
 }
 
 async function updateLibrary(libraryId: Key, value: MavenLibraryUpdateDto): Promise<MavenLibraryDto> {
-  return portalRequestJson<MavenLibraryDto>(`/libraries/${encodeURIComponent(libraryId)}`, {
+  return requestJsonWithError<MavenLibraryDto>(`/libraries/${encodeURIComponent(libraryId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),

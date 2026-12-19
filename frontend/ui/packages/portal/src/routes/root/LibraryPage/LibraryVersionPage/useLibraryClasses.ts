@@ -3,25 +3,22 @@ import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
-import type { LibraryClassDto, LibraryClassesDto } from '@portal/entities/libraries'
+import type { LibraryClassDto, LibraryClassesDto, LibraryClassKind } from '@portal/entities/libraries'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 
 export const CLASSES_QUERY_KEY = 'library-classes'
 const PAGE_SIZE = 100
 
-type LibraryClassesResult = {
+type LibraryClassFilters = {
+  textFilter?: string
+  kinds?: readonly LibraryClassKind[]
+}
+
+type LibraryClassPagesResult = {
   data: readonly LibraryClassDto[] | undefined
   isLoading: boolean
   error: Error | null
-}
-
-type LibraryClassFilters = {
-  textFilter?: string
-  kinds?: readonly LibraryClassDto['kind'][]
-}
-
-type LibraryClassPagesResult = LibraryClassesResult & {
   fetchNextPage: () => void
   hasNextPage: boolean | undefined
   isFetchingNextPage: boolean
@@ -51,8 +48,9 @@ export function useLibraryClassPages(
     staleTime: Infinity,
     getNextPageParam: (lastPage, allPages) => (lastPage.classes.length === PAGE_SIZE ? allPages.length : undefined),
   })
+  const classes = useMemo(() => data?.pages.flatMap(page => page.classes), [data])
   return {
-    data: useMemo(() => data?.pages.flatMap(page => page.classes), [data]),
+    data: classes,
     fetchNextPage: fetchNextPage,
     hasNextPage: hasNextPage,
     isFetchingNextPage: isFetchingNextPage,

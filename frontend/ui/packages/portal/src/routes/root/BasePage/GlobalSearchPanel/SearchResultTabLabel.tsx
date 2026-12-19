@@ -2,34 +2,33 @@ import type { FC } from 'react'
 import { memo } from 'react'
 import { Box, CircularProgress } from '@mui/material'
 
-export type SearchResultTabLabelProps = {
+type SearchResultTabLabelProps = {
   label: string
-  results: readonly unknown[]
+  count: number
   isLoading: boolean
 }
 
 export const SearchResultTabLabel: FC<SearchResultTabLabelProps> = memo<SearchResultTabLabelProps>(({
   isLoading,
-  results,
+  count,
   label,
 }) => {
   return (
     <Box display="flex" gap={1}>
       <Box>{label}</Box>
       <>
-        {isLoading ? <CircularProgress size={14}/> : countSearchResult(results)}
+        {isLoading ? <CircularProgress size={14}/> : countSearchResult(count)}
       </>
     </Box>
   )
 })
 
 function countSearchResult(
-  value: readonly unknown[],
+  count: number,
 ): string | number | undefined {
-  const { length } = value
-  if (length === 0) {
+  if (count === 0) {
     return undefined
   }
 
-  return length > 99 ? '99+' : length
+  return count > 99 ? '99+' : count
 }

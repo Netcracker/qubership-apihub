@@ -14,13 +14,11 @@ export function useInvalidateLibraryJavaApi(): InvalidateLibraryJavaApi {
   const invalidateLibraryChanges = useInvalidateLibraryChanges()
   const invalidateLibraryClasses = useInvalidateLibraryClasses()
   return useCallback(async libraryId => {
-    const queryKeys = [
-      [LIBRARY_CLASS_QUERY_KEY, libraryId],
-    ]
+    const classQueryKey = [LIBRARY_CLASS_QUERY_KEY, libraryId]
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
-    queryKeys.forEach(queryKey => queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' }))
+    queryClient.removeQueries({ queryKey: classQueryKey, type: 'inactive' })
     await Promise.all([
-      ...queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })),
+      queryClient.invalidateQueries({ queryKey: classQueryKey }),
       invalidateLibraryChanges(libraryId),
       invalidateLibraryClasses(libraryId),
     ])

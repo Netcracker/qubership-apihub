@@ -19,6 +19,8 @@ import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
 import { fetchAllPages } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
+const EMPTY_VERSIONS: LibraryVersion[] = []
+
 type LibraryVersionsResult = {
   versions: LibraryVersion[]
   isLoading: boolean
@@ -64,16 +66,16 @@ export function useLibraryVersions(libraryId: Key, enabled = true): LibraryVersi
     enabled: enabled && !!libraryId,
   })
 
-  return { versions: data?.versions ?? [], isLoading: isInitialLoading, error: error }
+  return { versions: data?.versions ?? EMPTY_VERSIONS, isLoading: isInitialLoading, error: error }
 }
 
 export function useLibraryVersion(libraryId: Key, versionId: string): LibraryVersionResult {
-  const { data, isLoading, error } = useQuery<LibraryVersion, Error>({
+  const { data, isInitialLoading, error } = useQuery<LibraryVersion, Error>({
     queryKey: [...libraryVersionQueryPrefix(libraryId), versionId],
     queryFn: ({ signal }) => getLibraryVersion(libraryId, versionId, signal),
     enabled: !!libraryId && !!versionId,
   })
-  return { version: data, isLoading: isLoading, error: error }
+  return { version: data, isLoading: isInitialLoading, error: error }
 }
 
 export function useInvalidateLibraryVersions(libraryId: Key): InvalidateLibraryVersions {

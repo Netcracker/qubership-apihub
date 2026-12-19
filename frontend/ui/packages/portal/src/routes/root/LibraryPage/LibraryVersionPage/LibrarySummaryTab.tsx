@@ -7,11 +7,11 @@ import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/Body
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
 import { CustomChip } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
+import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 import { PrincipalView } from '@netcracker/qubership-apihub-ui-shared/components/PrincipalView'
 import { CopyIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CopyIcon'
 
-import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { ContractsSummary } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/ContractsSummary'
 import { SummaryPanels } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/SummaryTab/SummaryPanel'
@@ -36,21 +36,25 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
   const renderChangeCounts = (): ReactNode => {
     // Like the package: no previous version means no comparison, shown as zero changes. The disabled query
     // reports isLoading, so it is not consulted then.
-    if (version.previousVersion) {
-      if (error) {
-        return EMPTY_VALUE
-      }
-      if (isLoading) {
-        return LOADING_VALUE
-      }
+    if (!version.previousVersion) {
+      return (
+        <Box display="flex" alignItems="center">
+          <Changes value={NO_JAVA_CHANGES} mode="compact" zeroView />
+        </Box>
+      )
     }
-    const counts = version.previousVersion ? changesSummary : NO_JAVA_CHANGES
-    if (!counts) {
+    if (error) {
+      return EMPTY_VALUE
+    }
+    if (isLoading) {
+      return LOADING_VALUE
+    }
+    if (!changesSummary) {
       return EMPTY_VALUE
     }
     return (
       <Box display="flex" alignItems="center">
-        <Changes value={counts} mode="compact" zeroView />
+        <Changes value={changesSummary} mode="compact" zeroView />
       </Box>
     )
   }
@@ -139,7 +143,7 @@ export const LibrarySummaryTab: FC<LibraryVersionPageProps> = memo<LibraryVersio
               ))}
             </VersionMetrics>
           </VersionSummary>
-          {error && <Alert severity="error">{error.message}</Alert>}
+          {error && <Alert severity="error" sx={{ mt: 2 }}>{error.message}</Alert>}
           <JavaSummary data-testid="LibraryJavaSummary">
             <ContractsSummary>
               <SummarySection>

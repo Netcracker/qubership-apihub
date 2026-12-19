@@ -2,7 +2,7 @@ import MenuOutlinedIcon from '@mui/icons-material/MenuOutlined'
 import { Alert } from '@mui/material'
 import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { type Path, useSearchParams } from 'react-router'
 
 import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -40,7 +40,24 @@ const VIEW_OPTIONS = [
 ]
 const SUBPAGE_MARGIN = 24
 
-export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = memo(({ version }) => {
+type LibraryReferenceTabProps = Readonly<{ version: LibraryVersion }>
+
+type LibraryReferenceBodyProps = Readonly<{
+  version: LibraryVersion
+  isLoading: boolean
+  error: Error | null
+  viewMode: Key
+  classes: ReadonlyArray<JavaApiClassListItem>
+  fetchNextPage: () => void
+  hasNextPage: boolean | undefined
+  isNextPageFetching: boolean
+  prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+  previewSize: number
+  onResize: ResizeCallback
+  maxPreviewWidth: number
+}>
+
+export const LibraryReferenceTab: FC<LibraryReferenceTabProps> = memo(({ version }) => {
   const [searchValue, setSearchValue] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)
@@ -77,9 +94,9 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
   const targetName = selectedName !== revealedName ? selectedName : null
   const loadedTarget = classes.find(({ className }) => className === selectedName)
   const { data: targetDetails } = useLibraryClassDetails(
-    loadedTarget ? undefined : version.libraryId,
+    loadedTarget || !targetName ? undefined : version.libraryId,
     version.version,
-    selectedName ?? undefined,
+    targetName ?? undefined,
   )
   const target = useMemo(
     () => loadedTarget ?? (targetDetails ? toLibraryClassListItems([targetDetails])[0] : undefined),
@@ -122,42 +139,13 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
     toggleOperationsViewMode(value)
   }
   // Save the drawn width: the list bounds can clamp the preview away from its saved size
-  const onResize: ResizeCallback = (_, __, element) => togglePreviewSize(element.offsetWidth)
-  const maxPreviewWidth = bodyWidth !== undefined
-    ? bodyWidth - SUBPAGE_MARGIN
-    : NAVIGATION_MAX_WIDTH
-
-  let body = (
-    <ListBox>
-      <JavaClassListView
-        classes={classes}
-        prepareLinkFn={prepareLinkFn}
-        fetchNextPage={fetchNextPage}
-        hasNextPage={hasNextPage}
-        isNextPageFetching={isFetchingNextPage}
-      />
-    </ListBox>
+  const onResize: ResizeCallback = useCallback(
+    (_, __, element) => togglePreviewSize(element.offsetWidth),
+    [togglePreviewSize],
   )
-  if (isLoading) {
-    body = <LoadingIndicator />
-  } else if (error) {
-    body = <Alert severity="error">{error.message}</Alert>
-  } else if (viewMode === DETAILED_OPERATIONS_VIEW_MODE) {
-    body = (
-      <JavaClassListWithPreview
-        libraryId={version.libraryId}
-        version={version.version}
-        classes={classes}
-        fetchNextPage={fetchNextPage}
-        hasNextPage={hasNextPage}
-        isNextPageFetching={isFetchingNextPage}
-        prepareLinkFn={prepareLinkFn}
-        initialSize={previewSize}
-        handleResize={onResize}
-        maxPreviewWidth={maxPreviewWidth}
-      />
-    )
-  }
+  const maxPreviewWidth = bodyWidth !== undefined
+    ? Math.max(0, bodyWidth - SUBPAGE_MARGIN)
+    : NAVIGATION_MAX_WIDTH
 
   return (
     <RichFiltersLayout
@@ -174,9 +162,74 @@ export const LibraryReferenceTab: FC<Readonly<{ version: LibraryVersion }>> = me
       onOperationsViewChange={onViewChange}
       hideExport
       bodyRef={bodyRef}
-      body={body}
+      body={
+        <LibraryReferenceBody
+          version={version}
+          isLoading={isLoading}
+          error={error}
+          viewMode={viewMode}
+          classes={classes}
+          fetchNextPage={fetchNextPage}
+          hasNextPage={hasNextPage}
+          isNextPageFetching={isFetchingNextPage}
+          prepareLinkFn={prepareLinkFn}
+          previewSize={previewSize}
+          onResize={onResize}
+          maxPreviewWidth={maxPreviewWidth}
+        />
+      }
       data-testid="LibraryReferenceTab"
     />
   )
 })
 LibraryReferenceTab.displayName = 'LibraryReferenceTab'
+
+const LibraryReferenceBody: FC<LibraryReferenceBodyProps> = ({
+  version,
+  isLoading,
+  error,
+  viewMode,
+  classes,
+  fetchNextPage,
+  hasNextPage,
+  isNextPageFetching,
+  prepareLinkFn,
+  previewSize,
+  onResize,
+  maxPreviewWidth,
+}) => {
+  if (isLoading) {
+    return <LoadingIndicator />
+  }
+  if (error) {
+    return <Alert severity="error">{error.message}</Alert>
+  }
+  if (viewMode === DETAILED_OPERATIONS_VIEW_MODE) {
+    return (
+      <JavaClassListWithPreview
+        libraryId={version.libraryId}
+        version={version.version}
+        classes={classes}
+        fetchNextPage={fetchNextPage}
+        hasNextPage={hasNextPage}
+        isNextPageFetching={isNextPageFetching}
+        prepareLinkFn={prepareLinkFn}
+        initialSize={previewSize}
+        handleResize={onResize}
+        maxPreviewWidth={maxPreviewWidth}
+      />
+    )
+  }
+  return (
+    <ListBox>
+      <JavaClassListView
+        classes={classes}
+        prepareLinkFn={prepareLinkFn}
+        fetchNextPage={fetchNextPage}
+        hasNextPage={hasNextPage}
+        isNextPageFetching={isNextPageFetching}
+      />
+    </ListBox>
+  )
+}
+LibraryReferenceBody.displayName = 'LibraryReferenceBody'

@@ -7,11 +7,11 @@ import { ApiIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ApiIcon'
 import { ComparisonIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ComparisonIcon'
 import { ServicesIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ServicesIcon'
 
+import { API_CHANGES_PAGE, CONTRACTS_PAGE, OVERVIEW_PAGE } from '@portal/routes'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
 import { API_CHANGES_NO_PREVIOUS_VERSION_TOOLTIP } from '@portal/routes/root/PortalPage/VersionPage/VersionTabApiTypes/buildVersionTabsApiTypesState'
-import { API_CHANGES_PAGE, CONTRACTS_PAGE, OVERVIEW_PAGE } from '../../../../routes'
+import { getPreviousLibraryVersion, setPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryVersionPath } from './libraryVersion'
-import { PREVIOUS_LIBRARY_ID_SEARCH_PARAM, PREVIOUS_VERSION_SEARCH_PARAM } from './javaapi/javaApi'
 
 type LibraryVersionNavigationMenuProps = Readonly<{
   // as in the package menu: a version without a previous version has no API changes
@@ -31,14 +31,12 @@ export const LibraryVersionNavigationMenu: FC<LibraryVersionNavigationMenuProps>
   }), [libraryId, versionId])
   const navigateAndSelect = useCallback((menuItemId: string): void => {
     const pathToNavigate = pagePathsMap[menuItemId]
-    const comparisonParams = new URLSearchParams()
-    for (const param of [PREVIOUS_LIBRARY_ID_SEARCH_PARAM, PREVIOUS_VERSION_SEARCH_PARAM]) {
-      const value = searchParams.get(param)
-      if (value !== null) {
-        comparisonParams.set(param, value)
-      }
+    if (!pathToNavigate) {
+      return
     }
-    pathToNavigate && navigate({ pathname: pathToNavigate, search: comparisonParams.toString() })
+    const comparisonParams = new URLSearchParams()
+    setPreviousLibraryVersion(comparisonParams, getPreviousLibraryVersion(searchParams))
+    navigate({ pathname: pathToNavigate, search: comparisonParams.toString() })
   }, [navigate, pagePathsMap, searchParams])
   const sidebarMenuItems = useMemo((): SidebarMenu[] => [
     {

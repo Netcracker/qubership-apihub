@@ -1,4 +1,9 @@
 import type { JavaApiChangeRow } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type {
+  ANNOTATION_CHANGE_SEVERITY,
+  BREAKING_CHANGE_SEVERITY,
+  NON_BREAKING_CHANGE_SEVERITY,
+} from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackagePermission } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 import type { PackageSummary } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
@@ -178,9 +183,19 @@ export type LibraryTypeLinkDto = Readonly<{
   kind?: LibraryClassDto['kind']
 }>
 
+export const LibraryClassKinds = {
+  CLASS: 'class',
+  INTERFACE: 'interface',
+  ENUM: 'enum',
+  ANNOTATION: 'annotation',
+  RECORD: 'record',
+} as const
+
+export type LibraryClassKind = typeof LibraryClassKinds[keyof typeof LibraryClassKinds]
+
 export type LibraryClassDto = Readonly<{
   classId: string
-  kind: 'class' | 'interface' | 'enum' | 'annotation' | 'record'
+  kind: LibraryClassKind
   qualifiedName: string
   packageName?: string
   modifiers: JavaModifier[]
@@ -232,13 +247,33 @@ export type LibraryClassDetailsDto =
     nestedClasses: readonly { classId: string; kind: LibraryClassDto['kind'] }[]
   }>
 
+export const LibraryChangeStatuses = {
+  ADDED: 'added',
+  REMOVED: 'removed',
+  CHANGED: 'changed',
+} as const
+
+export type LibraryChangeStatus = typeof LibraryChangeStatuses[keyof typeof LibraryChangeStatuses]
+
+export const LibraryChangeTypes = {
+  ...LibraryChangeStatuses,
+  DEPRECATED: 'deprecated',
+} as const
+
+export type LibraryChangeType = typeof LibraryChangeTypes[keyof typeof LibraryChangeTypes]
+
+export type LibraryChangeSeverity =
+  | typeof BREAKING_CHANGE_SEVERITY
+  | typeof NON_BREAKING_CHANGE_SEVERITY
+  | typeof ANNOTATION_CHANGE_SEVERITY
+
 export type LibraryChangeDto = JavaApiChangeRow
 
 export type LibraryNestedClassChangeDto = Readonly<{
   classId: string
   kind: LibraryClassDto['kind']
-  status: 'added' | 'removed' | 'changed'
-  severity: LibraryChangeDto['severity']
+  status: LibraryChangeStatus
+  severity: LibraryChangeSeverity
 }>
 
 export type LibraryChangesSummaryDto = Readonly<{
@@ -247,14 +282,14 @@ export type LibraryChangesSummaryDto = Readonly<{
   version: string
   previousLibraryId: Key
   previousVersion: string
-  changeCounts: Readonly<Record<'breaking' | 'non-breaking' | 'annotation', number>>
-  changeTypeCounts: Readonly<Record<'added' | 'removed' | 'changed' | 'deprecated', number>>
+  changeCounts: Readonly<Record<LibraryChangeSeverity, number>>
+  changeTypeCounts: Readonly<Record<LibraryChangeType, number>>
 }>
 
 export type LibraryChangedClassDto = Readonly<{
   classId: string
   kind: LibraryClassDto['kind']
-  status: 'added' | 'removed' | 'changed'
+  status: LibraryChangeStatus
   changeCounts: LibraryChangesSummaryDto['changeCounts']
   memberCounts: Readonly<{ methods: number; constructors: number; fields: number }>
 }>

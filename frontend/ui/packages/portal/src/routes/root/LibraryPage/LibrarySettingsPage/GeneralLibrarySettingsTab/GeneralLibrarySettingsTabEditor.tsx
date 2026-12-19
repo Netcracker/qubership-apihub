@@ -8,7 +8,7 @@ import { PRIVATE_PACKAGE_ROLE, PUBLIC_PACKAGE_ROLE } from '@netcracker/qubership
 import { filterChangedFormFields } from '@netcracker/qubership-apihub-ui-shared/utils/react-hook-form'
 
 import { TitledValue } from '@portal/components/TitledValue'
-import type { MavenLibraryUpdateDto } from '@portal/entities/libraries'
+import type { MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { useUpdateLibrary } from '@portal/routes/root/useLibrary'
 import { usePackage } from '@portal/routes/root/usePackage'
@@ -22,13 +22,7 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
     const { control, handleSubmit, reset, formState: { isDirty, dirtyFields } } = useForm<
       Required<MavenLibraryUpdateDto>
     >({
-      defaultValues: {
-        name: library.name,
-        description: library.description ?? '',
-        defaultRole: library.defaultRole?.toLowerCase() === PRIVATE_PACKAGE_ROLE
-          ? PRIVATE_PACKAGE_ROLE
-          : PUBLIC_PACKAGE_ROLE,
-      },
+      defaultValues: toLibraryFormValues(library),
     })
     const { updateLibrary, isLoading, isSuccess, error } = useUpdateLibrary(library.libraryId)
     const showSuccessNotification = useShowSuccessNotification()
@@ -41,14 +35,8 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
     }, [isSuccess, onCancel, showSuccessNotification])
 
     useEffect(() => {
-      reset({
-        name: library.name,
-        description: library.description ?? '',
-        defaultRole: library.defaultRole?.toLowerCase() === PRIVATE_PACKAGE_ROLE
-          ? PRIVATE_PACKAGE_ROLE
-          : PUBLIC_PACKAGE_ROLE,
-      })
-    }, [library.name, library.description, library.defaultRole, reset])
+      reset(toLibraryFormValues(library))
+    }, [library, reset])
 
     return (
       <BodyCard
@@ -83,10 +71,18 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
             component="form"
             id="library-settings-form"
             onSubmit={handleSubmit(value => {
-              updateLibrary(filterChangedFormFields({ ...value, name: value.name.trim() }, dirtyFields))
+              const changedFields = filterChangedFormFields({ ...value, name: value.name.trim() }, dirtyFields)
+              if (changedFields.name === library.name) {
+                delete changedFields.name
+              }
+              if (Object.keys(changedFields).length === 0) {
+                onCancel()
+                return
+              }
+              updateLibrary(changedFields)
             })}
           >
-            {error && <Alert severity="error">{error.message}</Alert>}
+            {error && <Alert severity="error" sx={{ mb: 2 }}>{error.message}</Alert>}
             <Grid container spacing={3}>
               <Grid item xs={12} md={6}>
                 <Controller
@@ -185,3 +181,11 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
 GeneralLibrarySettingsTabEditor.displayName = 'GeneralLibrarySettingsTabEditor'
 
 const EditorActions = styled(Box)(({ theme }) => ({ display: 'flex', gap: theme.spacing(1) }))
+
+function toLibraryFormValues(library: MavenLibraryDto): Required<MavenLibraryUpdateDto> {
+  return {
+    name: library.name,
+    description: library.description ?? '',
+    defaultRole: library.defaultRole === PRIVATE_PACKAGE_ROLE ? PRIVATE_PACKAGE_ROLE : PUBLIC_PACKAGE_ROLE,
+  }
+}

@@ -29,7 +29,7 @@ type LibraryActivityParams = {
   create_library: undefined
   delete_library: undefined
   patch_library_meta: Readonly<{
-    libraryMeta: string[]
+    libraryMeta: readonly string[]
     oldName?: string
     newName?: string
     oldDescription?: string
@@ -40,11 +40,11 @@ type LibraryActivityParams = {
   import_version: Readonly<{ version: string; status: VersionStatus; previousVersion?: string }>
   patch_version_meta: Readonly<{
     version: string
-    versionMeta: string[]
+    versionMeta: readonly string[]
     oldStatus?: VersionStatus
     newStatus?: VersionStatus
-    oldVersionLabels?: string[]
-    newVersionLabels?: string[]
+    oldVersionLabels?: readonly string[]
+    newVersionLabels?: readonly string[]
   }>
   delete_version: Readonly<{ version: string; status: VersionStatus }>
   grant_role: LibraryActivityMemberParams
@@ -76,17 +76,20 @@ type LibraryActivityPrincipalDto =
   & Omit<Extract<Principal, { type: 'user' }>, 'type'>
   & Readonly<{ type: 'user' | 'apiKey' }>
 
+type LibraryActivityItemBaseDto = Readonly<{
+  date: string
+  principal: LibraryActivityPrincipalDto
+  libraryId: Key
+  libraryName: string
+}>
+
 export type LibraryActivityItemDto = {
   [Event in LibraryActivityEventType]:
-    & Readonly<{
-      date: string
-      principal: LibraryActivityPrincipalDto
-      libraryId: Key
-      libraryName: string
-      eventType: Event
-    }>
-    & (LibraryActivityParams[Event] extends undefined ? Readonly<{ params?: undefined }>
+    & LibraryActivityItemBaseDto
+    & Readonly<{ eventType: Event }>
+    & (LibraryActivityParams[Event] extends undefined
+      ? Readonly<{ params?: undefined }>
       : Readonly<{ params: LibraryActivityParams[Event] }>)
 }[LibraryActivityEventType]
 
-export type LibraryActivityHistoryDto = Readonly<{ events: LibraryActivityItemDto[] }>
+export type LibraryActivityHistoryDto = Readonly<{ events: readonly LibraryActivityItemDto[] }>

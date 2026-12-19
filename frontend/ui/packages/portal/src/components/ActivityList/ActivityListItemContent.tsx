@@ -1,5 +1,5 @@
 import { Box, Link, Typography } from '@mui/material'
-import { type FC, useMemo } from 'react'
+import { type FC, Fragment, useMemo } from 'react'
 import { NavLink } from 'react-router'
 
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
@@ -21,33 +21,25 @@ export const ActivityListItemContent: FC<ActivityListItemContentProps> = ({ date
       return messageTemplate
     }
 
-    const templateAsArray = messageTemplate.split(LINK_PLACEHOLDER)
+    return messageTemplate.split(LINK_PLACEHOLDER).map((templateItem, index) => {
+      if (index === 0) {
+        return <Fragment key={index}>{templateItem}</Fragment>
+      }
 
-    let element = <></>
-    for (let i = 0, linksHandled = 0; i < templateAsArray.length; i++) {
-      const templateItem = templateAsArray[i]
-      let linkElement = null
-      if (i > 0) {
-        const link = links?.[linksHandled]
-        if (!link) {
-          throw new Error('Links array is incompatible with message template')
-        }
-        linkElement = (
-          <Link component={NavLink} to={{ pathname: link.path }} style={{}}>
+      const link = links[index - 1]
+      if (!link) {
+        throw new Error('Links array is incompatible with message template')
+      }
+
+      return (
+        <Fragment key={index}>
+          <Link component={NavLink} to={{ pathname: link.path }}>
             {link.displayName}
           </Link>
-        )
-        linksHandled++
-      }
-      element = (
-        <>
-          {element}
-          {linkElement}
           {templateItem}
-        </>
+        </Fragment>
       )
-    }
-    return element
+    })
   }, [message])
 
   return (

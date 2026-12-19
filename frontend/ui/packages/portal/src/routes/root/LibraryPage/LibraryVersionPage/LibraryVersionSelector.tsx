@@ -60,41 +60,40 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
         endIcon={<KeyboardArrowDownOutlinedIcon />}
       >
         <VersionTitle version={version.version} revision={undefined} latestRevision />
-        <MenuButtonItems
-          anchorEl={anchor}
-          open={!!anchor}
-          onClick={event => event.stopPropagation()}
-          onClose={onClose}
-        >
-          <SelectorContent>
-            <TabContext value={activeTab}>
-              <TabList sx={{ mb: 1, gridArea: 'tabs' }} onChange={(_, value) => setActiveTab(value)}>
-                <Tab label="Release" value={RELEASE_VERSION_STATUS} data-testid="ReleaseButton" />
-                <Tab label="Draft" value={DRAFT_VERSION_STATUS} data-testid="DraftButton" />
-              </TabList>
-              <VersionsPanel value={activeTab}>
-                {error ? <Alert severity="error">{error.message}</Alert> : (
-                  <Placeholder
-                    invisible={options.length > 0 || isLoading}
-                    area={NAVIGATION_PLACEHOLDER_AREA}
-                    message={searchValue ? NO_SEARCH_RESULTS : 'No versions to display'}
-                  >
-                    <VersionsTable
-                      value={options}
-                      sortBy={activeTab === RELEASE_VERSION_STATUS ? SORT_BY_VERSION : SORT_BY_FIRST_PUBLISHED_AT}
-                      onClickVersion={onClickVersion}
-                      isLoading={isLoading}
-                    />
-                  </Placeholder>
-                )}
-              </VersionsPanel>
-            </TabContext>
-            <Box gridArea="searchbar" sx={{ mb: 1 }}>
-              <SearchBar value={searchValue} onValueChange={setSearchValue} data-testid="VersionSearchBar" />
-            </Box>
-          </SelectorContent>
-        </MenuButtonItems>
       </SelectorButton>
+      <MenuButtonItems
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={onClose}
+      >
+        <SelectorContent>
+          <TabContext value={activeTab}>
+            <TabList sx={{ mb: 1, gridArea: 'tabs' }} onChange={(_, value) => setActiveTab(value)}>
+              <Tab label="Release" value={RELEASE_VERSION_STATUS} data-testid="ReleaseButton" />
+              <Tab label="Draft" value={DRAFT_VERSION_STATUS} data-testid="DraftButton" />
+            </TabList>
+            <VersionsPanel value={activeTab}>
+              {error ? <Alert severity="error">{error.message}</Alert> : (
+                <Placeholder
+                  invisible={options.length > 0 || isLoading}
+                  area={NAVIGATION_PLACEHOLDER_AREA}
+                  message={searchValue ? NO_SEARCH_RESULTS : 'No versions to display'}
+                >
+                  <VersionsTable
+                    value={options}
+                    sortBy={activeTab === RELEASE_VERSION_STATUS ? SORT_BY_VERSION : SORT_BY_FIRST_PUBLISHED_AT}
+                    onClickVersion={onClickVersion}
+                    isLoading={isLoading}
+                  />
+                </Placeholder>
+              )}
+            </VersionsPanel>
+          </TabContext>
+          <Box gridArea="searchbar" sx={{ mb: 1 }}>
+            <SearchBar value={searchValue} onValueChange={setSearchValue} data-testid="VersionSearchBar" />
+          </Box>
+        </SelectorContent>
+      </MenuButtonItems>
     </Selector>
   )
 })

@@ -23,6 +23,7 @@ import { VersionStatusChip } from '@netcracker/qubership-apihub-ui-shared/compon
 import {
   getPreviousVersionStatuses,
   isPreviousVersionStatusAllowed,
+  PUBLISH_STATUSES,
   RELEASE_PREVIOUS_VERSION_REQUIRED_MESSAGE,
   RELEASE_VERSION_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
@@ -77,7 +78,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
     const [isPublishing, isPublished, isPublishError, publicationError, publishedVersion] =
       useLibraryVersionPublicationStatus(libraryId, buildId)
     const isPublishInProgress = isPublishStarting ||
-      isPublishStartedSuccessfully && !isPublished && !isPublishError ||
+      (isPublishStartedSuccessfully && !isPublished && !isPublishError) ||
       isPublishing
     const { control, handleSubmit, setValue, getValues, setError, clearErrors } = useForm<
       LibraryVersionImportDto
@@ -306,7 +307,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                   <MenuItem key={status} value={status}>
                     <VersionStatusChip
                       status={status}
-                      label={status === RELEASE_VERSION_STATUS ? 'Release' : 'Draft'}
+                      label={PUBLISH_STATUSES.get(status)}
                     />
                   </MenuItem>
                 ))}
