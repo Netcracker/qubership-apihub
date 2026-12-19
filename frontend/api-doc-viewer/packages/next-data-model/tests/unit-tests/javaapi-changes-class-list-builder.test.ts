@@ -5,8 +5,10 @@ import {
 import { JavaApiClassListBuilder } from '../../src/building-service/javaapi/class-list/builder'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
-describe('JavaApiChangesClassListBuilder', () => {
+describe('Java API class lists from change rows', () => {
+  // The row change type supplies the action when status and change codes are missing or empty.
   describe.each(['omitted', 'empty'] as const)('with %s status and change types', fields => {
+    // Each row retains its description and severity count, including deprecation changes.
     it.each([
       ['added', 'CLASS', undefined, 'added', "[Added] class 'Order'"],
       ['removed', 'CLASS', undefined, 'removed', "[Removed] class 'Order'"],
@@ -31,6 +33,7 @@ describe('JavaApiChangesClassListBuilder', () => {
       }])
     })
 
+    // A modified type without its own change details contributes no class entry.
     it('omits an inherited type change resolved from a changed row', () => {
       const details: JavaApiChangeRow['details'] = {
         elementType: 'CLASS',
@@ -45,6 +48,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     })
   })
 
+  // Either the element type or the row kind identifies an added record.
   it.each([
     ['RECORD', 'class'],
     ['CLASS', 'record'],
@@ -66,6 +70,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     }])
   })
 
+  // Member rows can supply the owning record kind without creating a type change.
   it('preserves the record kind supplied by a member-only row', () => {
     const [item] = new JavaApiChangesClassListBuilder({
       changes: [change('example.UserId', {
@@ -79,19 +84,21 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item.changes).toEqual([{ severity: 'non-breaking', description: '[Added] method \'value()\'' }])
   })
 
+  // A nonblank structured field name takes precedence; other values use the signature name.
   it.each([
-    ['structuredName', 'structuredName'],
-    ['', 'parsedName'],
-    ['   ', 'parsedName'],
-    [undefined, 'parsedName'],
-  ])('describes a field using structured name %j with signature fallback', (name, expectedName) => {
+    ['a structured name', 'structuredName', 'structuredName'],
+    ['an empty name', '', 'parsedName'],
+    ['a blank name', '   ', 'parsedName'],
+    ['a missing name', undefined, 'parsedName'],
+  ])('describes a field with %s', (_label, name, expectedName) => {
     const details = { elementType: 'FIELD', member: 'java.lang.String parsedName', name, status: 'NEW' }
     const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
 
     expect(item.changes).toEqual([{ severity: 'breaking', description: `[Added] field '${expectedName}'` }])
   })
 
-  it.each([true, false])('propagates normalized class modifiers and deprecated %s', deprecated => {
+  // Modifier normalization preserves the explicit boolean deprecation value.
+  it.each([true, false])('normalizes class modifiers and preserves deprecation set to %s', deprecated => {
     const details = { elementType: 'CLASS', status: 'NEW', deprecated }
     Object.assign(details, { modifiers: ['public', 'invalid', 'final', 'public', null] })
     const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
@@ -99,7 +106,8 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item).toMatchObject({ modifiers: ['public', 'final'], deprecated })
   })
 
-  it.each([[], 'public'])('normalizes invalid or empty class modifiers %j to an empty list', modifiers => {
+  // Empty lists and non-array modifiers yield no modifiers; string deprecation flags default to false.
+  it.each([['an empty list', []], ['a string', 'public']])('defaults class metadata for modifiers supplied as %s', (_label, modifiers) => {
     const details = { elementType: 'CLASS', status: 'NEW' }
     Object.assign(details, { modifiers, deprecated: 'true' })
     const [item] = new JavaApiChangesClassListBuilder({ changes: [change('example.Order', details)] }).build()
@@ -107,6 +115,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item).toMatchObject({ modifiers: [], deprecated: false })
   })
 
+  // Class metadata stays absent when omitted from a type row or supplied only by a member.
   it.each(['CLASS', 'METHOD'])('omits absent class metadata for a %s row', elementType => {
     const details: JavaApiChangeRow['details'] = elementType === 'CLASS'
       ? { elementType, status: 'NEW' }
@@ -117,6 +126,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item).not.toHaveProperty('deprecated')
   })
 
+  // Rows for one binary class aggregate together; nested classes remain separate sorted entries.
   it('groups rows by binary class name, orders types, and counts changed members and severities', () => {
     const classes = new JavaApiChangesClassListBuilder({
       changes: [
@@ -157,6 +167,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     ])
   })
 
+  // A later member can supply the type kind when the first row omits it.
   it('takes the class kind from the first member row that supplies it', () => {
     const [item] = new JavaApiChangesClassListBuilder({
       changes: [
@@ -168,7 +179,8 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item.typeKind).toBe('INTERFACE')
   })
 
-  it.each(['NEW', 'REMOVED'] as const)('matches jdiff descriptions and type actions for %s', status => {
+  // Both input formats produce the same descriptions, type markers, actions, and row counts.
+  it.each(['NEW', 'REMOVED'] as const)('matches document descriptions and type actions for status %s', status => {
     const elements = [
       javaApiElement('example.Order', { status, elementType: 'CONSTRUCTOR', member: 'Order(java.lang.String)' }),
       javaApiElement('example.Order', { status }),
@@ -197,6 +209,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(actual.changeCounts['non-breaking']).toBe(4)
   })
 
+  // Filtering an empty type change preserves classes with member changes.
   it('omits classes with only an empty modified type row and keeps classes with real changes', () => {
     const classes = new JavaApiChangesClassListBuilder({
       changes: [
@@ -208,6 +221,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(classes.map(item => item.className)).toEqual(['example.Order'])
   })
 
+  // An added enum member counts once and marks its owning enum as changed.
   it('skips inherited enum changes and derives the action from members', () => {
     const [item] = new JavaApiChangesClassListBuilder({
       changes: [
@@ -226,6 +240,7 @@ describe('JavaApiChangesClassListBuilder', () => {
     expect(item.changeAction).toBe('changed')
   })
 
+  // An annotation change still counts when the element status remains unchanged.
   it('keeps annotation changes even when the element status is unchanged', () => {
     const [item] = new JavaApiChangesClassListBuilder({
       changes: [change('example.Order', {

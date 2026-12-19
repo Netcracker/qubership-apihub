@@ -1,13 +1,13 @@
 import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../src/shared/javaapi/member-signatures'
 
-describe('parseJavaFieldSignature', () => {
+describe('Java field signatures', () => {
   it('separates the field type and name', () => {
     expect(parseJavaFieldSignature('int count')).toEqual({ type: 'int', name: 'count' })
   })
 })
 
-// jdiff signatures use erased types, e.g. arrays and nested classes retain [] and $ without generic arguments
-describe('parseJavaExecutableSignature', () => {
+describe('Java executable signatures', () => {
+  // Incomplete declarations retain the available name, return type, and parameters.
   it.each([
     ['  void clear  ', 'void', 'clear', []],
     ['  Mode  ', undefined, 'Mode', []],
@@ -18,6 +18,7 @@ describe('parseJavaExecutableSignature', () => {
     expect(parseJavaExecutableSignature(signature)).toEqual({ returnType, name, parameterTypes })
   })
 
+  // Erased signatures preserve array suffixes and binary names for nested classes.
   it('preserves array and nested class types in a method with two parameters', () => {
     expect(parseJavaExecutableSignature('example.Mode$Entry[] entries(java.lang.String[], int)')).toEqual({
       returnType: 'example.Mode$Entry[]',

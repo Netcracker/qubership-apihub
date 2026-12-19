@@ -2,8 +2,8 @@ import { JavaApiClassListBuilder } from '../../src/building-service/javaapi/clas
 import { createBuildingServiceLogger } from '../../src/loggers'
 import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/javaapi-fixtures'
 
-// class rows count changed elements once, even when an element has multiple change codes
-describe('JavaApiClassListBuilder', () => {
+describe('Java API class lists from documents', () => {
+  // Invalid class names and unsupported members contribute no entries or member counts.
   it('rejects blank class names and counts only supported string members', () => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(
@@ -26,6 +26,7 @@ describe('JavaApiClassListBuilder', () => {
     })
   })
 
+  // Only valid change codes contribute to the derived severity and counts.
   it('filters invalid change codes and derives severity when explicit severity is invalid', () => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument({
@@ -52,15 +53,16 @@ describe('JavaApiClassListBuilder', () => {
     }])
   })
 
+  // Valid structured names override the signature; blank, missing, or invalid names use the parsed name.
   it.each([
-    ['explicitName', 'explicitName'],
-    ['', 'parsedName'],
-    ['   ', 'parsedName'],
-    [undefined, 'parsedName'],
-    [42, 'parsedName'],
-    [null, 'parsedName'],
-    [{}, 'parsedName'],
-  ])('describes a changed field with structured name %j', (name, expectedName) => {
+    ['a structured name', 'explicitName', 'explicitName'],
+    ['an empty name', '', 'parsedName'],
+    ['a blank name', '   ', 'parsedName'],
+    ['a missing name', undefined, 'parsedName'],
+    ['a numeric name', 42, 'parsedName'],
+    ['a null name', null, 'parsedName'],
+    ['an object name', {}, 'parsedName'],
+  ])('describes a changed field with %s', (_label, name, expectedName) => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('com.example.Fields', {
         elementType: 'FIELD',
@@ -76,6 +78,7 @@ describe('JavaApiClassListBuilder', () => {
     ])
   })
 
+  // Member metadata stays on members; deprecation alone creates no change on an unchanged row.
   it('uses only type metadata and keeps unchanged deprecated rows out of change counts', () => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(
@@ -111,6 +114,7 @@ describe('JavaApiClassListBuilder', () => {
     }
   })
 
+  // Binary nested names become display names while package ordering and type kinds remain intact.
   it('orders types by package then display name and preserves nested class names and kinds', () => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(
@@ -136,6 +140,7 @@ describe('JavaApiClassListBuilder', () => {
     ])
   })
 
+  // The report sample includes nested types and several member kinds, all with zero changes.
   it('counts the report members by kind without reporting changes', () => {
     const classes = new JavaApiClassListBuilder({ source: loadJavaApiSample('api-report') }).build()
 
@@ -176,6 +181,7 @@ describe('JavaApiClassListBuilder', () => {
     )).toBe(true)
   })
 
+  // Each changed element counts once, even when it has multiple change codes.
   it('counts changed rows rather than change-type labels in the diff sample', () => {
     const classes = new JavaApiClassListBuilder({ source: loadJavaApiSample('api-diff') }).build()
 
@@ -230,14 +236,14 @@ describe('JavaApiClassListBuilder', () => {
     ])
   })
 
+  // The breaking verdict determines severity even when only source compatibility is lost.
   it.each(
     [
-      [true, false, false, 'breaking'],
-      // source-incompatible only: jdiff's verdict is breaking
-      [true, true, false, 'breaking'],
-      [false, true, true, 'non-breaking'],
+      ['binary and source incompatibility', true, false, false, 'breaking'],
+      ['source incompatibility only', true, true, false, 'breaking'],
+      ['binary and source compatibility', false, true, true, 'non-breaking'],
     ] as const,
-  )('maps breaking=%s, binary=%s, source=%s to %s', (breaking, binaryCompatible, sourceCompatible, severity) => {
+  )('derives severity for %s', (_label, breaking, binaryCompatible, sourceCompatible, severity) => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('example.Type', {
         status: 'MODIFIED',
@@ -253,17 +259,18 @@ describe('JavaApiClassListBuilder', () => {
     expect(item.changes).toEqual([expect.objectContaining({ severity })])
   })
 
+  // Breaking changes override annotation severity; unchanged rows with codes still count as changes.
   it.each(
     [
-      ['MODIFIED', ['ANNOTATION_DEPRECATED_ADDED'], true, 'breaking', 'changed'],
-      ['MODIFIED', ['ANNOTATION_ADDED', 'ANNOTATION_REMOVED'], false, 'annotation', 'changed'],
-      ['UNCHANGED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'annotation', 'changed'],
-      ['UNCHANGED', ['METHOD_RETURN_TYPE_CHANGED'], false, 'non-breaking', 'changed'],
-      ['MODIFIED', ['ANNOTATION_ADDED', 'CLASS_NOW_ABSTRACT'], false, 'non-breaking', 'changed'],
-      ['NEW', [], false, 'non-breaking', 'added'],
-      ['UNCHANGED', [], false, undefined, undefined],
+      ['breaking deprecation', 'MODIFIED', ['ANNOTATION_DEPRECATED_ADDED'], true, 'breaking', 'changed'],
+      ['annotation changes only', 'MODIFIED', ['ANNOTATION_ADDED', 'ANNOTATION_REMOVED'], false, 'annotation', 'changed'],
+      ['deprecation on an unchanged type', 'UNCHANGED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'annotation', 'changed'],
+      ['a method change on an unchanged type', 'UNCHANGED', ['METHOD_RETURN_TYPE_CHANGED'], false, 'non-breaking', 'changed'],
+      ['annotations mixed with a type change', 'MODIFIED', ['ANNOTATION_ADDED', 'CLASS_NOW_ABSTRACT'], false, 'non-breaking', 'changed'],
+      ['an added type', 'NEW', [], false, 'non-breaking', 'added'],
+      ['an unchanged type without codes', 'UNCHANGED', [], false, undefined, undefined],
     ] as const,
-  )('classifies %s with codes %s and breaking=%s as %s', (status, changeTypes, breaking, severity, action) => {
+  )('classifies %s and counts its changes', (_label, status, changeTypes, breaking, severity, action) => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('example.Type', { status, changeTypes: [...changeTypes], breaking })),
     }).build()
@@ -279,10 +286,11 @@ describe('JavaApiClassListBuilder', () => {
     expect(item.changes.every(change => change.severity === severity)).toBe(true)
   })
 
+  // Descriptions use the element kind and identify methods inherited from a superclass.
   it.each([
-    ['INTERFACE', undefined, 'CLASS_REMOVED', '[Removed] interface \'Type\''],
-    ['METHOD', 'void clear()', 'METHOD_REMOVED_IN_SUPERCLASS', '[Removed] method \'clear()\' in superclass'],
-  ])('names the %s subject for %s (%s) as %s', (elementType, member, code, description) => {
+    ['a removed interface', 'INTERFACE', undefined, 'CLASS_REMOVED', '[Removed] interface \'Type\''],
+    ['a method removed from a superclass', 'METHOD', 'void clear()', 'METHOD_REMOVED_IN_SUPERCLASS', '[Removed] method \'clear()\' in superclass'],
+  ])('describes %s', (_label, elementType, member, code, description) => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('example.Type', {
         elementType,
@@ -300,6 +308,7 @@ describe('JavaApiClassListBuilder', () => {
     }])
   })
 
+  // A type needs its own codes or details to count as changed; compatibility flags alone do not count.
   it('ignores unchanged rows and inherited type changes but counts type details', () => {
     const classes = new JavaApiClassListBuilder({
       source: javaApiDocument(
@@ -323,12 +332,13 @@ describe('JavaApiClassListBuilder', () => {
       .toEqual({ breaking: 0, 'non-breaking': 1, annotation: 0 })
   })
 
+  // Type status maps to a class action; unchanged types have no action.
   it.each([
     ['NEW', 'added'],
     ['REMOVED', 'removed'],
     ['MODIFIED', 'changed'],
     ['UNCHANGED', undefined],
-  ])('maps type status %s to action %s', (status, action) => {
+  ])('resolves the class action for type status %s', (status, action) => {
     const [item] = new JavaApiClassListBuilder({
       source: javaApiDocument(javaApiElement('example.Type', { status })),
     }).build()
@@ -347,7 +357,7 @@ describe('JavaApiClassListBuilder', () => {
     expect(item.changeAction).toBe('changed')
   })
 
-  it('reads a row without changeTypes as a row with no change codes', () => {
+  it('describes an added class when change codes are absent', () => {
     const row: Partial<ReturnType<typeof javaApiElement>> = javaApiElement('example.Type', { status: 'NEW' })
     delete row.changeTypes
     const [item] = new JavaApiClassListBuilder({ source: javaApiDocument(row) }).build()
@@ -360,6 +370,7 @@ describe('JavaApiClassListBuilder', () => {
     expect(item.compatibility?.changeTypes).toEqual([])
   })
 
+  // Missing artifacts and rows without class names yield no classes and emit a warning.
   it.each([
     ['missing artifacts', {}],
     ['rows without className', javaApiDocument({ elementType: 'CLASS', status: 'UNCHANGED' })],

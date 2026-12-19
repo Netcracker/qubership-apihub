@@ -4,7 +4,6 @@ export { DdlApiTreeBuilder } from "./building-service/ddlapi/tree/builder"
 export { DdlApiTreeWithDiffsBuilder } from "./building-service/ddlapi/tree-with-diffs/builder"
 export { JavaApiClassListBuilder } from "./building-service/javaapi/class-list/builder"
 export { JavaApiChangesClassListBuilder } from "./building-service/javaapi/changes-class-list/builder"
-export type { JavaApiChangeRow, JavaApiChangesClassListBuilderParams } from "./building-service/javaapi/changes-class-list/builder"
 export { JavaApiTreeBuilder } from "./building-service/javaapi/tree/builder"
 export { JsonSchemaTreeBuilder } from "./building-service/json-schema/tree/builder"
 export { JsonSchemaTreeWithDiffsBuilder } from "./building-service/json-schema/tree-with-diffs/builder"
@@ -35,26 +34,20 @@ export type {
   DdlApiTreeBuilderParams,
   DdlApiTreeWithDiffsBuilderParams,
 } from "./shared/ddlapi/types/tree-builder-params"
-export { JavaApiChangeActions, JavaApiChangeRowTypes } from "./model/javaapi/class-list/class-list-item"
+export { JavaApiChangeActions } from "./model/javaapi/class-list/class-list-item"
 export type {
   JavaApiChangeAction,
   JavaApiChangeDescription,
-  JavaApiChangeRowType,
   JavaApiClassListItem,
-  JavaApiMemberCountKind,
-  JavaApiRawElement,
 } from "./model/javaapi/class-list/class-list-item"
-export type { JavaApiClassListBuilderParams, JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-builder-params"
-export type { ClassKey } from "./shared/javaapi/types/class-key"
-export { JavaApiModifiers, type JavaApiModifier } from "./shared/javaapi/types/modifier"
-export { isJavaApiModifier } from "./shared/javaapi/guards/modifier"
-export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
-export {
-  JavaApiChangeSeverities,
-  JavaApiTypeKinds,
-} from "./model/javaapi/tree/node-value"
 export type {
-  JavaApiChangeSeverity,
+  JavaApiChangeRow,
+  JavaApiChangesClassListBuilderParams,
+} from "./building-service/javaapi/changes-class-list/builder"
+export type { JavaApiClassListBuilderParams, JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-builder-params"
+export type { JavaApiModifier } from "./shared/javaapi/types/modifier"
+export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
+export type {
   JavaApiTypeKind,
 } from "./model/javaapi/tree/node-value"
 export type {

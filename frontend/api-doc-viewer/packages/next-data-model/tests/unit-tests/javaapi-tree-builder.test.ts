@@ -3,8 +3,8 @@ import { createBuildingServiceLogger } from '../../src/loggers'
 import { JavaApiRowDiffs } from '../../src/model/javaapi/tree/property-row-diffs'
 import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/javaapi-fixtures'
 
-// members follow Javadoc section order, with enum constants separate from ordinary fields
-describe('JavaApiTreeBuilder', () => {
+describe('Java API class trees', () => {
+  // Invalid members are excluded; valid members retain only supported compatibility codes.
   it('ignores non-string members and normalizes compatibility before building nodes', () => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
@@ -29,6 +29,7 @@ describe('JavaApiTreeBuilder', () => {
     }])
   })
 
+  // Records retain their kind and interfaces while using the standard field, constructor, and method sections.
   it('preserves a record root with interfaces and ordinary member sections', () => {
     const className = 'example.UserId'
     const root = new JavaApiTreeBuilder({
@@ -68,6 +69,8 @@ describe('JavaApiTreeBuilder', () => {
     ])
   })
 
+  // Section order follows Javadoc regardless of input order; enum constants and nested types keep their metadata.
+  // An unchanged tree has no row diffs or compatibility severity.
   it('groups members in Javadoc order with nested class kinds and separate enum constants', () => {
     const className = 'example.Mode'
     const root = new JavaApiTreeBuilder({
@@ -185,14 +188,15 @@ describe('JavaApiTreeBuilder', () => {
     }
   })
 
+  // All node kinds accept only recognized modifiers, deduplicated in source order.
   it.each([
-    [undefined, []],
-    [[], []],
-    ['public', []],
-    [null, []],
-    [{ public: true }, []],
-    [['static', 'unknown', 'public', 'static', 'PUBLIC', 1, null, {}, 'final'], ['static', 'public', 'final']],
-  ])('normalizes class and member modifiers from %j', (modifiers, expected) => {
+    ['missing modifiers', undefined, []],
+    ['an empty list', [], []],
+    ['a string', 'public', []],
+    ['null', null, []],
+    ['an object', { public: true }, []],
+    ['mixed valid and invalid modifiers', ['static', 'unknown', 'public', 'static', 'PUBLIC', 1, null, {}, 'final'], ['static', 'public', 'final']],
+  ])('normalizes class and member modifiers from %s', (_label, modifiers, expected) => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
       classKey: { className },
@@ -210,6 +214,7 @@ describe('JavaApiTreeBuilder', () => {
     }
   })
 
+  // Only type rows supply hierarchy metadata; interface deduplication preserves the original strings and order.
   it('preserves hierarchy names and deduplicates interfaces in source order', () => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
@@ -234,7 +239,9 @@ describe('JavaApiTreeBuilder', () => {
     })
   })
 
-  it.each(['', '   ', 42, null, {}, undefined])('rejects malformed superclass %j', superclass => {
+  // Empty, missing, and non-string superclass values yield no superclass.
+  it.each([['an empty string', ''], ['a blank string', '   '], ['a number', 42],
+    ['null', null], ['an object', {}], ['a missing value', undefined]])('rejects a superclass supplied as %s', (_label, superclass) => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
       classKey: { className },
@@ -244,16 +251,17 @@ describe('JavaApiTreeBuilder', () => {
     expect(root?.value()).toMatchObject({ superclass: undefined, interfaces: [] })
   })
 
+  // Non-array interfaces default to an empty list; arrays retain unique nonblank strings in source order.
   it.each([
-    [undefined, []],
-    [[], []],
-    ['example.Contract', []],
-    [42, []],
-    [null, []],
-    [{}, []],
-    [['', '   ', 42, null, {}, 'example.Second', 'example.First', 'example.Second'],
+    ['a missing value', undefined, []],
+    ['an empty list', [], []],
+    ['a string', 'example.Contract', []],
+    ['a number', 42, []],
+    ['null', null, []],
+    ['an object', {}, []],
+    ['mixed valid and invalid entries', ['', '   ', 42, null, {}, 'example.Second', 'example.First', 'example.Second'],
       ['example.Second', 'example.First']],
-  ])('filters and defaults interfaces from %j', (interfaces, expected) => {
+  ])('filters and defaults interfaces from %s', (_label, interfaces, expected) => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
       classKey: { className },
@@ -263,6 +271,7 @@ describe('JavaApiTreeBuilder', () => {
     expect(root?.value()).toMatchObject({ interfaces: expected })
   })
 
+  // Missing type rows use default class metadata while member nodes retain their own metadata.
   it('defaults root and nested class metadata without leaking member metadata when type rows are absent', () => {
     const className = 'example.MembersOnly'
     const root = new JavaApiTreeBuilder({
@@ -299,7 +308,8 @@ describe('JavaApiTreeBuilder', () => {
     ])
   })
 
-  it('lists report nested classes under their enclosing class and identifies a nested root', () => {
+  // The same nested class appears under its owner and can also be built as a root with its enclosing name.
+  it('lists nested classes under their owner and identifies their enclosing class when built as roots', () => {
     const source = loadJavaApiSample('api-report')
     const className = 'com.example.catalog.model.Order'
     const enclosingRoot = new JavaApiTreeBuilder({ source, classKey: { className } }).build().root
@@ -342,17 +352,18 @@ describe('JavaApiTreeBuilder', () => {
     ])
   })
 
+  // Boolean flags override type inference; otherwise, fields of the owning enum type become enum constants.
   it.each([
-    [true, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
-    [true, 'java.lang.String', 'enum-constants', 'ENUM_CONSTANT', undefined],
-    [false, 'com.example.Status', 'fields', 'FIELD', 'com.example.Status'],
-    [undefined, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
-    ['false', 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
-    ['true', 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
-    [1, 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
-    [null, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
-    [{}, 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
-  ])('classifies enumConstant %j with field type %s as %s', (enumConstant, type, section, memberKind, expectedType) => {
+    ['the flag is true and the type matches', true, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
+    ['the flag is true and the type differs', true, 'java.lang.String', 'enum-constants', 'ENUM_CONSTANT', undefined],
+    ['the flag is false and the type matches', false, 'com.example.Status', 'fields', 'FIELD', 'com.example.Status'],
+    ['the flag is missing and the type matches', undefined, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
+    ['the flag is a string and the type matches', 'false', 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
+    ['the flag is a string and the type differs', 'true', 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
+    ['the flag is numeric and the type differs', 1, 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
+    ['the flag is null and the type matches', null, 'com.example.Status', 'enum-constants', 'ENUM_CONSTANT', undefined],
+    ['the flag is an object and the type differs', {}, 'java.lang.String', 'fields', 'FIELD', 'java.lang.String'],
+  ])('classifies an enum field when %s', (_label, enumConstant, type, section, memberKind, expectedType) => {
     const className = 'com.example.Status'
     const field = javaApiElement(className, {
       elementType: 'FIELD',
@@ -371,17 +382,18 @@ describe('JavaApiTreeBuilder', () => {
     ])
   })
 
+  // Structured field names and types override the signature independently when each is a nonblank string.
   it.each([
-    ['explicitName', 'java.lang.String', 'explicitName', 'java.lang.String'],
-    ['explicitName', '', 'explicitName', 'int'],
-    ['explicitName', '   ', 'explicitName', 'int'],
-    ['', 'java.lang.String', 'parsedName', 'java.lang.String'],
-    ['   ', 'java.lang.String', 'parsedName', 'java.lang.String'],
-    [undefined, undefined, 'parsedName', 'int'],
-    [42, false, 'parsedName', 'int'],
-    [null, {}, 'parsedName', 'int'],
-    [[], [], 'parsedName', 'int'],
-  ])('resolves structured field name %j and type %j', (name, type, expectedName, expectedType) => {
+    ['a structured name and type', 'explicitName', 'java.lang.String', 'explicitName', 'java.lang.String'],
+    ['an empty structured type', 'explicitName', '', 'explicitName', 'int'],
+    ['a blank structured type', 'explicitName', '   ', 'explicitName', 'int'],
+    ['an empty structured name', '', 'java.lang.String', 'parsedName', 'java.lang.String'],
+    ['a blank structured name', '   ', 'java.lang.String', 'parsedName', 'java.lang.String'],
+    ['missing structured values', undefined, undefined, 'parsedName', 'int'],
+    ['numeric and boolean values', 42, false, 'parsedName', 'int'],
+    ['null and object values', null, {}, 'parsedName', 'int'],
+    ['array values', [], [], 'parsedName', 'int'],
+  ])('resolves field metadata with %s', (_label, name, type, expectedName, expectedType) => {
     const className = 'com.example.Fields'
     const field = javaApiElement(className, {
       elementType: 'FIELD',
@@ -440,6 +452,7 @@ describe('JavaApiTreeBuilder', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('example.Unknown'))
   })
 
+  // Explicit severity remains available on a modified summary row without its own change codes.
   it.each(['non-breaking', 'breaking'] as const)(
     'keeps explicit severity %s for a modified summary type row',
     severity => {
@@ -453,18 +466,19 @@ describe('JavaApiTreeBuilder', () => {
     },
   )
 
+  // Status and change codes determine row color and severity; inherited-only changes produce no row diff.
   it.each(
     [
-      ['NEW', [], false, 'add', 'green', 'non-breaking'],
-      ['REMOVED', [], true, 'remove', 'red', 'breaking'],
-      ['MODIFIED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'replace', 'yellow', 'annotation'],
-      ['UNCHANGED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'replace', 'yellow', 'annotation'],
-      ['UNCHANGED', ['CLASS_NOW_ABSTRACT'], false, 'replace', 'yellow', 'non-breaking'],
-      ['UNCHANGED', [], false, undefined, undefined, undefined],
+      ['an added type', 'NEW', [], false, 'add', 'green', 'non-breaking'],
+      ['a removed type', 'REMOVED', [], true, 'remove', 'red', 'breaking'],
+      ['a deprecation change', 'MODIFIED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'replace', 'yellow', 'annotation'],
+      ['deprecation on an unchanged type', 'UNCHANGED', ['ANNOTATION_DEPRECATED_ADDED'], false, 'replace', 'yellow', 'annotation'],
+      ['a code on an unchanged type', 'UNCHANGED', ['CLASS_NOW_ABSTRACT'], false, 'replace', 'yellow', 'non-breaking'],
+      ['an unchanged type', 'UNCHANGED', [], false, undefined, undefined, undefined],
       // A type modified only through its members has no row diff.
-      ['MODIFIED', [], true, undefined, undefined, undefined],
+      ['a type changed only through members', 'MODIFIED', [], true, undefined, undefined, undefined],
     ] as const,
-  )('derives the row diff for %s with codes %s', (status, changeTypes, breaking, action, color, severity) => {
+  )('resolves the row diff for %s', (_label, status, changeTypes, breaking, action, color, severity) => {
     const className = 'example.Type'
     const node = new JavaApiTreeBuilder({
       classKey: { className },

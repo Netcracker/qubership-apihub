@@ -1,5 +1,6 @@
 import {
   type JavaApiChangeAction,
+  type JavaApiChangeDescription,
   JavaApiChangeActions,
   type JavaApiClassListItem,
   type JavaApiMemberCountKind,
@@ -13,13 +14,14 @@ import {
   type JavaApiTypeKind,
   JavaApiTypeKinds,
 } from '../../../model/javaapi/tree/node-value'
-import { JAPICMP_TYPE_CODE_WORD } from '../../../shared/javaapi/change-descriptions'
-import { isJavaApiMemberCountKind, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
+import { describeJavaApiElementChanges, JAPICMP_TYPE_CODE_WORD } from '../../../shared/javaapi/change-descriptions'
+import { isJavaApiMemberCountKind, isJavaApiModifier, isJavaApiTypeKind } from '../../../shared/javaapi/guards'
 import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../../shared/javaapi/member-signatures'
 import { toJavaDisplayName, toJavaSimpleTypeName } from '../../../shared/javaapi/type-names'
 import { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
 import { JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
-import { isString } from '../../../utilities'
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
+import { isArray, isString } from '../../../utilities'
 
 // the jdiff row fields the helpers read
 export type JdiffElementFields = {
@@ -32,6 +34,26 @@ export type JdiffElementFields = {
 }
 
 export class JdiffElementHelper {
+  public static normalizeModifiers(value: unknown): readonly JavaApiModifier[] {
+    return isArray(value) ? [...new Set(value.filter(isJavaApiModifier))] : []
+  }
+
+  public static resolveFieldName(element: JdiffElementFields, parsedName: string): string {
+    return isString(element.name) && element.name.trim().length > 0 ? element.name : parsedName
+  }
+
+  public static describeChanges(
+    className: string,
+    element: JdiffElementFields,
+    severity: JavaApiChangeSeverity,
+    typeChange: boolean,
+  ): JavaApiChangeDescription[] {
+    const [subject, kindWord] = JdiffElementHelper.describeJdiffSubject(className, element)
+    return describeJavaApiElementChanges(
+      element.status ?? '', element.changeTypes ?? [], subject, kindWord, element.details,
+    ).map(description => ({ severity, description, typeChange: typeChange ? true : undefined }))
+  }
+
   public static toJavaApiTypeKind(elementType: string | undefined): JavaApiTypeKind {
     return isJavaApiTypeKind(elementType) ? elementType : JavaApiTypeKinds.CLASS
   }
@@ -99,9 +121,7 @@ export class JdiffElementHelper {
     }
     if (element.elementType === JdiffMemberElementTypes.FIELD) {
       const fieldTitle = JAVA_API_MEMBER_KIND_TITLES[JavaApiMemberKinds.FIELD].toLowerCase()
-      const name = isString(element.name) && element.name.trim().length > 0
-        ? element.name
-        : parseJavaFieldSignature(member).name
+      const name = JdiffElementHelper.resolveFieldName(element, parseJavaFieldSignature(member).name)
       return [`${fieldTitle} '${name}'`, JdiffMemberElementTypes.FIELD]
     }
     const { name, parameterTypes } = parseJavaExecutableSignature(member)

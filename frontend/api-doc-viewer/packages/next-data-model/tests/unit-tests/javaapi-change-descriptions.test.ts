@@ -1,9 +1,8 @@
 import { describeJavaApiElementChanges, JAPICMP_TYPE_CODE_WORD } from '../../src/shared/javaapi/change-descriptions'
 import { JdiffStatuses } from '../../src/shared/javaapi/types/jdiff-status'
 
-// change descriptions preserve code order and use the element subject supplied by the caller
-describe('describeJavaApiElementChanges', () => {
-  // codes from japicmp 0.26.1 `JApiCompatibilityChangeType`, the version java-task-consumer runs
+describe('Java API change descriptions', () => {
+  // japicmp 0.26.1 codes produce descriptions for the supplied element kind and subject.
   it.each([
     [JAPICMP_TYPE_CODE_WORD, 'class \'Type\'', 'CLASS_NOW_ABSTRACT', '[Changed] class \'Type\' is now abstract'],
     [
@@ -38,10 +37,11 @@ describe('describeJavaApiElementChanges', () => {
       '[Added] abstract method in an implemented interface of class \'Type\'',
     ],
     ['FIELD', 'field \'count\'', 'FIELD_LESS_ACCESSIBLE', '[Changed] field \'count\': less accessible'],
-  ])('describes %s subject %s with code %s as %s', (kindWord, subject, code, description) => {
+  ])('describes a %s change to %s with code %s', (kindWord, subject, code, description) => {
     expect(describeJavaApiElementChanges('MODIFIED', [code], subject, kindWord)).toEqual([description])
   })
 
+  // Multiple codes retain their input order, including deprecation changes.
   it('describes change codes and deprecation in order', () => {
     expect(describeJavaApiElementChanges(
       'MODIFIED',
@@ -54,6 +54,7 @@ describe('describeJavaApiElementChanges', () => {
     ])
   })
 
+  // Without change codes, new elements get an addition description and unchanged elements get none.
   it.each([
     ['NEW', ['[Added] class \'Type\'']],
     ['UNCHANGED', []],
@@ -61,13 +62,14 @@ describe('describeJavaApiElementChanges', () => {
     expect(describeJavaApiElementChanges(status, [], 'class \'Type\'', JAPICMP_TYPE_CODE_WORD)).toEqual(descriptions)
   })
 
+  // Details describe modified elements only when change codes are absent.
   it.each([
-    [JdiffStatuses.MODIFIED, [], [
+    ['details only', JdiffStatuses.MODIFIED, [], [
       '[Changed] enum \'CharacterPredicates\' (Class file format version: 51.0 (Java 7) -> 52.0 (Java 8))',
     ]],
-    [JdiffStatuses.MODIFIED, ['CLASS_NOW_ABSTRACT'], ['[Changed] enum \'CharacterPredicates\' is now abstract']],
-    [JdiffStatuses.NEW, [], ['[Added] enum \'CharacterPredicates\'']],
-  ])('uses details only for modified elements without change codes (%s, %j)', (status, changeTypes, descriptions) => {
+    ['change codes override details', JdiffStatuses.MODIFIED, ['CLASS_NOW_ABSTRACT'], ['[Changed] enum \'CharacterPredicates\' is now abstract']],
+    ['new element ignores details', JdiffStatuses.NEW, [], ['[Added] enum \'CharacterPredicates\'']],
+  ])('selects the description when %s', (_label, status, changeTypes, descriptions) => {
     expect(describeJavaApiElementChanges(
       status,
       changeTypes,

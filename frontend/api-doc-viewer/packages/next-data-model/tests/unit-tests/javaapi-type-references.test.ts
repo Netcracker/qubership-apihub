@@ -3,14 +3,24 @@ import { collectJavaApiClassNames } from '../../src/shared/javaapi/class-names'
 import { collectJavaApiTypeReferences } from '../../src/shared/javaapi/type-references'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
-describe('collectJavaApiTypeReferences', () => {
-  test.each([undefined, null, false, 42, 'invalid', {}, { artifacts: {}, typeRefs: {} }])(
-    'returns an empty registry for %j', source => {
+describe('Java API type references', () => {
+  // Invalid documents and malformed collections yield an empty type registry.
+  it.each([
+    ['a missing document', undefined],
+    ['null', null],
+    ['a boolean', false],
+    ['a number', 42],
+    ['a string', 'invalid'],
+    ['an empty object', {}],
+    ['malformed collections', { artifacts: {}, typeRefs: {} }],
+  ])(
+    'returns an empty registry for %s', (_label, source) => {
       expect(collectJavaApiTypeReferences(source)).toEqual(new Map())
     },
   )
 
-  test('collects real type and member-only rows across artifacts and ignores malformed rows', () => {
+  // Valid rows from every artifact contribute references; malformed artifacts and rows are ignored.
+  it('collects real type and member-only rows across artifacts and ignores malformed rows', () => {
     const source = {
       artifacts: [null, {}, { changes: {} }, {
         changes: [null, {}, { className: 42 }, { className: ' \t' },
@@ -27,7 +37,8 @@ describe('collectJavaApiTypeReferences', () => {
     ])
   })
 
-  test.each(['CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD'])(
+  // Each supported local type kind indexes the same reference under binary and canonical names.
+  it.each(['CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD'])(
     'indexes a local %s reference by both binary and canonical names', typeKind => {
       const reference = { qualifiedName: 'example.Outer.Inner', className: 'example.Outer$Inner', typeKind }
 
@@ -38,7 +49,8 @@ describe('collectJavaApiTypeReferences', () => {
     },
   )
 
-  test('keeps local and external references without inventing optional metadata', () => {
+  // Invalid optional metadata is discarded without removing an otherwise valid reference.
+  it('keeps local and external references without inventing optional metadata', () => {
     expect([...collectJavaApiTypeReferences({ typeRefs: [
       { qualifiedName: 'example.Local', className: 'example.Local' },
       { qualifiedName: 'java.lang.String', typeKind: 'CLASS' },
@@ -53,7 +65,8 @@ describe('collectJavaApiTypeReferences', () => {
     ])
   })
 
-  test('preserves authoritative real type kinds and upgrades member-only rows', () => {
+  // Real type rows override reference kinds; member-only rows can acquire a kind from references.
+  it('preserves kinds from type rows and fills missing kinds for member-only rows', () => {
     const source = {
       ...javaApiDocument(
         javaApiElement('example.Type', { elementType: 'ENUM' }),
@@ -71,7 +84,8 @@ describe('collectJavaApiTypeReferences', () => {
     ])
   })
 
-  test('never downgrades a known kind or local class name with a later reference', () => {
+  // Later references with less metadata preserve the existing local name and kind.
+  it('preserves the known kind and local class name when later references omit metadata', () => {
     const source = { typeRefs: [
       { qualifiedName: 'example.Local', className: 'example.Local', typeKind: 'ANNOTATION' },
       { qualifiedName: 'example.Local', className: 'example.Local' },
@@ -83,7 +97,8 @@ describe('collectJavaApiTypeReferences', () => {
     ])
   })
 
-  test('upgrades an external entry with local metadata and retains real row metadata under aliases', () => {
+  // Later local metadata enriches an external reference; nested aliases use the real type row kind.
+  it('upgrades an external entry with local metadata and retains real row metadata under aliases', () => {
     const source = {
       ...javaApiDocument(javaApiElement('example.Outer$Inner', { elementType: 'ENUM' })),
       typeRefs: [
@@ -102,7 +117,8 @@ describe('collectJavaApiTypeReferences', () => {
     })
   })
 
-  test('prefers real binary row kinds when linking an earlier canonical-only reference', () => {
+  // Linking a canonical reference to a binary name applies the real row kind to both aliases.
+  it('uses the type row kind when linking a canonical reference to its binary name', () => {
     const references = collectJavaApiTypeReferences({
       ...javaApiDocument(javaApiElement('a.Outer$Inner', { elementType: 'ENUM' })),
       typeRefs: [
@@ -117,7 +133,8 @@ describe('collectJavaApiTypeReferences', () => {
     expect(references.get('a.Outer.Inner')).toBe(references.get('a.Outer$Inner'))
   })
 
-  test.each(['a.Outer.Inner', 'a.Outer$Inner'])(
+  // Updating either alias updates the shared entry while preserving its canonical qualified name.
+  it.each(['a.Outer.Inner', 'a.Outer$Inner'])(
     'upgrades both aliases and retains the canonical name when a later reference uses %s', qualifiedName => {
       const references = collectJavaApiTypeReferences({ typeRefs: [
         { qualifiedName: 'a.Outer.Inner', className: 'a.Outer$Inner' },
@@ -135,7 +152,8 @@ describe('collectJavaApiTypeReferences', () => {
     },
   )
 
-  test('keeps reference-only classes out of real class names and nested tree sections', () => {
+  // Type references support links but create neither class-list entries nor nested tree nodes.
+  it('keeps reference-only classes out of real class names and nested tree sections', () => {
     const source = {
       ...javaApiDocument(javaApiElement('example.Outer')),
       typeRefs: [{ qualifiedName: 'example.Outer$Helper', className: 'example.Outer$Helper', typeKind: 'CLASS' }],

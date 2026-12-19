@@ -11,7 +11,11 @@ jest.mock("../src/components/shared-components/TitleRow/TitleRow.css", () => ({}
 jest.mock("../src/components/shared-components/TextValue/TextValue.css", () => ({}))
 
 describe("TitleRowContent", () => {
-  it.each(["ReactNode", "callback"])("hides %s titleContent when header values are disabled", kind => {
+  // Disabling header values hides JSX and callback content without invoking the callback.
+  it.each([
+    ["element", "ReactNode"],
+    ["callback", "callback"],
+  ])("hides %s content when header values are disabled", (_label, kind) => {
     const container = document.createElement("div")
     const root = createRoot(container)
     const callback = jest.fn(() => <h1>Hidden class</h1>)
@@ -41,7 +45,8 @@ describe("TitleRowContent", () => {
     Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT")
   })
 
-  it("updates the heading when titleContent changes without unmounting", () => {
+  // Memoization must preserve heading updates on the same mounted component.
+  it("updates the heading when title content changes while mounted", () => {
     const container = document.createElement("div")
     const root = createRoot(container)
     const props = {
