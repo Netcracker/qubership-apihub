@@ -49,13 +49,16 @@ const versions: LibraryVersion[] = [
 ]
 
 describe('library version options', () => {
-  it('filters by status and searches versions and labels without case sensitivity', () => {
+  // Status limits the results before case-insensitive matching against version numbers and labels.
+  test('filters by status and searches versions and labels without case sensitivity', () => {
     expect(selectLibraryVersions(versions, RELEASE_VERSION_STATUS, 'sTaBlE')).toEqual([versions[0]])
     expect(selectLibraryVersions(versions, RELEASE_VERSION_STATUS, '1.10')).toEqual([versions[1]])
     expect(selectLibraryVersions(versions, DRAFT_VERSION_STATUS, 'Stable')).toEqual([])
   })
 
-  it('sorts releases by descending version and drafts by newest publication with undated drafts last', () => {
+  // Releases use numeric version order; drafts use publication date with undated entries last.
+  // Sorting preserves the input order in the source array.
+  test('sorts releases by descending version and drafts by newest publication with undated drafts last', () => {
     expect(selectLibraryVersions(versions, RELEASE_VERSION_STATUS, '').map(item => item.version)).toEqual([
       '1.10',
       '1.2',
@@ -65,11 +68,12 @@ describe('library version options', () => {
   })
 })
 
+// Version options retain all principal fields for both user and API key publishers.
 test.each(
   [
-    { type: 'user', id: 'alice', name: 'Alice', email: 'alice@example.com', avatarUrl: '' },
-    { type: 'apiKey', id: 'key', name: 'Importer' },
+    ['user', { type: 'user', id: 'alice', name: 'Alice', email: 'alice@example.com', avatarUrl: '' }],
+    ['API key', { type: 'apiKey', id: 'key', name: 'Importer' }],
   ] as const,
-)('preserves the publishing principal %j', createdBy => {
+)('preserves the %s publishing principal', (_case, createdBy) => {
   expect(toLibraryVersionOption({ ...versions[0], createdBy }).createdBy).toEqual(createdBy)
 })

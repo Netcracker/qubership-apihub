@@ -43,18 +43,20 @@ const VERSION: LibraryVersion = {
   labels: [],
 }
 
+// Saving a release requires a loaded, released previous version only when a previous version is configured.
+// The disabled button and submit handler enforce the same rule.
 test.each(
   [
-    [true, null, '1.0', 'release', true],
-    [false, new Error('Versions unavailable'), '1.0', 'release', true],
-    [false, null, '1.0', 'release', false],
-    [false, null, '1.0', 'draft', true],
-    [true, null, undefined, 'release', false],
-    [false, new Error('Versions unavailable'), undefined, 'release', false],
+    ['blocks saving while the previous version loads', true, null, '1.0', 'release', true],
+    ['blocks saving when the previous version request fails', false, new Error('Versions unavailable'), '1.0', 'release', true],
+    ['allows saving with a released previous version', false, null, '1.0', 'release', false],
+    ['blocks saving with a draft previous version', false, null, '1.0', 'draft', true],
+    ['allows saving without a previous version while versions load', true, null, undefined, 'release', false],
+    ['allows saving without a previous version when versions fail to load', false, new Error('Versions unavailable'), undefined, 'release', false],
   ] as const,
 )(
-  'guards Release Save with loading=%s error=%p previous=%s previousStatus=%s',
-  async (isLoading, error, previousVersion, previousStatus, blocked) => {
+  '%s',
+  async (_case, isLoading, error, previousVersion, previousStatus, blocked) => {
     const updateVersion = jest.fn()
     jest.mocked(useLibraryVersions).mockReturnValue({
       versions: [{ ...VERSION, version: '1.0', status: previousStatus }],

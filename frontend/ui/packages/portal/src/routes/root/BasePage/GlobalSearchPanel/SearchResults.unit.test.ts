@@ -66,6 +66,7 @@ beforeEach(() => {
   jest.mocked(useJavaClassesGlobalSearch).mockReturnValue(createSearchResult())
 })
 
+// Disabling libraries redirects either library tab to operations and disables both library search hooks.
 test.each(['libraries', 'java-api'] as const)('falls back to operations when %s is disabled', tab => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue(tab)
   jest.mocked(useLibrariesEnabled).mockReturnValue(false)
@@ -81,11 +82,18 @@ test.each(['libraries', 'java-api'] as const)('falls back to operations when %s 
 test('shows all five tabs when libraries are enabled', () => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue('libraries')
   const markup = renderToStaticMarkup(createElement(SearchResults))
-  for (const tab of ['Operations', 'Documents', 'Packages', 'Libraries', 'JavaApi']) {
-    expect(markup).toContain(`${tab}TabButton`)
+  for (const testId of [
+    'ApiOperationsTabButton',
+    'DocumentsTabButton',
+    'PackagesTabButton',
+    'LibrariesTabButton',
+    'JavaApiTabButton',
+  ]) {
+    expect(markup).toContain(`data-testid="${testId}"`)
   }
 })
 
+// Library and Java API panels apply the same search, placeholder, and pagination rules.
 describe.each([
   {
     tab: 'libraries' as const,
@@ -106,6 +114,7 @@ describe.each([
 ])('$tab panel', ({ tab, hook, empty, workspace, results, data }) => {
   beforeEach(() => jest.mocked(useGlobalSearchActiveTab).mockReturnValue(tab))
 
+  // Only the active tab receives an enabled search; both hooks receive the current workspace and text.
   test('enables only the selected search with workspace and text filters', () => {
     const markup = renderToStaticMarkup(createElement(SearchResults))
     expect(markup).toContain(empty)
@@ -121,7 +130,11 @@ describe.each([
     })
   })
 
-  test.each([undefined, 'w.child'])('requests workspace selection for %p', value => {
+  // Search requires a top-level workspace; missing and nested workspaces display the selection prompt.
+  test.each([
+    ['missing', undefined],
+    ['nested', 'w.child'],
+  ] as const)('requests workspace selection when the workspace is %s', (_case, value) => {
     mockWorkspace = value
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain(workspace)
   })
@@ -144,26 +157,59 @@ describe.each([
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain(results)
   })
 
-  test('preserves loaded results after a page error and retries only on request', () => {
+  // An initial request error with a valid workspace offers a Retry action that refetches the query.
+  test('shows Retry calling refetch when an initial request fails', () => {
+    const refetch = jest.fn()
     const fetchNextPage = jest.fn()
     jest.mocked(hook).mockReturnValue({
-      ...createSearchResult(), ...data,
-      error: new Error('Next page failed'),
-      hasNextPage: true,
+      ...createSearchResult(),
+      error: new Error('Search failed'),
+      refetch: refetch,
       fetchNextPage: fetchNextPage,
+    })
+    const markup = renderToStaticMarkup(createElement(SearchResults))
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('Search failed')
+    expect(markup).toContain('Retry')
+    const retry = jest.mocked(Button).mock.calls.find(([props]) => props.children === 'Retry')?.[0]
+    retry?.onClick?.({} as Parameters<NonNullable<ButtonProps['onClick']>>[0])
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(fetchNextPage).not.toHaveBeenCalled()
+  })
+
+  // Retained-results errors pause automatic pagination and dispatch Retry to fetchNextPage or refetch by error source.
+  test.each([
+    { label: 'a next-page failure', isFetchNextPageError: true, expectedTarget: 'fetchNextPage' as const },
+    { label: 'a refetch failure', isFetchNextPageError: false, expectedTarget: 'refetch' as const },
+  ])('preserves loaded results after $label and retries via $expectedTarget', ({
+    isFetchNextPageError,
+    expectedTarget,
+  }) => {
+    const fetchNextPage = jest.fn()
+    const refetch = jest.fn()
+    jest.mocked(hook).mockReturnValue({
+      ...createSearchResult(),
+      ...data,
+      error: new Error('Request failed'),
+      hasNextPage: true,
+      isFetchNextPageError: isFetchNextPageError,
+      fetchNextPage: fetchNextPage,
+      refetch: refetch,
     })
     const markup = renderToStaticMarkup(createElement(SearchResults))
     expect(markup).toContain(results)
     expect(markup).toContain('role="alert"')
-    expect(markup).toContain('Next page failed')
+    expect(markup).toContain('Request failed')
     expect(markup).toContain('Retry')
     expect(markup.indexOf(results)).toBeLessThan(markup.indexOf('role="alert"'))
     const list = tab === 'libraries' ? LibrarySearchList : JavaClassSearchList
     expect(jest.mocked(list).mock.calls.at(-1)?.[0].hasNextPage).toBe(false)
     expect(fetchNextPage).not.toHaveBeenCalled()
+    expect(refetch).not.toHaveBeenCalled()
     const retry = jest.mocked(Button).mock.calls.find(([props]) => props.children === 'Retry')?.[0]
     retry?.onClick?.({} as Parameters<NonNullable<ButtonProps['onClick']>>[0])
-    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+    expect(fetchNextPage).toHaveBeenCalledTimes(expectedTarget === 'fetchNextPage' ? 1 : 0)
+    expect(refetch).toHaveBeenCalledTimes(expectedTarget === 'refetch' ? 1 : 0)
   })
 
   test('uses the default empty message for whitespace searches', () => {
@@ -180,8 +226,10 @@ function createSearchResult(): ReturnType<typeof useLibrariesGlobalSearch> & Ret
     classes: [],
     isLoading: false,
     isFetchingNextPage: false,
+    isFetchNextPageError: false,
     hasNextPage: false,
     error: null,
     fetchNextPage: jest.fn(),
+    refetch: jest.fn(),
   }
 }

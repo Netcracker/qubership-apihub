@@ -20,6 +20,7 @@ jest.mock('react-router', () => ({
     createElement('a', { href: to }, children)),
 }))
 
+// Both search tabs encode result identifiers and close the global search panel only after a link click.
 test.each(['java-api', 'libraries'] as const)('%s links to its result and closes the search panel on click', tab => {
   jest.clearAllMocks()
   const closePanel = jest.fn()

@@ -16,6 +16,7 @@ jest.mock('@portal/routes/PortalPageSettingsProvider', () => ({
   usePortalPageSettingsContext: () => ({ expandMainMenu: true, toggleExpandMainMenu: jest.fn() }),
 }))
 
+// Changing tabs preserves comparison parameters and drops the Java type filter.
 test.each([OVERVIEW_PAGE, CONTRACTS_PAGE, API_CHANGES_PAGE])('preserves comparison when navigating to %s', tab => {
   const navigate = jest.fn()
   jest.mocked(useNavigate).mockReturnValue(navigate)

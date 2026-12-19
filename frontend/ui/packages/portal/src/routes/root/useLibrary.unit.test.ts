@@ -22,6 +22,7 @@ jest.mock('./useLibraries', () => ({ useInvalidateLibraries: jest.fn() }))
 jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({}))
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({}))
 
+// Deletion removes the library cache entries across active and inactive query families and preserves other libraries.
 test('removes all active and inactive queries for the deleted library and preserves another library', () => {
   const client = new QueryClient({ defaultOptions: { queries: { refetchOnMount: false } } })
   const deletedKeys = getLibraryQueryKeys('w.deleted')
@@ -72,7 +73,11 @@ function getLibraryQueryKeys(libraryId: Key): QueryKey[] {
   ]
 }
 
-test.each([undefined, []])('normalizes permissions %p with a stable library reference', permissions => {
+// Missing permissions normalize to an empty array; repeated reads preserve the normalized library reference.
+test.each([
+  ['missing permissions', undefined],
+  ['empty permissions', [] as NonNullable<MavenLibraryDto['permissions']>],
+] as const)('normalizes %s while preserving the library reference', (_case, permissions) => {
   const data: MavenLibraryDto = {
     libraryId: 'w.lib', alias: 'lib', name: 'Library', language: 'java', repository: 'central',
     coordinates: { groupId: 'org', artifactId: 'example' }, coordinatesKey: 'org:example',

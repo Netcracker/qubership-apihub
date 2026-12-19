@@ -15,24 +15,30 @@ const libraryLink = { path: '/portal/libraries/w.databind', displayName: 'Jackso
 const versionLink = { path: '/portal/libraries/w.databind/versions/2.18.2/overview/summary', displayName: '2.18.2' }
 
 describe('library activity messages', () => {
-  test.each<[LibraryActivityItemDto, ActivityMessage]>([
+  // Known events produce exact activity text and link targets, including comparison and role-change details.
+  test.each<[string, LibraryActivityItemDto, ActivityMessage]>([
     [
+      'create library event',
       { ...baseActivity, eventType: 'create_library' },
       { messageTemplate: 'Created library {link}', links: [libraryLink] },
     ],
     [
+      'delete library event',
       { ...baseActivity, eventType: 'delete_library' },
       { messageTemplate: 'Deleted library Jackson databind' },
     ],
     [
+      'library metadata update',
       { ...baseActivity, eventType: 'patch_library_meta', params: { libraryMeta: ['name from \'Old\' to \'New\''] } },
       { messageTemplate: 'Changed library {link}: name from \'Old\' to \'New\'', links: [libraryLink] },
     ],
     [
+      'version import',
       { ...baseActivity, eventType: 'import_version', params: { version: '2.18.2', status: 'release' } },
       { messageTemplate: 'Published version {link} (release)', links: [versionLink] },
     ],
     [
+      'version import with a comparison',
       {
         ...baseActivity, eventType: 'import_version',
         params: { version: '2.18.2', status: 'release', previousVersion: '2.13.5' },
@@ -40,6 +46,7 @@ describe('library activity messages', () => {
       { messageTemplate: 'Published version {link} (release), compared with 2.13.5', links: [versionLink] },
     ],
     [
+      'version metadata update',
       {
         ...baseActivity, eventType: 'patch_version_meta',
         params: { version: '2.18.2', versionMeta: ['status from \'draft\' to \'release\''] },
@@ -47,14 +54,17 @@ describe('library activity messages', () => {
       { messageTemplate: 'Changed version {link}: status from \'draft\' to \'release\'', links: [versionLink] },
     ],
     [
+      'version deletion',
       { ...baseActivity, eventType: 'delete_version', params: { version: '2.18.2', status: 'release' } },
       { messageTemplate: 'Deleted version 2.18.2 (release)' },
     ],
     [
+      'role grant',
       { ...baseActivity, eventType: 'grant_role', params: memberParams },
       { messageTemplate: 'Granted Viewer to Reader' },
     ],
     [
+      'role addition',
       {
         ...baseActivity, eventType: 'update_role',
         params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'add' },
@@ -62,6 +72,7 @@ describe('library activity messages', () => {
       { messageTemplate: 'Granted Editor to Reader' },
     ],
     [
+      'role removal',
       {
         ...baseActivity, eventType: 'update_role',
         params: { memberId: 'member', memberName: 'Reader', roleId: 'editor', role: 'Editor', action: 'remove' },
@@ -69,17 +80,20 @@ describe('library activity messages', () => {
       { messageTemplate: 'Removed Editor from Reader' },
     ],
     [
+      'role replacement',
       { ...baseActivity, eventType: 'update_role', params: memberParams },
       { messageTemplate: 'Changed the roles of Reader to Viewer' },
     ],
     [
+      'role deletion',
       { ...baseActivity, eventType: 'delete_role', params: memberParams },
       { messageTemplate: 'Removed Viewer from Reader' },
     ],
-  ])('maps %p to the expected text and link targets', (activity, expected) => {
+  ])('formats %s with the expected text and links', (_case, activity, expected) => {
     expect(getLibraryActivityMessage(activity)).toEqual(expected)
   })
 
+  // User-entered placeholders remain literal text; only generated placeholders correspond to activity links.
   test('keeps a link placeholder in user text as text', () => {
     const message = getLibraryActivityMessage({
       ...baseActivity,

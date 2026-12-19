@@ -26,12 +26,13 @@ const user: User = { ...EMPTY_USER, key: 'user', name: 'Reader' }
 const role: Role = { key: 'viewer', role: 'Viewer', permissions: [] }
 let mockSelection: { users: User[]; roles: Role[] }
 
+// Submission requires at least one user and one role; only a valid selection confirms and closes the dialog.
 test.each([
-  { users: [], roles: [role], valid: false },
-  { users: [user], roles: [], valid: false },
-  { users: [], roles: [], valid: false },
-  { users: [user], roles: [role], valid: true },
-])('requires both users and roles to submit: %p', async ({ users, roles, valid }) => {
+  { name: 'blocks submission without users', users: [], roles: [role], valid: false },
+  { name: 'blocks submission without roles', users: [user], roles: [], valid: false },
+  { name: 'blocks submission without users or roles', users: [], roles: [], valid: false },
+  { name: 'submits selected users and roles and closes the dialog', users: [user], roles: [role], valid: true },
+])('$name', async ({ users, roles, valid }) => {
   mockSelection = { users: users, roles: roles }
   const onConfirm = jest.fn()
   const setOpen = jest.fn()

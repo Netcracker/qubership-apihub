@@ -20,19 +20,20 @@ const CLASSES: JavaApiClassListItem[] = ['Hidden', 'First', 'Second'].map(classN
   elements: [],
 }))
 
-describe('useSelectedJavaClass', () => {
+describe('Java class selection', () => {
+  // An explicit selection survives filtering and incomplete results; an empty selection uses the first visible class.
   test.each([
-    ['Hidden', CLASSES.slice(1), 'Hidden'],
-    ['Second', CLASSES.slice(1), 'Second'],
-    ['Missing', CLASSES.slice(1), 'Missing'],
-    ['Hidden', [], 'Hidden'],
-    [null, CLASSES.slice(1), 'First'],
-    [null, [], 'empty'],
-    ['', CLASSES.slice(1), 'First'],
-    ['   ', CLASSES.slice(1), 'First'],
-    ['', [], 'empty'],
-    ['   ', [], 'empty'],
-  ])('resolves %s independently of the loaded classes', (selectedName, displayed, expected) => {
+    ['a selected class hidden by filters', 'Hidden', CLASSES.slice(1), 'Hidden'],
+    ['a selected visible class', 'Second', CLASSES.slice(1), 'Second'],
+    ['a selected class missing from loaded results', 'Missing', CLASSES.slice(1), 'Missing'],
+    ['a selected class before results load', 'Hidden', [], 'Hidden'],
+    ['no selection with visible classes', null, CLASSES.slice(1), 'First'],
+    ['no selection or visible classes', null, [], 'empty'],
+    ['an empty selection with visible classes', '', CLASSES.slice(1), 'First'],
+    ['a blank selection with visible classes', '   ', CLASSES.slice(1), 'First'],
+    ['an empty selection without visible classes', '', [], 'empty'],
+    ['a blank selection without visible classes', '   ', [], 'empty'],
+  ])('resolves %s to the expected class', (_case, selectedName, displayed, expected) => {
     const params = new URLSearchParams()
     if (selectedName !== null) {
       params.set('javaClass', selectedName)

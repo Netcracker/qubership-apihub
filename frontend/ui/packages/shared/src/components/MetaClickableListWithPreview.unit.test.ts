@@ -11,7 +11,11 @@ jest.mock('../hooks/common/useResizeObserver', () => ({ useResizeObserver: jest.
 jest.mock('../hooks/common/useIntersectionObserver', () => ({ useIntersectionObserver: jest.fn() }))
 jest.mock('./Placeholder', () => ({ Placeholder: () => null, NAVIGATION_PLACEHOLDER_AREA: 'navigation' }))
 
-test.each([false, true])('applies navigation width bounds only when opted in (%s)', clampListToNavigationWidth => {
+// Navigation bounds apply only when enabled; the default preserves the supplied maximum and disables width observation.
+test.each([
+  ['uses the supplied bounds by default', false],
+  ['uses navigation bounds when enabled', true],
+] as const)('%s', (_case, clampListToNavigationWidth) => {
   jest.mocked(useResizeObserver).mockImplementationOnce((_ref, onResize) => onResize(1000))
   renderToStaticMarkup(createElement(MetaClickableListWithPreview<string>, {
     items: [], getItemKey: item => item, renderTitle: item => item, initialSize: 600, maxWidth: 900,

@@ -70,7 +70,11 @@ beforeEach(() => {
 })
 
 describe('Java changes empty state', () => {
-  test.each([undefined, 'No changes match your filters.'])('uses empty message %s', emptyMessage => {
+  // Empty results show the supplied message or the default; pagination controls placeholder visibility separately.
+  test.each([
+    ['default', undefined],
+    ['custom', 'No changes match your filters.'],
+  ] as const)('shows the %s empty message when no changes exist', (_case, emptyMessage) => {
     renderToStaticMarkup(createElement(JavaChangesTable, {
       libraryId: 'library',
       version: '2',
@@ -86,6 +90,7 @@ describe('Java changes empty state', () => {
     })
   })
 
+  // Loaded classes keep the table visible even when pagination has ended.
   test('keeps populated results visible without another page', () => {
     const javaClass: JavaApiClassListItem = {
       className: 'example.Order',
@@ -109,6 +114,7 @@ describe('Java changes empty state', () => {
     expect(jest.mocked(Placeholder).mock.calls[0][0].invisible).toBe(true)
   })
 
+  // An empty batch remains visible while more pages are available, allowing pagination to continue.
   test('keeps the table visible when more pages are pending', () => {
     renderToStaticMarkup(createElement(JavaChangesTable, {
       libraryId: 'library',
@@ -147,6 +153,7 @@ function renderChanges(expanded: boolean): string {
   }))
 }
 
+// Summary counts enable expansion, but detail requests start only after the row expands.
 test('loads class changes only for an expanded row with summary counts', () => {
   renderChanges(false)
   expect(useLibraryClassChanges).not.toHaveBeenCalled()
@@ -156,6 +163,7 @@ test('loads class changes only for an expanded row with summary counts', () => {
   expect(jest.mocked(ChangesSubTable).mock.calls.at(-1)?.[0]).toMatchObject({ isLoading: true, columnCount: 3 })
 })
 
+// Loaded detail rows use the viewer builder to produce change descriptions.
 test('renders loaded class change descriptions', () => {
   jest.mocked(useLibraryClassChanges).mockReturnValue({ data: { changes: [] }, isLoading: false, error: null })
   renderChanges(true)
@@ -165,6 +173,7 @@ test('renders loaded class change descriptions', () => {
   })
 })
 
+// Detail failures display an error in the expanded row instead of a changes subtable.
 test('shows detail request failures in the expanded row', () => {
   jest.mocked(useLibraryClassChanges).mockReturnValue({
     data: undefined,

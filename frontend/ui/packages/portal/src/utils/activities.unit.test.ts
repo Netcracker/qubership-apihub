@@ -2,7 +2,7 @@ import type { Activity } from '@portal/entities/activities'
 import { EventType } from '@portal/entities/activity-enums'
 import { getActivityMessageServiceInstance, LINK_PLACEHOLDER } from '@portal/utils/activities'
 
-// Every text a user can enter carries placeholders, so dropping any one asActivityText call breaks a row.
+// User-entered values contain link placeholders to verify that formatting preserves them as literal text.
 const name = `Name ${LINK_PLACEHOLDER} ${LINK_PLACEHOLDER}`
 const version = `${name}@1`
 
@@ -19,6 +19,7 @@ const roleDetails = { memberId: 'member', memberName: name, roles: [{ roleId: 'c
 const groupDetails = { version: version, groupName: name, apiType: 'rest' } as const
 
 describe('package activity messages', () => {
+  // Each formatter preserves user-entered placeholders while keeping generated placeholders aligned with links.
   it.each<Activity>([
     { ...baseActivity, activityType: EventType.GRANT_ROLE_EVENT, details: roleDetails },
     { ...baseActivity, activityType: EventType.DELETE_ROLE_EVENT, details: roleDetails },
@@ -53,7 +54,7 @@ describe('package activity messages', () => {
       activityType: EventType.UPDATE_DOCUMENT_SHAREABILITY_EVENT,
       details: { version: version, documentDisplayName: name, shareabilityStatus: 'shareable' },
     },
-  ])('keeps link placeholders in user text as text for $activityType', activity => {
+  ])('preserves literal link placeholders in user text for $activityType', activity => {
     const message = getActivityMessageServiceInstance(activity).mapActivityToMessage()
     expect(message.messageTemplate).not.toBe('')
     expect(message.messageTemplate.split(LINK_PLACEHOLDER).length - 1).toBe(message.links?.length ?? 0)

@@ -76,6 +76,7 @@ beforeEach(() => {
   }
 })
 
+// Report mode uses current class details even when comparison data is unavailable or failed.
 test('builds a report from details independently of comparison loading or errors', () => {
   mockChanges = { ...mockChanges, data: undefined, isLoading: true, error: new Error('Comparison failed') }
 
@@ -92,6 +93,7 @@ test('builds a report from details independently of comparison loading or errors
   })
 })
 
+// Diff mode combines current details, member changes, and nested type changes in the raw data and document.
 test('builds a diff from details, changes, and nested changes', () => {
   const result = renderClass('diff')
 
@@ -107,6 +109,7 @@ test('builds a diff from details, changes, and nested changes', () => {
   })
 })
 
+// A removed class remains available in diff mode even when current class details are absent.
 test('keeps a removed class diff when current class details are null', () => {
   mockDetails.data = null
   const removed: LibraryChangeDto = {
@@ -134,10 +137,11 @@ test('returns null for a missing comparison even when class details exist', () =
   expect(renderClass('diff')).toEqual({ data: null, isLoading: false, error: null })
 })
 
+// Diff data stays unavailable until pagination finishes, then includes changes from every loaded page.
 test.each([
-  { hasNextPage: true, isFetchingNextPage: false },
-  { hasNextPage: false, isFetchingNextPage: true },
-])('withholds partial diff data until every page has loaded: %p', pending => {
+  ['another page is available', { hasNextPage: true, isFetchingNextPage: false }],
+  ['the last page is loading', { hasNextPage: false, isFetchingNextPage: true }],
+] as const)('withholds partial diff data while %s', (_case, pending) => {
   Object.assign(mockChanges, pending)
   expect(renderClass('diff')).toEqual({ data: undefined, isLoading: true, error: null })
 

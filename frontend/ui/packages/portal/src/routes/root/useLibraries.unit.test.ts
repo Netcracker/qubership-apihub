@@ -16,7 +16,8 @@ jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   isTokenRefreshed: () => false,
 }))
 
-test('reflects group renames without changing the libraries query key, and keys membership changes', () => {
+// Renames update the returned groups under the same query key; membership changes produce a new key.
+test('updates group names and changes the libraries query key only when membership changes', () => {
   const originalGroups = [{ key: 'w.group', name: 'Original' }] as Package[]
   const renamedGroups = [{ key: 'w.group', name: 'Renamed' }] as Package[]
   const addedGroups = [...renamedGroups, { key: 'w.added', name: 'Added' }] as Package[]
@@ -48,6 +49,7 @@ test('reflects group renames without changing the libraries query key, and keys 
   }
 })
 
+// Library service failures remain available inline instead of dispatching the global fetch error event.
 test.each([404, 500])('keeps a libraries %s response inline without dispatching FETCH_ERROR_EVENT', async status => {
   const dispatch = jest.fn()
   const originalDispatch = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')

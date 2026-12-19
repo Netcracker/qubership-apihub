@@ -8,7 +8,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { LibraryActivityHistoryDto, LibraryActivityItemDto } from '@portal/entities/libraryActivities'
-import { portalRequestJson } from '@portal/utils/requests'
+import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { useLibraryActivityHistory } from './useLibraryActivityHistory'
 
 jest.mock('@tanstack/react-query', () => ({
@@ -16,17 +16,16 @@ jest.mock('@tanstack/react-query', () => ({
   useQuery: (options: UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>) => mockQuery(options),
   useInfiniteQuery: (options: UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>) => mockQuery(options),
 }))
-jest.mock('@portal/utils/requests', () => ({
-  LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
-  portalRequestJson: jest.fn(),
+jest.mock('@portal/utils/requestJsonWithError', () => ({
+  requestJsonWithError: jest.fn(),
 }))
 
 type QueryResult = Pick<UseInfiniteQueryResult<LibraryActivityHistoryDto, Error>,
-  'data' | 'isLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'>
+  'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'>
 
 const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<LibraryActivityHistoryDto, Error>]>(() => ({
   data: undefined,
-  isLoading: false,
+  isInitialLoading: false,
   isFetchingNextPage: false,
   hasNextPage: undefined,
   fetchNextPage: jest.fn(),
@@ -43,9 +42,10 @@ const event: LibraryActivityItemDto = {
 
 beforeEach(() => {
   mockQuery.mockClear()
-  jest.mocked(portalRequestJson).mockReset()
+  jest.mocked(requestJsonWithError).mockReset()
 })
 
+// Activity requests encode library IDs and filters and default to page zero with 100 events.
 test('requests page zero with the default limit and preserves encoded library IDs and filters', async () => {
   renderToStaticMarkup(createElement(() => {
     useLibraryActivityHistory({
@@ -57,10 +57,10 @@ test('requests page zero with the default limit and preserves encoded library ID
     return null
   }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  jest.mocked(portalRequestJson).mockResolvedValue({ events: [] })
+  jest.mocked(requestJsonWithError).mockResolvedValue({ events: [] })
   try {
     await client.fetchInfiniteQuery(mockQuery.mock.calls[0][0])
-    const [[path]] = jest.mocked(portalRequestJson).mock.calls
+    const [[path]] = jest.mocked(requestJsonWithError).mock.calls
     const url = new URL(String(path), 'http://localhost')
     expect(url.pathname).toBe('/libraries/group%2Flibrary/activity')
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -74,13 +74,14 @@ test('requests page zero with the default limit and preserves encoded library ID
   }
 })
 
+// Full activity batches advance the page index; a short or empty batch ends pagination.
 test('advances zero-based pages after full batches and stops after a short or empty batch', async () => {
   renderToStaticMarkup(createElement(() => {
     useLibraryActivityHistory({ libraryId: 'library', limit: 2, enabled: true })
     return null
   }))
   const pages = [{ events: [event, event] }, { events: [event, event] }, { events: [event] }]
-  jest.mocked(portalRequestJson)
+  jest.mocked(requestJsonWithError)
     .mockResolvedValueOnce(pages[0])
     .mockResolvedValueOnce(pages[1])
     .mockResolvedValueOnce(pages[2])
@@ -93,7 +94,7 @@ test('advances zero-based pages after full batches and stops after a short or em
     const result = await observer.fetchNextPage()
     expect(result.data?.pages).toEqual(pages)
     expect(result.hasNextPage).toBe(false)
-    expect(jest.mocked(portalRequestJson).mock.calls.map(([path]) => {
+    expect(jest.mocked(requestJsonWithError).mock.calls.map(([path]) => {
       const params = new URL(String(path), 'http://localhost').searchParams
       return [params.get('limit'), params.get('page')]
     })).toEqual([['2', '0'], ['2', '1'], ['2', '2']])
@@ -103,12 +104,13 @@ test('advances zero-based pages after full batches and stops after a short or em
   }
 })
 
+// Fetching another page preserves the order and visibility of previously loaded activities.
 test('keeps all loaded activities visible while fetching the next page', () => {
   const olderEvent = { ...event, date: '2025-12-31T00:00:00Z' }
   const fetchNextPage = jest.fn()
   mockQuery.mockReturnValueOnce({
     data: { pages: [{ events: [event] }, { events: [olderEvent] }], pageParams: [0, 1] },
-    isLoading: false,
+    isInitialLoading: false,
     isFetchingNextPage: true,
     hasNextPage: true,
     fetchNextPage: fetchNextPage,

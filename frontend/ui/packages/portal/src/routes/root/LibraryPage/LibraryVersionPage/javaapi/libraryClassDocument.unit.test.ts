@@ -94,14 +94,19 @@ const RETURN_TYPE_CHANGE: LibraryChangeDto = {
 }
 
 describe('library class document', () => {
-  test.each<[LibraryTypeLinkDto, string | undefined]>([
-    [{ qualifiedName: 'example.Outer.Base', classId: 'example.Outer$Base' }, 'example.Outer$Base'],
-    [{ qualifiedName: 'java.lang.Object' }, 'java.lang.Object'],
-    [{ qualifiedName: 'java.lang.Object', classId: '   ' }, 'java.lang.Object'],
-    [{ qualifiedName: '   ', classId: 'example.Outer$Base' }, 'example.Outer$Base'],
-    [{ qualifiedName: '' }, undefined],
-    [{ qualifiedName: '   ', classId: '' }, undefined],
-  ])('maps hierarchy links to binary or external names from %j', (superclass, expectedSuperclass) => {
+  // Hierarchy links prefer binary class IDs, fall back to qualified names, and omit blank targets.
+  test.each<[string, LibraryTypeLinkDto, string | undefined]>([
+    ['a local binary class ID', { qualifiedName: 'example.Outer.Base', classId: 'example.Outer$Base' }, 'example.Outer$Base'],
+    ['an external qualified name', { qualifiedName: 'java.lang.Object' }, 'java.lang.Object'],
+    ['a blank class ID', { qualifiedName: 'java.lang.Object', classId: '   ' }, 'java.lang.Object'],
+    [
+      'a blank qualified name with a valid class ID',
+      { qualifiedName: '   ', classId: 'example.Outer$Base' },
+      'example.Outer$Base',
+    ],
+    ['an empty qualified name', { qualifiedName: '' }, undefined],
+    ['blank names', { qualifiedName: '   ', classId: '' }, undefined],
+  ])('resolves hierarchy links from %s', (_case, superclass, expectedSuperclass) => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
       superclass: superclass,
@@ -128,6 +133,7 @@ describe('library class document', () => {
     expect(rows[1]).not.toHaveProperty('interfaces')
   })
 
+  // Missing hierarchy metadata stays absent, while explicitly empty interfaces remain an empty array.
   test('omits absent hierarchy keys on stubs and list rows and preserves explicitly empty interfaces', () => {
     for (const cls of [ORDER, { classId: ORDER.classId, kind: ORDER.kind }]) {
       expect(toJdiffTypeRow(cls)).not.toHaveProperty('superclass')
@@ -136,7 +142,8 @@ describe('library class document', () => {
     expect(toJdiffTypeRow(CURRENT)).toHaveProperty('interfaces', [])
   })
 
-  it.each([true, false])('propagates structured field properties with enumConstant %s', enumConstant => {
+  // The explicit enumConstant flag distinguishes enum constants from ordinary fields of the same type.
+  test.each([true, false])('propagates structured field properties with enumConstant %s', enumConstant => {
     const field: LibraryFieldDto = { ...NAME_FIELD, enumConstant: enumConstant }
 
     expect(toJdiffFieldRow(field)).toMatchObject({
@@ -147,7 +154,8 @@ describe('library class document', () => {
     })
   })
 
-  it('preserves an enum constant and a same-type alias field in class report rows', () => {
+  // Enum constants and alias fields retain their explicit flags even when both reference the containing enum.
+  test('preserves an enum constant and a same-type alias field in class report rows', () => {
     const classId = 'com.example.Status'
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
@@ -182,7 +190,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('restores service order when the builder sorts classes differently', () => {
+  // The adapter restores service order after viewer sorting and associates counts by class ID.
+  test('restores service order when the builder sorts classes differently', () => {
     const classes = ['a.b.A', 'a.B'].map(classId => ({ ...ORDER, classId: classId, qualifiedName: classId }))
     const items: JavaApiClassListItem[] = [...classes].reverse().map(cls => ({
       className: cls.classId,
@@ -204,7 +213,8 @@ describe('library class document', () => {
     build.mockRestore()
   })
 
-  it('maps all three member counts from the DTO with the same class name', () => {
+  // Member counts come from the matching class DTO rather than its position in the input.
+  test('maps all three member counts from the DTO with the same class name', () => {
     const item: JavaApiClassListItem = {
       className: ORDER.classId,
       displayName: 'Order',
@@ -225,7 +235,8 @@ describe('library class document', () => {
     }])
   })
 
-  it.each(
+  // Inventory types remain unchanged even when the class metadata marks them deprecated.
+  test.each(
     [
       ['class', 'CLASS'],
       ['interface', 'INTERFACE'],
@@ -245,6 +256,7 @@ describe('library class document', () => {
     })
   })
 
+  // Top-level and nested records retain the record element type in reports.
   test('preserves top-level and nested records in class report rows', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
@@ -259,10 +271,11 @@ describe('library class document', () => {
     ])
   })
 
-  it.each<{ modifiers: JavaModifier[]; deprecated: boolean }>([
-    { modifiers: ['public', 'final'], deprecated: true },
-    { modifiers: [], deprecated: false },
-  ])('propagates modifiers $modifiers and deprecated $deprecated through inventory rows', metadata => {
+  // Inventory rows preserve explicit modifiers and deprecation for all element types, including empty and false values.
+  test.each<[string, { modifiers: JavaModifier[]; deprecated: boolean }]>([
+    ['populated modifiers and deprecation', { modifiers: ['public', 'final'], deprecated: true }],
+    ['empty modifiers and no deprecation', { modifiers: [], deprecated: false }],
+  ])('preserves %s through inventory rows', (_case, metadata) => {
     const cls = { ...ORDER, ...metadata }
     const method = { ...GET_NAME, ...metadata }
     const constructor = { ...ORDER_CONSTRUCTOR, ...metadata }
@@ -281,7 +294,8 @@ describe('library class document', () => {
     })).toMatchObject([metadata, metadata, metadata, metadata])
   })
 
-  it('omits missing type metadata and preserves either property independently', () => {
+  // Modifiers and deprecation are independent optional properties; omitting one preserves the other.
+  test('omits missing type metadata and preserves either property independently', () => {
     const stub = { classId: ORDER.classId, kind: ORDER.kind }
     const expected = {
       className: ORDER.classId,
@@ -296,6 +310,7 @@ describe('library class document', () => {
     expect(toJdiffTypeRow({ ...stub, deprecated: false })).toStrictEqual({ ...expected, deprecated: false })
   })
 
+  // Nested type summaries omit unavailable metadata; signature references add no report rows.
   test('omits modifiers and deprecation on nested types and emits no referenced type stubs', () => {
     const rows = toClassReportRows({
       ...CURRENT,
@@ -313,6 +328,7 @@ describe('library class document', () => {
     }
   })
 
+  // Reports and diffs preserve the same explicit hierarchy and type metadata in their inventory rows.
   test('preserves hierarchy and type metadata in report and diff inventories', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
@@ -335,7 +351,8 @@ describe('library class document', () => {
     }
   })
 
-  it('takes fields, constructors, and methods from their own arrays of the class details', () => {
+  // Reports emit fields, constructors, and methods in inventory order with their own element types.
+  test('takes fields, constructors, and methods from their own arrays of the class details', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
       constructors: [ORDER_CONSTRUCTOR],
@@ -374,7 +391,8 @@ describe('library class document', () => {
     expect(toDiffRows(undefined, [])).toEqual([])
   })
 
-  it('builds the class, members, and nested types from details without the class list', () => {
+  // Class details provide the complete report inventory, including nested types and members that reference them.
+  test('builds the class, members, and nested types from details without the class list', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
       constructors: [ORDER_CONSTRUCTOR],
@@ -426,6 +444,7 @@ describe('library class document', () => {
     ])
   })
 
+  // Local member references are deduplicated; external references add no local type references or stub rows.
   test('collects distinct local member references without adding stub rows', () => {
     const other: LibrarySignatureTypeRefDto = {
       start: 0,
@@ -489,6 +508,7 @@ describe('library class document', () => {
     })).toEqual([])
   })
 
+  // An invalid qualified name must not suppress a later valid reference for the same class ID.
   test('keeps a valid reference after a blank qualified name for the same class ID', () => {
     expect(toClassTypeRefs({
       ...CURRENT,
@@ -501,6 +521,7 @@ describe('library class document', () => {
     ])
   })
 
+  // Nested binary names produce enclosing class references without adding report rows.
   test('collects enclosing classes as references without adding stub rows', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
@@ -516,7 +537,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('adds no enclosing class for a generated class whose name starts with $', () => {
+  // A generated simple name beginning with a dollar sign has no enclosing class.
+  test('adds no enclosing class for a generated class whose name starts with $', () => {
     const details: LibraryClassDetailsDto = {
       ...CURRENT,
       classId: 'example.$AutoValue_Order',
@@ -528,7 +550,8 @@ describe('library class document', () => {
     expect(toClassTypeRefs(details)).toEqual([])
   })
 
-  it('keeps an enum type and its constant fields when their signatures reference the enum itself', () => {
+  // Self-references preserve enum inventory rows and constants without adding a redundant type reference.
+  test('keeps an enum type and its constant fields when their signatures reference the enum itself', () => {
     const selfRef: LibrarySignatureTypeRefDto = {
       start: 0,
       end: 14,
@@ -580,6 +603,7 @@ describe('library class document', () => {
     expect(toClassTypeRefs(details)).toEqual([])
   })
 
+  // References retain first-seen order and acquire later kind metadata; duplicate nested types produce one report row.
   test('collects hierarchy, nested, and enclosing refs in first-seen order and upgrades missing kinds', () => {
     const nested = { classId: 'example.Outer$Inner$Helper', kind: 'annotation' } as const
     const details: LibraryClassDetailsDto = {
@@ -609,6 +633,7 @@ describe('library class document', () => {
     expect(toDiffRows(details, []).some(row => row.className === nested.classId)).toBe(false)
   })
 
+  // Each local kind maps to its viewer type kind, and a later reference with no kind preserves the known kind.
   test.each(
     [
       ['class', 'CLASS'],
@@ -630,6 +655,7 @@ describe('library class document', () => {
     expect(toClassTypeRefs(null)).toEqual([])
   })
 
+  // A changed return type still matches the existing method when methodId is absent.
   test('matches a changed method by signature after its return type changes', () => {
     expect(toDiffRows(CURRENT, [{ ...RETURN_TYPE_CHANGE, methodId: undefined, kind: 'interface' }])).toEqual([
       toJdiffTypeRow(CURRENT),
@@ -637,7 +663,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('erases generic return types without losing parameter types when methodId is missing', () => {
+  // Signature matching ignores generic return types while retaining parameter types to identify the method.
+  test('erases generic return types without losing parameter types when methodId is missing', () => {
     const method = {
       ...GET_NAME,
       methodId: 'convert(java.lang.Class<T>)',
@@ -655,7 +682,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('replaces type and constructor rows in inventory order', () => {
+  // Changes replace their matching inventory rows while preserving inventory order.
+  test('replaces type and constructor rows in inventory order', () => {
     const constructorChange: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
       methodId: undefined,
@@ -674,7 +702,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('replaces a current field with its change row', () => {
+  // A matching field change replaces its inventory row rather than adding a duplicate.
+  test('replaces a current field with its change row', () => {
     const fieldChange: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
       methodId: undefined,
@@ -688,6 +717,7 @@ describe('library class document', () => {
     ])
   })
 
+  // New and modified class rows inherit inventory metadata; explicit change metadata overrides it.
   test.each(['MODIFIED', 'NEW'])('preserves class inventory metadata for %s and honors explicit overrides', status => {
     const current: LibraryClassDetailsDto = {
       ...CURRENT,
@@ -714,6 +744,7 @@ describe('library class document', () => {
     expect(toDiffRows(current, [overridden])[0]).toMatchObject(overrides)
   })
 
+  // New and modified member rows inherit modifiers and deprecation from the matching inventory entries.
   test.each(['MODIFIED', 'NEW'])('preserves method and constructor inventory metadata for %s', status => {
     const current = { ...CURRENT, constructors: [{ ...ORDER_CONSTRUCTOR, deprecated: true }] }
     const changes: LibraryChangeDto[] = [
@@ -731,6 +762,7 @@ describe('library class document', () => {
     ])
   })
 
+  // Field changes preserve structured inventory metadata, including the explicit flag for enum alias fields.
   test.each(['MODIFIED', 'NEW'])('preserves structured field metadata and enum aliases for %s', status => {
     const classId = 'example.Status'
     const alias: LibraryFieldDto = {
@@ -760,9 +792,15 @@ describe('library class document', () => {
     ])
   })
 
-  test.each([undefined, '', '   ', 'name'])(
-    'matches a field type change using name %j without stale type metadata',
-    name => {
+  // A changed field type matches by name and clears the old type when the change supplies no replacement type.
+  test.each([
+    ['a missing name', undefined],
+    ['an empty name', ''],
+    ['a blank name', '   '],
+    ['an explicit name', 'name'],
+  ] as const)(
+    'matches a field type change with %s and omits stale type metadata',
+    (_case, name) => {
       const details = {
         elementType: 'FIELD',
         member: 'int name',
@@ -786,6 +824,7 @@ describe('library class document', () => {
     },
   )
 
+  // Explicit field metadata overrides inventory values, including empty arrays and false; undefined keys remain absent.
   test('honors explicit field metadata and omits undefined optional keys when merging', () => {
     const modifiers: JavaModifier[] = []
     const details = {
@@ -813,6 +852,7 @@ describe('library class document', () => {
     expect(Object.values(row)).not.toContain(undefined)
   })
 
+  // A later matching field change uses the original inventory metadata rather than an earlier change row.
   test.each(['MODIFIED', 'REMOVED'])(
     'recovers inventory metadata after a %s field change with a different member',
     status => {
@@ -833,9 +873,14 @@ describe('library class document', () => {
     },
   )
 
-  test.each([undefined, '', '   '])(
-    'preserves a structured field type for incoming type %j when the signature stays unchanged',
-    type => {
+  // An unchanged field signature retains the structured inventory type when the incoming type is absent or blank.
+  test.each([
+    ['a missing incoming type', undefined],
+    ['an empty incoming type', ''],
+    ['a blank incoming type', '   '],
+  ] as const)(
+    'preserves the structured field type with %s when the signature stays unchanged',
+    (_case, type) => {
       const field = { ...NAME_FIELD, type: 'java.util.List<java.lang.String>', signature: 'java.util.List name' }
       const change = {
         ...RETURN_TYPE_CHANGE,
@@ -850,7 +895,11 @@ describe('library class document', () => {
     },
   )
 
-  test.each(['', '   '])('preserves the inventory superclass for incoming superclass %j', superclass => {
+  // Empty and blank superclass changes retain the existing inventory superclass.
+  test.each([
+    ['an empty incoming superclass', ''],
+    ['a blank incoming superclass', '   '],
+  ])('preserves the inventory superclass with %s', (_case, superclass) => {
     const current: LibraryClassDetailsDto = {
       ...CURRENT,
       superclass: { qualifiedName: 'example.Base' },
@@ -867,8 +916,9 @@ describe('library class document', () => {
     })
   })
 
+  // Removed rows retain only change metadata even when their keys match current inventory entries.
   test.each(['CLASS', 'METHOD', 'FIELD'])(
-    'does not inherit inventory metadata on a removed %s sharing a key',
+    'uses only change metadata for a removed %s sharing an inventory key',
     elementType => {
       const member = elementType === 'METHOD' ? GET_NAME.signature : NAME_FIELD.signature
       const change: LibraryChangeDto = {
@@ -889,6 +939,7 @@ describe('library class document', () => {
     },
   )
 
+  // Unmatched removals follow current inventory rows and retain only their own change metadata.
   test('appends removed methods and fields after inventory rows without inheriting metadata', () => {
     const removed: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
@@ -910,7 +961,11 @@ describe('library class document', () => {
     ])
   })
 
-  test.each(['record', undefined])('preserves the inventory record type when the change kind is %s', kind => {
+  // Record inventory determines the type row even when a class change omits its kind.
+  test.each([
+    ['explicit', 'record'],
+    ['missing', undefined],
+  ] as const)('preserves the inventory record type when the change kind is %s', (_case, kind) => {
     const current: LibraryClassDetailsDto = { ...CURRENT, kind: 'record' }
     const change: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
@@ -929,6 +984,7 @@ describe('library class document', () => {
     })
   })
 
+  // Removed types can be reconstructed from change rows without current class details.
   test.each([
     ['interface', 'INTERFACE'],
     ['record', 'RECORD'],
@@ -948,6 +1004,7 @@ describe('library class document', () => {
     }])
   })
 
+  // When type details are absent, the first member change with a known kind supplies the fallback type row.
   test.each(
     [
       ['interface', 'INTERFACE'],
@@ -975,6 +1032,7 @@ describe('library class document', () => {
     ])
   })
 
+  // Nested changes map their status and preserve explicit severity, including annotation-only changes.
   test('appends nested type rows with their status and explicit severity', () => {
     expect(toDiffRows(CURRENT, [], [
       { classId: 'example.Order$Added', kind: 'interface', status: 'added', severity: 'non-breaking' },
@@ -1019,7 +1077,8 @@ describe('library class document', () => {
     ])
   })
 
-  it('keeps an existing type row when nested changes contain the same class', () => {
+  // A nested summary must not duplicate a type row already supplied by a detailed change.
+  test('keeps an existing type row when nested changes contain the same class', () => {
     const change: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
       classId: 'example.Order$Builder',
@@ -1036,7 +1095,8 @@ describe('library class document', () => {
     ])
   })
 
-  it.each(
+  // Explicit severity determines the breaking flag while compatibility details remain intact.
+  test.each(
     [
       ['breaking', true],
       ['non-breaking', false],
@@ -1062,12 +1122,13 @@ describe('library class document', () => {
     })
   })
 
+  // Missing status derives from the change type; deprecation adds its annotation change type.
   test.each([
     ['added', 'NEW'],
     ['removed', 'REMOVED'],
     ['deprecated', 'UNCHANGED'],
     ['changed', 'MODIFIED'],
-  ] as const)('derives %s status when details omit it', (changeType, status) => {
+  ] as const)('derives the row status from a %s change when details omit it', (changeType, status) => {
     const row = toJdiffChangeRow({ ...RETURN_TYPE_CHANGE, changeType: changeType, details: { elementType: 'METHOD' } })
     expect(row.status).toBe(status)
     expect(row.changeTypes).toEqual(changeType === 'deprecated' ? ['ANNOTATION_DEPRECATED_ADDED'] : [])
@@ -1081,7 +1142,7 @@ describe('library class document', () => {
     })).toMatchObject({ status: 'MODIFIED', changeTypes: ['METHOD_NOW_DEPRECATED'] })
   })
 
-  // the api-doc-viewer builders are ESM-only in this Jest setup; the browser check covers that they read the document
+  // Documents omit empty type references and retain nonempty references alongside the artifact rows.
   test('wraps rows with optional non-empty type references', () => {
     const rows = toClassReportRows(CURRENT)
 

@@ -75,12 +75,13 @@ function renderPage(): ToolbarProps {
 }
 
 describe('Java class view actions', () => {
+  // The full page and preview expose the view toggler only for usable class content, including removed classes.
   test.each([
     ['error', { data: VALID_DATA, error: new Error('Request failed'), isLoading: false }, false],
     ['missing type', { data: { ...VALID_DATA, javaClass: undefined }, error: null, isLoading: false }, false],
     ['unavailable', { data: null, error: null, isLoading: false }, false],
     ['removed class', { data: VALID_DATA, error: null, isLoading: false }, true],
-  ] as const)('shows the toggler for %s only when content exists', (_state, result, visible) => {
+  ] as const)('sets view toggler visibility for %s based on usable content', (_state, result, visible) => {
     jest.mocked(useLibraryJavaClass).mockReturnValue(result)
     expect(!!renderPage().action).toBe(visible)
 
@@ -91,6 +92,7 @@ describe('Java class view actions', () => {
     expect(!!jest.mocked(ContractPreviewPanel).mock.calls[0][0].action).toBe(visible)
   })
 
+  // The comparison title remains visible before class data arrives.
   test('keeps the comparison title visible while loading', () => {
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: undefined, error: null, isLoading: true })
     const header = renderPage().header as ReactElement<{ children: ReactElement[] }>
@@ -98,10 +100,11 @@ describe('Java class view actions', () => {
     expect(renderToStaticMarkup(title.props.value)).toContain('Compare JavaAPI')
   })
 
+  // Back navigation reconstructs the changes URL and retains any comparison version.
   test.each([
-    ['', undefined],
-    ['previousVersion=1.0', '?previousVersion=1.0'],
-  ])('returns to changes with search %s', (search, expected) => {
+    ['without a comparison', '', undefined],
+    ['with a comparison', 'previousVersion=1.0', '?previousVersion=1.0'],
+  ])('returns to changes %s', (_case, search, expected) => {
     jest.mocked(useSearchParams).mockReturnValue([new URLSearchParams(`document=diff&${search}`), jest.fn()])
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: VALID_DATA, error: null, isLoading: false })
     const header = renderPage().header as ReactElement<{ children: ReactElement[] }>
@@ -110,6 +113,7 @@ describe('Java class view actions', () => {
     expect(mockNavigate.mock.calls[0][0].search).toBe(expected)
   })
 
+  // A saved origin takes priority over the default back link and retains its search filters.
   test('preserves the saved origin including its filters', () => {
     const origin = { pathname: '/portal/libraries/library/versions/2.0/changes', search: '?search=Order' }
     jest.mocked(useBackwardLocationContext).mockReturnValue({ fromOperation: origin })

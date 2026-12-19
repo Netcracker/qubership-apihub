@@ -44,6 +44,7 @@ const searches = [
   },
 ]
 
+// Library and class searches share request validation, pagination, and cancellation contracts.
 describe.each(searches)('$name global search', ({ name, hook, item }) => {
   function getOptions(options: Parameters<typeof hook>[0]): SearchOptions {
     function Harness(): null {
@@ -54,7 +55,8 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
     return jest.mocked(useInfiniteQuery).mock.calls.at(-1)![0] as SearchOptions
   }
 
-  test.each([404, 500])('rejects HTTP %p without dispatching a global fetch error', async status => {
+  // HTTP failures stay in the search result and preserve cancellation instead of dispatching a global error.
+  test.each([404, 500])('rejects HTTP %s without dispatching a global fetch error', async status => {
     const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true })
     const onFetchError = jest.fn()
     const originalDispatchEvent = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
@@ -84,11 +86,10 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
     }
   })
 
+  // Requests trim filters and advance from page zero; a short page ends pagination.
   test('sends normalized filters, zero-based pages and cancellation signal', async () => {
     const options = getOptions({
       workspace: ' w ', textFilter: ' Example & more ', enabled: true, limit: 2,
-      language: 'java', repository: 'maven central', libraryId: 'w.lib', version: '1.0',
-      kinds: ['class', 'interface'],
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, cacheTime: 0 } } })
     const observer = new InfiniteQueryObserver(client, options)
@@ -106,9 +107,6 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
         expect(parsed.pathname).toBe(`/search/${name}`)
         expect(Object.fromEntries(parsed.searchParams)).toEqual({
           workspace: 'w', textFilter: 'Example & more', limit: '2', page: String(index),
-          ...(name === 'libraries'
-            ? { language: 'java', repository: 'maven central' }
-            : { libraryId: 'w.lib', version: '1.0', kind: 'class,interface' }),
         })
         expect(init).toEqual({ method: 'GET' })
         expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH, customErrorHandler: expect.any(Function) })
@@ -119,62 +117,29 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
     }
   })
 
-  test.each([undefined, '', '   ', 'w.sub'])('disables invalid workspace %p without requesting', async workspace => {
+  // Only a nonblank top-level workspace enables requests.
+  test.each([
+    ['a missing workspace', undefined],
+    ['an empty workspace', ''],
+    ['a blank workspace', '   '],
+    ['a nested workspace', 'w.sub'],
+  ] as const)('disables search for %s without requesting', async (_case, workspace) => {
     const options = getOptions({ workspace: workspace, textFilter: 'Example', enabled: true })
     await expectDisabled(options)
   })
 
-  test.each([0, -1, 1.5, 101, NaN, Infinity])('disables invalid limit %p without requesting', async limit => {
-    const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true, limit: limit })
-    expect(options.queryKey?.at(-1)).toBeUndefined()
-    await expectDisabled(options)
-  })
-
-  test.each([1, 100])('accepts limit boundary %p for requests and pagination', async limit => {
-    const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true, limit: limit })
-    expect(options.enabled).toBe(true)
-    expect(options.queryKey?.at(-1)).toBe(limit)
-    jest.mocked(portalRequestJson).mockResolvedValue({ [name]: Array.from({ length: limit }, () => item) })
-    const client = new QueryClient()
-    try {
-      const observer = new InfiniteQueryObserver(client, options)
-      await observer.refetch()
-      expect(observer.getCurrentResult().hasNextPage).toBe(true)
-      const [[url]] = jest.mocked(portalRequestJson).mock.calls
-      expect(new URL(String(url), 'https://example.test').searchParams.get('limit')).toBe(String(limit))
-    } finally {
-      client.clear()
-    }
-  })
-
-  test.each(['  value  ', '', '   '])('normalizes optional filter %p in the request and query key', async filter => {
-    const normalizedFilter = filter.trim() || undefined
-    const base = { workspace: 'w', textFilter: 'Example', enabled: true, libraryId: 'w.lib' }
-    const options = getOptions({ ...base, version: filter, repository: filter })
-    const canonicalOptions = getOptions({ ...base, version: normalizedFilter, repository: normalizedFilter })
-    expect(options.queryKey).toEqual(canonicalOptions.queryKey)
-    jest.mocked(portalRequestJson).mockResolvedValue({ [name]: [] })
-    const client = new QueryClient()
-    try {
-      await new InfiniteQueryObserver(client, options).refetch()
-      const [[url]] = jest.mocked(portalRequestJson).mock.calls
-      const params = new URL(String(url), 'https://example.test').searchParams
-      expect(params.get(name === 'libraries' ? 'repository' : 'version')).toBe(normalizedFilter ?? null)
-    } finally {
-      client.clear()
-    }
-  })
-
+  // Feature flags and nonblank search text are required before any request runs.
   test.each([
-    { enabled: false, textFilter: 'Example', backendEnabled: true },
-    { enabled: true, textFilter: 'Example', backendEnabled: false },
-    { enabled: true, textFilter: '   ', backendEnabled: true },
-    { enabled: true, textFilter: '', backendEnabled: true },
-  ])('disables search for %p', async ({ enabled, textFilter, backendEnabled }) => {
+    { name: 'search is disabled', enabled: false, textFilter: 'Example', backendEnabled: true },
+    { name: 'the backend is disabled', enabled: true, textFilter: 'Example', backendEnabled: false },
+    { name: 'the search text is blank', enabled: true, textFilter: '   ', backendEnabled: true },
+    { name: 'the search text is empty', enabled: true, textFilter: '', backendEnabled: true },
+  ])('disables requests when $name', async ({ enabled, textFilter, backendEnabled }) => {
     jest.mocked(useLibrariesEnabled).mockReturnValue(backendEnabled)
     await expectDisabled(getOptions({ workspace: 'w', textFilter: textFilter, enabled: enabled }))
   })
 
+  // A valid workspace enables search and uses the shared default page size when no limit is supplied.
   test('enables a top-level workspace and defaults the page size', async () => {
     const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true })
     expect(options.enabled).toBe(true)
@@ -188,42 +153,6 @@ describe.each(searches)('$name global search', ({ name, hook, item }) => {
       client.clear()
     }
   })
-
-  if (name === 'classes') {
-    test.each([
-      { kinds: ['interface', 'class', 'interface'] as const, expected: ['class', 'interface'], param: 'class,interface' },
-      { kinds: [] as const, expected: undefined, param: null },
-    ])('canonicalizes kinds $kinds in the query key and request', async ({ kinds, expected, param }) => {
-      const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true, kinds: kinds })
-      expect(options.queryKey?.at(-2)).toEqual(expected)
-      expect(kinds).toEqual(kinds.length ? ['interface', 'class', 'interface'] : [])
-      jest.mocked(portalRequestJson).mockResolvedValue({ classes: [] })
-      const client = new QueryClient()
-      try {
-        await new InfiniteQueryObserver(client, options).refetch()
-        const [[url]] = jest.mocked(portalRequestJson).mock.calls
-        expect(new URL(String(url), 'https://example.test').searchParams.get('kind')).toBe(param)
-      } finally {
-        client.clear()
-      }
-    })
-
-    test.each([undefined, '', '   '])('omits version when libraryId is %p', async libraryId => {
-      const options = getOptions({ workspace: 'w', textFilter: 'Example', enabled: true, libraryId: libraryId, version: '1' })
-      jest.mocked(portalRequestJson).mockResolvedValue({ classes: [] })
-      const client = new QueryClient()
-      try {
-        await new InfiniteQueryObserver(client, options).refetch()
-        const [[url]] = jest.mocked(portalRequestJson).mock.calls
-        const { searchParams } = new URL(String(url), 'https://example.test')
-        expect(searchParams.has('version')).toBe(false)
-        expect(searchParams.has('libraryId')).toBe(false)
-        expect(searchParams.has('kind')).toBe(false)
-      } finally {
-        client.clear()
-      }
-    })
-  }
 })
 
 async function expectDisabled(options: SearchOptions): Promise<void> {

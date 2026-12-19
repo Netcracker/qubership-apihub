@@ -27,6 +27,7 @@ describe('library permissions', () => {
     expect(getManageableVersionStatuses(library)).toEqual([])
   })
 
+  // Granted permissions determine both individual actions and the version statuses available for management.
   it('allows only actions granted by the service', () => {
     const permittedLibrary: MavenLibraryDto = {
       ...library,

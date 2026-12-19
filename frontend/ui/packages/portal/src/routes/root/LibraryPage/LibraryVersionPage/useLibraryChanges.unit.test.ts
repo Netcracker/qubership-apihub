@@ -8,6 +8,7 @@ jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: j
 
 beforeEach(() => jest.resetAllMocks())
 
+// Summary rows preserve type, package, and member counts while leaving detail rows empty.
 test.each(
   [
     ['a.Outer$Inner', 'Outer.Inner', 'a', 'annotation', 'ANNOTATION'],
@@ -35,6 +36,7 @@ test.each(
   })
 })
 
+// Comparison identifiers and text are URL-encoded; kind and severity filters retain repeated query parameters.
 test('encodes comparison, pagination, text and repeated kind and severity filters', async () => {
   const { signal } = new AbortController()
   await getLibraryChangedClasses(
@@ -65,6 +67,7 @@ test('encodes comparison, pagination, text and repeated kind and severity filter
   expect(receivedSignal).toBe(signal)
 })
 
+// Per-class requests encode path segments and omit comparison parameters so the server supplies defaults.
 test('encodes a class identifier in the per-class path and leaves comparison defaults to the server', async () => {
   await getLibraryClassChanges('a/b', '2/next', 'a.Outer$Inner/Name')
   const [[path]] = jest.mocked(requestJsonWithError).mock.calls
@@ -73,22 +76,25 @@ test('encodes a class identifier in the per-class path and leaves comparison def
   expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ limit: '100', page: '0' })
 })
 
+// Both comparison endpoints distinguish a missing comparison from other request failures.
 describe.each(
   [
     ['class list', () => getLibraryChangedClasses('library', '2.0', undefined, {})],
     ['class details', () => getLibraryClassChanges('library', '2.0', 'a.Class')],
   ] as const,
 )('%s errors', (_, request) => {
+  // Both supported comparison-not-found codes map a 404 response to null.
   test.each(['3200', 'LIBRARY_COMPARISON_NOT_FOUND'])('returns null for comparison-not-found code %s', async code => {
     jest.mocked(requestJsonWithError).mockRejectedValueOnce(new HttpError('Comparison missing', code, 404))
     await expect(request()).resolves.toBeNull()
   })
 
+  // Only a comparison-not-found 404 is recoverable; other HTTP and network errors propagate unchanged.
   test.each([
-    new HttpError('Library missing', 'LIBRARY_NOT_FOUND', 404),
-    new HttpError('Server failure', 'LIBRARY_COMPARISON_NOT_FOUND', 500),
-    new Error('Network failure'),
-  ])('propagates other failures: %s', async error => {
+    ['a missing library', new HttpError('Library missing', 'LIBRARY_NOT_FOUND', 404)],
+    ['a server failure', new HttpError('Server failure', 'LIBRARY_COMPARISON_NOT_FOUND', 500)],
+    ['a network failure', new Error('Network failure')],
+  ] as const)('propagates %s', async (_case, error) => {
     jest.mocked(requestJsonWithError).mockRejectedValueOnce(error)
     await expect(request()).rejects.toBe(error)
   })

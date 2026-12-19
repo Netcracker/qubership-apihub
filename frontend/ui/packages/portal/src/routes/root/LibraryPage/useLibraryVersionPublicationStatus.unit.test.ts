@@ -43,7 +43,7 @@ jest.mock('@portal/routes/root/BasePage/Notification', () => ({
   useShowErrorNotification: () => mockError,
 }))
 
-// Retain hook slots and commit only effects whose dependencies changed in the Node suite.
+// The harness retains hook slots and commits effects only when their dependencies change.
 const mockSlots: {
   current?: unknown
   value?: unknown
@@ -72,6 +72,7 @@ afterEach(() => {
   mockSlots.forEach(slot => slot.cleanup?.())
 })
 
+// Build completion waits for cache invalidation; unchanged renders preserve the pending completion.
 test('completes a RUNNING build only after it becomes COMPLETE and invalidation finishes', async () => {
   let resolveInvalidation!: () => void
   mockInvalidateVersions.mockReturnValue(new Promise<void>(resolve => { resolveInvalidation = resolve }))
@@ -80,7 +81,7 @@ test('completes a RUNNING build only after it becomes COMPLETE and invalidation 
   mockBuildStatus = LibraryBuildStatuses.COMPLETE
   expect(renderStatus()[0]).toBe(true)
   expect(mockInvalidateVersions).toHaveBeenCalledTimes(1)
-  // An unchanged render must neither run cleanup nor restart publication.
+  // An unchanged render preserves the pending invalidation and publication lifecycle.
   renderStatus()
   resolveInvalidation()
   await new Promise(resolve => setImmediate(resolve))
@@ -90,6 +91,7 @@ test('completes a RUNNING build only after it becomes COMPLETE and invalidation 
   expect(mockInvalidateVersions).toHaveBeenCalledTimes(1)
 })
 
+// Unmounting during invalidation suppresses later notifications and state updates.
 test('cleans up on unmount while invalidation is pending', async () => {
   let resolveInvalidation!: () => void
   mockInvalidateVersions.mockReturnValue(new Promise<void>(resolve => { resolveInvalidation = resolve }))
@@ -105,7 +107,8 @@ test('cleans up on unmount while invalidation is pending', async () => {
   expect(mockSetState).not.toHaveBeenCalled()
 })
 
-test('preserves build completion when invalidation rejects without an unhandled rejection or stuck publishing', async () => {
+// A cache refresh failure reports an error while preserving the completed build state.
+test('completes publication and reports the error when cache invalidation rejects', async () => {
   mockInvalidateVersions.mockRejectedValue(new Error('Cache refresh failed'))
   renderStatus()
   mockBuildStatus = LibraryBuildStatuses.COMPLETE

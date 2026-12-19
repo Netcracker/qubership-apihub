@@ -21,18 +21,26 @@ const CLASSES: JavaApiClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(ty
   elements: [],
 }))
 
-describe('parseJavaTypeFilter', () => {
+describe('Java type filters', () => {
+  // Only the supported uppercase Java type kinds pass through unchanged.
   test.each(['CLASS', 'INTERFACE', 'ENUM', 'ANNOTATION', 'RECORD'])('accepts the Java type kind %s', raw => {
     expect(parseJavaTypeFilter(raw)).toBe(raw)
   })
 
-  test.each([null, 'UNKNOWN', '', 'annotation'])('returns undefined for %s', raw => {
+  // Missing, empty, unknown, and lowercase type filters remain unset.
+  test.each([
+    ['a missing type', null],
+    ['an unknown type', 'UNKNOWN'],
+    ['an empty type', ''],
+    ['a lowercase type', 'annotation'],
+  ] as const)('returns undefined for %s', (_case, raw) => {
     expect(parseJavaTypeFilter(raw)).toBeUndefined()
   })
 })
 
-describe('toLibraryClassKinds', () => {
-  it.each(
+describe('library class kind filters', () => {
+  // Each viewer type maps to its service kind; an unset filter remains unset.
+  test.each(
     [
       ['CLASS', ['class']],
       ['INTERFACE', ['interface']],
@@ -46,7 +54,8 @@ describe('toLibraryClassKinds', () => {
   })
 })
 
-describe('filterJavaClasses', () => {
+describe('Java class filtering', () => {
+  // Records and ordinary classes remain separate when applying a type filter.
   test.each(['RECORD', 'CLASS'] as const)('keeps only %s types when filtering classes and records', javaType => {
     const record: JavaApiClassListItem = { ...CLASSES[0], className: 'example.UserId', typeKind: 'RECORD' }
     expect(filterJavaClasses([...CLASSES, record], '', javaType)).toEqual(
@@ -60,31 +69,38 @@ describe('filterJavaClasses', () => {
     expect(filterJavaClasses([...CLASSES, enumClass, annotation], '', 'ANNOTATION')).toEqual([annotation])
   })
 
-  it.each(['Outer$In', 'Outer.In'])('finds an inner class with search %s', search => {
+  // Inner classes match both binary names with a dollar sign and display names with a dot.
+  test.each(['Outer$In', 'Outer.In'])('finds an inner class with search %s', search => {
     const innerClass: JavaApiClassListItem = { ...CLASSES[0], className: 'org.example.Outer$Inner' }
     expect(filterJavaClasses([innerClass], search, undefined)).toEqual([innerClass])
   })
 })
 
-describe('Java Reference selection', () => {
-  it.each(
+describe('Java reference selection', () => {
+  // Either a text mismatch or a type mismatch marks a linked class as hidden.
+  test.each(
     [
-      ['CLASS', undefined],
-      ['', 'CLASS'],
-      ['CLASS', 'CLASS'],
+      ['the text filter', 'CLASS', undefined],
+      ['the type filter', '', 'CLASS'],
+      ['both filters', 'CLASS', 'CLASS'],
     ] as const,
-  )('reveals a linked type hidden by search %s and kind %s', (search, javaType) => {
+  )('marks a linked type as hidden when it fails %s', (_case, search, javaType) => {
     expect(isJavaReferenceTargetHidden(CLASSES[1], search, javaType)).toBe(true)
   })
 
-  it.each([CLASSES[1], undefined])(
-    'preserves filters when the target %j is visible or unavailable',
-    target => {
+  // Visible and unavailable targets leave the current filters intact.
+  test.each([
+    ['visible', CLASSES[1]],
+    ['unavailable', undefined],
+  ] as const)(
+    'preserves filters when the target is %s',
+    (_case, target) => {
       expect(isJavaReferenceTargetHidden(target, 'interface', 'INTERFACE')).toBe(false)
     },
   )
 
-  it.each(
+  // Reference links retain a compatible type filter and clear a filter that hides the target.
+  test.each(
     [
       ['INTERFACE', 'INTERFACE', '?javaClass=a.B%24C&javaType=INTERFACE'],
       ['INTERFACE', 'CLASS', '?javaClass=a.B%24C'],
@@ -101,13 +117,14 @@ describe('Java Reference selection', () => {
   })
 })
 
-describe('formatMemberCounts', () => {
-  it.each([
-    [{ FIELD: 2, CONSTRUCTOR: 2, METHOD: 2 }, ', ', '2 fields, 2 constructors, 2 methods'],
-    [{ FIELD: 1, CONSTRUCTOR: 1, METHOD: 1 }, ' · ', '1 field · 1 constructor · 1 method'],
-    [{ FIELD: 0, CONSTRUCTOR: 0, METHOD: 2 }, ', ', '2 methods'],
-    [{ FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 }, ' · ', '—'],
-  ])('formats %j with separator %s as %s', (counts, separator, expected) => {
+describe('member count formatting', () => {
+  // Member counts use singular or plural nouns, omit zero counts, and show a dash when all counts are zero.
+  test.each([
+    ['plural member counts', { FIELD: 2, CONSTRUCTOR: 2, METHOD: 2 }, ', ', '2 fields, 2 constructors, 2 methods'],
+    ['singular member counts', { FIELD: 1, CONSTRUCTOR: 1, METHOD: 1 }, ' · ', '1 field · 1 constructor · 1 method'],
+    ['only methods', { FIELD: 0, CONSTRUCTOR: 0, METHOD: 2 }, ', ', '2 methods'],
+    ['zero members', { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 }, ' · ', '—'],
+  ])('formats %s with the expected separator and text', (_case, counts, separator, expected) => {
     expect(formatMemberCounts(counts, separator)).toBe(expected)
   })
 })
