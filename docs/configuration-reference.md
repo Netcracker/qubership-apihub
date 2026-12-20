@@ -84,6 +84,18 @@ matched rules are returned in `triggers[].roles`. RBAC triggers keep the roles C
 (not configured, token, tenant, or read error) does not fail the collect: the affected ABAC triggers get empty roles
 and the artifact carries one warning.
 
+Optional Control Plane enrichment runs after a successful CIP walk when the identity provider environment
+`CONTROL_PLANE_IDP_URL`, `CONTROL_PLANE_IDP_USERNAME`, `CONTROL_PLANE_IDP_PASSWORD`,
+`CONTROL_PLANE_IDP_REALM`, and `CONTROL_PLANE_IDP_CLIENT_ID` are all set. Route-configs use `CONTROL_PLANE_IDP_URL`
+as the gateway host unless `technicalParameters.controlPlane.baseUrl` or env `CONTROL_PLANE_BASE_URL` overrides it.
+The agent calls
+`GET /api/v1/control-plane/routes/route-configs` and sets `triggers[].gatewayExposure` for external `/cip-routes`
+paths. When Control Plane is not configured, enrichment is skipped. A fetch or parse failure adds a warning and sets
+`gatewayExposure.state` to `unknown` on external triggers; collect still completes. On Kubernetes the same Secret
+`api-management-agent-backend-credentials` carries the keys `control_plane_idp_url`, `control_plane_idp_username`,
+`control_plane_idp_password`, `control_plane_idp_realm`, and `control_plane_idp_client_id` (`optional: true` on the
+chart).
+
 ---
 
 ## 2. Helm — mapping `values.yaml` → runtime (integration first)
@@ -177,7 +189,7 @@ runs everything except the backend, so that you can debug the backend from an ID
 | `qubership-api-linter-service-config.yaml` | Linter | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`** (`${APIHUB_ACCESS_TOKEN}`), **`linters.spectral.*`**, **`linters.ai.*`**. Compose sets **`LINTER_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`1600MiB`** for **`memory: 2G`**). |
 | `qubership-apihub-agents-backend-config.yaml` | Agents backend | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`**, **`businessParameters.defaultWorkspaceId`**, **`security.*`**, **`cleanup.snapshots.*`**. Compose sets **`AGENTS_BACKEND_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`205MiB`** for **`memory: 256M`**). |
 | `qubership-apihub-api-management-agents-backend-config.yaml` | API Management agents backend | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`**, **`security.*`**. Compose sets **`API_MANAGEMENT_AGENTS_BACKEND_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`205MiB`** for **`memory: 256M`**), host port **`8093`**. |
-| `qubership-apihub-api-management-agent-config.yaml` | API Management agent | Mounted as `config.yaml`: **`technicalParameters.apihub.*`**, **`agentUrl`**, identity, and **`technicalParameters.cip.*`**. Host port **`8094`**. The identity provider parameters stay out of the file: `docker-compose.api-management-agent.yml` mounts the file secrets `secrets/cip_idp_url`, `cip_idp_username`, `cip_idp_password`, `cip_idp_realm`, and `cip_idp_client_id` and starts the agent with them as **`CIP_IDP_*`**. Five more files `secrets/access_control_idp_*` (URL, username, password, realm, client_id; create them empty without Access Control) become **`ACCESS_CONTROL_IDP_*`**. Optional `secrets/access_control_tenant_id` becomes **`ACCESS_CONTROL_TENANT_ID`**. Set `cip.baseUrl` (or env **`CIP_BASE_URL`**) for the catalog calls. |
+| `qubership-apihub-api-management-agent-config.yaml` | API Management agent | Mounted as `config.yaml`: **`technicalParameters.apihub.*`**, **`agentUrl`**, identity, **`technicalParameters.cip.*`**, and optional **`technicalParameters.controlPlane.*`**. Host port **`8094`**. The identity provider parameters stay out of the file: `docker-compose.api-management-agent.yml` mounts the file secrets `secrets/cip_idp_url`, `cip_idp_username`, `cip_idp_password`, `cip_idp_realm`, and `cip_idp_client_id` and starts the agent with them as **`CIP_IDP_*`**. Five more files `secrets/access_control_idp_*` (URL, username, password, realm, client_id; create them empty without Access Control) become **`ACCESS_CONTROL_IDP_*`**. Optional `secrets/access_control_tenant_id` becomes **`ACCESS_CONTROL_TENANT_ID`**. Five optional files `secrets/control_plane_idp_*` become **`CONTROL_PLANE_IDP_*`**; **`CONTROL_PLANE_BASE_URL`** overrides `controlPlane.baseUrl` when set. Set `cip.baseUrl` (or env **`CIP_BASE_URL`**) for the catalog calls. |
 | `scripts/init-db/init.sql` | PostgreSQL init | Creates users/DBs: `apihub_backend`, `api_linter`, `agents_backend`, `api_management_agents_backend`. |
 
 Secrets helper: **`generate_jwt_pkey.sh`** (JWT private key PEM → base64 for YAML), **`generate_env_and_up_compose.sh`**

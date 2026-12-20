@@ -35,6 +35,12 @@ qubershipApihubApiManagementAgent:
         idpRealm: access_control_idp_realm
         idpClientId: access_control_idp_client_id
         tenantId: access_control_tenant_id
+      controlPlane:
+        idpUrl: control_plane_idp_url
+        idpUsername: control_plane_idp_username
+        idpPassword: control_plane_idp_password
+        idpRealm: control_plane_idp_realm
+        idpClientId: control_plane_idp_client_id
 
   env:
     technicalParameters:
@@ -54,7 +60,11 @@ qubershipApihubApiManagementAgent:
       agentName: 'qsAgent'
       cip:
         baseUrl: ''
+        rolesBaseUrl: 'https://cloud-integration-platform-engine-v1:8080'
+        rolesViaEngine: false
         insecure: true
         collectWorkers: 8
         requestTimeoutSeconds: 120
-      accessControl: {}
+      accessControl:
+        apiBaseUrl: 'https://access-control-v1:8080'
+        apiViaService: false

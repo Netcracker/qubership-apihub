@@ -183,3 +183,26 @@ kubectl patch secret api-management-agent-backend-credentials -n qubership-apihu
 ```
 
 Set `cipCredentialsSecret.keys.accessControl` only if the key names differ from the defaults.
+
+### Control Plane credentials for gateway exposure
+
+Optional enrichment after CIP collect: when all five Control Plane identity provider keys are set, the agent calls
+`GET /api/v1/control-plane/routes/route-configs` and sets `gatewayExposure` on external `/cip-routes` triggers.
+When Control Plane is not configured, collect is unchanged and `gatewayExposure` is omitted.
+
+The same Secret carries the Control Plane keys. They are injected with `optional: true`:
+
+| Secret key | Pod env | Meaning |
+| ---------- | ------- | ------- |
+| `control_plane_idp_url` | `CONTROL_PLANE_IDP_URL` | Gateway and Keycloak host for token and route-configs |
+| `control_plane_idp_username` | `CONTROL_PLANE_IDP_USERNAME` | User of the password grant |
+| `control_plane_idp_password` | `CONTROL_PLANE_IDP_PASSWORD` | Password of the password grant |
+| `control_plane_idp_realm` | `CONTROL_PLANE_IDP_REALM` | Keycloak realm |
+| `control_plane_idp_client_id` | `CONTROL_PLANE_IDP_CLIENT_ID` | Keycloak client id |
+
+Set `env.technicalParameters.controlPlane.baseUrl` only when route-configs use a different host than
+`CONTROL_PLANE_IDP_URL`. A fetch or parse
+failure adds a warning and sets `gatewayExposure.state` to `unknown` on affected external triggers; collect still
+completes.
+
+Set `cipCredentialsSecret.keys.controlPlane` only if the key names differ from the defaults.

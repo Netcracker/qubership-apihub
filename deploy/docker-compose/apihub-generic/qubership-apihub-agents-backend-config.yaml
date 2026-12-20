@@ -10,6 +10,6 @@ technicalParameters:
   apihub:
     url: 'http://host.docker.internal:8081'
     # Must be the same as APIHUB_ACCESS_TOKEN in BE>
-    accessToken: ${APIHUB_ACCESS_TOKEN}
+    accessToken: olukcXPQnDW9Nejpsh7wv6EIaFUKg4
 security:
   insecureProxy: true

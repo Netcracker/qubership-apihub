@@ -15,15 +15,16 @@ const (
 	chainAPI = "/api/v1/cip/catalog/chains/"
 
 	userAgent = "qubership-apihub-api-management-agent/1.0"
-
-	cipEngineBaseURL            = "https://cloud-integration-platform-engine-v1:8080"
-	accessControlServiceBaseURL = "https://access-control-v1:8080"
 )
 
 // Settings is the CIP connection used by one collect run.
 type Settings struct {
 	// BaseURL is the CIP gateway the catalog calls go to.
 	BaseURL string
+	// RolesBaseURL is the host for POST .../catalog/chains/roles when RolesViaEngine is true.
+	RolesBaseURL string
+	// RolesViaEngine routes the roles catalog POST to RolesBaseURL instead of BaseURL.
+	RolesViaEngine bool
 	// Idp is the identity provider the access token is requested from.
 	Idp            IdpSettings
 	Insecure       bool
@@ -34,10 +35,14 @@ type Settings struct {
 	AccessControl AccessControlSettings
 }
 
-// AccessControlSettings is the Access Control used for ABAC roles. REST export and policy GETs use the
-// in-cluster Access Control service; Idp.URL is only the token endpoint.
+// AccessControlSettings is the Access Control used for ABAC roles. By default Idp.URL is both the token
+// endpoint and the REST host. When ApiViaService is true, export and policy GETs use ApiBaseURL instead.
 type AccessControlSettings struct {
 	Idp IdpSettings
+	// ApiBaseURL is the Access Control service host when ApiViaService is true.
+	ApiBaseURL string
+	// ApiViaService routes /access/v1/config/export and simplifiedPolicies to ApiBaseURL.
+	ApiViaService bool
 	// TenantID is optional: without it the tenant claim of the token is used.
 	TenantID string
 }
@@ -52,12 +57,17 @@ func (s AccessControlSettings) Configured() bool {
 func (s Settings) accessControlFor() AccessControlSettings {
 	ac := s.AccessControl
 	ac.Idp.URL = strings.TrimSuffix(strings.TrimSpace(ac.Idp.URL), "/")
+	ac.ApiBaseURL = strings.TrimSuffix(strings.TrimSpace(ac.ApiBaseURL), "/")
 	return ac
 }
 
 // apiBaseURL returns the host for Access Control REST calls (export and domain policies).
 func (s AccessControlSettings) apiBaseURL() string {
-	return accessControlServiceBaseURL
+	idp := strings.TrimSuffix(strings.TrimSpace(s.Idp.URL), "/")
+	if s.ApiViaService && s.ApiBaseURL != "" {
+		return s.ApiBaseURL
+	}
+	return idp
 }
 
 // Configured reports whether a collect run can authenticate: the CIP gateway and every
@@ -79,9 +89,18 @@ func (s Settings) baseURL() string {
 	return strings.TrimSuffix(strings.TrimSpace(s.BaseURL), "/")
 }
 
-// rolesPostBaseURL returns the host for POST /api/v1/cip/catalog/chains/roles.
-func (s Settings) rolesPostBaseURL() string {
-	return cipEngineBaseURL
+func (s Settings) rolesBaseURL() string {
+	return strings.TrimSuffix(strings.TrimSpace(s.RolesBaseURL), "/")
+}
+
+// postBaseURL returns the host used for one POST path. Roles paging uses RolesBaseURL when RolesViaEngine is on.
+func (s Settings) postBaseURL(path string) string {
+	if path == rolesAPI && s.RolesViaEngine {
+		if host := s.rolesBaseURL(); host != "" {
+			return host
+		}
+	}
+	return s.baseURL()
 }
 
 func (s Settings) idpURL() string {

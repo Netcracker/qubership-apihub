@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/utils"
@@ -38,7 +40,11 @@ func (a agentsBackendClientImpl) SendKeepaliveMessage(pathPrefix string, msg vie
 	req.SetHeader("api-key", a.accessToken)
 	req.SetBody(msg)
 
-	resp, err := req.Post(fmt.Sprintf("%s/%s/api/v2/agents", a.apihubUrl, pathPrefix))
+	targetURL := fmt.Sprintf("%s/%s/api/v2/agents", a.apihubUrl, pathPrefix)
+	if directURL := strings.TrimSpace(os.Getenv("API_MANAGEMENT_AGENTS_BACKEND_URL")); directURL != "" {
+		targetURL = strings.TrimRight(directURL, "/") + "/api/v2/agents"
+	}
+	resp, err := req.Post(targetURL)
 	if err != nil {
 		return "", err
 	}

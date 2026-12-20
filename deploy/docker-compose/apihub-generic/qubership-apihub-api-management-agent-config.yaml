@@ -2,18 +2,21 @@ technicalParameters:
   listenAddress: ':8080'
   version: 'unknown'
   apihub:
-    url: 'http://qubership-apihub-ui:8080'
-    accessToken: ${APIHUB_ACCESS_TOKEN}
+    url: 'http://qubership-apihub-backend:8080'
+    accessToken: olukcXPQnDW9Nejpsh7wv6EIaFUKg4
   agentUrl: 'http://qubership-apihub-api-management-agent:8080'
   cloudName: 'compose'
   namespace: 'local'
   agentName: 'api-management-agent'
   cip:
-    baseUrl: 'https://public-gateway-env-moon-bss.apps.etbss-ocp-mdc-10.managed.netcracker.cloud'
+    baseUrl: 'https://private-gateway-env04-bss.apps.saas-etslt-bss-07.managed.netcracker.cloud'
     insecure: true
     collectWorkers: 8
     requestTimeoutSeconds: 120
   accessControl:
-    tenantId: '${AC_TENANT_ID}'
+    tenantId: 'f9abed37-d7ab-4186-9571-cb97ac3febd0'
+  controlPlane:
+    insecure: true
+    requestTimeoutSeconds: 120
 security:
   showDebugInResponse: false

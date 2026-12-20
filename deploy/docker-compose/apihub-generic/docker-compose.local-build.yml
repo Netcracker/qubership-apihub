@@ -1,0 +1,8 @@
+# Local images for backend and API Management services (not for commit).
+services:
+    qubership-apihub-backend:
+        image: localhost/qubership-apihub-backend:local
+    qubership-apihub-api-management-agents-backend:
+        image: localhost/qubership-apihub-api-management-agents-backend:local
+    qubership-apihub-api-management-agent:
+        image: localhost/qubership-apihub-api-management-agent:local

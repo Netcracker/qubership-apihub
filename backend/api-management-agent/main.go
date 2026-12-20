@@ -84,7 +84,10 @@ func main() {
 	r.HandleFunc("/ready", healthController.HandleReadyRequest).Methods(http.MethodGet)
 	r.HandleFunc("/startup", healthController.HandleStartupRequest).Methods(http.MethodGet)
 
-	cipCollectService := service.NewCipCollectService(systemInfoService.GetCipSettings())
+	cipCollectService := service.NewCipCollectService(
+		systemInfoService.GetCipSettings(),
+		systemInfoService.GetControlPlaneSettings(),
+	)
 	cipController := controller.NewCipController(cipCollectService, resp)
 	authenticator := security.NewApiKeyAuthenticator(apihubClient, resp)
 	r.HandleFunc("/api/v2/cip/collect", authenticator.Secure(cipController.StartCollect)).Methods(http.MethodPost)

@@ -130,6 +130,36 @@ spec:
                   name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
                   key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.accessControl.tenantId | quote }}
                   optional: true
+            - name: CONTROL_PLANE_IDP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.controlPlane.idpUrl | quote }}
+                  optional: true
+            - name: CONTROL_PLANE_IDP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.controlPlane.idpUsername | quote }}
+                  optional: true
+            - name: CONTROL_PLANE_IDP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.controlPlane.idpPassword | quote }}
+                  optional: true
+            - name: CONTROL_PLANE_IDP_REALM
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.controlPlane.idpRealm | quote }}
+                  optional: true
+            - name: CONTROL_PLANE_IDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.keys.controlPlane.idpClientId | quote }}
+                  optional: true
             {{- end }}
           resources:
             requests:

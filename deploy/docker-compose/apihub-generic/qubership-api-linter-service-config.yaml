@@ -10,12 +10,11 @@ linters:
     workers: 1
   ai:
     enabled: false
-    provider: 'openai'
     workers: 1
     excludedPackages: []
     includedPackages: []
     openAI:
-      apiKey: ${OPENAI_TOKEN}
+      apiKey: placeholder
       apiProxy: ''
       model: ''
       rateLimitRPS: 10
@@ -24,7 +23,7 @@ technicalParameters:
   apihub:
     url: 'http://host.docker.internal:8081'
     # Must be the same as APIHUB_ACCESS_TOKEN in BE>
-    accessToken: ${APIHUB_ACCESS_TOKEN}
+    accessToken: olukcXPQnDW9Nejpsh7wv6EIaFUKg4
 olric:
   discoveryMode: 'local'
   replicaCount: 1

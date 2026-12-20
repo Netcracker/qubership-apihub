@@ -145,3 +145,20 @@ components:
           type: boolean
         privateRoute:
           type: boolean
+        gatewayExposure:
+          type: object
+          description: |
+            Present when Control Plane route-configs match the trigger on at least one gateway route. Omitted when
+            there are no matches or Control Plane is not configured.
+          required: [matches]
+          properties:
+            matches:
+              type: array
+              items:
+                type: object
+                required: [gateway, routeId]
+                properties:
+                  gateway:
+                    type: string
+                  routeId:
+                    type: string

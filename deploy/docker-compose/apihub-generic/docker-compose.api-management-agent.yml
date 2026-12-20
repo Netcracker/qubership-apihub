@@ -20,6 +20,15 @@
 #   printf '%s' '<ac tenant uuid>'  > secrets/access_control_tenant_id
 # They become ACCESS_CONTROL_IDP_* and ACCESS_CONTROL_TENANT_ID.
 #
+# Control Plane (gatewayExposure on CIP collect) uses five more files (optional; create them empty to skip):
+#   printf '%s' '<cp url>'        > secrets/control_plane_idp_url
+#   printf '%s' '<cp user>'       > secrets/control_plane_idp_username
+#   printf '%s' '<cp password>'   > secrets/control_plane_idp_password
+#   printf '%s' '<cp realm>'      > secrets/control_plane_idp_realm
+#   printf '%s' '<cp client id>'  > secrets/control_plane_idp_client_id
+# They become CONTROL_PLANE_IDP_*; route-configs use that URL unless controlPlane.baseUrl or
+# CONTROL_PLANE_BASE_URL overrides it.
+#
 # From this directory, after the usual envsubst step:
 #   podman compose -f docker-compose.yml -f docker-compose.api-management-agent.yml up -d qubership-apihub-api-management-agent
 secrets:
@@ -45,6 +54,16 @@ secrets:
         file: ./secrets/access_control_idp_client_id
     access_control_tenant_id:
         file: ./secrets/access_control_tenant_id
+    control_plane_idp_url:
+        file: ./secrets/control_plane_idp_url
+    control_plane_idp_username:
+        file: ./secrets/control_plane_idp_username
+    control_plane_idp_password:
+        file: ./secrets/control_plane_idp_password
+    control_plane_idp_realm:
+        file: ./secrets/control_plane_idp_realm
+    control_plane_idp_client_id:
+        file: ./secrets/control_plane_idp_client_id
 services:
     qubership-apihub-api-management-agent:
         image: ghcr.io/netcracker/qubership-apihub-api-management-agent:dev
@@ -55,6 +74,8 @@ services:
             - LOG_LEVEL=INFO
             - GOMEMLIMIT=205MiB
             - API_MANAGEMENT_AGENT_CONFIG_FOLDER=/app/qubership-apihub-api-management-agent/
+            # Bypass UI proxy when the published ui:dev image lacks api-management-agents-backend routing.
+            - API_MANAGEMENT_AGENTS_BACKEND_URL=http://qubership-apihub-api-management-agents-backend:8080
         secrets:
             - cip_idp_url
             - cip_idp_username
@@ -67,6 +88,11 @@ services:
             - access_control_idp_realm
             - access_control_idp_client_id
             - access_control_tenant_id
+            - control_plane_idp_url
+            - control_plane_idp_username
+            - control_plane_idp_password
+            - control_plane_idp_realm
+            - control_plane_idp_client_id
         command:
             - /bin/sh
             - -c
@@ -82,9 +108,16 @@ services:
               ACCESS_CONTROL_IDP_REALM="$$(cat /run/secrets/access_control_idp_realm)"
               ACCESS_CONTROL_IDP_CLIENT_ID="$$(cat /run/secrets/access_control_idp_client_id)"
               ACCESS_CONTROL_TENANT_ID="$$(cat /run/secrets/access_control_tenant_id)"
+              CONTROL_PLANE_IDP_URL="$$(cat /run/secrets/control_plane_idp_url)"
+              CONTROL_PLANE_IDP_USERNAME="$$(cat /run/secrets/control_plane_idp_username)"
+              CONTROL_PLANE_IDP_PASSWORD="$$(cat /run/secrets/control_plane_idp_password)"
+              CONTROL_PLANE_IDP_REALM="$$(cat /run/secrets/control_plane_idp_realm)"
+              CONTROL_PLANE_IDP_CLIENT_ID="$$(cat /run/secrets/control_plane_idp_client_id)"
               export CIP_IDP_URL CIP_IDP_USERNAME CIP_IDP_PASSWORD CIP_IDP_REALM CIP_IDP_CLIENT_ID
               export ACCESS_CONTROL_IDP_URL ACCESS_CONTROL_IDP_USERNAME ACCESS_CONTROL_IDP_PASSWORD
               export ACCESS_CONTROL_IDP_REALM ACCESS_CONTROL_IDP_CLIENT_ID ACCESS_CONTROL_TENANT_ID
+              export CONTROL_PLANE_IDP_URL CONTROL_PLANE_IDP_USERNAME CONTROL_PLANE_IDP_PASSWORD
+              export CONTROL_PLANE_IDP_REALM CONTROL_PLANE_IDP_CLIENT_ID
               exec ./qubership-apihub-api-management-agent
         volumes:
             - ./qubership-apihub-api-management-agent-config.yaml:/app/qubership-apihub-api-management-agent/config.yaml

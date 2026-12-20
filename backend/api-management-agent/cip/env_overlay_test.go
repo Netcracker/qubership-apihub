@@ -85,15 +85,25 @@ func TestAccessControlAPIBaseURL(t *testing.T) {
 	settings := AccessControlSettings{
 		Idp: IdpSettings{URL: "https://private-gateway.example"},
 	}
-	if got := settings.apiBaseURL(); got != accessControlServiceBaseURL {
+	if got := settings.apiBaseURL(); got != "https://private-gateway.example" {
 		t.Fatalf("service host = %q", got)
+	}
+	settings.ApiViaService = true
+	settings.ApiBaseURL = "https://access-control-v1:8080"
+	if got := settings.apiBaseURL(); got != "https://access-control-v1:8080" {
+		t.Fatalf("service host with apiViaService = %q", got)
 	}
 }
 
 func TestRolesPostBaseURL(t *testing.T) {
 	settings := Settings{BaseURL: "https://gateway.example"}
-	if got := settings.rolesPostBaseURL(); got != cipEngineBaseURL {
+	if got := settings.postBaseURL(rolesAPI); got != "https://gateway.example" {
 		t.Fatalf("roles host = %q", got)
+	}
+	settings.RolesViaEngine = true
+	settings.RolesBaseURL = "https://engine.example"
+	if got := settings.postBaseURL(rolesAPI); got != "https://engine.example" {
+		t.Fatalf("roles host via engine = %q", got)
 	}
 }
 

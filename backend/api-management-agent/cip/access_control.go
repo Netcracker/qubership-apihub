@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/idp"
 )
 
 const (
@@ -70,13 +72,13 @@ func (r *accessControlResolver) load(ctx context.Context) (map[string][]accessCo
 	if err != nil {
 		return nil, err
 	}
-	token, err := passwordGrant(ctx, client, passwordGrantRequest{
-		label:    "access control",
-		baseURL:  r.settings.Idp.URL,
-		realm:    strings.TrimSpace(r.settings.Idp.Realm),
-		clientID: strings.TrimSpace(r.settings.Idp.ClientID),
-		username: r.settings.Idp.Username,
-		password: r.settings.Idp.Password,
+	token, err := passwordGrant(ctx, client, idp.GrantRequest{
+		Label:    "access control",
+		BaseURL:  r.settings.Idp.URL,
+		Realm:    strings.TrimSpace(r.settings.Idp.Realm),
+		ClientID: strings.TrimSpace(r.settings.Idp.ClientID),
+		Username: r.settings.Idp.Username,
+		Password: r.settings.Idp.Password,
 	})
 	if err != nil {
 		return nil, err

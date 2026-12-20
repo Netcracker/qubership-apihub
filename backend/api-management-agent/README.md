@@ -30,16 +30,27 @@ On Kubernetes they come from Secret `api-management-agent-backend-credentials` (
 
 ABAC triggers take their `roles` from Access Control. Set the five variables `ACCESS_CONTROL_IDP_URL`,
 `ACCESS_CONTROL_IDP_USERNAME`, `ACCESS_CONTROL_IDP_PASSWORD`, `ACCESS_CONTROL_IDP_REALM`, and
-`ACCESS_CONTROL_IDP_CLIENT_ID`. The agent reads them from the environment only. The URL serves the password grant;
-export and policy GETs always go to `https://access-control-v1:8080`. `technicalParameters.accessControl.tenantId` is
-optional. On Kubernetes, the same Secret carries
+`ACCESS_CONTROL_IDP_CLIENT_ID`. The agent reads them from the environment only. The URL serves the password grant
+and the rules. By default export and policy GETs use the same host as the token; set
+`accessControl.apiViaService: true` to reach the in-cluster Access Control service (`apiBaseUrl`).
+`technicalParameters.accessControl.tenantId` is optional. On Kubernetes, the same Secret carries
 the keys `access_control_idp_url`, `access_control_idp_username`, `access_control_idp_password`,
 `access_control_idp_realm`, and `access_control_idp_client_id`.
-Without Access Control, ABAC triggers keep empty roles and the collect reports a warning. The agent then accepts:
+Without Access Control, ABAC triggers keep empty roles and the collect reports a warning.
+
+Control Plane gateway exposure is optional. Set `CONTROL_PLANE_IDP_URL`, `CONTROL_PLANE_IDP_USERNAME`,
+`CONTROL_PLANE_IDP_PASSWORD`, `CONTROL_PLANE_IDP_REALM`, and `CONTROL_PLANE_IDP_CLIENT_ID`. Route-configs use
+`CONTROL_PLANE_IDP_URL` as the gateway host unless `technicalParameters.controlPlane.baseUrl` or env
+`CONTROL_PLANE_BASE_URL` overrides it. On Kubernetes they come
+from the same credentials Secret (keys `control_plane_idp_*`). When configured, collect adds `gatewayExposure` on
+external `/cip-routes` triggers from route-configs; when not configured, the collect response is unchanged.
+
+The agent then accepts:
 
 - `POST /api/v2/cip/collect` returns `202` and walks CIP
-  `POST /api/v1/cip/catalog/chains/roles` on `https://cloud-integration-platform-engine-v1:8080`, then
-  `GET /api/v1/cip/catalog/chains/{id}` on `cip.baseUrl` or `CIP_BASE_URL` for each chain.
+  `POST /api/v1/cip/catalog/chains/roles`, then `GET /api/v1/cip/catalog/chains/{id}`
+  for each chain. By default both calls use the same gateway (`cip.baseUrl` or `CIP_BASE_URL`).
+  Set `cip.rolesViaEngine: true` to page roles against `cip.rolesBaseUrl` (for example the in-cluster CIP engine).
 - `GET /api/v2/cip/collect` returns `status` (`idle`, `running`, `complete`, `error`)
   and the last `triggers` list.
 

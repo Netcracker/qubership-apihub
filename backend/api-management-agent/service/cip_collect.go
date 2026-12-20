@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/cip"
+	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/controlplane"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/utils"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/view"
@@ -20,21 +21,23 @@ type CipCollectService interface {
 	GetCollect() view.CipCollectView
 }
 
-func NewCipCollectService(settings cip.Settings) CipCollectService {
-	return newCipCollectService(settings, cip.Collect)
+func NewCipCollectService(settings cip.Settings, controlPlane controlplane.Settings) CipCollectService {
+	return newCipCollectService(settings, controlPlane, cip.Collect)
 }
 
-func newCipCollectService(settings cip.Settings, collect CipCollector) *cipCollectServiceImpl {
+func newCipCollectService(settings cip.Settings, controlPlane controlplane.Settings, collect CipCollector) *cipCollectServiceImpl {
 	return &cipCollectServiceImpl{
-		settings: settings,
-		collect:  collect,
-		status:   view.CipStatusIdle,
+		settings:     settings,
+		controlPlane: controlPlane,
+		collect:      collect,
+		status:       view.CipStatusIdle,
 	}
 }
 
 type cipCollectServiceImpl struct {
-	settings cip.Settings
-	collect  CipCollector
+	settings     cip.Settings
+	controlPlane controlplane.Settings
+	collect      CipCollector
 
 	mu          sync.Mutex
 	running     bool
@@ -79,6 +82,16 @@ func (s *cipCollectServiceImpl) StartCollect() error {
 		}()
 
 		artifact, err := s.collect(context.Background(), s.settings)
+		if err == nil {
+			warnings, totals := controlplane.EnrichTriggers(context.Background(), &artifact.Triggers, s.controlPlane)
+			artifact.Warnings = append(artifact.Warnings, warnings...)
+			if artifact.Totals == nil {
+				artifact.Totals = map[string]int{}
+			}
+			for key, value := range totals {
+				artifact.Totals[key] = value
+			}
+		}
 		s.mu.Lock()
 		s.running = false
 		if err != nil {
@@ -139,6 +152,7 @@ func toTriggerView(trigger cip.Trigger) view.CipTrigger {
 		IntegrationSpecificationID: trigger.IntegrationSpecificationID,
 		ExternalRoute:              trigger.ExternalRoute,
 		PrivateRoute:               trigger.PrivateRoute,
+		GatewayExposure:            toGatewayExposureView(trigger.GatewayExposure),
 	}
 	if trigger.Abac != nil {
 		copied := view.CipAbac{
@@ -153,4 +167,20 @@ func toTriggerView(trigger cip.Trigger) view.CipTrigger {
 		converted.Roles = []string{}
 	}
 	return converted
+}
+
+func toGatewayExposureView(exposure cip.GatewayExposure) *view.CipGatewayExposure {
+	if len(exposure.Matches) == 0 {
+		return nil
+	}
+	out := &view.CipGatewayExposure{
+		Matches: make([]view.CipGatewayExposureMatch, 0, len(exposure.Matches)),
+	}
+	for _, match := range exposure.Matches {
+		out.Matches = append(out.Matches, view.CipGatewayExposureMatch{
+			Gateway: match.Gateway,
+			RouteID: match.RouteID,
+		})
+	}
+	return out
 }

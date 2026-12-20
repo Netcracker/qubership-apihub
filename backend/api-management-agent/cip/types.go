@@ -8,6 +8,23 @@ type Abac struct {
 	ResourceDataType string `json:"resourceDataType,omitempty"`
 }
 
+// GatewayExposure reports whether Control Plane publishes the trigger path on a gateway.
+type GatewayExposure struct {
+	State               string                  `json:"state"`
+	Reason              string                  `json:"reason,omitempty"`
+	ControlPlaneBaseURL string                  `json:"controlPlaneBaseUrl,omitempty"`
+	Matches             []GatewayExposureMatch  `json:"matches,omitempty"`
+}
+
+// GatewayExposureMatch is one gateway route that publishes the trigger for a method.
+type GatewayExposureMatch struct {
+	Gateway   string   `json:"gateway"`
+	RouteID   string   `json:"routeId"`
+	MatchKind string   `json:"matchKind"`
+	Stage     *string  `json:"stage,omitempty"`
+	Methods   []string `json:"methods,omitempty"`
+}
+
 // Trigger is one http-trigger element of a chain.
 type Trigger struct {
 	ChainID                    string   `json:"chainId"`
@@ -29,6 +46,7 @@ type Trigger struct {
 	Deployed                   bool     `json:"deployed"`
 	DeploymentStatus           []string `json:"deploymentStatus"`
 	ModifiedWhen               int64    `json:"modifiedWhen,omitempty"`
+	GatewayExposure            GatewayExposure `json:"gatewayExposure,omitempty"`
 }
 
 // SourceInfo records which CIP the artifact was read from.

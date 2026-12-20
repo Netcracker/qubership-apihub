@@ -34,10 +34,17 @@ func NewAPI(ctx context.Context, settings Settings) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
+	rolesHost := ""
+	if settings.RolesViaEngine {
+		rolesHost = settings.postBaseURL(rolesAPI)
+		if rolesHost == settings.baseURL() {
+			rolesHost = ""
+		}
+	}
 	return &API{
 		client:       client,
 		baseURL:      settings.baseURL(),
-		rolesBaseURL: settings.rolesPostBaseURL(),
+		rolesBaseURL: rolesHost,
 		realm:        strings.TrimSpace(settings.Idp.Realm),
 		token:        accessToken,
 	}, nil
@@ -66,7 +73,7 @@ func (a *API) PostJSON(ctx context.Context, path string, payload any) ([]byte, e
 		return nil, fmt.Errorf("encode %s request: %w", path, err)
 	}
 	host := a.baseURL
-	if path == rolesAPI {
+	if path == rolesAPI && a.rolesBaseURL != "" {
 		host = a.rolesBaseURL
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, host+path, strings.NewReader(string(encoded)))

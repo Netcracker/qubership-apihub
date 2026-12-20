@@ -67,6 +67,20 @@ qubershipApihubApiManagementAgent:
         idpClientId: access_control_idp_client_id
         # Optional; Secret key mapped to ACCESS_CONTROL_TENANT_ID
         tenantId: access_control_tenant_id
+      # Optional; Control Plane keys for gatewayExposure on CIP collect. Optional: true on the chart so a Secret
+      # without them still starts the agent. When all five identity provider keys are set, the agent loads
+      # route-configs from CONTROL_PLANE_IDP_URL unless controlPlane.baseUrl overrides the host.
+      controlPlane:
+        # Optional; Secret key mapped to CONTROL_PLANE_IDP_URL
+        idpUrl: control_plane_idp_url
+        # Optional; Secret key mapped to CONTROL_PLANE_IDP_USERNAME
+        idpUsername: control_plane_idp_username
+        # Optional; Secret key mapped to CONTROL_PLANE_IDP_PASSWORD
+        idpPassword: control_plane_idp_password
+        # Optional; Secret key mapped to CONTROL_PLANE_IDP_REALM
+        idpRealm: control_plane_idp_realm
+        # Optional; Secret key mapped to CONTROL_PLANE_IDP_CLIENT_ID
+        idpClientId: control_plane_idp_client_id
 
   # Section with business and technical parameters for Qubership APIHUB API Management Agent.
   env:
@@ -92,8 +106,12 @@ qubershipApihubApiManagementAgent:
       # Optional; Cloud Integration Platform for POST /api/v2/cip/collect. Leave baseUrl empty to disable collect.
       # The access token comes from the identity provider in cipCredentialsSecret (password grant).
       cip:
-        # Optional; CIP gateway base URL for GET /catalog/chains/{id}; Example: https://private-gateway.example
+        # Optional; CIP gateway base URL the catalog calls go to; Example: https://private-gateway.example
         baseUrl: ''
+        # Optional; Roles catalog POST host when rolesViaEngine is true; Example: https://cloud-integration-platform-engine-v1:8080
+        rolesBaseUrl: 'https://cloud-integration-platform-engine-v1:8080'
+        # Optional; Use rolesBaseUrl for POST .../catalog/chains/roles; If not set, default value: false
+        rolesViaEngine: false
         # Optional; Skip TLS verification for CIP; If not set, default value: false
         insecure: false
         # Optional; Parallel chain-by-id workers; If not set, default value: 8
@@ -105,6 +123,18 @@ qubershipApihubApiManagementAgent:
       accessControl:
         # Optional; Tenant id; If not set, the tenant-id claim of the token is used
         tenantId: ''
+        # Optional; Access Control REST host when apiViaService is true; Example: https://access-control-v1:8080
+        apiBaseUrl: 'https://access-control-v1:8080'
+        # Optional; Send export and policy GETs to apiBaseUrl; If not set, default value: false
+        apiViaService: false
+      # Optional; Control Plane gateway for gatewayExposure on CIP collect. Leave baseUrl empty to skip enrichment.
+      controlPlane:
+        # Optional; Gateway base URL for route-configs; Example: https://private-gateway.example
+        baseUrl: ''
+        # Optional; Skip TLS verification for Control Plane; If not set, default value: false
+        insecure: false
+        # Optional; Per-request timeout in seconds; If not set, default value: 120
+        requestTimeoutSeconds: 120
 
     # Section with all security parameters
     security:

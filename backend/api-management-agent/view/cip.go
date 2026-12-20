@@ -44,4 +44,16 @@ type CipTrigger struct {
 	IntegrationSpecificationID *string  `json:"integrationSpecificationId,omitempty"`
 	ExternalRoute              bool     `json:"externalRoute"`
 	PrivateRoute               bool     `json:"privateRoute"`
+	GatewayExposure            *CipGatewayExposure `json:"gatewayExposure,omitempty"`
+}
+
+// CipGatewayExposure lists Control Plane gateway routes that publish the trigger path.
+type CipGatewayExposure struct {
+	Matches []CipGatewayExposureMatch `json:"matches"`
+}
+
+// CipGatewayExposureMatch identifies one publishing gateway route.
+type CipGatewayExposureMatch struct {
+	Gateway string `json:"gateway"`
+	RouteID string `json:"routeId"`
 }

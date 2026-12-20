@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/cip"
+	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/controlplane"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/view"
 )
 
 func TestStartCollectRejectsMissingConfigAndSecondRun(t *testing.T) {
-	idle := newCipCollectService(cip.Settings{}, func(context.Context, cip.Settings) (cip.Artifact, error) {
+	idle := newCipCollectService(cip.Settings{}, controlplane.Settings{}, func(context.Context, cip.Settings) (cip.Artifact, error) {
 		return cip.Artifact{}, nil
 	})
 	err := idle.StartCollect()
@@ -28,7 +29,7 @@ func TestStartCollectRejectsMissingConfigAndSecondRun(t *testing.T) {
 	running := newCipCollectService(cip.Settings{
 		BaseURL: "https://cip.example",
 		Idp:     cip.IdpSettings{URL: "https://idp.example", Username: "user", Password: "pass", Realm: "realm", ClientID: "client"},
-	}, func(context.Context, cip.Settings) (cip.Artifact, error) {
+	}, controlplane.Settings{}, func(context.Context, cip.Settings) (cip.Artifact, error) {
 		once.Do(func() { close(started) })
 		<-release
 		return cip.Artifact{CollectedAt: "2026-01-01T00:00:00Z", Triggers: []cip.Trigger{{ChainID: "a"}}}, nil
