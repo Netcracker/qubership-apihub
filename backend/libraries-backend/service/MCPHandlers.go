@@ -106,9 +106,24 @@ func (m *mcpService) executeListLibraryVersions(ctx context.Context, req mcp.Cal
 	for _, status := range req.GetStringSlice("status", nil) {
 		statuses = append(statuses, view.VersionStatus(status))
 	}
+	var sortBy, sortOrder string
+	if _, ok := req.GetArguments()["sortBy"]; ok {
+		sortBy, err = req.RequireString("sortBy")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+	}
+	if _, ok := req.GetArguments()["sortOrder"]; ok {
+		sortOrder, err = req.RequireString("sortOrder")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+	}
 	result, err := m.libraryVersionService.List(ctx, libraryId, view.LibraryVersionListReq{
 		Status:     statuses,
 		TextFilter: req.GetString("textFilter", ""),
+		SortBy:     sortBy,
+		SortOrder:  sortOrder,
 		Limit:      limit,
 		Page:       page,
 	})

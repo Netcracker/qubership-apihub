@@ -115,9 +115,18 @@ type LibraryVersions struct {
 	Versions []LibraryVersion `json:"versions"`
 }
 
+const (
+	VersionSortByVersion   = "version"
+	VersionSortByCreatedAt = "createdAt"
+	VersionSortOrderAsc    = "asc"
+	VersionSortOrderDesc   = "desc"
+)
+
 type LibraryVersionListReq struct {
 	Status     []VersionStatus
 	TextFilter string
+	SortBy     string
+	SortOrder  string
 	Limit      int
 	Page       int
 }

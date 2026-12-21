@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
@@ -385,6 +387,98 @@ func TestMCPDashboardReadToolsRequireDashboardAccess(t *testing.T) {
 			result := callMCPTool(t, m, def.Name, args)
 			if !result.IsError || result.Content[0].(mcp.TextContent).Text != exception.InsufficientPrivilegesMsg {
 				t.Fatalf("expected permission error, got %+v", result)
+			}
+		})
+	}
+}
+
+func TestMCPListLibraryVersionsSortSchema(t *testing.T) {
+	var schema struct {
+		Properties map[string]struct {
+			Type    string   `json:"type"`
+			Enum    []string `json:"enum"`
+			Default string   `json:"default"`
+		} `json:"properties"`
+		Required []string `json:"required"`
+	}
+	if err := json.Unmarshal(listLibraryVersionsSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	for name, expected := range map[string]struct {
+		values []string
+		value  string
+	}{
+		"sortBy":    {[]string{view.VersionSortByVersion, view.VersionSortByCreatedAt}, view.VersionSortByCreatedAt},
+		"sortOrder": {[]string{view.VersionSortOrderAsc, view.VersionSortOrderDesc}, view.VersionSortOrderDesc},
+	} {
+		property := schema.Properties[name]
+		if property.Type != "string" || !slices.Equal(property.Enum, expected.values) || property.Default != expected.value {
+			t.Errorf("%s schema = %+v, want string enum %v with default %q", name, property, expected.values, expected.value)
+		}
+		if slices.Contains(schema.Required, name) {
+			t.Errorf("%s must be optional", name)
+		}
+	}
+}
+
+type mcpListVersionsRepository struct {
+	repository.LibraryVersionRepository
+	requests []view.LibraryVersionListReq
+}
+
+func (r *mcpListVersionsRepository) List(_ context.Context, _ string, req view.LibraryVersionListReq) ([]entity.LibraryVersionEntity, error) {
+	r.requests = append(r.requests, req)
+	return nil, nil
+}
+
+func TestMCPListLibraryVersionsSort(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      map[string]any
+		sortBy    string
+		sortOrder string
+		wantError bool
+	}{
+		{name: "defaults", sortBy: view.VersionSortByCreatedAt, sortOrder: view.VersionSortOrderDesc},
+		{name: "version ascending", args: map[string]any{"sortBy": "version", "sortOrder": "asc"},
+			sortBy: view.VersionSortByVersion, sortOrder: view.VersionSortOrderAsc},
+		{name: "version default direction", args: map[string]any{"sortBy": "version"},
+			sortBy: view.VersionSortByVersion, sortOrder: view.VersionSortOrderDesc},
+		{name: "date ascending", args: map[string]any{"sortOrder": "asc"},
+			sortBy: view.VersionSortByCreatedAt, sortOrder: view.VersionSortOrderAsc},
+		{name: "invalid column", args: map[string]any{"sortBy": "labels"}, wantError: true},
+		{name: "invalid direction", args: map[string]any{"sortOrder": "invalid"}, wantError: true},
+		{name: "non-string column", args: map[string]any{"sortBy": 1}, wantError: true},
+		{name: "non-string direction", args: map[string]any{"sortOrder": true}, wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mcpListVersionsRepository{}
+			m := &mcpService{
+				libraryService:        entityOnlyLibraryService{},
+				authorizationService:  fixedAuthorizationService{allowed: true},
+				libraryVersionService: NewLibraryVersionService(repo, nil, nil, nil, nil, nil),
+			}
+			args := map[string]any{"libraryId": "lib-1", "status": []string{"release"}, "textFilter": "2.0", "limit": 10, "page": 2}
+			for key, value := range tt.args {
+				args[key] = value
+			}
+			result := callMCPTool(t, m, ToolNameListLibraryVersions, args)
+			if result.IsError != tt.wantError {
+				t.Fatalf("IsError = %v, want %v", result.IsError, tt.wantError)
+			}
+			if tt.wantError {
+				if len(repo.requests) != 0 {
+					t.Fatalf("invalid sort reached repository: %+v", repo.requests)
+				}
+				return
+			}
+			want := view.LibraryVersionListReq{
+				Status: []view.VersionStatus{view.VersionStatusRelease}, TextFilter: "2.0",
+				SortBy: tt.sortBy, SortOrder: tt.sortOrder, Limit: 10, Page: 2,
+			}
+			if len(repo.requests) != 1 || !reflect.DeepEqual(repo.requests[0], want) {
+				t.Fatalf("repository requests = %+v, want %+v", repo.requests, want)
 			}
 		})
 	}

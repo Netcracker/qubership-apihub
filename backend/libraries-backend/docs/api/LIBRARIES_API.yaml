@@ -418,16 +418,31 @@ paths:
       parameters:
         - name: status
           in: query
-          description: Filter by version status.
+          description: Filter by version status. Omit to include all statuses.
           schema:
             type: array
             items:
               $ref: "#/components/schemas/VersionStatusEnum"
         - name: textFilter
           in: query
-          description: Filter by version string or label.
+          description: Case-insensitive literal substring match against the version string or any label.
           schema:
             type: string
+            default: ""
+        - name: sortBy
+          in: query
+          description: Sort by version string (lexicographically) or creation date.
+          schema:
+            type: string
+            enum: [version, createdAt]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          description: Sort direction. Creation date ties are ordered by version ascending.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
         - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/page"
       responses:
@@ -442,6 +457,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/LibraryVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

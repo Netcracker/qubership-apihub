@@ -338,7 +338,7 @@ var createLibrarySchema = json.RawMessage(`{
 	"required": ["alias", "name", "language", "repository", "parentPackageId", "coordinates"]
 }`)
 
-const toolDescriptionListLibraryVersions = `Lists the imported versions of a library, newest first, with their status, labels, previous version, and build metadata.`
+const toolDescriptionListLibraryVersions = `Lists the imported versions of a library with their status, labels, previous version, and build metadata. Supports sorting by version or creation date (newest first by default).`
 
 var listLibraryVersionsSchema = json.RawMessage(`{
 	"type": "object",
@@ -350,7 +350,19 @@ var listLibraryVersionsSchema = json.RawMessage(`{
 		},
 		"textFilter": {
 			"type": "string",
-			"description": "Substring of the version name or a label"
+			"description": "Case-insensitive literal substring of the version name or a label"
+		},
+		"sortBy": {
+			"type": "string",
+			"enum": ["version", "createdAt"],
+			"default": "createdAt",
+			"description": "Sort by version string (lexicographically) or creation date"
+		},
+		"sortOrder": {
+			"type": "string",
+			"enum": ["asc", "desc"],
+			"default": "desc",
+			"description": "Sort direction. Creation date ties are ordered by version ascending."
 		},` + limitPageProperties + `
 	},
 	"required": ["libraryId"]

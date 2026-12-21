@@ -42,10 +42,6 @@
   - changed-files:
       - any-glob-to-any-file: 'backend/java-task-consumer/**'
 
-'module:libraries-backend':
-  - changed-files:
-      - any-glob-to-any-file: 'backend/libraries-backend/**'
-
 'module:api-doc-viewer':
   - changed-files:
       - any-glob-to-any-file: 'frontend/api-doc-viewer/**'

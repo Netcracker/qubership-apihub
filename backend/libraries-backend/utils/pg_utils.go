@@ -13,9 +13,7 @@ func QualifiedNameLikePattern(textFilter string) string {
 	return "%" + LikeEscaped(NormalizeJavaQualifiedNameForFilter(textFilter)) + "%"
 }
 
+// LikeEscaped escapes literal text for PostgreSQL LIKE and ILIKE patterns using the default escape character.
 func LikeEscaped(s string) string {
-	s = strings.Replace(s, "\\", "\\\\\\\\", -1)
-	s = strings.Replace(s, "%", "\\%", -1)
-	s = strings.Replace(s, "_", "\\_", -1)
-	return s
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
 }

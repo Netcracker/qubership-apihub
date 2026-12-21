@@ -71,6 +71,8 @@ func (c libraryVersionControllerImpl) GetLibraryVersions(w http.ResponseWriter, 
 	versions, err := c.libraryVersionService.List(ctx, libraryId, view.LibraryVersionListReq{
 		Status:     statuses,
 		TextFilter: r.URL.Query().Get("textFilter"),
+		SortBy:     r.URL.Query().Get("sortBy"),
+		SortOrder:  r.URL.Query().Get("sortOrder"),
 		Limit:      limit,
 		Page:       page,
 	})

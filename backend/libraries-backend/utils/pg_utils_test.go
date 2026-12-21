@@ -22,3 +22,20 @@ func TestQualifiedNameLikePattern_nestedSeparatorsMatch(t *testing.T) {
 		t.Errorf("dotted pattern %q != dollar pattern %q", dotted, dollar)
 	}
 }
+
+func TestLikeEscaped(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"ordinary text", "ordinary text"},
+		{"%", `\%`},
+		{"_", `\_`},
+		{`\`, `\\`},
+		{`a%b_c!d\e`, `a\%b\_c!d\\e`},
+		{`\%_`, `\\\%\_`},
+		{"!", "!"},
+	}
+	for _, tt := range tests {
+		if got := LikeEscaped(tt.in); got != tt.want {
+			t.Errorf("LikeEscaped(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

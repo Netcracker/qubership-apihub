@@ -176,6 +176,31 @@ func (l libraryVersionServiceImpl) List(ctx context.Context, libraryId string, r
 		}
 	}
 
+	switch req.SortBy {
+	case "":
+		req.SortBy = view.VersionSortByCreatedAt
+	case view.VersionSortByVersion, view.VersionSortByCreatedAt:
+	default:
+		return nil, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": req.SortBy, "param": "sortBy"},
+		}
+	}
+	switch req.SortOrder {
+	case "":
+		req.SortOrder = view.VersionSortOrderDesc
+	case view.VersionSortOrderAsc, view.VersionSortOrderDesc:
+	default:
+		return nil, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"value": req.SortOrder, "param": "sortOrder"},
+		}
+	}
+
 	ents, err := l.libraryVersionRepository.List(ctx, libraryId, req)
 	if err != nil {
 		return nil, err

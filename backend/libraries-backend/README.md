@@ -53,7 +53,7 @@ permission checks as the matching REST endpoint. See [catalog and library tools]
 | `list_catalog_items`, `search_catalog` | Discover readable libraries and dashboards |
 | `get_library` | Read a library and its coordinates |
 | `create_library` | Start tracking a library from a configured repository |
-| `list_library_versions`, `get_library_version` | Imported versions |
+| `list_library_versions`, `get_library_version` | Imported versions; list supports filters, sorting, and paging |
 | `list_available_versions` | Repository versions that are not imported yet |
 | `import_library_version` | Import a version: queue its build and return the build id |
 | `get_import_status` | Status of an import build |

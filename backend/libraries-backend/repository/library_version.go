@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/db"
@@ -85,14 +84,29 @@ func (l libraryVersionRepositoryImpl) List(ctx context.Context, libraryId string
 		query = query.Where("status in (?)", pg.In(statuses))
 	}
 	if req.TextFilter != "" {
-		textFilter := "%" + utils.LikeEscaped(strings.ToLower(req.TextFilter)) + "%"
+		textFilter := "%" + utils.LikeEscaped(req.TextFilter) + "%"
 		query = query.WhereGroup(func(q *pg.Query) (*pg.Query, error) {
-			return q.WhereOr("lower(version) like ?", textFilter).
-				WhereOr("exists (select 1 from unnest(labels) as label where lower(label) like ?)", textFilter), nil
+			return q.WhereOr("version ilike ?", textFilter).
+				WhereOr("exists (select 1 from unnest(labels) as label where label ilike ?)", textFilter), nil
 		})
 	}
 
-	err := query.Order("created_at desc", "version").
+	switch req.SortBy {
+	case view.VersionSortByVersion:
+		if req.SortOrder == view.VersionSortOrderAsc {
+			query = query.Order("version asc")
+		} else {
+			query = query.Order("version desc")
+		}
+	default:
+		if req.SortOrder == view.VersionSortOrderAsc {
+			query = query.Order("created_at asc", "version asc")
+		} else {
+			query = query.Order("created_at desc", "version asc")
+		}
+	}
+
+	err := query.
 		Limit(req.Limit).
 		Offset(req.Limit * req.Page).
 		Select()
