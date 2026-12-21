@@ -537,8 +537,8 @@ importers:
         specifier: 30.4.1
         version: 30.4.1(supports-color@10.2.2)
       local-web-server:
-        specifier: 5.3.0
-        version: 5.3.0(supports-color@10.2.2)
+        specifier: 5.4.2
+        version: 5.4.2(supports-color@10.2.2)
       postcss-selector-parser:
         specifier: 6.1.5
         version: 6.1.5
@@ -1418,8 +1418,8 @@ importers:
         specifier: 'catalog:'
         version: 30.5.1
       local-web-server:
-        specifier: 5.3.0
-        version: 5.3.0(supports-color@10.2.2)
+        specifier: 5.4.2
+        version: 5.4.2(supports-color@10.2.2)
       puppeteer:
         specifier: 24.42.0
         version: 24.42.0(supports-color@10.2.2)(typescript@6.0.3)
@@ -8707,6 +8707,10 @@ packages:
     resolution: {integrity: sha512-RbzJvlNzmRq5c3O09UipeuXno4tA1FE6ikOjxZK0tuxVv3412l64l5t1W5pj4+rJq9vpkm/kwiR07aZXnsKPxw==}
     engines: {node: '>= 6'}
 
+  '@tootallnate/once@2.0.1':
+    resolution: {integrity: sha512-HqmEUIGRJ5fSXchkVgR5F7qn48bDBzv0kWj/Kfu5e6uci4UlEeng4331LnBkWffb++Ei3FOVLxo8JJWMFBDMeQ==}
+    engines: {node: '>= 10'}
+
   '@tootallnate/quickjs-emscripten@0.23.0':
     resolution: {integrity: sha512-C5Mc6rdnsaJDjO3UpGW/CQTHtCKaYlScZTly4JIu97Jxo/odCiH0ITnDXSJPTOrEKk/ycSZ0AOgTmkDtkOsvIA==}
 
@@ -13617,6 +13621,10 @@ packages:
     resolution: {integrity: sha512-k0zdNgqWTGA6aeIRVpvfVob4fL52dTfaehylg0Y4UvSySvOq/Y+BOyPrgpUrA7HylqvU8vIZGsRuXmspskV0Tg==}
     engines: {node: '>= 6'}
 
+  http-proxy-agent@5.0.0:
+    resolution: {integrity: sha512-n2hY8YdoRE1i7r6M0w9DIw5GgZN0G25P8zLCRQ8rjXtTU3vsNFBI/vWK/UIeE6g5MUUz6avwAPXmL6Fy9D/90w==}
+    engines: {node: '>= 6'}
+
   http-proxy-agent@7.0.2:
     resolution: {integrity: sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==}
     engines: {node: '>= 14'}
@@ -14773,8 +14781,8 @@ packages:
   koa-compose@4.1.0:
     resolution: {integrity: sha512-8ODW8TrDuMYvXRwra/Kh7/rJo9BtOfPc6qO8eAfC80CnCvSjSl0bkRM24X6/XBBEyj0v1nRUQ1LyOy3dbqOWXw==}
 
-  koa-compress@5.2.2:
-    resolution: {integrity: sha512-jpKxmIveX6qdrKaolhvgo2YKl+/uETTHzeVsLWTvJk551HWViWt1hDMO7c+D/P/GEjOVzVK5F7lsrcyOgfhUqg==}
+  koa-compress@5.1.1:
+    resolution: {integrity: sha512-UgMIN7ZoEP2DuoSQmD6CYvFSLt0NReGlc2qSY4bO4Oq0L56OiD9pDG41Kj/zFmVY/A3Wvmn4BqKcfq5H30LGIg==}
     engines: {node: '>= 12'}
 
   koa-conditional-get@2.0.0:
@@ -14784,8 +14792,8 @@ packages:
     resolution: {integrity: sha512-asOvN6bFlSnxewce2e/DK3p4tltyfC4VM7ZwuTuepI7dEQVcvpyFuBcEARu1+Hxg8DIwytce2n7jrZtRlPrARA==}
     engines: {node: '>= 10'}
 
-  koa-etag@3.0.0:
-    resolution: {integrity: sha512-HYU1zIsH4S9xOlUZGuZIP1PIiJ0EkBXgwL8PjFECb/pUYmAee8gfcvIovregBMYxECDhLulEWT2+ZRsA/lczCQ==}
+  koa-etag@4.0.0:
+    resolution: {integrity: sha512-1cSdezCkBWlyuB9l6c/IFoe1ANCDdPBxkDkRiaIup40xpUub6U/wwRXoKBZw/O5BifX9OlqAjYnDyzM6+l+TAg==}
 
   koa-is-json@1.0.0:
     resolution: {integrity: sha512-+97CtHAlWDx0ndt0J8y3P12EWLwTLMXIfMnYDev3wOTwH/RpBGMlfn4bDXlMEg1u73K6XRE9BbUp+5ZAYoRYWw==}
@@ -14800,8 +14808,8 @@ packages:
     resolution: {integrity: sha512-Ich3pCz6RhtbajYXRWjIl6O5wtrLs6kE3nkXc9XmaWe+MysJyZO7K4L3oce1Jpg/iMgCbj+5UCiMm/rqVtcDIg==}
     engines: {node: '>=7'}
 
-  koa-route@3.2.0:
-    resolution: {integrity: sha512-8FsuWw/L+CUWJfpgN6vrlYUDNTheEinG8Zkm97GyuLJNyWjCVUs9p10Ih3jTIWwmDVQcz6827l0RKadAS5ibqA==}
+  koa-route@4.0.1:
+    resolution: {integrity: sha512-ytLrdDPF/qTMh20BxZCNpIUY329SoGu84xjGYeNsp/jkGT3OpZfkuK646sDScVJQ9XdsLXJVMml1dXMA5EIuxQ==}
 
   koa-send@5.0.1:
     resolution: {integrity: sha512-tmcyQ/wXXuxpDxyNXv5yNNkdAMdFRqwtegBXUaowiQzUKqJehttS0x2j0eOZDQAyloAth5w6wwBImnFzkUz3pQ==}
@@ -15037,8 +15045,8 @@ packages:
     resolution: {integrity: sha512-++gUqRDEvcnN6Zhqrr+y/CkVEHhlrR96vZn3nZZPYzMcBUyBtTKzB9NadClFIsIVSsu+3i9tfk/erqy9kAmt7Q==}
     engines: {node: '>=14'}
 
-  local-web-server@5.3.0:
-    resolution: {integrity: sha512-TGZ/+4eQ+1HtmoDalTspX1Cnn9oopxkIji7nGwIfn9ae1pT83VCwifnoxDu0bYleLSpqodsboUFUq/hgWvEzDw==}
+  local-web-server@5.4.2:
+    resolution: {integrity: sha512-sCeYEo7E+NgKyDvyjq1q7kx/Z7IkGKjJbBQzOyC+uBeBeTKayVi+xMee3vRRVtXZ43tiJO6u8QLyWzCcAvpwUQ==}
     engines: {node: '>=12.20'}
     hasBin: true
 
@@ -15235,16 +15243,16 @@ packages:
     resolution: {integrity: sha512-HUlTGYukWRXnmAFlpJhaJWSFsfkOP4fC9fjEiYeyI0kTy0/SaMLwcLzi5hQ/eriLZNGuF+PqnhBMtOys6nPdfw==}
     engines: {node: '>=12.17'}
 
-  lws-compress@3.1.0:
-    resolution: {integrity: sha512-uBlpYFNBUD3FuQjXbtwasvD90w3HH6GRivknvbibSSsDQf1MtIM8WZ5fS4795n1ozTYnQD+Ai8T+Cpy0q0xuhA==}
+  lws-compress@3.1.1:
+    resolution: {integrity: sha512-IPbMO+XmTs2dgFwCAqGhAQellDnL9gNTFXMBHdCe45l9hwVYjVskri5RAfqLtWq6VvTCJk0GuezPksZkVlddSQ==}
     engines: {node: '>=12.17'}
 
-  lws-conditional-get@2.0.0:
-    resolution: {integrity: sha512-U05yDlFJKIYa7gJZYfnc1HIEuXbKpDJztgkvNYyxCqJC28j/k9ORoNnFNOIHpBh/jlPJgV8x7uH34mIxFAryWA==}
-    engines: {node: '>=10'}
+  lws-conditional-get@3.0.0:
+    resolution: {integrity: sha512-/O+JSIB889kIYgo8QFyJJayW3W0BMRc8zPHE6F5FBGtdqpsl+UsKZHFiSmJSTRn/1HGgnmcXQz2UpbB1PQYVSw==}
+    engines: {node: '>=12.17'}
 
-  lws-cors@4.2.1:
-    resolution: {integrity: sha512-KXsAn0Wn8n0riJ3SDHQzEAuzTrdeQZDJIxPHWEupsImW2hnQuBZVW5zqsmfzxD8SkCDDnQyFNuQZjSlBZmexKg==}
+  lws-cors@4.2.2:
+    resolution: {integrity: sha512-/iD10qxsdyZ/+Rnz5Rhy1o12jgPhrWh+QWSzC9jyZr10g70u7VpoL+ooIoOtihWcqG9+5aQ7i7AQfn6o7j1HAw==}
     engines: {node: '>=12.17'}
 
   lws-index@3.1.1:
@@ -15255,9 +15263,9 @@ packages:
     resolution: {integrity: sha512-vqUFrAQ5BGpkMS2Mm/ZhgvUMi6Tgia7YtESG7pKjNoiSsD+TxncG0nqp8YjUh2xrEzi/SYFc/ed+9ZOl/t0A0g==}
     engines: {node: '>=10'}
 
-  lws-log@2.0.0:
-    resolution: {integrity: sha512-YveoazSZ0Qb1Tljdm8G8yn9c+mAMXgvLMACZzh5aZIk7p8YJwiXf9r1S+xY7wbXEcKG629KfVO0B5G5gRFcyDQ==}
-    engines: {node: '>=10'}
+  lws-log@3.0.0:
+    resolution: {integrity: sha512-I0P5dcZkR97GQ92lyJHQlCZ6eRDota+4OQrEoVXSJQD1Dc8CFxy0+4ELYJke6RwEWmr0BwU65C1cCcSC1w5NFA==}
+    engines: {node: '>=12'}
 
   lws-mime@2.0.0:
     resolution: {integrity: sha512-mfrAgRQ5+hkQ7LJ6EAgwnUeymNeYxwLXZY3UQ6C2hSTr7BqMSzm9k5O0C8wWP2dzdhChzITYKwzWbUnAYVBwtA==}
@@ -15271,17 +15279,17 @@ packages:
     resolution: {integrity: sha512-ZTo0/pS42qiejcYlL+wlpurSbDSS0J7pDDohqBx7jjUQkgni2Qd8cPzn/kW8QI82gXgDmdZH+ps0vheLHlgdgg==}
     engines: {node: '>=10'}
 
-  lws-rewrite@3.1.1:
-    resolution: {integrity: sha512-cOeaPXIlLUVLxS6BZ52QzZVzI8JjCzlWD4RWizB5Hd+0YGO0SPa3Vgk7CIghtAOsSdjtXg/wSOap2H1h+tw8BQ==}
-    engines: {node: '>=10'}
+  lws-rewrite@4.0.1:
+    resolution: {integrity: sha512-O8hcCHawKIW0PC0mW/X301RNKi6cXrWdWMtHCrd8Ve81CBl65npDq0OHGr36tD6RszdSBDXp8/IfxcG9wIR5bA==}
+    engines: {node: '>=12.17'}
     hasBin: true
 
   lws-spa@4.1.1:
     resolution: {integrity: sha512-v032GXet8j818l6vUyAlQm1HfcxPVM+Flvxptv6EcDveUJqvfNX5j1bo9PqKB8HbyEScek5OH8guFAqrSOwBNw==}
     engines: {node: '>=12.17'}
 
-  lws-static@3.1.1:
-    resolution: {integrity: sha512-4Xb6rE4gVp2ZmuiVYwvFaSsMUbQ8CwxSxzHzfK6URFz4g3vVT8+e+ekGlItp8ePf9w7u9l96HU7+QDswsmwhCg==}
+  lws-static@3.1.2:
+    resolution: {integrity: sha512-R32QwQwUe1BTmBYxxrfxCIrGFeaiNBTQ/cbe114pgkrexYE6D1FfuymcN4xPpelmAls7vzEyhy26qn++9lJskg==}
     engines: {node: '>=12.17'}
 
   lws@4.2.1:
@@ -29994,6 +30002,8 @@ snapshots:
 
   '@tootallnate/once@1.1.2': {}
 
+  '@tootallnate/once@2.0.1': {}
+
   '@tootallnate/quickjs-emscripten@0.23.0': {}
 
   '@tsconfig/node10@1.0.13': {}
@@ -33213,7 +33223,7 @@ snapshots:
     dependencies:
       '@hapi/bourne': 3.0.0
       inflation: 2.1.0
-      qs: 6.16.0
+      qs: 6.17.1
       raw-body: 2.5.3
       type-is: 1.6.18
 
@@ -37131,6 +37141,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  http-proxy-agent@5.0.0(supports-color@10.2.2):
+    dependencies:
+      '@tootallnate/once': 2.0.1
+      agent-base: 6.0.2(supports-color@10.2.2)
+      debug: 4.4.3(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+
   http-proxy-agent@7.0.2(supports-color@10.2.2):
     dependencies:
       agent-base: 7.1.4
@@ -38931,13 +38949,12 @@ snapshots:
 
   koa-compose@4.1.0: {}
 
-  koa-compress@5.2.2:
+  koa-compress@5.1.1:
     dependencies:
       bytes: 3.1.2
       compressible: 2.0.18
-      http-errors: 2.0.1
+      http-errors: 1.8.1
       koa-is-json: 1.0.0
-      negotiator: 1.1.0
 
   koa-conditional-get@2.0.0: {}
 
@@ -38946,10 +38963,9 @@ snapshots:
       co: 4.6.0
       koa-compose: 4.1.0
 
-  koa-etag@3.0.0:
+  koa-etag@4.0.0:
     dependencies:
       etag: 1.8.1
-      mz: 2.7.0
 
   koa-is-json@1.0.0: {}
 
@@ -38968,11 +38984,11 @@ snapshots:
     dependencies:
       stream-slice: 0.1.2
 
-  koa-route@3.2.0(supports-color@10.2.2):
+  koa-route@4.0.1(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
       methods: 1.1.2
-      path-to-regexp: 1.9.0
+      path-to-regexp: 6.3.0
     transitivePeerDependencies:
       - supports-color
 
@@ -39306,25 +39322,25 @@ snapshots:
       pkg-types: 2.3.2
       quansync: 0.2.11
 
-  local-web-server@5.3.0(supports-color@10.2.2):
+  local-web-server@5.4.2(supports-color@10.2.2):
     dependencies:
       current-module-paths: 1.1.3
       lws: 4.2.1(supports-color@10.2.2)
       lws-basic-auth: 2.0.0
       lws-blacklist: 3.0.0
       lws-body-parser: 3.0.1
-      lws-compress: 3.1.0
-      lws-conditional-get: 2.0.0
-      lws-cors: 4.2.1
+      lws-compress: 3.1.1
+      lws-conditional-get: 3.0.0
+      lws-cors: 4.2.2
       lws-index: 3.1.1(supports-color@10.2.2)
       lws-json: 2.0.0
-      lws-log: 2.0.0(supports-color@10.2.2)
+      lws-log: 3.0.0(supports-color@10.2.2)
       lws-mime: 2.0.0
       lws-range: 4.0.1
       lws-request-monitor: 2.0.0
-      lws-rewrite: 3.1.1(supports-color@10.2.2)
+      lws-rewrite: 4.0.1(supports-color@10.2.2)
       lws-spa: 4.1.1(supports-color@10.2.2)
-      lws-static: 3.1.1(supports-color@10.2.2)
+      lws-static: 3.1.2(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@75lb/nature'
       - supports-color
@@ -39493,16 +39509,16 @@ snapshots:
     dependencies:
       koa-bodyparser: 4.4.1
 
-  lws-compress@3.1.0:
+  lws-compress@3.1.1:
     dependencies:
-      koa-compress: 5.2.2
+      koa-compress: 5.1.1
 
-  lws-conditional-get@2.0.0:
+  lws-conditional-get@3.0.0:
     dependencies:
       koa-conditional-get: 2.0.0
-      koa-etag: 3.0.0
+      koa-etag: 4.0.0
 
-  lws-cors@4.2.1:
+  lws-cors@4.2.2:
     dependencies:
       '@koa/cors': 5.0.0
 
@@ -39516,7 +39532,7 @@ snapshots:
     dependencies:
       koa-json: 2.0.2
 
-  lws-log@2.0.0(supports-color@10.2.2):
+  lws-log@3.0.0(supports-color@10.2.2):
     dependencies:
       koa-morgan: 1.0.1(supports-color@10.2.2)
       stream-log-stats: 3.0.2
@@ -39533,12 +39549,12 @@ snapshots:
     dependencies:
       byte-size: 6.2.0
 
-  lws-rewrite@3.1.1(supports-color@10.2.2):
+  lws-rewrite@4.0.1(supports-color@10.2.2):
     dependencies:
-      array-back: 4.0.2
-      http-proxy-agent: 4.0.1(supports-color@10.2.2)
+      array-back: 6.2.3
+      http-proxy-agent: 5.0.0(supports-color@10.2.2)
       https-proxy-agent: 5.0.1(supports-color@10.2.2)
-      koa-route: 3.2.0(supports-color@10.2.2)
+      koa-route: 4.0.1(supports-color@10.2.2)
       path-to-regexp: 6.3.0
     transitivePeerDependencies:
       - supports-color
@@ -39549,8 +39565,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  lws-static@3.1.1(supports-color@10.2.2):
+  lws-static@3.1.2(supports-color@10.2.2):
     dependencies:
+      array-back: 6.2.3
       koa-static: 5.0.0(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
