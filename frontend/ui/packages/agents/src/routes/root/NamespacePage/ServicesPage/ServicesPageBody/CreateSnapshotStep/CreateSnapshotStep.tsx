@@ -26,20 +26,24 @@ import type { VersionProblemDetails } from '@netcracker/qubership-apihub-ui-shar
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 
-import { EmptyState, FAILED_EMPTY_STATE_VARIANT } from '@agents/components/EmptyState/EmptyState'
+import {
+  EmptyState,
+  EmptyStateTryAgainButton,
+  FAILED_EMPTY_STATE_VARIANT,
+} from '@agents/components/EmptyState/EmptyState'
 import type { VersionKey } from '@agents/entities/keys'
 import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
 import {
-  type CreateSnapshotPublicationOptions,
   useCreateSnapshotFormData,
   useSnapshotPublications,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
 import { StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
-import { type CreateSnapshot, useCreateSnapshot } from './useCreateSnapshot'
+import { useCreateSnapshot } from './useCreateSnapshot'
 import { useIsCreateSnapshotStepRunning } from './useCreateSnapshotStepStatus'
 import { useSnapshotBaseline } from './useSnapshotBaseline'
 
@@ -48,7 +52,7 @@ const BASELINE_VERSION_TOOLTIP =
 const SNAPSHOT_CREATION_FAILED_TITLE = 'Snapshot creation failed'
 const SNAPSHOT_CREATION_FAILED_LINES: ReadonlyArray<string> = [
   'The snapshot could not be started.',
-  'Check that the agent is available in the selected cloud and namespace and that you have access to the workspace, then try again',
+  CHECK_AGENT_ACCESS_LINE,
 ]
 
 export const CreateSnapshotStep: FC = memo(() => {
@@ -59,9 +63,9 @@ export const CreateSnapshotStep: FC = memo(() => {
   } = useCreateSnapshotFormData()
   const {
     snapshotPublications,
-    failedCreateSnapshotOptions,
+    isSnapshotCreationFailed,
     addSnapshotPublication,
-    setFailedCreateSnapshotOptions,
+    setSnapshotCreationFailed,
     resetSnapshotPublications,
   } = useSnapshotPublications()
   const createSnapshot = useCreateSnapshot({
@@ -70,7 +74,7 @@ export const CreateSnapshotStep: FC = memo(() => {
       // The next snapshot starts from empty fields; the search stays
       setCreateSnapshotFormData(formData => ({ ...formData, name: '', baseline: '', serviceKeys: [] }))
     },
-    onFailed: setFailedCreateSnapshotOptions,
+    onFailed: setSnapshotCreationFailed,
   })
   const isRunning = useIsCreateSnapshotStepRunning()
   const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
@@ -106,10 +110,10 @@ export const CreateSnapshotStep: FC = memo(() => {
     isNotEmpty(selectedServiceKeys) &&
     !isRunning
 
+  // The reset clears the promoted versions too, and the outcome of a running promotion would then show nowhere
+  const isEitherStepRunning = isRunning || isPromoteVersionStepRunning
   const isResetEnabled = (isNotEmpty(snapshotPublications) || !isCreateSnapshotFormDataEmpty) &&
-    !isRunning &&
-    // The reset clears the promoted versions too, and the outcome of a running promotion would then show nowhere
-    !isPromoteVersionStepRunning
+    !isEitherStepRunning
 
   const handleNameInputChange = (_: SyntheticEvent, value: string): void =>
     setCreateSnapshotFormData(formData => ({ ...formData, name: value }))
@@ -131,12 +135,20 @@ export const CreateSnapshotStep: FC = memo(() => {
     createSnapshot({ name: name, baseline: baseline, serviceKeys: selectedServiceKeys })
   }
 
-  if (failedCreateSnapshotOptions) {
+  if (isSnapshotCreationFailed) {
     return (
-      <SnapshotCreationFailedState
-        options={failedCreateSnapshotOptions}
-        isRetrying={isRunning}
-        onTryAgain={createSnapshot}
+      <EmptyState
+        variant={FAILED_EMPTY_STATE_VARIANT}
+        title={SNAPSHOT_CREATION_FAILED_TITLE}
+        lines={SNAPSHOT_CREATION_FAILED_LINES}
+        action={
+          <EmptyStateTryAgainButton
+            disabled={isEitherStepRunning}
+            onClick={resetSnapshotPublications}
+            data-testid="RetrySnapshotCreationButton"
+          />
+        }
+        data-testid="SnapshotCreationFailedState"
       />
     )
   }
@@ -250,41 +262,6 @@ export const CreateSnapshotStep: FC = memo(() => {
 })
 
 CreateSnapshotStep.displayName = 'CreateSnapshotStep'
-
-type SnapshotCreationFailedStateProps = {
-  options: CreateSnapshotPublicationOptions
-  isRetrying: boolean
-  onTryAgain: CreateSnapshot
-}
-
-const SnapshotCreationFailedState: FC<SnapshotCreationFailedStateProps> = memo<SnapshotCreationFailedStateProps>(({
-  options,
-  isRetrying,
-  onTryAgain,
-}) => {
-  const handleTryAgainClick = (): void => onTryAgain(options)
-
-  return (
-    <EmptyState
-      variant={FAILED_EMPTY_STATE_VARIANT}
-      title={SNAPSHOT_CREATION_FAILED_TITLE}
-      lines={SNAPSHOT_CREATION_FAILED_LINES}
-      action={
-        <Button
-          variant="contained"
-          disabled={isRetrying}
-          onClick={handleTryAgainClick}
-          data-testid="RetrySnapshotCreationButton"
-        >
-          Try Again
-        </Button>
-      }
-      data-testid="SnapshotCreationFailedState"
-    />
-  )
-})
-
-SnapshotCreationFailedState.displayName = 'SnapshotCreationFailedState'
 
 type BaselineFieldIndicatorProps = {
   problem: VersionProblemDetails

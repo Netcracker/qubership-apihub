@@ -6,6 +6,7 @@ import type { IsError, IsLoading } from '@netcracker/qubership-apihub-ui-shared/
 
 import {
   EmptyState,
+  EmptyStateTryAgainButton,
   FAILED_EMPTY_STATE_VARIANT,
   NO_DATA_EMPTY_STATE_VARIANT,
 } from '@agents/components/EmptyState/EmptyState'
@@ -44,6 +45,14 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
   const stepStatus = getStepStatus(status, isDiscoveryRunning, isError)
   useEffect(() => setStepStatus(DISCOVER_SERVICES_STEP_KEY, stepStatus), [setStepStatus, stepStatus])
 
+  const retryDiscoveryButton = (
+    <EmptyStateTryAgainButton
+      disabled={isDiscoveryRunning}
+      onClick={startDiscovery}
+      data-testid="RetryDiscoveryButton"
+    />
+  )
+
   switch (view) {
     case LOADING_DISCOVERY_VIEW:
       return <LoadingIndicator/>
@@ -52,7 +61,7 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
         <EmptyState
           variant={NO_DATA_EMPTY_STATE_VARIANT}
           title="No Services Discovered Yet"
-          lines={['Run discovery to load services and API documents from the selected cluster']}
+          lines={['Run discovery to load services and API documents from the selected cluster.']}
           action={
             <Button
               variant="contained"
@@ -73,18 +82,9 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
           title="Discovery failed"
           lines={[
             'The agent could not complete discovery.',
-            'Check that the agent is running in the selected cluster and try again',
+            'Check that the agent is running in the selected cluster and try again.',
           ]}
-          action={
-            <Button
-              variant="contained"
-              disabled={isDiscoveryRunning}
-              onClick={startDiscovery}
-              data-testid="RetryDiscoveryButton"
-            >
-              Try Again
-            </Button>
-          }
+          action={retryDiscoveryButton}
           data-testid="DiscoveryFailedState"
         />
       )
@@ -95,8 +95,9 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
           title="No Services Found"
           lines={[
             'Discovery did not find any services in the selected cloud and namespace.',
-            'Verify cloud and namespace, then run discovery again',
+            'Verify cloud and namespace, then run discovery again.',
           ]}
+          action={retryDiscoveryButton}
           data-testid="NoServicesFoundState"
         />
       )

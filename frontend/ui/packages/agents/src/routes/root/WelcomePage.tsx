@@ -20,7 +20,7 @@ export const WelcomePage: FC = memo(() => {
         <EmptyState
           variant={NO_DATA_EMPTY_STATE_VARIANT}
           title="Select source and destination"
-          lines={['Choose cloud and namespace under From, then select a portal workspace under To']}
+          lines={['Choose cloud and namespace under From, then select a portal workspace under To.']}
           data-testid="SelectSourceAndDestinationState"
         />
       }

@@ -4,7 +4,7 @@ import type { FC } from 'react'
 import { CustomToggleButtonGroup } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/CustomToggleButtonGroup'
 
 import { BWC_STATUS_FILTER_ICONS } from '../bwcStatusIcons'
-import { BWC_STATUS_MESSAGES } from '../validationMessages'
+import { BWC_STATUS_MESSAGES } from '../messages'
 import { BWC_STATUSES, type BwcStatus, type BwcStatusCounts } from './servicesToPromote'
 
 type BwcStatusFilterProps = {

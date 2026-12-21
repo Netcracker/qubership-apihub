@@ -32,11 +32,11 @@ import { removeSnapshotDocuments } from '../useSnapshotDocuments'
 
 const CREATE_SNAPSHOT_MUTATION_KEY = 'create-snapshot-mutation-key'
 
-export type CreateSnapshot = (options: CreateSnapshotPublicationOptions) => void
+type CreateSnapshot = (options: CreateSnapshotPublicationOptions) => void
 
 type CreateSnapshotActions = Readonly<{
   onCreated: (snapshotPublication: SnapshotPublication) => void
-  onFailed: (options: CreateSnapshotPublicationOptions) => void
+  onFailed: () => void
 }>
 
 export type SnapshotRequestTarget = Readonly<{
@@ -54,13 +54,13 @@ export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapsho
 
   const { mutate } = useMutation({
     ...options,
-    // The mutation runs these callbacks also after the step unmounts, so a snapshot created after "Back" still gets
-    // its section
+    // The mutation runs these callbacks also after the step unmounts, so a create request answered after "Back" still
+    // gets its section or its failure page
     onSuccess: (snapshotPublication, variables, context) => {
       options.onSuccess?.(snapshotPublication, variables, context)
       actions.onCreated(snapshotPublication)
     },
-    onError: (_error, variables) => actions.onFailed(variables),
+    onError: actions.onFailed,
   })
 
   return mutate

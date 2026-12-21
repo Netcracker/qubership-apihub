@@ -4,7 +4,7 @@ import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/component
 import { PUBLICATION_ERROR_MESSAGES } from '@netcracker/qubership-apihub-ui-shared/utils/publicationErrorMessages'
 
 import { StatusContent } from './StatusContent'
-import { COMPARISON_INCOMPLETE_MESSAGE } from './validationMessages'
+import { COMPARISON_INCOMPLETE_MESSAGE } from './messages'
 
 export const ComparisonIncompleteStatus: FC = () => (
   <StatusContent

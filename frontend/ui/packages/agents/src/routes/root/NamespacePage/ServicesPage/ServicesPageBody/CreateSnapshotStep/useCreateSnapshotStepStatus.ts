@@ -5,7 +5,7 @@ import { getCreateSnapshotStepStatus } from './snapshotPublications'
 import { useIsCreatingSnapshot } from './useCreateSnapshot'
 
 export function useCreateSnapshotStepStatus(): StepStatus {
-  const { snapshotPublications, failedCreateSnapshotOptions } = useSnapshotPublications()
+  const { snapshotPublications, isSnapshotCreationFailed } = useSnapshotPublications()
   const allPublishDetails = useSnapshotPublicationDetails(snapshotPublications)
   const isCreating = useIsCreatingSnapshot()
 
@@ -13,7 +13,7 @@ export function useCreateSnapshotStepStatus(): StepStatus {
     snapshotPublications: snapshotPublications,
     allPublishDetails: allPublishDetails,
     isCreating: isCreating,
-    isCreationFailed: failedCreateSnapshotOptions !== undefined,
+    isCreationFailed: isSnapshotCreationFailed,
   })
 }
 

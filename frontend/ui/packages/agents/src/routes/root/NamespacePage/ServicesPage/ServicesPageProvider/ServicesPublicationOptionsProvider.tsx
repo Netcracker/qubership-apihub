@@ -11,7 +11,9 @@ export const ServicesPublicationOptionsProvider: FC<PropsWithChildren> = memo(({
     EMPTY_SNAPSHOT_PUBLICATIONS_STATE,
   )
   const [createSnapshotFormData, setCreateSnapshotFormData] = useState<CreateSnapshotFormData>(EMPTY_CREATE_SNAPSHOT_FORM_DATA)
-  const [promotedVersions, setPromotedVersions] = useState<ReadonlyArray<PromotedVersion>>(EMPTY_PROMOTED_VERSIONS)
+  const [promotedVersionsState, setPromotedVersionsState] = useState<PromotedVersionsState>(
+    EMPTY_PROMOTED_VERSIONS_STATE,
+  )
   const [promoteVersionFormData, setPromoteVersionFormData] = useState<PromoteVersionFormData>(
     EMPTY_PROMOTE_VERSION_FORM_DATA,
   )
@@ -21,15 +23,15 @@ export const ServicesPublicationOptionsProvider: FC<PropsWithChildren> = memo(({
       <SetSnapshotPublicationsStateContext.Provider value={setSnapshotPublicationsState}>
         <CreateSnapshotFormDataContext.Provider value={createSnapshotFormData}>
           <SetCreateSnapshotFormDataContext.Provider value={setCreateSnapshotFormData}>
-            <PromotedVersionsContext.Provider value={promotedVersions}>
-              <SetPromotedVersionsContext.Provider value={setPromotedVersions}>
+            <PromotedVersionsStateContext.Provider value={promotedVersionsState}>
+              <SetPromotedVersionsStateContext.Provider value={setPromotedVersionsState}>
                 <PromoteVersionFormDataContext.Provider value={promoteVersionFormData}>
                   <SetPromoteVersionFormDataContext.Provider value={setPromoteVersionFormData}>
                     {children}
                   </SetPromoteVersionFormDataContext.Provider>
                 </PromoteVersionFormDataContext.Provider>
-              </SetPromotedVersionsContext.Provider>
-            </PromotedVersionsContext.Provider>
+              </SetPromotedVersionsStateContext.Provider>
+            </PromotedVersionsStateContext.Provider>
           </SetCreateSnapshotFormDataContext.Provider>
         </CreateSnapshotFormDataContext.Provider>
       </SetSnapshotPublicationsStateContext.Provider>
@@ -75,11 +77,17 @@ export type PromotedVersion = Readonly<{
 
 type SnapshotPublicationsState = Readonly<{
   snapshotPublications: ReadonlyArray<SnapshotPublication>
-  failedCreateSnapshotOptions?: CreateSnapshotPublicationOptions
+  isSnapshotCreationFailed: boolean
+}>
+
+type PromotedVersionsState = Readonly<{
+  promotedVersions: ReadonlyArray<PromotedVersion>
+  isPromotionFailed: boolean
 }>
 
 const EMPTY_SNAPSHOT_PUBLICATIONS_STATE: SnapshotPublicationsState = {
   snapshotPublications: [],
+  isSnapshotCreationFailed: false,
 }
 
 const EMPTY_CREATE_SNAPSHOT_FORM_DATA: CreateSnapshotFormData = {
@@ -97,7 +105,10 @@ const EMPTY_PROMOTE_VERSION_FORM_DATA: PromoteVersionFormData = {
   bwcStatusFilter: undefined,
 }
 
-const EMPTY_PROMOTED_VERSIONS: ReadonlyArray<PromotedVersion> = []
+const EMPTY_PROMOTED_VERSIONS_STATE: PromotedVersionsState = {
+  promotedVersions: [],
+  isPromotionFailed: false,
+}
 
 const SnapshotPublicationsStateContext = createContext<SnapshotPublicationsState>()
 const SetSnapshotPublicationsStateContext = createContext<Dispatch<SetStateAction<SnapshotPublicationsState>>>()
@@ -105,34 +116,32 @@ const CreateSnapshotFormDataContext = createContext<CreateSnapshotFormData>()
 const SetCreateSnapshotFormDataContext = createContext<Dispatch<SetStateAction<CreateSnapshotFormData>>>()
 const PromoteVersionFormDataContext = createContext<PromoteVersionFormData>()
 const SetPromoteVersionFormDataContext = createContext<Dispatch<SetStateAction<PromoteVersionFormData>>>()
-const PromotedVersionsContext = createContext<ReadonlyArray<PromotedVersion>>()
-const SetPromotedVersionsContext = createContext<Dispatch<SetStateAction<ReadonlyArray<PromotedVersion>>>>()
+const PromotedVersionsStateContext = createContext<PromotedVersionsState>()
+const SetPromotedVersionsStateContext = createContext<Dispatch<SetStateAction<PromotedVersionsState>>>()
 
 type SnapshotPublicationsContext = {
   /** The snapshots created on Create Snapshot, in the order they were created. */
   snapshotPublications: ReadonlyArray<SnapshotPublication>
-  failedCreateSnapshotOptions: CreateSnapshotPublicationOptions | undefined
-  /** Adds a created snapshot; the last create request then no longer counts as failed. */
+  isSnapshotCreationFailed: boolean
   addSnapshotPublication: (snapshotPublication: SnapshotPublication) => void
-  setFailedCreateSnapshotOptions: (options: CreateSnapshotPublicationOptions) => void
+  setSnapshotCreationFailed: () => void
   /**
-   * Clears the snapshots, the failed create request, the fields of Create Snapshot and Promote Version, and the
-   * promoted versions.
+   * Clears the snapshots, the failed create request, the fields of Create Snapshot and Promote Version, the promoted
+   * versions, and the failed promotion.
    */
   resetSnapshotPublications: () => void
 }
 
 export function useSnapshotPublications(): SnapshotPublicationsContext {
-  const { snapshotPublications, failedCreateSnapshotOptions } = useContext(SnapshotPublicationsStateContext)
+  const { snapshotPublications, isSnapshotCreationFailed } = useContext(SnapshotPublicationsStateContext)
   const setState = useContext(SetSnapshotPublicationsStateContext)
   const setFormData = useContext(SetCreateSnapshotFormDataContext)
   const resetPromotedVersions = useResetPromotedVersions()
 
   const addSnapshotPublication = (snapshotPublication: SnapshotPublication): void =>
-    setState(state => ({ snapshotPublications: [...state.snapshotPublications, snapshotPublication] }))
+    setState(state => ({ ...state, snapshotPublications: [...state.snapshotPublications, snapshotPublication] }))
 
-  const setFailedCreateSnapshotOptions = (options: CreateSnapshotPublicationOptions): void =>
-    setState(state => ({ ...state, failedCreateSnapshotOptions: options }))
+  const setSnapshotCreationFailed = (): void => setState(state => ({ ...state, isSnapshotCreationFailed: true }))
 
   const resetSnapshotPublications = useCallback(() => {
     setState(EMPTY_SNAPSHOT_PUBLICATIONS_STATE)
@@ -142,9 +151,9 @@ export function useSnapshotPublications(): SnapshotPublicationsContext {
 
   return {
     snapshotPublications,
-    failedCreateSnapshotOptions,
+    isSnapshotCreationFailed,
     addSnapshotPublication,
-    setFailedCreateSnapshotOptions,
+    setSnapshotCreationFailed,
     resetSnapshotPublications,
   }
 }
@@ -186,29 +195,38 @@ type ResetPromotedVersions = () => void
 type PromotedVersionsContext = {
   /** The versions promoted on Promote Version, in the order they were promoted. */
   promotedVersions: ReadonlyArray<PromotedVersion>
+  /** Set when every promote request of a click fails. */
+  isPromotionFailed: boolean
   addPromotedVersion: (promotedVersion: PromotedVersion) => void
-  /** Clears the promoted versions and the fields of Promote Version. */
+  setPromotionFailed: () => void
+  /** Clears the promoted versions, the failed promotion, and the fields of Promote Version. */
   resetPromotedVersions: ResetPromotedVersions
 }
 
 export function usePromotedVersions(): PromotedVersionsContext {
-  const setPromotedVersions = useContext(SetPromotedVersionsContext)
+  const { promotedVersions, isPromotionFailed } = useContext(PromotedVersionsStateContext)
+  const setState = useContext(SetPromotedVersionsStateContext)
   const resetPromotedVersions = useResetPromotedVersions()
+
   const addPromotedVersion = (promotedVersion: PromotedVersion): void =>
-    setPromotedVersions(promotedVersions => [...promotedVersions, promotedVersion])
+    setState(state => ({ ...state, promotedVersions: [...state.promotedVersions, promotedVersion] }))
+
+  const setPromotionFailed = (): void => setState(state => ({ ...state, isPromotionFailed: true }))
 
   return {
-    promotedVersions: useContext(PromotedVersionsContext),
+    promotedVersions: promotedVersions,
+    isPromotionFailed: isPromotionFailed,
     addPromotedVersion: addPromotedVersion,
+    setPromotionFailed: setPromotionFailed,
     resetPromotedVersions: resetPromotedVersions,
   }
 }
 
 function useResetPromotedVersions(): ResetPromotedVersions {
-  const setPromotedVersions = useContext(SetPromotedVersionsContext)
+  const setPromotedVersionsState = useContext(SetPromotedVersionsStateContext)
   const setFormData = useContext(SetPromoteVersionFormDataContext)
   return useCallback<ResetPromotedVersions>(() => {
-    setPromotedVersions(EMPTY_PROMOTED_VERSIONS)
+    setPromotedVersionsState(EMPTY_PROMOTED_VERSIONS_STATE)
     setFormData(EMPTY_PROMOTE_VERSION_FORM_DATA)
-  }, [setFormData, setPromotedVersions])
+  }, [setFormData, setPromotedVersionsState])
 }

@@ -11,7 +11,6 @@ import {
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
 import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
-import type { NotificationDetail } from '@netcracker/qubership-apihub-ui-shared/components/ExceptionSituationHandler'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -19,12 +18,17 @@ import { PUBLISH_STATUSES, VERSION_STATUSES } from '@netcracker/qubership-apihub
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
+import {
+  EmptyState,
+  EmptyStateTryAgainButton,
+  FAILED_EMPTY_STATE_VARIANT,
+} from '@agents/components/EmptyState/EmptyState'
 import type { VersionKey } from '@agents/entities/keys'
-import { useShowErrorNotification } from '../../../../BasePage/NotificationHandler'
 import {
   usePromotedVersions,
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { STEP_FIELD_WIDTH, StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { BwcStatusFilter } from './BwcStatusFilter'
@@ -49,11 +53,11 @@ const FIELD_MIN_WIDTH: Pixel = 140
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
-const VERSION_PROMOTION_FAILED_TITLE = 'Version promotion failed'
-const DISCOVERY_EXPIRED_MESSAGE =
-  'The discovery results have expired. Run the discovery again on the Discover Services step.'
-const PROMOTION_NOT_STARTED_MESSAGE =
-  'The promotion could not be started. Check that the agent is available in the selected cloud and namespace, then try again.'
+const PROMOTION_FAILED_TITLE = 'Promote version failed'
+const PROMOTION_FAILED_LINES: ReadonlyArray<string> = [
+  'The promotion could not be started.',
+  CHECK_AGENT_ACCESS_LINE,
+]
 
 export const PromoteVersionStep: FC = memo(() => {
   const {
@@ -61,14 +65,19 @@ export const PromoteVersionStep: FC = memo(() => {
     isPromoteVersionFormDataEmpty,
     setPromoteVersionFormData,
   } = usePromoteVersionFormData()
-  const { promotedVersions, addPromotedVersion, resetPromotedVersions } = usePromotedVersions()
-  const showErrorNotification = useShowErrorNotification()
+  const {
+    promotedVersions,
+    isPromotionFailed,
+    addPromotedVersion,
+    setPromotionFailed,
+    resetPromotedVersions,
+  } = usePromotedVersions()
   const promoteVersion = usePromoteVersion({
     onPromoted: promotedVersion => {
       addPromotedVersion(promotedVersion)
       setPromoteVersionFormData(formData => ({ ...formData, status: undefined, version: '', serviceKeys: [] }))
     },
-    onFailed: isDiscoveryExpired => showErrorNotification(getPromotionFailedNotification(isDiscoveryExpired)),
+    onFailed: setPromotionFailed,
   })
   const isRunning = useIsPromoteVersionStepRunning()
   const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
@@ -131,6 +140,20 @@ export const PromoteVersionStep: FC = memo(() => {
       status: status,
       serviceKeysByBaselineVersion: getServiceKeysByBaselineVersion(listedServicesToPromote, selectedServiceKeys),
     })
+  }
+
+  // Nothing of the step runs while the page shows: a click starts only when nothing runs, and a click whose every
+  // request failed started no build. The reset keeps the snapshots, so "Try Again" waits for no step
+  if (isPromotionFailed) {
+    return (
+      <EmptyState
+        variant={FAILED_EMPTY_STATE_VARIANT}
+        title={PROMOTION_FAILED_TITLE}
+        lines={PROMOTION_FAILED_LINES}
+        action={<EmptyStateTryAgainButton onClick={resetPromotedVersions} data-testid="RetryPromotionButton"/>}
+        data-testid="PromotionFailedState"
+      />
+    )
   }
 
   return (
@@ -230,10 +253,3 @@ const SearchAndFilter = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
   marginLeft: 'auto',
 }))
-
-function getPromotionFailedNotification(isDiscoveryExpired: boolean): NotificationDetail {
-  return {
-    title: VERSION_PROMOTION_FAILED_TITLE,
-    message: isDiscoveryExpired ? DISCOVERY_EXPIRED_MESSAGE : PROMOTION_NOT_STARTED_MESSAGE,
-  }
-}

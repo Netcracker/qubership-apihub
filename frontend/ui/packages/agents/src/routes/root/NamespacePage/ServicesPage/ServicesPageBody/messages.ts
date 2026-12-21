@@ -13,3 +13,6 @@ export const BWC_STATUS_MESSAGES: Readonly<Record<BwcStatus, string>> = {
   [BACKWARD_COMPATIBLE_BWC_STATUS]: BACKWARD_COMPATIBLE_MESSAGE,
   [BACKWARD_INCOMPATIBLE_BWC_STATUS]: BACKWARD_INCOMPATIBLE_MESSAGE,
 }
+
+export const CHECK_AGENT_ACCESS_LINE =
+  'Check that the agent is available in the selected cloud and namespace and that you have access to the workspace, then try again.'

@@ -24,7 +24,7 @@ import {
   BACKWARD_COMPATIBLE_MESSAGE,
   BACKWARD_INCOMPATIBLE_MESSAGE,
   BASELINE_VERSION_NOT_FOUND_MESSAGE,
-} from '../ServicesPage/ServicesPageBody/validationMessages'
+} from '../ServicesPage/ServicesPageBody/messages'
 import { ComparisonIncompleteStatus } from '../ServicesPage/ServicesPageBody/ComparisonIncompleteStatus'
 import { StatusContent } from '../ServicesPage/ServicesPageBody/StatusContent'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'

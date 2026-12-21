@@ -2,7 +2,10 @@ import { Box, styled } from '@mui/material'
 import { type FC, memo, type ReactNode } from 'react'
 
 import { ServicesPageFooter } from '../ServicesPageFooter'
-import { useSnapshotPublications } from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import {
+  usePromotedVersions,
+  useSnapshotPublications,
+} from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { useActiveStep } from '../ServicesPageProvider/ServicesStepsProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
@@ -24,16 +27,18 @@ const STEP_KEY_TO_CONTENT_MAP: Record<StepKey, ReactNode> = {
 export const ServicesPageBody: FC = memo(() => {
   const { key } = useActiveStep()
   const discoveryView = useDiscoveryView()
-  const { failedCreateSnapshotOptions } = useSnapshotPublications()
-  // The empty states and the loading of Discover Services, and the failed create request of Create Snapshot, have no
-  // "Back" and "Next"
-  const isFooterShown = (key !== DISCOVER_SERVICES_STEP_KEY || discoveryView === SERVICES_DISCOVERY_VIEW) &&
-    (key !== CREATE_SNAPSHOT_STEP_KEY || failedCreateSnapshotOptions === undefined)
+  const { isSnapshotCreationFailed } = useSnapshotPublications()
+  const { isPromotionFailed } = usePromotedVersions()
+  const isFooterShownByStepKey: Record<StepKey, boolean> = {
+    [DISCOVER_SERVICES_STEP_KEY]: discoveryView === SERVICES_DISCOVERY_VIEW,
+    [CREATE_SNAPSHOT_STEP_KEY]: !isSnapshotCreationFailed,
+    [PROMOTE_VERSION_STEP_KEY]: !isPromotionFailed,
+  }
 
   return (
     <>
       <StepContent>{STEP_KEY_TO_CONTENT_MAP[key]}</StepContent>
-      {isFooterShown && <ServicesPageFooter/>}
+      {isFooterShownByStepKey[key] && <ServicesPageFooter/>}
     </>
   )
 })

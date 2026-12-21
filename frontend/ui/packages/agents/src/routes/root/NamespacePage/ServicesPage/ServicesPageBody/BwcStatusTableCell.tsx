@@ -4,7 +4,7 @@ import type { Row } from '@tanstack/react-table'
 import { BWC_STATUS_ICONS } from './bwcStatusIcons'
 import type { BwcStatus } from './PromoteVersionStep/servicesToPromote'
 import { StatusContent } from './StatusContent'
-import { BWC_STATUS_MESSAGES } from './validationMessages'
+import { BWC_STATUS_MESSAGES } from './messages'
 
 type BwcStatusTableCellProps = {
   value: Row<CellData>

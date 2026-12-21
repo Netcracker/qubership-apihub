@@ -1,4 +1,4 @@
-import { Box, styled } from '@mui/material'
+import { Box, Button, styled } from '@mui/material'
 import { type FC, memo, type ReactNode } from 'react'
 
 import failedIllustration from '@netcracker/qubership-apihub-ui-shared/components/Placeholder/failed.svg'
@@ -47,6 +47,23 @@ export const EmptyState: FC<EmptyStateProps> = memo<EmptyStateProps>(({
 ))
 
 EmptyState.displayName = 'EmptyState'
+
+type EmptyStateTryAgainButtonProps = {
+  disabled?: boolean
+  onClick: () => void
+} & TestableProps
+
+export const EmptyStateTryAgainButton: FC<EmptyStateTryAgainButtonProps> = ({
+  disabled,
+  onClick,
+  'data-testid': dataTestId,
+}) => (
+  <Button variant="contained" disabled={disabled} onClick={onClick} data-testid={dataTestId}>
+    Try Again
+  </Button>
+)
+
+EmptyStateTryAgainButton.displayName = 'EmptyStateTryAgainButton'
 
 const EmptyStateScroll = styled(Box)({
   height: '100%',
