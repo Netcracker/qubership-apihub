@@ -115,7 +115,6 @@ export const SystemAdministratorsTable: FC<SystemAdministratorsTableProps> = mem
       {isEmpty(data) && !isLoading
         ? (
           <Placeholder
-            sx={{ width: 'inherit' }}
             invisible={isLoading}
             area={CONTENT_PLACEHOLDER_AREA}
             message="No System Administrators"

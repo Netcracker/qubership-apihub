@@ -170,7 +170,6 @@ export const FileTable: FC<FileTableProps> = memo<FileTableProps>(props => {
       </Table>
       {!isNotEmptyRecord(filesMap) && showPlaceholder && (
         <Placeholder
-          sx={{ width: 'inherit', flexGrow: 1 }}
           invisible={!showPlaceholder}
           area={CONTENT_PLACEHOLDER_AREA}
           message="No files"

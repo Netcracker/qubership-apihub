@@ -10,7 +10,9 @@ import {
 } from 'react'
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
+import { TryAgainButton } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/TryAgainButton'
 import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
+import { FAILED_PLACEHOLDER_VARIANT, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -18,11 +20,6 @@ import { PUBLISH_STATUSES, VERSION_STATUSES } from '@netcracker/qubership-apihub
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
-import {
-  EmptyState,
-  EmptyStateTryAgainButton,
-  FAILED_EMPTY_STATE_VARIANT,
-} from '@agents/components/EmptyState/EmptyState'
 import type { VersionKey } from '@agents/entities/keys'
 import {
   usePromotedVersions,
@@ -54,10 +51,13 @@ const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
 const PROMOTION_FAILED_TITLE = 'Promote version failed'
-const PROMOTION_FAILED_LINES: ReadonlyArray<string> = [
-  'The promotion could not be started.',
-  CHECK_AGENT_ACCESS_LINE,
-]
+const PROMOTION_FAILED_MESSAGE = (
+  <>
+    The promotion could not be started.
+    <br/>
+    {CHECK_AGENT_ACCESS_LINE}
+  </>
+)
 
 export const PromoteVersionStep: FC = memo(() => {
   const {
@@ -146,11 +146,11 @@ export const PromoteVersionStep: FC = memo(() => {
   // request failed started no build. The reset keeps the snapshots, so "Try Again" waits for no step
   if (isPromotionFailed) {
     return (
-      <EmptyState
-        variant={FAILED_EMPTY_STATE_VARIANT}
+      <Placeholder
+        variant={FAILED_PLACEHOLDER_VARIANT}
         title={PROMOTION_FAILED_TITLE}
-        lines={PROMOTION_FAILED_LINES}
-        action={<EmptyStateTryAgainButton onClick={resetPromotedVersions} data-testid="RetryPromotionButton"/>}
+        message={PROMOTION_FAILED_MESSAGE}
+        action={<TryAgainButton onClick={resetPromotedVersions} data-testid="RetryPromotionButton"/>}
         data-testid="PromotionFailedState"
       />
     )

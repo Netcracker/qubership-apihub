@@ -201,7 +201,6 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
       {isEmpty(data) && !isLoading
         ? (
           <Placeholder
-            sx={{ width: 'inherit' }}
             invisible={isLoading}
             area={CONTENT_PLACEHOLDER_AREA}
             message="No reports"

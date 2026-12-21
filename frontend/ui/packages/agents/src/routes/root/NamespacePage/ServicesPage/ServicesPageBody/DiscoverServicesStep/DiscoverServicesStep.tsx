@@ -1,15 +1,11 @@
 import { Button } from '@mui/material'
 import { type FC, memo, type ReactElement, useCallback, useEffect } from 'react'
 
+import { TryAgainButton } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/TryAgainButton'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
+import { FAILED_PLACEHOLDER_VARIANT, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import type { IsError, IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 
-import {
-  EmptyState,
-  EmptyStateTryAgainButton,
-  FAILED_EMPTY_STATE_VARIANT,
-  NO_DATA_EMPTY_STATE_VARIANT,
-} from '@agents/components/EmptyState/EmptyState'
 import { type DiscoveryStatus, ERROR_DISCOVERY_STATUS, RUNNING_DISCOVERY_STATUS } from '@agents/entities/statuses'
 import { useShowErrorNotification } from '../../../../BasePage/NotificationHandler'
 import { useServices } from '../../../useServices'
@@ -46,7 +42,7 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
   useEffect(() => setStepStatus(DISCOVER_SERVICES_STEP_KEY, stepStatus), [setStepStatus, stepStatus])
 
   const retryDiscoveryButton = (
-    <EmptyStateTryAgainButton
+    <TryAgainButton
       disabled={isDiscoveryRunning}
       onClick={startDiscovery}
       data-testid="RetryDiscoveryButton"
@@ -58,10 +54,9 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
       return <LoadingIndicator/>
     case NOT_RUN_DISCOVERY_VIEW:
       return (
-        <EmptyState
-          variant={NO_DATA_EMPTY_STATE_VARIANT}
+        <Placeholder
           title="No Services Discovered Yet"
-          lines={['Run discovery to load services and API documents from the selected cluster.']}
+          message="Run discovery to load services and API documents from the selected cluster."
           action={
             <Button
               variant="contained"
@@ -77,26 +72,31 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
       )
     case FAILED_DISCOVERY_VIEW:
       return (
-        <EmptyState
-          variant={FAILED_EMPTY_STATE_VARIANT}
+        <Placeholder
+          variant={FAILED_PLACEHOLDER_VARIANT}
           title="Discovery failed"
-          lines={[
-            'The agent could not complete discovery.',
-            'Check that the agent is running in the selected cluster and try again.',
-          ]}
+          message={
+            <>
+              The agent could not complete discovery.
+              <br/>
+              Check that the agent is running in the selected cluster and try again.
+            </>
+          }
           action={retryDiscoveryButton}
           data-testid="DiscoveryFailedState"
         />
       )
     case NO_SERVICES_DISCOVERY_VIEW:
       return (
-        <EmptyState
-          variant={NO_DATA_EMPTY_STATE_VARIANT}
+        <Placeholder
           title="No Services Found"
-          lines={[
-            'Discovery did not find any services in the selected cloud and namespace.',
-            'Verify cloud and namespace, then run discovery again.',
-          ]}
+          message={
+            <>
+              Discovery did not find any services in the selected cloud and namespace.
+              <br/>
+              Verify cloud and namespace, then run discovery again.
+            </>
+          }
           action={retryDiscoveryButton}
           data-testid="NoServicesFoundState"
         />

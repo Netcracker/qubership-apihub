@@ -89,7 +89,7 @@ function MetaClickableListWithPreviewComponent<TItem>({
       <ListBox>
         {isListContentVisible
           ? (
-            <Placeholder sx={{ width: 'inherit' }} invisible area={NAVIGATION_PLACEHOLDER_AREA} message={emptyMessage}>
+            <Placeholder invisible area={NAVIGATION_PLACEHOLDER_AREA} message={emptyMessage}>
               <ScrollBox>
                 {listOverride ?? itemList}
                 {isLoading && <ListSkeleton />}

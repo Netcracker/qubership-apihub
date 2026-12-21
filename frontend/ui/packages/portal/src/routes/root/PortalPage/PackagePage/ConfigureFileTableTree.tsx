@@ -335,7 +335,6 @@ export const ConfigureFileTableTree: FC<ConfigureFileTableTreeProps> = memo(prop
       </Table>
       {!isNotEmptyRecord(filesMap) && showPlaceholder && (
         <Placeholder
-          sx={{ width: 'inherit', flexGrow: 1 }}
           invisible={!showPlaceholder}
           area={CONTENT_PLACEHOLDER_AREA}
           message="No files"

@@ -129,7 +129,6 @@ export const RulesetTable: FC<RulesetTableProps> = memo<RulesetTableProps>(({
   if (isEmpty(rulesets) && !isLoading) {
     return (
       <Placeholder
-        sx={{ width: 'inherit' }}
         invisible={isLoading}
         area={CONTENT_PLACEHOLDER_AREA}
         message="No Rulesets"

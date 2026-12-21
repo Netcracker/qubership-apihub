@@ -14,23 +14,20 @@ import {
 } from 'react'
 
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
+import { TryAgainButton } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/TryAgainButton'
 import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
 import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
 import { VersionFieldErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionFieldErrorIndicator'
 import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
 import { InfoHint } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
 import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
+import { FAILED_PLACEHOLDER_VARIANT, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionProblemDetails } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/versionProblemDetails'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 
-import {
-  EmptyState,
-  EmptyStateTryAgainButton,
-  FAILED_EMPTY_STATE_VARIANT,
-} from '@agents/components/EmptyState/EmptyState'
 import type { VersionKey } from '@agents/entities/keys'
 import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
 import {
@@ -50,10 +47,13 @@ import { useSnapshotBaseline } from './useSnapshotBaseline'
 const BASELINE_VERSION_TOOLTIP =
   'Released baseline version to compare against when publishing the selected services in this snapshot.'
 const SNAPSHOT_CREATION_FAILED_TITLE = 'Snapshot creation failed'
-const SNAPSHOT_CREATION_FAILED_LINES: ReadonlyArray<string> = [
-  'The snapshot could not be started.',
-  CHECK_AGENT_ACCESS_LINE,
-]
+const SNAPSHOT_CREATION_FAILED_MESSAGE = (
+  <>
+    The snapshot could not be started.
+    <br/>
+    {CHECK_AGENT_ACCESS_LINE}
+  </>
+)
 
 export const CreateSnapshotStep: FC = memo(() => {
   const {
@@ -137,12 +137,12 @@ export const CreateSnapshotStep: FC = memo(() => {
 
   if (isSnapshotCreationFailed) {
     return (
-      <EmptyState
-        variant={FAILED_EMPTY_STATE_VARIANT}
+      <Placeholder
+        variant={FAILED_PLACEHOLDER_VARIANT}
         title={SNAPSHOT_CREATION_FAILED_TITLE}
-        lines={SNAPSHOT_CREATION_FAILED_LINES}
+        message={SNAPSHOT_CREATION_FAILED_MESSAGE}
         action={
-          <EmptyStateTryAgainButton
+          <TryAgainButton
             disabled={isEitherStepRunning}
             onClick={resetSnapshotPublications}
             data-testid="RetrySnapshotCreationButton"
