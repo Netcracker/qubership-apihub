@@ -1,12 +1,11 @@
-import { useMutation, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useMutation, type UseQueryResult } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import { STATUS_REFETCH_INTERVAL } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { useCatalogBuildStatus } from '../../catalog/useCatalogBuildStatus'
 import {
   type LibraryBuildStatusDto,
-  LibraryBuildStatuses,
   LibraryErrorCodes,
   type LibraryVersionImportDto,
   type LibraryVersionImportResponseDto,
@@ -48,30 +47,12 @@ export function useLibraryBuildStatus(
   libraryId: Key,
   buildId: string | undefined,
 ): UseQueryResult<LibraryBuildStatusDto, Error> {
-  return useQuery<LibraryBuildStatusDto, Error>({
-    queryKey: [LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, libraryId, buildId],
-    queryFn: ({ signal }) => getLibraryBuildStatus(buildId!, signal),
-    enabled: !!buildId,
-    cacheTime: 0,
-    retry: false,
-    refetchInterval: (data, query) => {
-      if (query.state.status === 'error') {
-        return false
-      }
-      return data?.status === LibraryBuildStatuses.NOT_STARTED || data?.status === LibraryBuildStatuses.RUNNING
-        ? STATUS_REFETCH_INTERVAL
-        : false
-    },
+  return useCatalogBuildStatus(libraryId, buildId, LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, build => {
+    if (build.buildType === 'publish-dashboard' || build.libraryId !== libraryId) {
+      throw new Error('Unexpected library build.')
+    }
+    return build
   })
-}
-
-async function getLibraryBuildStatus(buildId: string, signal?: AbortSignal): Promise<LibraryBuildStatusDto> {
-  return requestJsonWithError<LibraryBuildStatusDto>(
-    `/builds/${encodeURIComponent(buildId)}/status`,
-    { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
-    signal,
-  )
 }
 
 // Like Create, the dialog shows request errors itself (field errors, or its Alert), so the request reports none:

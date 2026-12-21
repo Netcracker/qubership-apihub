@@ -27,18 +27,18 @@ export const MainPage: FC = memo(() => {
     onlyFavorite: true,
     refererPageKey: FAVORITE_PAGE_REFERER,
   })
-  const { libraries, isLoading: areLibrariesLoading } = useLibraries({ onlyFavorite: true })
+  const { libraries, dashboards, error, isLoading: areLibrariesLoading } = useLibraries({ onlyFavorite: true })
   const { navigateToWorkspace } = useNavigation()
   const location = useLocation()
 
   useEffect(() => {
     if (
-      !arePackagesLoading && !areLibrariesLoading && !packages.length && !libraries.length &&
+      !arePackagesLoading && !areLibrariesLoading && !packages.length && !error && !libraries.length && !dashboards.length &&
       location.pathname?.includes(FAVORITE_PAGE)
     ) {
       navigateToWorkspace({ workspaceKey: '' })
     }
-  }, [areLibrariesLoading, arePackagesLoading, libraries.length, location.pathname, navigateToWorkspace, packages.length])
+  }, [dashboards.length, error, areLibrariesLoading, arePackagesLoading, libraries.length, location.pathname, navigateToWorkspace, packages.length])
 
   return (
     <Box sx={{

@@ -12,17 +12,17 @@ import type {
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
 
-export const LIBRARY_ACTIVITY_HISTORY_QUERY_KEY = 'library-activity-history-query-key'
+export const CATALOG_ACTIVITY_QUERY_KEY = 'library-activity-history-query-key'
 
-type LibraryActivityHistoryOptions = {
-  libraryId: Key | undefined
+export type CatalogActivityOptions = {
+  catalogItemId: Key | undefined
   textFilter?: string
   types?: ReadonlyArray<LibraryActivityType>
   limit?: number
   enabled: boolean
 }
 
-type LibraryActivityHistoryResult = {
+type CatalogActivityResult = {
   activities: ReadonlyArray<CatalogActivityItemDto>
   isLoading: boolean
   isFetchingNextPage: boolean
@@ -31,19 +31,19 @@ type LibraryActivityHistoryResult = {
   error: Error | null
 }
 
-type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
+type InvalidateCatalogActivity = (catalogItemId: Key) => Promise<void>
 
-export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
-  const { libraryId, textFilter = '', types = [], limit = 100, enabled } = options
+export function useCatalogActivity(options: CatalogActivityOptions): CatalogActivityResult {
+  const { catalogItemId, textFilter = '', types = [], limit = 100, enabled } = options
   const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
     CatalogActivityHistoryDto,
     Error
   >({
-    queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId, textFilter, types.join(','), limit],
+    queryKey: [CATALOG_ACTIVITY_QUERY_KEY, catalogItemId, textFilter, types.join(','), limit],
     queryFn: ({ pageParam = 0, signal }) =>
-      fetchLibraryActivityHistory({ ...options, libraryId: libraryId!, limit: limit, page: pageParam }, signal),
+      fetchCatalogActivity({ ...options, catalogItemId: catalogItemId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
-    enabled: !!libraryId && enabled,
+    enabled: !!catalogItemId && enabled,
     cacheTime: 1000,
     refetchOnMount: true,
   })
@@ -59,15 +59,15 @@ export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions
   }
 }
 
-export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivityHistory {
+export function useInvalidateCatalogActivity(): InvalidateCatalogActivity {
   const queryClient = useQueryClient()
-  return useCallback(async libraryId => {
-    await queryClient.invalidateQueries({ queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId] })
+  return useCallback(async catalogItemId => {
+    await queryClient.invalidateQueries({ queryKey: [CATALOG_ACTIVITY_QUERY_KEY, catalogItemId] })
   }, [queryClient])
 }
 
-async function fetchLibraryActivityHistory(
-  options: LibraryActivityHistoryOptions & { libraryId: Key; limit: number; page: number },
+async function fetchCatalogActivity(
+  options: CatalogActivityOptions & { catalogItemId: Key; limit: number; page: number },
   signal?: AbortSignal,
 ): Promise<CatalogActivityHistoryDto> {
   const searchParams = optionalSearchParams({
@@ -77,7 +77,7 @@ async function fetchLibraryActivityHistory(
     page: { value: options.page },
   })
   return requestJsonWithError<CatalogActivityHistoryDto>(
-    `/catalog/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
+    `/catalog/${encodeURIComponent(options.catalogItemId)}/activity?${searchParams}`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },
     signal,

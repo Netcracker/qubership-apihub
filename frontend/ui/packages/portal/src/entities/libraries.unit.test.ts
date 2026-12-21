@@ -26,9 +26,15 @@ test('maps sparse libraries and skips dashboards', () => {
 })
 
 // Search also exposes libraries outside the Java catalog.
-test('keeps non-Java search metadata and excludes dashboards', () => {
+test('keeps dashboards and non-Java search metadata in server order', () => {
   const hit = { ...library, language: 'go', repository: 'modules', coordinatesKey: 'example.org/lib' } as const
   expect(toLibrarySearchResults([dashboard, hit])).toEqual([{
+    kind: 'dashboard',
+    libraryId: 'w.dashboard',
+    name: 'Library',
+    alias: 'lib',
+  }, {
+    kind: 'library',
     libraryId: 'w.lib',
     name: 'Library',
     alias: 'lib',

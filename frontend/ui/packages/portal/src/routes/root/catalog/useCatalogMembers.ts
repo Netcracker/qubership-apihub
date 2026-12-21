@@ -9,7 +9,6 @@ import {
   useShowInfoNotification,
   useShowSuccessNotification,
 } from '@portal/routes/root/BasePage/Notification'
-import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import {
   ADD_CHANGE_ROLE_ACTION,
   type AddPackageMemberPropsDto,
@@ -21,38 +20,41 @@ import {
   toPackageMembers,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+import { useInvalidateCatalogActivity } from './useCatalogActivity'
 
-export const LIBRARY_MEMBERS_QUERY_KEY = 'library-members-query-key'
+export const CATALOG_MEMBERS_QUERY_KEY = 'library-members-query-key'
 
-type DeleteLibraryMember = (data: DeleteLibraryMemberData) => void
-type ChangeLibraryMemberRole = (data: ChangeLibraryMemberRoleData) => void
-type AddLibraryMembers = (data: AddLibraryMembersData) => void
+const EMPTY_MEMBERS: PackageMembers = []
 
-type DeleteLibraryMemberData = {
-  libraryId: Key
+type DeleteCatalogMember = (data: DeleteCatalogMemberData) => void
+type ChangeCatalogMemberRole = (data: ChangeCatalogMemberRoleData) => void
+type AddCatalogMembers = (data: AddCatalogMembersData) => void
+
+type DeleteCatalogMemberData = {
+  catalogItemId: Key
   userId: Key
   userName: string
 }
 
-type ChangeLibraryMemberRoleData = {
-  libraryId: Key
+type ChangeCatalogMemberRoleData = {
+  catalogItemId: Key
   userId: Key
   roleId: Key
   action: ChangeRoleAction
 }
 
-type AddLibraryMembersData = {
-  libraryId: Key
+type AddCatalogMembersData = {
+  catalogItemId: Key
 } & AddPackageMemberPropsDto
 
-export function useLibraryMembers(
-  libraryId: Key,
+export function useCatalogMembers(
+  catalogItemId: Key,
   enabled = true,
 ): [PackageMembers, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<PackageMembersDto, Error, PackageMembers>({
-    queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
-    queryFn: () => getLibraryMembers(libraryId),
-    enabled: !!libraryId && enabled,
+    queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
+    queryFn: ({ signal }) => getCatalogMembers(catalogItemId, signal),
+    enabled: !!catalogItemId && enabled,
     select: value =>
       toPackageMembers({
         members: value.members.map(member => ({
@@ -63,42 +65,44 @@ export function useLibraryMembers(
   })
 
   return [
-    data ?? [],
+    data ?? EMPTY_MEMBERS,
     isInitialLoading,
     error,
   ]
 }
 
-async function getLibraryMembers(
-  libraryId: Key,
+async function getCatalogMembers(
+  catalogItemId: Key,
+  signal?: AbortSignal,
 ): Promise<PackageMembersDto> {
   return await portalRequestJson<PackageMembersDto>(
-    catalogMembersPath(libraryId),
+    catalogMembersPath(catalogItemId),
     {
       method: 'GET',
     },
     {
       basePath: LIBRARIES_API_BASE_PATH,
     },
+    signal,
   )
 }
 
-export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
+export function useDeleteCatalogMember(): [DeleteCatalogMember, IsLoading] {
   const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const showNotification = useShowSuccessNotification()
   const showErrorNotification = useShowErrorNotification()
 
-  const { mutate, isLoading } = useMutation<void, Error, DeleteLibraryMemberData>({
-    mutationFn: ({ libraryId, userId }) => deleteLibraryMember(libraryId, userId),
-    onSuccess: (_, { libraryId, userName }) => {
-      showNotification({ message: `Library member ${userName} has been deleted` })
+  const { mutate, isLoading } = useMutation<void, Error, DeleteCatalogMemberData>({
+    mutationFn: ({ catalogItemId, userId }) => deleteCatalogMember(catalogItemId, userId),
+    onSuccess: (_, { catalogItemId, userName }) => {
+      showNotification({ message: `Member ${userName} has been deleted` })
       return Promise.all([
         client.invalidateQueries({
-          queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
           refetchType: 'all',
         }),
-        invalidateActivityHistory(libraryId),
+        invalidateActivityHistory(catalogItemId),
       ])
     },
     onError: (error) => {
@@ -110,12 +114,12 @@ export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
   return [mutate, isLoading]
 }
 
-async function deleteLibraryMember(
-  libraryId: Key,
+async function deleteCatalogMember(
+  catalogItemId: Key,
   userId: Key,
 ): Promise<void> {
   return await portalRequestVoid(
-    catalogMembersPath(libraryId, userId),
+    catalogMembersPath(catalogItemId, userId),
     {
       method: 'DELETE',
     },
@@ -125,19 +129,19 @@ async function deleteLibraryMember(
   )
 }
 
-export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoading, IsSuccess] {
+export function useChangeCatalogMemberRole(): [ChangeCatalogMemberRole, IsLoading, IsSuccess] {
   const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const showInfoNotification = useShowInfoNotification()
   const showErrorNotification = useShowErrorNotification()
 
-  const { mutate, isLoading, isSuccess } = useMutation<void, Error, ChangeLibraryMemberRoleData>({
-    mutationFn: ({ libraryId, userId, roleId, action }) =>
-      changeLibraryMemberRole(libraryId, userId, {
+  const { mutate, isLoading, isSuccess } = useMutation<void, Error, ChangeCatalogMemberRoleData>({
+    mutationFn: ({ catalogItemId, userId, roleId, action }) =>
+      changeCatalogMemberRole(catalogItemId, userId, {
         roleId: roleId,
         action: action,
       }),
-    onSuccess: async (_, { libraryId, userId, roleId, action }) => {
+    onSuccess: async (_, { catalogItemId, userId, roleId, action }) => {
       const oppositeAction = action === ADD_CHANGE_ROLE_ACTION ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION
       showInfoNotification({
         message: 'The change has been saved',
@@ -145,16 +149,16 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
           title: 'Undo',
           onClick: async () => {
             try {
-              await changeLibraryMemberRole(libraryId, userId, {
+              await changeCatalogMemberRole(catalogItemId, userId, {
                 roleId: roleId,
                 action: oppositeAction,
               })
               await Promise.all([
                 client.invalidateQueries({
-                  queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+                  queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
                   refetchType: 'all',
                 }),
-                invalidateActivityHistory(libraryId),
+                invalidateActivityHistory(catalogItemId),
               ])
             } catch (error) {
               if (!(error instanceof HttpError)) {
@@ -168,10 +172,10 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
       })
       return Promise.all([
         client.invalidateQueries({
-          queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
           refetchType: 'all',
         }),
-        invalidateActivityHistory(libraryId),
+        invalidateActivityHistory(catalogItemId),
       ])
     },
     onError: (error) => {
@@ -184,13 +188,13 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
   return [mutate, isLoading, isSuccess]
 }
 
-async function changeLibraryMemberRole(
-  libraryId: Key,
+async function changeCatalogMemberRole(
+  catalogItemId: Key,
   userId: Key,
   value: ChangePackageMemberDto,
 ): Promise<void> {
   return await portalRequestVoid(
-    catalogMembersPath(libraryId, userId),
+    catalogMembersPath(catalogItemId, userId),
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -202,16 +206,16 @@ async function changeLibraryMemberRole(
   )
 }
 
-export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess, IsError] {
+export function useAddCatalogMembers(): [AddCatalogMembers, IsLoading, IsSuccess, IsError] {
   const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const showNotification = useShowSuccessNotification()
   const showErrorNotification = useShowErrorNotification()
 
-  const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddLibraryMembersData>({
-    mutationFn: ({ libraryId, emails, roleIds }) =>
+  const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddCatalogMembersData>({
+    mutationFn: ({ catalogItemId, emails, roleIds }) =>
       portalRequestVoid(
-        catalogMembersPath(libraryId),
+        catalogMembersPath(catalogItemId),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -220,20 +224,20 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
         { basePath: LIBRARIES_API_BASE_PATH },
       ),
     onSuccess: () => {
-      showNotification({ message: 'Library members have been added' })
+      showNotification({ message: 'Members have been added' })
     },
     onError: error => {
       if (!(error instanceof HttpError)) {
         showErrorNotification({ message: error?.message })
       }
     },
-    onSettled: (_, __, { libraryId }) =>
+    onSettled: (_, __, { catalogItemId }) =>
       Promise.all([
         client.invalidateQueries({
-          queryKey: [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
+          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
           refetchType: 'all',
         }),
-        invalidateActivityHistory(libraryId),
+        invalidateActivityHistory(catalogItemId),
       ]),
   })
 
@@ -245,7 +249,7 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
   ]
 }
 
-function catalogMembersPath(libraryId: Key, userId?: Key): string {
-  const path = `/catalog/${encodeURIComponent(libraryId)}/members`
+function catalogMembersPath(catalogItemId: Key, userId?: Key): string {
+  const path = `/catalog/${encodeURIComponent(catalogItemId)}/members`
   return userId === undefined ? path : `${path}/${encodeURIComponent(userId)}`
 }

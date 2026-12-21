@@ -54,6 +54,24 @@ type LibraryActivityParams = {
   delete_role: LibraryActivityMemberParams
 }
 
+type DashboardActivityParams =
+  & Pick<LibraryActivityParams, 'grant_role' | 'delete_role' | 'update_role' | 'delete_version'>
+  & {
+    create_dashboard: undefined
+    delete_dashboard: undefined
+    patch_dashboard_meta: { dashboardMeta: readonly string[] }
+    publish_dashboard: LibraryActivityParams['import_version']
+    patch_version_meta: LibraryActivityParams['delete_version']
+  }
+
+export type DashboardActivityItemDto = {
+  [Event in keyof DashboardActivityParams]: LibraryActivityItemBaseDto & {
+    kind: 'dashboard'
+    eventType: Event
+  } & (DashboardActivityParams[Event] extends undefined ? Readonly<{ params?: undefined }>
+    : Readonly<{ params: DashboardActivityParams[Event] }>)
+}[keyof DashboardActivityParams]
+
 export type LibraryActivityEventType = keyof LibraryActivityParams
 
 // A Record keeps this list complete: the type check fails when an event type is added without it.

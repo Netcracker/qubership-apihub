@@ -92,7 +92,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, groups: libraryGroups, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, dashboards, groups: libraryGroups, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
     parentPackageId: rootPackageKey,
     includeDescendants: true,
     textFilter: textFilter,
@@ -291,7 +291,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
 
   return (
     <Placeholder
-      invisible={isLoading || isNotEmpty(packages) || isNotEmpty(libraries) || !!librariesError}
+      invisible={isLoading || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards) || !!librariesError}
       area={CONTENT_PLACEHOLDER_AREA}
       message={textFilter ? NO_SEARCH_RESULTS : 'No packages'}
     >
@@ -335,7 +335,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
                 ))}
               </TableRow>
             ))}
-            <LibraryRows
+            <LibraryRows dashboards={dashboards}
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}

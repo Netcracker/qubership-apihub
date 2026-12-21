@@ -9,7 +9,7 @@ import { getGroupPath, getWorkspacePath } from '@portal/routes/NavigationProvide
 import { usePackage } from '../usePackage'
 
 type LibraryBreadcrumbsProps = {
-  library: MavenLibraryDto
+  library: Pick<MavenLibraryDto, 'parentPackageId'>
   children?: ReactNode
 }
 

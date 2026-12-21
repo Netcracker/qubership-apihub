@@ -34,6 +34,7 @@ test('updates group names and changes the libraries query key only when membersh
     for (const groups of [originalGroups, renamedGroups, addedGroups]) {
       jest.mocked(useQuery)
         .mockReturnValueOnce({ data: groups, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
+        .mockReturnValueOnce({ data: [], isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
         .mockReturnValueOnce({
           data: { libraries: libraries },
           isInitialLoading: false,

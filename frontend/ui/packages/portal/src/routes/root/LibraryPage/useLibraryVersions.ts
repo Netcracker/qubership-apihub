@@ -12,7 +12,7 @@ import {
   toLibraryVersion,
 } from '@portal/entities/libraries'
 import { useInvalidateLibraryJavaApi } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaApi'
-import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+import { useInvalidateCatalogActivity } from '@portal/routes/root/catalog/useCatalogActivity'
 import { useRemoveLibraryAvailableVersions } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { useInvalidateLibraries } from '@portal/routes/root/useLibraries'
 import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
@@ -80,7 +80,7 @@ export function useLibraryVersion(libraryId: Key, versionId: string): LibraryVer
 
 export function useInvalidateLibraryVersions(libraryId: Key): InvalidateLibraryVersions {
   const queryClient = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const removeAvailableVersions = useRemoveLibraryAvailableVersions(libraryId)
   const invalidateLibraries = useInvalidateLibraries()
   const invalidateLibrary = useInvalidateLibrary()

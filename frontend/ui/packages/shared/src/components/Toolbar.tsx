@@ -1,9 +1,9 @@
-import type { FC, ReactNode } from 'react'
-import { memo } from 'react'
+import { type FC, type ReactNode, memo } from 'react'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
 import { styled } from '@mui/material/styles'
+
 import type { TestableProps } from './Testable'
 
 export type ToolbarProps = {
@@ -12,6 +12,7 @@ export type ToolbarProps = {
   action?: ReactNode
   size?: ToolbarSize
   maxWidthHeaderToolbar?: number
+  fullWidthHeader?: boolean
 } & TestableProps
 
 export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
@@ -20,6 +21,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   action,
   size = SMALL_TOOLBAR_SIZE,
   maxWidthHeaderToolbar,
+  fullWidthHeader = false,
   'data-testid': dataTestId,
 }) => {
   return (
@@ -34,10 +36,10 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
         subheader={
           <Box
             display="flex"
-            maxWidth="55vw"
+            maxWidth={fullWidthHeader ? '100%' : '55vw'}
             gap={1}
-            alignItems="baseline"
-            height={28}
+            alignItems={fullWidthHeader ? 'center' : 'baseline'}
+            height={fullWidthHeader ? 32 : 28}
           >
             {header}
           </Box>

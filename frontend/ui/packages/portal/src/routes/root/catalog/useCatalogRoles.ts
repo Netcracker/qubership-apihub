@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { toRoles } from '@netcracker/qubership-apihub-ui-shared/hooks/user-roles/useRoles'
@@ -8,27 +7,30 @@ import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/ali
 
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-export const AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY = 'available-roles-for-library-query-key'
+export const CATALOG_ROLES_QUERY_KEY = 'available-roles-for-library-query-key'
 
-export function useAvailableLibraryRoles(libraryId: Key, enabled = true): [Roles, IsLoading, Error | null] {
+const EMPTY_ROLES: Roles = []
+
+export function useCatalogRoles(catalogItemId: Key, enabled = true): [Roles, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<RolesDto, Error, Roles>({
-    queryKey: [AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY, libraryId],
-    queryFn: () => getAvailableLibraryRoles(libraryId),
+    queryKey: [CATALOG_ROLES_QUERY_KEY, catalogItemId],
+    queryFn: ({ signal }) => getCatalogRoles(catalogItemId, signal),
     select: toRoles,
-    enabled: !!libraryId && enabled,
+    enabled: !!catalogItemId && enabled,
   })
 
   return [
-    useMemo(() => data ?? [], [data]),
+    data ?? EMPTY_ROLES,
     isInitialLoading,
     error,
   ]
 }
 
-async function getAvailableLibraryRoles(libraryId: Key): Promise<RolesDto> {
+async function getCatalogRoles(catalogItemId: Key, signal?: AbortSignal): Promise<RolesDto> {
   return portalRequestJson<RolesDto>(
-    `/catalog/${encodeURIComponent(libraryId)}/availableRoles`,
+    `/catalog/${encodeURIComponent(catalogItemId)}/availableRoles`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH },
+    signal,
   )
 }

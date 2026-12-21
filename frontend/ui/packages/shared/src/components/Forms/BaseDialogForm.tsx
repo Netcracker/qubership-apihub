@@ -15,7 +15,7 @@ import {
   styled,
   TextField,
 } from '@mui/material'
-import { type FC, type ReactNode, useEffect, useMemo } from 'react'
+import { type FC, type ReactNode, type Ref, useEffect, useMemo } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 
 import type { Key } from '../../entities/keys'
@@ -49,6 +49,7 @@ export type BaseDialogFormProps = {
   submitText?: string
   isLoading?: boolean
   submitDisabled?: boolean
+  aliasInputRef?: Ref<HTMLInputElement>
   submitError?: Error | null
   children?: ReactNode
   formError?: ReactNode
@@ -69,6 +70,7 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
   submitText = 'Submit',
   isLoading = false,
   submitDisabled = false,
+  aliasInputRef,
   submitError,
   children,
   formError,
@@ -83,7 +85,9 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
 
   useEffect(() => () => debouncedOnPackageInputChange.clear(), [debouncedOnPackageInputChange])
   useEffect(() => {
-    if (!open) reset()
+    if (!open) {
+      reset()
+    }
   }, [open, reset])
 
   return (
@@ -132,6 +136,7 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
             <TextField
               {...field}
               required
+              inputRef={aliasInputRef}
               label="Alias"
               error={!!fieldState.error || !!submitError}
               helperText={fieldState.error?.message || submitError?.message}

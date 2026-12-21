@@ -3,9 +3,10 @@ import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
+import { useCatalogFavorite } from './catalog/useCatalogFavorite'
 import type { MavenLibraryCreateDto, MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
-import { AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useAvailableLibraryRoles'
-import { LIBRARY_MEMBERS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useLibraryMembers'
+import { CATALOG_ROLES_QUERY_KEY } from '@portal/routes/root/catalog/useCatalogRoles'
+import { CATALOG_MEMBERS_QUERY_KEY } from '@portal/routes/root/catalog/useCatalogMembers'
 import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryChangesQueryKeys'
 import { COMPARISON_LIBRARIES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useComparisonLibraries'
 import {
@@ -15,9 +16,9 @@ import {
 import { CLASSES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryClasses'
 import { LIBRARY_CLASS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import {
-  LIBRARY_ACTIVITY_HISTORY_QUERY_KEY,
-  useInvalidateLibraryActivityHistory,
-} from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+  CATALOG_ACTIVITY_QUERY_KEY,
+  useInvalidateCatalogActivity,
+} from '@portal/routes/root/catalog/useCatalogActivity'
 import { libraryAvailableVersionsQueryPrefix } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { libraryVersionQueryPrefix, libraryVersionsQueryKey } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
@@ -100,7 +101,7 @@ export function useLibrary(libraryId: Key | undefined): LibraryResult {
 // is refetched instead of cached from the response.
 export function useCreateLibrary(): CreateLibraryResult {
   const invalidateLibrary = useInvalidateLibrary()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const invalidateLibraries = useInvalidateLibraries()
   const { mutate, data, isLoading, error, reset } = useMutation<MavenLibraryDto, Error, MavenLibraryCreateDto>({
     mutationFn: createLibrary,
@@ -118,7 +119,7 @@ export function useCreateLibrary(): CreateLibraryResult {
 
 export function useUpdateLibrary(libraryId: Key): UpdateLibraryResult {
   const invalidateLibrary = useInvalidateLibrary()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
   const invalidateLibraries = useInvalidateLibraries()
   const { mutate, isLoading, isSuccess, error } = useMutation<MavenLibraryDto, Error, MavenLibraryUpdateDto>({
     mutationFn: value => updateLibrary(libraryId, value),
@@ -146,33 +147,13 @@ export function useDeleteLibrary(libraryId: Key): DeleteLibraryResult {
 }
 
 export function useFavorLibrary(): FavorLibraryResult {
-  const invalidateLibrary = useInvalidateLibrary()
-  const invalidateLibraries = useInvalidateLibraries()
-  const { mutate, isLoading, variables } = useMutation<void, Error, Key>({
-    mutationFn: favorLibrary,
-    onSuccess: async (_, libraryId) => {
-      await Promise.all([
-        invalidateLibraries(),
-        invalidateLibrary(libraryId),
-      ])
-    },
-  })
-  return { favorLibrary: mutate, isLoading: isLoading, libraryId: variables }
+  const { setFavorite, isLoading, id } = useCatalogFavorite(true)
+  return { favorLibrary: setFavorite, isLoading: isLoading, libraryId: id }
 }
 
 export function useDisfavorLibrary(): DisfavorLibraryResult {
-  const invalidateLibrary = useInvalidateLibrary()
-  const invalidateLibraries = useInvalidateLibraries()
-  const { mutate, isLoading, variables } = useMutation<void, Error, Key>({
-    mutationFn: disfavorLibrary,
-    onSuccess: async (_, libraryId) => {
-      await Promise.all([
-        invalidateLibraries(),
-        invalidateLibrary(libraryId),
-      ])
-    },
-  })
-  return { disfavorLibrary: mutate, isLoading: isLoading, libraryId: variables }
+  const { setFavorite, isLoading, id } = useCatalogFavorite(false)
+  return { disfavorLibrary: setFavorite, isLoading: isLoading, libraryId: id }
 }
 
 export function useInvalidateLibrary(): InvalidateLibrary {
@@ -186,7 +167,7 @@ export function useInvalidateLibrary(): InvalidateLibrary {
 export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {
   const queryKeys = [
     libraryQueryKey(libraryId),
-    [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId],
+    [CATALOG_ACTIVITY_QUERY_KEY, libraryId],
     libraryVersionsQueryKey(libraryId),
     libraryVersionQueryPrefix(libraryId),
     libraryAvailableVersionsQueryPrefix(libraryId),
@@ -195,25 +176,11 @@ export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key)
     [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
     [CHANGES_QUERY_KEY, libraryId],
     [SUMMARY_QUERY_KEY, libraryId],
-    [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
-    [AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY, libraryId],
+    [CATALOG_MEMBERS_QUERY_KEY, libraryId],
+    [CATALOG_ROLES_QUERY_KEY, libraryId],
     [LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, libraryId],
   ]
   queryKeys.forEach(queryKey => client.removeQueries({ queryKey }))
-}
-
-async function favorLibrary(libraryId: Key): Promise<void> {
-  return portalRequestVoid(`/catalog/favorites/${encodeURIComponent(libraryId)}`, { method: 'PUT' }, {
-    basePath: LIBRARIES_API_BASE_PATH,
-  })
-}
-
-async function disfavorLibrary(libraryId: Key): Promise<void> {
-  return portalRequestVoid(
-    `/catalog/favorites/${encodeURIComponent(libraryId)}`,
-    { method: 'DELETE' },
-    { basePath: LIBRARIES_API_BASE_PATH },
-  )
 }
 
 async function createLibrary(value: MavenLibraryCreateDto): Promise<MavenLibraryDto> {

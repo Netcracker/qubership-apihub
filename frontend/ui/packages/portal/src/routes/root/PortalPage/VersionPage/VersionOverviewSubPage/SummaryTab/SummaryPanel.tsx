@@ -1,7 +1,10 @@
 import { Box, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
-import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 import { type FC, Fragment, memo, type ReactNode } from 'react'
+
+import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
+
+import { SUMMARY_METRIC_LABEL_VARIANT_EMPHASIZED, type SummaryMetricLabelVariant } from './entities'
 
 /**
  * Children of {@link ContractsSummary} grid. Column layout:
@@ -9,8 +12,6 @@ import { type FC, Fragment, memo, type ReactNode } from 'react'
  *
  * Each grid row pairs one numbers metric with one validations metric at the same index.
  */
-
-import { SUMMARY_METRIC_LABEL_VARIANT_EMPHASIZED, type SummaryMetricLabelVariant } from './entities'
 
 export type SummaryMetric =
   & Readonly<{
@@ -49,7 +50,7 @@ const NumbersMetricRow: FC<{ metric: SummaryMetric }> = memo(({ metric }) => {
       <NumbersMetricLabel variant="subtitle2" data-testid={testIds.label}>
         {metric.label}
       </NumbersMetricLabel>
-      <NumbersMetricValue variant="body2" data-testid={testIds.value}>
+      <NumbersMetricValue variant="body2" variantMapping={{ body2: 'div' }} data-testid={testIds.value}>
         {metric.value}
       </NumbersMetricValue>
     </>
@@ -68,7 +69,7 @@ const ValidationsMetricRow: FC<{ metric: SummaryMetric }> = memo(({ metric }) =>
       <Label variant={isEmphasized ? 'body2' : 'subtitle2'} data-testid={testIds.label}>
         {metric.label}
       </Label>
-      <ValidationsMetricValue variant="body2" data-testid={testIds.value}>
+      <ValidationsMetricValue variant="body2" variantMapping={{ body2: 'div' }} data-testid={testIds.value}>
         {metric.value}
       </ValidationsMetricValue>
     </>

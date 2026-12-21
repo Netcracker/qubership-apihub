@@ -1,15 +1,15 @@
+import { Button, type ButtonProps } from '@mui/material'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Button, type ButtonProps } from '@mui/material'
 
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
-import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
-import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
 import { useJavaClassesGlobalSearch } from './api/useJavaClassesGlobalSearch'
-import { useOperationsGlobalSearch } from './useOperationsGlobalSearch'
-import { SearchResults } from './SearchResults'
-import { LibrarySearchList } from './LibrarySearchList'
+import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
+import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
 import { JavaClassSearchList } from './JavaClassSearchList'
+import { LibrarySearchList } from './LibrarySearchList'
+import { SearchResults } from './SearchResults'
+import { useOperationsGlobalSearch } from './useOperationsGlobalSearch'
 
 jest.mock('@mui/material', () => ({
   ...jest.requireActual('@mui/material'),
@@ -82,13 +82,15 @@ test.each(['libraries', 'java-api'] as const)('falls back to operations when %s 
 test('shows all five tabs when libraries are enabled', () => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue('libraries')
   const markup = renderToStaticMarkup(createElement(SearchResults))
-  for (const testId of [
-    'ApiOperationsTabButton',
-    'DocumentsTabButton',
-    'PackagesTabButton',
-    'LibrariesTabButton',
-    'JavaApiTabButton',
-  ]) {
+  for (
+    const testId of [
+      'ApiOperationsTabButton',
+      'DocumentsTabButton',
+      'PackagesTabButton',
+      'LibrariesTabButton',
+      'JavaApiTabButton',
+    ]
+  ) {
     expect(markup).toContain(`data-testid="${testId}"`)
   }
 })
@@ -101,7 +103,13 @@ describe.each([
     empty: 'NoLibrariesPlaceholder',
     workspace: 'SelectWorkspaceForLibrariesPlaceholder',
     results: 'Library results',
-    data: { libraries: [{ libraryId: 'w.lib', name: 'Example' }] },
+    data: {
+      libraries: [{ kind: 'library' as const, libraryId: 'w.lib', name: 'Example' }, {
+        kind: 'dashboard' as const,
+        libraryId: 'w.d',
+        name: 'Example dashboard',
+      }],
+    },
   },
   {
     tab: 'java-api' as const,
@@ -131,10 +139,12 @@ describe.each([
   })
 
   // Search requires a top-level workspace; missing and nested workspaces display the selection prompt.
-  test.each([
-    ['missing', undefined],
-    ['nested', 'w.child'],
-  ] as const)('requests workspace selection when the workspace is %s', (_case, value) => {
+  test.each(
+    [
+      ['missing', undefined],
+      ['nested', 'w.child'],
+    ] as const,
+  )('requests workspace selection when the workspace is %s', (_case, value) => {
     mockWorkspace = value
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain(workspace)
   })
@@ -220,7 +230,10 @@ describe.each([
   })
 })
 
-function createSearchResult(): ReturnType<typeof useLibrariesGlobalSearch> & ReturnType<typeof useJavaClassesGlobalSearch> {
+function createSearchResult():
+  & ReturnType<typeof useLibrariesGlobalSearch>
+  & ReturnType<typeof useJavaClassesGlobalSearch>
+{
   return {
     libraries: [],
     classes: [],

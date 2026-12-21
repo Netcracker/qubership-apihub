@@ -32,7 +32,7 @@ jest.mock('@portal/routes/root/BasePage/Notification', () => ({}))
 test('encodes the same library ID for favorites and detail requests', async () => {
   jest.mocked(useQuery).mockReturnValueOnce({ isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
   renderToStaticMarkup(createElement(() => {
-    useLibrary('w/lib')
+    useLibrary('w/lib+1')
     useFavorLibrary()
     useDisfavorLibrary()
     return null
@@ -41,15 +41,19 @@ test('encodes the same library ID for favorites and detail requests', async () =
   const queryFn = options.queryFn as (context: { signal: AbortSignal }) => Promise<unknown>
   await queryFn({ signal: new AbortController().signal })
   expect(portalRequestJson).toHaveBeenCalledWith(
-    '/libraries/w%2Flib',
+    '/libraries/w%2Flib%2B1',
     { method: 'GET' },
     expect.anything(),
     expect.any(AbortSignal),
   )
   for (const [index, method] of ['PUT', 'DELETE'].entries()) {
     const [mutation] = mockMutation.mock.calls[index]
-    await mutation.mutationFn('w/lib')
-    expect(portalRequestVoid).toHaveBeenCalledWith('/catalog/favorites/w%2Flib', { method: method }, expect.anything())
+    await mutation.mutationFn('w/lib+1')
+    expect(portalRequestVoid).toHaveBeenCalledWith(
+      '/catalog/favorites/w%2Flib%2B1',
+      { method: method },
+      expect.anything(),
+    )
   }
 })
 

@@ -172,7 +172,7 @@ async function getLibraryClassDetails(
   }
 }
 
-function buildLibraryJavaClassData(
+export function buildLibraryJavaClassData(
   kind: JavaApiDocumentKind,
   className: string,
   details: LibraryClassDetailsResult['data'],

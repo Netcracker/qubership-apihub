@@ -64,30 +64,36 @@ export function getLibraryActivityMessage(activity: CatalogActivityItemDto): Act
         messageTemplate: `Deleted version ${asActivityText(activity.params.version)} (${activity.params.status})`,
       }
     case 'grant_role':
-    case 'delete_role': {
-      const memberName = asActivityText(activity.params.memberName)
-      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
-      return {
-        messageTemplate: activity.eventType === 'grant_role'
-          ? `Granted ${roleNames} to ${memberName}`
-          : `Removed ${roleNames} from ${memberName}`,
-      }
-    }
-    case 'update_role': {
-      const memberName = asActivityText(activity.params.memberName)
-      if ('action' in activity.params) {
-        const roleName = asActivityText(activity.params.role)
-        return {
-          messageTemplate: activity.params.action === 'add'
-            ? `Granted ${roleName} to ${memberName}`
-            : `Removed ${roleName} from ${memberName}`,
-        }
-      }
-      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
-      return { messageTemplate: `Changed the roles of ${memberName} to ${roleNames}` }
-    }
+    case 'delete_role':
+    case 'update_role':
+      return getCatalogRoleMessage(activity)
     default:
       activity satisfies never
       return EMPTY_ACTIVITY_MESSAGE
+  }
+}
+export function getCatalogRoleMessage(
+  activity: Pick<
+    Extract<LibraryActivityItemDto, { eventType: 'grant_role' | 'delete_role' | 'update_role' }>,
+    'eventType' | 'params'
+  >,
+): ActivityMessage {
+  const memberName = asActivityText(activity.params.memberName)
+  if ('action' in activity.params) {
+    const role = asActivityText(activity.params.role)
+    return {
+      messageTemplate: activity.params.action === 'add'
+        ? `Granted ${role} to ${memberName}`
+        : `Removed ${role} from ${memberName}`,
+    }
+  }
+  const names = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
+  switch (activity.eventType) {
+    case 'grant_role':
+      return { messageTemplate: `Granted ${names} to ${memberName}` }
+    case 'delete_role':
+      return { messageTemplate: `Removed ${names} from ${memberName}` }
+    case 'update_role':
+      return { messageTemplate: `Changed the roles of ${memberName} to ${names}` }
   }
 }

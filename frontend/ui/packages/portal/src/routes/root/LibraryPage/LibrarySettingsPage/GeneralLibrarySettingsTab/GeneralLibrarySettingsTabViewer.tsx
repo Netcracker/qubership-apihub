@@ -1,4 +1,6 @@
 import { Alert, Box, Grid, styled, Typography } from '@mui/material'
+import { getCatalogError } from '@portal/routes/root/catalog/catalogErrors'
+import { getCatalogRoleLabel } from '@portal/routes/root/catalog/catalogRoleLabel'
 import { type FC, memo, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -15,18 +17,12 @@ import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteI
 import { TitledValue } from '@portal/components/TitledValue'
 import { getGroupPath, getWorkspacePath } from '@portal/routes/NavigationProvider'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
-import { useDeleteLibrary } from '@portal/routes/root/useLibrary'
-import { usePackage } from '@portal/routes/root/usePackage'
 import { hasLibraryPermission } from '@portal/routes/root/LibraryPage/libraryPermissions'
 import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
+import { useDeleteLibrary } from '@portal/routes/root/useLibrary'
+import { usePackage } from '@portal/routes/root/usePackage'
 
 type GeneralLibrarySettingsTabViewerProps = LibrarySettingsTabProps & Readonly<{ onEdit: () => void }>
-
-const DEFAULT_ROLE_LABELS = new Map([
-  ['viewer', 'Viewer'],
-  ['editor', 'Editor'],
-  ['admin', 'Admin'],
-])
 
 export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewerProps> = memo(
   ({ library, onEdit }) => {
@@ -37,15 +33,17 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
     const navigate = useNavigate()
     const showSuccessNotification = useShowSuccessNotification()
     const defaultRole = library.defaultRole ?? 'viewer'
-    const roleLabel = DEFAULT_ROLE_LABELS.get(defaultRole.toLowerCase()) ?? defaultRole
+    const roleLabel = getCatalogRoleLabel(defaultRole)
 
     useEffect(() => {
       if (isSuccess) {
         showSuccessNotification({ message: 'Library has been deleted' })
         if (parentPackageId) {
-          navigate(parentPackageId.includes('.')
-            ? getGroupPath({ groupKey: parentPackageId })
-            : getWorkspacePath({ workspaceKey: parentPackageId }))
+          navigate(
+            parentPackageId.includes('.')
+              ? getGroupPath({ groupKey: parentPackageId })
+              : getWorkspacePath({ workspaceKey: parentPackageId }),
+          )
         } else {
           navigate('/portal')
         }
@@ -82,7 +80,7 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
           }
           body={
             <>
-              {error && <Alert severity="error" sx={{ mb: 2 }}>{error.message}</Alert>}
+              {error && <Alert severity="error" sx={{ mb: 2 }}>{getCatalogError(error)}</Alert>}
               <Grid container spacing={3}>
                 <Grid item xs={12} md={6}>
                   <TitledValue title="Library Name" value={library.name} data-testid="LibraryNameContent" />
@@ -137,9 +135,11 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
           loading={isLoading}
           confirmButtonName="Delete"
           onConfirm={deleteLibrary}
-          onCancel={() => { if (!isLoading) {
-            setDeleteOpen(false)
-          } }}
+          onCancel={() => {
+            if (!isLoading) {
+              setDeleteOpen(false)
+            }
+          }}
         />
       </>
     )

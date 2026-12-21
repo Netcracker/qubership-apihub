@@ -26,8 +26,6 @@ import type { Path } from 'react-router'
 import {
   type JavaApiChangeAction,
   JavaApiChangeActions,
-  type JavaApiChangeDescription,
-  JavaApiChangesClassListBuilder,
   type JavaApiClassListItem,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
@@ -44,7 +42,6 @@ import {
   REPLACE_ACTION_TYPE,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { OperationChanges } from '@netcracker/qubership-apihub-ui-shared/entities/operation-changelog'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import {
@@ -52,11 +49,10 @@ import {
   DEFAULT_CONTAINER_WIDTH,
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
-import { sortChanges } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
-import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
 
 import { useLibraryClassChanges } from '../useLibraryJavaClass'
 import { formatMemberCounts, type PreviousLibraryVersion, toChangesSummary } from './javaApi'
+import { JavaChangeDetails } from './JavaChangeDetails'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
@@ -234,25 +230,6 @@ const JavaChangesSubTable: FC<
   }>
 > = memo(({ libraryId, version, previous, className }) => {
   const { data, isLoading, error } = useLibraryClassChanges(libraryId, version, previous, className)
-  const changes = useMemo<readonly JavaApiChangeDescription[]>(
-    () =>
-      new JavaApiChangesClassListBuilder({ changes: data?.changes ?? [] })
-        .build().find((item: JavaApiClassListItem) => item.className === className)?.changes ?? [],
-    [data, className],
-  )
-  const changeLines: OperationChanges = useMemo(() => {
-    const lines = changes.map(({ severity, description, typeChange }, index) => ({
-      description: description,
-      severity: severity,
-      typeChange: typeChange,
-      action: REPLACE_ACTION_TYPE,
-      scope: `${index}`,
-    } as const))
-    return [
-      ...lines.filter(line => line.typeChange),
-      ...sortChanges(lines.filter(line => !line.typeChange)),
-    ]
-  }, [changes])
   if (error || data === null) {
     return (
       <TableRow>
@@ -264,7 +241,14 @@ const JavaChangesSubTable: FC<
       </TableRow>
     )
   }
-  return <ChangesSubTable changes={changeLines} isLoading={isLoading} columnCount={COLUMN_MODELS.length} />
+  return (
+    <JavaChangeDetails
+      className={className}
+      rows={data?.changes}
+      isLoading={isLoading}
+      columnCount={COLUMN_MODELS.length}
+    />
+  )
 })
 JavaChangesSubTable.displayName = 'JavaChangesSubTable'
 

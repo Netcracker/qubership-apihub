@@ -4,12 +4,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
-import {
-  CatalogItemKinds,
-  type CatalogItemsDto,
-  type LibrarySearchResultDto,
-  toLibrarySearchResults,
-} from '@portal/entities/libraries'
+import { type CatalogItemsDto, type LibrarySearchResultDto, toLibrarySearchResults } from '@portal/entities/libraries'
 import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
 import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
@@ -59,7 +54,6 @@ export function useLibrariesGlobalSearch({
         isNextPageFetchRef.current = false
       }
       const query = optionalSearchParams({
-        kind: { value: CatalogItemKinds.LIBRARY },
         workspace: { value: normalizedWorkspace },
         textFilter: { value: normalizedTextFilter },
         limit: { value: limit },

@@ -7,14 +7,16 @@ import { FilterIcon } from '@netcracker/qubership-apihub-ui-shared/icons/FilterI
 import { DropdownButton } from '@portal/components/DropdownButton'
 import { LIBRARY_ACTIVITY_TYPES, type LibraryActivityType } from '@portal/entities/libraryActivities'
 
-type LibraryActivityFiltersProps = {
+type CatalogActivityFiltersProps = {
+  dashboard?: boolean
   textFilter: string
   types: ReadonlyArray<LibraryActivityType>
   onChangeText: (text: string) => void
   onChangeTypes: (types: ReadonlyArray<LibraryActivityType>) => void
 }
 
-export const LibraryActivityFilters: FC<LibraryActivityFiltersProps> = ({
+export const CatalogActivityFilters: FC<CatalogActivityFiltersProps> = ({
+  dashboard,
   textFilter,
   types,
   onChangeText,
@@ -24,7 +26,9 @@ export const LibraryActivityFilters: FC<LibraryActivityFiltersProps> = ({
     const type = key as LibraryActivityType
     return {
       key: type,
-      label: LIBRARY_ACTIVITY_TYPES[type],
+      label: dashboard
+        ? LIBRARY_ACTIVITY_TYPES[type].replace('Library', 'Library Dashboard')
+        : LIBRARY_ACTIVITY_TYPES[type],
       selected: types.includes(type),
       method: () => onChangeTypes(types.includes(type) ? types.filter(value => value !== type) : [...types, type]),
       'data-testid': type,
@@ -49,4 +53,4 @@ export const LibraryActivityFilters: FC<LibraryActivityFiltersProps> = ({
     </Box>
   )
 }
-LibraryActivityFilters.displayName = 'LibraryActivityFilters'
+CatalogActivityFilters.displayName = 'CatalogActivityFilters'

@@ -99,7 +99,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
     parentPackageId: rootPackageKey,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -171,7 +171,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
 
   return (
     <Placeholder
-      invisible={isNotEmpty(packages) || isNotEmpty(groups) || isNotEmpty(libraries) || isLoading || !!librariesError}
+      invisible={isNotEmpty(packages) || isNotEmpty(groups) || isNotEmpty(libraries) || isNotEmpty(dashboards) || isLoading || !!librariesError}
       area={CONTENT_PLACEHOLDER_AREA}
       message="No packages"
     >
@@ -222,15 +222,15 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
                 isFetching={isFetching && updatingPackageKey === packageItem.key}
               />
             ))}
-            {!isLoading && <LibraryRows
+            {!isLoading && <LibraryRows dashboards={dashboards}
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
               tree
             />}
+            {(hasNextPage || hasNextPageGroup) && <RowSkeleton refObject={ref}/>}
+            {isLoading && <TableSkeleton/>}
           </TableBody>
-          {(hasNextPage || hasNextPageGroup) && <RowSkeleton refObject={ref}/>}
-          {isLoading && <TableSkeleton/>}
         </Table>
       </TableContainer>
     </Placeholder>
@@ -295,7 +295,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
     parentPackageId: key,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -360,7 +360,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
                       pl: paddingLeft,
                       width: '100%',
                     }}>
-                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries))
+                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards))
                         ? (
                           <IconButton
                             sx={{ p: 0, mr: 1 }}
@@ -452,7 +452,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
           isFetching={isFetching && updatingPackageKey === packageItem.key}
         />
       ))}
-      {open && !isLoading && <LibraryRows
+      {open && !isLoading && <LibraryRows dashboards={dashboards}
         libraries={libraries}
         columns={columns.map(column => column.key)}
         error={librariesError}

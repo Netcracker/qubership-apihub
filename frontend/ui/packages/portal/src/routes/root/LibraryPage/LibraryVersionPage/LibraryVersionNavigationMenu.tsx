@@ -23,7 +23,6 @@ export const LibraryVersionNavigationMenu: FC<LibraryVersionNavigationMenuProps>
   const [searchParams] = useSearchParams()
   const { libraryId = '', versionId = '' } = useParams()
   const [currentMenuItem] = useActiveTabs()
-  const { expandMainMenu, toggleExpandMainMenu } = usePortalPageSettingsContext()
   const pagePathsMap = useMemo<Record<string, string>>(() => ({
     [OVERVIEW_PAGE]: getLibraryVersionPath(libraryId, versionId),
     [CONTRACTS_PAGE]: getLibraryVersionPath(libraryId, versionId, CONTRACTS_PAGE),
@@ -38,6 +37,22 @@ export const LibraryVersionNavigationMenu: FC<LibraryVersionNavigationMenuProps>
     setPreviousLibraryVersion(comparisonParams, getPreviousLibraryVersion(searchParams))
     navigate({ pathname: pathToNavigate, search: comparisonParams.toString() })
   }, [navigate, pagePathsMap, searchParams])
+  return (
+    <LibraryVersionMenu
+      activeItem={currentMenuItem}
+      onSelectItem={navigateAndSelect}
+      apiChangesDisabled={apiChangesDisabled}
+    />
+  )
+})
+LibraryVersionNavigationMenu.displayName = 'LibraryVersionNavigationMenu'
+
+type LibraryVersionMenuProps = LibraryVersionNavigationMenuProps & {
+  activeItem: string
+  onSelectItem: (id: string) => void
+}
+export const LibraryVersionMenu: FC<LibraryVersionMenuProps> = ({ activeItem, onSelectItem, apiChangesDisabled }) => {
+  const { expandMainMenu, toggleExpandMainMenu } = usePortalPageSettingsContext()
   const sidebarMenuItems = useMemo((): SidebarMenu[] => [
     {
       id: OVERVIEW_PAGE,
@@ -67,10 +82,10 @@ export const LibraryVersionNavigationMenu: FC<LibraryVersionNavigationMenuProps>
     <NavigationMenu
       open={expandMainMenu}
       setOpen={toggleExpandMainMenu}
-      activeItem={currentMenuItem}
+      activeItem={activeItem}
       sidebarMenuItems={sidebarMenuItems}
-      onSelectItem={navigateAndSelect}
+      onSelectItem={onSelectItem}
     />
   )
-})
-LibraryVersionNavigationMenu.displayName = 'LibraryVersionNavigationMenu'
+}
+LibraryVersionMenu.displayName = 'LibraryVersionMenu'

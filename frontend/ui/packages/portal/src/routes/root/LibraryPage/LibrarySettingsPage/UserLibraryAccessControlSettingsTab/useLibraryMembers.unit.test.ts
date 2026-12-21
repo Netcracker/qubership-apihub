@@ -1,14 +1,15 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { useChangeCatalogMemberRole } from '@portal/routes/root/catalog/useCatalogMembers'
 import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
-import { useAvailableLibraryRoles } from './useAvailableLibraryRoles'
-import { useChangeLibraryMemberRole, useLibraryMembers } from './useLibraryMembers'
+import { useCatalogRoles } from '../../../catalog/useCatalogRoles'
+import { useCatalogMembers } from '../../../catalog/useCatalogMembers'
 
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({}),
-  useQuery: ({ queryFn }: { queryFn: () => Promise<unknown> }) => {
-    void queryFn()
+  useQuery: ({ queryFn }: { queryFn: (context: { signal: AbortSignal }) => Promise<unknown> }) => {
+    void queryFn({ signal: new AbortController().signal })
     return {}
   },
   useMutation: ({ mutationFn }: { mutationFn: () => Promise<void> }) => ({ mutate: mutationFn }),
@@ -26,10 +27,10 @@ jest.mock('@portal/utils/requests', () => ({
 // Both IDs must stay in their own URL segments even when the user ID contains reserved characters.
 test('encodes catalog and member IDs once for access control requests', () => {
   renderToStaticMarkup(createElement(() => {
-    useAvailableLibraryRoles('w/lib')
-    useLibraryMembers('w/lib')
-    const [changeRole] = useChangeLibraryMemberRole()
-    changeRole({ libraryId: 'w/lib', userId: 'a+b/c%', roleId: 'viewer', action: 'add' })
+    useCatalogRoles('w/lib')
+    useCatalogMembers('w/lib')
+    const [changeRole] = useChangeCatalogMemberRole()
+    changeRole({ catalogItemId: 'w/lib', userId: 'a+b/c%', roleId: 'viewer', action: 'add' })
     return null
   }))
   expect(jest.mocked(portalRequestJson).mock.calls.map(([path]) => path)).toEqual([
@@ -38,7 +39,7 @@ test('encodes catalog and member IDs once for access control requests', () => {
   ])
   expect(portalRequestVoid).toHaveBeenCalledWith(
     '/catalog/w%2Flib/members/a%2Bb%2Fc%25',
-    expect.objectContaining({ method: 'PATCH' }),
+    expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ roleId: 'viewer', action: 'add' }) }),
     expect.anything(),
   )
 })

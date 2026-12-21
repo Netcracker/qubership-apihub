@@ -7,6 +7,7 @@ import { FLAT_TABLE_MODE, TREE_TABLE_MODE, useTableMode } from '../useTableMode'
 import { usePackage } from '../usePackage'
 import { CreatePackageDialog } from './CreatePackageDialog'
 import { useLibrariesEnabled } from '../useLibrariesEnabled'
+import { CreateLibraryDashboardDialog } from './CreateLibraryDashboardDialog'
 import { CreateLibraryDialog } from './CreateLibraryDialog'
 import { useIsPrivateMainPage, useIsWorkspacesPage } from './useMainPage'
 import { usePrivateWorkspace } from './MainPageSubpages/PrivatePage/usePrivateWorkspaceUser'
@@ -39,6 +40,7 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
   const isPrivatePage = useIsPrivateMainPage()
   const setSearchParams = useSetSearchParams()
   const [textFilter] = useTextSearchParam()
+  const [createDashboardOpen, setCreateDashboardOpen] = useState(false)
   const [isCreateLibraryOpen, setCreateLibraryOpen] = useState(false)
   const areLibrariesEnabled = useLibrariesEnabled()
   const defaultViewMode = hideViewSelector ? FLAT_TABLE_MODE : TREE_TABLE_MODE
@@ -89,6 +91,12 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
         method: () => setCreateLibraryOpen(true),
         disabled: !packageObject,
         'data-testid': 'LibraryMenuItem',
+      }, {
+        key: 'library-dashboard',
+        label: 'Library Dashboard',
+        method: () => setCreateDashboardOpen(true),
+        disabled: !packageObject,
+        'data-testid': 'LibraryDashboardMenuItem',
       }]
       : []),
     { key: DASHBOARD_KIND, label: 'Dashboard', method: showCreateDashboardDialogHandle, 'data-testid': 'DashboardMenuItem' },
@@ -141,6 +149,10 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
         </Button>
       )}
       <CreatePackageDialog/>
+      {createDashboardOpen && packageObject && <CreateLibraryDashboardDialog
+        parentPackage={packageObject}
+        onClose={() => setCreateDashboardOpen(false)}
+      />}
       {isCreateLibraryOpen && packageObject && <CreateLibraryDialog
         parentPackage={packageObject}
         onClose={() => setCreateLibraryOpen(false)}
