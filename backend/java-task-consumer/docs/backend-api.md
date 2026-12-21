@@ -49,7 +49,9 @@ Content-Type: multipart/form-data
 | `data` | when `complete` | ZIP file (`package.zip`); see [Result ZIP](#result-zip) |
 | `errors` | when `error` | Human-readable error text |
 
-Success response: `204 No Content`.
+Success response: `204 No Content`. A builder that no longer owns the build receives `403 Forbidden`.
+If the assignment changes or finishes while a status request is being processed, the backend rejects the
+update with `409 Conflict`.
 
 ## `config.json` schema
 
@@ -222,7 +224,10 @@ while `previousVersion` is not, and fails the build.
 ## Worker identity
 
 Each JTC instance generates a `builderId` (UUID) on startup, or reads `JAVA_BUILDER_ID`.
-Backend must bind a polled task to that `builderId` and validate it on status posts.
+Use a distinct builder ID for each running instance. The backend assigns a task to one builder atomically
+and checks its ownership on status posts. The worker must keep reporting `running` while processing the task.
+If the keepalive expires, the backend can assign the task to another builder, subject to the restart limit.
+Only the current assignment can commit its result.
 
 ## Related documents
 

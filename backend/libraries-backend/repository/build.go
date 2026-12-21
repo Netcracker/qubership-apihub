@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,23 +12,26 @@ import (
 	"github.com/go-pg/pg/v10"
 )
 
+// ErrBuildNotRunning indicates that a build is no longer running under the expected assignment.
+var ErrBuildNotRunning = errors.New("build is not running under the expected assignment")
+
 type BuildRepository interface {
 	Create(ctx context.Context, build entity.BuildEntity) error
 	Get(ctx context.Context, buildId string, includeInputs bool) (*entity.BuildEntity, error)
 	// FindAndTakeFreeBuild claims the next queued build for a worker. It returns nil when the queue holds
 	// nothing for it to do.
 	FindAndTakeFreeBuild(ctx context.Context, builderId string, keepaliveTimeout time.Duration, restartLimit int, dashboards bool) (*entity.BuildEntity, error)
-	UpdateStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, details string) error
-	Heartbeat(ctx context.Context, buildId, builderId string) error
-	StoreResult(ctx context.Context, buildId string, data []byte) error
+	UpdateStatus(ctx context.Context, build entity.BuildEntity, status view.BuildStatus, details string) error
+	Heartbeat(ctx context.Context, build entity.BuildEntity) error
+	CompleteWithResult(ctx context.Context, build entity.BuildEntity, data []byte) error
 	GetResult(ctx context.Context, buildId string) ([]byte, error)
 	// FindActiveBuild returns the newest build of the given type for the library version that is queued or
 	// running, or nil when there is none.
 	FindActiveBuild(ctx context.Context, libraryId, version string, buildType view.BuildType) (*entity.BuildEntity, error)
 	// PublishImport writes the version, its inventory, its comparison, and the build result, and marks the
 	// build complete, all in one transaction. It fails with ErrBuildNotRunning when the build is not
-	// running and with ErrVersionAlreadyExists when the version exists.
-	PublishImport(ctx context.Context, buildId string, result ImportResult) error
+	// running under the same assignment and with ErrVersionAlreadyExists when the version exists.
+	PublishImport(ctx context.Context, build entity.BuildEntity, result ImportResult) error
 	PublishDashboard(ctx context.Context, build entity.BuildEntity, result DashboardResult) error
 }
 
@@ -141,31 +145,70 @@ func (b buildRepositoryImpl) FindAndTakeFreeBuild(ctx context.Context, builderId
 	}
 }
 
-func (b buildRepositoryImpl) UpdateStatus(ctx context.Context, buildId, builderId string, status view.BuildStatus, details string) error {
-	_, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
+func (b buildRepositoryImpl) UpdateStatus(ctx context.Context, build entity.BuildEntity, status view.BuildStatus, details string) error {
+	res, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
 		Set("status = ?", string(status)).
 		Set("details = ?", details).
 		Set("last_active = now()").
-		Where("build_id = ? AND builder_id = ? AND status = ?", buildId, builderId, view.StatusRunning).
+		Where("build_id = ? AND builder_id = ? AND restart_count = ? AND status = ?", build.BuildId, build.BuilderId, build.RestartCount, view.StatusRunning).
 		Update()
-	return err
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return ErrBuildNotRunning
+	}
+	return nil
 }
 
-func (b buildRepositoryImpl) Heartbeat(ctx context.Context, buildId, builderId string) error {
-	_, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
+func (b buildRepositoryImpl) Heartbeat(ctx context.Context, build entity.BuildEntity) error {
+	res, err := b.cp.GetConnection().ModelContext(ctx, (*entity.BuildEntity)(nil)).
 		Set("last_active = now()").
-		Where("build_id = ? AND builder_id = ? AND status = ?", buildId, builderId, view.StatusRunning).
+		Where("build_id = ? AND builder_id = ? AND restart_count = ? AND status = ?", build.BuildId, build.BuilderId, build.RestartCount, view.StatusRunning).
 		Update()
-	return err
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return ErrBuildNotRunning
+	}
+	return nil
 }
 
-func (b buildRepositoryImpl) StoreResult(ctx context.Context, buildId string, data []byte) error {
-	result := entity.BuildResultEntity{BuildId: buildId, Data: data}
-	_, err := b.cp.GetConnection().ModelContext(ctx, &result).
-		OnConflict("(build_id) DO UPDATE").
-		Set("data = EXCLUDED.data").
-		Insert()
-	return err
+const getBuildForUpdate = "SELECT status, builder_id, restart_count FROM build WHERE build_id = ? FOR NO KEY UPDATE"
+
+func lockBuildAssignment(ctx context.Context, tx *pg.Tx, build entity.BuildEntity) error {
+	var current entity.BuildEntity
+	if _, err := tx.QueryOneContext(ctx, &current, getBuildForUpdate, build.BuildId); err != nil {
+		return err
+	}
+	if current.Status != string(view.StatusRunning) || current.BuilderId != build.BuilderId || current.RestartCount != build.RestartCount {
+		return ErrBuildNotRunning
+	}
+	return nil
+}
+
+func (b buildRepositoryImpl) CompleteWithResult(ctx context.Context, build entity.BuildEntity, data []byte) error {
+	return b.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if err := lockBuildAssignment(ctx, tx, build); err != nil {
+			return err
+		}
+		result := entity.BuildResultEntity{BuildId: build.BuildId, Data: data}
+		_, err := tx.ModelContext(ctx, &result).
+			OnConflict("(build_id) DO UPDATE").
+			Set("data = EXCLUDED.data").
+			Insert()
+		if err != nil {
+			return err
+		}
+		_, err = tx.ModelContext(ctx, (*entity.BuildEntity)(nil)).
+			Set("status = ?", string(view.StatusComplete)).
+			Set("details = ''").
+			Set("last_active = now()").
+			Where("build_id = ?", build.BuildId).
+			Update()
+		return err
+	})
 }
 
 func (b buildRepositoryImpl) GetResult(ctx context.Context, buildId string) ([]byte, error) {

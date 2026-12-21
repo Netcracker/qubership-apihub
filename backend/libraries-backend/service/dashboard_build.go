@@ -25,7 +25,7 @@ func (b buildServiceImpl) completeDashboard(ctx context.Context, build *entity.B
 	}
 	if err = b.buildRepository.PublishDashboard(ctx, *build, *result); err != nil {
 		if errors.Is(err, repository.ErrBuildNotRunning) {
-			return &exception.CustomError{Status: http.StatusConflict, Code: exception.InvalidBuildStatus, Message: exception.InvalidBuildStatusMsg, Params: map[string]interface{}{"status": view.StatusComplete}}
+			return err
 		}
 		b.failBuild(ctx, build, err.Error())
 		return err

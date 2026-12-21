@@ -10,10 +10,6 @@ import (
 	"github.com/go-pg/pg/v10"
 )
 
-// ErrBuildNotRunning is returned by PublishImport when the build is not in the running state: it already
-// completed, failed, or was never handed to a worker.
-var ErrBuildNotRunning = errors.New("build is not running")
-
 // ErrVersionAlreadyExists is returned by PublishImport when a version with the same name exists and is not
 // deleted.
 var ErrVersionAlreadyExists = errors.New("version already exists")
@@ -29,20 +25,11 @@ type ImportResult struct {
 	BuildResult []byte
 }
 
-// getBuildForUpdate locks the build row against a concurrent status post for the same build.
-const getBuildForUpdate = "SELECT status, builder_id, restart_count FROM build WHERE build_id = ? FOR NO KEY UPDATE"
-
-func (b buildRepositoryImpl) PublishImport(ctx context.Context, buildId string, result ImportResult) error {
+func (b buildRepositoryImpl) PublishImport(ctx context.Context, build entity.BuildEntity, result ImportResult) error {
+	buildId := build.BuildId
 	return b.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		var builds []entity.BuildEntity
-		if _, err := tx.QueryContext(ctx, &builds, getBuildForUpdate, buildId); err != nil {
-			return fmt.Errorf("failed to lock build %s: %w", buildId, err)
-		}
-		if len(builds) == 0 {
-			return fmt.Errorf("build %s is not found", buildId)
-		}
-		if builds[0].Status != string(view.StatusRunning) {
-			return fmt.Errorf("build %s has status '%s': %w", buildId, builds[0].Status, ErrBuildNotRunning)
+		if err := lockBuildAssignment(ctx, tx, build); err != nil {
+			return fmt.Errorf("failed to lock assignment for build %s: %w", buildId, err)
 		}
 
 		version := result.Version

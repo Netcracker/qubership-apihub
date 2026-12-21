@@ -1582,7 +1582,9 @@ paths:
         Pull-worker poll used by `java-task-consumer`. The `version` query parameter identifies the worker
         release; libraries-backend records it in memory for `GET /api/v1/system/info`. Task polling requires
         sysadmin privileges. See [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md)
-        for the `config.json` schema inside the returned ZIP.
+        for the `config.json` schema inside the returned ZIP. The backend assigns each eligible task
+        to one builder in. A running task becomes eligible again when its
+        keepalive expires, subject to the restart limit. Each worker instance must use a distinct builder ID.
       operationId: findFreeJavaBuilderTask
       security:
         - api-key: []
@@ -1626,7 +1628,8 @@ paths:
       description: |
         Pull-worker status callback used by `java-task-consumer`. The worker identity is the path `builderId`
         (same value as on `GET /api/v1/java-builders/{builderId}/tasks`). The build is identified by multipart
-        `buildId` from the task ZIP's `config.json`. See
+        `buildId` from the task ZIP's `config.json`. Only the current assignment can update the build.
+        A `running` status renews the keepalive. See
         [java-task-consumer/docs/backend-api.md](../../../java-task-consumer/docs/backend-api.md).
       operationId: postJavaBuilderStatus
       security:
@@ -1676,6 +1679,12 @@ paths:
                     status: 404
                     code: "3305"
                     message: "Build pub-99 is not found"
+        "409":
+          description: The build is no longer running under the assignment that the status request read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/api/v1/catalog/favorites":

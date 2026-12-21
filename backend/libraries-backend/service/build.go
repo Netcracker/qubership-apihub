@@ -170,7 +170,7 @@ func (b buildServiceImpl) GetFreeBuild(ctx context.Context, builderId string, da
 		// The worker never sees this build; failing it keeps the queue from re-offering a task it cannot
 		// render.
 		details := fmt.Sprintf("Failed to render the task archive: %v", err)
-		if statusErr := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, details); statusErr != nil {
+		if statusErr := b.buildRepository.UpdateStatus(ctx, *build, view.StatusError, details); statusErr != nil {
 			log.Errorf("Failed to mark build %s as failed: %v", build.BuildId, statusErr)
 		}
 		return nil, err
@@ -230,22 +230,30 @@ func (b buildServiceImpl) PostStatus(ctx context.Context, buildId, builderId str
 	}
 	switch status {
 	case view.StatusRunning:
-		return b.buildRepository.Heartbeat(ctx, buildId, builderId)
+		err = b.buildRepository.Heartbeat(ctx, *build)
 	case view.StatusError:
-		return b.completeWithError(ctx, build, buildErrors)
+		err = b.completeWithError(ctx, build, buildErrors)
 	case view.StatusComplete:
-		return b.complete(ctx, build, data)
+		err = b.complete(ctx, build, data)
+	default:
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidBuildStatus,
+			Message: exception.InvalidBuildStatusMsg,
+			Params:  map[string]interface{}{"status": status},
+		}
 	}
-	return &exception.CustomError{
-		Status:  http.StatusBadRequest,
-		Code:    exception.InvalidBuildStatus,
-		Message: exception.InvalidBuildStatusMsg,
-		Params:  map[string]interface{}{"status": status},
+	if errors.Is(err, repository.ErrBuildNotRunning) {
+		return &exception.CustomError{
+			Status: http.StatusConflict, Code: exception.InvalidBuildStatus, Message: exception.InvalidBuildStatusMsg,
+			Params: map[string]interface{}{"status": status},
+		}
 	}
+	return err
 }
 
 func (b buildServiceImpl) completeWithError(ctx context.Context, build *entity.BuildEntity, buildErrors string) error {
-	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, buildErrors); err != nil {
+	if err := b.buildRepository.UpdateStatus(ctx, *build, view.StatusError, buildErrors); err != nil {
 		return err
 	}
 	log.Errorf("Build %s for catalog item %s version %s failed: %s", build.BuildId, build.CatalogItemId, build.Version, buildErrors)
@@ -270,10 +278,7 @@ func (b buildServiceImpl) complete(ctx context.Context, build *entity.BuildEntit
 	case view.BuildTypeJavaUpgradeImpact:
 		// An upgrade-impact report describes the libraries a subject depends on, not this library's own
 		// versions, so nothing indexes it. The raw result stays in build_result until a reader exists.
-		if err := b.buildRepository.StoreResult(ctx, build.BuildId, data); err != nil {
-			return err
-		}
-		return b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusComplete, "")
+		return b.buildRepository.CompleteWithResult(ctx, *build, data)
 	}
 	return fmt.Errorf("build %s has unknown build type '%s'", build.BuildId, build.BuildType)
 }
@@ -295,16 +300,9 @@ func (b buildServiceImpl) completeImport(ctx context.Context, build *entity.Buil
 		}
 	}
 
-	if err := b.buildRepository.PublishImport(ctx, build.BuildId, *result); err != nil {
+	if err := b.buildRepository.PublishImport(ctx, *build, *result); err != nil {
 		if errors.Is(err, repository.ErrBuildNotRunning) {
-			// An earlier status post already finished the build, and its outcome stands.
-			return &exception.CustomError{
-				Status:  http.StatusConflict,
-				Code:    exception.InvalidBuildStatus,
-				Message: exception.InvalidBuildStatusMsg,
-				Params:  map[string]interface{}{"status": view.StatusComplete},
-				Debug:   err.Error(),
-			}
+			return err
 		}
 		b.failBuild(ctx, build, fmt.Sprintf("Failed to store the imported version: %v", err))
 		return err
@@ -342,7 +340,7 @@ func (b buildServiceImpl) trackCompletedImport(build *entity.BuildEntity) {
 // that caused it to the worker, so a failure to record the status is only logged.
 func (b buildServiceImpl) failBuild(ctx context.Context, build *entity.BuildEntity, details string) {
 	log.Errorf("Build %s for catalog item %s version %s failed: %s", build.BuildId, build.CatalogItemId, build.Version, details)
-	if err := b.buildRepository.UpdateStatus(ctx, build.BuildId, build.BuilderId, view.StatusError, details); err != nil {
+	if err := b.buildRepository.UpdateStatus(ctx, *build, view.StatusError, details); err != nil {
 		log.Errorf("Failed to mark build %s as failed: %v", build.BuildId, err)
 	}
 }

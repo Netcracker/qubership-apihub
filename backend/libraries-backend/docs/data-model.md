@@ -253,8 +253,10 @@ use source usage, and additions use target usage. Parent jdeps applies only to t
 
 The [worker contract](../../java-task-consumer/docs/backend-api.md) specifies polling, capability negotiation,
 heartbeats, and result ZIPs. A queued row has status `none`. Workers claim eligible rows using
-`FOR NO KEY UPDATE SKIP LOCKED` and update `last_active` while running. The queue retries timed-out builds
-up to the configured restart limit. `build_result` stores the completed build's ZIP.
+`FOR NO KEY UPDATE SKIP LOCKED`. The same transaction sets the status to `running`, assigns `builder_id`,
+and sets `last_active`. The queue retries timed-out builds up to the configured restart limit. Heartbeats,
+status updates, and result commits verify the builder ID, restart count, and running status at write time.
+`build_result` stores the completed build's ZIP.
 
 Publication stores the resolved inputs in `build.metadata`, including exact references, service pairs, and
 any cached changes. The partial unique index on the dashboard ID and bare version allows one queued or running

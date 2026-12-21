@@ -143,12 +143,8 @@ type FullComparison struct {
 
 func (b buildRepositoryImpl) PublishDashboard(ctx context.Context, build entity.BuildEntity, r DashboardResult) error {
 	return b.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		var current entity.BuildEntity
-		if _, err := tx.QueryOneContext(ctx, &current, getBuildForUpdate, build.BuildId); err != nil {
+		if err := lockBuildAssignment(ctx, tx, build); err != nil {
 			return err
-		}
-		if current.Status != string(view.StatusRunning) || current.BuilderId != build.BuilderId || current.RestartCount != build.RestartCount {
-			return ErrBuildNotRunning
 		}
 		// Serialize publication with enqueue and deletion. The pending build protects all pinned dependencies.
 		if _, err := tx.ExecContext(ctx, "SELECT id FROM catalog WHERE id=? FOR UPDATE", build.CatalogItemId); err != nil {

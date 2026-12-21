@@ -3,10 +3,14 @@ package service
 import (
 	"archive/zip"
 	"bytes"
+	"context"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/exception"
+	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/repository"
 	"github.com/Netcracker/qubership-apihub/backend/libraries-backend/view"
 )
 
@@ -147,5 +151,40 @@ func TestCompletedImportRecordsTheRequester(t *testing.T) {
 	svc.trackCompletedImport(&entity.BuildEntity{CatalogItemId: "lib", Version: "1.0.0"})
 	if len(activity.events) != 1 {
 		t.Fatalf("an import with no requester recorded %d events", len(activity.events))
+	}
+}
+
+type reassignedBuildRepository struct {
+	repository.BuildRepository
+	build entity.BuildEntity
+}
+
+func (r reassignedBuildRepository) Get(context.Context, string, bool) (*entity.BuildEntity, error) {
+	return &r.build, nil
+}
+
+func (r reassignedBuildRepository) Heartbeat(context.Context, entity.BuildEntity) error {
+	return repository.ErrBuildNotRunning
+}
+
+func (r reassignedBuildRepository) UpdateStatus(context.Context, entity.BuildEntity, view.BuildStatus, string) error {
+	return repository.ErrBuildNotRunning
+}
+
+func (r reassignedBuildRepository) PublishImport(context.Context, entity.BuildEntity, repository.ImportResult) error {
+	return repository.ErrBuildNotRunning
+}
+
+func TestPostStatusRejectsAssignmentLostDuringRequest(t *testing.T) {
+	build := importBuild(nil)
+	build.Status = string(view.StatusRunning)
+	build.BuilderId = "builder-1"
+	svc := buildServiceImpl{buildRepository: reassignedBuildRepository{build: build}}
+	data := makeZip(t, map[string]string{view.ResultReportEntry: emptyReport})
+	for _, status := range []view.BuildStatus{view.StatusRunning, view.StatusError, view.StatusComplete} {
+		t.Run(string(status), func(t *testing.T) {
+			err := svc.PostStatus(context.Background(), build.BuildId, build.BuilderId, status, data, "build failed")
+			assertCatalogError(t, err, http.StatusConflict, exception.InvalidBuildStatus)
+		})
 	}
 }
