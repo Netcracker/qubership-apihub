@@ -54,7 +54,7 @@
     "react-hook-form": "7.39.7",
     "react-router": "7.18.7",
     "react-use": "^17.6.1",
-    "ts-event-bus": "4.1.1",
+    "ts-event-bus": "4.2.0",
     "uuid": "^11.1.0"
   },
   "devDependencies": {

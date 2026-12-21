@@ -2166,8 +2166,8 @@ importers:
         specifier: ^17.6.1
         version: 17.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       ts-event-bus:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.2.0
+        version: 4.2.0
       uuid:
         specifier: ^11.1.0
         version: 11.1.1
@@ -2380,8 +2380,8 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(supports-color@10.2.2)
       ts-event-bus:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.2.0
+        version: 4.2.0
       unified:
         specifier: 10.1.2
         version: 10.1.2
@@ -19242,8 +19242,8 @@ packages:
   ts-easing@0.2.0:
     resolution: {integrity: sha512-Z86EW+fFFh/IFB1fqQ3/+7Zpf9t2ebOAxNI/V6Wo7r5gqiqtxmgTlQ1qbqQcjLKYeSHPTsEmvlJUDg/EuL0uHQ==}
 
-  ts-event-bus@4.1.1:
-    resolution: {integrity: sha512-24kwhE74F4j0gurGEigJJQ4K+UIdGWuT3IY0sI+cZ2yVKjGhl1m7PcmgH+Xao/Mh4rRv1TUbLZsR3YYoj8OWiQ==}
+  ts-event-bus@4.2.0:
+    resolution: {integrity: sha512-+KUJTxomq88LCqc1C89WiCH5q3VpdQ6LxXkR6CUZXje7ug5bAIEYVmM+xB0TylLgcfLV30BE9LPVCuE1krHfzQ==}
 
   ts-interface-checker@0.1.13:
     resolution: {integrity: sha512-Y/arvbn+rrz3JCKl9C4kVNfTfSm2/mEp5FSz5EsZSANGPSlQrpRI5M4PKF+mJnE52jOO90PnPSc3Ur3bTQw0gA==}
@@ -45039,7 +45039,7 @@ snapshots:
 
   ts-easing@0.2.0: {}
 
-  ts-event-bus@4.1.1: {}
+  ts-event-bus@4.2.0: {}
 
   ts-interface-checker@0.1.13: {}
 
