@@ -74,7 +74,7 @@ verifyDepsBeforeRun: false
 overrides:
   # jest-environment-puppeteer 11 pulls jest-environment-node 29 beside jest 30, and jest then
   # fails at load with `this._moduleMocker.clearMocksOnScope is not a function` (gap G15).
-  jest-environment-node: 30.4.1
+  jest-environment-node: 30.5.2
   jest-mock: 30.5.2
 
   # @stoplight/mosaic depends on @types/react 17, which breaks every React 18 consumer with TS2786
