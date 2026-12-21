@@ -175,3 +175,26 @@ test('renderEmailHtml handles an empty period cleanly', () => {
   assert.ok(html.includes('No Bug or Task issues were created in this period.'))
   assert.ok(html.includes('No AI calls were recorded in this period.'))
 })
+
+test('renderEmailHtml does not let a zero-cost model crowd out a priced model in the spend bar', () => {
+  const html = renderEmailHtml({
+    repo: 'o/r',
+    period,
+    issues: issueCounts([]),
+    levels: levelCounts([]),
+    agentPrs: agentPrCounts([]),
+    reviewed: 0,
+    attempts: attemptCounts([], period),
+    states: [
+      {
+        kind: 'issue',
+        number: 1,
+        costs: [
+          { flow: 'implement', model: 'openai/priced', usd: 1.0, at: IN },
+          { flow: 'chat', model: 'openai/free', usd: 0, at: IN },
+        ],
+      },
+    ],
+  })
+  assert.ok(html.includes('width="100.00%"'))
+})

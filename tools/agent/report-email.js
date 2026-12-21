@@ -305,13 +305,13 @@ function levelBadge(level) {
 }
 
 function tokenSummary(row) {
-  const totalIn = num(row.input) + num(row.cached)
-  const totalOut = num(row.output) + num(row.reasoning)
-  if (totalIn === 0 && totalOut === 0) return '<span style="color:#94a3b8">&mdash;</span>'
+  const inputTokens = num(row.input) + num(row.cached)
+  const outputTokens = num(row.output) + num(row.reasoning)
+  if (inputTokens === 0 && outputTokens === 0) return '<span style="color:#94a3b8">&mdash;</span>'
   const cachedPart = num(row.cached) > 0 ? ` (${formatTokens(row.cached)} cached)` : ''
   return (
     `<span style="font-size:12px;color:#475569;white-space:nowrap">` +
-    `${formatTokens(totalIn)} in${cachedPart} &middot; ${formatTokens(totalOut)} out</span>`
+    `${formatTokens(inputTokens)} in${cachedPart} &middot; ${formatTokens(outputTokens)} out</span>`
   )
 }
 
@@ -603,7 +603,7 @@ function renderCostsSection({ breakdown }) {
   // 1. By Model
   const modelBar = stackedBar(
     breakdown.models.map((m, idx) => ({
-      value: m.usd > 0 ? m.usd : m.calls,
+      value: breakdown.total.usd > 0 ? m.usd : m.calls,
       color: MODEL_PALETTE[idx % MODEL_PALETTE.length],
     })),
   )
