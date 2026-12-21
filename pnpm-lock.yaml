@@ -234,7 +234,7 @@ catalogs:
 
 overrides:
   jest-environment-node: 30.4.1
-  jest-mock: 30.4.1
+  jest-mock: 30.5.2
   '@stoplight/mosaic>@types/react': ^18.3.31
   '@stoplight/mosaic>@types/react-dom': ^18.3.7
 
@@ -5441,6 +5441,10 @@ packages:
 
   '@jest/expect-utils@30.5.1':
     resolution: {integrity: sha512-WcRWhHQdTMRDpyWKZ/6MINBmovI7zeD+bL8wFjCncRV3NQOwKy1X45IfyblfHR4k/XciIlNEdFL9QjFO+HNKOg==}
+    engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
+
+  '@jest/expect-utils@30.5.2':
+    resolution: {integrity: sha512-d/HOLSrJUlBIl6n3LzOa7cjW3xdePm5H5gQw2lixZ/0h157l9sw3mLblzFqnPcTbhDzhRQdBOX3A3KcG73nm5Q==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
   '@jest/expect@30.4.1':
@@ -14430,8 +14434,8 @@ packages:
     resolution: {integrity: sha512-UdQlLdd9wL/Ys7xRErckqwD6wPlSZYueosSWuHc1r2ztGLwlgPvtSJq2+BPEgaEY13WLvfFbmhTj8pba0Sd1jg==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  jest-mock@30.4.1:
-    resolution: {integrity: sha512-/i8SVb8/NSB7RfNi8gfqu8gxLV23KaL5EpAttyb9iz8qWRIqXRLflycz/32wXsYkOnaUlx8NAKnJYtpsmXUmfw==}
+  jest-mock@30.5.2:
+    resolution: {integrity: sha512-KTHb37Fhj8xY8qPFvTFaFJHcdsumQp+ExsUlgoX232Agmc706gagBs53+CYvulV7MVQo9AgXOUxsqzzVBoJlrA==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
   jest-pnp-resolver@1.2.3:
@@ -25136,7 +25140,7 @@ snapshots:
       '@jest/types': 30.4.1
       '@types/jsdom': 21.1.7
       '@types/node': 24.19.5
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-util: 30.4.1
       jsdom: 26.1.0(supports-color@8.1.1)
 
@@ -25145,13 +25149,17 @@ snapshots:
       '@jest/fake-timers': 30.4.1
       '@jest/types': 30.4.1
       '@types/node': 24.19.5
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
 
   '@jest/expect-utils@30.4.1':
     dependencies:
       '@jest/get-type': 30.1.0
 
   '@jest/expect-utils@30.5.1':
+    dependencies:
+      '@jest/get-type': 30.5.0
+
+  '@jest/expect-utils@30.5.2':
     dependencies:
       '@jest/get-type': 30.5.0
 
@@ -25182,7 +25190,7 @@ snapshots:
       '@sinonjs/fake-timers': 15.4.0
       '@types/node': 24.19.5
       jest-message-util: 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-util: 30.4.1
 
   '@jest/get-type@30.1.0': {}
@@ -25194,7 +25202,7 @@ snapshots:
       '@jest/environment': 30.4.1
       '@jest/expect': 30.4.1(supports-color@10.2.2)
       '@jest/types': 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
     transitivePeerDependencies:
       - supports-color
 
@@ -25203,7 +25211,7 @@ snapshots:
       '@jest/environment': 30.4.1
       '@jest/expect': 30.4.1(supports-color@5.5.0)
       '@jest/types': 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
     transitivePeerDependencies:
       - supports-color
 
@@ -25212,7 +25220,7 @@ snapshots:
       '@jest/environment': 30.4.1
       '@jest/expect': 30.4.1(supports-color@8.1.1)
       '@jest/types': 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
     transitivePeerDependencies:
       - supports-color
 
@@ -35686,7 +35694,7 @@ snapshots:
       '@jest/get-type': 30.1.0
       jest-matcher-utils: 30.4.1
       jest-message-util: 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-util: 30.4.1
 
   expect@30.5.1:
@@ -35695,7 +35703,7 @@ snapshots:
       '@jest/get-type': 30.5.0
       jest-matcher-utils: 30.5.1
       jest-message-util: 30.5.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-util: 30.5.1
 
   expr-eval-fork@3.0.3: {}
@@ -38164,7 +38172,7 @@ snapshots:
       '@jest/fake-timers': 30.4.1
       '@jest/types': 30.4.1
       '@types/node': 24.19.5
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-util: 30.4.1
       jest-validate: 30.4.1
 
@@ -38280,11 +38288,12 @@ snapshots:
       slash: 3.0.0
       stack-utils: 2.0.6
 
-  jest-mock@30.4.1:
+  jest-mock@30.5.2:
     dependencies:
-      '@jest/types': 30.4.1
+      '@jest/expect-utils': 30.5.2
+      '@jest/types': 30.5.1
       '@types/node': 24.19.5
-      jest-util: 30.4.1
+      jest-util: 30.5.1
 
   jest-pnp-resolver@1.2.3(jest-resolve@30.4.1):
     optionalDependencies:
@@ -38444,7 +38453,7 @@ snapshots:
       graceful-fs: 4.2.11
       jest-haste-map: 30.4.1
       jest-message-util: 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-regex-util: 30.4.0
       jest-resolve: 30.4.1
       jest-snapshot: 30.4.1(supports-color@10.2.2)
@@ -38471,7 +38480,7 @@ snapshots:
       graceful-fs: 4.2.11
       jest-haste-map: 30.4.1
       jest-message-util: 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-regex-util: 30.4.0
       jest-resolve: 30.4.1
       jest-snapshot: 30.4.1(supports-color@5.5.0)
@@ -38498,7 +38507,7 @@ snapshots:
       graceful-fs: 4.2.11
       jest-haste-map: 30.4.1
       jest-message-util: 30.4.1
-      jest-mock: 30.4.1
+      jest-mock: 30.5.2
       jest-regex-util: 30.4.0
       jest-resolve: 30.4.1
       jest-snapshot: 30.4.1(supports-color@8.1.1)
