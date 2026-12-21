@@ -42,6 +42,7 @@ type CatalogListReq struct {
 	Repository                string
 	Language                  Language
 	ParentPackageId           string
+	ShowAllDescendants        bool
 	TextFilter                string
 	OnlyFavorite              bool
 	LastReleaseVersionDetails bool

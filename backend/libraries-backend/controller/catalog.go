@@ -105,12 +105,18 @@ func (c catalogControllerImpl) list(w http.ResponseWriter, r *http.Request, favo
 		c.responder.RespondWithCustomError(w, customError)
 		return
 	}
+	showAllDescendants, customError := getBoolQueryParam(r, "showAllDescendants")
+	if customError != nil {
+		c.responder.RespondWithCustomError(w, customError)
+		return
+	}
 
 	items, err := c.catalogService.List(ctx, view.CatalogListReq{
 		Kind:                      view.CatalogKind(r.URL.Query().Get("kind")),
 		Repository:                r.URL.Query().Get("repository"),
 		Language:                  view.Language(r.URL.Query().Get("language")),
 		ParentPackageId:           r.URL.Query().Get("parentPackageId"),
+		ShowAllDescendants:        showAllDescendants,
 		TextFilter:                r.URL.Query().Get("textFilter"),
 		OnlyFavorite:              favorites || onlyFavorite,
 		LastReleaseVersionDetails: lastReleaseVersionDetails,

@@ -31,6 +31,109 @@ func assertCatalogError(t *testing.T, err error, status int, code string) {
 	}
 }
 
+func TestCatalogListDescendantsPostgres(t *testing.T) {
+	cp := dashboardTestDB(t)
+	_, err := cp.GetConnection().Exec(`
+		INSERT INTO registry(id,type,base_url,created_at,created_by) VALUES ('central','nexus','https://example.org',now(),'root');
+		INSERT INTO repository(repository,registry_id) VALUES ('maven2','central');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const parent = `w_%\`
+	const nested = parent + ".group"
+	const deep = nested + ".subgroup"
+	const directId = parent + ".direct"
+	const nestedId = nested + ".nested"
+	const deepId = deep + ".deep"
+	const dashboardId = nested + ".dashboard"
+	const otherLanguageId = nested + ".other"
+	admin := sysadminContext()
+	repo := repository.NewCatalogRepository(cp)
+	for _, fixture := range []struct {
+		parent, alias, name, language string
+	}{
+		{parent, "direct", "A Target", "java"},
+		{nested, "nested", "B Target", "java"},
+		{deep, "deep", "C Other", "java"},
+		{nested, "other", "D Target", "go"},
+		{parent + "suffix", "collision", "E Target", "java"},
+		{`wx%\.group`, "underscore", "F Target", "java"},
+		{`w_x\.group`, "percent", "G Target", "java"},
+		{`w_%.group`, "backslash", "H Target", "java"},
+	} {
+		item := entity.CatalogItemEntity{
+			Id: fixture.parent + "." + fixture.alias, ParentPackageId: fixture.parent,
+			Alias: fixture.alias, Name: fixture.name, Kind: view.KindLibrary,
+			Language: fixture.language, Repository: "maven2", CoordinatesKey: "example:" + fixture.alias,
+			Coordinates: map[string]interface{}{"groupId": "example", "artifactId": fixture.alias},
+			DefaultRole: view.NoneRoleId, CreatedAt: time.Now(), CreatedBy: "root",
+		}
+		if err := repo.Create(admin, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repo.Create(admin, entity.CatalogItemEntity{
+		Id: dashboardId, ParentPackageId: nested, Alias: "dashboard", Name: "I Dashboard",
+		Kind: view.KindDashboard, DefaultRole: view.NoneRoleId, CreatedAt: time.Now(), CreatedBy: "root",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const releaseVersion = "1.0"
+	_, err = cp.GetConnection().Exec(`
+		INSERT INTO library_version(library_id,version,status,created_at,created_by)
+		VALUES (?,?,'release',now(),'root')`, nestedId, releaseVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	portal := &catalogPortal{}
+	members := repository.NewMemberRepository(cp)
+	catalog := NewCatalogItemService(repo, members, repository.NewLibraryVersionRepository(cp),
+		repository.NewComparisonRepository(cp), NewSearchVisibilityService(portal), NewAuthorizationService(portal, members))
+	tests := []struct {
+		name string
+		ctx  context.Context
+		req  view.CatalogListReq
+		want []string
+	}{
+		{"exact", admin, view.CatalogListReq{ParentPackageId: parent}, []string{directId}},
+		{"all descendants", admin, view.CatalogListReq{ParentPackageId: parent, ShowAllDescendants: true},
+			[]string{directId, nestedId, deepId, otherLanguageId, dashboardId}},
+		{"nested root", admin, view.CatalogListReq{ParentPackageId: nested, ShowAllDescendants: true},
+			[]string{nestedId, deepId, otherLanguageId, dashboardId}},
+		{"no parent", admin, view.CatalogListReq{ShowAllDescendants: true, Kind: view.KindDashboard},
+			[]string{dashboardId}},
+		{"combined filters", admin, view.CatalogListReq{ParentPackageId: parent, ShowAllDescendants: true,
+			Kind: view.KindLibrary, Language: view.LanguageJava, TextFilter: "target", LastReleaseVersionDetails: true},
+			[]string{directId, nestedId}},
+		{"page one", admin, view.CatalogListReq{ParentPackageId: parent, ShowAllDescendants: true,
+			Kind: view.KindLibrary, Language: view.LanguageJava, Limit: 2}, []string{directId, nestedId}},
+		{"page two", admin, view.CatalogListReq{ParentPackageId: parent, ShowAllDescendants: true,
+			Kind: view.KindLibrary, Language: view.LanguageJava, Limit: 2, Page: 1}, []string{deepId}},
+		{"restricted scope", apiKeyContext(nested, "viewer"), view.CatalogListReq{ParentPackageId: parent,
+			ShowAllDescendants: true}, []string{nestedId, deepId, otherLanguageId, dashboardId}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := catalog.List(tt.ctx, tt.req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, item := range result.Items {
+				ids = append(ids, item.CatalogItemId)
+				if tt.req.LastReleaseVersionDetails && item.CatalogItemId == nestedId {
+					if item.LastReleaseVersionDetails == nil || item.LastReleaseVersionDetails.Version != releaseVersion {
+						t.Fatalf("missing release details for %s: %+v", nestedId, item.LastReleaseVersionDetails)
+					}
+				}
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Fatalf("got %v, want %v", ids, tt.want)
+			}
+		})
+	}
+}
+
 func TestCatalogOperationsPostgres(t *testing.T) {
 	cp := dashboardTestDB(t)
 	db := cp.GetConnection()

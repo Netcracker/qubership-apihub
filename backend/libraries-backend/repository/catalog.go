@@ -178,7 +178,12 @@ func (l catalogRepositoryImpl) List(ctx context.Context, userId string, req view
 		query = query.Where("catalog.language = ?", string(req.Language))
 	}
 	if req.ParentPackageId != "" {
-		query = query.Where("catalog.parent_package_id = ?", req.ParentPackageId)
+		if req.ShowAllDescendants {
+			clause, args := ParentVisibilityClause("catalog.parent_package_id", []string{req.ParentPackageId})
+			query = query.Where(clause, args...)
+		} else {
+			query = query.Where("catalog.parent_package_id = ?", req.ParentPackageId)
+		}
 	}
 	if req.Workspace != "" {
 		clause, args := ParentVisibilityClause("catalog.parent_package_id", []string{req.Workspace})

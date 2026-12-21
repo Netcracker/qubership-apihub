@@ -206,6 +206,14 @@ paths:
           description: Filter by the parent Portal package.
           schema:
             type: string
+        - name: showAllDescendants
+          in: query
+          description: |
+            Include items in the specified parent package and all its descendant groups.
+            When false, match only the specified parent package. Ignored if parentPackageId is omitted.
+          schema:
+            type: boolean
+            default: false
         - name: textFilter
           in: query
           description: Filter by name/alias/description/coordinates.
