@@ -26,9 +26,11 @@ import type {
   PromotedVersion,
   SnapshotPublication,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { ERROR_STEP_STATUS } from '../../ServicesPageProvider/servicesSteps'
 import {
   BACKWARD_COMPATIBLE_BWC_STATUS,
   BACKWARD_INCOMPATIBLE_BWC_STATUS,
+  getPromoteVersionStepStatus,
   getPromotionVersionError,
   getPublicationFailedServiceKeys,
   getServiceKeysByBaselineVersion,
@@ -375,6 +377,15 @@ describe('servicesToPromote', () => {
     const error = new Error('Request failed')
 
     expect(() => toPromotedVersion(promotion, [{ status: 'rejected', reason: error }])).toThrow(error)
+  })
+
+  test('fails the step after a click whose every promote request failed', () => {
+    expect(getPromoteVersionStepStatus({
+      promotedVersions: [],
+      allPublishDetails: [],
+      isPromoting: false,
+      isPromotionFailed: true,
+    })).toBe(ERROR_STEP_STATUS)
   })
 })
 

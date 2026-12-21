@@ -31,7 +31,9 @@ import type {
   PromotedVersion,
   SnapshotPublication,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { ERROR_STEP_STATUS, RUNNING_STEP_STATUS, type StepStatus } from '../../ServicesPageProvider/servicesSteps'
 import {
+  getPublicationsStepStatus,
   getPublishedServiceConfigs,
   getServicePublishDetails,
   getSnapshotPublishDetails,
@@ -94,6 +96,13 @@ type ServicesToPromoteSource = Readonly<{
 type SnapshotService = Readonly<{
   snapshotPublication: SnapshotPublication
   serviceConfig: ServiceConfig
+}>
+
+type PromoteVersionStepState = Readonly<{
+  promotedVersions: ReadonlyArray<PromotedVersion>
+  allPublishDetails: ReadonlyArray<PublishDetails>
+  isPromoting: boolean
+  isPromotionFailed: boolean
 }>
 
 /**
@@ -304,6 +313,22 @@ export function isEveryServicePublished(
     getPublishedServiceConfigs(configs, allPublishDetails).map(({ serviceId }) => serviceId),
   )
   return serviceKeys.every(key => publishedServiceKeys.has(key))
+}
+
+export function getPromoteVersionStepStatus({
+  promotedVersions,
+  allPublishDetails,
+  isPromoting,
+  isPromotionFailed,
+}: PromoteVersionStepState): StepStatus {
+  // The promote requests count as the run, so the tab spins and the controls stay disabled from the click on
+  if (isPromoting) {
+    return RUNNING_STEP_STATUS
+  }
+  if (isPromotionFailed) {
+    return ERROR_STEP_STATUS
+  }
+  return getPublicationsStepStatus(promotedVersions.flatMap(({ configs }) => configs), allPublishDetails)
 }
 
 function getSnapshotsToPromote(
