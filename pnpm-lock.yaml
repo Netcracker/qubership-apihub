@@ -2356,8 +2356,8 @@ importers:
         specifier: ^8.0.7
         version: 8.0.7(@types/react@18.3.31)(react@18.3.1)(supports-color@10.2.2)
       react-multi-date-picker:
-        specifier: 4.1.1
-        version: 4.1.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 4.5.2
+        version: 4.5.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-router:
         specifier: 7.18.7
         version: 7.18.7(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -17547,8 +17547,8 @@ packages:
       '@types/react': '>=16'
       react: '>=16'
 
-  react-multi-date-picker@4.1.1:
-    resolution: {integrity: sha512-2tHkApdN1h/tNwogxpgcJt94dZj9DqUOg5sYtrMPhj6aph5EXNu0XhCSCNGDWc3foFTr6rCG3XJtO2CzLIJ9iw==}
+  react-multi-date-picker@4.5.2:
+    resolution: {integrity: sha512-FgWjZB3Z6IA6XpcWiLPk85PwcRUhOiYhKK42o5k672gD/n2I6rzPfQ8bUrldOIiF/Z7FfOCdH7a6FeubzqteLg==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -42655,7 +42655,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  react-multi-date-picker@4.1.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  react-multi-date-picker@4.5.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       react: 18.3.1
       react-date-object: 2.1.9
