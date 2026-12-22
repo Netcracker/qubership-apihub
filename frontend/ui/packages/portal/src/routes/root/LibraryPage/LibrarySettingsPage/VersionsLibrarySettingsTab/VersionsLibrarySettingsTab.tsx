@@ -3,7 +3,6 @@ import { type FC, memo, useCallback, useState } from 'react'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { ConfirmationDialog } from '@netcracker/qubership-apihub-ui-shared/components/ConfirmationDialog/ConfirmationDialog'
-import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
 import type { LibraryVersion } from '@portal/entities/libraries'
 import { PackageVersionsSettingsControls } from '@portal/routes/root/PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/PackageVersionsSettingsControls'
@@ -54,7 +53,7 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
       setDeletingVersion(undefined)
       showSuccessNotification({ message: 'Library version has been deleted' })
     } catch (error) {
-      if (!(error instanceof Error) || error instanceof HttpError) {
+      if (!(error instanceof Error)) {
         return
       }
       showErrorNotification({ message: error.message })

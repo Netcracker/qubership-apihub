@@ -7,7 +7,7 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { USER_ACCESS_MANAGEMENT_PERMISSION } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 
-import { GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '../../../../routes'
+import { GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '@portal/routes'
 import { GeneralLibrarySettingsTab } from './GeneralLibrarySettingsTab/GeneralLibrarySettingsTab'
 import type { LibrarySettingsTabProps } from './library-settings'
 import { useActiveTabContentContext } from './LibrarySettingsPage'

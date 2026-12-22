@@ -20,6 +20,8 @@ const CLASSES: JavaApiClassListItem[] = ['Hidden', 'First', 'Second'].map(classN
   elements: [],
 }))
 
+beforeEach(() => jest.clearAllMocks())
+
 describe('Java class selection', () => {
   // An explicit selection survives filtering and incomplete results; an empty selection uses the first visible class.
   test.each([

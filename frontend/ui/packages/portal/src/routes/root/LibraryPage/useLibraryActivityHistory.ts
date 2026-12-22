@@ -4,15 +4,14 @@ import { useCallback, useMemo } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import type {
   CatalogActivityHistoryDto,
   CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-
-export const LIBRARY_ACTIVITY_HISTORY_QUERY_KEY = 'library-activity-history-query-key'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
 type LibraryActivityHistoryOptions = {
   libraryId: Key | undefined
@@ -34,12 +33,12 @@ type LibraryActivityHistoryResult = {
 type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
 
 export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
-  const { libraryId, textFilter = '', types = [], limit = 100, enabled } = options
+  const { libraryId, textFilter = '', types = [], limit = DEFAULT_PAGE_SIZE, enabled } = options
   const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
     CatalogActivityHistoryDto,
     Error
   >({
-    queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId, textFilter, types.join(','), limit],
+    queryKey: [...libraryQueryKey(libraryId), 'activity', textFilter, types.join(','), limit],
     queryFn: ({ pageParam = 0, signal }) =>
       fetchLibraryActivityHistory({ ...options, libraryId: libraryId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
@@ -62,7 +61,7 @@ export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions
 export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivityHistory {
   const queryClient = useQueryClient()
   return useCallback(async libraryId => {
-    await queryClient.invalidateQueries({ queryKey: [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId] })
+    await queryClient.invalidateQueries({ queryKey: [...libraryQueryKey(libraryId), 'activity'] })
   }, [queryClient])
 }
 
@@ -76,10 +75,10 @@ async function fetchLibraryActivityHistory(
     limit: { value: options.limit },
     page: { value: options.page },
   })
-  return requestJsonWithError<CatalogActivityHistoryDto>(
+  return portalRequestJson<CatalogActivityHistoryDto>(
     `/catalog/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }

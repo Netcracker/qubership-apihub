@@ -3,9 +3,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { LibraryVersionSortBy, LibraryVersionSortOrder, type LibraryVersionsDto } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
-import { useLibraryVersions, usePagedLibraryVersions } from './useLibraryVersions'
+import { useLibraryVersion, useLibraryVersions, usePagedLibraryVersions } from './useLibraryVersions'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
@@ -14,7 +13,6 @@ jest.mock('@tanstack/react-query', () => ({
 }))
 jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({}))
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({}))
-jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
 jest.mock('@portal/utils/requests', () => ({
   ...jest.requireActual('@portal/utils/requests'),
   portalRequestJson: jest.fn(),
@@ -25,8 +23,25 @@ const mockCompleteQuery = jest.fn<object, [UseQueryOptions]>(() => ({}))
 
 beforeEach(() => {
   jest.clearAllMocks()
-  jest.mocked(requestJsonWithError).mockReset()
   jest.mocked(portalRequestJson).mockReset()
+})
+
+test('keeps missing version details on the local not-found path', async () => {
+  renderToStaticMarkup(createElement(() => {
+    useLibraryVersion('library', '1')
+    return null
+  }))
+  const [[options]] = mockCompleteQuery.mock.calls
+  const { signal } = new AbortController()
+  jest.mocked(portalRequestJson).mockRejectedValueOnce(undefined)
+
+  await expect(options.queryFn?.({ queryKey: [], signal: signal, meta: undefined })).rejects.toBeUndefined()
+  expect(portalRequestJson).toHaveBeenCalledWith(
+    '/libraries/library/versions/1',
+    { method: 'GET' },
+    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true, suppressGlobalError: true },
+    signal,
+  )
 })
 
 test('encodes the version page request and stops after a short or empty page', async () => {
@@ -49,9 +64,9 @@ test('encodes the version page request and stops after a short or empty page', a
     createdBy: { type: 'user', id: 'alice' },
   }
   const page = { versions: [version, version] }
-  jest.mocked(requestJsonWithError).mockResolvedValue(page)
+  jest.mocked(portalRequestJson).mockResolvedValue(page)
   expect(await options.queryFn?.({ queryKey: [], signal: signal, meta: undefined })).toBe(page)
-  const [[path, , config, actualSignal]] = jest.mocked(requestJsonWithError).mock.calls
+  const [[path, , config, actualSignal]] = jest.mocked(portalRequestJson).mock.calls
   const url = new URL(String(path), 'http://localhost')
   expect(url.pathname).toBe('/libraries/group%2Flibrary/versions')
   expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -61,7 +76,7 @@ test('encodes the version page request and stops after a short or empty page', a
     limit: '2',
     page: '0',
   })
-  expect(config.basePath).toBe(LIBRARIES_API_BASE_PATH)
+  expect(config).toEqual({ basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true })
   expect(actualSignal).toBe(signal)
   expect(options.getNextPageParam?.(page, [page])).toBe(1)
   expect(options.getNextPageParam?.({ versions: [version] }, [page])).toBeUndefined()
@@ -85,11 +100,11 @@ test('keeps status, text, sort and limit variants under the library prefix', asy
     }))
   }
   const keys = mockPagedQuery.mock.calls.map(([options]) => options.queryKey)
-  expect(keys.map(key => key?.slice(0, 3))).toEqual(variants.map(() => ['library-versions', 'lib', 'paged']))
+  expect(keys.map(key => key?.slice(0, 4))).toEqual(variants.map(() => ['library', 'lib', 'versions', 'paged']))
   expect(new Set(keys.map(key => JSON.stringify(key))).size).toBe(variants.length)
   const [, [draft]] = mockPagedQuery.mock.calls
   await draft.queryFn?.({ queryKey: [], pageParam: 1, meta: undefined })
-  const [[path]] = jest.mocked(requestJsonWithError).mock.calls
+  const [[path]] = jest.mocked(portalRequestJson).mock.calls
   expect(Object.fromEntries(new URL(String(path), 'http://localhost').searchParams)).toMatchObject({
     status: 'draft',
     sortBy: 'createdAt',
@@ -108,7 +123,7 @@ test('an append request does not cancel an in-flight refresh of the first page',
   }
   const refreshedPage = { versions: [{ ...version, version: '3' }] }
   let completeRefresh!: (page: LibraryVersionsDto) => void
-  jest.mocked(requestJsonWithError)
+  jest.mocked(portalRequestJson)
     .mockImplementationOnce(() => new Promise<LibraryVersionsDto>(resolve => {
       completeRefresh = resolve
     }))
@@ -127,12 +142,12 @@ test('an append request does not cancel an in-flight refresh of the first page',
   }))
   const stop = observer.subscribe(() => undefined)
   try {
-    const refresh = client.invalidateQueries({ queryKey: ['library-versions', 'lib'] })
+    const refresh = client.invalidateQueries({ queryKey: ['library', 'lib', 'versions'] })
     expect(observer.getCurrentResult().isFetching).toBe(true)
     const append = fetchNextPage()
     completeRefresh(refreshedPage)
     await Promise.all([refresh, append])
-    expect(requestJsonWithError).toHaveBeenCalledTimes(1)
+    expect(portalRequestJson).toHaveBeenCalledTimes(1)
     expect(observer.getCurrentResult().data?.pages).toEqual([refreshedPage])
   } finally {
     stop()
@@ -150,7 +165,7 @@ test('the complete reader loads later pages using its original key and transport
     return null
   }))
   const [[options]] = mockCompleteQuery.mock.calls
-  expect(options.queryKey).toEqual(['library-versions', 'lib'])
+  expect(options.queryKey).toEqual(['library', 'lib', 'versions'])
   const result = await options.queryFn?.({ queryKey: [], meta: undefined })
   expect(result).toMatchObject({ versions: [...Array(100).fill({ version: '1' }), { version: '2' }] })
   expect(jest.mocked(portalRequestJson).mock.calls.map(([path]) => path)).toEqual([

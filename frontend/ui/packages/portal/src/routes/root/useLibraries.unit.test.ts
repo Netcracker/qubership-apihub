@@ -6,7 +6,7 @@ import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/pa
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import type { CatalogItemsDto } from '@portal/entities/libraries'
-import { useLibraries } from './useLibraries'
+import { useLibraries, usePagedLibraries } from './useLibraries'
 
 const mockCatalogQuery = jest.fn<object, [UseInfiniteQueryOptions<CatalogItemsDto['items'], Error>]>(() => ({}))
 
@@ -18,7 +18,7 @@ jest.mock('@tanstack/react-query', () => ({
 beforeEach(() => {
   mockCatalogQuery.mockClear()
 })
-jest.mock('./useLibrariesEnabled', () => ({ useLibrariesEnabled: () => true }))
+jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: () => true }))
 jest.mock('./usePackages', () => ({ PACKAGES_QUERY_KEY: 'packages' }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   handleAuthentication: jest.fn(),
@@ -33,16 +33,14 @@ test('updates groups without changing the libraries query key', () => {
   const keys: unknown[] = []
   const returnedGroups: Package[][] = []
   function Harness(): null {
-    const result = useLibraries({ parentPackageId: 'w', includeDescendants: true })
+    const result = usePagedLibraries({ parentPackageId: 'w', includeDescendants: true })
     returnedGroups.push(result.groups)
     expect(result.libraries).toMatchObject([{ libraryId: 'w.lib' }])
     return null
   }
   try {
     for (const groups of [originalGroups, renamedGroups, addedGroups]) {
-      jest.mocked(useQuery)
-        .mockReturnValueOnce({ data: groups, isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
-        .mockReturnValueOnce({} as ReturnType<typeof useQuery>)
+      jest.mocked(useQuery).mockReturnValueOnce({ data: groups } as ReturnType<typeof useQuery>)
       mockCatalogQuery.mockReturnValueOnce({ data: { pages: [items] } })
       renderToStaticMarkup(createElement(Harness))
       keys.push(mockCatalogQuery.mock.calls.at(-1)![0].queryKey)
@@ -63,12 +61,10 @@ test('loads descendant libraries in a single scoped request even when group name
     Response.json({ items: items }),
   )
   try {
-    jest.mocked(useQuery)
-      .mockReturnValueOnce({ error: groupsError } as ReturnType<typeof useQuery>)
-      .mockReturnValueOnce({} as ReturnType<typeof useQuery>)
+    jest.mocked(useQuery).mockReturnValueOnce({ error: groupsError } as ReturnType<typeof useQuery>)
     mockCatalogQuery.mockReturnValueOnce({ data: { pages: [items] }, isInitialLoading: false, error: null })
     renderToStaticMarkup(createElement(() => {
-      expect(useLibraries({ parentPackageId: 'w', includeDescendants: true })).toMatchObject({
+      expect(usePagedLibraries({ parentPackageId: 'w', includeDescendants: true })).toMatchObject({
         libraries: [{ libraryId: 'w.group.lib' }],
         error: null,
         groupsError: groupsError,
@@ -98,7 +94,7 @@ test('continues through 100 full descendant pages and stops at the empty page', 
   try {
     jest.mocked(useQuery).mockReturnValue({} as ReturnType<typeof useQuery>)
     renderToStaticMarkup(createElement(() => {
-      useLibraries({ parentPackageId: 'w', includeDescendants: true })
+      usePagedLibraries({ parentPackageId: 'w', includeDescendants: true })
       return null
     }))
     const [[options]] = mockCatalogQuery.mock.calls
@@ -116,33 +112,24 @@ test('continues through 100 full descendant pages and stops at the empty page', 
   }
 })
 
-// The server page size includes items that the Library UI filters out.
-test('loads the next catalog page before filtering favorite libraries', async () => {
-  const fetchMock = jest.spyOn(globalThis, 'fetch')
-    .mockResolvedValueOnce(Response.json({ items: Array(100).fill({ kind: 'dashboard' }) }))
-    .mockResolvedValueOnce(Response.json({ items: [{ catalogItemId: 'w.lib', kind: 'library', name: 'Library' }] }))
+test('probes favorites with one catalog item', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({ items: [{ catalogItemId: 'w.lib', kind: 'library', name: 'Library' }] }),
+  )
   try {
-    jest.mocked(useQuery).mockReturnValue({ isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
+    jest.mocked(useQuery).mockReturnValue({} as ReturnType<typeof useQuery>)
     renderToStaticMarkup(createElement(() => {
-      useLibraries({ onlyFavorite: true, includeDescendants: true, lastReleaseVersionDetails: true })
+      useLibraries({ onlyFavorite: true, limit: 1 })
       return null
     }))
     const options = jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions
     const queryFn = options.queryFn as (context: { signal: AbortSignal }) => Promise<unknown>
     await expect(queryFn({ signal: new AbortController().signal })).resolves.toMatchObject({
-      libraries: [{ libraryId: 'w.lib', name: 'Library' }],
+      libraries: [{ libraryId: 'w.lib' }],
     })
-    const url = new URL(String(fetchMock.mock.calls[1][0]), 'http://localhost')
-    expect(url.pathname).toBe('/libraries-backend/api/v1/catalog')
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      kind: 'library',
-      language: 'java',
-      onlyFavorite: 'true',
-      textFilter: '',
-      lastReleaseVersionDetails: 'true',
-      page: '1',
-      limit: '100',
-    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost')
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ kind: 'library', onlyFavorite: 'true', limit: '1' })
   } finally {
     fetchMock.mockRestore()
     jest.mocked(useQuery).mockReset()

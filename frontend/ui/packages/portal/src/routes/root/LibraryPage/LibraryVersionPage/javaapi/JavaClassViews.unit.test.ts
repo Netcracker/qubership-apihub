@@ -1,9 +1,11 @@
-import { createElement, type ReactElement } from 'react'
+import { IconButton } from '@mui/material'
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useSearchParams } from 'react-router'
 
 import { ContractPreviewPanel } from '@netcracker/qubership-apihub-ui-shared/components/ContractPreviewPanel'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
+import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 import type { ToolbarProps } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
@@ -74,6 +76,17 @@ function renderPage(): ToolbarProps {
   return (jest.mocked(PageLayout).mock.calls[0][0].toolbar as ReactElement<ToolbarProps>).props
 }
 
+function findHeaderChild<Props>(header: ReactNode, component: ReactElement['type']): ReactElement<Props> {
+  if (isValidElement<{ children: ReactNode }>(header)) {
+    const match = Children.toArray(header.props.children).find(child =>
+      isValidElement<Props>(child) && child.type === component)
+    if (isValidElement<Props>(match)) {
+      return match
+    }
+  }
+  throw new Error('Missing toolbar header element')
+}
+
 describe('Java class view actions', () => {
   // The full page and preview expose the view toggler only for usable class content, including removed classes.
   test.each([
@@ -95,8 +108,7 @@ describe('Java class view actions', () => {
   // The comparison title remains visible before class data arrives.
   test('keeps the comparison title visible while loading', () => {
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: undefined, error: null, isLoading: true })
-    const header = renderPage().header as ReactElement<{ children: ReactElement[] }>
-    const title = header.props.children[1] as ReactElement<{ value: ReactElement }>
+    const title = findHeaderChild<{ value: ReactElement }>(renderPage().header, ToolbarTitle)
     expect(renderToStaticMarkup(title.props.value)).toContain('Compare JavaAPI')
   })
 
@@ -107,8 +119,7 @@ describe('Java class view actions', () => {
   ])('returns to changes %s', (_case, search, expected) => {
     jest.mocked(useSearchParams).mockReturnValue([new URLSearchParams(`document=diff&${search}`), jest.fn()])
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: VALID_DATA, error: null, isLoading: false })
-    const header = renderPage().header as ReactElement<{ children: ReactElement[] }>
-    const back = header.props.children[0] as ReactElement<{ onClick: () => void }>
+    const back = findHeaderChild<{ onClick: () => void }>(renderPage().header, IconButton)
     back.props.onClick()
     expect(mockNavigate.mock.calls[0][0].search).toBe(expected)
   })
@@ -118,8 +129,7 @@ describe('Java class view actions', () => {
     const origin = { pathname: '/portal/libraries/library/versions/2.0/changes', search: '?search=Order' }
     jest.mocked(useBackwardLocationContext).mockReturnValue({ fromOperation: origin })
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: VALID_DATA, error: null, isLoading: false })
-    const header = renderPage().header as ReactElement<{ children: ReactElement[] }>
-    const back = header.props.children[0] as ReactElement<{ onClick: () => void }>
+    const back = findHeaderChild<{ onClick: () => void }>(renderPage().header, IconButton)
     back.props.onClick()
     expect(mockNavigate).toHaveBeenCalledWith(origin)
   })

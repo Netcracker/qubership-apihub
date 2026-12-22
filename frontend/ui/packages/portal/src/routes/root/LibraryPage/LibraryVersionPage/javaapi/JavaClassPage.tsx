@@ -1,8 +1,9 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { Alert, Box, IconButton, Link, Skeleton, styled, Typography } from '@mui/material'
 import { type FC, useCallback, useMemo } from 'react'
-import { createPath, generatePath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
+import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
@@ -17,14 +18,15 @@ import {
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
-import { API_CHANGES_PAGE, LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
+import { API_CHANGES_PAGE } from '@portal/routes'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
-import { getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import { getLibraryPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { useSpecViewMode } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/useSpecViewMode'
 import { useLibrary } from '@portal/routes/root/useLibrary'
+
 import {
   getJavaClassPageLink,
   getJavaReferenceLink,
@@ -57,6 +59,7 @@ const JavaClassComparePage: FC = () => {
   const [query] = useSearchParams()
   const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(query)
   const { library, isLoading: isLibraryLoading, error: libraryError } = useLibrary(libraryId)
+  useDocumentTitle([className, library?.name, versionId])
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
   const { data, isLoading, error } = useLibraryJavaClass(libraryId, versionId, className, 'diff', {
     previousLibraryId,
@@ -110,7 +113,7 @@ const JavaClassComparePage: FC = () => {
         <Toolbar
           breadcrumbs={
             <LibraryBreadcrumbs library={library}>
-              <Link component={NavLink} to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId })}>
+              <Link component={NavLink} to={getLibraryPath(libraryId)}>
                 {library.name}
               </Link>
               <Link component={NavLink} to={getLibraryVersionPath(libraryId, versionId)}>{versionId}</Link>

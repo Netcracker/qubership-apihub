@@ -4,6 +4,21 @@ import { JavaApiRowDiffs } from '../../src/model/javaapi/tree/property-row-diffs
 import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/javaapi-fixtures'
 
 describe('Java API class trees', () => {
+  test('orders equal member names by signature', () => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className),
+        javaApiElement(className, { elementType: 'FIELD', member: 'long value' }),
+        javaApiElement(className, { elementType: 'FIELD', member: 'int value' }),
+      ),
+    }).build().root
+
+    const fields = root?.childrenNodes().find(section => section.key === 'fields')
+    expect(fields?.childrenNodes().map(node => node.value().signature)).toEqual(['int value', 'long value'])
+  })
+
   // Invalid members are excluded; valid members retain only supported compatibility codes.
   it('ignores non-string members and normalizes compatibility before building nodes', () => {
     const className = 'example.Type'

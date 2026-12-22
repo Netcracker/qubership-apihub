@@ -4,21 +4,21 @@ import { useCallback, useMemo } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { GROUP_KIND, type Package, type PackagesDto } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { toPackages } from '@netcracker/qubership-apihub-ui-shared/hooks/packages/usePackages'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
 import {
   CatalogItemKinds,
   type CatalogItemsDto,
   type LibraryCatalogItem,
+  LibraryLanguages,
   toLibraryCatalogItems,
 } from '@portal/entities/libraries'
-import { fetchAllPages } from '@portal/utils/pagination'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-import { useLibrariesEnabled } from './useLibrariesEnabled'
+import { DEFAULT_PAGE_SIZE, fetchAllPages } from '@portal/utils/pagination'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
 import { PACKAGES_QUERY_KEY } from './usePackages'
 
 const LIBRARIES_QUERY_KEY = 'libraries'
-const CATALOG_PAGE_SIZE = 100
 const EMPTY_LIBRARIES: LibraryCatalogItem[] = []
 const EMPTY_GROUPS: Package[] = []
 
@@ -40,7 +40,26 @@ type UseLibrariesOptions = LibrariesOptions & {
   enabled?: boolean
 }
 
-type LibrariesQueryResult = LibrariesResult & {
+export function useLibraries({ enabled = true, limit, ...options }: UseLibrariesOptions & { limit?: number }): {
+  libraries: LibraryCatalogItem[]
+  isLoading: boolean
+  error: Error | null
+} {
+  const isLibrariesEnabled = useLibrariesBackendEnabled()
+  const { data, isInitialLoading, error } = useQuery<LibrariesResult, Error>({
+    queryKey: [LIBRARIES_QUERY_KEY, 'list', options, limit],
+    queryFn: async ({ signal }) => {
+      const items = limit === undefined
+        ? await fetchAllPages((page, size) => getCatalogPage(options, page, size, signal), signal)
+        : await getCatalogPage(options, 0, limit, signal)
+      return { libraries: toLibraryCatalogItems(items) }
+    },
+    enabled: isLibrariesEnabled && enabled && (!!options.parentPackageId || !!options.onlyFavorite),
+  })
+  return { libraries: data?.libraries ?? EMPTY_LIBRARIES, isLoading: isInitialLoading, error: error }
+}
+
+type PagedLibrariesResult = LibrariesResult & {
   groups: Package[]
   isLoading: boolean
   error: Error | null
@@ -48,17 +67,12 @@ type LibrariesQueryResult = LibrariesResult & {
   hasNextPage: boolean
   isFetching: boolean
   fetchNextPage: () => void
+  refetch: () => void
 }
 
-export function useLibraries({
-  parentPackageId,
-  includeDescendants = false,
-  onlyFavorite = false,
-  textFilter = '',
-  lastReleaseVersionDetails = false,
-  enabled: isEnabledByCaller = true,
-}: UseLibrariesOptions): LibrariesQueryResult {
-  const enabled = useLibrariesEnabled() && isEnabledByCaller
+export function usePagedLibraries({ enabled: isEnabledByCaller = true, ...options }: UseLibrariesOptions): PagedLibrariesResult {
+  const enabled = useLibrariesBackendEnabled() && isEnabledByCaller
+  const { parentPackageId, includeDescendants, onlyFavorite } = options
   const withDescendants = !!parentPackageId && includeDescendants
   const { data: groups = EMPTY_GROUPS, error: groupsError } = useQuery<
     Package[],
@@ -66,47 +80,33 @@ export function useLibraries({
   >({
     queryKey: [PACKAGES_QUERY_KEY, 'library-descendants', parentPackageId],
     queryFn: ({ signal }) => getDescendantGroups(parentPackageId!, signal),
-    enabled: enabled && withDescendants,
+    enabled: enabled && !!withDescendants,
   })
-  const options = {
-    parentPackageId: parentPackageId,
-    includeDescendants: withDescendants,
-    onlyFavorite: onlyFavorite,
-    textFilter: textFilter,
-    lastReleaseVersionDetails: lastReleaseVersionDetails,
-  }
-  const { data, isInitialLoading, error } = useQuery<LibrariesResult, Error>({
-    queryKey: [LIBRARIES_QUERY_KEY, 'complete', options],
-    queryFn: async ({ signal }) => {
-      const items = await fetchAllPages((page, limit) => getCatalogPage(options, page, limit, signal), signal)
-      return { libraries: toLibraryCatalogItems(items) }
-    },
-    enabled: enabled && !withDescendants && (!!parentPackageId || onlyFavorite),
-  })
-  const descendantQuery = useInfiniteQuery<CatalogItemsDto['items'], Error>({
+  const catalogQuery = useInfiniteQuery<CatalogItemsDto['items'], Error>({
     queryKey: [LIBRARIES_QUERY_KEY, 'paged', options],
-    queryFn: ({ pageParam = 0, signal }) => getCatalogPage(options, pageParam, CATALOG_PAGE_SIZE, signal),
-    getNextPageParam: (lastPage, pages) => (lastPage.length === CATALOG_PAGE_SIZE ? pages.length : undefined),
-    enabled: enabled && withDescendants,
+    queryFn: ({ pageParam = 0, signal }) => getCatalogPage(options, pageParam, DEFAULT_PAGE_SIZE, signal),
+    getNextPageParam: (lastPage, pages) => (lastPage.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
+    enabled: enabled && (!!parentPackageId || !!onlyFavorite),
   })
-  const descendantLibraries = useMemo(
-    () => (descendantQuery.data ? toLibraryCatalogItems(descendantQuery.data.pages.flat()) : EMPTY_LIBRARIES),
-    [descendantQuery.data],
+  const libraries = useMemo(
+    () => (catalogQuery.data ? toLibraryCatalogItems(catalogQuery.data.pages.flat()) : EMPTY_LIBRARIES),
+    [catalogQuery.data],
   )
-  const { fetchNextPage } = descendantQuery
+  const { fetchNextPage, refetch } = catalogQuery
   const loadNextPage = useCallback(() => {
     void fetchNextPage({ cancelRefetch: false })
   }, [fetchNextPage])
 
   return {
-    libraries: withDescendants ? descendantLibraries : data?.libraries ?? EMPTY_LIBRARIES,
+    libraries: libraries,
     groups: withDescendants ? groups : EMPTY_GROUPS,
-    isLoading: withDescendants ? descendantQuery.isInitialLoading : isInitialLoading,
-    error: withDescendants ? descendantQuery.error : error,
+    isLoading: catalogQuery.isInitialLoading,
+    error: catalogQuery.error,
     groupsError: enabled && withDescendants ? groupsError : null,
-    hasNextPage: enabled && withDescendants && !!descendantQuery.hasNextPage,
-    isFetching: withDescendants && descendantQuery.isFetching,
+    hasNextPage: enabled && !!catalogQuery.hasNextPage,
+    isFetching: catalogQuery.isFetching,
     fetchNextPage: loadNextPage,
+    refetch: () => { void refetch() },
   }
 }
 
@@ -127,7 +127,7 @@ async function getCatalogPage({
 }: LibrariesOptions, page: number, limit: number, signal?: AbortSignal): Promise<CatalogItemsDto['items']> {
   const query = new URLSearchParams({
     kind: CatalogItemKinds.LIBRARY,
-    language: 'java',
+    language: LibraryLanguages.JAVA,
     textFilter: textFilter,
     onlyFavorite: String(onlyFavorite),
     limit: String(limit),
@@ -142,10 +142,10 @@ async function getCatalogPage({
   if (lastReleaseVersionDetails) {
     query.set('lastReleaseVersionDetails', 'true')
   }
-  const result = await requestJsonWithError<CatalogItemsDto>(
+  const result = await portalRequestJson<CatalogItemsDto>(
     `/catalog?${query}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
   return result.items
@@ -161,7 +161,7 @@ async function getDescendantGroups(parentPackageId: Key, signal?: AbortSignal): 
       showParents: 'true',
       showAllDescendants: 'true',
     })
-    const result = await requestJsonWithError<PackagesDto>(`/packages?${query}`, { method: 'GET' }, {}, signal)
+    const result = await portalRequestJson<PackagesDto>(`/packages?${query}`, { method: 'GET' }, { suppressGlobalError: true }, signal)
     return toPackages(result)
   }, signal)
 }

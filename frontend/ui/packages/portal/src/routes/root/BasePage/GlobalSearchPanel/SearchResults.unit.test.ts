@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Button, type ButtonProps } from '@mui/material'
 
-import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
 import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
 import { useJavaClassesGlobalSearch } from './api/useJavaClassesGlobalSearch'
@@ -23,7 +23,7 @@ jest.mock('./GlobalSearchTextProvider', () => ({
   useSetGlobalSearchText: () => jest.fn(),
   useSetGlobalSearchActiveTab: () => jest.fn(),
 }))
-jest.mock('@portal/routes/root/useLibrariesEnabled', () => ({ useLibrariesEnabled: jest.fn() }))
+jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: jest.fn() }))
 jest.mock('./api/useLibrariesGlobalSearch', () => ({ useLibrariesGlobalSearch: jest.fn() }))
 jest.mock('./api/useJavaClassesGlobalSearch', () => ({ useJavaClassesGlobalSearch: jest.fn() }))
 jest.mock('./useOperationsGlobalSearch', () => ({ useOperationsGlobalSearch: jest.fn() }))
@@ -59,7 +59,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockWorkspace = 'workspace'
   mockFiltersApplied = false
-  jest.mocked(useLibrariesEnabled).mockReturnValue(true)
+  jest.mocked(useLibrariesBackendEnabled).mockReturnValue(true)
   jest.mocked(useGlobalSearchText).mockReturnValue('Example')
   jest.mocked(useOperationsGlobalSearch).mockReturnValue([{ contractElements: [] }, false, jest.fn(), false, false])
   jest.mocked(useLibrariesGlobalSearch).mockReturnValue(createSearchResult())
@@ -69,7 +69,7 @@ beforeEach(() => {
 // Disabling libraries redirects either library tab to operations and disables both library search hooks.
 test.each(['libraries', 'java-api'] as const)('falls back to operations when %s is disabled', tab => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue(tab)
-  jest.mocked(useLibrariesEnabled).mockReturnValue(false)
+  jest.mocked(useLibrariesBackendEnabled).mockReturnValue(false)
   const markup = renderToStaticMarkup(createElement(SearchResults))
   expect(markup).not.toContain('LibrariesTabButton')
   expect(markup).not.toContain('JavaApiTabButton')

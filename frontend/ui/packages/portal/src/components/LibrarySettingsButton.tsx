@@ -1,11 +1,12 @@
 import { Button, IconButton, Tooltip } from '@mui/material'
 import type { FC } from 'react'
-import { generatePath, NavLink, useLocation } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
 
-import { GENERAL_PAGE, LIBRARY_SETTINGS_PAGE_PATH_PATTERN } from '@portal/routes'
+import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import { GENERAL_PAGE } from '@portal/routes'
 import { useSetBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 
 type LibrarySettingsButtonProps = { libraryId: Key; visible?: boolean }
@@ -13,9 +14,7 @@ type LibrarySettingsButtonProps = { libraryId: Key; visible?: boolean }
 export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryId, visible = false }) => {
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
-  const settingsPath = generatePath(`${LIBRARY_SETTINGS_PAGE_PATH_PATTERN}${GENERAL_PAGE}`, {
-    libraryId: libraryId,
-  })
+  const settingsPath = getLibrarySettingsPath(libraryId, GENERAL_PAGE)
   const rememberLocation = (): void =>
     setBackwardLocation(previous => ({ ...previous, fromLibrarySettings: { pathname, search } }))
 

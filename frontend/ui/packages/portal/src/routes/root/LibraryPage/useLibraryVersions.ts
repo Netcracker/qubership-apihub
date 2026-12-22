@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import {
   type LibraryVersion,
   type LibraryVersionDto,
@@ -19,8 +20,7 @@ import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/Library
 import { useRemoveLibraryAvailableVersions } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { useInvalidateLibraries } from '@portal/routes/root/useLibraries'
 import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
-import { fetchAllPages } from '@portal/utils/pagination'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { DEFAULT_PAGE_SIZE, fetchAllPages } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
 const EMPTY_VERSIONS: LibraryVersion[] = []
@@ -77,11 +77,11 @@ type DeleteLibraryVersionResult = {
 
 export const libraryVersionsQueryKey = (
   libraryId: Key,
-): readonly ['library-versions', Key] => ['library-versions', libraryId]
+) => [...libraryQueryKey(libraryId), 'versions'] as const
 
 export const libraryVersionQueryPrefix = (
   libraryId: Key,
-): readonly ['library-version', Key] => ['library-version', libraryId]
+) => [...libraryQueryKey(libraryId), 'version'] as const
 
 export function useLibraryVersions(libraryId: Key, enabled = true): LibraryVersionsResult {
   const { data, isInitialLoading, error } = useQuery<LibraryVersions, Error>({
@@ -99,7 +99,7 @@ export function usePagedLibraryVersions({
   textFilter = '',
   sortBy = LibraryVersionSortBy.CREATED_AT,
   sortOrder = LibraryVersionSortOrder.DESC,
-  limit = 100,
+  limit = DEFAULT_PAGE_SIZE,
   enabled = true,
 }: PagedLibraryVersionsOptions): PagedLibraryVersionsResult {
   const { data, isInitialLoading, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useInfiniteQuery<
@@ -116,7 +116,7 @@ export function usePagedLibraryVersions({
         sortOrder: sortOrder,
         page: pageParam,
         limit: limit,
-      }, signal, requestJsonWithError),
+      }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.versions.length === limit ? allPages.length : undefined),
     enabled: enabled && !!libraryId,
   })
@@ -194,7 +194,7 @@ async function updateLibraryVersion(
   const result = await portalRequestJson<LibraryVersionDto>(
     `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}`,
     { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
   )
   return toLibraryVersion(result)
 }
@@ -203,13 +203,13 @@ async function deleteLibraryVersion(libraryId: Key, version: string): Promise<vo
   return portalRequestVoid(
     `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}`,
     { method: 'DELETE' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
   )
 }
 
 async function getLibraryVersions(libraryId: Key, signal?: AbortSignal): Promise<LibraryVersions> {
   const versions = await fetchAllPages(async (page, limit) => {
-    const result = await getLibraryVersionsPage({ libraryId, page, limit }, signal, portalRequestJson)
+    const result = await getLibraryVersionsPage({ libraryId, page, limit }, signal)
     return result.versions
   }, signal)
   return { versions: versions.map(toLibraryVersion) }
@@ -218,7 +218,6 @@ async function getLibraryVersions(libraryId: Key, signal?: AbortSignal): Promise
 async function getLibraryVersionsPage(
   { libraryId, status, textFilter, sortBy, sortOrder, page, limit }: LibraryVersionsPageOptions,
   signal: AbortSignal | undefined,
-  request: typeof requestJsonWithError,
 ): Promise<LibraryVersionsDto> {
   const query = new URLSearchParams({ limit: String(limit), page: String(page) })
   if (status) {
@@ -233,10 +232,10 @@ async function getLibraryVersionsPage(
   if (sortOrder) {
     query.set('sortOrder', sortOrder)
   }
-  return request<LibraryVersionsDto>(
+  return portalRequestJson<LibraryVersionsDto>(
     `/libraries/${encodeURIComponent(libraryId)}/versions?${query}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }
@@ -249,7 +248,7 @@ async function getLibraryVersion(
   const result = await portalRequestJson<LibraryVersionDto>(
     `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(versionId)}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true },
+    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true, suppressGlobalError: true },
     signal,
   )
   return toLibraryVersion(result)

@@ -2,21 +2,21 @@ import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded'
 import { Alert, MenuItem, styled, TextField, Typography } from '@mui/material'
 import { type FC, useEffect, useRef } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { generatePath, Link } from 'react-router'
+import { Link } from 'react-router'
 
 import {
-  BaseDialogForm,
-  type BaseDialogFormProps,
-  type BaseDialogFormValues,
-} from '@netcracker/qubership-apihub-ui-shared/components/Forms/BaseDialogForm'
+  CatalogItemDialogForm,
+  type CatalogItemDialogFormProps,
+  type CatalogItemDialogFormValues,
+} from '@netcracker/qubership-apihub-ui-shared/components/Forms/CatalogItemDialogForm'
 import { type Package, PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import { LIBRARY_ERROR_MESSAGES, LibraryErrorCodes, type MavenLibraryCreateDto } from '@portal/entities/libraries'
+import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import { LIBRARY_ERROR_MESSAGES, LibraryErrorCodes, LibraryLanguages, type MavenLibraryCreateDto } from '@portal/entities/libraries'
 import { useLibraryRepositories } from '@portal/routes/root/useLibraryRepositories'
-import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 
-type LibraryDialogFormValues = BaseDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
+type LibraryDialogFormValues = CatalogItemDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
 
 const LIBRARY_ERROR_FIELDS: ReadonlyMap<string, 'coordinates' | 'repository'> = new Map([
   [LibraryErrorCodes.ALREADY_EXISTS, 'coordinates'],
@@ -26,7 +26,7 @@ const LIBRARY_ERROR_FIELDS: ReadonlyMap<string, 'coordinates' | 'repository'> = 
 
 type LibraryDialogFormProps =
   & Omit<
-    BaseDialogFormProps,
+    CatalogItemDialogFormProps,
     'onSubmit' | 'title' | 'showParent' | 'children' | 'formError' | 'submitError' | 'submitDisabled'
   >
   & {
@@ -89,7 +89,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
 
   return (
     <FormProvider {...form}>
-      <BaseDialogForm
+      <CatalogItemDialogForm
         {...props}
         title="Create Library"
         parentPackage={parentPackage}
@@ -100,7 +100,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
           onSubmit({
             alias: value.alias,
             name: value.name,
-            language: 'java',
+            language: LibraryLanguages.JAVA,
             parentPackageId: value.parentGroup,
             description: value.description,
             // TODO(libraries-backend): The service rejects "none" with 400 4005 (its role catalogue leaves it out),
@@ -122,7 +122,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
                 <>
                   Duplicate Maven coordinates. Library{' '}
                   <Link
-                    to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: libraryId })}
+                    to={getLibraryPath(libraryId)}
                     data-testid="ExistingLibraryLink"
                   >
                     {libraryId}
@@ -174,7 +174,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
             />
           )
         })}
-      </BaseDialogForm>
+      </CatalogItemDialogForm>
     </FormProvider>
   )
 }

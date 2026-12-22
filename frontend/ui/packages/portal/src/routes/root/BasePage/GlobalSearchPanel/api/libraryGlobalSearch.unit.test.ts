@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import type { CatalogItemsDto, JavaClassSearchResultsDto } from '@portal/entities/libraries'
-import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { useJavaClassesGlobalSearch } from './useJavaClassesGlobalSearch'
@@ -24,7 +24,7 @@ jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   handleAuthentication: jest.fn(),
   isTokenRefreshed: () => false,
 }))
-jest.mock('@portal/routes/root/useLibrariesEnabled', () => ({ useLibrariesEnabled: jest.fn() }))
+jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: jest.fn() }))
 jest.mock('@portal/utils/requests', () => ({
   LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
   portalRequestJson: jest.fn(),
@@ -35,7 +35,7 @@ type SearchOptions = UseInfiniteQueryOptions<SearchPage, Error>
 
 beforeEach(() => {
   jest.clearAllMocks()
-  jest.mocked(useLibrariesEnabled).mockReturnValue(true)
+  jest.mocked(useLibrariesBackendEnabled).mockReturnValue(true)
   jest.mocked(useInfiniteQuery).mockReturnValue(
     new InfiniteQueryObserver(new QueryClient(), { queryKey: ['idle'], enabled: false }).getCurrentResult(),
   )
@@ -148,7 +148,7 @@ describe.each(searches)('$name global search', ({ field, path, hook, item }) => 
           page: String(index),
         })
         expect(init).toEqual({ method: 'GET' })
-        expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH, customErrorHandler: expect.any(Function) })
+        expect(requestOptions).toEqual({ basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true })
         expect(signal).toBeInstanceOf(AbortSignal)
       }
     } finally {
@@ -176,7 +176,7 @@ describe.each(searches)('$name global search', ({ field, path, hook, item }) => 
     { name: 'the search text is blank', enabled: true, textFilter: '   ', backendEnabled: true },
     { name: 'the search text is empty', enabled: true, textFilter: '', backendEnabled: true },
   ])('disables requests when $name', async ({ enabled, textFilter, backendEnabled }) => {
-    jest.mocked(useLibrariesEnabled).mockReturnValue(backendEnabled)
+    jest.mocked(useLibrariesBackendEnabled).mockReturnValue(backendEnabled)
     await expectDisabled(getOptions({ workspace: 'w', textFilter: textFilter, enabled: enabled }))
   })
 

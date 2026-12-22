@@ -4,25 +4,9 @@ import { useCallback } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { MavenLibraryCreateDto, MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
-import { AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useAvailableLibraryRoles'
-import { LIBRARY_MEMBERS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/UserLibraryAccessControlSettingsTab/useLibraryMembers'
-import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryChangesQueryKeys'
-import { COMPARISON_LIBRARIES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useComparisonLibraries'
-import {
-  CHANGES_QUERY_KEY,
-  SUMMARY_QUERY_KEY,
-} from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryChanges'
-import { CLASSES_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryClasses'
-import { LIBRARY_CLASS_QUERY_KEY } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
-import {
-  LIBRARY_ACTIVITY_HISTORY_QUERY_KEY,
-  useInvalidateLibraryActivityHistory,
-} from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
-import { libraryAvailableVersionsQueryPrefix } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
-import { libraryVersionQueryPrefix, libraryVersionsQueryKey } from '@portal/routes/root/LibraryPage/useLibraryVersions'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { COMPARISON_LIBRARIES_QUERY_KEY, libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
+import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
-import { LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY } from './LibraryPage/api/usePublishLibraryVersion'
 import { useInvalidateLibraries } from './useLibraries'
 
 type LibraryResult = {
@@ -71,10 +55,6 @@ type CreateLibraryResult = {
   error: Error | null
   clearError: () => void
 }
-
-const libraryQueryKey = (
-  libraryId: Key | undefined,
-): readonly ['library', Key | undefined] => ['library', libraryId]
 
 const selectLibrary = (data: MavenLibraryDto): MavenLibraryDto => ({
   ...data,
@@ -178,28 +158,13 @@ export function useDisfavorLibrary(): DisfavorLibraryResult {
 export function useInvalidateLibrary(): InvalidateLibrary {
   const queryClient = useQueryClient()
   return useCallback(async libraryId => {
-    await queryClient.invalidateQueries({ queryKey: libraryQueryKey(libraryId) })
-    queryClient.removeQueries({ queryKey: libraryQueryKey(libraryId), type: 'inactive' })
+    await queryClient.invalidateQueries({ queryKey: libraryQueryKey(libraryId), exact: true })
+    queryClient.removeQueries({ queryKey: libraryQueryKey(libraryId), exact: true, type: 'inactive' })
   }, [queryClient])
 }
 
 export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {
-  const queryKeys = [
-    libraryQueryKey(libraryId),
-    [LIBRARY_ACTIVITY_HISTORY_QUERY_KEY, libraryId],
-    libraryVersionsQueryKey(libraryId),
-    libraryVersionQueryPrefix(libraryId),
-    libraryAvailableVersionsQueryPrefix(libraryId),
-    [CLASSES_QUERY_KEY, libraryId],
-    [LIBRARY_CLASS_QUERY_KEY, libraryId],
-    [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
-    [CHANGES_QUERY_KEY, libraryId],
-    [SUMMARY_QUERY_KEY, libraryId],
-    [LIBRARY_MEMBERS_QUERY_KEY, libraryId],
-    [AVAILABLE_ROLES_FOR_LIBRARY_QUERY_KEY, libraryId],
-    [LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, libraryId],
-  ]
-  queryKeys.forEach(queryKey => client.removeQueries({ queryKey }))
+  client.removeQueries({ queryKey: libraryQueryKey(libraryId) })
 }
 
 async function favorLibrary(libraryId: Key): Promise<void> {
@@ -217,19 +182,19 @@ async function disfavorLibrary(libraryId: Key): Promise<void> {
 }
 
 async function createLibrary(value: MavenLibraryCreateDto): Promise<MavenLibraryDto> {
-  return requestJsonWithError<MavenLibraryDto>('/libraries', {
+  return portalRequestJson<MavenLibraryDto>('/libraries', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
-  }, { basePath: LIBRARIES_API_BASE_PATH })
+  }, { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true })
 }
 
 async function updateLibrary(libraryId: Key, value: MavenLibraryUpdateDto): Promise<MavenLibraryDto> {
-  return requestJsonWithError<MavenLibraryDto>(`/libraries/${encodeURIComponent(libraryId)}`, {
+  return portalRequestJson<MavenLibraryDto>(`/libraries/${encodeURIComponent(libraryId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
-  }, { basePath: LIBRARIES_API_BASE_PATH })
+  }, { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true })
 }
 
 async function deleteLibrary(libraryId: Key): Promise<void> {

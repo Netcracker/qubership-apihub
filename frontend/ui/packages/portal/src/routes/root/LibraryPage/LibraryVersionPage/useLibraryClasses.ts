@@ -3,12 +3,11 @@ import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import type { LibraryClassDto, LibraryClassesDto, LibraryClassKind } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-export const CLASSES_QUERY_KEY = 'library-classes'
-const PAGE_SIZE = 100
 
 type LibraryClassFilters = {
   textFilter?: string
@@ -35,7 +34,7 @@ export function useLibraryClassPages(
     LibraryClassesDto,
     Error
   >({
-    queryKey: [CLASSES_QUERY_KEY, libraryId, version, 'pages', textFilter, kinds],
+    queryKey: [...libraryQueryKey(libraryId), 'classes', version, 'pages', textFilter, kinds],
     queryFn: ({ pageParam = 0, signal }) =>
       getLibraryClasses(
         libraryId!,
@@ -46,7 +45,7 @@ export function useLibraryClassPages(
       ),
     enabled: !!libraryId && !!version,
     staleTime: Infinity,
-    getNextPageParam: (lastPage, allPages) => (lastPage.classes.length === PAGE_SIZE ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage.classes.length === DEFAULT_PAGE_SIZE ? allPages.length : undefined),
   })
   const classes = useMemo(() => data?.pages.flatMap(page => page.classes), [data])
   return {
@@ -62,7 +61,7 @@ export function useLibraryClassPages(
 export function useInvalidateLibraryClasses(): InvalidateLibraryClasses {
   const queryClient = useQueryClient()
   return useCallback(async libraryId => {
-    const queryKey = [CLASSES_QUERY_KEY, libraryId]
+    const queryKey = [...libraryQueryKey(libraryId), 'classes']
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
     queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' })
     await queryClient.invalidateQueries({ queryKey })
@@ -77,16 +76,16 @@ async function getLibraryClasses(
   { textFilter, kinds }: LibraryClassFilters = {},
 ): Promise<LibraryClassesDto> {
   const query = new URLSearchParams()
-  query.set('limit', String(PAGE_SIZE))
+  query.set('limit', String(DEFAULT_PAGE_SIZE))
   query.set('page', String(page))
   if (textFilter) {
     query.set('textFilter', textFilter)
   }
   kinds?.forEach(kind => query.append('kind', kind))
-  return requestJsonWithError<LibraryClassesDto>(
+  return portalRequestJson<LibraryClassesDto>(
     `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/classes?${query}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }

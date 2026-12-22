@@ -2,6 +2,7 @@ import { Box, Button, styled, Typography } from '@mui/material'
 import { type FC, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { LayoutWithToolbar } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithToolbar'
@@ -23,6 +24,7 @@ export const LibraryPage: FC = () => {
   const [isPublishOpen, setPublishOpen] = useState(false)
   const { libraryId } = useParams()
   const { library, isLoading, error } = useLibrary(libraryId)
+  useDocumentTitle([library?.name])
   const { versions, isLoading: areVersionsLoading, error: versionsError } = usePagedLibraryVersions({
     libraryId: libraryId ?? '',
     limit: 1,

@@ -1,6 +1,7 @@
 import { type FC, memo, type ReactNode } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { LayoutWithTabs } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithTabs'
@@ -16,6 +17,7 @@ import {
 } from '@portal/routes'
 import { useLibrary } from '@portal/routes/root/useLibrary'
 import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+
 import { getPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryVersionPath, type LibraryVersionPageProps, type LibraryVersionPageRoute } from './libraryVersion'
 import { LibraryChangesTab } from './LibraryChangesTab'
@@ -28,6 +30,7 @@ export const LibraryVersionPage: FC = memo(() => {
   const { libraryId = '', versionId = '', '*': tab = '' } = useParams()
   const [menuItem, sidebarItem] = useActiveTabs()
   const { library, isLoading, error } = useLibrary(libraryId)
+  useDocumentTitle([library?.name, versionId])
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
 
   if (isLoading || isVersionLoading) {

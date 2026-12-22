@@ -36,7 +36,7 @@ export const LIBRARY_ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
 export type MavenLibraryCreateDto = Readonly<{
   alias: string
   name: string
-  language: 'java'
+  language: typeof LibraryLanguages.JAVA
   repository: string
   coordinates: Readonly<{
     groupId: string
@@ -61,7 +61,9 @@ export type MavenLibraryDto =
 
 export type MavenLibraryUpdateDto = Partial<Pick<MavenLibraryCreateDto, 'name' | 'description' | 'defaultRole'>>
 
-type LibraryLanguage = 'java' | 'go' | 'js'
+export const LibraryLanguages = { JAVA: 'java', GO: 'go', JS: 'js' } as const
+
+type LibraryLanguage = typeof LibraryLanguages[keyof typeof LibraryLanguages]
 
 export const CatalogItemKinds = {
   LIBRARY: 'library',

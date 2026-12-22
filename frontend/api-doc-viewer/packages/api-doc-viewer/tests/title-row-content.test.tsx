@@ -11,6 +11,14 @@ jest.mock("../src/components/shared-components/TitleRow/TitleRow.css", () => ({}
 jest.mock("../src/components/shared-components/TextValue/TextValue.css", () => ({}))
 
 describe("TitleRowContent", () => {
+  beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  })
+
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT")
+  })
+
   // Disabling header values hides JSX and callback content without invoking the callback.
   it.each([
     ["element", "ReactNode"],
@@ -35,14 +43,6 @@ describe("TitleRowContent", () => {
     } finally {
       act(() => root.unmount())
     }
-  })
-
-  beforeAll(() => {
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  })
-
-  afterAll(() => {
-    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT")
   })
 
   // Memoization must preserve heading updates on the same mounted component.

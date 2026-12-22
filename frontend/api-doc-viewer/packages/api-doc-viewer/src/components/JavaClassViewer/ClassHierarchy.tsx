@@ -38,13 +38,13 @@ export const ClassHierarchy: FC<ClassHierarchyProps> = memo<ClassHierarchyProps>
     >
       {normalizedSuperclass && (
         <div data-testid="java-class-extends" className={cn('flex items-baseline gap-2 min-w-0')}>
-          <span className={cn('java-class-hierarchy-label')}>{JAVA_API_HIERARCHY_LABEL_EXTENDS}:</span>
+          <span className={cn('java-class-hierarchy-label additional-info-row-label')}>{JAVA_API_HIERARCHY_LABEL_EXTENDS}:</span>
           <span className={cn('java-class-hierarchy-values min-w-0')}><TypeReference type={normalizedSuperclass} /></span>
         </div>
       )}
       {normalizedInterfaces.length > 0 && (
         <div data-testid="java-class-interfaces" className={cn('flex items-baseline gap-2 min-w-0')}>
-          <span className={cn('java-class-hierarchy-label')}>{interfacesLabel}:</span>
+          <span className={cn('java-class-hierarchy-label additional-info-row-label')}>{interfacesLabel}:</span>
           <span className={cn('java-class-hierarchy-values min-w-0')}>
             {normalizedInterfaces.map((iface, index) => (
               <Fragment key={iface}>{index > 0 && ', '}<TypeReference type={iface} /></Fragment>

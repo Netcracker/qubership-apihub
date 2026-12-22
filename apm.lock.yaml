@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-15T17:56:11.565092+00:00'
+generated_at: '2026-12-22T09:58:27.800763+00:00'
 apm_version: 0.39.2
 manifest_targets:
 - agent-skills
@@ -236,15 +236,15 @@ dependencies:
   - .claude/skills/api-doc-viewer-authoring/refactoring-notes.md
   - .cursor/rules/api-doc-viewer-authoring.mdc
   deployed_file_hashes:
-    .agents/skills/api-doc-viewer-authoring/SKILL.md: sha256:0bce57fdda3e7335942439076a00772c2ba330c9f5c48d3c675bb0c249ed7d99
+    .agents/skills/api-doc-viewer-authoring/SKILL.md: sha256:08af607ce18517de69b137d2fd465b46c8cc9c0dc68d0f6aad03634eb0135b16
     .agents/skills/api-doc-viewer-authoring/refactoring-notes.md: sha256:6e03682401012b6133d38621a31e35644cdd7970f62827295ef1d64e6d2b40e5
     .claude/rules/api-doc-viewer-authoring.md: sha256:77d745d1a570e5e2080795f1721d40dc97a2684c0c6d3f620de96d061086f406
-    .claude/skills/api-doc-viewer-authoring/SKILL.md: sha256:0bce57fdda3e7335942439076a00772c2ba330c9f5c48d3c675bb0c249ed7d99
+    .claude/skills/api-doc-viewer-authoring/SKILL.md: sha256:08af607ce18517de69b137d2fd465b46c8cc9c0dc68d0f6aad03634eb0135b16
     .claude/skills/api-doc-viewer-authoring/refactoring-notes.md: sha256:6e03682401012b6133d38621a31e35644cdd7970f62827295ef1d64e6d2b40e5
     .cursor/rules/api-doc-viewer-authoring.mdc: sha256:17c23a846bf33344970f822081b12d554c2a3f6bd1e240e8b29c4b6fdd6db481
   source: local
   local_path: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: sha256:66f306e3555ff2c5d732170c800692850d3d62608e49b0bb1d04fb5ef94db610
+  content_hash: sha256:f9b43dbf91a015527e388df5574608a5006877aab49903b28aa49867335dd9c8
 - repo_url: _local/api-doc-viewer-baseline-comparison
   name: api-doc-viewer-baseline-comparison
   version: 1.0.0
@@ -2073,7 +2073,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: sha256:0bce57fdda3e7335942439076a00772c2ba330c9f5c48d3c675bb0c249ed7d99
+  content_hash: sha256:08af607ce18517de69b137d2fd465b46c8cc9c0dc68d0f6aad03634eb0135b16
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/api-doc-viewer-authoring/refactoring-notes.md
@@ -4746,7 +4746,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-authoring
-  content_hash: sha256:0bce57fdda3e7335942439076a00772c2ba330c9f5c48d3c675bb0c249ed7d99
+  content_hash: sha256:08af607ce18517de69b137d2fd465b46c8cc9c0dc68d0f6aad03634eb0135b16
 - kind: project-relative
   target: claude
   value: .claude/skills/api-doc-viewer-authoring/refactoring-notes.md

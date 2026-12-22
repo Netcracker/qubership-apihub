@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { COMPARISON_LIBRARIES_QUERY_KEY } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import {
   CatalogItemKinds,
   type CatalogItemsDto,
   type LibraryCatalogItem,
+  LibraryLanguages,
   toLibraryCatalogItems,
 } from '@portal/entities/libraries'
 import { fetchAllPages } from '@portal/utils/pagination'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-export const COMPARISON_LIBRARIES_QUERY_KEY = ['libraries', 'comparison'] as const
 const EMPTY_LIBRARIES: LibraryCatalogItem[] = []
 
 type ComparisonLibrariesResult = { libraries: LibraryCatalogItem[]; isLoading: boolean; error: Error | null }
@@ -25,10 +25,10 @@ export function useComparisonLibraries(): ComparisonLibrariesResult {
 
 async function getComparisonLibraries(signal?: AbortSignal): Promise<LibraryCatalogItem[]> {
   const items = await fetchAllPages(async (page, limit) => {
-    const result = await requestJsonWithError<CatalogItemsDto>(
-      `/catalog?kind=${CatalogItemKinds.LIBRARY}&language=java&limit=${limit}&page=${page}`,
+    const result = await portalRequestJson<CatalogItemsDto>(
+      `/catalog?kind=${CatalogItemKinds.LIBRARY}&language=${LibraryLanguages.JAVA}&limit=${limit}&page=${page}`,
       { method: 'GET' },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       signal,
     )
     return result.items

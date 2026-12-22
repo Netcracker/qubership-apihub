@@ -15,9 +15,16 @@ import type { Role } from '@netcracker/qubership-apihub-ui-shared/types/roles'
 import type { User } from '@netcracker/qubership-apihub-ui-shared/types/user'
 
 import { useEventBus } from '@portal/routes/EventBusProvider'
-import type {
-  ChangeRoleAction,
-  PackageMember,
+import {
+  useShowErrorNotification,
+  useShowInfoNotification,
+  useShowSuccessNotification,
+} from '@portal/routes/root/BasePage/Notification'
+import {
+  ADD_CHANGE_ROLE_ACTION,
+  type ChangeRoleAction,
+  type PackageMember,
+  REMOVE_CHANGE_ROLE_ACTION,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
 import { UserAccessControlTable } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserAccessControlTable'
 import { UserRolesDialog } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserRolesDialog'
@@ -74,32 +81,62 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
     const [addLibraryMembers] = useAddLibraryMembers()
     const [deleteLibraryMember, isDeletingLibraryMember] = useDeleteLibraryMember()
     const [changeLibraryMemberRole] = useChangeLibraryMemberRole()
-    const handleDeleteMember = useCallback((member: PackageMember) => {
-      deleteLibraryMember({
-        libraryId: library.libraryId,
-        userId: member.user.id,
-        userName: member.user.name ?? '',
-      })
-    }, [deleteLibraryMember, library.libraryId])
-    const handleChangeRole = useCallback((member: PackageMember, role: Role, action: ChangeRoleAction) => {
-      changeLibraryMemberRole({
-        libraryId: library.libraryId,
-        userId: member.user.id,
-        roleId: role.key,
-        action: action,
-      })
-    }, [changeLibraryMemberRole, library.libraryId])
-    const handleAddLibraryMembers = useCallback((users: User[], roles: Role[]) => {
-      const emails = users.map(user => user.email?.trim()).filter((email): email is string => Boolean(email))
-      if (!emails.length || !roles?.length) {
+    const showSuccess = useShowSuccessNotification()
+    const showInfo = useShowInfoNotification()
+    const showError = useShowErrorNotification()
+    const { libraryId } = library
+    const handleDeleteMember = useCallback(async (member: PackageMember) => {
+      try {
+        await deleteLibraryMember({ libraryId: libraryId, userId: member.user.id })
+        showSuccess({ message: `Library member ${member.user.name ?? ''} has been deleted` })
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to delete the library member' })
+      }
+    }, [deleteLibraryMember, libraryId, showError, showSuccess])
+    const handleChangeRole = useCallback(async (member: PackageMember, role: Role, action: ChangeRoleAction) => {
+      const change = { libraryId: libraryId, userId: member.user.id, roleId: role.key, action: action }
+      try {
+        await changeLibraryMemberRole(change)
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to change the library member role' })
         return
       }
-      addLibraryMembers({
-        libraryId: library.libraryId,
-        emails: emails,
-        roleIds: roles.map(role => role.key),
+
+      let undoStarted = false
+      showInfo({
+        message: 'The change has been saved',
+        button: {
+          title: 'Undo',
+          onClick: async () => {
+            if (undoStarted) {
+              return
+            }
+            undoStarted = true
+            try {
+              await changeLibraryMemberRole({
+                ...change,
+                action: action === ADD_CHANGE_ROLE_ACTION ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION,
+              })
+            } catch (error) {
+              undoStarted = false
+              showError({ message: error instanceof Error ? error.message : 'Unable to undo the role change' })
+            }
+          },
+        },
       })
-    }, [addLibraryMembers, library.libraryId])
+    }, [changeLibraryMemberRole, libraryId, showError, showInfo])
+    const handleAddLibraryMembers = useCallback(async (users: User[], roles: Role[]) => {
+      const emails = users.map(user => user.email?.trim()).filter((email): email is string => Boolean(email))
+      if (!emails.length || !roles.length) {
+        return
+      }
+      try {
+        await addLibraryMembers({ libraryId: libraryId, emails: emails, roleIds: roles.map(role => role.key) })
+        showSuccess({ message: 'Library members have been added' })
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to add library members' })
+      }
+    }, [addLibraryMembers, libraryId, showError, showSuccess])
 
     const canAddMember = hasUserAccessManagementPermission &&
       availableRoles.length > 0
@@ -149,7 +186,7 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
               {isLoading
                 ? <LoadingIndicator />
                 : (
-                  <Box marginTop="8px" marginBottom="16px" overflow="hidden" height="100%">
+                  <Box sx={{ mt: 1, mb: 2, overflow: 'hidden', height: '100%' }}>
                     <UserAccessControlTable
                       onDeleteMember={handleDeleteMember}
                       onChangeRole={handleChangeRole}

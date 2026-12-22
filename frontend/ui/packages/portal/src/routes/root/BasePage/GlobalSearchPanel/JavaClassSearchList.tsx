@@ -35,7 +35,7 @@ export const JavaClassSearchList: FC<JavaClassSearchListProps> = ({
   return (
     <SearchResultListRoot>
       {value.map(({ libraryId, version, classId, qualifiedName, packageName, kind, methodId, signature }) => (
-        <SearchResultRowRoot key={JSON.stringify([libraryId, version, classId, methodId, signature])} data-testid="SearchResultRow">
+        <SearchResultRowRoot key={`${libraryId}:${version}:${classId}:${methodId ?? ''}:${signature ?? ''}`} data-testid="SearchResultRow">
           <Marker mark={searchText}>
             <SearchResultRowSection>
               <JavaClassTitle>

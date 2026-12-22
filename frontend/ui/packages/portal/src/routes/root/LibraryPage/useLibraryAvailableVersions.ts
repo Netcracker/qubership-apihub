@@ -3,11 +3,11 @@ import { useCallback, useMemo } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import type { LibraryAvailableVersionsDto } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-const LIBRARY_AVAILABLE_VERSIONS_LIMIT = 100
 const EMPTY_VERSIONS: string[] = []
 
 type LibraryAvailableVersionsResult = {
@@ -20,15 +20,15 @@ type RemoveLibraryAvailableVersions = () => void
 
 export const libraryAvailableVersionsQueryPrefix = (
   libraryId: Key,
-): readonly ['library-available-versions', Key] => ['library-available-versions', libraryId]
+) => [...libraryQueryKey(libraryId), 'available-versions'] as const
 
 const libraryAvailableVersionsQueryKey = (
   libraryId: Key,
   textFilter: string,
-): readonly ['library-available-versions', Key, string] => [
+) => [
   ...libraryAvailableVersionsQueryPrefix(libraryId),
   textFilter,
-]
+] as const
 
 export function useLibraryAvailableVersions(libraryId: Key, textFilter: string): LibraryAvailableVersionsResult {
   const { data, isFetching, error } = useQuery<LibraryAvailableVersionsDto, Error>({
@@ -61,13 +61,13 @@ async function getLibraryAvailableVersions(
 ): Promise<LibraryAvailableVersionsDto> {
   const query = new URLSearchParams({
     textFilter: textFilter,
-    limit: String(LIBRARY_AVAILABLE_VERSIONS_LIMIT),
+    limit: String(DEFAULT_PAGE_SIZE),
     page: '0',
   })
-  return requestJsonWithError<LibraryAvailableVersionsDto>(
+  return portalRequestJson<LibraryAvailableVersionsDto>(
     `/libraries/${encodeURIComponent(libraryId)}/available-versions?${query}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }

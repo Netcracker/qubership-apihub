@@ -231,7 +231,7 @@ export class JavaApiSpecTransformer {
       }
     })
 
-    sections.forEach(members => members.sort(compareMembers))
+    sections.forEach(members => members.sort(JavaApiSpecTransformer.compareMembers))
 
     return { classValue, sections }
   }
@@ -245,14 +245,14 @@ export class JavaApiSpecTransformer {
         return []
       }
       return artifact.changes.flatMap((element: unknown, index) => {
-        if (!isJdiffElement(element)) {
+        if (!JavaApiSpecTransformer.isJdiffElement(element)) {
           this.logger.warn(
             `${JAVA_API_LOG_PREFIX} Dropped invalid jdiff element at changes[${index}]: `
             + 'className must be non-empty, elementType must be a string, and status must be recognized',
           )
           return []
         }
-        return [normalizeJdiffElement(element)]
+        return [JavaApiSpecTransformer.normalizeJdiffElement(element)]
       })
     })
   }
@@ -270,7 +270,6 @@ export class JavaApiSpecTransformer {
     }
   }
 
-  // Same rule as libraries-backend severityOf (service/report_ingest.go), so the class view agrees with /changes
   private toSeverity(element: JdiffElement): JavaApiChangeSeverity | undefined {
     if (element.severity !== undefined) {
       return element.severity
@@ -320,38 +319,40 @@ export class JavaApiSpecTransformer {
       compatibility: this.toCompatibility(element),
     }
   }
+
+  private static isJdiffElement(value: unknown): value is JdiffRawElement {
+    return isObject(value)
+      && isString(value.className)
+      && value.className.trim().length > 0
+      && isString(value.elementType)
+      && isJdiffStatus(value.status)
+  }
+
+  private static normalizeJdiffElement(element: JdiffRawElement): JdiffElement {
+    return {
+      ...element,
+      changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
+      member: isString(element.member) ? element.member : undefined,
+      severity: isJavaApiChangeSeverity(element.severity) ? element.severity : undefined,
+      breaking: element.breaking === true,
+      binaryCompatible: typeof element.binaryCompatible === 'boolean' ? element.binaryCompatible : undefined,
+      sourceCompatible: typeof element.sourceCompatible === 'boolean' ? element.sourceCompatible : undefined,
+      details: isString(element.details) ? element.details : undefined,
+      semver: isString(element.semver) ? element.semver : undefined,
+      deprecated: element.deprecated === true,
+    }
+  }
+
+  private static compareMembers(a: JavaApiMemberNodeValue, b: JavaApiMemberNodeValue): number {
+    return a.name.localeCompare(b.name, 'en')
+      || (a.parameterTypes ?? []).join().localeCompare((b.parameterTypes ?? []).join(), 'en')
+      || a.signature.localeCompare(b.signature, 'en')
+  }
+
 }
 
 type JdiffRawElement = Record<PropertyKey, unknown> & {
   className: string
   elementType: string
   status: JdiffStatus
-}
-
-function isJdiffElement(value: unknown): value is JdiffRawElement {
-  return isObject(value)
-    && isString(value.className)
-    && value.className.trim().length > 0
-    && isString(value.elementType)
-    && isJdiffStatus(value.status)
-}
-
-function normalizeJdiffElement(element: JdiffRawElement): JdiffElement {
-  return {
-    ...element,
-    changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
-    member: isString(element.member) ? element.member : undefined,
-    severity: isJavaApiChangeSeverity(element.severity) ? element.severity : undefined,
-    breaking: element.breaking === true,
-    binaryCompatible: typeof element.binaryCompatible === 'boolean' ? element.binaryCompatible : undefined,
-    sourceCompatible: typeof element.sourceCompatible === 'boolean' ? element.sourceCompatible : undefined,
-    details: isString(element.details) ? element.details : undefined,
-    semver: isString(element.semver) ? element.semver : undefined,
-    deprecated: element.deprecated === true,
-  }
-}
-
-function compareMembers(a: JavaApiMemberNodeValue, b: JavaApiMemberNodeValue): number {
-  return a.name.localeCompare(b.name)
-    || (a.parameterTypes ?? []).join().localeCompare((b.parameterTypes ?? []).join())
 }

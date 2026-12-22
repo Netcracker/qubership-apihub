@@ -4,7 +4,7 @@ import { AdditionalInfoPiece } from '@apihub/components/shared-components/Additi
 import { AdditionalInfoRow } from '@apihub/components/shared-components/AdditionalInfoRow/AdditionalInfoRow'
 import { AdditionalInfoRowUsage } from '@apihub/components/shared-components/AdditionalInfoRow/types'
 import { JavaApiCompatibility } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/tree/node-value'
-import { FC, useCallback } from 'react'
+import { FC, useCallback, memo } from 'react'
 import { DEFAULT_LONG_TEXT_COLOR } from '../shared-components/TextRow/consts'
 import { TextRow } from '../shared-components/TextRow/TextRow'
 import { TextRowUsage } from '../shared-components/TextRow/types'
@@ -24,7 +24,7 @@ type ChangeInfoRowsProps = WithPrecededByProps & {
 // The jdiff details, change codes, and compatibility flags of a changed element, laid out like the
 // description and properties of a DDL column. An api-report compares a jar with itself, so its
 // unchanged elements render nothing.
-export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
+export const ChangeInfoRows: FC<ChangeInfoRowsProps> = memo((props) => {
   const { compatibility, [ATTRIBUTE_PRECEDED_BY]: precededBy = PrecededBy.PROPERTY_TABLE_ROW } = props
   const { details, changeTypes, binaryCompatible, sourceCompatible, semver } = compatibility ?? {}
 
@@ -109,4 +109,5 @@ export const ChangeInfoRows: FC<ChangeInfoRowsProps> = (props) => {
       )}
     </>
   )
-}
+})
+ChangeInfoRows.displayName = 'ChangeInfoRows'

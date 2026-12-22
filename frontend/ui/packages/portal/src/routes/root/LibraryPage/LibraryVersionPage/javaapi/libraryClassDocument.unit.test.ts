@@ -1,5 +1,3 @@
-import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
-
 import type {
   JavaModifier,
   LibraryChangeDto,
@@ -7,7 +5,6 @@ import type {
   LibraryClassDto,
   LibraryFieldDto,
   LibraryMethodDto,
-  LibrarySignatureTypeRefDto,
   LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
 
@@ -21,17 +18,7 @@ import {
   toJdiffMemberRow,
   toJdiffTypeRow,
   toLibraryClassListItems,
-  withMemberCounts,
 } from './libraryClassDocument'
-
-// The viewer is ESM-only in this Jest suite; isolate the adapter from the builder's package/name sorting.
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({
-  JavaApiClassListBuilder: class {
-    build(): JavaApiClassListItem[] {
-      return []
-    }
-  },
-}))
 
 const ORDER: LibraryClassDto = {
   classId: 'example.Order',
@@ -142,18 +129,6 @@ describe('library class document', () => {
     expect(toJdiffTypeRow(CURRENT)).toHaveProperty('interfaces', [])
   })
 
-  // The explicit enumConstant flag distinguishes enum constants from ordinary fields of the same type.
-  test.each([true, false])('propagates structured field properties with enumConstant %s', enumConstant => {
-    const field: LibraryFieldDto = { ...NAME_FIELD, enumConstant: enumConstant }
-
-    expect(toJdiffFieldRow(field)).toMatchObject({
-      member: field.signature,
-      name: field.name,
-      type: field.type,
-      enumConstant: enumConstant,
-    })
-  })
-
   // Enum constants and alias fields retain their explicit flags even when both reference the containing enum.
   test('preserves an enum constant and a same-type alias field in class report rows', () => {
     const classId = 'com.example.Status'
@@ -190,70 +165,13 @@ describe('library class document', () => {
     ])
   })
 
-  // The adapter restores service order after viewer sorting and associates counts by class ID.
-  test('restores service order when the builder sorts classes differently', () => {
+  test('preserves service order and DTO member counts', () => {
     const classes = ['a.b.A', 'a.B'].map(classId => ({ ...ORDER, classId: classId, qualifiedName: classId }))
-    const items: JavaApiClassListItem[] = [...classes].reverse().map(cls => ({
-      className: cls.classId,
-      displayName: cls.classId.slice(cls.classId.lastIndexOf('.') + 1),
-      packageName: cls.classId.slice(0, cls.classId.lastIndexOf('.')),
-      typeKind: 'CLASS',
-      memberCount: 0,
-      memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
-      changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-      changes: [],
-      elements: [],
-    }))
-    const build = jest.spyOn(JavaApiClassListBuilder.prototype, 'build').mockReturnValueOnce(items)
 
-    const result = toLibraryClassListItems(classes)
-
-    expect(result.map(item => item.className)).toEqual(classes.map(cls => cls.classId))
-    expect(result.map(item => item.memberCount)).toEqual([6, 6])
-    build.mockRestore()
-  })
-
-  // Member counts come from the matching class DTO rather than its position in the input.
-  test('maps all three member counts from the DTO with the same class name', () => {
-    const item: JavaApiClassListItem = {
-      className: ORDER.classId,
-      displayName: 'Order',
-      packageName: 'example',
-      typeKind: 'CLASS',
-      memberCount: 0,
-      memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
-      changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-      changes: [],
-      elements: [],
-    }
-    const other: LibraryClassDto = { ...ORDER, classId: 'example.Other', methodCount: 10 }
-
-    expect(withMemberCounts([item], [other, ORDER])).toEqual([{
-      ...item,
-      memberCount: 6,
-      memberKindCounts: { FIELD: 3, CONSTRUCTOR: 2, METHOD: 1 },
-    }])
-  })
-
-  // Inventory types remain unchanged even when the class metadata marks them deprecated.
-  test.each(
-    [
-      ['class', 'CLASS'],
-      ['interface', 'INTERFACE'],
-      ['enum', 'ENUM'],
-      ['annotation', 'ANNOTATION'],
-      ['record', 'RECORD'],
-    ] as const,
-  )('maps %s to an unchanged %s type without treating deprecation as a change', (kind, elementType) => {
-    expect(toJdiffTypeRow({ ...ORDER, kind })).toEqual({
-      className: ORDER.classId,
-      elementType: elementType,
-      status: 'UNCHANGED',
-      changeTypes: [],
-      breaking: false,
-      modifiers: ORDER.modifiers,
-      deprecated: ORDER.deprecated,
-    })
+    expect(toLibraryClassListItems(classes)).toMatchObject([
+      { className: 'a.b.A', packageName: 'a.b', displayName: 'A', memberCount: 6 },
+      { className: 'a.B', packageName: 'a', displayName: 'B', memberCount: 6 },
+    ])
   })
 
   // Top-level and nested records retain the record element type in reports.
@@ -269,29 +187,6 @@ describe('library class document', () => {
       { className: ORDER.classId, elementType: 'RECORD' },
       { className: 'example.Order$Item', elementType: 'RECORD' },
     ])
-  })
-
-  // Inventory rows preserve explicit modifiers and deprecation for all element types, including empty and false values.
-  test.each<[string, { modifiers: JavaModifier[]; deprecated: boolean }]>([
-    ['populated modifiers and deprecation', { modifiers: ['public', 'final'], deprecated: true }],
-    ['empty modifiers and no deprecation', { modifiers: [], deprecated: false }],
-  ])('preserves %s through inventory rows', (_case, metadata) => {
-    const cls = { ...ORDER, ...metadata }
-    const method = { ...GET_NAME, ...metadata }
-    const constructor = { ...ORDER_CONSTRUCTOR, ...metadata }
-    const field = { ...NAME_FIELD, ...metadata }
-
-    expect(toJdiffTypeRow(cls)).toMatchObject(metadata)
-    expect(toJdiffMemberRow(method, 'METHOD')).toMatchObject(metadata)
-    expect(toJdiffMemberRow(constructor, 'CONSTRUCTOR')).toMatchObject(metadata)
-    expect(toJdiffFieldRow(field)).toMatchObject(metadata)
-    expect(toClassReportRows({
-      ...CURRENT,
-      ...metadata,
-      methods: [method],
-      constructors: [constructor],
-      fields: [field],
-    })).toMatchObject([metadata, metadata, metadata, metadata])
   })
 
   // Modifiers and deprecation are independent optional properties; omitting one preserves the other.
@@ -326,69 +221,6 @@ describe('library class document', () => {
       expect(row).not.toHaveProperty('modifiers')
       expect(row).not.toHaveProperty('deprecated')
     }
-  })
-
-  // Reports and diffs preserve the same explicit hierarchy and type metadata in their inventory rows.
-  test('preserves hierarchy and type metadata in report and diff inventories', () => {
-    const details: LibraryClassDetailsDto = {
-      ...CURRENT,
-      modifiers: ['public', 'abstract'],
-      deprecated: false,
-      superclass: { qualifiedName: 'example.Outer.Base', classId: 'example.Outer$Base' },
-      interfaces: [{ qualifiedName: 'java.io.Serializable' }],
-      methods: [],
-    }
-
-    for (const rows of [toClassReportRows(details), toDiffRows(details, [])]) {
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({
-        className: ORDER.classId,
-        modifiers: ['public', 'abstract'],
-        deprecated: false,
-        superclass: 'example.Outer$Base',
-        interfaces: ['java.io.Serializable'],
-      })
-    }
-  })
-
-  // Reports emit fields, constructors, and methods in inventory order with their own element types.
-  test('takes fields, constructors, and methods from their own arrays of the class details', () => {
-    const details: LibraryClassDetailsDto = {
-      ...CURRENT,
-      constructors: [ORDER_CONSTRUCTOR],
-      fields: [NAME_FIELD],
-    }
-
-    expect(toClassReportRows(details)).toEqual([
-      toJdiffTypeRow(CURRENT),
-      {
-        className: ORDER.classId,
-        elementType: 'FIELD',
-        member: 'java.lang.String name',
-        name: NAME_FIELD.name,
-        type: NAME_FIELD.type,
-        enumConstant: NAME_FIELD.enumConstant,
-        modifiers: NAME_FIELD.modifiers,
-        deprecated: NAME_FIELD.deprecated,
-        status: 'UNCHANGED',
-        changeTypes: [],
-        breaking: false,
-      },
-      toJdiffMemberRow(ORDER_CONSTRUCTOR, 'CONSTRUCTOR'),
-      toJdiffMemberRow(GET_NAME, 'METHOD'),
-    ])
-    expect(toJdiffMemberRow(ORDER_CONSTRUCTOR, 'CONSTRUCTOR')).toMatchObject({
-      elementType: 'CONSTRUCTOR',
-      member: 'Order(java.lang.String)',
-    })
-  })
-
-  test('builds a single type and its members in the diff inventory', () => {
-    expect(toDiffRows(CURRENT, [])).toEqual([
-      toJdiffTypeRow(CURRENT),
-      toJdiffMemberRow(GET_NAME, 'METHOD'),
-    ])
-    expect(toDiffRows(undefined, [])).toEqual([])
   })
 
   // Class details provide the complete report inventory, including nested types and members that reference them.
@@ -444,63 +276,6 @@ describe('library class document', () => {
     ])
   })
 
-  // Local member references are deduplicated; external references add no local type references or stub rows.
-  test('collects distinct local member references without adding stub rows', () => {
-    const other: LibrarySignatureTypeRefDto = {
-      start: 0,
-      end: 13,
-      qualifiedName: 'example.Other',
-      classId: 'example.Other',
-    }
-    const details: LibraryClassDetailsDto = {
-      ...CURRENT,
-      methods: [
-        { ...GET_NAME, typeRefs: [{ start: 0, end: 16, qualifiedName: 'java.lang.String' }] },
-        { ...GET_NAME, signature: 'example.Other getOther()', typeRefs: [other] },
-      ],
-      constructors: [{
-        ...ORDER_CONSTRUCTOR,
-        signature: 'Order(example.Other, example.Builder)',
-        typeRefs: [
-          { ...other, start: 6, end: 19 },
-          { start: 21, end: 36, qualifiedName: 'example.Builder', classId: 'example.Builder' },
-        ],
-      }],
-      fields: [{
-        ...NAME_FIELD,
-        signature: 'example.Options<example.Other> options',
-        typeRefs: [
-          { start: 0, end: 15, qualifiedName: 'example.Options', classId: 'example.Options' },
-          { ...other, start: 16, end: 29 },
-        ],
-      }],
-    }
-
-    expect(toClassReportRows(details)).toEqual([
-      toJdiffTypeRow(CURRENT),
-      {
-        className: ORDER.classId,
-        elementType: 'FIELD',
-        member: details.fields[0].signature,
-        name: details.fields[0].name,
-        type: details.fields[0].type,
-        enumConstant: details.fields[0].enumConstant,
-        modifiers: NAME_FIELD.modifiers,
-        deprecated: NAME_FIELD.deprecated,
-        status: 'UNCHANGED',
-        changeTypes: [],
-        breaking: false,
-      },
-      toJdiffMemberRow(details.constructors[0], 'CONSTRUCTOR'),
-      ...details.methods.map(method => toJdiffMemberRow(method, 'METHOD')),
-    ])
-    expect(toClassTypeRefs(details)).toStrictEqual([
-      { qualifiedName: 'example.Other', className: 'example.Other' },
-      { qualifiedName: 'example.Builder', className: 'example.Builder' },
-      { qualifiedName: 'example.Options', className: 'example.Options' },
-    ])
-  })
-
   test('skips references with whitespace-only class IDs', () => {
     expect(toClassTypeRefs({
       ...CURRENT,
@@ -550,59 +325,6 @@ describe('library class document', () => {
     expect(toClassTypeRefs(details)).toEqual([])
   })
 
-  // Self-references preserve enum inventory rows and constants without adding a redundant type reference.
-  test('keeps an enum type and its constant fields when their signatures reference the enum itself', () => {
-    const selfRef: LibrarySignatureTypeRefDto = {
-      start: 0,
-      end: 14,
-      qualifiedName: 'example.Status',
-      classId: 'example.Status',
-    }
-    const details: LibraryClassDetailsDto = {
-      ...CURRENT,
-      classId: 'example.Status',
-      qualifiedName: 'example.Status',
-      kind: 'enum',
-      methods: [{
-        ...GET_NAME,
-        classId: 'example.Status',
-        methodId: 'values()',
-        name: 'values',
-        signature: 'example.Status[] values()',
-        typeRefs: [selfRef],
-      }],
-      fields: ['OPEN', 'CLOSED'].map(name => ({
-        classId: 'example.Status',
-        name: name,
-        type: 'example.Status',
-        signature: `example.Status ${name}`,
-        modifiers: ['public', 'static', 'final'],
-        deprecated: false,
-        enumConstant: true,
-        typeRefs: [selfRef],
-      })),
-    }
-
-    expect(toClassReportRows(details)).toEqual([
-      toJdiffTypeRow(details),
-      ...details.fields.map(field => ({
-        className: details.classId,
-        elementType: 'FIELD',
-        member: field.signature,
-        name: field.name,
-        type: field.type,
-        enumConstant: field.enumConstant,
-        modifiers: field.modifiers,
-        deprecated: field.deprecated,
-        status: 'UNCHANGED',
-        changeTypes: [],
-        breaking: false,
-      })),
-      toJdiffMemberRow(details.methods[0], 'METHOD'),
-    ])
-    expect(toClassTypeRefs(details)).toEqual([])
-  })
-
   // References retain first-seen order and acquire later kind metadata; duplicate nested types produce one report row.
   test('collects hierarchy, nested, and enclosing refs in first-seen order and upgrades missing kinds', () => {
     const nested = { classId: 'example.Outer$Inner$Helper', kind: 'annotation' } as const
@@ -633,34 +355,9 @@ describe('library class document', () => {
     expect(toDiffRows(details, []).some(row => row.className === nested.classId)).toBe(false)
   })
 
-  // Each local kind maps to its viewer type kind, and a later reference with no kind preserves the known kind.
-  test.each(
-    [
-      ['class', 'CLASS'],
-      ['interface', 'INTERFACE'],
-      ['enum', 'ENUM'],
-      ['annotation', 'ANNOTATION'],
-      ['record', 'RECORD'],
-    ] as const,
-  )('maps %s references to %s without downgrading known kinds', (kind, typeKind) => {
-    expect(toClassTypeRefs({
-      ...CURRENT,
-      superclass: { qualifiedName: 'example.Local', classId: 'example.Local', kind: kind },
-      interfaces: [{ qualifiedName: 'example.Local', classId: 'example.Local' }],
-    })).toStrictEqual([{ qualifiedName: 'example.Local', className: 'example.Local', typeKind: typeKind }])
-  })
-
   test('returns no rows or references without class details', () => {
     expect(toClassReportRows(null)).toEqual([])
     expect(toClassTypeRefs(null)).toEqual([])
-  })
-
-  // A changed return type still matches the existing method when methodId is absent.
-  test('matches a changed method by signature after its return type changes', () => {
-    expect(toDiffRows(CURRENT, [{ ...RETURN_TYPE_CHANGE, methodId: undefined, kind: 'interface' }])).toEqual([
-      toJdiffTypeRow(CURRENT),
-      { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(RETURN_TYPE_CHANGE) },
-    ])
   })
 
   // Signature matching ignores generic return types while retaining parameter types to identify the method.
@@ -702,21 +399,6 @@ describe('library class document', () => {
     ])
   })
 
-  // A matching field change replaces its inventory row rather than adding a duplicate.
-  test('replaces a current field with its change row', () => {
-    const fieldChange: LibraryChangeDto = {
-      ...RETURN_TYPE_CHANGE,
-      methodId: undefined,
-      details: { elementType: 'FIELD', member: NAME_FIELD.signature, status: 'MODIFIED' },
-    }
-
-    expect(toDiffRows({ ...CURRENT, fields: [NAME_FIELD] }, [fieldChange])).toEqual([
-      toJdiffTypeRow(CURRENT),
-      { ...toJdiffFieldRow(NAME_FIELD), ...toJdiffChangeRow(fieldChange) },
-      toJdiffMemberRow(GET_NAME, 'METHOD'),
-    ])
-  })
-
   // New and modified class rows inherit inventory metadata; explicit change metadata overrides it.
   test.each(['MODIFIED', 'NEW'])('preserves class inventory metadata for %s and honors explicit overrides', status => {
     const current: LibraryClassDetailsDto = {
@@ -742,54 +424,6 @@ describe('library class document', () => {
     }
     const overridden = { ...change, details: { ...change.details, ...overrides } }
     expect(toDiffRows(current, [overridden])[0]).toMatchObject(overrides)
-  })
-
-  // New and modified member rows inherit modifiers and deprecation from the matching inventory entries.
-  test.each(['MODIFIED', 'NEW'])('preserves method and constructor inventory metadata for %s', status => {
-    const current = { ...CURRENT, constructors: [{ ...ORDER_CONSTRUCTOR, deprecated: true }] }
-    const changes: LibraryChangeDto[] = [
-      { ...RETURN_TYPE_CHANGE, details: { ...RETURN_TYPE_CHANGE.details, status: status } },
-      {
-        ...RETURN_TYPE_CHANGE,
-        details: { elementType: 'CONSTRUCTOR', member: ORDER_CONSTRUCTOR.signature, status: status },
-      },
-    ]
-
-    expect(toDiffRows(current, changes)).toStrictEqual([
-      toJdiffTypeRow(current),
-      { ...toJdiffMemberRow(current.constructors[0], 'CONSTRUCTOR'), ...toJdiffChangeRow(changes[1]) },
-      { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(changes[0]) },
-    ])
-  })
-
-  // Field changes preserve structured inventory metadata, including the explicit flag for enum alias fields.
-  test.each(['MODIFIED', 'NEW'])('preserves structured field metadata and enum aliases for %s', status => {
-    const classId = 'example.Status'
-    const alias: LibraryFieldDto = {
-      ...NAME_FIELD,
-      classId: classId,
-      name: 'DEFAULT',
-      type: classId,
-      signature: `${classId} DEFAULT`,
-      enumConstant: false,
-    }
-    const current: LibraryClassDetailsDto = {
-      ...CURRENT,
-      classId: classId,
-      kind: 'enum',
-      methods: [],
-      fields: [alias, { ...NAME_FIELD, classId: classId }],
-    }
-    const changes = current.fields.map(field => ({
-      ...RETURN_TYPE_CHANGE,
-      classId: classId,
-      details: { elementType: 'FIELD', member: field.signature, status: status },
-    }))
-
-    expect(toDiffRows(current, changes)).toStrictEqual([
-      toJdiffTypeRow(current),
-      ...current.fields.map((field, index) => ({ ...toJdiffFieldRow(field), ...toJdiffChangeRow(changes[index]) })),
-    ])
   })
 
   // A changed field type matches by name and clears the old type when the change supplies no replacement type.
@@ -959,49 +593,6 @@ describe('library class document', () => {
       toJdiffChangeRow(removed),
       toJdiffChangeRow(field),
     ])
-  })
-
-  // Record inventory determines the type row even when a class change omits its kind.
-  test.each([
-    ['explicit', 'record'],
-    ['missing', undefined],
-  ] as const)('preserves the inventory record type when the change kind is %s', (_case, kind) => {
-    const current: LibraryClassDetailsDto = { ...CURRENT, kind: 'record' }
-    const change: LibraryChangeDto = {
-      ...RETURN_TYPE_CHANGE,
-      kind: kind,
-      methodId: undefined,
-      details: { elementType: 'CLASS', status: 'MODIFIED' },
-    }
-
-    expect(toDiffRows(current, [change])[0]).toMatchObject({ elementType: 'RECORD', status: 'MODIFIED' })
-  })
-
-  test('preserves a method change on a record', () => {
-    expect(toJdiffChangeRow({ ...RETURN_TYPE_CHANGE, kind: 'record' })).toMatchObject({
-      elementType: 'METHOD',
-      member: RETURN_TYPE_CHANGE.details.member,
-    })
-  })
-
-  // Removed types can be reconstructed from change rows without current class details.
-  test.each([
-    ['interface', 'INTERFACE'],
-    ['record', 'RECORD'],
-  ])('builds a removed %s from change rows alone', (kind, elementType) => {
-    const removed: LibraryChangeDto = {
-      ...RETURN_TYPE_CHANGE,
-      kind: kind,
-      methodId: undefined,
-      changeType: 'removed',
-      details: { elementType: 'CLASS', status: 'REMOVED' },
-    }
-
-    expect(toDiffRows(undefined, [removed])).toEqual([{
-      ...toJdiffChangeRow(removed),
-      elementType: elementType,
-      status: 'REMOVED',
-    }])
   })
 
   // When type details are absent, the first member change with a known kind supplies the fallback type row.

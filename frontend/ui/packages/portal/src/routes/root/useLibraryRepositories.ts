@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import type { LibraryRegistriesDto, LibraryRepositoriesDto, LibraryRepository } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
 type LibraryRepositoriesResult = {
   repositories: LibraryRepository[]
@@ -22,17 +21,17 @@ export function useLibraryRepositories(): LibraryRepositoriesResult {
 }
 
 async function getLibraryRepositories(signal?: AbortSignal): Promise<LibraryRepository[]> {
-  const { registries } = await requestJsonWithError<LibraryRegistriesDto>(
+  const { registries } = await portalRequestJson<LibraryRegistriesDto>(
     '/registries',
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
   const repositories = await Promise.all(registries.map(async registry => {
-    const { repositories } = await requestJsonWithError<LibraryRepositoriesDto>(
+    const { repositories } = await portalRequestJson<LibraryRepositoriesDto>(
       `/registries/${encodeURIComponent(registry.registryId)}/repositories`,
       { method: 'GET' },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       signal,
     )
     return repositories.map(repository => ({ ...repository, registryName: registry.name ?? registry.registryId }))

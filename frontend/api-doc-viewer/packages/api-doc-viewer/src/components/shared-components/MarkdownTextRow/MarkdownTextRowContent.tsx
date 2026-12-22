@@ -3,7 +3,7 @@ import { X_AXIS_PADDING_ROWS, X_AXIS_PADDING_ROWS_DDL_API_PROPERTIES, X_AXIS_PAD
 import { useEffectiveLevel } from "@apihub/contexts/AsyncLevelContext/useEffectiveLevel"
 import { CHANGED_LAYOUT_SIDE, ORIGIN_LAYOUT_SIDE } from "@apihub/types/internal/LayoutSide"
 import { DiffsClassesBuilder } from "@netcracker/qubership-apihub-next-data-model/building-service/abstract/tree-with-diffs/node-diffs-data/utilities"
-import { DdlApiRowDiffs } from "@netcracker/qubership-apihub-next-data-model/model/ddlapi/tree-with-diffs/property-row-diffs"
+import { isDiffSideContentVisible } from "@netcracker/qubership-apihub-next-data-model/model/abstract/tree-with-diffs/list-side-display"
 import { FC, memo, useMemo } from "react"
 import "../../shared-styles/preceded-by.css"
 import { LevelIndicator } from "../LevelIndicator"
@@ -35,7 +35,7 @@ function isMarkdownSideContentVisible(
   usage: TextRowUsage,
 ): boolean {
   if (usage === TextRowUsage.PropertyTableEntry) {
-    return DdlApiRowDiffs.PropertyRow.isContentVisible(diff, layoutSide)
+    return isDiffSideContentVisible(diff, layoutSide)
   }
   if (!diff?.data) {
     return true

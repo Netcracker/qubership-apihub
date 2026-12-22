@@ -8,15 +8,16 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { CatalogActivityHistoryDto, CatalogActivityItemDto } from '@portal/entities/libraryActivities'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { portalRequestJson } from '@portal/utils/requests'
 import { useLibraryActivityHistory } from './useLibraryActivityHistory'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useInfiniteQuery: (options: UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>) => mockQuery(options),
 }))
-jest.mock('@portal/utils/requestJsonWithError', () => ({
-  requestJsonWithError: jest.fn(),
+jest.mock('@portal/utils/requests', () => ({
+  ...jest.requireActual('@portal/utils/requests'),
+  portalRequestJson: jest.fn(),
 }))
 
 type QueryResult = Pick<
@@ -44,7 +45,7 @@ const event: CatalogActivityItemDto = {
 
 beforeEach(() => {
   mockQuery.mockClear()
-  jest.mocked(requestJsonWithError).mockReset()
+  jest.mocked(portalRequestJson).mockReset()
 })
 
 // Activity requests encode library IDs and filters and default to page zero with 100 events.
@@ -59,10 +60,10 @@ test('requests page zero with the default limit and preserves encoded library ID
     return null
   }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  jest.mocked(requestJsonWithError).mockResolvedValue({ events: [] })
+  jest.mocked(portalRequestJson).mockResolvedValue({ events: [] })
   try {
     await client.fetchInfiniteQuery(mockQuery.mock.calls[0][0])
-    const [[path]] = jest.mocked(requestJsonWithError).mock.calls
+    const [[path]] = jest.mocked(portalRequestJson).mock.calls
     const url = new URL(String(path), 'http://localhost')
     expect(url.pathname).toBe('/catalog/group%2Flibrary/activity')
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -83,7 +84,7 @@ test('advances zero-based pages after full batches and stops after a short or em
     return null
   }))
   const pages = [{ events: [event, event] }, { events: [event, event] }, { events: [event] }]
-  jest.mocked(requestJsonWithError)
+  jest.mocked(portalRequestJson)
     .mockResolvedValueOnce(pages[0])
     .mockResolvedValueOnce(pages[1])
     .mockResolvedValueOnce(pages[2])
@@ -97,7 +98,7 @@ test('advances zero-based pages after full batches and stops after a short or em
     expect(result.data?.pages).toEqual(pages)
     expect(result.hasNextPage).toBe(false)
     expect(
-      jest.mocked(requestJsonWithError).mock.calls.map(([path]) => {
+      jest.mocked(portalRequestJson).mock.calls.map(([path]) => {
         const params = new URL(String(path), 'http://localhost').searchParams
         return [params.get('limit'), params.get('page')]
       }),

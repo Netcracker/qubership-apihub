@@ -1,6 +1,8 @@
-import type {
-  JavaApiChangeRowType,
-  JavaApiClassListItem,
+import { ANNOTATION_DEPRECATED_ADDED } from '../../../shared/javaapi/change-descriptions'
+import {
+  type JavaApiChangeRowType,
+  JavaApiChangeRowTypes,
+  type JavaApiClassListItem,
 } from '../../../model/javaapi/class-list/class-list-item'
 import { type JavaApiChangeSeverity, JavaApiTypeKinds } from '../../../model/javaapi/tree/node-value'
 import { isJavaApiTypeKind } from '../../../shared/javaapi/guards'
@@ -40,7 +42,7 @@ const CHANGE_TYPE_STATUSES: Record<JavaApiChangeRowType, JdiffStatus> = {
   added: JdiffStatuses.NEW,
   removed: JdiffStatuses.REMOVED,
   changed: JdiffStatuses.MODIFIED,
-  deprecated: JdiffStatuses.UNCHANGED,
+  [JavaApiChangeRowTypes.DEPRECATED]: JdiffStatuses.UNCHANGED,
 }
 
 export class JavaApiChangesClassListBuilder {
@@ -72,15 +74,17 @@ export class JavaApiChangesClassListBuilder {
 
   private toClassListItem(className: string, rows: readonly JavaApiChangeRow[]): JavaApiClassListItem | undefined {
     const typeRow = rows.find(row => !row.details.member && isJavaApiTypeKind(row.details.elementType))
+    const typeFields = typeRow && this.toElementFields(typeRow)
     const changedRows = JdiffElementHelper.orderTypeRowFirst(typeRow, rows)
-      .filter(row => !JdiffElementHelper.isInheritedTypeChange(toElementFields(row)))
+      .map(row => ({ row, element: (row === typeRow ? typeFields : undefined) ?? this.toElementFields(row) }))
+      .filter(({ element }) => !JdiffElementHelper.isInheritedTypeChange(element))
     if (changedRows.length === 0) {
       return undefined
     }
-    const elements = changedRows.map(toElementFields)
+    const elements = changedRows.map(({ element }) => element)
     const memberKindCounts = JdiffElementHelper.countMemberKinds(elements)
     const changeCounts = JdiffElementHelper.createChangeCounts()
-    changedRows.forEach(row => {
+    changedRows.forEach(({ row }) => {
       changeCounts[row.severity]++
     })
     const modifiers = typeRow?.details.modifiers
@@ -90,7 +94,7 @@ export class JavaApiChangesClassListBuilder {
       displayName: toJavaDisplayName(className),
       packageName: toJavaPackageName(className),
       typeKind: JdiffElementHelper.toJavaApiTypeKind(
-        typeRow ? toElementFields(typeRow).elementType : rows.find(row => row.kind !== undefined)?.kind?.toUpperCase(),
+        typeFields?.elementType ?? rows.find(row => row.kind !== undefined)?.kind?.toUpperCase(),
       ),
       ...(modifiers !== undefined
         ? { modifiers: JdiffElementHelper.normalizeModifiers(modifiers) }
@@ -99,30 +103,30 @@ export class JavaApiChangesClassListBuilder {
       memberCount: Object.values(memberKindCounts).reduce((total, count) => total + count, 0),
       memberKindCounts,
       changeCounts,
-      changeAction: JdiffElementHelper.toJavaApiChangeAction(typeRow ? toElementFields(typeRow) : undefined, elements),
-      changes: changedRows.flatMap(row => JdiffElementHelper.describeChanges(
-        className, toElementFields(row), row.severity, row === typeRow,
+      changeAction: JdiffElementHelper.toJavaApiChangeAction(typeFields, elements),
+      changes: changedRows.flatMap(({ row, element }) => JdiffElementHelper.describeChanges(
+        className, element, row.severity, row === typeRow,
       )),
       // The rows carry no raw jdiff elements; the class viewer reads them from the report or diff document
       elements: [],
     }
   }
-}
 
-function toElementFields(row: JavaApiChangeRow): JdiffElementFields {
-  const changeTypes = row.details.changeTypes ?? []
-  const kind = row.kind?.toUpperCase()
-  const elementType = !row.details.member && row.details.elementType === JavaApiTypeKinds.CLASS && isJavaApiTypeKind(kind)
-    ? kind
-    : row.details.elementType
-  return {
-    elementType,
-    member: row.details.member,
-    name: row.details.name,
-    status: row.details.status || CHANGE_TYPE_STATUSES[row.changeType],
-    changeTypes: row.changeType === 'deprecated' && changeTypes.length === 0
-      ? ['ANNOTATION_DEPRECATED_ADDED']
-      : changeTypes,
-    details: row.details.details,
+  private toElementFields(row: JavaApiChangeRow): JdiffElementFields {
+    const changeTypes = row.details.changeTypes ?? []
+    const kind = row.kind?.toUpperCase()
+    const elementType = !row.details.member && row.details.elementType === JavaApiTypeKinds.CLASS && isJavaApiTypeKind(kind)
+      ? kind
+      : row.details.elementType
+    return {
+      elementType,
+      member: row.details.member,
+      name: row.details.name,
+      status: row.details.status || CHANGE_TYPE_STATUSES[row.changeType],
+      changeTypes: row.changeType === JavaApiChangeRowTypes.DEPRECATED && changeTypes.length === 0
+        ? [ANNOTATION_DEPRECATED_ADDED]
+        : changeTypes,
+      details: row.details.details,
+    }
   }
 }

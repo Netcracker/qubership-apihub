@@ -1,6 +1,6 @@
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import { TabContext, TabList, TabPanel } from '@mui/lab'
-import { Alert, Box, Button, styled, Tab } from '@mui/material'
+import { Box, Button, styled, Tab } from '@mui/material'
 import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -22,7 +22,9 @@ import type { PackageVersion } from '@netcracker/qubership-apihub-ui-shared/enti
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { SORT_BY_FIRST_PUBLISHED_AT, SORT_BY_VERSION } from '@netcracker/qubership-apihub-ui-shared/types/sorting'
 
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 import { type LibraryVersion, LibraryVersionSortBy, LibraryVersionSortOrder } from '@portal/entities/libraries'
+
 import { usePagedLibraryVersions } from '../useLibraryVersions'
 import { getLibraryVersionPath } from './libraryVersion'
 import { toLibraryVersionOption } from './libraryVersionOptions'
@@ -88,21 +90,11 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
             </TabList>
             <VersionsPanel value={activeTab} ref={panelRef}>
               {error && (
-                <Alert
-                  severity="error"
-                  action={hasNextPage && (
-                    <Button
-                      color="inherit"
-                      size="small"
-                      disabled={isFetching}
-                      onClick={() => void fetchNextPage()}
-                    >
-                      Retry
-                    </Button>
-                  )}
-                >
-                  {error.message}
-                </Alert>
+                <LibraryErrorAlert
+                  message={error.message}
+                  onRetry={hasNextPage ? () => void fetchNextPage() : undefined}
+                  retryDisabled={isFetching}
+                />
               )}
               {(!error || options.length > 0) && (
                 <Placeholder

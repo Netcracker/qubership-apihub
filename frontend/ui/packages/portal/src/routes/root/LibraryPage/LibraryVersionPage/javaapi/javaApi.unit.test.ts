@@ -4,6 +4,7 @@ import {
   filterJavaClasses,
   formatMemberCounts,
   getJavaReferenceLink,
+  getJavaClassPageLink,
   isJavaReferenceTargetHidden,
   parseJavaTypeFilter,
   toLibraryClassKinds,
@@ -127,4 +128,9 @@ describe('member count formatting', () => {
   ])('formats %s with the expected separator and text', (_case, counts, separator, expected) => {
     expect(formatMemberCounts(counts, separator)).toBe(expected)
   })
+})
+
+test('encodes library, version, and class route segments', () => {
+  expect(getJavaClassPageLink('w/lib', '1/next', 'org.example.$Type', 'diff').pathname)
+    .toBe('/portal/libraries/w%2Flib/versions/1%2Fnext/classes/org.example.%24Type')
 })

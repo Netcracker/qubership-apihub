@@ -60,7 +60,7 @@ let mockDetails: Pick<UseQueryResult<LibraryClassDetailsDto | null, Error>, 'dat
 let mockChanges:
   & Pick<
     UseInfiniteQueryResult<LibraryChangesDto | null, Error>,
-    'data' | 'isLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'error'
+    'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'error'
   >
   & { fetchNextPage: () => void }
 
@@ -68,7 +68,7 @@ beforeEach(() => {
   mockDetails = { data: details, isInitialLoading: false, error: null }
   mockChanges = {
     data: { pages: [page], pageParams: [0] },
-    isLoading: false,
+    isInitialLoading: false,
     isFetchingNextPage: false,
     hasNextPage: false,
     error: null,
@@ -78,7 +78,7 @@ beforeEach(() => {
 
 // Report mode uses current class details even when comparison data is unavailable or failed.
 test('builds a report from details independently of comparison loading or errors', () => {
-  mockChanges = { ...mockChanges, data: undefined, isLoading: true, error: new Error('Comparison failed') }
+  mockChanges = { ...mockChanges, data: undefined, isInitialLoading: true, error: new Error('Comparison failed') }
 
   const result = renderClass('report')
 

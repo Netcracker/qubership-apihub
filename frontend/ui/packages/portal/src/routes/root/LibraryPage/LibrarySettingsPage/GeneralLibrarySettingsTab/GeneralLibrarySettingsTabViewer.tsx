@@ -9,7 +9,7 @@ import {
   CREATE_AND_UPDATE_PACKAGE_PERMISSION,
   DELETE_PACKAGE_PERMISSION,
 } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
-import { PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { PRIVATE_PACKAGE_ROLE, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 
 import { TitledValue } from '@portal/components/TitledValue'
@@ -30,7 +30,6 @@ const DEFAULT_ROLE_LABELS = new Map([
 
 export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewerProps> = memo(
   ({ library, onEdit }) => {
-    const { parentPackageId } = library
     const [parent] = usePackage({ packageKey: library.parentPackageId ?? '' })
     const [isDeleteOpen, setDeleteOpen] = useState(false)
     const { deleteLibrary, isLoading, isSuccess, error } = useDeleteLibrary(library.libraryId)
@@ -42,15 +41,15 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
     useEffect(() => {
       if (isSuccess) {
         showSuccessNotification({ message: 'Library has been deleted' })
-        if (parentPackageId) {
-          navigate(parentPackageId.includes('.')
-            ? getGroupPath({ groupKey: parentPackageId })
-            : getWorkspacePath({ workspaceKey: parentPackageId }))
+        if (parent) {
+          navigate(parent.kind === WORKSPACE_KIND
+            ? getWorkspacePath({ workspaceKey: parent.key })
+            : getGroupPath({ groupKey: parent.key }))
         } else {
           navigate('/portal')
         }
       }
-    }, [isSuccess, parentPackageId, navigate, showSuccessNotification])
+    }, [isSuccess, parent, navigate, showSuccessNotification])
 
     return (
       <>

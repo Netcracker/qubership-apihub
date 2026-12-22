@@ -20,7 +20,7 @@ const groupDetails = { version: version, groupName: name, apiType: 'rest' } as c
 
 describe('package activity messages', () => {
   // Each formatter preserves user-entered placeholders while keeping generated placeholders aligned with links.
-  it.each<Activity>([
+  test.each<Activity>([
     { ...baseActivity, activityType: EventType.GRANT_ROLE_EVENT, details: roleDetails },
     { ...baseActivity, activityType: EventType.DELETE_ROLE_EVENT, details: roleDetails },
     { ...baseActivity, activityType: EventType.UPDATE_ROLE_EVENT, details: roleDetails },

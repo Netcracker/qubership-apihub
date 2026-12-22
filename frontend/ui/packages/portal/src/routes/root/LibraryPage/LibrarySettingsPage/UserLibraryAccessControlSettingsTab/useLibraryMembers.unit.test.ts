@@ -11,11 +11,7 @@ jest.mock('@tanstack/react-query', () => ({
     void queryFn()
     return {}
   },
-  useMutation: ({ mutationFn }: { mutationFn: () => Promise<void> }) => ({ mutate: mutationFn }),
-}))
-jest.mock('@portal/routes/root/BasePage/Notification', () => ({
-  useShowInfoNotification: jest.fn(),
-  useShowErrorNotification: jest.fn(),
+  useMutation: ({ mutationFn }: { mutationFn: () => Promise<void> }) => ({ mutateAsync: mutationFn }),
 }))
 jest.mock('@portal/utils/requests', () => ({
   LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
@@ -29,7 +25,7 @@ test('encodes catalog and member IDs once for access control requests', () => {
     useAvailableLibraryRoles('w/lib')
     useLibraryMembers('w/lib')
     const [changeRole] = useChangeLibraryMemberRole()
-    changeRole({ libraryId: 'w/lib', userId: 'a+b/c%', roleId: 'viewer', action: 'add' })
+    void changeRole({ libraryId: 'w/lib', userId: 'a+b/c%', roleId: 'viewer', action: 'add' })
     return null
   }))
   expect(jest.mocked(portalRequestJson).mock.calls.map(([path]) => path)).toEqual([

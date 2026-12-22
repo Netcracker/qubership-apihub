@@ -1,4 +1,3 @@
-import { generatePath } from 'react-router'
 
 import { CatalogItemKinds } from '@portal/entities/libraries'
 import {
@@ -12,8 +11,7 @@ import {
   EMPTY_ACTIVITY_MESSAGE,
   LINK_PLACEHOLDER,
 } from '@portal/utils/activities'
-import { LIBRARY_PAGE_PATH_PATTERN } from '../../../../routes'
-import { getLibraryVersionPath } from './libraryVersion'
+import { getLibraryPath, getLibraryVersionPath } from './libraryVersion'
 
 export function isKnownLibraryActivity(activity: CatalogActivityItemDto): activity is LibraryActivityItemDto {
   return activity.kind === CatalogItemKinds.LIBRARY &&
@@ -25,7 +23,7 @@ export function getLibraryActivityMessage(activity: CatalogActivityItemDto): Act
     return EMPTY_ACTIVITY_MESSAGE
   }
   const libraryLink = {
-    path: generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: activity.catalogItemId }),
+    path: getLibraryPath(activity.catalogItemId),
     displayName: activity.catalogItemName,
   }
   switch (activity.eventType) {

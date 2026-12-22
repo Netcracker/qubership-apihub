@@ -6,7 +6,7 @@ import type { SidebarMenu } from '@netcracker/qubership-apihub-ui-shared/compone
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 
 import { OverviewNavigationItem } from '@portal/routes/root/PortalPage/VersionPage/VersionOverviewSubPage/OverviewNavigationItem'
-import { ACTIVITY_HISTORY_PAGE, OVERVIEW_PAGE, SUMMARY_PAGE } from '../../../../../routes'
+import { ACTIVITY_HISTORY_PAGE, OVERVIEW_PAGE, SUMMARY_PAGE } from '@portal/routes'
 import { getLibraryVersionPath } from '../libraryVersion'
 
 export const LibraryOverviewNavigation: FC = memo(() => {

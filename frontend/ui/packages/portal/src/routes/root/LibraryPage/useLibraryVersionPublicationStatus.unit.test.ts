@@ -35,7 +35,7 @@ jest.mock('./LibraryVersionPage/useLibraryJavaApi', () => ({
 }))
 jest.mock('./api/usePublishLibraryVersion', () => ({
   useLibraryBuildStatus: () => ({
-    data: { status: mockBuildStatus, version: '1.0' }, isError: false, error: null,
+    data: { status: mockBuildStatus, version: '1.0' }, isError: !!mockQueryError, error: mockQueryError,
   }),
 }))
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({
@@ -56,6 +56,7 @@ let mockBuildStatus: LibraryBuildStatus = LibraryBuildStatuses.RUNNING
 const mockSetState = jest.fn()
 const mockInvalidateVersions = jest.fn<Promise<void>, []>()
 const mockInvalidateJavaApi = jest.fn<Promise<void>, [string]>()
+let mockQueryError: Error | null = null
 const mockSuccess = jest.fn()
 const mockError = jest.fn()
 
@@ -64,6 +65,7 @@ beforeEach(() => {
   mockEffects.length = 0
   jest.clearAllMocks()
   mockBuildStatus = LibraryBuildStatuses.RUNNING
+  mockQueryError = null
   mockInvalidateVersions.mockResolvedValue(undefined)
   mockInvalidateJavaApi.mockResolvedValue(undefined)
 })
@@ -117,6 +119,17 @@ test('completes publication and reports the error when cache invalidation reject
 
   expect(renderStatus()).toEqual([false, true, false, null, '1.0'])
   expect(mockError).toHaveBeenCalledWith({ message: 'Cache refresh failed' })
+})
+
+test.each([
+  [LibraryBuildStatuses.ERROR, null, 'The library version build failed'],
+  [LibraryBuildStatuses.RUNNING, new Error('Polling failed'), 'Polling failed'],
+] as const)('reports a failed publication for build status %s and query error %s', (status, queryError, message) => {
+  mockBuildStatus = status
+  mockQueryError = queryError
+
+  expect(renderStatus()).toEqual([false, false, true, new Error(message), undefined])
+  expect(mockInvalidateVersions).not.toHaveBeenCalled()
 })
 
 function renderStatus(): ReturnType<typeof useLibraryVersionPublicationStatus> {

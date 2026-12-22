@@ -3,7 +3,7 @@ import { type FC, memo, type ReactNode } from 'react'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 
-import { ACTIVITY_HISTORY_PAGE, SUMMARY_PAGE } from '../../../../../routes'
+import { ACTIVITY_HISTORY_PAGE, SUMMARY_PAGE } from '@portal/routes'
 import { LibraryActivityTab } from '../LibraryActivityTab'
 import { LibrarySummaryTab } from '../LibrarySummaryTab'
 import type { LibraryVersionPageProps } from '../libraryVersion'

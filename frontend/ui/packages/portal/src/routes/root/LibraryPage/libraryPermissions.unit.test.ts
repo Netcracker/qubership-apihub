@@ -22,13 +22,13 @@ const library: MavenLibraryDto = {
 }
 
 describe('library permissions', () => {
-  it('allows no actions when permissions are absent', () => {
+  test('allows no actions when permissions are absent', () => {
     expect(hasLibraryPermission(library, READ_PERMISSION)).toBe(false)
     expect(getManageableVersionStatuses(library)).toEqual([])
   })
 
   // Granted permissions determine both individual actions and the version statuses available for management.
-  it('allows only actions granted by the service', () => {
+  test('allows only actions granted by the service', () => {
     const permittedLibrary: MavenLibraryDto = {
       ...library,
       permissions: [READ_PERMISSION, MANAGE_DRAFT_VERSION_PERMISSION],

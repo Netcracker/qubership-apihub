@@ -27,7 +27,7 @@ export const MainPage: FC = memo(() => {
     onlyFavorite: true,
     refererPageKey: FAVORITE_PAGE_REFERER,
   })
-  const { libraries, isLoading: areLibrariesLoading } = useLibraries({ onlyFavorite: true })
+  const { libraries, isLoading: areLibrariesLoading } = useLibraries({ onlyFavorite: true, limit: 1 })
   const { navigateToWorkspace } = useNavigation()
   const location = useLocation()
 

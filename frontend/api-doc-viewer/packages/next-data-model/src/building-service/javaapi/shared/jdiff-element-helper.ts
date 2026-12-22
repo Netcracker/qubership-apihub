@@ -86,7 +86,6 @@ export class JdiffElementHelper {
 
   // jdiff marks a type MODIFIED whenever one of its members changes; such a row says nothing about the
   // type itself, so it is neither highlighted nor counted, and only the member rows carry the change;
-  // libraries-backend still counts such rows (backend question 21)
   public static isInheritedTypeChange(element: JdiffElementFields): boolean {
     return !element.member
       && element.status === JdiffStatuses.MODIFIED
@@ -138,6 +137,6 @@ export class JdiffElementHelper {
   }
 
   public static compareClassListItems(a: JavaApiClassListItem, b: JavaApiClassListItem): number {
-    return a.packageName.localeCompare(b.packageName) || a.displayName.localeCompare(b.displayName)
+    return a.packageName.localeCompare(b.packageName, 'en') || a.displayName.localeCompare(b.displayName, 'en')
   }
 }

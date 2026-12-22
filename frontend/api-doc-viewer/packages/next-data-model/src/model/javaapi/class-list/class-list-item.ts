@@ -1,3 +1,4 @@
+import type { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
 import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { JavaApiChangeSeverity, JavaApiCompatibility, JavaApiTypeKind } from '../tree/node-value'
 
@@ -25,7 +26,7 @@ export type JavaApiChangeDescription = {
   readonly typeChange?: true
 }
 
-export type JavaApiMemberCountKind = 'FIELD' | 'CONSTRUCTOR' | 'METHOD'
+export type JavaApiMemberCountKind = typeof JdiffMemberElementTypes[keyof typeof JdiffMemberElementTypes]
 
 // one jdiff element row as it came from the source
 export type JavaApiRawElement = Readonly<Record<string, unknown>>

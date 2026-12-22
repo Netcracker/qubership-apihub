@@ -28,6 +28,8 @@ jest.mock('./useLibraries', () => ({ useInvalidateLibraries: jest.fn() }))
 jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({}))
 jest.mock('@portal/routes/root/BasePage/Notification', () => ({}))
 
+beforeEach(() => jest.clearAllMocks())
+
 // Favorites use catalog IDs while detail reads still request library permissions.
 test('encodes the same library ID for favorites and detail requests', async () => {
   jest.mocked(useQuery).mockReturnValueOnce({ isInitialLoading: false, error: null } as ReturnType<typeof useQuery>)
@@ -84,24 +86,9 @@ test('removes all active and inactive queries for the deleted library and preser
 
 function getLibraryQueryKeys(libraryId: Key): QueryKey[] {
   return [
-    ['library', libraryId],
-    ['library-activity-history-query-key', libraryId, '', '', 100],
-    ['library-activity-history-query-key', libraryId, 'filter', 'create,update', 20],
-    ['library-versions', libraryId],
-    ['library-versions', libraryId, 'paged', { status: 'release', sortBy: 'version', sortOrder: 'desc', limit: 100 }],
-    ['library-version', libraryId, '1.0'],
-    ['library-version', libraryId, '2.0'],
-    ['library-available-versions', libraryId, '1'],
-    ['library-available-versions', libraryId, '2'],
-    ['library-classes', libraryId, '1.0', 'pages', '', []],
-    ['library-class', libraryId, '1.0', 'Example'],
-    ['library-class-changes', libraryId, '2.0', 'Example', 'w.previous', '1.0'],
-    ['library-changes', libraryId, '2.0', 'w.previous', '1.0'],
-    ['library-changes-summary', libraryId, '2.0', 'w.previous', '1.0'],
-    ['library-members-query-key', libraryId],
-    ['available-roles-for-library-query-key', libraryId],
-    ['library-version-publication-status', libraryId, 'build-1'],
-    ['library-version-publication-status', libraryId, 'build-2'],
+    ['library', libraryId, 'details'],
+    ['library', libraryId, 'versions', '2.0'],
+    ['library', libraryId, 'class-changes', '2.0', 'Example', 'w.previous', '1.0'],
   ]
 }
 

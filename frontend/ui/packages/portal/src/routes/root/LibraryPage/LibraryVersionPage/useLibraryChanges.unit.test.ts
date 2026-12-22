@@ -1,10 +1,16 @@
+import { useInfiniteQuery, useQuery, type UseQueryOptions } from '@tanstack/react-query'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
 import type { LibraryChangedClassDto } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { getLibraryChangedClasses, getLibraryClassChanges, toChangedClassListItem } from './useLibraryChanges'
+import { portalRequestJson } from '@portal/utils/requests'
+import { getLibraryChangedClasses, getLibraryClassChanges, toChangedClassListItem, useLibraryChanges, useLibraryChangesSummary } from './useLibraryChanges'
 
-jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
+jest.mock('@portal/utils/requests', () => ({ ...jest.requireActual('@portal/utils/requests'), portalRequestJson: jest.fn() }))
+
+jest.mock('@tanstack/react-query', () => ({ useInfiniteQuery: jest.fn(), useQuery: jest.fn() }))
 
 beforeEach(() => jest.resetAllMocks())
 
@@ -12,6 +18,7 @@ beforeEach(() => jest.resetAllMocks())
 test.each(
   [
     ['a.Outer$Inner', 'Outer.Inner', 'a', 'annotation', 'ANNOTATION'],
+    ['org.example.$Gson$Types', '$Gson.Types', 'org.example', 'class', 'CLASS'],
     ['Record', 'Record', '', 'record', 'RECORD'],
   ] as const,
 )('maps changed class %s without inventing detail rows', (classId, displayName, packageName, kind, typeKind) => {
@@ -51,7 +58,7 @@ test('encodes comparison, pagination, text and repeated kind and severity filter
     signal,
     2,
   )
-  const [[path, , , receivedSignal]] = jest.mocked(requestJsonWithError).mock.calls
+  const [[path, , , receivedSignal]] = jest.mocked(portalRequestJson).mock.calls
   const [pathname, search] = String(path).split('?')
   const query = new URLSearchParams(search)
   expect(pathname).toBe('/libraries/a%2Fb/versions/2%2Fnext/changes')
@@ -70,7 +77,7 @@ test('encodes comparison, pagination, text and repeated kind and severity filter
 // Per-class requests encode path segments and omit comparison parameters so the server supplies defaults.
 test('encodes a class identifier in the per-class path and leaves comparison defaults to the server', async () => {
   await getLibraryClassChanges('a/b', '2/next', 'a.Outer$Inner/Name')
-  const [[path]] = jest.mocked(requestJsonWithError).mock.calls
+  const [[path]] = jest.mocked(portalRequestJson).mock.calls
   const [pathname, search] = String(path).split('?')
   expect(pathname).toBe('/libraries/a%2Fb/versions/2%2Fnext/classes/a.Outer%24Inner%2FName/changes')
   expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ limit: '100', page: '0' })
@@ -85,7 +92,7 @@ describe.each(
 )('%s errors', (_, request) => {
   // Both supported comparison-not-found codes map a 404 response to null.
   test.each(['3200', 'LIBRARY_COMPARISON_NOT_FOUND'])('returns null for comparison-not-found code %s', async code => {
-    jest.mocked(requestJsonWithError).mockRejectedValueOnce(new HttpError('Comparison missing', code, 404))
+    jest.mocked(portalRequestJson).mockRejectedValueOnce(new HttpError('Comparison missing', code, 404))
     await expect(request()).resolves.toBeNull()
   })
 
@@ -95,7 +102,38 @@ describe.each(
     ['a server failure', new HttpError('Server failure', 'LIBRARY_COMPARISON_NOT_FOUND', 500)],
     ['a network failure', new Error('Network failure')],
   ] as const)('propagates %s', async (_case, error) => {
-    jest.mocked(requestJsonWithError).mockRejectedValueOnce(error)
+    jest.mocked(portalRequestJson).mockRejectedValueOnce(error)
     await expect(request()).rejects.toBe(error)
   })
+})
+
+test('shows an unavailable comparison when a loaded page is missing', () => {
+  jest.mocked(useInfiniteQuery).mockReturnValueOnce({
+    data: { pages: [{ classes: [] }, null], pageParams: [0, 1] },
+  } as ReturnType<typeof useInfiniteQuery>)
+  renderToStaticMarkup(createElement(() => {
+    expect(useLibraryChanges('library', '2', undefined, {}).data).toBeNull()
+    return null
+  }))
+})
+
+test('returns comparison summary counts and forwards the comparison version', async () => {
+  jest.mocked(useQuery).mockReturnValueOnce({} as ReturnType<typeof useQuery>)
+  jest.mocked(portalRequestJson).mockResolvedValueOnce({
+    changeCounts: { breaking: 2, 'non-breaking': 1, annotation: 0 },
+  })
+  renderToStaticMarkup(createElement(() => {
+    useLibraryChangesSummary('library', '2', { previousLibraryId: 'other', previousVersion: '1' })
+    return null
+  }))
+  const options = jest.mocked(useQuery).mock.calls.at(-1)![0] as UseQueryOptions
+  const queryFn = options.queryFn!
+  await expect(queryFn({ queryKey: [], signal: new AbortController().signal, meta: undefined }))
+    .resolves.toEqual({ breaking: 2, 'non-breaking': 1, annotation: 0 })
+  expect(portalRequestJson).toHaveBeenCalledWith(
+    '/libraries/library/versions/2/changes/summary?previousLibraryId=other&previousVersion=1',
+    expect.anything(),
+    expect.anything(),
+    expect.any(AbortSignal),
+  )
 })

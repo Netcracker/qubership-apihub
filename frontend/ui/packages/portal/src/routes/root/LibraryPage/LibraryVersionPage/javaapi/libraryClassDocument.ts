@@ -1,5 +1,4 @@
 import {
-  JavaApiClassListBuilder,
   type JavaApiClassListItem,
   type JavaApiTypeKind,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
@@ -15,6 +14,8 @@ import type {
   LibraryNestedClassChangeDto,
   LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
+
+import { LIBRARY_CLASS_TYPE_KINDS, splitLibraryClassName } from './libraryClassPresentation'
 
 type JdiffTypeRef = Readonly<{
   qualifiedName: string
@@ -43,14 +44,6 @@ type JdiffRow = Readonly<{
   deprecated?: boolean
 }>
 
-const KIND_TO_JDIFF: Readonly<Record<LibraryClassDto['kind'], JavaApiTypeKind>> = {
-  class: 'CLASS',
-  interface: 'INTERFACE',
-  enum: 'ENUM',
-  annotation: 'ANNOTATION',
-  record: 'RECORD',
-}
-
 const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['status'], string>> = {
   added: 'NEW',
   removed: 'REMOVED',
@@ -76,7 +69,7 @@ export function toJdiffTypeRow(
     : undefined
   return {
     className: cls.classId,
-    elementType: KIND_TO_JDIFF[cls.kind],
+    elementType: LIBRARY_CLASS_TYPE_KINDS[cls.kind],
     status: 'UNCHANGED',
     changeTypes: [],
     breaking: false,
@@ -164,7 +157,7 @@ export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTy
       return
     }
     const existing = references.get(ref.classId)
-    const typeKind = existing?.typeKind ?? (ref.kind !== undefined ? KIND_TO_JDIFF[ref.kind] : undefined)
+    const typeKind = existing?.typeKind ?? (ref.kind !== undefined ? LIBRARY_CLASS_TYPE_KINDS[ref.kind] : undefined)
     references.set(ref.classId, {
       qualifiedName: existing?.qualifiedName ?? ref.qualifiedName,
       className: ref.classId,
@@ -181,29 +174,19 @@ function toEnclosingClassId(classId: string): string | undefined {
   return separator > 0 && classId[separator - 1] !== '.' ? classId.slice(0, separator) : undefined
 }
 
-export function withMemberCounts(
-  items: readonly JavaApiClassListItem[],
-  classes: readonly LibraryClassDto[],
-): JavaApiClassListItem[] {
-  const classesById = new Map(classes.map(cls => [cls.classId, cls]))
-  return items.map((item: JavaApiClassListItem) => {
-    const cls = classesById.get(item.className)
-    if (!cls) {
-      return item
-    }
-    return {
-      ...item,
-      memberKindCounts: { FIELD: cls.fieldCount, CONSTRUCTOR: cls.constructorCount, METHOD: cls.methodCount },
-      memberCount: cls.fieldCount + cls.constructorCount + cls.methodCount,
-    }
-  })
-}
-
 export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): JavaApiClassListItem[] {
-  const document = toJavaApiDocument(classes.map(toJdiffTypeRow))
-  const items = new JavaApiClassListBuilder({ source: document }).build()
-  const order = new Map(classes.map((cls, index) => [cls.classId, index]))
-  return withMemberCounts(items, classes).sort((a, b) => order.get(a.className)! - order.get(b.className)!)
+  return classes.map(cls => ({
+    className: cls.classId,
+    ...splitLibraryClassName(cls.classId),
+    typeKind: LIBRARY_CLASS_TYPE_KINDS[cls.kind],
+    modifiers: cls.modifiers,
+    deprecated: cls.deprecated,
+    memberKindCounts: { FIELD: cls.fieldCount, CONSTRUCTOR: cls.constructorCount, METHOD: cls.methodCount },
+    memberCount: cls.fieldCount + cls.constructorCount + cls.methodCount,
+    changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
+    changes: [],
+    elements: [],
+  }))
 }
 
 export function toDiffRows(
@@ -228,9 +211,9 @@ export function toDiffRows(
   })
   // Without class details and without a class row, the change rows' kind is all the page knows about the class
   if (!current) {
-    const change = changes.find(change => change.kind && Object.hasOwn(KIND_TO_JDIFF, change.kind))
+    const change = changes.find(change => change.kind && Object.hasOwn(LIBRARY_CLASS_TYPE_KINDS, change.kind))
     if (change) {
-      const elementType = KIND_TO_JDIFF[change.kind as LibraryClassDto['kind']]
+      const elementType = LIBRARY_CLASS_TYPE_KINDS[change.kind as LibraryClassDto['kind']]
       const row: JdiffRow = {
         className: change.classId,
         elementType: elementType,
@@ -248,7 +231,7 @@ export function toDiffRows(
   nestedChanges.forEach(change => {
     const row: JdiffRow = {
       className: change.classId,
-      elementType: KIND_TO_JDIFF[change.kind],
+      elementType: LIBRARY_CLASS_TYPE_KINDS[change.kind],
       status: NESTED_STATUS_TO_JDIFF[change.status],
       changeTypes: [],
       breaking: change.severity === 'breaking',
@@ -266,7 +249,7 @@ export function toDiffRows(
 
 export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
   const changeTypes = row.details.changeTypes ?? []
-  const kind = Object.entries(KIND_TO_JDIFF).find(([kind]) => kind === row.kind)?.[1]
+  const kind = Object.entries(LIBRARY_CLASS_TYPE_KINDS).find(([kind]) => kind === row.kind)?.[1]
   const elementType = !row.details.member && row.details.elementType === 'CLASS' && kind
     ? kind
     : row.details.elementType

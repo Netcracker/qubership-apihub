@@ -11,7 +11,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { type FC, memo, useEffect, useState } from 'react'
+import { type FC, memo, useEffect, useMemo, useState } from 'react'
 import { type Control, Controller, useForm, type UseFormSetValue, useWatch } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router'
 
@@ -22,9 +22,9 @@ import { VersionOptionItem } from '@netcracker/qubership-apihub-ui-shared/compon
 import type { PackageVersion } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
 
 import type { LibraryCatalogItem, LibraryVersion } from '@portal/entities/libraries'
-import { API_CHANGES_PAGE } from '../../../../routes'
+import { API_CHANGES_PAGE } from '@portal/routes'
 import { useLibraryVersions } from '../useLibraryVersions'
-import { getPreviousLibraryVersion } from './javaapi/javaApi'
+import { getPreviousLibraryVersion, setPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryVersionPath } from './libraryVersion'
 import { getLibraryComparisonDefaultVersion, toLibraryVersionOption } from './libraryVersionOptions'
 import { useComparisonLibraries } from './useComparisonLibraries'
@@ -88,12 +88,12 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
         if (!original.version || !changed.version || isSameVersion) {
           return
         }
-        navigate(
-          `${getLibraryVersionPath(changed.libraryId, changed.version.key, API_CHANGES_PAGE)}?${new URLSearchParams({
-            previousVersion: original.version.key,
-            previousLibraryId: original.libraryId,
-          })}`,
-        )
+        const comparison = new URLSearchParams()
+        setPreviousLibraryVersion(comparison, {
+          previousVersion: original.version.key,
+          previousLibraryId: original.libraryId,
+        })
+        navigate(`${getLibraryVersionPath(changed.libraryId, changed.version.key, API_CHANGES_PAGE)}?${comparison}`)
         onClose()
       })}
     >
@@ -150,7 +150,7 @@ const ComparisonSelectors: FC<ComparisonSelectorsProps> = memo(
   ({ side, title, control, setValue, libraries, isLoading }) => {
     const libraryId = useWatch({ control: control, name: `${side}.libraryId` })
     const { versions, isLoading: areVersionsLoading, error } = useLibraryVersions(libraryId)
-    const options = versions.map(toLibraryVersionOption)
+    const options = useMemo(() => versions.map(toLibraryVersionOption), [versions])
     return (
       <>
         <Typography sx={{ gridArea: `${side}Title` }} variant="button">{title}</Typography>

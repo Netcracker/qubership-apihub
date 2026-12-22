@@ -1,32 +1,30 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import type { JavaApiClassListItem, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import {
   type LibraryChangedClassDto,
   type LibraryChangedClassesDto,
   type LibraryChangesDto,
   type LibraryChangesSummaryDto,
   type LibraryClassKind,
-  LibraryClassKinds,
 } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
+import { LIBRARY_CLASS_TYPE_KINDS, splitLibraryClassName } from './javaapi/libraryClassPresentation'
 import {
   type JavaChangesSummary,
   type PreviousLibraryVersion,
   setPreviousLibraryVersion,
   toChangesSummary,
 } from './javaapi/javaApi'
-import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from './libraryChangesQueryKeys'
 
-export const CHANGES_QUERY_KEY = 'library-changes'
-export const SUMMARY_QUERY_KEY = 'library-changes-summary'
-const PAGE_SIZE = 100
 
 const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']
 
@@ -34,14 +32,6 @@ type LibraryChangesFilters = {
   textFilter?: string
   kinds?: readonly LibraryClassKind[]
   severities?: readonly ChangeSeverity[]
-}
-
-const KIND_TO_TYPE_KIND: Record<LibraryClassKind, JavaApiTypeKind> = {
-  [LibraryClassKinds.CLASS]: 'CLASS',
-  [LibraryClassKinds.INTERFACE]: 'INTERFACE',
-  [LibraryClassKinds.ENUM]: 'ENUM',
-  [LibraryClassKinds.ANNOTATION]: 'ANNOTATION',
-  [LibraryClassKinds.RECORD]: 'RECORD',
 }
 
 type LibraryChangesResult = {
@@ -66,7 +56,7 @@ export function useLibraryChangesSummary(
   version: string | undefined,
   previous?: PreviousLibraryVersion,
 ): LibraryChangesSummaryResult {
-  const queryKey = [SUMMARY_QUERY_KEY, libraryId, version, previous?.previousLibraryId, previous?.previousVersion]
+  const queryKey = [...libraryQueryKey(libraryId), 'changes-summary', version, previous?.previousLibraryId, previous?.previousVersion]
   const { data, isLoading, error } = useQuery<JavaChangesSummary | null, Error>({
     queryKey: queryKey,
     queryFn: async ({ signal }) => {
@@ -95,9 +85,7 @@ export function useLibraryChanges(
   previous: PreviousLibraryVersion | undefined,
   { textFilter, kinds, severities }: LibraryChangesFilters,
 ): LibraryChangesResult {
-  const queryKey = [
-    CHANGES_QUERY_KEY,
-    libraryId,
+  const queryKey = [...libraryQueryKey(libraryId), 'changes',
     version,
     previous?.previousLibraryId,
     previous?.previousVersion,
@@ -114,7 +102,7 @@ export function useLibraryChanges(
       getLibraryChangedClasses(libraryId!, version!, previous, { textFilter, kinds, severities }, signal, pageParam),
     enabled: !!libraryId && !!version,
     staleTime: Infinity,
-    getNextPageParam: (lastPage, allPages) => (lastPage?.classes.length === PAGE_SIZE ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage?.classes.length === DEFAULT_PAGE_SIZE ? allPages.length : undefined),
   })
   const result = useMemo(() => {
     if (!data) {
@@ -139,9 +127,9 @@ export function useInvalidateLibraryChanges(): InvalidateLibraryChanges {
   const queryClient = useQueryClient()
   return useCallback(async libraryId => {
     const queryKeys = [
-      [CHANGES_QUERY_KEY, libraryId],
-      [SUMMARY_QUERY_KEY, libraryId],
-      [LIBRARY_CLASS_CHANGES_QUERY_KEY, libraryId],
+      [...libraryQueryKey(libraryId), 'changes'],
+      [...libraryQueryKey(libraryId), 'changes-summary'],
+      [...libraryQueryKey(libraryId), 'class-changes'],
     ]
     // Remove inactive entries first: refetchOnMount is off, so a cache that only went stale would be shown again
     queryKeys.forEach(queryKey => queryClient.removeQueries({ queryKey: queryKey, type: 'inactive' }))
@@ -172,13 +160,11 @@ export function getLibraryClassChanges(
 }
 
 export function toChangedClassListItem(value: LibraryChangedClassDto): JavaApiClassListItem {
-  const packageEnd = value.classId.lastIndexOf('.')
   const { methods, constructors, fields } = value.memberCounts
   return {
     className: value.classId,
-    displayName: value.classId.slice(packageEnd + 1).replaceAll('$', '.'),
-    packageName: value.classId.slice(0, Math.max(0, packageEnd)),
-    typeKind: KIND_TO_TYPE_KIND[value.kind],
+    ...splitLibraryClassName(value.classId),
+    typeKind: LIBRARY_CLASS_TYPE_KINDS[value.kind],
     changeAction: value.status,
     changeCounts: value.changeCounts,
     memberCount: methods + constructors + fields,
@@ -204,7 +190,7 @@ async function getLibraryChanges<T extends object>(
   filters.kinds?.forEach(kind => query.append('kind', kind))
   filters.severities?.forEach(severity => query.append('severity', severity))
   if (page !== undefined) {
-    query.set('limit', String(PAGE_SIZE))
+    query.set('limit', String(DEFAULT_PAGE_SIZE))
     query.set('page', String(page))
   }
   setPreviousLibraryVersion(query, previous)
@@ -212,10 +198,10 @@ async function getLibraryChanges<T extends object>(
   const path = `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/${resource}`
   const url = queryString ? `${path}?${queryString}` : path
   try {
-    return await requestJsonWithError<T>(
+    return await portalRequestJson<T>(
       url,
       { method: 'GET' },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       signal,
     )
   } catch (error) {

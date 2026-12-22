@@ -23,18 +23,9 @@ export const LibraryActivityTab: FC = () => {
     types: types,
     enabled: true,
   })
-  // As in the package activity list, an event type this UI does not know is skipped, not shown as an empty row.
   const knownActivities = useMemo(() =>
-    activities.filter((activity): activity is LibraryActivityItemDto => {
-      if (activity.kind !== CatalogItemKinds.LIBRARY) {
-        return false
-      }
-      if (isKnownLibraryActivity(activity)) {
-        return true
-      }
-      console.warn(`Unknown library activity type = ${activity.eventType}`)
-      return false
-    }), [activities])
+    activities.filter((activity): activity is LibraryActivityItemDto =>
+      activity.kind === CatalogItemKinds.LIBRARY && isKnownLibraryActivity(activity)), [activities])
 
   return (
     <BodyCard
@@ -58,9 +49,9 @@ export const LibraryActivityTab: FC = () => {
             hasFilters={!!textFilter || types.length > 0}
             isLoading={isLoading}
           >
-            {knownActivities.map((activity, index) => (
+            {knownActivities.map(activity => (
               <ActivityListItemContent
-                key={`${activity.date}-${activity.eventType}-${index}`}
+                key={JSON.stringify([activity.date, activity.eventType, activity.principal.id, activity.params])}
                 date={activity.date}
                 principal={{ ...activity.principal, name: activity.principal.name ?? activity.principal.id }}
                 message={getLibraryActivityMessage(activity)}

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'
 import type { LibraryVersion, MavenLibraryDto } from '@portal/entities/libraries'
-import { useLibraryVersions, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+import { useLibraryVersion, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { EditLibraryVersionDialog } from './EditLibraryVersionDialog'
 
 jest.mock('@mui/lab', () => ({ LoadingButton: jest.fn(() => null) }))
@@ -30,7 +30,7 @@ jest.mock(
   () => ({ getManageableVersionStatuses: () => ['release'] }),
 )
 jest.mock('@portal/routes/root/LibraryPage/useLibraryVersions', () => ({
-  useLibraryVersions: jest.fn(),
+  useLibraryVersion: jest.fn(),
   useUpdateLibraryVersion: jest.fn(),
 }))
 
@@ -44,6 +44,8 @@ const VERSION: LibraryVersion = {
 }
 
 // Saving a release requires a loaded, released previous version only when a previous version is configured.
+beforeEach(() => jest.clearAllMocks())
+
 // The disabled button and submit handler enforce the same rule.
 test.each(
   [
@@ -58,8 +60,8 @@ test.each(
   '%s',
   async (_case, isLoading, error, previousVersion, previousStatus, blocked) => {
     const updateVersion = jest.fn()
-    jest.mocked(useLibraryVersions).mockReturnValue({
-      versions: [{ ...VERSION, version: '1.0', status: previousStatus }],
+    jest.mocked(useLibraryVersion).mockReturnValue({
+      version: previousVersion ? { ...VERSION, version: previousVersion, status: previousStatus } : undefined,
       isLoading: isLoading,
       error: error,
     })

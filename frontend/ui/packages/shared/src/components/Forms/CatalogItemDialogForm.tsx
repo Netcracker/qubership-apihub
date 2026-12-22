@@ -26,7 +26,7 @@ import { disableAutocompleteSearch } from '../../utils/mui'
 import { ALIAS_VALIDATION_RULES } from '../../utils/validations'
 import { DialogForm } from '../DialogForm'
 
-export type BaseDialogFormValues = {
+export type CatalogItemDialogFormValues = {
   name: string
   alias: string
   parentGroup?: Key
@@ -34,7 +34,7 @@ export type BaseDialogFormValues = {
   isPrivate: boolean
 }
 
-export type BaseDialogFormProps = {
+export type CatalogItemDialogFormProps = {
   open: boolean
   setOpen: (value: boolean) => void
   onSubmit: () => void
@@ -54,7 +54,7 @@ export type BaseDialogFormProps = {
   formError?: ReactNode
 }
 
-export const BaseDialogForm: FC<BaseDialogFormProps> = ({
+export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
   open,
   setOpen,
   onSubmit,
@@ -73,7 +73,7 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
   children,
   formError,
 }) => {
-  const { control, reset } = useFormContext<BaseDialogFormValues>()
+  const { control, reset } = useFormContext<CatalogItemDialogFormValues>()
   const debouncedOnPackageInputChange = useMemo(
     () => debounce((_: unknown, value: string) => onPackageSearch?.(value), DEFAULT_DEBOUNCE),
     [onPackageSearch],
@@ -83,7 +83,9 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
 
   useEffect(() => () => debouncedOnPackageInputChange.clear(), [debouncedOnPackageInputChange])
   useEffect(() => {
-    if (!open) reset()
+    if (!open) {
+      reset()
+    }
   }, [open, reset])
 
   return (
@@ -190,6 +192,6 @@ export const BaseDialogForm: FC<BaseDialogFormProps> = ({
     </DialogForm>
   )
 }
-BaseDialogForm.displayName = 'BaseDialogForm'
+CatalogItemDialogForm.displayName = 'CatalogItemDialogForm'
 
 const WorkspaceIcon = styled(WorkspacesOutlinedIcon)({ height: '20px', width: '20px' })

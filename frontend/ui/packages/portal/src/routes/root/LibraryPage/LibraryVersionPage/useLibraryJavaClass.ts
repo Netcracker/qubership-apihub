@@ -5,6 +5,8 @@ import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import type {
   LibraryChangeDto,
   LibraryChangesDto,
@@ -13,15 +15,12 @@ import type {
   LibraryNestedClassChangeDto,
 } from '@portal/entities/libraries'
 import { useAutoFetchInfinitePages } from '@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
 import type { JavaApiDocumentKind, PreviousLibraryVersion } from './javaapi/javaApi'
 import { toClassReportRows, toClassTypeRefs, toDiffRows, toJavaApiDocument } from './javaapi/libraryClassDocument'
-import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from './libraryChangesQueryKeys'
 import { getLibraryClassChanges } from './useLibraryChanges'
 
-export const LIBRARY_CLASS_QUERY_KEY = 'library-class'
-const PAGE_SIZE = 100
 
 type LibraryClassDetailsResult = {
   data: LibraryClassDetailsDto | null | undefined
@@ -60,7 +59,7 @@ export function useLibraryClassDetails(
   classId: string | undefined,
 ): LibraryClassDetailsResult {
   const { data, isInitialLoading, error } = useQuery<LibraryClassDetailsDto | null, Error>({
-    queryKey: [LIBRARY_CLASS_QUERY_KEY, libraryId, version, classId],
+    queryKey: [...libraryQueryKey(libraryId), 'class', version, classId],
     queryFn: ({ signal }) => getLibraryClassDetails(libraryId!, version!, classId!, signal),
     enabled: !!libraryId && !!version && !!classId,
     staleTime: Infinity,
@@ -78,9 +77,7 @@ export function useLibraryClassChanges(
     LibraryChangesDto | null,
     Error
   >({
-    queryKey: [
-      LIBRARY_CLASS_CHANGES_QUERY_KEY,
-      libraryId,
+    queryKey: [...libraryQueryKey(libraryId), 'class-changes',
       version,
       previous?.previousLibraryId,
       previous?.previousVersion,
@@ -90,7 +87,7 @@ export function useLibraryClassChanges(
       getLibraryClassChanges(libraryId!, version!, classId!, previous, signal, pageParam),
     enabled: !!libraryId && !!version && !!classId,
     staleTime: Infinity,
-    getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === PAGE_SIZE ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === DEFAULT_PAGE_SIZE ? allPages.length : undefined),
   })
   useAutoFetchInfinitePages({
     isLoading: isInitialLoading,
@@ -156,12 +153,12 @@ async function getLibraryClassDetails(
   signal?: AbortSignal,
 ): Promise<LibraryClassDetailsDto | null> {
   try {
-    return await requestJsonWithError<LibraryClassDetailsDto>(
+    return await portalRequestJson<LibraryClassDetailsDto>(
       `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/classes/${
         encodeURIComponent(classId)
       }`,
       { method: 'GET' },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       signal,
     )
   } catch (error) {

@@ -5,10 +5,6 @@
 
 .java-class-hierarchy-label {
   flex-shrink: 0;
-  color: #626d82;
-  font-family: "Inter Variable", sans-serif;
-  font-size: 12px;
-  font-weight: 400;
   line-height: 20px;
 }
 

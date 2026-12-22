@@ -6,7 +6,7 @@ description: Extend api-doc-viewer React viewers — components, layout modes, d
 # Authoring api-doc-viewer
 
 api-doc-viewer renders API specifications (JSON Schema, GraphQL, AsyncAPI,
-JSO, DDL tables) as human-readable React trees. The view layer lives under
+JSO, DDL tables, Java classes) as human-readable React trees. The view layer lives under
 `packages/api-doc-viewer/src/`; tree construction and diff aggregation live
 in `packages/next-data-model/` (see the `next-data-model-authoring` skill).
 
@@ -33,6 +33,7 @@ their repositories, file paths, or UI components — use generic terms such as
 | AsyncAPI operation | `AsyncApiOperationViewer` | `AsyncApiOperationDiffsViewer` | active |
 | JSO | `JsoViewer` | `JsoDiffsViewer` | active |
 | DDL table | `DdlTableViewer` | `DdlTableDiffsViewer` | active |
+| Java class | `JavaClassViewer` | `JavaClassViewer` | active |
 
 Public exports are registered in `src/index.ts`. Keep internal helpers
 (style hooks, base renderers) out of the package API.
@@ -455,7 +456,7 @@ When `DdlApiColumnRowValue.isGenerated` is true, `ColumnRowBadges` shows a singl
 
 ### `AdditionalInfoRow` and `AdditionalInfoPiece` (DDL)
 
-Location: `packages/api-doc-viewer/src/components/DdlTableViewer/`.
+Location: `packages/api-doc-viewer/src/components/shared-components/AdditionalInfoRow/`.
 
 | Component | Role |
 | --- | --- |

@@ -3,7 +3,7 @@ import { LevelContext, useLevelContext } from '@apihub/contexts/LevelContext'
 import { getJavaApiChildNodes, isJavaApiMemberNode } from '@apihub/utils/javaapi/node-type-checkers'
 import { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
 import { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
-import { FC } from 'react'
+import { FC, memo } from 'react'
 import { TextValueVariant } from '../shared-components/TextValue/types'
 import { TitleRow } from '../shared-components/TitleRow/TitleRow'
 import { TitleRowUsage } from '../shared-components/TitleRow/types'
@@ -14,7 +14,7 @@ type SectionNodeViewerProps = WithPrecededByProps & {
   node: JavaApiTreeNode<typeof JavaApiTreeNodeKinds.SECTION>
 }
 
-export const SectionNodeViewer: FC<SectionNodeViewerProps> = (props) => {
+export const SectionNodeViewer: FC<SectionNodeViewerProps> = memo((props) => {
   const { node, [ATTRIBUTE_PRECEDED_BY]: precededBy } = props
   const level = useLevelContext()
   const value = node.value()
@@ -44,4 +44,5 @@ export const SectionNodeViewer: FC<SectionNodeViewerProps> = (props) => {
       </LevelContext.Provider>
     </div>
   )
-}
+})
+SectionNodeViewer.displayName = 'SectionNodeViewer'

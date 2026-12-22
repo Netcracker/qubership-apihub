@@ -1,5 +1,5 @@
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
-import { Alert, Box, Button } from '@mui/material'
+import { Box, styled } from '@mui/material'
 import { type FC, memo, useCallback, useMemo, useRef } from 'react'
 
 import { ButtonWithHint } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/ButtonWithHint'
@@ -16,8 +16,10 @@ import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 import { type LibraryVersion, LibraryVersionSortBy, LibraryVersionSortOrder, type MavenLibraryDto } from '@portal/entities/libraries'
 import { VersionHistoryTable } from '@portal/routes/root/PortalPage/VersionHistoryTable'
+
 import { canManageLibraryVersion, NO_VERSION_PERMISSION_HINT } from '../../libraryPermissions'
 import { getLibraryVersionPath } from '../../LibraryVersionPage/libraryVersion'
 import { toLibraryVersionOption } from '../../LibraryVersionPage/libraryVersionOptions'
@@ -83,16 +85,11 @@ export const LibraryVersionsTable: FC<LibraryVersionsTableProps> = memo<LibraryV
   return (
     <>
       {error && (
-        <Alert
-          severity="error"
-          action={hasNextPage && (
-            <Button color="inherit" size="small" disabled={isFetching} onClick={() => void fetchNextPage()}>
-              Retry
-            </Button>
-          )}
-        >
-          {error.message}
-        </Alert>
+        <LibraryErrorAlert
+          message={error.message}
+          onRetry={hasNextPage ? () => void fetchNextPage() : undefined}
+          retryDisabled={isFetching}
+        />
       )}
       <Placeholder
         invisible={isNotEmpty(versions) || isLoading || !!error}
@@ -133,25 +130,23 @@ const VersionHistoryActions: FC<VersionHistoryActionsProps> = memo<VersionHistor
 
   return (
     <Box display="flex" justifyContent="flex-end" gap={1}>
-      <ButtonWithHint
+      <VersionActionButton
         aria-label={`Edit version ${version.version}`}
         disabled={actionsDisabled}
         disableHint={false}
         hint={actionsDisabled ? NO_VERSION_PERMISSION_HINT : 'Edit'}
         size="small"
-        sx={{ visibility: 'hidden', height: '20px', color: 'text.secondary' }}
         className="hoverable"
-        startIcon={<EditOutlinedIcon sx={{ color: actionsDisabled ? 'action.disabled' : 'text.secondary' }} />}
+        startIcon={<EditOutlinedIcon />}
         onClick={() => onEdit(version)}
         data-testid="EditButton"
       />
-      <ButtonWithHint
+      <VersionActionButton
         aria-label={`Delete version ${version.version}`}
         disabled={isDeleting || actionsDisabled}
         disableHint={false}
         hint={actionsDisabled ? NO_VERSION_PERMISSION_HINT : 'Delete'}
         size="small"
-        sx={{ visibility: 'hidden', height: '20px', color: 'text.secondary' }}
         className="hoverable"
         startIcon={<DeleteIcon color="currentColor" />}
         onClick={() => onDelete(version)}
@@ -161,3 +156,10 @@ const VersionHistoryActions: FC<VersionHistoryActionsProps> = memo<VersionHistor
   )
 })
 VersionHistoryActions.displayName = 'VersionHistoryActions'
+
+const VersionActionButton = styled(ButtonWithHint)(({ theme }) => ({
+  visibility: 'hidden',
+  height: theme.spacing(2.5),
+  color: theme.palette.text.secondary,
+  '&.Mui-disabled': { color: theme.palette.action.disabled },
+}))

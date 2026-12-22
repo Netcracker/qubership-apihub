@@ -3,7 +3,7 @@ import type { To } from 'react-router'
 import type { PackagePermissions } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 
 import type { MavenLibraryDto } from '@portal/entities/libraries'
-import type { GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '../../../../routes'
+import type { GENERAL_PAGE, USER_ACCESS_CONTROLS_PAGE, VERSIONS_PAGE } from '@portal/routes'
 
 export type LibrarySettingsPageRoute =
   | typeof GENERAL_PAGE

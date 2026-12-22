@@ -141,12 +141,6 @@
   padding-bottom: 3px;
 }
 
-/* Columns / Indexes section titles — gap down to the first property row. */
-.ddl-columns-node-viewer .title-row-content[data-usage="property-table-section"],
-.ddl-indexes-node-viewer .title-row-content[data-usage="property-table-section"] {
-  margin-bottom: 6px;
-}
-
 /* Last column/index row in list — no extra list tail margin here. */
 .property-table-entry .title-row-content[data-ddl-list-last-row="true"],
 .property-table-entry .additional-info-row-content[data-ddl-list-last-row="true"] {

@@ -1,5 +1,5 @@
 import { type FC, type ReactNode, memo, useState } from 'react'
-import { Alert, Box, Button, Tab } from '@mui/material'
+import { Box, Tab } from '@mui/material'
 import { useEvent } from 'react-use'
 import { TabContext, TabList, TabPanel } from '@mui/lab'
 
@@ -11,10 +11,12 @@ import {
   NO_SEARCH_RESULTS,
   Placeholder,
 } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 import { type GlobalSearchPanelDetails, APPLY_GLOBAL_SEARCH_FILTERS } from '@portal/routes/EventBusProvider'
 import { type Level, type SearchCriteria, DOCUMENT_LEVEL, OPERATION_LEVEL, PACKAGE_LEVEL } from '@portal/entities/global-search'
-import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
+
 import {
   type SearchResultTab,
   DOCUMENTS_TAB,
@@ -46,7 +48,7 @@ export const SearchResults: FC = memo(() => {
   const setSearchText = useSetGlobalSearchText()
 
   const activeTab = useGlobalSearchActiveTab()
-  const librariesEnabled = useLibrariesEnabled()
+  const librariesEnabled = useLibrariesBackendEnabled()
   const effectiveActiveTab = !librariesEnabled && (activeTab === LIBRARIES_TAB || activeTab === JAVA_API_TAB)
     ? OPERATIONS_TAB
     : activeTab
@@ -266,13 +268,7 @@ export const SearchResults: FC = memo(() => {
               hasResults={hasLibraries}
               isLoading={librariesSearch.isLoading}
               error={librariesSearch.error}
-              onRetry={() => {
-                if (hasLibraries && librariesSearch.isFetchNextPageError) {
-                  void librariesSearch.fetchNextPage()
-                } else {
-                  void librariesSearch.refetch()
-                }
-              }}
+              onRetry={() => retryLibrarySearch(librariesSearch, hasLibraries)}
               workspaceMessage="Select a workspace in Filters to search libraries"
               workspaceTestId="SelectWorkspaceForLibrariesPlaceholder"
               emptyMessage="No libraries to display"
@@ -296,13 +292,7 @@ export const SearchResults: FC = memo(() => {
               hasResults={hasJavaClasses}
               isLoading={javaClassesSearch.isLoading}
               error={javaClassesSearch.error}
-              onRetry={() => {
-                if (hasJavaClasses && javaClassesSearch.isFetchNextPageError) {
-                  void javaClassesSearch.fetchNextPage()
-                } else {
-                  void javaClassesSearch.refetch()
-                }
-              }}
+              onRetry={() => retryLibrarySearch(javaClassesSearch, hasJavaClasses)}
               workspaceMessage="Select a workspace in Filters to search Java API"
               workspaceTestId="SelectWorkspaceForJavaApiPlaceholder"
               emptyMessage="No Java API items to display"
@@ -324,6 +314,17 @@ export const SearchResults: FC = memo(() => {
 })
 
 SearchResults.displayName = 'SearchResults'
+
+function retryLibrarySearch(
+  search: { isFetchNextPageError: boolean; fetchNextPage: () => unknown; refetch: () => unknown },
+  hasResults: boolean,
+): void {
+  if (hasResults && search.isFetchNextPageError) {
+    void search.fetchNextPage()
+  } else {
+    void search.refetch()
+  }
+}
 
 type LibrarySearchTabContentProps = {
   hasWorkspace: boolean
@@ -352,15 +353,9 @@ const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
   emptyTestId,
   children,
 }) => {
+  const errorAlert = error && <LibraryErrorAlert message={error.message} onRetry={onRetry} />
   if (error && !hasResults) {
-    return (
-      <Alert
-        severity="error"
-        action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
-      >
-        {error.message}
-      </Alert>
-    )
+    return errorAlert
   }
   if (!hasWorkspace) {
     return (
@@ -379,14 +374,7 @@ const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
     return (
       <>
         {children}
-        {error && (
-          <Alert
-            severity="error"
-            action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
-          >
-            {error.message}
-          </Alert>
-        )}
+        {errorAlert}
       </>
     )
   }

@@ -1,6 +1,6 @@
 import { DiffAction, type DiffType } from '@netcracker/qubership-apihub-api-diff'
 
-import { JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
+import { type JdiffStatus, JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
 import { HighlightVariant } from '../../abstract/tree-with-diffs/tree-node.interface'
 import type { JavaApiTreeNode } from '../types/aliases'
 
@@ -11,7 +11,7 @@ export type JavaApiRowDiff = {
 
 type DiffActionValue = typeof DiffAction[keyof typeof DiffAction]
 
-const STATUS_ACTIONS: Readonly<Record<string, DiffActionValue>> = {
+const STATUS_ACTIONS: Readonly<Record<JdiffStatus, DiffActionValue>> = {
   [JdiffStatuses.NEW]: DiffAction.add,
   [JdiffStatuses.REMOVED]: DiffAction.remove,
   [JdiffStatuses.MODIFIED]: DiffAction.replace,

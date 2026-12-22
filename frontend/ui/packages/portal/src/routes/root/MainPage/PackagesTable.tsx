@@ -54,7 +54,7 @@ import { useSuperAdminCheck } from '@netcracker/qubership-apihub-ui-shared/hooks
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
-import { useLibraries } from '../useLibraries'
+import { usePagedLibraries } from '../useLibraries'
 import { usePackage } from '../usePackage'
 import { LibraryRows } from './LibraryRows'
 
@@ -102,7 +102,8 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
     hasNextPage: hasNextLibraryPage,
     isFetching: isFetchingLibraries,
     fetchNextPage: fetchNextLibraryPage,
-  } = useLibraries({
+    refetch: refetchLibraries,
+  } = usePagedLibraries({
     parentPackageId: rootPackageKey,
     includeDescendants: true,
     textFilter: textFilter,
@@ -359,7 +360,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
-              onRetry={hasNextLibraryPage && !isFetchingLibraries ? fetchNextLibraryPage : undefined}
+              onRetry={isFetchingLibraries ? undefined : hasNextLibraryPage ? fetchNextLibraryPage : refetchLibraries}
               parents={rootPackage ? [rootPackage, ...libraryGroups] : libraryGroups}
             />
             {canLoadMoreLibraries && <RowSkeleton refObject={libraryPageRef}/>}
