@@ -51,13 +51,7 @@ const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
 const EMPTY_VERSION_OPTIONS: ReadonlyArray<VersionKey> = []
 const PROMOTION_FAILED_TITLE = 'Promote version failed'
-const PROMOTION_FAILED_MESSAGE = (
-  <>
-    The promotion could not be started.
-    <br/>
-    {CHECK_AGENT_ACCESS_LINE}
-  </>
-)
+const PROMOTION_FAILED_MESSAGE = `The promotion could not be started.\n${CHECK_AGENT_ACCESS_LINE}`
 
 export const PromoteVersionStep: FC = memo(() => {
   const {

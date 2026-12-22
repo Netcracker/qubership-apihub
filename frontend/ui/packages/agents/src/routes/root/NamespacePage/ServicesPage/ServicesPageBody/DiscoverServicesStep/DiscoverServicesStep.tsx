@@ -28,6 +28,13 @@ import { useRunDiscovery } from './useRunDiscovery'
 
 type StartDiscovery = () => void
 
+const DISCOVERY_FAILED_MESSAGE =
+  'The agent could not complete discovery.\n' +
+  'Check that the agent is running in the selected cluster and try again.'
+const NO_SERVICES_FOUND_MESSAGE =
+  'Discovery did not find any services in the selected cloud and namespace.\n' +
+  'Verify cloud and namespace, then run discovery again.'
+
 export const DiscoverServicesStep: FC = memo((): ReactElement => {
   const [{ status, services }, , isError] = useServices()
   const view = useDiscoveryView()
@@ -75,13 +82,7 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
         <Placeholder
           variant={FAILED_PLACEHOLDER_VARIANT}
           title="Discovery failed"
-          message={
-            <>
-              The agent could not complete discovery.
-              <br/>
-              Check that the agent is running in the selected cluster and try again.
-            </>
-          }
+          message={DISCOVERY_FAILED_MESSAGE}
           action={retryDiscoveryButton}
           data-testid="DiscoveryFailedState"
         />
@@ -90,13 +91,7 @@ export const DiscoverServicesStep: FC = memo((): ReactElement => {
       return (
         <Placeholder
           title="No Services Found"
-          message={
-            <>
-              Discovery did not find any services in the selected cloud and namespace.
-              <br/>
-              Verify cloud and namespace, then run discovery again.
-            </>
-          }
+          message={NO_SERVICES_FOUND_MESSAGE}
           action={retryDiscoveryButton}
           data-testid="NoServicesFoundState"
         />

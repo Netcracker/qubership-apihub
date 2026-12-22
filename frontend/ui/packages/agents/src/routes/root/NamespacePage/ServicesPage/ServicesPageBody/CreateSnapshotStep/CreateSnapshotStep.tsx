@@ -47,13 +47,7 @@ import { useSnapshotBaseline } from './useSnapshotBaseline'
 const BASELINE_VERSION_TOOLTIP =
   'Released baseline version to compare against when publishing the selected services in this snapshot.'
 const SNAPSHOT_CREATION_FAILED_TITLE = 'Snapshot creation failed'
-const SNAPSHOT_CREATION_FAILED_MESSAGE = (
-  <>
-    The snapshot could not be started.
-    <br/>
-    {CHECK_AGENT_ACCESS_LINE}
-  </>
-)
+const SNAPSHOT_CREATION_FAILED_MESSAGE = `The snapshot could not be started.\n${CHECK_AGENT_ACCESS_LINE}`
 
 export const CreateSnapshotStep: FC = memo(() => {
   const {

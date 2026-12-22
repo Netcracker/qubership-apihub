@@ -89,17 +89,15 @@ function MetaClickableListWithPreviewComponent<TItem>({
       <ListBox>
         {isListContentVisible
           ? (
-            <Placeholder invisible area={NAVIGATION_PLACEHOLDER_AREA} message={emptyMessage}>
-              <ScrollBox>
-                {listOverride ?? itemList}
-                {isLoading && <ListSkeleton />}
-                {hasNextPage && (
-                  <Box ref={ref}>
-                    <Skeleton variant="rectangular" width="100%" />
-                  </Box>
-                )}
-              </ScrollBox>
-            </Placeholder>
+            <ScrollBox>
+              {listOverride ?? itemList}
+              {isLoading && <ListSkeleton />}
+              {hasNextPage && (
+                <Box ref={ref}>
+                  <Skeleton variant="rectangular" width="100%" />
+                </Box>
+              )}
+            </ScrollBox>
           )
           : (
             emptyListPlaceholder ?? (

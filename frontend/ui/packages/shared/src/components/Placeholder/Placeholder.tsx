@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box'
-import { styled } from '@mui/material/styles'
+import { styled, type SxProps } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
-import type { SxProps } from '@mui/system/styleFunctionSx'
 import { type FC, memo, type PropsWithChildren, type ReactNode } from 'react'
 
 import type { TestableProps } from '../Testable'
@@ -42,23 +41,16 @@ type PlaceholderArea =
 export type PlaceholderProps = PropsWithChildren<{
   invisible?: boolean
   area?: PlaceholderArea
-  message: string | ReactNode
   variant?: PlaceholderVariant
-} & PlaceholderTitleProps> & TestableProps
-
-type PlaceholderTitleProps =
-  | {
-    title?: undefined
-    action?: undefined
-    sx?: SxProps
-  }
-  | {
-    /** Draws the message under the title and the action under both, and scrolls when they do not fit. */
-    title: string
-    action?: ReactNode
-    area?: typeof CONTENT_PLACEHOLDER_AREA
-    sx?: undefined
-  }
+  /** Drawn above the message. A placeholder with a title scrolls when it does not fit its area. */
+  title?: string
+  /** A `\n` in a string starts a new line. */
+  message: ReactNode
+  /** Drawn below the message, only in a placeholder with a title. */
+  action?: ReactNode
+  /** Styles of the picture. */
+  sx?: SxProps
+}> & TestableProps
 
 export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
   invisible = false,
@@ -86,10 +78,8 @@ export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
       <PlaceholderScroll>
         <PlaceholderColumn data-testid={dataTestId}>
           {picture}
-          <PlaceholderText>
-            <PlaceholderTitle>{title}</PlaceholderTitle>
-            <PlaceholderDescription>{message}</PlaceholderDescription>
-          </PlaceholderText>
+          <PlaceholderTitle>{title}</PlaceholderTitle>
+          <PlaceholderDescription>{message}</PlaceholderDescription>
           {action}
         </PlaceholderColumn>
       </PlaceholderScroll>
@@ -106,6 +96,7 @@ export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
         color="#8F9EB4"
         display="flex"
         justifyContent="center"
+        whiteSpace="pre-line"
       >
         {message}
       </Typography>
@@ -129,6 +120,7 @@ const PlaceholderColumn = styled(Box)(({ theme }) => ({
   alignItems: 'center',
   justifyContent: 'center',
   gap: theme.spacing(1),
+  textAlign: 'center',
 }))
 
 // Takes the height that the rest of the placeholder leaves, up to 300 px. With `round` on both axes, the `cover`
@@ -144,14 +136,6 @@ const PlaceholderPicture = styled(Box, { shouldForwardProp: prop => prop !== '$s
   }),
 )
 
-const PlaceholderText = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  textAlign: 'center',
-}))
-
 // The theme has no 20 px medium variant, so the title sets the size and the weight on h5; ErrorPage and
 // PackageRedirectPage set the same size on h5 for their titles
 const PlaceholderTitle = styled(Box)(({ theme }) => ({
@@ -164,4 +148,5 @@ const PlaceholderDescription = styled(Box)(({ theme }) => ({
   ...theme.typography.h6,
   lineHeight: '22px',
   color: theme.palette.text.secondary,
+  whiteSpace: 'pre-line',
 }))
