@@ -37,7 +37,7 @@ import {
   getServicesOutsidePromotedVersions,
   getServicesToPromote,
   getSnapshotsWithDetails,
-  isEveryServicePublished,
+  isPartlyPublished,
   PROMOTION_VERSION_EQUALS_BASELINE_ERROR,
   type ServiceToPromote,
   splitByVersionPattern,
@@ -326,29 +326,37 @@ describe('servicesToPromote', () => {
     ])]).toEqual(['service-b'])
   })
 
-  test('takes a promotion as successful when every selected service was published, with errors or without', () => {
+  test('takes no promotion as partly published when every service was published, with errors or without', () => {
     const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a', 'service-b'])
 
-    expect(isEveryServicePublished(promotedVersion, [
+    expect(isPartlyPublished(promotedVersion, [
       createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS, { hasErrors: true }),
       createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
-    ])).toBe(true)
-  })
-
-  test('takes a promotion as unsuccessful when the publication of a selected service failed', () => {
-    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a', 'service-b'])
-
-    expect(isEveryServicePublished(promotedVersion, [
-      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
-      createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
     ])).toBe(false)
   })
 
-  test('takes a promotion as unsuccessful when the request of a selected service failed', () => {
+  test('takes a promotion as partly published when the publication of one service failed', () => {
+    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a', 'service-b'])
+
+    expect(isPartlyPublished(promotedVersion, [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
+    ])).toBe(true)
+  })
+
+  test('takes a promotion as partly published when the request of one service failed', () => {
     const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a'])
 
-    expect(isEveryServicePublished(promotedVersion, [
+    expect(isPartlyPublished(promotedVersion, [
       createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
+    ])).toBe(true)
+  })
+
+  test('takes no promotion as partly published when no service was published', () => {
+    const promotedVersion = createPromotedVersion(['service-a', 'service-b'], ['service-a'])
+
+    expect(isPartlyPublished(promotedVersion, [
+      createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
     ])).toBe(false)
   })
 

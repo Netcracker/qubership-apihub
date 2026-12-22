@@ -18,9 +18,12 @@ import {
 import {
   getCreateSnapshotStepStatus,
   getServicesOutsideSnapshots,
+  getSnapshotPublicationWarning,
   getSnapshotPublishDetails,
   hasPromotableService,
   isSnapshotCreated,
+  NOT_ALL_SNAPSHOTS_CREATED_TITLE,
+  SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE,
 } from './snapshotPublications'
 
 describe('snapshotPublications', () => {
@@ -153,6 +156,38 @@ describe('snapshotPublications', () => {
     expect(isSnapshotCreated(createSnapshotPublication(1, ['service-a']), [
       createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
     ])).toBe(false)
+  })
+
+  test('warns about the services when one of them failed together with the dashboard', () => {
+    expect(getSnapshotPublicationWarning(createSnapshotPublication(1, ['service-a', 'service-b']), [
+      createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
+      createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('snapshot-1-publish', ERROR_PUBLISH_STATUS),
+    ])).toBe(NOT_ALL_SNAPSHOTS_CREATED_TITLE)
+  })
+
+  test('warns about the dashboard when only the dashboard failed', () => {
+    expect(getSnapshotPublicationWarning(createSnapshotPublication(1, ['service-a', 'service-b']), [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('snapshot-1-publish', ERROR_PUBLISH_STATUS),
+    ])).toBe(SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE)
+  })
+
+  test('has no warning when every service failed', () => {
+    expect(getSnapshotPublicationWarning(createSnapshotPublication(1, ['service-a', 'service-b']), [
+      createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
+      createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
+      createPublishDetails('snapshot-1-publish', ERROR_PUBLISH_STATUS),
+    ])).toBeUndefined()
+  })
+
+  test('has no warning when everything was published, with errors or without', () => {
+    expect(getSnapshotPublicationWarning(createSnapshotPublication(1, ['service-a', 'service-b']), [
+      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS, { hasErrors: true }),
+      createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
+      createPublishDetails('snapshot-1-publish', COMPLETE_PUBLISH_STATUS),
+    ])).toBeUndefined()
   })
 
   test('finds a published service with a baseline package', () => {

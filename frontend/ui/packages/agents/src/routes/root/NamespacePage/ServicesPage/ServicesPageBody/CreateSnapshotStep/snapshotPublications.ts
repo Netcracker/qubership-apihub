@@ -1,6 +1,7 @@
 import { isEmpty, isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import {
   COMPLETE_PUBLISH_STATUS,
+  ERROR_PUBLISH_STATUS,
   type PublishDetails,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
@@ -17,6 +18,9 @@ import {
   type StepStatus,
 } from '../../ServicesPageProvider/servicesSteps'
 import { getCombinedPublishStatus, getPublishIds } from '../useAllPublicationDetails'
+
+export const NOT_ALL_SNAPSHOTS_CREATED_TITLE = 'Not all snapshots have been successfully created'
+export const SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE = 'All services were published, but the snapshot dashboard was not'
 
 type CreateSnapshotStepState = Readonly<{
   snapshotPublications: ReadonlyArray<SnapshotPublication>
@@ -109,6 +113,25 @@ export function isSnapshotCreated(
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): boolean {
   return isNotEmpty(getPublishedServiceConfigs([snapshotPublication.config], allPublishDetails))
+}
+
+/**
+ * Returns the warning to show when the publications of a snapshot end, or `undefined` while one of them runs, when all
+ * of them completed, and when no service was published. A failed service decides before the dashboard, which refers to
+ * every service and can fail because of it.
+ */
+export function getSnapshotPublicationWarning(
+  snapshotPublication: SnapshotPublication,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): string | undefined {
+  const { status } = getSnapshotPublishDetails(snapshotPublication, allPublishDetails)
+  if (status !== ERROR_PUBLISH_STATUS || !isSnapshotCreated(snapshotPublication, allPublishDetails)) {
+    return undefined
+  }
+  const { config } = snapshotPublication
+  return getPublishedServiceConfigs([config], allPublishDetails).length < config.serviceConfigs.length
+    ? NOT_ALL_SNAPSHOTS_CREATED_TITLE
+    : SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE
 }
 
 /** Whether a published service of the snapshots has a baseline package, which Promote Version needs. */

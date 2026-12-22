@@ -304,15 +304,15 @@ export function hasPromotionGrant(service: Service, status: VersionStatus): bool
   return service.availablePromoteStatuses?.includes(status) ?? false
 }
 
-/** Whether every service selected for the promoted version was published, with errors or without. */
-export function isEveryServicePublished(
+/** Whether some of the services selected for promotion were published, with errors or without, and others were not. */
+export function isPartlyPublished(
   { serviceKeys, configs }: PromotedVersion,
   allPublishDetails: ReadonlyArray<PublishDetails>,
 ): boolean {
   const publishedServiceKeys = new Set(
     getPublishedServiceConfigs(configs, allPublishDetails).map(({ serviceId }) => serviceId),
   )
-  return serviceKeys.every(key => publishedServiceKeys.has(key))
+  return publishedServiceKeys.size > 0 && serviceKeys.some(key => !publishedServiceKeys.has(key))
 }
 
 export function getPromoteVersionStepStatus({

@@ -2,20 +2,18 @@ import { type FC, memo } from 'react'
 
 import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import { useShowSuccessNotification } from '../../../../BasePage/NotificationHandler'
+import { useShowWarningNotification } from '../../../../BasePage/NotificationHandler'
 import { useResetSnapshotPublicationInfo } from '../../../useSnapshotPublicationInfo'
 import { useInvalidateSnapshots } from '../../../useSnapshots'
 import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
-import { isSnapshotCreated } from './snapshotPublications'
-
-const SNAPSHOT_CREATED_TITLE = 'A Snapshot was created'
+import { getSnapshotPublicationWarning } from './snapshotPublications'
 
 export const SnapshotPublicationHandler: FC = memo(() => {
   const { snapshotPublications } = useSnapshotPublications()
   const invalidateSnapshots = useInvalidateSnapshots()
   const resetSnapshotPublicationInfo = useResetSnapshotPublicationInfo()
-  const showSuccessNotification = useShowSuccessNotification()
+  const showWarningNotification = useShowWarningNotification()
 
   const handlePublicationsFinal = (allPublishDetails: ReadonlyArray<PublishDetails>): void => {
     invalidateSnapshots()
@@ -26,8 +24,9 @@ export const SnapshotPublicationHandler: FC = memo(() => {
       return
     }
     resetSnapshotPublicationInfo(lastSnapshotPublication.name)
-    if (isSnapshotCreated(lastSnapshotPublication, allPublishDetails)) {
-      showSuccessNotification({ title: SNAPSHOT_CREATED_TITLE })
+    const warning = getSnapshotPublicationWarning(lastSnapshotPublication, allPublishDetails)
+    if (warning) {
+      showWarningNotification({ title: warning })
     }
   }
   useSnapshotPublicationDetails(snapshotPublications, handlePublicationsFinal)
