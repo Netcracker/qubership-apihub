@@ -1,5 +1,11 @@
 -- The previous schema cannot store auto groups.
-DELETE FROM operation_group WHERE group_type = 'auto';
+DELETE FROM operation_group
+WHERE group_type = 'auto';
+
+-- The previous Portal cannot display the activity events of auto groups.
+DELETE FROM activity_tracking
+WHERE e_type IN ('create_auto_group', 'delete_auto_group')
+    OR (e_type = 'update_operations_group_parameters' AND data ->> 'groupType' = 'auto');
 
 -- The previous schema requires a unique group name across types, so a manual group that shares its name with a path
 -- prefix group gets the first free name of "<name> (manual)", "<name> (manual 2)", "<name> (manual 3)", and so on.
