@@ -23,7 +23,7 @@ technicalParameters:
   apihub:
     url: 'http://host.docker.internal:8081'
     # Must be the same as APIHUB_ACCESS_TOKEN in BE>
-    accessToken: olukcXPQnDW9Nejpsh7wv6EIaFUKg4
+    accessToken: ${APIHUB_ACCESS_TOKEN}
 olric:
   discoveryMode: 'local'
   replicaCount: 1

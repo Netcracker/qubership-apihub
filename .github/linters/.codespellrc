@@ -22,8 +22,9 @@ skip = package-lock.json,*/package-lock.json,*/go.mod,*/go.sum,*.log,.git,
 # - PostgreSQL BRIN indexes: brin;
 # - valid English spellings and words: dependant, statics, re-declares, re-declared, pre-empting, unparseable;
 # - deliberate sample text: pares (lorem ipsum), tomatoe (a Markdown sample joke);
-# - other: couldn (from Couldn\'t), copys (Docker COPY instructions).
+# - other: couldn (from Couldn\'t), copys (Docker COPY instructions);
+# - retreive: misspelled operation token from Access Control stand data (api-management-agent).
 ignore-words-list = pres,ot,afterall,ststr,pasttime,anc,nd,inh,strat,observ,architype,operatione,clienta,brin,
-  dependant,statics,re-declares,re-declared,pre-empting,unparseable,pares,tomatoe,couldn,copys
+  dependant,statics,re-declares,re-declared,pre-empting,unparseable,pares,tomatoe,couldn,copys,retreive
 # The escaped path example te%20xt in the API specs, and base64 blobs in the Postman collections.
 ignore-regex = te.20xt|[A-Za-z0-9+/]{80,}={0,2}

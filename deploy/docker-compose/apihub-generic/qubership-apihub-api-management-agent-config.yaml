@@ -3,7 +3,7 @@ technicalParameters:
   version: 'unknown'
   apihub:
     url: 'http://qubership-apihub-backend:8080'
-    accessToken: olukcXPQnDW9Nejpsh7wv6EIaFUKg4
+    accessToken: ${APIHUB_ACCESS_TOKEN}
   agentUrl: 'http://qubership-apihub-api-management-agent:8080'
   cloudName: 'compose'
   namespace: 'local'
