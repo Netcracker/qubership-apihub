@@ -10,22 +10,26 @@ import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolb
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
+import { LibraryVersionSortBy, LibraryVersionSortOrder } from '@portal/entities/libraries'
 
 import { useLibrary } from '../useLibrary'
 import { LibraryBreadcrumbs } from './LibraryBreadcrumbs'
 import { getManageableVersionStatuses } from './libraryPermissions'
 import { getLibraryVersionPath } from './LibraryVersionPage/libraryVersion'
 import { PublishLibraryDialog } from './PublishLibraryDialog'
-import { useLibraryVersions } from './useLibraryVersions'
+import { usePagedLibraryVersions } from './useLibraryVersions'
 
 export const LibraryPage: FC = () => {
   const [isPublishOpen, setPublishOpen] = useState(false)
   const { libraryId } = useParams()
   const { library, isLoading, error } = useLibrary(libraryId)
-  const { versions, isLoading: areVersionsLoading, error: versionsError } = useLibraryVersions(
-    libraryId ?? '',
-    !!library,
-  )
+  const { versions, isLoading: areVersionsLoading, error: versionsError } = usePagedLibraryVersions({
+    libraryId: libraryId ?? '',
+    limit: 1,
+    sortBy: LibraryVersionSortBy.CREATED_AT,
+    sortOrder: LibraryVersionSortOrder.DESC,
+    enabled: !!library,
+  })
 
   if (isLoading || areVersionsLoading) {
     return <LoadingIndicator />

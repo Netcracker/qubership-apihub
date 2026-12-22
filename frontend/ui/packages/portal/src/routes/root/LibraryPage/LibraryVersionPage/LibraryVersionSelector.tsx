@@ -1,7 +1,7 @@
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import { TabContext, TabList, TabPanel } from '@mui/lab'
 import { Alert, Box, Button, styled, Tab } from '@mui/material'
-import { type FC, memo, useCallback, useMemo, useState } from 'react'
+import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { MenuButtonItems } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/MenuButton'
@@ -19,24 +19,38 @@ import {
   type VersionStatus,
 } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { PackageVersion } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
+import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { SORT_BY_FIRST_PUBLISHED_AT, SORT_BY_VERSION } from '@netcracker/qubership-apihub-ui-shared/types/sorting'
 
-import type { LibraryVersion } from '@portal/entities/libraries'
-import { useLibraryVersions } from '../useLibraryVersions'
+import { type LibraryVersion, LibraryVersionSortBy, LibraryVersionSortOrder } from '@portal/entities/libraries'
+import { usePagedLibraryVersions } from '../useLibraryVersions'
 import { getLibraryVersionPath } from './libraryVersion'
-import { selectLibraryVersions, toLibraryVersionOption } from './libraryVersionOptions'
+import { toLibraryVersionOption } from './libraryVersionOptions'
 
 export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> = memo(({ version }) => {
   const [anchor, setAnchor] = useState<HTMLElement>()
   const [searchValue, setSearchValue] = useState('')
   const [activeTab, setActiveTab] = useState<VersionStatus>(RELEASE_VERSION_STATUS)
-  const { versions, isLoading, error } = useLibraryVersions(version.libraryId)
+  const textFilter = searchValue.trim()
+  const { versions, isLoading, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = usePagedLibraryVersions({
+    libraryId: version.libraryId,
+    status: activeTab,
+    textFilter: textFilter,
+    sortBy: activeTab === RELEASE_VERSION_STATUS ? LibraryVersionSortBy.VERSION : LibraryVersionSortBy.CREATED_AT,
+    sortOrder: LibraryVersionSortOrder.DESC,
+    enabled: !!anchor,
+  })
+  const panelRef = useRef<HTMLDivElement>(null)
+  const canLoadMore = !!anchor && !!hasNextPage && !error
+
+  useEffect(() => {
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0
+    }
+  }, [activeTab, version.libraryId, searchValue])
+
   const navigate = useNavigate()
-  const options = useMemo(() => selectLibraryVersions(versions, activeTab, searchValue).map(toLibraryVersionOption), [
-    versions,
-    activeTab,
-    searchValue,
-  ])
+  const options = useMemo(() => versions.map(toLibraryVersionOption), [versions])
   const onClose = useCallback(() => {
     setAnchor(undefined)
     setSearchValue('')
@@ -72,19 +86,39 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
               <Tab label="Release" value={RELEASE_VERSION_STATUS} data-testid="ReleaseButton" />
               <Tab label="Draft" value={DRAFT_VERSION_STATUS} data-testid="DraftButton" />
             </TabList>
-            <VersionsPanel value={activeTab}>
-              {error ? <Alert severity="error">{error.message}</Alert> : (
+            <VersionsPanel value={activeTab} ref={panelRef}>
+              {error && (
+                <Alert
+                  severity="error"
+                  action={hasNextPage && (
+                    <Button
+                      color="inherit"
+                      size="small"
+                      disabled={isFetching}
+                      onClick={() => void fetchNextPage()}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                >
+                  {error.message}
+                </Alert>
+              )}
+              {(!error || options.length > 0) && (
                 <Placeholder
                   invisible={options.length > 0 || isLoading}
                   area={NAVIGATION_PLACEHOLDER_AREA}
-                  message={searchValue ? NO_SEARCH_RESULTS : 'No versions to display'}
+                  message={textFilter ? NO_SEARCH_RESULTS : 'No versions to display'}
                 >
                   <VersionsTable
                     value={options}
                     sortBy={activeTab === RELEASE_VERSION_STATUS ? SORT_BY_VERSION : SORT_BY_FIRST_PUBLISHED_AT}
                     onClickVersion={onClickVersion}
-                    isLoading={isLoading}
+                    isLoading={isLoading || isFetchingNextPage}
                   />
+                  {canLoadMore && (
+                    <VersionsSentinel isFetching={isFetching} fetchNextPage={fetchNextPage} />
+                  )}
                 </Placeholder>
               )}
             </VersionsPanel>
@@ -98,6 +132,18 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
   )
 })
 LibraryVersionSelector.displayName = 'LibraryVersionSelector'
+
+type VersionsSentinelProps = Readonly<{
+  isFetching: boolean
+  fetchNextPage: () => void
+}>
+
+const VersionsSentinel: FC<VersionsSentinelProps> = ({ isFetching, fetchNextPage }) => {
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  useIntersectionObserver(sentinelRef, isFetching, true, fetchNextPage)
+  return <Box ref={sentinelRef} height="1px" />
+}
+VersionsSentinel.displayName = 'VersionsSentinel'
 
 const Selector = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -123,6 +169,7 @@ const SelectorContent = styled(Box)(({ theme }) => ({
 }))
 const VersionsPanel = styled(TabPanel)(({ theme }) => ({
   maxHeight: 300,
+  overflowY: 'auto',
   width: '100%',
   paddingRight: theme.spacing(1),
   gridArea: 'content',

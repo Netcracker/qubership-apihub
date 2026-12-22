@@ -181,6 +181,12 @@ export type LibraryVersionDto =
 
 export type LibraryVersion = Omit<LibraryVersionDto, 'labels'> & Readonly<{ labels: string[] }>
 
+export const LibraryVersionSortBy = { VERSION: 'version', CREATED_AT: 'createdAt' } as const
+export type LibraryVersionSortBy = typeof LibraryVersionSortBy[keyof typeof LibraryVersionSortBy]
+
+export const LibraryVersionSortOrder = { ASC: 'asc', DESC: 'desc' } as const
+export type LibraryVersionSortOrder = typeof LibraryVersionSortOrder[keyof typeof LibraryVersionSortOrder]
+
 export type LibraryVersions = Readonly<{ versions: LibraryVersion[] }>
 
 export type LibraryVersionsDto = Readonly<{

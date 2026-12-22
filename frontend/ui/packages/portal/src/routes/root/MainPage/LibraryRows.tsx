@@ -1,4 +1,4 @@
-import { Alert, Box, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Button, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
 import type { FC, ReactNode } from 'react'
 import { generatePath, NavLink } from 'react-router'
 
@@ -19,13 +19,14 @@ type LibraryRowsProps = {
   libraries: readonly LibraryCatalogItem[]
   columns: readonly string[]
   error: Error | null
+  onRetry?: () => void
   level?: number
   tree?: boolean
   parents?: readonly Package[]
 }
 
 export const LibraryRows: FC<LibraryRowsProps> = (
-  { libraries, columns, error, level = 0, tree = false, parents = [] },
+  { libraries, columns, error, onRetry, level = 0, tree = false, parents = [] },
 ) => {
   const { favorLibrary, isLoading: isFavoring, libraryId: favoringLibraryId } = useFavorLibrary()
   const { disfavorLibrary, isLoading: isDisfavoring, libraryId: disfavoringLibraryId } = useDisfavorLibrary()
@@ -116,7 +117,12 @@ export const LibraryRows: FC<LibraryRowsProps> = (
       {error && (
         <TableRow>
           <TableCell colSpan={columns.length}>
-            <Alert severity="error">Libraries could not be loaded. {error.message}</Alert>
+            <Alert
+              severity="error"
+              action={onRetry && <Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
+            >
+              Libraries could not be loaded. {error.message}
+            </Alert>
           </TableCell>
         </TableRow>
       )}

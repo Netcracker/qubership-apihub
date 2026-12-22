@@ -88,6 +88,7 @@ function getLibraryQueryKeys(libraryId: Key): QueryKey[] {
     ['library-activity-history-query-key', libraryId, '', '', 100],
     ['library-activity-history-query-key', libraryId, 'filter', 'create,update', 20],
     ['library-versions', libraryId],
+    ['library-versions', libraryId, 'paged', { status: 'release', sortBy: 'version', sortOrder: 'desc', limit: 100 }],
     ['library-version', libraryId, '1.0'],
     ['library-version', libraryId, '2.0'],
     ['library-available-versions', libraryId, '1'],
