@@ -416,6 +416,7 @@ func (b buildRepositoryImpl) GetBuildByDocumentGroupSearchQuery(ctx context.Cont
 				and config->>'format' = ?format
 				and config->>'apiType' = ?api_type
 				and config->>'groupName' = ?group_name
+				and config->>'groupType' = ?group_type
 		)
 		select b.* from build as b, bs
 		where b.build_id = bs.build_id

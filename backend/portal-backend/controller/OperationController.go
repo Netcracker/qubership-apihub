@@ -24,6 +24,7 @@ type OperationController interface {
 	GetDeprecatedOperationsSummary(w http.ResponseWriter, r *http.Request)
 	GetOperationModelUsages(w http.ResponseWriter, r *http.Request)
 	GetOperationChangesSummary(w http.ResponseWriter, r *http.Request)
+	GetOperationExtensions(w http.ResponseWriter, r *http.Request)
 }
 
 func NewOperationController(roleService service.RoleService,
@@ -236,28 +237,9 @@ func (o operationControllerImpl) GetOperationList(w http.ResponseWriter, r *http
 		return
 	}
 
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			o.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		o.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		o.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 	refPackageId, err := url.QueryUnescape(r.URL.Query().Get("refPackageId"))
@@ -309,6 +291,7 @@ func (o operationControllerImpl) GetOperationList(w http.ResponseWriter, r *http
 		DocumentSlug:     documentSlug,
 		EmptyGroup:       emptyGroup,
 		Group:            group,
+		GroupType:        groupType,
 		RefPackageId:     refPackageId,
 		ApiAudience:      apiAudience,
 		AsyncapiChannel:  asyncapiChannel,
@@ -707,28 +690,9 @@ func (o operationControllerImpl) GetOperationsChanges(w http.ResponseWriter, r *
 			return
 		}
 	}
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			o.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		o.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		o.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 
@@ -784,6 +748,7 @@ func (o operationControllerImpl) GetOperationsChanges(w http.ResponseWriter, r *
 		Offset:                   limit * page,
 		EmptyGroup:               emptyGroup,
 		Group:                    group,
+		GroupType:                groupType,
 		Severities:               severities,
 		ApiAudience:              apiAudience,
 		AsyncapiChannel:          asyncapiChannel,
@@ -962,28 +927,9 @@ func (o operationControllerImpl) GetDeprecatedOperationsList(w http.ResponseWrit
 			return
 		}
 	}
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			o.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		o.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		o.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 
@@ -1026,6 +972,7 @@ func (o operationControllerImpl) GetDeprecatedOperationsList(w http.ResponseWrit
 		EmptyTag:               emptyTag,
 		EmptyGroup:             emptyGroup,
 		Group:                  group,
+		GroupType:              groupType,
 		ApiAudience:            apiAudience,
 		AsyncapiChannel:        asyncapiChannel,
 		AsyncapiProtocol:       asyncapiProtocol,
@@ -1260,4 +1207,29 @@ func (o operationControllerImpl) GetOperationChangesSummary(w http.ResponseWrite
 		return
 	}
 	o.responder.RespondWithJson(w, http.StatusOK, changes)
+}
+
+func (o operationControllerImpl) GetOperationExtensions(w http.ResponseWriter, r *http.Request) {
+	packageId := getStringParam(r, "packageId")
+	if !checkReadAccess(w, r, o.roleService, o.ptHandler, o.responder, packageId) {
+		return
+	}
+	versionName, err := getUnescapedStringParam(r, "version")
+	if err != nil {
+		o.responder.RespondWithCustomError(w, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidURLEscape,
+			Message: exception.InvalidURLEscapeMsg,
+			Params:  map[string]interface{}{"param": "version"},
+			Debug:   err.Error(),
+		})
+		return
+	}
+
+	extensions, err := o.operationService.GetOperationExtensions(secctx.MakeUserContext(r), packageId, versionName)
+	if err != nil {
+		handlePkgRedirectOrRespondWithError(w, r, o.responder, o.ptHandler, packageId, "Failed to get operation extensions", err)
+		return
+	}
+	o.responder.RespondWithJson(w, http.StatusOK, extensions)
 }

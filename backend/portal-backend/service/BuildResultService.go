@@ -206,6 +206,7 @@ func (p buildResultServiceImpl) SaveBuildResult(ctx context.Context, packageId s
 	case view.ChangelogType:
 		return p.publishService.PublishChanges(ctx, buildArc, publishId)
 	case view.ReducedSourceSpecificationsType_deprecated, view.MergedSpecificationType_deprecated:
+		buildArc.PackageInfo.GroupType = buildConfig.GroupType
 		return p.exportService.PublishTransformedDocuments(ctx, buildArc, publishId)
 	default:
 		return &exception.CustomError{

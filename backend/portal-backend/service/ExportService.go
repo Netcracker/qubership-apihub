@@ -31,11 +31,12 @@ type ExportService interface {
 	StoreExportResult(ctx context.Context, userId string, exportId string, buildResult []byte, fileName string, buildConfig view.BuildConfig) error
 }
 
-func NewExportService(exportRepository repository.ExportResultRepository, buildService BuildService, packageExportConfigService PackageExportConfigService) ExportService {
+func NewExportService(exportRepository repository.ExportResultRepository, buildService BuildService, packageExportConfigService PackageExportConfigService, operationGroupService OperationGroupService) ExportService {
 	return &exportServiceImpl{
 		exportRepository:           exportRepository,
 		packageExportConfigService: packageExportConfigService,
 		buildService:               buildService,
+		operationGroupService:      operationGroupService,
 	}
 }
 
@@ -44,6 +45,7 @@ type exportServiceImpl struct {
 
 	packageExportConfigService PackageExportConfigService
 	buildService               BuildService
+	operationGroupService      OperationGroupService
 }
 
 func (e exportServiceImpl) StoreExportResult(ctx context.Context, userId string, exportId string, buildResult []byte, fileName string, buildConfig view.BuildConfig) error {
@@ -139,7 +141,10 @@ func (e exportServiceImpl) StartRESTOpGroupExport(ctx context.Context, req view.
 		return "", err
 	}
 
-	// TODO: validate groupName?
+	group, err := e.getExportedGroup(ctx, req.PackageId, req.Version, view.RestApiType, req.GroupType, req.GroupName)
+	if err != nil {
+		return "", err
+	}
 
 	allowedOasExtensions, err := e.makeAllowedOasExtensions(ctx, req.RemoveOasExtensions, req.PackageId)
 	if err != nil {
@@ -147,12 +152,13 @@ func (e exportServiceImpl) StartRESTOpGroupExport(ctx context.Context, req view.
 	}
 
 	buildConfig := view.BuildConfig{
-		PackageId:                    req.PackageId,
-		Version:                      req.Version,
+		PackageId:                    group.PackageId,
+		Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 		BuildType:                    view.ExportRestOperationsGroup,
 		CreatedBy:                    secctx.GetUserId(ctx),
-		ApiType:                      string(view.RestApiType),
-		GroupName:                    req.GroupName,
+		ApiType:                      group.ApiType,
+		GroupName:                    group.GroupName,
+		GroupType:                    group.GroupType,
 		AllowedOasExtensions:         allowedOasExtensions,
 		OperationsSpecTransformation: req.OperationsSpecTransformation,
 		Format:                       req.Format,
@@ -167,15 +173,19 @@ func (e exportServiceImpl) StartRESTOpGroupExport(ctx context.Context, req view.
 }
 
 func (e exportServiceImpl) StartGraphQLOpGroupExport(ctx context.Context, req view.ExportGraphqlOperationsGroupReq) (string, error) {
-	// TODO: validate groupName?
+	group, err := e.getExportedGroup(ctx, req.PackageId, req.Version, view.GraphqlApiType, req.GroupType, req.GroupName)
+	if err != nil {
+		return "", err
+	}
 
 	buildConfig := view.BuildConfig{
-		PackageId:                    req.PackageId,
-		Version:                      req.Version,
+		PackageId:                    group.PackageId,
+		Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 		BuildType:                    view.ExportGraphqlOperationsGroup,
 		CreatedBy:                    secctx.GetUserId(ctx),
-		ApiType:                      string(view.GraphqlApiType),
-		GroupName:                    req.GroupName,
+		ApiType:                      group.ApiType,
+		GroupName:                    group.GroupName,
+		GroupType:                    group.GroupType,
 		OperationsSpecTransformation: view.TransformationReducedSource,
 		Format:                       view.GraphQLFormat,
 	}
@@ -194,15 +204,19 @@ func (e exportServiceImpl) StartAsyncAPIOpGroupExport(ctx context.Context, req v
 		return "", err
 	}
 
-	// TODO: validate groupName?
+	group, err := e.getExportedGroup(ctx, req.PackageId, req.Version, view.AsyncapiApiType, req.GroupType, req.GroupName)
+	if err != nil {
+		return "", err
+	}
 
 	buildConfig := view.BuildConfig{
-		PackageId:                    req.PackageId,
-		Version:                      req.Version,
+		PackageId:                    group.PackageId,
+		Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 		BuildType:                    view.ExportAsyncapiOperationsGroup,
 		CreatedBy:                    secctx.GetUserId(ctx),
-		ApiType:                      string(view.AsyncapiApiType),
-		GroupName:                    req.GroupName,
+		ApiType:                      group.ApiType,
+		GroupName:                    group.GroupName,
+		GroupType:                    group.GroupType,
 		OperationsSpecTransformation: view.TransformationReducedSource,
 		Format:                       req.Format,
 	}
@@ -213,6 +227,26 @@ func (e exportServiceImpl) StartAsyncAPIOpGroupExport(ctx context.Context, req v
 	}
 
 	return exportId, nil
+}
+
+func (e exportServiceImpl) getExportedGroup(ctx context.Context, packageId string, version string, apiType view.ApiType, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error) {
+	if groupType != "" && !view.ValidOperationGroupType(groupType) {
+		return nil, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "groupType", "value": groupType},
+		}
+	}
+	group, err := e.operationGroupService.GetOperationGroup(ctx, packageId, version, string(apiType), groupType, groupName)
+	if err != nil {
+		return nil, err
+	}
+	err = checkOperationGroupCalculated(group)
+	if err != nil {
+		return nil, err
+	}
+	return group, nil
 }
 
 func (e exportServiceImpl) makeAllowedOasExtensions(ctx context.Context, removeOasExtensions bool, packageId string) (*[]string, error) {

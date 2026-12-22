@@ -67,6 +67,11 @@ const ATETCreateManualGroup ATEventType = "create_manual_group"
 const ATETDeleteManualGroup ATEventType = "delete_manual_group"
 const ATETOperationsGroupParameters ATEventType = "update_operations_group_parameters"
 
+// auto groups
+
+const ATETCreateAutoGroup ATEventType = "create_auto_group"
+const ATETDeleteAutoGroup ATEventType = "delete_auto_group"
+
 func ConvertEventTypes(input []string) []string {
 	var output []string
 	for _, iType := range input {
@@ -82,7 +87,7 @@ func ConvertEventTypes(input []string) []string {
 		case "package_management":
 			output = append(output, string(ATETPatchPackageMeta), string(ATETCreatePackage), string(ATETDeletePackage))
 		case "operations_group":
-			output = append(output, string(ATETCreateManualGroup), string(ATETDeleteManualGroup), string(ATETOperationsGroupParameters))
+			output = append(output, string(ATETCreateManualGroup), string(ATETDeleteManualGroup), string(ATETOperationsGroupParameters), string(ATETCreateAutoGroup), string(ATETDeleteAutoGroup))
 		}
 	}
 	return output

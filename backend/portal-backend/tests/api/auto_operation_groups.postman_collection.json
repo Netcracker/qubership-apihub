@@ -1,0 +1,6966 @@
+{
+ "info": {
+  "name": "Auto operation groups",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+  "description": "Verifies operation groups of type manual, pathPrefix, and auto: extension discovery, rule validation, groups that\nshare a name, typed and deprecated endpoints, list and report filters, export, publication, inheritance, activity,\npermissions, and redirects of a moved package.\n\nEndpoints under test:\n  GET    /api/v1/packages/{packageId}/versions/{version}/operations/extensions\n  POST   /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}\n  PATCH  /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}\n  DELETE /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}\n  GET    /api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/operations\n  GET    /api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/template\n  GET    /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/documents\n  POST   /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish\n  GET    /api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish/{publishId}/status\n  POST   /api/v1/export\n  GET    the operations, deprecated operations, and changes lists and their Excel reports (group, groupType)\n  The deprecated endpoints that take only the group name\n\nAuth: the api-key header carries a sysadm token; set apiKey to zeroDayConfiguration.accessToken of the running\ninstance.\n\nPrerequisites: the backend and a build-task-consumer must be running. Folder 07 exports and publishes a group with a\nunique name, so it passes with a consumer that still calls the name-only documents and template endpoints.\n\nVariables: baseUrl, apiKey; the others are set by the requests.\n\nRun from backend/portal-backend so the multipart fixtures resolve:\n  newman run tests/api/auto_operation_groups.postman_collection.json --working-dir . \\\n    --env-var baseUrl=http://localhost:8090 --env-var apiKey=<token>\n\nA unique suffix is generated once per run, so the collection is safe to re-run."
+ },
+ "variable": [
+  {
+   "key": "baseUrl",
+   "value": "http://localhost:8090",
+   "type": "string"
+  },
+  {
+   "key": "apiKey",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "pollAttempts",
+   "value": "0",
+   "type": "string"
+  },
+  {
+   "key": "pollDelayMs",
+   "value": "500",
+   "type": "string"
+  },
+  {
+   "key": "maxPollAttempts",
+   "value": "120",
+   "type": "string"
+  },
+  {
+   "key": "runSuffix",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "workspaceAlias",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "workspaceId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "ordersId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "billingId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "dashboardId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "publishedId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "publishId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "exportId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "viewerApiKey",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "moveId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "movedId",
+   "value": "",
+   "type": "string"
+  }
+ ],
+ "item": [
+  {
+   "name": "00 - Setup",
+   "item": [
+    {
+     "name": "Create workspace",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "// A deleted package keeps its alias reserved, so every run needs a fresh suffix.",
+         "var suffix = (Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(-7);",
+         "pm.collectionVariables.set('runSuffix', suffix);",
+         "pm.collectionVariables.set('workspaceAlias', 'ogw' + suffix);"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+         "pm.collectionVariables.set('workspaceId', pm.response.json().packageId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"alias\": \"{{workspaceAlias}}\", \"name\": \"Workspace {{runSuffix}}\", \"kind\": \"workspace\", \"parentId\": \"\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create orders package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+         "pm.collectionVariables.set('ordersId', pm.response.json().packageId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"alias\": \"ORD\", \"name\": \"Orders package {{runSuffix}}\", \"kind\": \"package\", \"parentId\": \"{{workspaceId}}\", \"restGroupingPrefix\": \"/api/{group}/\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create billing package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+         "pm.collectionVariables.set('billingId', pm.response.json().packageId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"alias\": \"BIL\", \"name\": \"Billing package {{runSuffix}}\", \"kind\": \"package\", \"parentId\": \"{{workspaceId}}\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create dashboard",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+         "pm.collectionVariables.set('dashboardId', pm.response.json().packageId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"alias\": \"DSH\", \"name\": \"Dashboard {{runSuffix}}\", \"kind\": \"dashboard\", \"parentId\": \"{{workspaceId}}\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create published group package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+         "pm.collectionVariables.set('publishedId', pm.response.json().packageId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"alias\": \"PUB\", \"name\": \"Published group package {{runSuffix}}\", \"kind\": \"package\", \"parentId\": \"{{workspaceId}}\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Publish orders 1.0",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('publishId', pm.response.json().publishId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/publish",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "config",
+         "type": "text",
+         "value": "{\"packageId\": \"{{ordersId}}\", \"version\": \"1.0\", \"status\": \"draft\", \"buildType\": \"build\", \"previousVersion\": \"\", \"files\": [{\"fileId\": \"orders.yaml\"}, {\"fileId\": \"events.yaml\"}], \"refs\": []}"
+        },
+        {
+         "key": "sources",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/orders-v1.zip"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for orders 1.0",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/publish/{{publishId}}/status"
+     },
+     "response": []
+    },
+    {
+     "name": "Publish billing 1.0",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('publishId', pm.response.json().publishId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{billingId}}/publish",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "config",
+         "type": "text",
+         "value": "{\"packageId\": \"{{billingId}}\", \"version\": \"1.0\", \"status\": \"draft\", \"buildType\": \"build\", \"previousVersion\": \"\", \"files\": [{\"fileId\": \"billing.yaml\"}], \"refs\": []}"
+        },
+        {
+         "key": "sources",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/billing-v1.zip"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for billing 1.0",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{billingId}}/publish/{{publishId}}/status"
+     },
+     "response": []
+    },
+    {
+     "name": "Publish dashboard 1.0",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('publishId', pm.response.json().publishId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{dashboardId}}/publish",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "config",
+         "type": "text",
+         "value": "{\"packageId\": \"{{dashboardId}}\", \"version\": \"1.0\", \"status\": \"draft\", \"buildType\": \"build\", \"previousVersion\": \"\", \"files\": [], \"refs\": [{\"refId\": \"{{ordersId}}\", \"version\": \"1.0\"}, {\"refId\": \"{{billingId}}\", \"version\": \"1.0\"}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for dashboard 1.0",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{dashboardId}}/publish/{{publishId}}/status"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "01 - Extensions",
+   "item": [
+    {
+     "name": "Extensions of a package version",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Extensions, values, and order', function () {",
+         "    pm.expect(pm.response.json()).to.eql({ extensions: [{\"apiType\": \"asyncapi\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"billing\"]}, {\"apiType\": \"rest\", \"name\": \"x-codes\", \"valuesListable\": true, \"values\": [\"200\", \"404\", \"true\"]}, {\"apiType\": \"rest\", \"name\": \"x-details\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-empty\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-nulls\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"billing\", \"orders\"]}, {\"apiType\": \"rest\", \"name\": \"x-priority\", \"valuesListable\": true, \"values\": [\"1\"]}, {\"apiType\": \"rest\", \"name\": \"x-tags\", \"valuesListable\": true, \"values\": [\"api\"]}] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/1.0/operations/extensions"
+     },
+     "response": []
+    },
+    {
+     "name": "Extensions of a dashboard version",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Extensions, values, and order', function () {",
+         "    pm.expect(pm.response.json()).to.eql({ extensions: [{\"apiType\": \"asyncapi\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"billing\"]}, {\"apiType\": \"rest\", \"name\": \"x-codes\", \"valuesListable\": true, \"values\": [\"200\", \"404\", \"true\"]}, {\"apiType\": \"rest\", \"name\": \"x-details\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-empty\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-nulls\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"accounting\", \"billing\", \"orders\"]}, {\"apiType\": \"rest\", \"name\": \"x-priority\", \"valuesListable\": true, \"values\": [\"1\"]}, {\"apiType\": \"rest\", \"name\": \"x-tags\", \"valuesListable\": true, \"values\": [\"api\"]}] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{dashboardId}}/versions/1.0/operations/extensions"
+     },
+     "response": []
+    },
+    {
+     "name": "Auto group by a value next to an empty array",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "tagged"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-tags\", \"operator\": \"anyOf\", \"values\": [\"api\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "An empty array matches no value",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/tagged/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Auto group by a number and a string that look the same",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "code-200"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-codes\", \"operator\": \"anyOf\", \"values\": [\"200\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "A number and a string match the same value",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-list-get\", \"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/code-200/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Auto group by the presence of an empty array",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "empty-present"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-empty\", \"operator\": \"isPresent\"}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "An empty array is present",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/empty-present/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Comparison with an extension of empty arrays only",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8910', function () { pm.expect(pm.response.json().code).to.eql('8910'); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "empty-values"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-empty\", \"operator\": \"anyOf\", \"values\": [\"a\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Comparison with an array that contains null",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8910', function () { pm.expect(pm.response.json().code).to.eql('8910'); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "nulls"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-nulls\", \"operator\": \"anyOf\", \"values\": [\"a\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Delete the group by a value next to an empty array",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/tagged"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete the group by a number and a string",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/code-200"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete the group by the presence of an empty array",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/empty-present"
+     },
+     "response": []
+    },
+    {
+     "name": "Extensions of a missing version",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/missing/operations/extensions"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "02 - Rule validation",
+   "item": [
+    {
+     "name": "Auto group without a rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 15', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('15');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Malformed rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8903', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8903');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Uppercase extension prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8906', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8906');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"X-owner\", \"operator\": \"isPresent\"}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Extension without selectable values",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8910', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8910');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-details\", \"operator\": \"anyOf\", \"values\": [\"refunds\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Duplicate conditions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8900', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8900');",
+         "    pm.expect(pm.response.json().message).to.eql('Duplicate conditions for $extensions');",
+         "    pm.expect(pm.response.json().params).to.eql({ extensions: [\"x-owner\"] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"or\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\", \"orders\"]}, {\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"orders\", \"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Conflicting conditions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8901', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8901');",
+         "    pm.expect(pm.response.json().message).to.eql('Conflicting conditions for $extensions');",
+         "    pm.expect(pm.response.json().params).to.eql({ extensions: [\"x-owner\"] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Duplicates are reported before conflicts",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8900', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8900');",
+         "    pm.expect(pm.response.json().message).to.eql('Duplicate conditions for $extensions');",
+         "    pm.expect(pm.response.json().params).to.eql({ extensions: [\"x-priority\"] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-priority\", \"operator\": \"isPresent\"}, {\"extension\": \"x-priority\", \"operator\": \"isPresent\"}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Auto group of an API type without operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/graphql/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Prefix group cannot be created",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rule sent as a file",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8903', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8903');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rule sent as a field and a file",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8903', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8903');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        },
+        {
+         "key": "rule",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rule in the query does not replace the form field",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8903', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8903');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto?rule=%7B%22operator%22%3A%20%22and%22%2C%20%22conditions%22%3A%20%5B%7B%22extension%22%3A%20%22x-owner%22%2C%20%22operator%22%3A%20%22anyOf%22%2C%20%22values%22%3A%20%5B%22billing%22%5D%7D%5D%7D",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/autogenerated",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "invalid"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Template of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Documents of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments/documents"
+     },
+     "response": []
+    },
+    {
+     "name": "Update of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "New"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Deletion of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Publication of an unknown group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/unknown/payments/publish",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{publishedId}}\", \"version\": \"1.0\", \"status\": \"draft\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rejected requests leave no groups",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"rest pathPrefix orders true 2\", \"rest pathPrefix payments true 2\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "03 - Groups with the same name",
+   "item": [
+    {
+     "name": "Create manual group payments",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Manual payments"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Add an operation to manual group payments",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[{\"operationId\": \"api-orders-status-get\"}]"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create auto group payments with a template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Operations of the billing team"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        },
+        {
+         "key": "template",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Duplicate auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Group name is reported', function () {",
+         "    pm.expect(pm.response.json().params.groupName).to.eql('payments');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create auto group with no matches",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "absent"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-absent\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create AsyncAPI auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/asyncapi/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "All groups are listed",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"asyncapi auto payments false 1\", \"rest auto absent false 0\", \"rest auto payments false 2\", \"rest manual payments false 1\", \"rest pathPrefix orders true 2\", \"rest pathPrefix payments true 2\"]);",
+         "});",
+         "var groups = pm.response.json().operationGroups || [];",
+         "pm.test('Only auto groups have a rule', function () {",
+         "    groups.forEach(function (g) { pm.expect(Boolean(g.rule), g.groupType + ' ' + g.groupName).to.eql(g.groupType === 'auto'); });",
+         "});",
+         "pm.test('Only auto groups carry calculated, and it is true', function () {",
+         "    groups.forEach(function (g) {",
+         "        var name = g.groupType + ' ' + g.groupName;",
+         "        if (g.groupType === 'auto') { pm.expect(g.calculated, name).to.eql(true); }",
+         "        else { pm.expect(g, name).to.not.have.property('calculated'); }",
+         "    });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Manual members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Auto members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the prefix group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Prefix members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/payments/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of a missing type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6011', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6011');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/manual/absent/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Template of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Template content', function () {",
+         "    pm.expect(pm.response.json().info.title).to.eql('Payments template');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Template of the manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6017', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6017');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Documents of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Documents carry the included operations', function () {",
+         "    var json = pm.response.json();",
+         "    pm.expect(json.documents).to.have.length(1);",
+         "    pm.expect(json.documents[0].includedOperationIds.sort()).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments/documents"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "04 - Deprecated name-only requests",
+   "item": [
+    {
+     "name": "Ambiguous operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous documents",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/payments/documents"
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/1.0/rest/groups/payments/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous update",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "New"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous delete",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous publication",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/payments/publish",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{publishedId}}\", \"version\": \"1.0\", \"status\": \"draft\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous build",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/build/groups/payments/buildType/reducedSourceSpecifications"
+     },
+     "response": []
+    },
+    {
+     "name": "Ambiguous export",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/export/groups/payments/buildType/reducedSourceSpecifications?format=json"
+     },
+     "response": []
+    },
+    {
+     "name": "Missing group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6011', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6011');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/missing"
+     },
+     "response": []
+    },
+    {
+     "name": "Read an unambiguous auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Empty members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/absent"
+     },
+     "response": []
+    },
+    {
+     "name": "Update an auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/absent",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "New"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Delete an auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/absent"
+     },
+     "response": []
+    },
+    {
+     "name": "Update a prefix group description",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Orders API"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create a manual group with the name of another manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Group name is reported', function () {",
+         "    pm.expect(pm.response.json().params.groupName).to.eql('payments');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Create a manual group with the name of an auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "absent"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations by a name that two groups share",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/absent"
+     },
+     "response": []
+    },
+    {
+     "name": "Rename the manual group by its type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual/absent",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "temporary"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rename a manual group to the name of another manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Group name is reported', function () {",
+         "    pm.expect(pm.response.json().params.groupName).to.eql('payments');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/temporary",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "payments"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rename a manual group to the name of an auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/temporary",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "absent"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the manual group with a shared name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/manual/absent/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete the manual group with a shared name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/manual/absent"
+     },
+     "response": []
+    },
+    {
+     "name": "Create a group with fields in the query and the form",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups?description=Query",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "legacy"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Form"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Query field has priority on create",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Group is created from the query', function () {",
+         "    var group = pm.response.json().operationGroups.find(function (g) { return g.groupName === 'legacy'; });",
+         "    pm.expect([group.groupType, group.description, group.operationsCount, group.rule]).to.eql(['manual', 'Query', 0, undefined]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0?includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Template of a group without a template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6017', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6017');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/1.0/rest/groups/legacy/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Template of a missing group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6017', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6017');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/1.0/rest/groups/missing/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Empty and unknown fields are ignored",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/legacy",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": ""
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": ""
+        },
+        {
+         "key": "operations",
+         "type": "text",
+         "value": ""
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Template text in the query is rejected",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 6501', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6501');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/legacy?template=text",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Form"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Update a group with fields in the query and the form",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/legacy?description=Updated",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Form"
+        },
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[{\"operationId\": \"api-orders-status-get\"}]"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Query field has priority on update",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Group is updated from the query and the form', function () {",
+         "    var group = pm.response.json().operationGroups.find(function (g) { return g.groupName === 'legacy'; });",
+         "    pm.expect([group.groupType, group.description, group.operationsCount, group.rule]).to.eql(['manual', 'Updated', 1, undefined]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0?includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Rename a prefix group without other changes",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 6012', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6012');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "renamed"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": ""
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Set operations of a prefix group without other changes",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 6012', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6012');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[{\"operationId\": \"api-orders-status-get\"}]"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Typed update does not rename a prefix group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 6012', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6012');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "renamed"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "New"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Typed update does not set operations of a prefix group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[]"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "New"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Rename a prefix group with a description",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/orders",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "renamed"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Renamed"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Set operations of a prefix group with a template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/renamed",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[{\"operationId\": \"api-orders-status-get\"}]"
+        },
+        {
+         "key": "template",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the renamed prefix group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Renamed members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/renamed/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Restore the prefix group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/renamed",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "orders"
+        },
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Orders API"
+        },
+        {
+         "key": "template",
+         "type": "text",
+         "value": ""
+        },
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[{\"operationId\": \"api-orders-list-get\"}, {\"operationId\": \"api-orders-status-get\"}]"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Build documents of a group",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if (pm.response.code === 201 || pm.response.code === 202 && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/build/groups/legacy/buildType/reducedSourceSpecifications?format=json"
+     },
+     "response": []
+    },
+    {
+     "name": "Export without a revision",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6280', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6280');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/export/groups/legacy/buildType/reducedSourceSpecifications?format=json"
+     },
+     "response": []
+    },
+    {
+     "name": "Export with a revision",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Export is an archive', function () {",
+         "    pm.expect(pm.response.headers.get('Content-Type')).to.eql('application/zip');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0@1/rest/export/groups/legacy/buildType/reducedSourceSpecifications?format=json"
+     },
+     "response": []
+    },
+    {
+     "name": "Build of a missing version",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6011', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6011');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/missing/rest/build/groups/legacy/buildType/reducedSourceSpecifications"
+     },
+     "response": []
+    },
+    {
+     "name": "Export of a missing group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6280', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6280');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/export/groups/missing/buildType/reducedSourceSpecifications?format=json"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete a manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/legacy"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "05 - Lists and reports",
+   "item": [
+    {
+     "name": "Operations of the manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Manual members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=payments&groupType=manual"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Auto members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=payments&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of an empty group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Empty members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=absent&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations of a missing group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Missing members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=orders&groupType=manual"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations by an unambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Orders members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-list-get\", \"api-orders-status-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=orders"
+     },
+     "response": []
+    },
+    {
+     "name": "Group type without a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8912', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8912');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Invalid group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?group=payments&groupType=unknown"
+     },
+     "response": []
+    },
+    {
+     "name": "Empty group with a group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?emptyGroup=true&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations without a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Ungrouped members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/operations?emptyGroup=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Deprecated operations of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Deprecated members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/deprecated?group=payments&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Deprecated operations by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/deprecated?group=payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations report of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/export/operations?group=payments&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations report of an empty group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/export/operations?group=absent&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Operations report by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/export/operations?group=payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Deprecated operations report of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/export/operations/deprecated?group=payments&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Deprecated operations report of the manual group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/export/operations/deprecated?group=payments&groupType=manual"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "06 - Updates",
+   "item": [
+    {
+     "name": "Auto group rejects operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[]"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations sent as a file",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Operations sent as a field and a file",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "operations",
+         "type": "text",
+         "value": "[]"
+        },
+        {
+         "key": "operations",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Manual group rejects a rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Prefix group rejects a new name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "renamed"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Prefix group rejects deletion",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/pathPrefix/payments"
+     },
+     "response": []
+    },
+    {
+     "name": "Replace the rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Members follow the new rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Recalculated members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Template is kept",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Rename the group and remove the template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/payments",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "team orders/1"
+        },
+        {
+         "key": "template",
+         "type": "text",
+         "value": ""
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Encoded group name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Renamed members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/team%20orders%2F1/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Template is removed",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6017', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6017');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/1.0/rest/groups/auto/team%20orders%2F1/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Restore the name and the rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/team%20orders%2F1",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "billing"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        },
+        {
+         "key": "template",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/template.json"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Metadata-only update",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": ""
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Members are kept",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Restored members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Update without fields",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "multipart/form-data; boundary=empty-form-boundary"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "raw",
+       "raw": "--empty-form-boundary--\r\n"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Update without fields keeps the group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('The auto group is calculated and keeps its operations', function () {",
+         "    var group = pm.response.json().operationGroups.find(function (g) { return g.apiType === 'rest' && g.groupType === 'auto' && g.groupName === 'billing'; });",
+         "    pm.expect(group.calculated).to.eql(true);",
+         "    pm.expect(group.operationsCount).to.eql(2);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0?includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Update with an empty rule",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8903', function () { pm.expect(pm.response.json().code).to.eql('8903'); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "rule",
+         "type": "text",
+         "value": ""
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Update with conflicting conditions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8901', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8901');",
+         "    pm.expect(pm.response.json().message).to.eql('Conflicting conditions for $extensions');",
+         "    pm.expect(pm.response.json().params).to.eql({ extensions: [\"x-owner\"] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Update with duplicate and conflicting conditions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8900', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8900');",
+         "    pm.expect(pm.response.json().message).to.eql('Duplicate conditions for $extensions');",
+         "    pm.expect(pm.response.json().params).to.eql({ extensions: [\"x-priority\"] });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-priority\", \"operator\": \"isPresent\"}, {\"extension\": \"x-priority\", \"operator\": \"isPresent\"}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Update without a form",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 10', function () { pm.expect(pm.response.json().code).to.eql('10'); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing",
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "07 - Export and publication",
+   "item": [
+    {
+     "name": "Create manual group orders",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/manual",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "orders"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Export by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/export",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{ordersId}}\", \"version\": \"1.0\", \"exportedEntity\": \"restOperationsGroup\", \"format\": \"yaml\", \"operationsSpecTransformation\": \"reducedSourceSpecifications\", \"groupName\": \"orders\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Export of a missing group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6011', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6011');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/export",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{ordersId}}\", \"version\": \"1.0\", \"exportedEntity\": \"restOperationsGroup\", \"format\": \"yaml\", \"operationsSpecTransformation\": \"reducedSourceSpecifications\", \"groupName\": \"billing\", \"groupType\": \"manual\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Export with an invalid group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/export",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{ordersId}}\", \"version\": \"1.0\", \"exportedEntity\": \"restOperationsGroup\", \"format\": \"yaml\", \"operationsSpecTransformation\": \"reducedSourceSpecifications\", \"groupName\": \"billing\", \"groupType\": \"unknown\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Export the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('exportId', pm.response.json().exportId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/export",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{ordersId}}\", \"version\": \"1.0\", \"exportedEntity\": \"restOperationsGroup\", \"format\": \"yaml\", \"operationsSpecTransformation\": \"reducedSourceSpecifications\", \"groupName\": \"billing\", \"groupType\": \"auto\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Export is available",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "var running = (pm.response.headers.get('Content-Type') || '').indexOf('application/json') === 0 && ['running', 'none'].indexOf(pm.response.json().status) !== -1;",
+         "if (running && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Export contains the group operations only', function () {",
+         "    pm.expect(pm.response.text()).to.include('/api/payments/list').and.not.include('/api/orders/list');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/export/{{exportId}}/status"
+     },
+     "response": []
+    },
+    {
+     "name": "Publish the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('publishId', pm.response.json().publishId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing/publish",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{publishedId}}\", \"version\": \"1.0\", \"status\": \"draft\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for the group publication",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing/publish/{{publishId}}/status"
+     },
+     "response": []
+    },
+    {
+     "name": "Published operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Published members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{publishedId}}/versions/1.0/rest/operations"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "08 - Inheritance and changes",
+   "item": [
+    {
+     "name": "Publish orders 2.0",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 202', function () { pm.response.to.have.status(202); });",
+         "pm.collectionVariables.set('publishId', pm.response.json().publishId);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/publish",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "config",
+         "type": "text",
+         "value": "{\"packageId\": \"{{ordersId}}\", \"version\": \"2.0\", \"status\": \"draft\", \"buildType\": \"build\", \"previousVersion\": \"1.0\", \"files\": [{\"fileId\": \"orders.yaml\"}, {\"fileId\": \"events.yaml\"}], \"refs\": []}"
+        },
+        {
+         "key": "sources",
+         "type": "file",
+         "src": "tests/api/fixtures/auto-operation-groups/orders-v2.zip"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for orders 2.0",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/publish/{{publishId}}/status"
+     },
+     "response": []
+    },
+    {
+     "name": "Groups of the next version",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "var groups = pm.response.json().operationGroups || [];",
+         "var inherited = ['asyncapi payments', 'rest absent', 'rest billing'].every(function (name) {",
+         "    return groups.some(function (g) { return g.groupType === 'auto' && g.apiType + ' ' + g.groupName === name && g.calculated === true; });",
+         "});",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if (!inherited && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"asyncapi auto payments false 1\", \"rest auto absent false 0\", \"rest auto billing false 2\", \"rest manual orders false 0\", \"rest manual payments false 1\", \"rest pathPrefix orders true 3\", \"rest pathPrefix payments true 1\"]);",
+         "});",
+         "pm.test('Only auto groups carry calculated, and it is true', function () {",
+         "    groups.forEach(function (g) {",
+         "        var name = g.groupType + ' ' + g.groupName;",
+         "        if (g.groupType === 'auto') { pm.expect(g.calculated, name).to.eql(true); }",
+         "        else { pm.expect(g, name).to.not.have.property('calculated'); }",
+         "    });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Inherited rule selects the new operation",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Inherited members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-invoices-get\", \"api-payments-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0/rest/groups/auto/billing/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Template is inherited",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/versions/2.0/rest/groups/auto/billing/template"
+     },
+     "response": []
+    },
+    {
+     "name": "Source group is unchanged",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Source members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Only current members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return (o.currentOperation || o.previousOperation).operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-orders-invoices-get\", \"api-payments-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/2.0/rest/changes?group=billing&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/2.0/rest/changes?group=orders"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes of a missing group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('No changes', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return (o.currentOperation || o.previousOperation).operationId; }).sort();",
+         "    pm.expect(ids).to.eql([]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/2.0/rest/changes?group=billing&groupType=manual"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes with a group type only",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+         "pm.test('Error code is 8912', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8912');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/2.0/rest/changes?groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes report of the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0/rest/export/changes?group=billing&groupType=auto"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes report of a missing group type",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0/rest/export/changes?group=billing&groupType=manual"
+     },
+     "response": []
+    },
+    {
+     "name": "Changes report by an ambiguous name",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+         "pm.test('Error code is 8902', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('8902');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0/rest/export/changes?group=orders"
+     },
+     "response": []
+    },
+    {
+     "name": "Recalculate prefix groups",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/recalculateGroups"
+     },
+     "response": []
+    },
+    {
+     "name": "Recalculation keeps other groups",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"asyncapi auto payments false 1\", \"rest auto absent false 0\", \"rest auto billing false 2\", \"rest manual orders false 0\", \"rest manual payments false 1\", \"rest pathPrefix orders true 3\", \"rest pathPrefix payments true 1\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Change the grouping prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"restGroupingPrefix\": \"/{group}/\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Recalculate groups of the changed prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/recalculateGroups"
+     },
+     "response": []
+    },
+    {
+     "name": "Prefix groups follow the changed prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"asyncapi auto payments false 1\", \"rest auto absent false 0\", \"rest auto billing false 2\", \"rest manual orders false 0\", \"rest manual payments false 1\", \"rest pathPrefix api true 4\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Clear the grouping prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"restGroupingPrefix\": \"\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Recalculate groups of the cleared prefix",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}/recalculateGroups"
+     },
+     "response": []
+    },
+    {
+     "name": "Only prefix groups are removed",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Operation groups and counts', function () {",
+         "    var groups = pm.response.json().operationGroups || [];",
+         "    var actual = groups.map(function (g) { return [g.apiType, g.groupType, g.groupName, g.isPrefixGroup, g.operationsCount].join(' '); }).sort();",
+         "    pm.expect(actual, actual.join(', ')).to.eql([\"asyncapi auto payments false 1\", \"rest auto absent false 0\", \"rest auto billing false 2\", \"rest manual orders false 0\", \"rest manual payments false 1\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/2.0?includeOperations=true&includeGroups=true"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "09 - Dashboard",
+   "item": [
+    {
+     "name": "Create a dashboard auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{dashboardId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "billing"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Dashboard auto group is calculated",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('The auto group is calculated on creation', function () {",
+         "    var group = pm.response.json().operationGroups.find(function (g) { return g.groupType === 'auto' && g.groupName === 'billing'; });",
+         "    pm.expect(group.calculated).to.eql(true);",
+         "    pm.expect(group.operationsCount).to.eql(3);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{dashboardId}}/versions/1.0?includeGroups=true"
+     },
+     "response": []
+    },
+    {
+     "name": "Members keep their source package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Members by package', function () {",
+         "    var json = pm.response.json();",
+         "    var members = json.operations.map(function (o) { return json.packages[o.packageRef].refId + ' ' + o.operationId; }).sort();",
+         "    var orders = pm.collectionVariables.get('ordersId');",
+         "    var billing = pm.collectionVariables.get('billingId');",
+         "    pm.expect(members).to.eql([billing + ' api-invoices-list-get', orders + ' api-payments-list-get', orders + ' api-payments-refunds-get'].sort());",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{dashboardId}}/versions/1.0/rest/groups/auto/billing/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Documents on the second page",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('One document per page', function () {",
+         "    pm.expect(pm.response.json().documents).to.have.length(1);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{dashboardId}}/versions/1.0/rest/groups/auto/billing/documents?limit=1&page=1"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "10 - Deletion and activity",
+   "item": [
+    {
+     "name": "Delete the auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing"
+     },
+     "response": []
+    },
+    {
+     "name": "Deleted group is missing",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 6011', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('6011');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/billing/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Activity",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "var deleted = (pm.response.json().events || []).filter(function (e) { return e.eventType === 'delete_auto_group'; }).length === 4;",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if (!deleted && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Auto group events', function () {",
+         "    var events = pm.response.json().events;",
+         "    var created = events.filter(function (e) { return e.eventType === 'create_auto_group'; });",
+         "    pm.expect(created.map(function (e) { return e.params.apiType + ' ' + e.params.groupName; }).sort()).to.eql(['asyncapi payments', 'rest absent', 'rest code-200', 'rest empty-present', 'rest payments', 'rest tagged']);",
+         "    pm.expect(created[0].params.version).to.match(/^1\\.0@1$/);",
+         "    pm.expect(events.filter(function (e) { return e.eventType === 'delete_auto_group'; })).to.have.length(4);",
+         "});",
+         "pm.test('Update events carry the group type', function () {",
+         "    var updates = pm.response.json().events.filter(function (e) { return e.eventType === 'update_operations_group_parameters'; });",
+         "    pm.expect(updates.length).to.be.above(0);",
+         "    updates.forEach(function (e) { pm.expect(e.params.groupType).to.be.oneOf(['manual', 'pathPrefix', 'auto']); });",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/activity?types=operations_group&limit=100"
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "11 - Permissions",
+   "item": [
+    {
+     "name": "Create a viewer token",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.collectionVariables.set('viewerApiKey', pm.response.json().apiKey);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/apiKeys",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"name\": \"viewer {{runSuffix}}\", \"roles\": [\"viewer\"]}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Extensions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{ordersId}}/versions/1.0/operations/extensions"
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Group operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/absent/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Group documents",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/absent/documents"
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Create a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 403', function () { pm.response.to.have.status(403); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "viewer"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Update a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 403', function () { pm.response.to.have.status(403); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/absent",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Viewer"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Delete a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 403', function () { pm.response.to.have.status(403); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{ordersId}}/versions/1.0/rest/groups/auto/absent"
+     },
+     "response": []
+    },
+    {
+     "name": "Viewer: Publish a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 403', function () { pm.response.to.have.status(403); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{viewerApiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{ordersId}}/versions/1.0/rest/groups/auto/absent/publish",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{publishedId}}\", \"version\": \"2.0\", \"status\": \"draft\"}"
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "12 - Moved package",
+   "item": [
+    {
+     "name": "Create an auto group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{billingId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "team a/b"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Move the billing package",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set('movedId', pm.collectionVariables.get('workspaceId') + '.MOV');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.collectionVariables.set('moveId', pm.response.json().id);"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/admin/transition/move",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"from\": \"{{billingId}}\", \"to\": \"{{movedId}}\"}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Wait for the move",
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.collectionVariables.get('pollAttempts') !== '0') {",
+         "    setTimeout(function () {}, parseInt(pm.collectionVariables.get('pollDelayMs'), 10));",
+         "}"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "var json = pm.response.json();",
+         "var attempts = parseInt(pm.collectionVariables.get('pollAttempts'), 10) + 1;",
+         "if ((json.status === 'running' || json.status === 'none') && attempts < parseInt(pm.collectionVariables.get('maxPollAttempts'), 10)) {",
+         "    pm.collectionVariables.set('pollAttempts', String(attempts));",
+         "    pm.execution.setNextRequest(pm.info.requestName);",
+         "    return;",
+         "}",
+         "pm.collectionVariables.set('pollAttempts', '0');",
+         "pm.test('Build ends with status complete', function () {",
+         "    pm.expect(json.status, json.message || '').to.eql('complete');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/admin/transition/move/{{moveId}}"
+     },
+     "response": []
+    },
+    {
+     "name": "Group is moved",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+         "pm.test('Moved members', function () {",
+         "    var ids = pm.response.json().operations.map(function (o) { return o.operationId; }).sort();",
+         "    pm.expect(ids).to.eql([\"api-invoices-list-get\"]);",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{movedId}}/versions/1.0/rest/groups/auto/team%20a%2Fb/operations"
+     },
+     "response": []
+    },
+    {
+     "name": "Moved: Extensions",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v1/packages/{id}/versions/1.0/operations/extensions'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v1/packages/{{billingId}}/versions/1.0/operations/extensions"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Group operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v3/packages/{id}/versions/1.0/rest/groups/auto/team%20a%2Fb/operations?limit=1'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb/operations?limit=1"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Group template",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v2/packages/{id}/versions/1.0/rest/groups/auto/team%20a%2Fb/template'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb/template"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Group documents",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v4/packages/{id}/versions/1.0/rest/groups/auto/team%20a%2Fb/documents'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb/documents"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Create a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v4/packages/{id}/versions/1.0/rest/groups/auto'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{billingId}}/versions/1.0/rest/groups/auto",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "groupName",
+         "type": "text",
+         "value": "moved"
+        },
+        {
+         "key": "rule",
+         "type": "text",
+         "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+        }
+       ]
+      }
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Update a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v4/packages/{id}/versions/1.0/rest/groups/auto/team%20a%2Fb'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "description",
+         "type": "text",
+         "value": "Moved"
+        }
+       ]
+      }
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Delete a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 301', function () { pm.response.to.have.status(301); });",
+         "pm.test('Redirects to the new package', function () {",
+         "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v3/packages/{id}/versions/1.0/rest/groups/auto/team%20a%2Fb'.replace('{id}', pm.collectionVariables.get('movedId')));",
+         "    pm.expect(pm.response.headers.get('X-New-Package-Id')).to.eql(pm.collectionVariables.get('movedId'));",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v3/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "Moved: Deprecated group operations",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+         "pm.test('Error code is 49', function () {",
+         "    pm.expect(pm.response.json().code).to.eql('49');",
+         "});"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{billingId}}/versions/1.0/rest/groups/team%20a%2Fb"
+     },
+     "response": []
+    },
+    {
+     "name": "Moved: Publish a group",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v4/packages/{{billingId}}/versions/1.0/rest/groups/auto/team%20a%2Fb/publish",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"packageId\": \"{{publishedId}}\", \"version\": \"2.0\", \"status\": \"draft\"}"
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "99 - Cleanup",
+   "item": [
+    {
+     "name": "Delete dashboard",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{dashboardId}}"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete published group package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{publishedId}}"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete moved billing package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{movedId}}"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete orders package",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{ordersId}}"
+     },
+     "response": []
+    },
+    {
+     "name": "Delete workspace",
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('Status is 204', function () { pm.response.to.have.status(204); });"
+        ]
+       }
+      }
+     ],
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "api-key",
+        "value": "{{apiKey}}"
+       }
+      ],
+      "url": "{{baseUrl}}/api/v2/packages/{{workspaceId}}"
+     },
+     "response": []
+    }
+   ]
+  }
+ ]
+}

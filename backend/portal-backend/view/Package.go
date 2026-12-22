@@ -151,6 +151,7 @@ type PackageInfoFile struct {
 	NoChangelog                   bool                   `json:"noChangeLog,omitempty"` //for migration
 	ApiType                       string                 `json:"apiType"`
 	GroupName                     string                 `json:"groupName"`
+	GroupType                     OperationGroupType     `json:"-"`
 	Format                        string                 `json:"format"`
 	ExternalMetadata              *ExternalMetadata      `json:"externalMetadata,omitempty"`
 	HasErrors                     bool                   `json:"hasErrors"`

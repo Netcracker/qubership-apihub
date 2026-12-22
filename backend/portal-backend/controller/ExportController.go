@@ -154,7 +154,7 @@ func (e exportControllerImpl) ExportOperationGroupAsOpenAPIDocuments_deprecated_
 	}
 	e.monitoringService.IncreaseBusinessMetricCounter(secctx.GetUserId(ctx), metrics.ExportsCalled, packageId)
 
-	content, err := e.versionService.GetTransformedDocuments(ctx, packageId, version, apiType, groupName, buildType, format)
+	content, err := e.versionService.GetTransformedDocuments(ctx, packageId, version, apiType, "", groupName, buildType, format)
 	if err != nil {
 		e.responder.RespondWithError(w, r, "Failed to export operations group", err)
 		return
@@ -551,28 +551,9 @@ func (e exportControllerImpl) GenerateApiChangesExcelReportV3(w http.ResponseWri
 		}
 	}
 
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			e.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		e.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		e.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 
@@ -625,6 +606,7 @@ func (e exportControllerImpl) GenerateApiChangesExcelReportV3(w http.ResponseWri
 		TextFilter:               textFilter,
 		EmptyTag:                 emptyTag,
 		Group:                    group,
+		GroupType:                groupType,
 		EmptyGroup:               emptyGroup,
 		ApiAudience:              apiAudience,
 		AsyncapiChannel:          asyncapiChannel,
@@ -770,28 +752,9 @@ func (e exportControllerImpl) GenerateOperationsExcelReport(w http.ResponseWrite
 		return
 	}
 
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			e.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		e.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		e.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 
@@ -828,6 +791,7 @@ func (e exportControllerImpl) GenerateOperationsExcelReport(w http.ResponseWrite
 		RefPackageId:     refPackageId,
 		EmptyGroup:       emptyGroup,
 		Group:            group,
+		GroupType:        groupType,
 		ApiAudience:      apiAudience,
 		AsyncapiProtocol: asyncapiProtocol,
 		AsyncapiChannel:  asyncapiChannel,
@@ -963,28 +927,9 @@ func (e exportControllerImpl) GenerateDeprecatedOperationsExcelReport(w http.Res
 		}
 	}
 
-	emptyGroup := false
-	if r.URL.Query().Get("emptyGroup") != "" {
-		emptyGroup, err = strconv.ParseBool(r.URL.Query().Get("emptyGroup"))
-		if err != nil {
-			e.responder.RespondWithCustomError(w, &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.IncorrectParamType,
-				Message: exception.IncorrectParamTypeMsg,
-				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
-				Debug:   err.Error(),
-			})
-			return
-		}
-	}
-	group := r.URL.Query().Get("group")
-	if emptyGroup && group != "" {
-		e.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusBadRequest,
-			Code:    exception.OverlappingQueryParameter,
-			Message: exception.OverlappingQueryParameterMsg,
-			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": "group"},
-		})
+	group, groupType, emptyGroup, customGroupErr := getOperationGroupQueryParams(r)
+	if customGroupErr != nil {
+		e.responder.RespondWithCustomError(w, customGroupErr)
 		return
 	}
 
@@ -1021,6 +966,7 @@ func (e exportControllerImpl) GenerateDeprecatedOperationsExcelReport(w http.Res
 		EmptyTag:         emptyTag,
 		EmptyGroup:       emptyGroup,
 		Group:            group,
+		GroupType:        groupType,
 		ApiAudience:      apiAudience,
 		AsyncapiChannel:  asyncapiChannel,
 		AsyncapiProtocol: asyncapiProtocol,

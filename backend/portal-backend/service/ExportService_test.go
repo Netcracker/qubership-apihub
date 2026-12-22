@@ -3,10 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
+	"net/http"
 	"testing"
 
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMakeAllowedOasExtensions(t *testing.T) {
@@ -114,4 +117,81 @@ func (m mockPackageExportConfigService) GetConfig(ctx context.Context, packageId
 
 func (m mockPackageExportConfigService) SetConfig(ctx context.Context, packageId string, AllowedOasExtensions []string) error {
 	return nil
+}
+
+type exportBuildServiceStub struct {
+	BuildService
+	created *int
+}
+
+func (s exportBuildServiceStub) CreateBuildWithoutDependencies(_ context.Context, config view.BuildConfig, _ bool, _ string) (string, view.BuildConfig, error) {
+	*s.created++
+	return "export-id", config, nil
+}
+
+func TestStartRESTOpGroupExport(t *testing.T) {
+	tests := []struct {
+		name          string
+		existingType  view.OperationGroupType
+		notCalculated bool
+		groupType     view.OperationGroupType
+		wantCode      string
+	}{
+		{
+			name:         "calculated auto group",
+			existingType: view.OperationGroupTypeAuto,
+			groupType:    view.OperationGroupTypeAuto,
+		},
+		{
+			name:          "auto group that is not calculated",
+			existingType:  view.OperationGroupTypeAuto,
+			notCalculated: true,
+			groupType:     view.OperationGroupTypeAuto,
+			wantCode:      exception.AutoOperationGroupNotCalculated,
+		},
+		{
+			name:          "auto group that is not calculated, found by name",
+			existingType:  view.OperationGroupTypeAuto,
+			notCalculated: true,
+			wantCode:      exception.AutoOperationGroupNotCalculated,
+		},
+		{
+			name:         "manual group",
+			existingType: view.OperationGroupTypeManual,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var created int
+			service := exportServiceImpl{
+				buildService: exportBuildServiceStub{created: &created},
+				operationGroupService: &operationGroupServiceImpl{
+					operationRepo: operationGroupRepoStub{groupTypes: []view.OperationGroupType{test.existingType}, notCalculated: test.notCalculated},
+					publishedRepo: operationGroupVersionRepoStub{},
+				},
+			}
+			req := view.ExportRestOperationsGroupReq{
+				PackageId:                    "PKG",
+				Version:                      "1.0",
+				GroupName:                    "orders",
+				GroupType:                    test.groupType,
+				OperationsSpecTransformation: view.TransformationReducedSource,
+				Format:                       view.FormatJSON,
+			}
+			exportId, err := service.StartRESTOpGroupExport(context.Background(), req)
+			if test.wantCode == "" {
+				require.NoError(t, err)
+				require.Equal(t, "export-id", exportId)
+				require.Equal(t, 1, created)
+				return
+			}
+			var customErr *exception.CustomError
+			require.ErrorAs(t, err, &customErr)
+			require.Equal(t, http.StatusConflict, customErr.Status)
+			require.Equal(t, test.wantCode, customErr.Code)
+			require.Equal(t, "orders", customErr.Params["groupName"])
+			require.Empty(t, exportId)
+			require.Zero(t, created)
+		})
+	}
 }

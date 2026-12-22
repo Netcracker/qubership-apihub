@@ -30664,6 +30664,2027 @@
                             "protocolProfileBehavior": {}
                         }
                     ]
+                },
+                {
+                    "name": "8.32 Auto operation groups",
+                    "item": [
+                        {
+                            "name": "8.32.1 Delete test data from DB",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 204\", function () {",
+                                            "    pm.response.to.have.status(204);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/internal/clear/STATIC-TEST-G",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "internal",
+                                        "clear",
+                                        "STATIC-TEST-G"
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.2 Create workspace",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_workspace\", pm.response.json().packageId);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"alias\": \"QS-STATIC-TEST-G\",\n    \"name\": \"Auto operation groups\",\n    \"parentId\": null,\n    \"kind\": \"workspace\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.3 Create package",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_package\", pm.response.json().packageId);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"alias\": \"ORD\",\n    \"name\": \"Orders\",\n    \"parentId\": \"{{auto_groups_workspace}}\",\n    \"kind\": \"package\",\n    \"restGroupingPrefix\": \"/api/{group}/\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.4 Create dashboard",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_dashboard\", pm.response.json().packageId);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"alias\": \"DSH\",\n    \"name\": \"Orders dashboard\",\n    \"parentId\": \"{{auto_groups_workspace}}\",\n    \"kind\": \"dashboard\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.5 Publish version 1.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 202\", function () {",
+                                            "    pm.response.to.have.status(202);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_publish_id\", pm.response.json().publishId);",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", 0);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/publish",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "publish"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data; boundary=--------------------------127308995100818139707097",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Transfer-Encoding",
+                                        "value": "base64",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"clientBuild\"\r\n\r\nfalse\r\n----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"config\"\r\n\r\n{\n    \"version\": \"1.0\",\n    \"previousVersion\": \"\",\n    \"status\": \"draft\",\n    \"refs\": [],\n    \"files\": [\n        {\n            \"fileId\": \"orders.yaml\",\n            \"publish\": true\n        },\n        {\n            \"fileId\": \"events.yaml\",\n            \"publish\": true\n        }\n    ]\n}\r\n----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"sources\"; filename=\"sources.zip\"\r\nContent-Type: application/zip;base64\r\n\r\nUEsDBBQAAAAAAAAAIVx9b3jCowMAAKMDAAALAAAAb3JkZXJzLnlhbWxvcGVuYXBpOiAzLjAuMwppbmZvOgogIHRpdGxlOiBPcmRlcnMKICB2ZXJzaW9uOiAiMS4wIgpwYXRoczoKICAvYXBpL3BheW1lbnRzL2xpc3Q6CiAgICBnZXQ6CiAgICAgIHN1bW1hcnk6IExpc3QgcGF5bWVudHMKICAgICAgeC1vd25lcjogYmlsbGluZwogICAgICB4LXByaW9yaXR5OiAxCiAgICAgIHJlc3BvbnNlczoKICAgICAgICAiMjAwIjoKICAgICAgICAgIGRlc2NyaXB0aW9uOiBPSwogIC9hcGkvcGF5bWVudHMvcmVmdW5kczoKICAgIGdldDoKICAgICAgc3VtbWFyeTogTGlzdCByZWZ1bmRzCiAgICAgIGRlcHJlY2F0ZWQ6IHRydWUKICAgICAgeC1vd25lcjoKICAgICAgICAtIG9yZGVycwogICAgICAgIC0gYmlsbGluZwogICAgICB4LWRldGFpbHM6IHJlZnVuZHMKICAgICAgcmVzcG9uc2VzOgogICAgICAgICIyMDAiOgogICAgICAgICAgZGVzY3JpcHRpb246IE9LCiAgL2FwaS9vcmRlcnMvbGlzdDoKICAgIGdldDoKICAgICAgc3VtbWFyeTogTGlzdCBvcmRlcnMKICAgICAgeC1vd25lcjogb3JkZXJzCiAgICAgIHgtZGV0YWlsczoKICAgICAgICB0ZWFtOiBvcmRlcnMKICAgICAgeC10YWdzOgogICAgICAgIC0gYXBpCiAgICAgIHgtY29kZXM6CiAgICAgICAgLSAiMjAwIgogICAgICAgIC0gdHJ1ZQogICAgICB4LW51bGxzOgogICAgICAgIC0gYQogICAgICAgIC0gbnVsbAogICAgICByZXNwb25zZXM6CiAgICAgICAgIjIwMCI6CiAgICAgICAgICBkZXNjcmlwdGlvbjogT0sKICAvYXBpL29yZGVycy9zdGF0dXM6CiAgICBnZXQ6CiAgICAgIHN1bW1hcnk6IEdldCBvcmRlciBzdGF0dXMKICAgICAgeC1jb2RlczoKICAgICAgICAtIDIwMAogICAgICAgIC0gIjQwNCIKICAgICAgeC10YWdzOiBbXQogICAgICB4LWVtcHR5OiBbXQogICAgICByZXNwb25zZXM6CiAgICAgICAgIjIwMCI6CiAgICAgICAgICBkZXNjcmlwdGlvbjogT0sKUEsDBBQAAAAAAAAAIVw0FsF7vwEAAL8BAAALAAAAZXZlbnRzLnlhbWxhc3luY2FwaTogMy4wLjAKaW5mbzoKICB0aXRsZTogUGF5bWVudCBldmVudHMKICB2ZXJzaW9uOiAiMS4wIgpjaGFubmVsczoKICBwYXltZW50czoKICAgIGFkZHJlc3M6IHBheW1lbnRzCiAgICBtZXNzYWdlczoKICAgICAgcGF5bWVudENvbXBsZXRlZDoKICAgICAgICBwYXlsb2FkOgogICAgICAgICAgdHlwZTogb2JqZWN0CiAgICAgICAgICBwcm9wZXJ0aWVzOgogICAgICAgICAgICBpZDoKICAgICAgICAgICAgICB0eXBlOiBzdHJpbmcKb3BlcmF0aW9uczoKICBzZW5kUGF5bWVudENvbXBsZXRlZDoKICAgIGFjdGlvbjogc2VuZAogICAgeC1vd25lcjogYmlsbGluZwogICAgY2hhbm5lbDoKICAgICAgJHJlZjogIiMvY2hhbm5lbHMvcGF5bWVudHMiCiAgICBtZXNzYWdlczoKICAgICAgLSAkcmVmOiAiIy9jaGFubmVscy9wYXltZW50cy9tZXNzYWdlcy9wYXltZW50Q29tcGxldGVkIgpQSwECFAMUAAAAAAAAACFcfW94wqMDAACjAwAACwAAAAAAAAAAAAAAgAEAAAAAb3JkZXJzLnlhbWxQSwECFAMUAAAAAAAAACFcNBbBe78BAAC/AQAACwAAAAAAAAAAAAAAgAHMAwAAZXZlbnRzLnlhbWxQSwUGAAAAAAIAAgByAAAAtAUAAAAA\r\n----------------------------127308995100818139707097--\r\n"
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.6 Wait for version 1.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "var status = pm.response.json().status;",
+                                            "var retry = (Number(pm.environment.get(\"auto_groups_retry_counter\")) || 0) + 1;",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", retry);",
+                                            "",
+                                            "if ((status === \"none\" || status === \"running\") && retry < 60) {",
+                                            "    setTimeout(function () { }, 2000);",
+                                            "    pm.execution.setNextRequest(pm.info.requestName);",
+                                            "} else {",
+                                            "    pm.environment.set(\"auto_groups_retry_counter\", 0);",
+                                            "    pm.test(\"Version is published\", function () {",
+                                            "        pm.expect(status).to.eql(\"complete\");",
+                                            "    });",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/publish/{{auto_groups_publish_id}}/status",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "publish",
+                                        "{{auto_groups_publish_id}}",
+                                        "status"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.7 Get operation extensions",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Extensions are sorted by API type and name\", function () {",
+                                            "    pm.expect(pm.response.json().extensions).to.eql([{\"apiType\": \"asyncapi\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"billing\"]}, {\"apiType\": \"rest\", \"name\": \"x-codes\", \"valuesListable\": true, \"values\": [\"200\", \"404\", \"true\"]}, {\"apiType\": \"rest\", \"name\": \"x-details\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-empty\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-nulls\", \"valuesListable\": false, \"values\": []}, {\"apiType\": \"rest\", \"name\": \"x-owner\", \"valuesListable\": true, \"values\": [\"billing\", \"orders\"]}, {\"apiType\": \"rest\", \"name\": \"x-priority\", \"valuesListable\": true, \"values\": [\"1\"]}, {\"apiType\": \"rest\", \"name\": \"x-tags\", \"valuesListable\": true, \"values\": [\"api\"]}]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v1/packages/{{auto_groups_package}}/versions/1.0/operations/extensions",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "operations",
+                                        "extensions"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.8 Create manual group payments",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/manual",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "manual"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "payments"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.9 Create auto group payments",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "payments"
+                                        },
+                                        {
+                                            "key": "rule",
+                                            "type": "default",
+                                            "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.10 Create AsyncAPI auto group payments",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/asyncapi/groups/auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "asyncapi",
+                                        "groups",
+                                        "auto"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "payments"
+                                        },
+                                        {
+                                            "key": "rule",
+                                            "type": "default",
+                                            "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.11 Create auto group with duplicate conditions",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 400\", function () {",
+                                            "    pm.response.to.have.status(400);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 8900\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"8900\");",
+                                            "    pm.expect(pm.response.json().message).to.eql(\"Duplicate conditions for $extensions\");",
+                                            "    pm.expect(pm.response.json().params).to.eql({\"extensions\": [\"x-owner\"]});",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "duplicate"
+                                        },
+                                        {
+                                            "key": "rule",
+                                            "type": "default",
+                                            "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.12 Create auto group with conflicting conditions",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 400\", function () {",
+                                            "    pm.response.to.have.status(400);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 8901\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"8901\");",
+                                            "    pm.expect(pm.response.json().message).to.eql(\"Conflicting conditions for $extensions\");",
+                                            "    pm.expect(pm.response.json().params).to.eql({\"extensions\": [\"x-owner\"]});",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "conflict"
+                                        },
+                                        {
+                                            "key": "rule",
+                                            "type": "default",
+                                            "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"billing\"]}, {\"extension\": \"x-owner\", \"operator\": \"exactly\", \"values\": [\"orders\"]}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.13 Get groups of version 1.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Version has the expected groups\", function () {",
+                                            "    var groups = pm.response.json().operationGroups.map(function (group) {",
+                                            "        return [group.apiType, group.groupType, group.groupName, group.operationsCount].join(\" \");",
+                                            "    });",
+                                            "    pm.expect(groups).to.have.members([\"asyncapi auto payments 1\", \"rest auto payments 2\", \"rest manual payments 0\", \"rest pathPrefix orders 2\", \"rest pathPrefix payments 2\"]);",
+                                            "});",
+                                            "pm.test(\"Only prefix groups have isPrefixGroup\", function () {",
+                                            "    pm.response.json().operationGroups.forEach(function (group) {",
+                                            "        pm.expect(group.isPrefixGroup).to.eql(group.groupType === \"pathPrefix\");",
+                                            "    });",
+                                            "});",
+                                            "pm.test(\"Only auto groups carry calculated, and it is true\", function () {",
+                                            "    pm.response.json().operationGroups.forEach(function (group) {",
+                                            "        var name = group.groupType + \" \" + group.groupName;",
+                                            "        if (group.groupType === \"auto\") {",
+                                            "            pm.expect(group.calculated, name).to.eql(true);",
+                                            "        } else {",
+                                            "            pm.expect(group, name).to.not.have.property(\"calculated\");",
+                                            "        }",
+                                            "    });",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/1.0?includeGroups=true",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "includeGroups",
+                                            "value": "true"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.14 Get operations of auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Group has the matching operations\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (operation) { return operation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/payments/operations",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "payments",
+                                        "operations"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.15 Get operations of manual group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Group is empty\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (operation) { return operation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/1.0/rest/groups/manual/payments/operations",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "manual",
+                                        "payments",
+                                        "operations"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.16 Get operations by ambiguous group name",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 409\", function () {",
+                                            "    pm.response.to.have.status(409);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 8902\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"8902\");",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/versions/1.0/rest/groups/payments",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "payments"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.17 Filter operations by group type",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"List has the group operations only\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (operation) { return operation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/versions/1.0/rest/operations?group=payments&groupType=auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "operations"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "group",
+                                            "value": "payments"
+                                        },
+                                        {
+                                            "key": "groupType",
+                                            "value": "auto"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.18 Filter operations by ambiguous group name",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 409\", function () {",
+                                            "    pm.response.to.have.status(409);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 8902\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"8902\");",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/versions/1.0/rest/operations?group=payments",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "operations"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "group",
+                                            "value": "payments"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.19 Filter operations by group type without group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 400\", function () {",
+                                            "    pm.response.to.have.status(400);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 8912\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"8912\");",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/versions/1.0/rest/operations?groupType=auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "operations"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "groupType",
+                                            "value": "auto"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.20 Update operations of auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 400\", function () {",
+                                            "    pm.response.to.have.status(400);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/payments",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "payments"
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "operations",
+                                            "type": "default",
+                                            "value": "[]"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.21 Rename auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 204\", function () {",
+                                            "    pm.response.to.have.status(204);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/payments",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "payments"
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "billing"
+                                        },
+                                        {
+                                            "key": "description",
+                                            "type": "default",
+                                            "value": "Billing team"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.22 Update auto group without changes",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 204\", function () {",
+                                            "    pm.response.to.have.status(204);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/billing",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "billing"
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data; boundary=empty-form-boundary",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "--empty-form-boundary--\r\n"
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.23 Export auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 202\", function () {",
+                                            "    pm.response.to.have.status(202);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Export is started\", function () {",
+                                            "    pm.expect(pm.response.json().exportId).to.be.a(\"string\").and.not.empty;",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v1/export",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "export"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"exportedEntity\": \"restOperationsGroup\",\n    \"packageId\": \"{{auto_groups_package}}\",\n    \"version\": \"1.0\",\n    \"groupName\": \"billing\",\n    \"groupType\": \"auto\",\n    \"format\": \"yaml\",\n    \"operationsSpecTransformation\": \"reducedSourceSpecifications\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.24 Publish version 2.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 202\", function () {",
+                                            "    pm.response.to.have.status(202);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_publish_id\", pm.response.json().publishId);",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", 0);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/publish",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "publish"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data; boundary=--------------------------127308995100818139707097",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Transfer-Encoding",
+                                        "value": "base64",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"clientBuild\"\r\n\r\nfalse\r\n----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"config\"\r\n\r\n{\n    \"version\": \"2.0\",\n    \"previousVersion\": \"1.0\",\n    \"status\": \"draft\",\n    \"refs\": [],\n    \"files\": [\n        {\n            \"fileId\": \"orders.yaml\",\n            \"publish\": true\n        },\n        {\n            \"fileId\": \"events.yaml\",\n            \"publish\": true\n        }\n    ]\n}\r\n----------------------------127308995100818139707097\r\nContent-Disposition: form-data; name=\"sources\"; filename=\"sources.zip\"\r\nContent-Type: application/zip;base64\r\n\r\nUEsDBBQAAAAAAAAAIVxe4fcQXAMAAFwDAAALAAAAb3JkZXJzLnlhbWxvcGVuYXBpOiAzLjAuMwppbmZvOgogIHRpdGxlOiBPcmRlcnMKICB2ZXJzaW9uOiAiMS4wIgpwYXRoczoKICAvYXBpL3BheW1lbnRzL2xpc3Q6CiAgICBnZXQ6CiAgICAgIHN1bW1hcnk6IExpc3QgYWxsIHBheW1lbnRzCiAgICAgIHgtb3duZXI6IGJpbGxpbmcKICAgICAgeC1wcmlvcml0eTogMQogICAgICByZXNwb25zZXM6CiAgICAgICAgIjIwMCI6CiAgICAgICAgICBkZXNjcmlwdGlvbjogT0sKICAvYXBpL29yZGVycy9saXN0OgogICAgZ2V0OgogICAgICBzdW1tYXJ5OiBMaXN0IG9yZGVycwogICAgICB4LW93bmVyOiBvcmRlcnMKICAgICAgeC1kZXRhaWxzOgogICAgICAgIHRlYW06IG9yZGVycwogICAgICB4LXRhZ3M6CiAgICAgICAgLSBhcGkKICAgICAgeC1jb2RlczoKICAgICAgICAtICIyMDAiCiAgICAgICAgLSB0cnVlCiAgICAgIHgtbnVsbHM6CiAgICAgICAgLSBhCiAgICAgICAgLSBudWxsCiAgICAgIHJlc3BvbnNlczoKICAgICAgICAiMjAwIjoKICAgICAgICAgIGRlc2NyaXB0aW9uOiBPSwogIC9hcGkvb3JkZXJzL3N0YXR1czoKICAgIGdldDoKICAgICAgc3VtbWFyeTogR2V0IG9yZGVyIHN0YXR1cwogICAgICB4LWNvZGVzOgogICAgICAgIC0gMjAwCiAgICAgICAgLSAiNDA0IgogICAgICB4LXRhZ3M6IFtdCiAgICAgIHgtZW1wdHk6IFtdCiAgICAgIHJlc3BvbnNlczoKICAgICAgICAiMjAwIjoKICAgICAgICAgIGRlc2NyaXB0aW9uOiBPSwogIC9hcGkvb3JkZXJzL2ludm9pY2VzOgogICAgZ2V0OgogICAgICBzdW1tYXJ5OiBMaXN0IGludm9pY2VzCiAgICAgIHgtb3duZXI6IGJpbGxpbmcKICAgICAgcmVzcG9uc2VzOgogICAgICAgICIyMDAiOgogICAgICAgICAgZGVzY3JpcHRpb246IE9LClBLAwQUAAAAAAAAACFcNBbBe78BAAC/AQAACwAAAGV2ZW50cy55YW1sYXN5bmNhcGk6IDMuMC4wCmluZm86CiAgdGl0bGU6IFBheW1lbnQgZXZlbnRzCiAgdmVyc2lvbjogIjEuMCIKY2hhbm5lbHM6CiAgcGF5bWVudHM6CiAgICBhZGRyZXNzOiBwYXltZW50cwogICAgbWVzc2FnZXM6CiAgICAgIHBheW1lbnRDb21wbGV0ZWQ6CiAgICAgICAgcGF5bG9hZDoKICAgICAgICAgIHR5cGU6IG9iamVjdAogICAgICAgICAgcHJvcGVydGllczoKICAgICAgICAgICAgaWQ6CiAgICAgICAgICAgICAgdHlwZTogc3RyaW5nCm9wZXJhdGlvbnM6CiAgc2VuZFBheW1lbnRDb21wbGV0ZWQ6CiAgICBhY3Rpb246IHNlbmQKICAgIHgtb3duZXI6IGJpbGxpbmcKICAgIGNoYW5uZWw6CiAgICAgICRyZWY6ICIjL2NoYW5uZWxzL3BheW1lbnRzIgogICAgbWVzc2FnZXM6CiAgICAgIC0gJHJlZjogIiMvY2hhbm5lbHMvcGF5bWVudHMvbWVzc2FnZXMvcGF5bWVudENvbXBsZXRlZCIKUEsBAhQDFAAAAAAAAAAhXF7h9xBcAwAAXAMAAAsAAAAAAAAAAAAAAIABAAAAAG9yZGVycy55YW1sUEsBAhQDFAAAAAAAAAAhXDQWwXu/AQAAvwEAAAsAAAAAAAAAAAAAAIABhQMAAGV2ZW50cy55YW1sUEsFBgAAAAACAAIAcgAAAG0FAAAAAA==\r\n----------------------------127308995100818139707097--\r\n"
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.25 Wait for version 2.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "var status = pm.response.json().status;",
+                                            "var retry = (Number(pm.environment.get(\"auto_groups_retry_counter\")) || 0) + 1;",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", retry);",
+                                            "",
+                                            "if ((status === \"none\" || status === \"running\") && retry < 60) {",
+                                            "    setTimeout(function () { }, 2000);",
+                                            "    pm.execution.setNextRequest(pm.info.requestName);",
+                                            "} else {",
+                                            "    pm.environment.set(\"auto_groups_retry_counter\", 0);",
+                                            "    pm.test(\"Version is published\", function () {",
+                                            "        pm.expect(status).to.eql(\"complete\");",
+                                            "    });",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_package}}/publish/{{auto_groups_publish_id}}/status",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "publish",
+                                        "{{auto_groups_publish_id}}",
+                                        "status"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.26 Get groups of version 2.0",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "var groups = pm.response.json().operationGroups || [];",
+                                            "var inherited = [\"asyncapi payments\", \"rest billing\"].every(function (name) {",
+                                            "    return groups.some(function (group) {",
+                                            "        return group.groupType === \"auto\" && group.apiType + \" \" + group.groupName === name && group.calculated === true;",
+                                            "    });",
+                                            "});",
+                                            "var retry = (Number(pm.environment.get(\"auto_groups_retry_counter\")) || 0) + 1;",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", retry);",
+                                            "",
+                                            "if (!inherited && retry < 60) {",
+                                            "    setTimeout(function () { }, 2000);",
+                                            "    pm.execution.setNextRequest(pm.info.requestName);",
+                                            "} else {",
+                                            "    pm.environment.set(\"auto_groups_retry_counter\", 0);",
+                                            "    pm.test(\"Version has the expected groups\", function () {",
+                                            "        var groups = pm.response.json().operationGroups.map(function (group) {",
+                                            "            return [group.apiType, group.groupType, group.groupName, group.operationsCount].join(\" \");",
+                                            "        });",
+                                            "        pm.expect(groups).to.have.members([\"asyncapi auto payments 1\", \"rest auto billing 2\", \"rest manual payments 0\", \"rest pathPrefix orders 3\", \"rest pathPrefix payments 1\"]);",
+                                            "    });",
+                                            "    pm.test(\"Only prefix groups have isPrefixGroup\", function () {",
+                                            "        pm.response.json().operationGroups.forEach(function (group) {",
+                                            "            pm.expect(group.isPrefixGroup).to.eql(group.groupType === \"pathPrefix\");",
+                                            "        });",
+                                            "    });",
+                                            "    pm.test(\"Only auto groups carry calculated, and it is true\", function () {",
+                                            "        pm.response.json().operationGroups.forEach(function (group) {",
+                                            "            var name = group.groupType + \" \" + group.groupName;",
+                                            "            if (group.groupType === \"auto\") {",
+                                            "                pm.expect(group.calculated, name).to.eql(true);",
+                                            "            } else {",
+                                            "                pm.expect(group, name).to.not.have.property(\"calculated\");",
+                                            "            }",
+                                            "        });",
+                                            "    });",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/2.0?includeGroups=true",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "2.0"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "includeGroups",
+                                            "value": "true"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.27 Get operations of inherited auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Rule selects the operations of the new version\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (operation) { return operation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([\"api-payments-list-get\", \"api-orders-invoices-get\"]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/2.0/rest/groups/auto/billing/operations",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "2.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "billing",
+                                        "operations"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.28 Get changes of auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Changes have the current group operations only\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (change) { return change.currentOperation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([\"api-payments-list-get\", \"api-orders-invoices-get\"]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/versions/2.0/rest/changes?group=billing&groupType=auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "2.0",
+                                        "rest",
+                                        "changes"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "group",
+                                            "value": "billing"
+                                        },
+                                        {
+                                            "key": "groupType",
+                                            "value": "auto"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.29 Publish dashboard",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 202\", function () {",
+                                            "    pm.response.to.have.status(202);",
+                                            "});",
+                                            "",
+                                            "pm.environment.set(\"auto_groups_publish_id\", pm.response.json().publishId);",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", 0);"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_dashboard}}/publish",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_dashboard}}",
+                                        "publish"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "config",
+                                            "type": "default",
+                                            "value": "{\"version\": \"1.0\", \"status\": \"draft\", \"refs\": [{\"refId\": \"{{auto_groups_package}}\", \"version\": \"1.0\"}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.30 Wait for version 1.0 of the dashboard",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "var status = pm.response.json().status;",
+                                            "var retry = (Number(pm.environment.get(\"auto_groups_retry_counter\")) || 0) + 1;",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", retry);",
+                                            "",
+                                            "if ((status === \"none\" || status === \"running\") && retry < 60) {",
+                                            "    setTimeout(function () { }, 2000);",
+                                            "    pm.execution.setNextRequest(pm.info.requestName);",
+                                            "} else {",
+                                            "    pm.environment.set(\"auto_groups_retry_counter\", 0);",
+                                            "    pm.test(\"Version is published\", function () {",
+                                            "        pm.expect(status).to.eql(\"complete\");",
+                                            "    });",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v2/packages/{{auto_groups_dashboard}}/publish/{{auto_groups_publish_id}}/status",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v2",
+                                        "packages",
+                                        "{{auto_groups_dashboard}}",
+                                        "publish",
+                                        "{{auto_groups_publish_id}}",
+                                        "status"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.31 Create auto group in dashboard",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 201\", function () {",
+                                            "    pm.response.to.have.status(201);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_dashboard}}/versions/1.0/rest/groups/auto",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_dashboard}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto"
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "multipart/form-data",
+                                        "type": "default"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "groupName",
+                                            "type": "default",
+                                            "value": "billing"
+                                        },
+                                        {
+                                            "key": "rule",
+                                            "type": "default",
+                                            "value": "{\"operator\": \"and\", \"conditions\": [{\"extension\": \"x-owner\", \"operator\": \"anyOf\", \"values\": [\"billing\"]}]}"
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.32 Get operations of dashboard auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Group has the operations of the referenced version\", function () {",
+                                            "    var ids = pm.response.json().operations.map(function (operation) { return operation.operationId; });",
+                                            "    pm.expect(ids).to.have.members([\"api-payments-list-get\", \"api-payments-refunds-get\"]);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_dashboard}}/versions/1.0/rest/groups/auto/billing/operations",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_dashboard}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "billing",
+                                        "operations"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.33 Delete auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 204\", function () {",
+                                            "    pm.response.to.have.status(204);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/billing",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "billing"
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.34 Get deleted auto group",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 404\", function () {",
+                                            "    pm.response.to.have.status(404);",
+                                            "});",
+                                            "",
+                                            "pm.test(\"Error code is 6011\", function () {",
+                                            "    pm.expect(pm.response.json().code).to.eql(\"6011\");",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v3/packages/{{auto_groups_package}}/versions/1.0/rest/groups/auto/billing/operations",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v3",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "versions",
+                                        "1.0",
+                                        "rest",
+                                        "groups",
+                                        "auto",
+                                        "billing",
+                                        "operations"
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.35 Get activity of operation groups",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 200\", function () {",
+                                            "    pm.response.to.have.status(200);",
+                                            "});",
+                                            "",
+                                            "var deleted = (pm.response.json().events || []).some(function (event) { return event.eventType === \"delete_auto_group\"; });",
+                                            "var retry = (Number(pm.environment.get(\"auto_groups_retry_counter\")) || 0) + 1;",
+                                            "pm.environment.set(\"auto_groups_retry_counter\", retry);",
+                                            "",
+                                            "if (!deleted && retry < 60) {",
+                                            "    setTimeout(function () { }, 2000);",
+                                            "    pm.execution.setNextRequest(pm.info.requestName);",
+                                            "} else {",
+                                            "    pm.environment.set(\"auto_groups_retry_counter\", 0);",
+                                            "    pm.test(\"Activity has events of auto groups\", function () {",
+                                            "        var types = pm.response.json().events.map(function (event) { return event.eventType; });",
+                                            "        pm.expect(types).to.include.members([\"create_manual_group\", \"create_auto_group\", \"update_operations_group_parameters\", \"delete_auto_group\"]);",
+                                            "    });",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/v4/packages/{{auto_groups_package}}/activity?types=operations_group",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v4",
+                                        "packages",
+                                        "{{auto_groups_package}}",
+                                        "activity"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "types",
+                                            "value": "operations_group"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "8.32.36 Delete test data from DB",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "pm.test(\"Status code is 204\", function () {",
+                                            "    pm.response.to.have.status(204);",
+                                            "});"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "url": {
+                                    "raw": "{{SERVER_HOST}}/api/internal/clear/STATIC-TEST-G",
+                                    "host": [
+                                        "{{SERVER_HOST}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "internal",
+                                        "clear",
+                                        "STATIC-TEST-G"
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "header": [
+                                    {
+                                        "key": "api-key",
+                                        "value": "{{at-api-key}}",
+                                        "type": "default"
+                                    }
+                                ]
+                            },
+                            "response": []
+                        }
+                    ]
                 }
             ]
         },

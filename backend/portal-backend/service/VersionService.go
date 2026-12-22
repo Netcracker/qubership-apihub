@@ -55,7 +55,7 @@ type VersionService interface {
 	GetLatestRevision(ctx context.Context, packageId string, versionName string) (int, error)
 	GetVersionChanges(ctx context.Context, packageId, version, apiType string, severities []string, changelogCalculationParams view.VersionChangesReq) (*view.VersionChangesView, error)
 	GetVersionRevisionsList(ctx context.Context, packageId, versionName string, filterReq view.PagingFilterReq) (*view.PackageVersionRevisions, error)
-	GetTransformedDocuments(ctx context.Context, packageId string, version string, apiType string, groupName string, buildType string, format string) ([]byte, error)
+	GetTransformedDocuments(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, buildType string, format string) ([]byte, error)
 	DeleteVersionsRecursively(ctx context.Context, packageId string, retention time.Time) (string, error)
 	CopyVersion(ctx context.Context, packageId string, version string, req view.CopyVersionReq) (string, error)
 	GetPublishedVersionsHistory(ctx context.Context, filter view.PublishedVersionHistoryFilter) ([]view.PublishedVersionHistoryView, error)
@@ -1550,13 +1550,30 @@ func (v versionServiceImpl) GetVersionChanges(ctx context.Context, packageId, ve
 		EmptyTag:         versionChangesReq.EmptyTag,
 		RefPackageId:     versionChangesReq.RefPackageId,
 		EmptyGroup:       versionChangesReq.EmptyGroup,
-		Group:            versionChangesReq.Group,
 		GroupPackageId:   versionEnt.PackageId,
 		GroupVersion:     versionEnt.Version,
 		GroupRevision:    versionEnt.Revision,
 		Severities:       severities,
 		AsyncapiChannel:  versionChangesReq.AsyncapiChannel,
 		AsyncapiProtocol: versionChangesReq.AsyncapiProtocol,
+	}
+	if versionChangesReq.Group != "" {
+		group, err := v.operationGroupService.FindOperationGroup(ctx, versionEnt, apiType, versionChangesReq.GroupType, versionChangesReq.Group)
+		if err != nil {
+			return nil, err
+		}
+		if group == nil {
+			return &view.VersionChangesView{
+				PreviousVersion:          previousVersionEnt.Version,
+				PreviousVersionPackageId: previousVersionEnt.PackageId,
+				Operations:               []interface{}{},
+			}, nil
+		}
+		err = checkOperationGroupCalculated(group)
+		if err != nil {
+			return nil, err
+		}
+		searchQuery.GroupId = group.GroupId
 	}
 	operationComparisons := make([]interface{}, 0)
 	changelogOperationEnts, err := v.operationRepo.GetChangelog(ctx, searchQuery)
@@ -1640,7 +1657,7 @@ func (v versionServiceImpl) GetVersionRevisionsList(ctx context.Context, package
 	return &view.PackageVersionRevisions{Revisions: revisions}, nil
 }
 
-func (v versionServiceImpl) GetTransformedDocuments(ctx context.Context, packageId string, version string, apiType string, groupName string, buildType string, format string) ([]byte, error) {
+func (v versionServiceImpl) GetTransformedDocuments(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, buildType string, format string) ([]byte, error) {
 	err := view.ValidateFormatForBuildType(buildType, format)
 	if err != nil {
 		return nil, err
@@ -1657,8 +1674,14 @@ func (v versionServiceImpl) GetTransformedDocuments(ctx context.Context, package
 			Params:  map[string]interface{}{"version": version},
 		}
 	}
-	groupId := view.MakeOperationGroupId(packageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
-	ent, err := v.exportRepository.GetTransformedDocuments(ctx, packageId, version, apiType, groupId, view.BuildType(buildType), format)
+	group, err := v.operationGroupService.FindOperationGroup(ctx, versionEnt, apiType, groupType, groupName)
+	if err != nil {
+		return nil, err
+	}
+	if group == nil {
+		return nil, nil
+	}
+	ent, err := v.exportRepository.GetTransformedDocuments(ctx, packageId, version, apiType, group.GroupId, view.BuildType(buildType), format)
 	if err != nil {
 		return nil, err
 	}
@@ -1857,6 +1880,7 @@ func (v versionServiceImpl) CopyVersion(ctx context.Context, packageId string, v
 		ServiceName:              buildConfig.ServiceName,
 		ApiType:                  buildConfig.ApiType,
 		GroupName:                buildConfig.GroupName,
+		GroupType:                buildConfig.GroupType,
 	}
 	if targetBuildConfig.PreviousVersionPackageId == targetBuildConfig.PackageId {
 		targetBuildConfig.PreviousVersionPackageId = ""
@@ -2338,7 +2362,7 @@ func (v versionServiceImpl) publishFromCSV(ctx context.Context, dashboardName st
 		v.updateDashboardPublishProcess(ctx, publishEntity, string(view.StatusError), fmt.Sprintf("failed to publish dashboard from csv: %v", utils.WrapContextError(ctx, err)))
 		return
 	}
-	err = v.operationGroupService.CreateOperationGroup(ctx, req.PackageId, req.Version, req.ApiType, view.CreateOperationGroupReq{
+	err = v.operationGroupService.CreateOperationGroup(ctx, req.PackageId, req.Version, req.ApiType, view.OperationGroupTypeManual, view.CreateOperationGroupReq{
 		GroupName: dashboardName,
 	})
 	if err != nil {
@@ -2370,7 +2394,7 @@ func (v versionServiceImpl) publishFromCSV(ctx context.Context, dashboardName st
 			}
 		}
 	}
-	err = v.operationGroupService.UpdateOperationGroup(ctx, req.PackageId, req.Version, req.ApiType, dashboardName, view.UpdateOperationGroupReq{
+	err = v.operationGroupService.UpdateOperationGroup(ctx, req.PackageId, req.Version, req.ApiType, view.OperationGroupTypeManual, dashboardName, view.UpdateOperationGroupReq{
 		Operations: &groupOperations,
 	})
 	if err != nil {

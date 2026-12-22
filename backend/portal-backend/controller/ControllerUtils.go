@@ -257,6 +257,66 @@ func getOffsetQueryParam(r *http.Request) (int, *exception.CustomError) {
 	return offset, nil
 }
 
+func getOperationGroupQueryParams(r *http.Request) (group string, groupType view.OperationGroupType, emptyGroup bool, customError *exception.CustomError) {
+	query := r.URL.Query()
+	if query.Get("emptyGroup") != "" {
+		var err error
+		emptyGroup, err = strconv.ParseBool(query.Get("emptyGroup"))
+		if err != nil {
+			return "", "", false, &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.IncorrectParamType,
+				Message: exception.IncorrectParamTypeMsg,
+				Params:  map[string]interface{}{"param": "emptyGroup", "type": "boolean"},
+				Debug:   err.Error(),
+			}
+		}
+	}
+	group = query.Get("group")
+	groupType = view.OperationGroupType(query.Get("groupType"))
+	if emptyGroup && (group != "" || groupType != "") {
+		overlappingParam := "group"
+		if group == "" {
+			overlappingParam = "groupType"
+		}
+		return "", "", false, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.OverlappingQueryParameter,
+			Message: exception.OverlappingQueryParameterMsg,
+			Params:  map[string]interface{}{"param1": "emptyGroup", "param2": overlappingParam},
+		}
+	}
+	if groupType != "" && !view.ValidOperationGroupType(groupType) {
+		return "", "", false, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "groupType", "value": groupType},
+		}
+	}
+	if groupType != "" && group == "" {
+		return "", "", false, &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.GroupTypeWithoutGroup,
+			Message: exception.GroupTypeWithoutGroupMsg,
+		}
+	}
+	return group, groupType, emptyGroup, nil
+}
+
+func getGroupTypePathParam(r *http.Request) (view.OperationGroupType, *exception.CustomError) {
+	groupType := view.OperationGroupType(getStringParam(r, "groupType"))
+	if !view.ValidOperationGroupType(groupType) {
+		return "", &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidParameterValue,
+			Message: exception.InvalidParameterValueMsg,
+			Params:  map[string]interface{}{"param": "groupType", "value": groupType},
+		}
+	}
+	return groupType, nil
+}
+
 // checkReadAccess responds with 403 and returns false when the user lacks read permission on packageId.
 func checkReadAccess(w http.ResponseWriter, r *http.Request, roleService service.RoleService, ptHandler service.PackageTransitionHandler, resp responder.Responder, packageId string) bool {
 	ctx := secctx.MakeUserContext(r)
@@ -305,7 +365,7 @@ func checkManageVersionAccess(w http.ResponseWriter, r *http.Request, roleServic
 func handlePkgRedirectOrRespondWithError(w http.ResponseWriter, r *http.Request, responder responder.Responder, ptHandler service.PackageTransitionHandler, packageId, msg string, err error) {
 	ctx := r.Context()
 	if customError, ok := err.(*exception.CustomError); ok {
-		if strings.Contains(r.URL.Path, packageId) &&
+		if ptHandler != nil && strings.Contains(r.URL.Path, packageId) &&
 			(customError.Code == exception.PackageNotFound ||
 				customError.Code == exception.PublishedPackageVersionNotFound ||
 				customError.Code == exception.PublishedVersionNotFound) {
@@ -315,17 +375,28 @@ func handlePkgRedirectOrRespondWithError(w http.ResponseWriter, r *http.Request,
 				return
 			}
 			if newPkg != "" {
-				path := strings.Replace(r.URL.Path, packageId, newPkg, -1)
+				//the package id can occur in other parts of the path, for example in a version or a group name
+				path := strings.Replace(r.URL.EscapedPath(), "/packages/"+packageId, "/packages/"+newPkg, 1)
 				if r.URL.RawQuery != "" {
 					path += "?" + r.URL.RawQuery
 				}
 				w.Header().Add("Location", path)
-				w.WriteHeader(301)
+				w.Header().Add("X-New-Package-Id", newPkg)
+				w.WriteHeader(http.StatusMovedPermanently)
 				return
 			}
 		}
 	}
 	responder.RespondWithError(w, r, msg, err)
+}
+
+// respondWithOperationGroupError does not redirect requests of deprecated endpoints, which have no group type.
+func respondWithOperationGroupError(w http.ResponseWriter, r *http.Request, responder responder.Responder, ptHandler service.PackageTransitionHandler, packageId string, groupType view.OperationGroupType, msg string, err error) {
+	if groupType == "" {
+		responder.RespondWithError(w, r, msg, err)
+		return
+	}
+	handlePkgRedirectOrRespondWithError(w, r, responder, ptHandler, packageId, msg, err)
 }
 
 func getTemplatePath(r *http.Request) string {

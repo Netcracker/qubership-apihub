@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -657,6 +658,49 @@ func TestGetVersionChangeSummaryIncludesContractTypes(t *testing.T) {
 			wantComparisonId := view.MakeVersionComparisonId(summaryPackageId, summaryVersion, summaryRevision, tt.wantPreviousPackageId, summaryPreviousVersion, summaryRevision)
 			if repo.queriedComparisonId != wantComparisonId {
 				t.Errorf("expected comparison %q, got %q", wantComparisonId, repo.queriedComparisonId)
+			}
+		})
+	}
+}
+
+func TestGetTransformedDocumentsUsesRequestedVersion(t *testing.T) {
+	for _, version := range []string{"1.0", "1.0@1"} {
+		t.Run(version, func(t *testing.T) {
+			exportRepo := &transformedDocumentsRepoStub{}
+			service := versionServiceImpl{
+				publishedRepo:         operationGroupVersionRepoStub{},
+				operationGroupService: &operationGroupServiceImpl{operationRepo: operationGroupRepoStub{groupTypes: []view.OperationGroupType{view.OperationGroupTypeManual}}},
+				exportRepository:      exportRepo,
+			}
+			_, err := service.GetTransformedDocuments(context.Background(), "PKG", version, string(view.RestApiType), "", "orders", string(view.ReducedSourceSpecificationsType_deprecated), string(view.JsonDocumentFormat))
+			if err != nil {
+				t.Fatalf("GetTransformedDocuments returned an error: %v", err)
+			}
+			if exportRepo.requestedVersion != version {
+				t.Errorf("requested version = %q, want %q", exportRepo.requestedVersion, version)
+			}
+		})
+	}
+}
+
+func TestGetVersionChangesOfNotCalculatedAutoGroup(t *testing.T) {
+	for _, groupType := range []view.OperationGroupType{view.OperationGroupTypeAuto, ""} {
+		t.Run(string(groupType), func(t *testing.T) {
+			service := versionServiceImpl{
+				publishedRepo:         operationGroupVersionRepoStub{},
+				operationGroupService: &operationGroupServiceImpl{operationRepo: operationGroupRepoStub{groupTypes: []view.OperationGroupType{view.OperationGroupTypeAuto}, notCalculated: true}},
+			}
+			req := view.VersionChangesReq{PreviousVersion: "1.0", PreviousVersionPackageId: "PKG", Group: "orders", GroupType: groupType}
+			_, err := service.GetVersionChanges(context.Background(), "PKG", "2.0", string(view.RestApiType), nil, req)
+			var customErr *exception.CustomError
+			if !errors.As(err, &customErr) {
+				t.Fatalf("expected a custom error, got %v", err)
+			}
+			if customErr.Status != http.StatusConflict || customErr.Code != exception.AutoOperationGroupNotCalculated {
+				t.Errorf("expected status %d and code %s, got %d and %s", http.StatusConflict, exception.AutoOperationGroupNotCalculated, customErr.Status, customErr.Code)
+			}
+			if customErr.Params["groupName"] != "orders" {
+				t.Errorf("expected group name orders, got %v", customErr.Params["groupName"])
 			}
 		})
 	}

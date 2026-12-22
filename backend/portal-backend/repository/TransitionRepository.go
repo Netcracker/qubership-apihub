@@ -475,9 +475,9 @@ func moveNonVersionsData(tx *pg.Tx, fromPkg, toPkg string) (int, error) {
 	objAffected += res.RowsAffected()
 
 	updateOperationGroup := "update operation_group " +
-		"set group_id=MD5(CONCAT_WS('@', package_id, version, revision, api_type, group_name)) " +
-		"where MD5(CONCAT_WS('@', package_id, version, revision, api_type, group_name))!= operation_group.group_id;"
-	res, err = tx.Exec(updateOperationGroup)
+		"set group_id=MD5(CONCAT_WS('@', package_id, version, revision, api_type, group_type, group_name)) " +
+		"where package_id = ?;"
+	res, err = tx.Exec(updateOperationGroup, toPkg)
 	if err != nil {
 		return 0, fmt.Errorf("failed to update operation group ids: %w", err)
 	}
