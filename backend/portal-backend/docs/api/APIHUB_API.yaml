@@ -65,6 +65,11 @@ tags:
     description: API for 'try it' functionality
   - name: Operation groups
     description: Operation groups
+  - name: Operation tracking
+    description: |
+      APIs for tracking where deprecated and removed REST operations moved, or why they were removed.
+      A record belongs to a revision of the source version. When a revision is published, records are copied to it from the previous revision of the same version. Records are copied to the first revision of a version from the latest revision of its previous version.
+      A record is copied only if its source operation is deprecated in the new revision or removed compared to the previous version.
   - name: User profile
     description: APIs for user's personal settings.
   - name: Custom
@@ -9151,6 +9156,736 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking":
+    post:
+      tags:
+        - Operation tracking
+      summary: Create operation tracking records
+      description: |
+        Creates records in the latest revision of the source version. Either all items are created or none.
+        Each item needs a target operation or a comment. An item without a target operation means that the source operation has no replacement.
+        If `version` addresses an earlier revision, 409 is returned.
+      operationId: createPackageVersionOperationTrackings
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOperationTrackingReq"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    description: Created records.
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OperationTrackingView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+                OperationTrackingSourceNotEligible:
+                  $ref: "#/components/examples/OperationTrackingSourceNotEligible"
+                OperationTrackingTargetNotFound:
+                  $ref: "#/components/examples/OperationTrackingTargetNotFound"
+                OperationTrackingTargetOrCommentRequired:
+                  $ref: "#/components/examples/OperationTrackingTargetOrCommentRequired"
+                OperationTrackingTargetVersionRequired:
+                  $ref: "#/components/examples/OperationTrackingTargetVersionRequired"
+                OperationTrackingTargetSameAsSource:
+                  $ref: "#/components/examples/OperationTrackingTargetSameAsSource"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The user cannot manage the source version or has no access to the target package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found. The source version, the target version, or the target revision does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                OperationTrackingAlreadyExists:
+                  $ref: "#/components/examples/OperationTrackingAlreadyExists"
+                OperationTrackingRevisionNotLatest:
+                  $ref: "#/components/examples/OperationTrackingRevisionNotLatest"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/{trackingId}":
+    patch:
+      tags:
+        - Operation tracking
+      summary: Update an operation tracking record
+      description: |
+        Updates the record in the latest revision of the source version. Records of earlier revisions stay unchanged.
+        Omitted fields keep their values. The updated record must have a target operation or a comment.
+        If `version` addresses an earlier revision, 409 is returned.
+      operationId: updatePackageVersionOperationTracking
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/trackingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOperationTrackingReq"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+                OperationTrackingTargetNotFound:
+                  $ref: "#/components/examples/OperationTrackingTargetNotFound"
+                OperationTrackingTargetOrCommentRequired:
+                  $ref: "#/components/examples/OperationTrackingTargetOrCommentRequired"
+                OperationTrackingTargetSameAsSource:
+                  $ref: "#/components/examples/OperationTrackingTargetSameAsSource"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The user cannot manage the source version or has no access to the target package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+                OperationTrackingNotFound:
+                  $ref: "#/components/examples/OperationTrackingNotFound"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                OperationTrackingRevisionNotLatest:
+                  $ref: "#/components/examples/OperationTrackingRevisionNotLatest"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+    delete:
+      tags:
+        - Operation tracking
+      summary: Delete an operation tracking record
+      description: |
+        Deletes the record from the latest revision of the source version. Records of earlier revisions stay unchanged.
+        If `version` addresses an earlier revision, 409 is returned.
+      operationId: deletePackageVersionOperationTracking
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/trackingId"
+      responses:
+        "204":
+          description: No content
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The user cannot manage the source version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+                OperationTrackingNotFound:
+                  $ref: "#/components/examples/OperationTrackingNotFound"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                OperationTrackingRevisionNotLatest:
+                  $ref: "#/components/examples/OperationTrackingRevisionNotLatest"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/candidates":
+    get:
+      tags:
+        - Operation tracking
+      summary: Get operations that can be tracked
+      description: |
+        Returns all REST operations that have no tracking record in the latest revision of the source version and are either:
+        * deprecated in that revision, or
+        * removed compared to the previous version.
+
+        For each operation, the response contains the matching operation of the target version, if one is found.
+        Operations match when their methods and normalized paths are equal and there is exactly one such operation in the target version. If there is no such match, operations are matched by `operationId`.
+        The revision in `version` is ignored: candidates are always taken from the latest revision. The response is not paginated.
+      operationId: getPackageVersionOperationTrackingCandidates
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - name: targetPackageId
+          in: query
+          description: Package in which to look for matching operations.
+          required: true
+          schema:
+            type: string
+            example: QS.CRM.AMB
+        - name: targetVersion
+          in: query
+          description: Version in which to look for matching operations. The latest revision is used.
+          required: true
+          schema:
+            type: string
+            example: "2026.3"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingCandidatesListView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden. The user has no access to the source or target package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/count":
+    get:
+      tags:
+        - Operation tracking
+      summary: Get the number of operation tracking records
+      description: |
+        Returns how many records have the version as their source and how many have it as their target.
+        Outgoing records are counted in the addressed revision, the latest one by default. Incoming records are counted for the whole version, as in the incoming list with default parameters.
+        Records are counted even if the user has no access to the package on the other side.
+      operationId: getPackageVersionOperationTrackingsCount
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingCountView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/outgoing":
+    get:
+      tags:
+        - Operation tracking
+      summary: Get records in which the version is the source
+      description: |
+        Returns the records of the addressed revision of the source version, the latest one by default.
+        Records are returned in full even if the user has no access to the target package.
+      operationId: getPackageVersionOutgoingOperationTrackings
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/operationTrackingTextFilter"
+        - name: targetPackageId
+          in: query
+          description: Filter by target package.
+          schema:
+            type: string
+            example: QS.CRM.AMB
+        - name: targetVersion
+          in: query
+          description: Filter by target version, without a revision. Requires `targetPackageId`; otherwise 400 is returned.
+          schema:
+            type: string
+            example: "2026.3"
+        - $ref: "#/components/parameters/operationTrackingDeprecated"
+        - $ref: "#/components/parameters/operationTrackingLastModifiedFrom"
+        - $ref: "#/components/parameters/operationTrackingLastModifiedTo"
+        - $ref: "#/components/parameters/operationTrackingSortOrder"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingListView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/incoming":
+    get:
+      tags:
+        - Operation tracking
+      summary: Get records in which the version is the target
+      description: |
+        Returns the records that point to the version. By default, only records from the latest revision of each source version are returned.
+        The revision in `version` is ignored, because a record points to a target version and not to its revision.
+        Records are returned in full even if the user has no access to the source package.
+      operationId: getPackageVersionIncomingOperationTrackings
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - $ref: "#/components/parameters/operationTrackingTextFilter"
+        - name: sourcePackageId
+          in: query
+          description: Filter by source package.
+          schema:
+            type: string
+            example: QS.CRM.CM
+        - name: sourceVersion
+          in: query
+          description: Filter by source version, without a revision. Requires `sourcePackageId`; otherwise 400 is returned.
+          schema:
+            type: string
+            example: "2026.2"
+        - $ref: "#/components/parameters/operationTrackingDeprecated"
+        - name: showInactive
+          in: query
+          description: |
+            If `true`, the response also includes records that are missing from the latest revision of their source version, for example because the source operation is no longer deprecated.
+            Each such record is returned once, from the last revision that contains it.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/operationTrackingLastModifiedFrom"
+        - $ref: "#/components/parameters/operationTrackingLastModifiedTo"
+        - $ref: "#/components/parameters/operationTrackingSortOrder"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/page"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingListView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/versions/{version}/tracking/path":
+    get:
+      tags:
+        - Operation tracking
+      summary: Get the path along which an operation moved
+      description: |
+        Returns the records linked to the operation in the requested revision of the version, the latest one by default, in both directions.
+        Records are linked when the package, version, revision, and operation of the target of one record are equal to those of the source of another record.
+        * Forward: the record whose source is the operation, then the record whose source is the target of that record, and so on. Forward links do not branch, because an operation has at most one record in a revision.
+        * Backward: the records whose target is the operation, then the records whose target is the source of each of them, and so on. Backward links can branch, because several operations can move to one operation.
+
+        Traversal stops at a record that is already in the result. Records are returned in full even if the user has no access to a package in the path.
+      operationId: getPackageVersionOperationTrackingPath
+      parameters:
+        - $ref: "#/components/parameters/packageId"
+        - $ref: "#/components/parameters/version"
+        - name: operationId
+          in: query
+          description: Operation of the version from which the path starts.
+          required: true
+          schema:
+            type: string
+            example: "api-v1-customers-id-get"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationTrackingPathView"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+            X-New-Package-Id:
+              schema:
+                type: string
+              description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                IncorrectInputParameters:
+                  $ref: "#/components/examples/IncorrectInputParameters"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageNotFound:
+                  $ref: "#/components/examples/PackageNotFound"
+                VersionNotFound:
+                  $ref: "#/components/examples/VersionNotFound"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+                RequestTimeout:
+                  $ref: "#/components/examples/RequestTimeout"
   /api/v2/packages/{packageId}/calculateGroups:
     get:
       tags:
@@ -12582,6 +13317,53 @@ components:
       style: form
       explode: false
       example: ["build-document", "version-not-resolved"]
+    trackingId:
+      name: trackingId
+      in: path
+      description: Operation tracking record unique identifier
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: "a1b2c3d4-5e6f-4a70-8b91-c2d3e4f50617"
+    operationTrackingTextFilter:
+      name: textFilter
+      in: query
+      description: Case-insensitive substring of the title, method, or path of either operation, or of the comment.
+      schema:
+        type: string
+    operationTrackingDeprecated:
+      name: deprecated
+      in: query
+      description: Filter by whether the operation of the version in the path is deprecated. If omitted, all records are returned.
+      schema:
+        type: boolean
+    operationTrackingLastModifiedFrom:
+      name: lastModifiedFrom
+      in: query
+      description: First day (UTC) of the last modification period, inclusive.
+      schema:
+        type: string
+        format: date
+        example: "2026-10-01"
+    operationTrackingLastModifiedTo:
+      name: lastModifiedTo
+      in: query
+      description: Last day (UTC) of the last modification period, inclusive.
+      schema:
+        type: string
+        format: date
+        example: "2026-10-31"
+    operationTrackingSortOrder:
+      name: sortOrder
+      in: query
+      description: Sort order by `lastModifiedAt`. Records with the same time are ordered by `trackingId`.
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
   schemas:
     SystemInfo:
       description: Information about the APIHUB product
@@ -15754,6 +16536,329 @@ components:
         type:
           type: string
           enum: ["done"]
+    OperationTrackingOperationView:
+      description: REST operation with its identifier.
+      allOf:
+        - $ref: "#/components/schemas/RestOperationMeta"
+        - type: object
+          required:
+            - operationId
+            - title
+          properties:
+            operationId:
+              description: Operation unique identifier (slug).
+              type: string
+              example: "api-v1-customers-customerid-get"
+    OperationTrackingCandidatesListView:
+      description: Operations that can be tracked, with their suggested targets.
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          description: List of candidates.
+          type: array
+          items:
+            type: object
+            required:
+              - source
+              - match
+            properties:
+              source:
+                description: Deprecated or removed operation of the source version.
+                allOf:
+                  - $ref: "#/components/schemas/OperationTrackingOperationView"
+                  - type: object
+                    required:
+                      - state
+                    properties:
+                      state:
+                        description: Why the operation is in the list.
+                        type: string
+                        enum:
+                          - deprecated
+                          - removed
+              match:
+                description: Matching operation of the target version, or `null` if none is found.
+                nullable: true
+                allOf:
+                  - $ref: "#/components/schemas/OperationTrackingOperationView"
+    OperationTrackingSideView:
+      description: Source or target operation of a record.
+      type: object
+      required:
+        - packageId
+        - version
+        - revision
+        - operationId
+        - snapshot
+        - deprecated
+        - resolved
+      properties:
+        packageId:
+          description: Package unique identifier (full alias).
+          type: string
+          example: QS.CRM.CM
+        packageName:
+          description: Current package name. Absent if the package no longer exists.
+          type: string
+          example: "Customer Management"
+        version:
+          description: Version name without a revision.
+          type: string
+          example: "2026.2"
+        revision:
+          description: |
+            For the source, the revision that the record belongs to.
+            For the target, the revision in which the target operation was checked when the record was saved. For information only.
+          type: integer
+          example: 3
+        versionStatus:
+          description: Current version status. Absent if the version no longer exists.
+          allOf:
+            - $ref: "#/components/schemas/VersionStatusEnum"
+        operationId:
+          description: Operation unique identifier (slug).
+          type: string
+          example: "api-v1-customers-id-get"
+        snapshot:
+          description: Title, method, and path of the operation saved in the record. Shown when the operation no longer exists.
+          allOf:
+            - $ref: "#/components/schemas/RestOperationMeta"
+        deprecated:
+          description: Whether the operation is deprecated in the latest revision of the version. `null` if `resolved` is `false`.
+          type: boolean
+          nullable: true
+          example: true
+        resolved:
+          description: Whether the operation exists in the latest revision of the version.
+          type: boolean
+          example: true
+    OperationTrackingView:
+      description: Operation tracking record.
+      type: object
+      required:
+        - trackingId
+        - source
+        - target
+        - comment
+        - lastModifiedAt
+        - lastModifiedBy
+      properties:
+        trackingId:
+          description: Record unique identifier. Copies of the record in later revisions of the same source version have the same identifier. A copy in a new version gets a new identifier.
+          type: string
+          format: uuid
+          example: "a1b2c3d4-5e6f-4a70-8b91-c2d3e4f50617"
+        source:
+          description: Operation that was deprecated or removed.
+          allOf:
+            - $ref: "#/components/schemas/OperationTrackingSideView"
+        target:
+          description: Operation that replaces the source, or `null` if there is no replacement.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/OperationTrackingSideView"
+        comment:
+          description: Why the operation moved or was removed.
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Moved to billing"
+        lastModifiedAt:
+          description: Date and time (UTC) when the record was last modified. Copying to a new revision or version keeps the value.
+          type: string
+          format: date-time
+          example: "2026-10-30T09:14:00Z"
+        lastModifiedBy:
+          description: User who last modified the record. If the user no longer exists, `name` is equal to `id`.
+          allOf:
+            - $ref: "#/components/schemas/User"
+    OperationTrackingListView:
+      description: Page of operation tracking records.
+      type: object
+      required:
+        - canManage
+        - total
+        - items
+        - facets
+      properties:
+        canManage:
+          description: Whether the user can create, update, and delete the listed records. Always `false` for incoming records and for an earlier revision.
+          type: boolean
+        total:
+          description: Number of records that match the filters, on all pages.
+          type: integer
+          example: 2
+        items:
+          description: Records on the page.
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationTrackingView"
+        facets:
+          description: Values available for filtering, regardless of the applied filters.
+          type: object
+          required:
+            - counterparts
+          properties:
+            counterparts:
+              description: Target packages and versions for outgoing records, source packages and versions for incoming records.
+              type: array
+              items:
+                type: object
+                required:
+                  - packageId
+                  - versions
+                properties:
+                  packageId:
+                    description: Package unique identifier (full alias).
+                    type: string
+                    example: QS.CRM.AMB
+                  packageName:
+                    description: Current package name. Absent if the package no longer exists.
+                    type: string
+                    example: "Account Management Billing"
+                  versions:
+                    description: Versions of the package that occur in the records.
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - version
+                        - count
+                      properties:
+                        version:
+                          description: Version name without a revision.
+                          type: string
+                          example: "2026.3"
+                        versionStatus:
+                          description: Current version status. Absent if the version no longer exists.
+                          allOf:
+                            - $ref: "#/components/schemas/VersionStatusEnum"
+                        count:
+                          description: Number of records with this version.
+                          type: integer
+                          example: 1
+    OperationTrackingCountView:
+      description: Number of operation tracking records of a version.
+      type: object
+      required:
+        - outgoingCount
+        - incomingCount
+        - total
+      properties:
+        outgoingCount:
+          description: Number of records in which the version is the source.
+          type: integer
+          example: 3
+        incomingCount:
+          description: Number of records in which the version is the target.
+          type: integer
+          example: 2
+        total:
+          description: Sum of `outgoingCount` and `incomingCount`.
+          type: integer
+          example: 5
+    OperationTrackingPathView:
+      description: Records linked to the operation in both directions.
+      type: object
+      required:
+        - items
+        - cycle
+      properties:
+        items:
+          description: |
+            Each record occurs once. Backward records come first, from the most distant to the nearest, then forward records, from the nearest to the most distant.
+            To build the graph, link a record whose target is equal to the source of another record. Empty if no record is linked to the operation.
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationTrackingView"
+        cycle:
+          description: Whether the traversal reached a record that was already in the result.
+          type: boolean
+          example: false
+    CreateOperationTrackingReq:
+      description: Records to create, with a common target version.
+      type: object
+      required:
+        - items
+      properties:
+        targetPackageId:
+          description: Target package. Required if at least one item has `targetOperationId`.
+          type: string
+          example: QS.CRM.AMB
+        targetVersion:
+          description: Target version without a revision. Required if at least one item has `targetOperationId`.
+          type: string
+          example: "2026.3"
+        targetRevision:
+          description: Revision of the target version in which the target operations must exist. Required if at least one item has `targetOperationId`.
+          type: integer
+          minimum: 1
+          example: 2
+        items:
+          description: Records to create. Each source operation can occur only once.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            description: Record to create. Requires `targetOperationId` or `comment`.
+            type: object
+            required:
+              - sourceOperationId
+            properties:
+              sourceOperationId:
+                description: Operation of the source version. Must be one of the candidates.
+                type: string
+                example: "api-v1-customers-id-get"
+              targetOperationId:
+                description: Operation of the target version. If `null` or omitted, the source operation has no replacement.
+                type: string
+                nullable: true
+                example: "api-v1-customers-customerid-get"
+              comment:
+                description: Why the operation moved or was removed. A blank string is treated as no comment.
+                type: string
+                nullable: true
+                maxLength: 1000
+                example: "Moved to billing"
+    UpdateOperationTrackingReq:
+      description: Fields to update. Omitted fields keep their values.
+      type: object
+      minProperties: 1
+      properties:
+        target:
+          description: New target operation. `null` removes the target, and the record must then have a comment.
+          type: object
+          nullable: true
+          required:
+            - packageId
+            - version
+            - operationId
+          properties:
+            packageId:
+              description: Target package.
+              type: string
+              example: QS.CRM.AMB
+            version:
+              description: Target version without a revision.
+              type: string
+              example: "2026.3"
+            revision:
+              description: Revision of the target version in which the operation must exist. If omitted, the latest revision is used.
+              type: integer
+              minimum: 1
+              example: 2
+            operationId:
+              description: Operation of the target version.
+              type: string
+              example: "api-v1-accounts-id-get"
+        comment:
+          description: Why the operation moved or was removed. `null` or a blank string removes the comment.
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Moved to the accounts endpoint"
   examples:
     SystemInfo:
       description: Example of the system description
@@ -16086,6 +17191,54 @@ components:
         status: 401
         code: "APIHUB-EF-3002"
         message: "Invalid download token"
+    OperationTrackingNotFound:
+      description: The latest revision of the source version has no record with this ID.
+      value:
+        status: 404
+        code: "APIHUB-OT-3001"
+        message: "Operation tracking record $trackingId not found"
+    OperationTrackingSourceNotEligible:
+      description: The source operation is neither deprecated nor removed.
+      value:
+        status: 400
+        code: "APIHUB-OT-4001"
+        message: "Operation $operationId is neither deprecated nor removed in version $version"
+    OperationTrackingTargetNotFound:
+      description: The target operation is not a REST operation of the target revision.
+      value:
+        status: 400
+        code: "APIHUB-OT-4002"
+        message: "REST operation $operationId not found in revision $revision of version $version of package $packageId"
+    OperationTrackingTargetOrCommentRequired:
+      description: Neither a target operation nor a comment is specified.
+      value:
+        status: 400
+        code: "APIHUB-OT-4003"
+        message: "Operation $operationId requires a target operation or a comment"
+    OperationTrackingTargetVersionRequired:
+      description: A target operation is specified without the target package, version, or revision.
+      value:
+        status: 400
+        code: "APIHUB-OT-4004"
+        message: "targetPackageId, targetVersion, and targetRevision are required when targetOperationId is specified"
+    OperationTrackingTargetSameAsSource:
+      description: The target operation is the source operation.
+      value:
+        status: 400
+        code: "APIHUB-OT-4005"
+        message: "Target operation $operationId is the same as the source operation"
+    OperationTrackingAlreadyExists:
+      description: The latest revision already has a record for the source operation.
+      value:
+        status: 409
+        code: "APIHUB-OT-4091"
+        message: "Operation $operationId already has a tracking record in version $version"
+    OperationTrackingRevisionNotLatest:
+      description: The request addresses an earlier revision.
+      value:
+        status: 409
+        code: "APIHUB-OT-4092"
+        message: "Revision $revision is not the latest revision of version $version"
   securitySchemes:
     BearerAuth:
       type: http
