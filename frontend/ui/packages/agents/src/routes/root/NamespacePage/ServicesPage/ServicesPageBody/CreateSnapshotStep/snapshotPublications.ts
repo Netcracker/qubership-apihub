@@ -115,11 +115,6 @@ export function isSnapshotCreated(
   return isNotEmpty(getPublishedServiceConfigs([snapshotPublication.config], allPublishDetails))
 }
 
-/**
- * Returns the warning to show when the publications of a snapshot end, or `undefined` while one of them runs, when all
- * of them completed, and when no service was published. A failed service decides before the dashboard, which refers to
- * every service and can fail because of it.
- */
 export function getSnapshotPublicationWarning(
   snapshotPublication: SnapshotPublication,
   allPublishDetails: ReadonlyArray<PublishDetails>,
@@ -129,6 +124,7 @@ export function getSnapshotPublicationWarning(
     return undefined
   }
   const { config } = snapshotPublication
+  // The dashboard refers to every service and can fail because of one, so a failed service decides first
   return getPublishedServiceConfigs([config], allPublishDetails).length < config.serviceConfigs.length
     ? NOT_ALL_SNAPSHOTS_CREATED_TITLE
     : SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE
