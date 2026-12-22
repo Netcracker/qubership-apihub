@@ -275,9 +275,9 @@ paths:
         Export of document is currently available for documents with type openapi-3-1, openapi-3-0, or openapi-2-0 and is intended to retrieve content with some transformations. For other document types, use GET /api/v2/packages/{packageId}/versions/{version}/files/{slug} to obtain the original document content.\
         For group exports, `exportedEntity` selects the API type (REST, GraphQL, or AsyncAPI).
         After checking read access, the server resolves `groupName` in the requested revision and API type
-        before queuing the export. If supplied, `groupType` must match the group.
-        No match returns 404. If the name matches multiple types and `groupType` is omitted, the server
-        returns 409. Neither response starts an export.
+        before starting the export. If supplied, `groupType` must match the group.
+        No match returns 404. The server returns 409 if the name matches multiple types and `groupType`
+        is omitted, or if the resolved auto group has `calculated: false`. Neither response starts an export.
       operationId: postExport
       requestBody:
         description: |
@@ -313,9 +313,7 @@ paths:
                     format: uuid
                     example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
         "400":
-          description: |
-            Invalid export parameters, including an unknown `groupType`, and an Auto group whose operations
-            are not calculated, that is `calculated` is false.
+          description: Invalid export parameters, including an unknown `groupType`.
           content:
             application/json:
               schema:
@@ -348,10 +346,10 @@ paths:
                   $ref: "#/components/examples/PackageNotFound"
                 VersionNotFound:
                   $ref: "#/components/examples/VersionNotFound"
-                OperationGroupNotFound:
-                  $ref: "#/components/examples/OperationGroupNotFound"
         "409":
-          description: Multiple groups share the requested name. Specify `groupType` in the request body.
+          description: |
+            * Multiple groups share the requested name. Specify `groupType` in the request body.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -773,7 +771,7 @@ paths:
                                 groupParameters:
                                   description: |
                                     Fields changed by the user. Only auto groups can report `rule`.
-                                    Recalculating membership after a rule change does not add `operations`.
+                                    Recalculating the operations of the group after a rule change does not add `operations`.
                                   type: array
                                   items:
                                     type: string
@@ -1762,7 +1760,7 @@ paths:
                                 groupParameters:
                                   description: |
                                     Fields changed by the user. Only auto groups can report `rule`.
-                                    Recalculating membership after a rule change does not add `operations`.
+                                    Recalculating the operations of the group after a rule change does not add `operations`.
                                   type: array
                                   items:
                                     type: string
@@ -2376,9 +2374,10 @@ paths:
         * **No building** - only references publication. Files array in config and sources are empty. In this case the build process won't be started.
         The 204 response will be returned in success.
 
-        After publication completes, APIHUB creates inherited auto groups using the rules in `AutoGroupRule`.
-        The published revision can be visible before these groups appear. If group creation fails, the
-        revision remains published without the inherited auto groups.
+        The published revision inherits auto groups as described in `AutoGroupRule`. Their operations are
+        calculated after the publication, so an inherited group can have `calculated: false` when the revision
+        is already visible. If the calculation fails, the revision stays published and the group keeps
+        `calculated: false`.
       operationId: postPackagesIdPublish
       parameters:
         - name: clientBuild
@@ -2527,8 +2526,8 @@ paths:
         - Admin
       summary: Get publish process status
       description: |
-        The status `complete` indicates that the revision is published. APIHUB creates inherited auto groups
-        afterward. A failure to create those groups leaves the publication status at `complete`.
+        The status `complete` indicates that the revision is published. The operations of its inherited auto
+        groups are calculated afterward, and a failure of that calculation leaves the status `complete`.
       operationId: getPackagesIdPublishIdStatus
       responses:
         "200":
@@ -3661,15 +3660,23 @@ paths:
                           allOf:
                           - $ref: "#/components/schemas/CreateOperationGroup"
                           - type: object
+                            required:
+                              - operationsCount
                             properties:
                               calculated:
                                 type: boolean
                                 description: |
-                                  `false` when the operations of an Auto group are not calculated: the rule of the group is
-                                  saved, its members are not written yet, and nothing recalculates the group on the server.
-                                  The Portal marks such a group, and the user starts the calculation again by saving the
-                                  group from its form. `true` when the operations are calculated, an empty group included.
-                                  Returned for an Auto group only.
+                                  Returned for an Auto group only. `true` when the operations of the group are
+                                  calculated, including when no operation matches the rule. `false` when the group
+                                  has no completed calculation: the calculation has not finished yet, for example
+                                  shortly after the revision is published, or it stopped before it finished. `false`
+                                  alone does not mean that the calculation failed. If the value stays `false`, `PATCH`
+                                  of the group, with or without changes, calculates the operations again.
+
+                                  While the value is `false`, the following requests return 409 for the group: the
+                                  `group` filter of the operation, deprecated operation and change lists and of their
+                                  Excel exports, the operations, documents and publication of the group by its type,
+                                  and `POST /api/v1/export` of the group.
                               operationsCount:
                                 type: number
                                 description: |
@@ -4050,7 +4057,9 @@ paths:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -4142,7 +4151,7 @@ paths:
                 type: string
               description: New packageId of moved package
         "400":
-          description: Bad request
+          description: Invalid request parameters, including incompatible group filters.
           content:
             application/json:
               schema:
@@ -4169,7 +4178,9 @@ paths:
                 VersionNotFound:
                   $ref: "#/components/examples/VersionNotFound"
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -4686,6 +4697,8 @@ paths:
         Start document transformation for a REST operation group.
         The group name must identify a single group across all group types in the selected revision and API type.
         If the name is ambiguous, use `POST /api/v1/export` with `groupName` and `groupType` in the request body.
+        This endpoint does not check `calculated`: for an auto group with `calculated: false` it transforms the
+        operations the group holds, which can be none.
 
         * **200 Documents transformation completed successfully** if documents were already transformed.
 
@@ -4884,6 +4897,8 @@ paths:
         Download the transformed OpenAPI documents for a REST operation group.
         The group name must identify a single group across all group types in the selected revision and API type.
         If the name is ambiguous, use `POST /api/v1/export` with `groupName` and `groupType` in the request body.
+        This endpoint does not check `calculated`: for an auto group with `calculated: false` it returns the
+        documents last transformed for the group, which can hold no operations.
       operationId: getPackagesIdVersionsIdExportGroupNameV3
       parameters:
         - name: format
@@ -6380,7 +6395,7 @@ paths:
                 type: string
               description: New packageId of moved package
         "400":
-          description: Bad request
+          description: Invalid request parameters, including incompatible group filters.
           content:
             application/json:
               schema:
@@ -6402,7 +6417,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -7927,7 +7944,9 @@ paths:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -8167,7 +8186,7 @@ paths:
                 type: string
               description: New packageId of moved package
         "400":
-          description: Bad request
+          description: Invalid request parameters, including incompatible group filters.
           content:
             application/json:
               schema:
@@ -8189,7 +8208,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -8294,7 +8315,7 @@ paths:
                 type: string
               description: New packageId of moved package
         "400":
-          description: Bad request
+          description: Invalid request parameters, including incompatible group filters.
           content:
             application/json:
               schema:
@@ -8316,7 +8337,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
         "409":
-          description: Multiple group types share the requested name. Specify `groupType` with `group`.
+          description: |
+            * Multiple group types share the requested name. Specify `groupType` with `group`.
+            * The auto group has `calculated: false`. `params.groupName` identifies the group.
           content:
             application/json:
               schema:
@@ -8699,13 +8722,18 @@ paths:
         The extensions of all of them are returned together, whatever the referenced package.
         An API type whose specifications hold no extensions has no items in the response.
 
-        The values of an extension are returned only if they can be listed. The values of an extension cannot be listed if, in at least one operation of the version, its value is `null`, an object, a nested array, an array that contains an object or `null`, or a string longer than 400 Unicode code points, as the value or as an element of an array.
-        For such an extension `valuesListable` is false and `values` is empty, even if the other operations hold values that could be listed.
+        For each API type and extension name in the requested revision, the server returns one entry
+        with the distinct selectable values across all operations of that type. If at least one operation has
+        a value of the extension that cannot be listed, the entry has `valuesListable: false` and `values: []`,
+        even if other operations have selectable values. Operations without the extension do not affect the entry.
+        An empty array adds no values and does not affect the other operations. If no operation adds a value,
+        for example when every operation has an empty array, the entry also has `valuesListable: false` and `values: []`.
 
-        The server lists strings, numbers and booleans. It also lists the elements of a nonempty array of
-        strings, numbers and booleans, in any mix. It converts numbers and booleans to strings. An empty array
-        contributes no values and does not prevent the listing.
-        The 400 Unicode code point limit applies to each string separately, including multiline strings.
+        The server lists strings, numbers and booleans, and the elements of arrays that mix them in any way.
+        It converts numbers and booleans to strings and keeps the notation of a number, so `200` and `"200"`
+        give one value `"200"`. Null, objects, nested arrays, arrays that contain null or an object, and strings
+        longer than 400 Unicode code points cannot be listed.
+        The limit applies to each string separately, including multiline strings and array elements.
       operationId: getPackageIdVersionOperationExtensions
       parameters:
         - $ref: "#/components/parameters/packageId"
@@ -8777,7 +8805,7 @@ paths:
       summary: Create manual operation group
       description: |
         Create a manual group in a package or dashboard. The group contains operations of one API type.
-        If any group in this revision and API type already has the requested name, the server returns 400.
+        If a manual group in this revision and API type already has the requested name, the server returns 400.
         To create an auto group, use the v4 endpoint with `groupType` set to `auto`.
       operationId: PostPackageIdVersionApiTypeGroupsV3
       parameters:
@@ -8795,8 +8823,7 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. The name must be unique among the Manual groups of the same API type.
-                    A Manual group, a Path Prefix group and an Auto group can share a name.
+                    Name of new group. No other manual group in the revision and API type can have this name.
                   type: string
                 description:
                   description: Description of created group.
@@ -8871,14 +8898,18 @@ paths:
         The server includes all matches before returning the response, even if more than 5,000 operations match.
 
         The request is rejected with 400 if `rule` is invalid:
-        * a condition names an extension without the lowercase `x-` prefix
+        * a condition names an extension without the lowercase `x-` prefix;
         * the rule holds more than 10 conditions, or a condition holds more than 10 values;
         * a condition has no values and its operator is not isPresent, or has values and its operator is isPresent;
         * conflicting conditions: the rule operator is `and`, two conditions use the same extension, and no set of values can satisfy both of them. That is the case when both use `exactly` with different values, when one uses `exactly` and the other uses `anyOf` with no value in common with it, and when one uses `exactly` and the other uses `allOf` with a value that `exactly` does not list. Other pairs can be satisfied together and are not a conflict;
-        * duplicate conditions: two conditions have the same extension, the same operator and the same set of values.
+        * duplicate conditions: two conditions have the same extension, the same operator and the same set of values;
+        * a new or changed rule uses `anyOf`, `allOf` or `exactly` for an extension whose values cannot be listed: its
+          entry in `GET /api/v1/packages/{packageId}/versions/{version}/operations/extensions` has
+          `valuesListable: false`.
 
         For duplicate or conflicting conditions, the HTTP 400 response lists the affected extension names in
-        `params.extensions`.
+        `params.extensions`. The message uses `$extensions` as a placeholder for these names.
+        If both errors occur, the server reports only the duplicates and lists only their extensions.
       operationId: postPackageIdVersionApiTypeGroupsV4
       parameters:
         - name: groupType
@@ -8933,7 +8964,10 @@ paths:
                 type: string
               description: New packageId of moved package
         "400":
-          description: Bad request
+          description: |
+            Bad request, including an invalid rule. For duplicate or conflicting conditions,
+            `params.extensions` lists the affected extension names.
+            For a name that is already taken, `params.groupName` holds the name.
           content:
             application/json:
               schema:
@@ -8965,15 +8999,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                VersionNotFound:
-                  value:
-                    status: 404
-                    code: "49"
-                    message: "Published version $version not found for package $packageId"
-                    params:
-                      packageId: billing
-                      version: "1.0"
+              examples: {}
         "500":
           description: Internal Server Error
           content:
@@ -8997,6 +9023,8 @@ paths:
         description: |
           Return 404 if the group does not exist or 409 if the name matches multiple group types.
           Get list of operations from operation group. The result list depends on the API type.
+          This endpoint does not check `calculated`: for an auto group with `calculated: false` it returns the
+          operations the group holds, which can be none.
         parameters:
           - $ref: "#/components/parameters/apiType"
           - $ref: "#/components/parameters/packageId"
@@ -9246,6 +9274,7 @@ paths:
       operationId: getGroupedOperationsV3
       description: |
         List operations in the group identified by type and name. The result depends on the API type.
+        For an auto group with `calculated: false`, the server returns 409.
       parameters:
         - $ref: "#/components/parameters/groupType"
         - $ref: "#/components/parameters/apiType"
@@ -9394,6 +9423,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
               examples: {}
+        "409":
+          description: |
+            The auto group has `calculated: false`. `params.groupName` identifies the group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -9487,7 +9523,7 @@ paths:
         Look up the original name across all group types in the selected revision and API type.
         Return 404 for no match or 409 for multiple matches before checking the group type.
         If only an auto group matches, reject every update with 400. Use PATCH v4 to update that group.
-        Only manual groups can be renamed. A new name already used by any group type returns 400.
+        Only manual groups can be renamed. A new name already used by another manual group returns 400.
       operationId: patchPackageIdVersionApiTypeGroupName
       parameters:
         - name: groupName
@@ -9508,8 +9544,7 @@ paths:
               properties:
                 groupName:
                   description: |
-                    Name of new group. The name must be unique among the groups of the same API type and group type.\
-                    A Manual group, a Path Prefix group and an Auto group can share a name.\
+                    New name of the group. No other manual group in the revision and API type can have this name.\
                     Group name can be changed only for manual group.
                   type: string
                 description:
@@ -9618,10 +9653,17 @@ paths:
         A group keeps its type. A new name must be unique within the revision, API type, and group type.
 
         For an auto group, you can change `groupName`, `description`, `rule` and, for REST only, `template`.
-        If you send `rule`, the server recalculates membership for the current revision before returning
-        the response. Changing only the template leaves membership unchanged.
-        The same validation rules apply as for `POST`. For duplicate or conflicting conditions, the HTTP 400
-        response lists the affected extension names in `params.extensions`.
+        If you send `rule`, the server recalculates the operations of the group for the current revision
+        before returning the response. For a group with `calculated: true`, changing only the name, the
+        description or the template leaves the operations of the group unchanged.
+
+        For an auto group with `calculated: false`, every successful request also calculates the operations with
+        the stored or the new rule. A `multipart/form-data` body without fields only calculates them, and the
+        response is 204 without an activity event. The body must be a multipart form with
+        a boundary: a request without one returns 400, and so does an empty `rule` field. The same empty form
+        changes nothing for a group with `calculated: true`.
+        The same validation rules apply as for `POST`. If a rule has both duplicate and conflicting conditions,
+        the server reports only the duplicates.
         The group that is being updated is left out of the check of the name, so the name can be kept as it is.
         Only manual groups accept `operations`. Sending this field for a path prefix or auto group
         returns 400 regardless of other fields in the request. The 5,000-operation limit applies only
@@ -9707,7 +9749,10 @@ paths:
                   type: string
                 description: New packageId of moved package
         "400":
-          description: Bad request
+          description: |
+            Bad request, including an invalid rule. For duplicate or conflicting conditions,
+            `params.extensions` lists the affected extension names.
+            For a name that is already taken, `params.groupName` holds the name.
           content:
             application/json:
               schema:
@@ -10568,6 +10613,8 @@ paths:
       description: |
         Return 404 if the group does not exist or 409 if the name matches multiple group types.
         Get list of package version documents of operations from operation group.
+        This endpoint does not check `calculated`: for an auto group with `calculated: false` it returns the
+        documents of the operations the group holds, which can be none.
       operationId: getPackagesIdVersionsIdTransformationDocumentsV3
       parameters:
         - $ref: "#/components/parameters/limit"
@@ -10660,6 +10707,7 @@ paths:
       summary: Get documents of operations from operation group.
       description: |
         List the documents that contain operations in the specified group.
+        For an auto group with `calculated: false`, the server returns 409.
       operationId: getPackagesIdVersionsIdTransformationDocumentsV4
       parameters:
         - $ref: "#/components/parameters/limit"
@@ -10700,6 +10748,12 @@ paths:
               schema:
                 type: string
               description: New packageId of moved package
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Unauthorized
           content:
@@ -10716,6 +10770,13 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: |
+            The auto group has `calculated: false`. `params.groupName` identifies the group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -10758,6 +10819,8 @@ paths:
         Return 404 if the group does not exist or 409 if the name matches multiple group types.
         Start operation group publish process.\
         In this process all operations from operation group will be published to the selected package version.
+        This endpoint does not check `calculated`: for an auto group with `calculated: false` it publishes the
+        operations the group holds, which can be none.
       operationId: postOperationGroupPublish
       requestBody:
         content:
@@ -10887,6 +10950,7 @@ paths:
       summary: Start operation group publication
       description: |
         Publish all operations in the specified group to the selected package version.
+        For an auto group with `calculated: false`, the server returns 409 and starts no publication.
       operationId: postOperationGroupPublishV4
       requestBody:
         content:
@@ -10924,7 +10988,9 @@ paths:
                   example: ["part-of:CloudQSS-CPQBE"]
       responses:
         "202":
-          description: Publish process started
+          description: |
+            Publish process started. For an auto group, the server starts it only when the operations of the
+            group are calculated (`calculated: true`), including when the group has no operations.
           content:
             application/json:
               schema:
@@ -10936,9 +11002,7 @@ paths:
                     format: uuid
                     example: 9c8e9045-dd9c-4946-b9e4-e05e3f41c4cc
         "400":
-          description: |
-            Bad request, including an Auto group whose operations are not calculated, that is `calculated`
-            is false.
+          description: Bad request
           content:
             application/json:
               schema:
@@ -10973,6 +11037,13 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
+        "409":
+          description: |
+            The auto group has `calculated: false`. `params.groupName` identifies the group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
           content:
@@ -13523,6 +13594,8 @@ components:
         Filter by group name in the requested revision and API type. For comparisons, use the current
         revision only. If the name matches multiple group types, supply `groupType` or the server returns 409.
         An unknown name matches no operations. Combining `group` with `emptyGroup=true` returns 400.
+        If the group is an auto group with `calculated: false`, the server returns 409, whether or not
+        `groupType` is supplied.
       schema:
         type: string
         example: v1
@@ -13532,6 +13605,7 @@ components:
       description: |
         Restrict the `group` filter to this group type. If the name and type do not match a group, no
         operations match. Supplying `groupType` without `group` or with `emptyGroup=true` returns 400.
+        For `auto`, if the group has `calculated: false`, the server returns 409.
       schema:
         $ref: "#/components/schemas/OperationGroupType"
     emptyGroupQueryParam:
@@ -16448,21 +16522,18 @@ components:
     AutoGroupRule:
       description: |
         An auto group and its rule belong to a package or dashboard revision. A rule holds up to 10 conditions.
-        For dashboards, the rule also applies to operations in the exact package revisions referenced by
-        the dashboard revision. APIHUB skips excluded references and deleted revisions.
+        For a dashboard, the rule selects among the operations of the package revisions that the dashboard
+        revision references, without excluded references and deleted revisions.
 
-        Creating an auto group or changing its rule calculates membership for the selected revision
-        before the request returns.
+        Creating an auto group or changing its rule calculates the operations of the group for the selected
+        revision before the request returns.
 
-        For a dashboard, the rule selects among the operations of the referenced package versions that are not excluded.
-
-        The groups are inherited at publication:
-        * A new version copies the groups, with their rules, from the newest revision of the previous version.
+        A published revision inherits the auto groups, with their rules:
+        * The first revision of a new version inherits them from the newest revision of the previous version.
         The previous version is `previousVersion` of the build config, in the package `previousVersionPackageId`.
         If `previousVersionPackageId` is not specified, the previous version is looked up in the current package.
         If no previous version is specified, the new version inherits no groups.
-        * A new revision of an existing version copies the groups, with their rules, from the preceding revision
-        of the same version.
+        * A new revision of an existing version inherits them from the preceding revision of the same version.
 
         Each inherited group retains the source group's name, group type, API type, description, rule
         and REST export template, if present. The publication transaction saves the group with its rule and
@@ -16500,14 +16571,15 @@ components:
         The same extension can be used in several conditions of one rule.
 
         A missing extension matches no operator. If the key exists, `isPresent` matches even when the value is null.
-        For null, objects, empty arrays, arrays of objects and nested arrays, only `isPresent` matches.
-        This holds even when other operations have selectable values for the same extension.
+        For null, objects, nested arrays and arrays that contain null or an object, only `isPresent` matches.
+        One such value also makes the extension not listable, so a new or changed rule can use only `isPresent` for it.
+        An empty array has no values: `isPresent` matches it, and the other operators do not.
 
         `anyOf`, `allOf` and `exactly` compare the full set of extension values on the operation.
-        This includes strings longer than 400 Unicode code points. The limit applies only to the list of selectable values.
-        A string, number or boolean counts as one value. A nonempty array of strings, numbers and booleans,
-        in any mix, counts as one value per element. The server converts numbers and booleans to strings for
-        comparison. Order and duplicates do not matter.
+        This includes strings longer than 400 Unicode code points, which an operation can get after the rule is saved.
+        A string, number or boolean counts as one value. An array counts one value per element and can mix
+        strings, numbers and booleans. The server converts numbers and booleans to strings for comparison,
+        so `200` and `"200"` are the same value. Order and duplicates do not matter.
         For an operation with `x-vendors: ["Dich", "Dms"]`, the condition `anyOf ["Dich"]` matches,
         `allOf ["Dich"]` matches, and `exactly ["Dms", "Dich"]` matches. `exactly ["Dich"]` does not match.
       type: object
@@ -16528,7 +16600,8 @@ components:
             * allOf - matches an operation that has all of the values. Other values are allowed.
             * exactly - matches an operation that has exactly the values and no others.
             * isPresent - matches an operation that has the extension, whatever its value.
-              Available for every extension and required when `valuesListable` is false.
+              Available for every extension. When `valuesListable` is false, a new or changed rule can use
+              only this operator.
           enum:
             - anyOf
             - allOf
@@ -17111,28 +17184,20 @@ components:
         status: 400
         code: "APIHUB-COMMON-4001"
         message: "Incorrect input parameters"
-    OperationGroupNotFound:
-      description: No operation group matches the export request.
-      value:
-        status: 404
-        code: "6011"
-        message: "Operation group with groupName=payments doesn't exist"
-        params:
-          groupName: payments
     AutoGroupDuplicateCondition:
-      description: Two conditions of the rule of an auto group have the same extension, operator and values. Response for the 400 error
+      description: The rule repeats a condition on the same extension.
       value:
         status: 400
-        code: "6018"
-        message: "The same condition on the extension is added more than once"
+        code: "8900"
+        message: "Duplicate conditions for $extensions"
         params:
           extensions: ["x-vendors"]
     AutoGroupConflictingConditions:
-      description: Conditions of the rule of an auto group on the same extension cannot be true at the same time. Response for the 400 error
+      description: The conditions on the same extension cannot all hold at once.
       value:
         status: 400
-        code: "6019"
-        message: "Conditions on the extension cannot be true at the same time"
+        code: "8901"
+        message: "Conflicting conditions for $extensions"
         params:
           extensions: ["x-vendors"]
     OverlappingDocumentIdParameters:

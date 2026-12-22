@@ -81,8 +81,10 @@ type PublishedRepository interface {
 	SearchForVersions(ctx context.Context, searchQuery *entity.PackageSearchQuery) ([]entity.PackageSearchResult, error)
 	SearchForDocuments(ctx context.Context, searchQuery *entity.DocumentSearchQuery) ([]entity.DocumentSearchResult, error)
 
-	RecalculatePackageOperationGroups(ctx context.Context, packageId string, restGroupingPrefixRegex string, userId string) error
-	RecalculateOperationGroups(ctx context.Context, packageId string, version string, revision int, restGroupingPrefixRegex string, userId string) error
+	RecalculatePackageOperationGroups(ctx context.Context, packageId string, restGroupingPrefixRegex string) error
+	GetUncalculatedOperationGroups(ctx context.Context, packageId string, version string, revision int) ([]entity.OperationGroupEntity, error)
+	CalculateAutoOperationGroup(ctx context.Context, packageId string, version string, revision int, groupId string) error
+	RecalculateOperationGroups(ctx context.Context, packageId string, version string, revision int, restGroupingPrefixRegex string) error
 
 	GetVersionComparison(ctx context.Context, comparisonId string) (*entity.VersionComparisonEntity, error)
 	GetVersionRefsComparisons(ctx context.Context, comparisonId string) ([]entity.VersionComparisonEntity, error)

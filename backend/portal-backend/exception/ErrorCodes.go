@@ -879,6 +879,54 @@ const ReleasePublishWithErrorsMsg = "Version $version for package $packageId can
 const VersionCopyWithErrorsMsg = "Version $version for package $packageId cannot be copied with the 'release' status because it contains errors."
 const ErroredVersionUsedAsPreviousMsg = "Version $version for package $packageId cannot be published because it contains errors and is the previous version of: $dependentVersions. Fix the errors, or change the previous version of those versions, then retry."
 
+const AutoGroupDuplicateConditions = "8900"
+const AutoGroupDuplicateConditionsMsg = "Duplicate conditions for $extensions"
+
+const AutoGroupConflictingConditions = "8901"
+const AutoGroupConflictingConditionsMsg = "Conflicting conditions for $extensions"
+
+const OperationGroupNameAmbiguous = "8902"
+const OperationGroupNameAmbiguousMsg = "Several operation groups of different types have groupName=$groupName. Specify groupType"
+
+const InvalidAutoGroupRule = "8903"
+const InvalidAutoGroupRuleMsg = "Parameter 'rule' is not a valid JSON representation of an auto group rule"
+
+const InvalidAutoGroupRuleOperator = "8904"
+const InvalidAutoGroupRuleOperatorMsg = "Rule operator '$operator' is not supported"
+
+const InvalidAutoGroupConditionsNumber = "8905"
+const InvalidAutoGroupConditionsNumberMsg = "A rule must contain from 1 to $limit conditions"
+
+const InvalidAutoGroupExtension = "8906"
+const InvalidAutoGroupExtensionMsg = "Extension name '$extension' must start with lowercase 'x-'"
+
+const InvalidAutoGroupConditionOperator = "8907"
+const InvalidAutoGroupConditionOperatorMsg = "Operator '$operator' of the condition on extension '$extension' is not supported"
+
+const InvalidAutoGroupValuesNumber = "8908"
+const InvalidAutoGroupValuesNumberMsg = "The condition with operator '$operator' on extension '$extension' must contain from 1 to $limit values"
+
+const AutoGroupIsPresentWithValues = "8909"
+const AutoGroupIsPresentWithValuesMsg = "The condition with operator 'isPresent' on extension '$extension' must not contain values"
+
+const AutoGroupExtensionNotListable = "8910"
+const AutoGroupExtensionNotListableMsg = "Extension '$extension' has no selectable values in this version, so only operator '$operator' is supported"
+
+const AutoGroupNoOperations = "8911"
+const AutoGroupNoOperationsMsg = "Cannot create an auto operation group because the version has no operations of API type '$apiType'"
+
+const GroupTypeWithoutGroup = "8912"
+const GroupTypeWithoutGroupMsg = "Query parameter 'groupType' requires parameter 'group'"
+
+const AutoOperationGroupNotModifiable = "8913"
+const AutoOperationGroupNotModifiableMsg = "Auto operation group '$groupName' can only be changed or deleted through the endpoints that take the group type"
+
+const OperationGroupFieldNotModifiable = "8914"
+const OperationGroupFieldNotModifiableMsg = "Parameter '$param' is not supported for operation groups of type '$groupType'"
+
+const AutoOperationGroupNotCalculated = "8915"
+const AutoOperationGroupNotCalculatedMsg = "Operations of auto operation group '$groupName' are not calculated. Update the group to calculate them"
+
 // AI Chat error codes (APIHUB-AI-*). Each public error has a Code constant; variant
 // messages reuse the parent Code (same pattern as InvalidParameterValue + InvalidLimitMsg).
 

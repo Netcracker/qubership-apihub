@@ -1,11 +1,14 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/utils"
@@ -17,6 +20,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// selectableExtensionValueLimit is the maximum length of a selectable extension value in Unicode code points.
+const selectableExtensionValueLimit = 400
+
 type OperationService interface {
 	GetOperations(ctx context.Context, packageId string, version string, skipRefs bool, searchReq view.OperationListReq) (*view.Operations, error)
 	GetOperation(ctx context.Context, searchReq view.OperationBasicSearchReq) (interface{}, error)
@@ -24,6 +30,7 @@ type OperationService interface {
 	GetOperationChanges(ctx context.Context, packageId string, version string, operationId string, previousPackageId string, previousVersion string, refPackageId string, severities []string) (*view.OperationChangesView, error)
 	GetVersionChanges(ctx context.Context, packageId string, version string, apiType string, searchReq view.VersionChangesReq) (*view.VersionChangesView, error)
 	GlobalSearchForOperations(ctx context.Context, searchReq view.SearchQueryReq) (*view.SearchResult, error)
+	GetOperationExtensions(ctx context.Context, packageId string, version string) (*view.OperationExtensions, error)
 	GetDeprecatedOperations(ctx context.Context, packageId string, version string, searchReq view.DeprecatedOperationListReq) (*view.Operations, error)
 	GetOperationDeprecatedItems(ctx context.Context, searchReq view.OperationBasicSearchReq) (*view.DeprecatedItems, error)
 	GetDeprecatedOperationsSummary(ctx context.Context, packageId string, version string) (*view.DeprecatedOperationsSummary, error)
@@ -34,11 +41,13 @@ type OperationService interface {
 func NewOperationService(
 	operationRepository repository.OperationRepository,
 	publishedRepo repository.PublishedRepository,
-	packageVersionEnrichmentService PackageVersionEnrichmentService) OperationService {
+	packageVersionEnrichmentService PackageVersionEnrichmentService,
+	operationGroupService OperationGroupService) OperationService {
 	return &operationServiceImpl{
 		operationRepository:             operationRepository,
 		publishedRepo:                   publishedRepo,
 		packageVersionEnrichmentService: packageVersionEnrichmentService,
+		operationGroupService:           operationGroupService,
 	}
 }
 
@@ -46,6 +55,7 @@ type operationServiceImpl struct {
 	operationRepository             repository.OperationRepository
 	publishedRepo                   repository.PublishedRepository
 	packageVersionEnrichmentService PackageVersionEnrichmentService
+	operationGroupService           OperationGroupService
 }
 
 func (o operationServiceImpl) GetDeprecatedOperationsSummary(ctx context.Context, packageId string, version string) (*view.DeprecatedOperationsSummary, error) {
@@ -118,6 +128,74 @@ func (o operationServiceImpl) GetDeprecatedOperationsSummary(ctx context.Context
 	return result, nil
 }
 
+func (o operationServiceImpl) GetOperationExtensions(ctx context.Context, packageId string, version string) (*view.OperationExtensions, error) {
+	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
+	if err != nil {
+		return nil, err
+	}
+	if versionEnt == nil {
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.PublishedPackageVersionNotFound,
+			Message: exception.PublishedPackageVersionNotFoundMsg,
+			Params:  map[string]interface{}{"version": version, "packageId": packageId},
+		}
+	}
+	operations, err := o.operationRepository.GetOperationExtensions(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision,
+		[]string{string(view.RestApiType), string(view.AsyncapiApiType)})
+	if err != nil {
+		return nil, err
+	}
+	operationsByApiType := make(map[string][]entity.OperationExtensionsEntity)
+	for _, operation := range operations {
+		operationsByApiType[operation.ApiType] = append(operationsByApiType[operation.ApiType], operation)
+	}
+	extensions := make([]view.OperationExtension, 0)
+	for apiType, apiTypeOperations := range operationsByApiType {
+		for name, values := range getSelectableExtensionValues(apiTypeOperations) {
+			extensions = append(extensions, view.OperationExtension{
+				ApiType:        apiType,
+				Name:           name,
+				ValuesListable: len(values) > 0,
+				Values:         values,
+			})
+		}
+	}
+	slices.SortFunc(extensions, func(a, b view.OperationExtension) int {
+		return cmp.Or(cmp.Compare(a.ApiType, b.ApiType), cmp.Compare(a.Name, b.Name))
+	})
+	return &view.OperationExtensions{Extensions: extensions}, nil
+}
+
+// getSelectableExtensionValues returns the sorted distinct values that a user can select for each extension of the operations.
+// An extension has no selectable values if at least one operation has a value of it that cannot be listed. An empty array
+// adds no values.
+func getSelectableExtensionValues(operations []entity.OperationExtensionsEntity) map[string][]string {
+	selectableValues := make(map[string][]string)
+	notListable := make(map[string]struct{})
+	for _, operation := range operations {
+		for name, values := range operation.Extensions {
+			if selectableValues[name] == nil {
+				selectableValues[name] = []string{}
+			}
+			selectableValues[name] = append(selectableValues[name], values...)
+			if values == nil || slices.ContainsFunc(values, func(value string) bool {
+				return utf8.RuneCountInString(value) > selectableExtensionValueLimit
+			}) {
+				notListable[name] = struct{}{}
+			}
+		}
+	}
+	for name, values := range selectableValues {
+		slices.Sort(values)
+		selectableValues[name] = slices.Compact(values)
+	}
+	for name := range notListable {
+		selectableValues[name] = []string{}
+	}
+	return selectableValues
+}
+
 func (o operationServiceImpl) GetDeprecatedOperations(ctx context.Context, packageId string, version string, searchReq view.DeprecatedOperationListReq) (*view.Operations, error) {
 	if searchReq.RefPackageId != "" {
 		packageEnt, err := o.publishedRepo.GetPackage(ctx, packageId)
@@ -154,6 +232,20 @@ func (o operationServiceImpl) GetDeprecatedOperations(ctx context.Context, packa
 	}
 	if searchReq.Kind == "all" {
 		searchReq.Kind = ""
+	}
+	if searchReq.Group != "" {
+		group, err := o.operationGroupService.FindOperationGroup(ctx, versionEnt, searchReq.ApiType, searchReq.GroupType, searchReq.Group)
+		if err != nil {
+			return nil, err
+		}
+		if group == nil {
+			return &view.Operations{Operations: []interface{}{}}, nil
+		}
+		err = checkOperationGroupCalculated(group)
+		if err != nil {
+			return nil, err
+		}
+		searchReq.GroupId = group.GroupId
 	}
 	deprecatedOperationEnts, err := o.operationRepository.GetDeprecatedOperations(ctx, packageId, versionEnt.Version, versionEnt.Revision, searchReq.ApiType, searchReq)
 	if err != nil {
@@ -212,6 +304,20 @@ func (o operationServiceImpl) GetOperations(ctx context.Context, packageId strin
 	}
 	if searchReq.Kind == "all" {
 		searchReq.Kind = ""
+	}
+	if searchReq.Group != "" {
+		group, err := o.operationGroupService.FindOperationGroup(ctx, versionEnt, searchReq.ApiType, searchReq.GroupType, searchReq.Group)
+		if err != nil {
+			return nil, err
+		}
+		if group == nil {
+			return &view.Operations{Operations: []interface{}{}}, nil
+		}
+		err = checkOperationGroupCalculated(group)
+		if err != nil {
+			return nil, err
+		}
+		searchReq.GroupId = group.GroupId
 	}
 
 	searchReq.CustomTagKey, searchReq.CustomTagValue, err = parseTextFilterToCustomTagKeyValue(searchReq.TextFilter)
@@ -525,7 +631,6 @@ func (o operationServiceImpl) GetVersionChanges(ctx context.Context, packageId s
 		Limit:            searchReq.Limit,
 		Offset:           searchReq.Offset,
 		EmptyGroup:       searchReq.EmptyGroup,
-		Group:            searchReq.Group,
 		GroupPackageId:   versionEnt.PackageId,
 		GroupVersion:     versionEnt.Version,
 		GroupRevision:    versionEnt.Revision,
@@ -533,6 +638,24 @@ func (o operationServiceImpl) GetVersionChanges(ctx context.Context, packageId s
 		ApiAudience:      searchReq.ApiAudience,
 		AsyncapiChannel:  searchReq.AsyncapiChannel,
 		AsyncapiProtocol: searchReq.AsyncapiProtocol,
+	}
+	if searchReq.Group != "" {
+		group, err := o.operationGroupService.FindOperationGroup(ctx, versionEnt, apiType, searchReq.GroupType, searchReq.Group)
+		if err != nil {
+			return nil, err
+		}
+		if group == nil {
+			return &view.VersionChangesView{
+				PreviousVersion:          view.MakeVersionRefKey(previousVersionEnt.Version, previousVersionEnt.Revision),
+				PreviousVersionPackageId: previousVersionEnt.PackageId,
+				Operations:               []interface{}{},
+			}, nil
+		}
+		err = checkOperationGroupCalculated(group)
+		if err != nil {
+			return nil, err
+		}
+		searchQuery.GroupId = group.GroupId
 	}
 	operationComparisons := make([]interface{}, 0)
 	changelogOperationEnts, err := o.operationRepository.GetChangelog(ctx, searchQuery)

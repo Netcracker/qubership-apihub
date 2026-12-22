@@ -202,7 +202,7 @@ func (a *BuildResultToEntitiesReader) ReadTransformedDocumentsToEntity() (*entit
 		ApiType:       a.PackageInfo.ApiType,
 		BuildType:     a.PackageInfo.BuildType,
 		Format:        format,
-		GroupId:       view.MakeOperationGroupId(a.PackageInfo.PackageId, a.PackageInfo.Version, a.PackageInfo.Revision, a.PackageInfo.ApiType, a.PackageInfo.GroupName),
+		GroupId:       view.MakeOperationGroupId(a.PackageInfo.PackageId, a.PackageInfo.Version, a.PackageInfo.Revision, a.PackageInfo.ApiType, a.PackageInfo.GroupType, a.PackageInfo.GroupName),
 		Data:          data,
 		DocumentsInfo: a.PackageDocuments.Documents,
 	}, nil

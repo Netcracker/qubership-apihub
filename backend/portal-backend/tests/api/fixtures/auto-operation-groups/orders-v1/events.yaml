@@ -1,0 +1,22 @@
+asyncapi: 3.0.0
+info:
+  title: Payment events
+  version: "1.0"
+channels:
+  payments:
+    address: payments
+    messages:
+      paymentCompleted:
+        payload:
+          type: object
+          properties:
+            id:
+              type: string
+operations:
+  sendPaymentCompleted:
+    action: send
+    x-owner: billing
+    channel:
+      $ref: "#/channels/payments"
+    messages:
+      - $ref: "#/channels/payments/messages/paymentCompleted"

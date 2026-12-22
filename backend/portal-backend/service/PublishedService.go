@@ -925,11 +925,24 @@ func (p publishedServiceImpl) PublishPackage(ctx context.Context, buildArc *arch
 
 	start = time.Now()
 	//todo move this recalculation inside publish method to run in the same transaction (after publish method redesign)
-	err = p.publishedRepo.RecalculateOperationGroups(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, view.MakePackageGroupingPrefixRegex(existingPackage.RestGroupingPrefix), versionEnt.CreatedBy)
+	err = p.publishedRepo.RecalculateOperationGroups(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, view.MakePackageGroupingPrefixRegex(existingPackage.RestGroupingPrefix))
 	if err != nil {
 		log.Errorf("failed to calculate operations groups for version: %+v: %v", versionEnt, err.Error())
 	}
 	utils.PerfLog(time.Since(start).Milliseconds(), 50, "publishPackage: operations groups calculation")
+
+	start = time.Now()
+	groups, err := p.publishedRepo.GetUncalculatedOperationGroups(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision)
+	if err != nil {
+		log.Errorf("failed to get auto operation groups to calculate for package %s version %s revision %d: %v", versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, err)
+	}
+	for _, group := range groups {
+		err = p.publishedRepo.CalculateAutoOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, group.GroupId)
+		if err != nil {
+			log.Errorf("failed to calculate operations of auto group %s of API type %s for package %s version %s revision %d: %v", group.GroupName, group.ApiType, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, err)
+		}
+	}
+	utils.PerfLog(time.Since(start).Milliseconds(), 1000, "publishPackage: auto operation groups calculation")
 
 	if !buildArc.PackageInfo.MigrationBuild {
 		if versionEnt.Status == string(view.Release) {

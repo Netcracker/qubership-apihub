@@ -9,6 +9,7 @@ type ExportApiChangesRequestView struct {
 	EmptyTag                 bool
 	RefPackageId             string
 	Group                    string
+	GroupType                OperationGroupType
 	EmptyGroup               bool
 	ApiAudience              string
 	AsyncapiChannel          string
@@ -23,6 +24,7 @@ type ExportOperationRequestView struct {
 	Tags             []string
 	RefPackageId     string
 	Group            string
+	GroupType        OperationGroupType
 	EmptyGroup       bool
 	ApiAudience      string
 	AsyncapiChannel  string
@@ -94,28 +96,31 @@ type ExportOASDocumentReq struct {
 }
 
 type ExportRestOperationsGroupReq struct {
-	ExportedEntity               ExportedEntity `json:"exportedEntity" validate:"required"`
-	PackageId                    string         `json:"packageId" validate:"required"`
-	Version                      string         `json:"version" validate:"required"`
-	GroupName                    string         `json:"groupName" validate:"required"`
-	OperationsSpecTransformation string         `json:"operationsSpecTransformation" validate:"required"`
-	Format                       string         `json:"format" validate:"required"`
-	RemoveOasExtensions          bool           `json:"removeOasExtensions,omitempty"`
+	ExportedEntity               ExportedEntity     `json:"exportedEntity" validate:"required"`
+	PackageId                    string             `json:"packageId" validate:"required"`
+	Version                      string             `json:"version" validate:"required"`
+	GroupName                    string             `json:"groupName" validate:"required"`
+	GroupType                    OperationGroupType `json:"groupType"`
+	OperationsSpecTransformation string             `json:"operationsSpecTransformation" validate:"required"`
+	Format                       string             `json:"format" validate:"required"`
+	RemoveOasExtensions          bool               `json:"removeOasExtensions,omitempty"`
 }
 
 type ExportGraphqlOperationsGroupReq struct {
-	ExportedEntity ExportedEntity `json:"exportedEntity" validate:"required"`
-	PackageId      string         `json:"packageId" validate:"required"`
-	Version        string         `json:"version" validate:"required"`
-	GroupName      string         `json:"groupName" validate:"required"`
+	ExportedEntity ExportedEntity     `json:"exportedEntity" validate:"required"`
+	PackageId      string             `json:"packageId" validate:"required"`
+	Version        string             `json:"version" validate:"required"`
+	GroupName      string             `json:"groupName" validate:"required"`
+	GroupType      OperationGroupType `json:"groupType"`
 }
 
 type ExportAsyncapiOperationsGroupReq struct {
-	ExportedEntity ExportedEntity `json:"exportedEntity" validate:"required"`
-	PackageId      string         `json:"packageId" validate:"required"`
-	Version        string         `json:"version" validate:"required"`
-	GroupName      string         `json:"groupName" validate:"required"`
-	Format         string         `json:"format" validate:"required"`
+	ExportedEntity ExportedEntity     `json:"exportedEntity" validate:"required"`
+	PackageId      string             `json:"packageId" validate:"required"`
+	Version        string             `json:"version" validate:"required"`
+	GroupName      string             `json:"groupName" validate:"required"`
+	GroupType      OperationGroupType `json:"groupType"`
+	Format         string             `json:"format" validate:"required"`
 }
 
 type ExportResponse struct {

@@ -5,7 +5,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,14 +28,16 @@ const operationGroupPublishTimeout = 30 * time.Minute
 type OperationGroupService interface {
 	SetBuildService(buildService BuildService)
 
-	CreateOperationGroup(ctx context.Context, packageId string, version string, apiType string, createReq view.CreateOperationGroupReq) error
-	UpdateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupName string, updateReq view.UpdateOperationGroupReq) error
-	DeleteOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupName string) error
+	CreateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, createReq view.CreateOperationGroupReq) error
+	UpdateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, updateReq view.UpdateOperationGroupReq) error
+	DeleteOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) error
 	CalculateOperationGroups(ctx context.Context, packageId string, version string, groupingPrefix string) ([]string, error)
-	GetGroupedOperations(ctx context.Context, packageId string, version string, apiType string, groupName string, searchReq view.OperationListReq) (*view.GroupedOperations, error)
-	CheckOperationGroupExists(ctx context.Context, packageId string, version string, apiType string, groupName string) (bool, error)
-	GetOperationGroupExportTemplate(ctx context.Context, packageId string, version string, apiType string, groupName string) ([]byte, string, error)
-	StartOperationGroupPublish(ctx context.Context, packageId string, version string, apiType string, groupName string, req view.OperationGroupPublishReq) (string, error)
+	GetGroupedOperations(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, searchReq view.OperationListReq) (*view.GroupedOperations, error)
+	GetOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error)
+	GetOperationGroupForVersion(ctx context.Context, versionEnt *entity.PublishedVersionEntity, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error)
+	FindOperationGroup(ctx context.Context, versionEnt *entity.PublishedVersionEntity, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error)
+	GetOperationGroupExportTemplate(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) ([]byte, string, error)
+	StartOperationGroupPublish(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, req view.OperationGroupPublishReq) (string, error)
 	GetOperationGroupPublishStatus(ctx context.Context, publishId string) (*view.OperationGroupPublishStatusResponse, error)
 }
 
@@ -64,26 +69,73 @@ func (o *operationGroupServiceImpl) SetBuildService(buildService BuildService) {
 	o.buildService = buildService
 }
 
-func (o operationGroupServiceImpl) CheckOperationGroupExists(ctx context.Context, packageId string, version string, apiType string, groupName string) (bool, error) {
+func (o operationGroupServiceImpl) GetOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error) {
 	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if versionEnt == nil {
-		return false, nil
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.PublishedPackageVersionNotFound,
+			Message: exception.PublishedPackageVersionNotFoundMsg,
+			Params:  map[string]interface{}{"version": version, "packageId": packageId},
+		}
 	}
-	group, err := o.operationRepo.GetOperationGroup(ctx, packageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
+	return o.GetOperationGroupForVersion(ctx, versionEnt, apiType, groupType, groupName)
+}
+
+func (o operationGroupServiceImpl) GetOperationGroupForVersion(ctx context.Context, versionEnt *entity.PublishedVersionEntity, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error) {
+	group, err := o.FindOperationGroup(ctx, versionEnt, apiType, groupType, groupName)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if group != nil {
-		return true, nil
-	} else {
-		return false, nil
+	if group == nil {
+		return nil, &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.OperationGroupNotFound,
+			Message: exception.OperationGroupNotFoundMsg,
+			Params:  map[string]interface{}{"groupName": groupName},
+		}
+	}
+	return group, nil
+}
+
+func (o operationGroupServiceImpl) FindOperationGroup(ctx context.Context, versionEnt *entity.PublishedVersionEntity, apiType string, groupType view.OperationGroupType, groupName string) (*entity.OperationGroupEntity, error) {
+	groups, err := o.operationRepo.GetOperationGroups(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupType, groupName)
+	if err != nil {
+		return nil, err
+	}
+	switch len(groups) {
+	case 0:
+		return nil, nil
+	case 1:
+		return &groups[0], nil
+	default:
+		return nil, &exception.CustomError{
+			Status:  http.StatusConflict,
+			Code:    exception.OperationGroupNameAmbiguous,
+			Message: exception.OperationGroupNameAmbiguousMsg,
+			Params:  map[string]interface{}{"groupName": groupName},
+		}
 	}
 }
 
-func (o operationGroupServiceImpl) CreateOperationGroup(ctx context.Context, packageId string, version string, apiType string, createReq view.CreateOperationGroupReq) error {
+// checkOperationGroupCalculated returns an error for an auto group whose operations are not calculated: the operations
+// stored for such a group can be missing or outdated.
+func checkOperationGroupCalculated(group *entity.OperationGroupEntity) error {
+	if group.GroupType == view.OperationGroupTypeAuto && !group.Calculated {
+		return &exception.CustomError{
+			Status:  http.StatusConflict,
+			Code:    exception.AutoOperationGroupNotCalculated,
+			Message: exception.AutoOperationGroupNotCalculatedMsg,
+			Params:  map[string]interface{}{"groupName": group.GroupName},
+		}
+	}
+	return nil
+}
+
+func (o operationGroupServiceImpl) CreateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, createReq view.CreateOperationGroupReq) error {
 	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
 	if err != nil {
 		return err
@@ -104,29 +156,30 @@ func (o operationGroupServiceImpl) CreateOperationGroup(ctx context.Context, pac
 		}
 	}
 
-	existingGroup, err := o.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, createReq.GroupName)
-	if err != nil {
-		return err
-	}
-	if existingGroup != nil {
+	if groupType == view.OperationGroupTypeAuto && apiType != string(view.RestApiType) && apiType != string(view.AsyncapiApiType) {
 		return &exception.CustomError{
 			Status:  http.StatusBadRequest,
-			Code:    exception.OperationGroupAlreadyExists,
-			Message: exception.OperationGroupAlreadyExistsMsg,
-			Params:  map[string]interface{}{"groupName": createReq.GroupName},
+			Code:    exception.UnsupportedApiType,
+			Message: exception.UnsupportedApiTypeMsg,
+			Params:  map[string]interface{}{"apiType": apiType},
 		}
 	}
-	uniqueGroupId := view.MakeOperationGroupId(versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, createReq.GroupName)
-
+	if groupType == "" {
+		// TODO(#1143) Discuss during review whether v3 creates and renames should allow a Manual group
+		// to share a name with another group type. Legacy clients that look up that name then get HTTP 409.
+		groupType = view.OperationGroupTypeManual
+	}
 	newGroupEntity := &entity.OperationGroupEntity{
-		PackageId:     versionEnt.PackageId,
-		Version:       versionEnt.Version,
-		Revision:      versionEnt.Revision,
-		ApiType:       apiType,
-		GroupName:     createReq.GroupName,
-		GroupId:       uniqueGroupId,
-		Description:   createReq.Description,
-		Autogenerated: false,
+		PackageId:   versionEnt.PackageId,
+		Version:     versionEnt.Version,
+		Revision:    versionEnt.Revision,
+		ApiType:     apiType,
+		GroupType:   groupType,
+		GroupName:   createReq.GroupName,
+		GroupId:     view.MakeOperationGroupId(versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupType, createReq.GroupName),
+		Description: createReq.Description,
+		Rule:        createReq.Rule,
+		Calculated:  true,
 	}
 	var templateEnt *entity.OperationGroupTemplateEntity
 	if createReq.TemplateFilename != "" {
@@ -134,7 +187,13 @@ func (o operationGroupServiceImpl) CreateOperationGroup(ctx context.Context, pac
 		newGroupEntity.TemplateChecksum = templateEnt.Checksum
 		newGroupEntity.TemplateFilename = createReq.TemplateFilename
 	}
-	err = o.operationRepo.CreateOperationGroup(ctx, newGroupEntity, templateEnt)
+	if groupType == view.OperationGroupTypeAuto {
+		err = o.validateAutoGroupRuleForVersion(ctx, *newGroupEntity, nil)
+		if err != nil {
+			return err
+		}
+	}
+	err = o.operationRepo.CreateOperationGroup(ctx, newGroupEntity, templateEnt, nil)
 	if err != nil {
 		return err
 	}
@@ -142,23 +201,138 @@ func (o operationGroupServiceImpl) CreateOperationGroup(ctx context.Context, pac
 	if err != nil {
 		log.Errorf("failed to insert operation group history: %v", err.Error())
 	}
-	dataMap := map[string]interface{}{}
-	dataMap["groupName"] = newGroupEntity.GroupName
-	dataMap["version"] = newGroupEntity.Version
-	dataMap["revision"] = newGroupEntity.Revision
-	dataMap["apiType"] = newGroupEntity.ApiType
-	o.atService.TrackEvent(ctx, view.ActivityTrackingEvent{
-		Type:      view.ATETCreateManualGroup,
-		Data:      dataMap,
-		PackageId: newGroupEntity.PackageId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
-	})
-
+	eventType := view.ATETCreateManualGroup
+	if groupType == view.OperationGroupTypeAuto {
+		eventType = view.ATETCreateAutoGroup
+	}
+	o.trackOperationGroupEvent(ctx, eventType, *newGroupEntity, nil)
 	return nil
 }
 
-func (o operationGroupServiceImpl) makeGroupedOperationEntities(ctx context.Context, versionEnt *entity.PublishedVersionEntity, groupEntity *entity.OperationGroupEntity, operations []view.GroupOperations) ([]entity.GroupedOperationEntity, error) {
+// validateAutoGroupRuleForVersion validates the rule of an auto group. For a new group, currentRule is nil.
+func (o operationGroupServiceImpl) validateAutoGroupRuleForVersion(ctx context.Context, group entity.OperationGroupEntity, currentRule *view.AutoGroupRule) error {
+	err := validateAutoGroupRule(*group.Rule)
+	if err != nil {
+		return err
+	}
+	// The request does not change the rule, so the rule is not checked against the extensions of this revision.
+	// Otherwise the request would fail if the rule was valid in an earlier revision but is invalid in this one.
+	if reflect.DeepEqual(currentRule, group.Rule) {
+		return nil
+	}
+	operations, err := o.operationRepo.GetOperationExtensions(ctx, group.PackageId, group.Version, group.Revision, []string{group.ApiType})
+	if err != nil {
+		return err
+	}
+	return validateAutoGroupRuleExtensions(*group.Rule, operations)
+}
+
+func validateAutoGroupRule(rule view.AutoGroupRule) error {
+	if rule.Operator != view.AutoGroupRuleOperatorAnd && rule.Operator != view.AutoGroupRuleOperatorOr {
+		return makeInvalidAutoGroupRuleError(exception.InvalidAutoGroupRuleOperator, exception.InvalidAutoGroupRuleOperatorMsg, map[string]interface{}{"operator": rule.Operator})
+	}
+	if len(rule.Conditions) == 0 || len(rule.Conditions) > view.AutoGroupRuleConditionsLimit {
+		return makeInvalidAutoGroupRuleError(exception.InvalidAutoGroupConditionsNumber, exception.InvalidAutoGroupConditionsNumberMsg, map[string]interface{}{"limit": view.AutoGroupRuleConditionsLimit})
+	}
+	for _, condition := range rule.Conditions {
+		err := validateAutoGroupCondition(condition)
+		if err != nil {
+			return err
+		}
+	}
+
+	duplicates := make(map[string]struct{})
+	conflicts := make(map[string]struct{})
+	for i, condition := range rule.Conditions {
+		for _, other := range rule.Conditions[i+1:] {
+			if condition.Equals(other) {
+				duplicates[condition.Extension] = struct{}{}
+			} else if rule.Operator == view.AutoGroupRuleOperatorAnd && condition.ConflictsWith(other) {
+				conflicts[condition.Extension] = struct{}{}
+			}
+		}
+	}
+	if len(duplicates) > 0 {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.AutoGroupDuplicateConditions,
+			Message: exception.AutoGroupDuplicateConditionsMsg,
+			Params:  map[string]interface{}{"extensions": slices.Sorted(maps.Keys(duplicates))},
+		}
+	}
+	if len(conflicts) > 0 {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.AutoGroupConflictingConditions,
+			Message: exception.AutoGroupConflictingConditionsMsg,
+			Params:  map[string]interface{}{"extensions": slices.Sorted(maps.Keys(conflicts))},
+		}
+	}
+	return nil
+}
+
+func validateAutoGroupCondition(condition view.AutoGroupCondition) error {
+	params := map[string]interface{}{"extension": condition.Extension, "operator": condition.Operator}
+	if !strings.HasPrefix(condition.Extension, view.OperationExtensionPrefix) {
+		return makeInvalidAutoGroupRuleError(exception.InvalidAutoGroupExtension, exception.InvalidAutoGroupExtensionMsg, params)
+	}
+	switch condition.Operator {
+	case view.AutoGroupConditionIsPresent:
+		if len(condition.Values) > 0 {
+			return makeInvalidAutoGroupRuleError(exception.AutoGroupIsPresentWithValues, exception.AutoGroupIsPresentWithValuesMsg, params)
+		}
+	case view.AutoGroupConditionAnyOf, view.AutoGroupConditionAllOf, view.AutoGroupConditionExactly:
+		if len(condition.Values) == 0 || len(condition.Values) > view.AutoGroupConditionValuesLimit {
+			params["limit"] = view.AutoGroupConditionValuesLimit
+			return makeInvalidAutoGroupRuleError(exception.InvalidAutoGroupValuesNumber, exception.InvalidAutoGroupValuesNumberMsg, params)
+		}
+	default:
+		return makeInvalidAutoGroupRuleError(exception.InvalidAutoGroupConditionOperator, exception.InvalidAutoGroupConditionOperatorMsg, params)
+	}
+	return nil
+}
+
+// validateAutoGroupRuleExtensions returns an error if the rule uses an operator other than isPresent for an extension
+// that has no selectable values. If none of the operations have the extension, the rule is still valid, because the
+// extension can appear in a later revision.
+func validateAutoGroupRuleExtensions(rule view.AutoGroupRule, operations []entity.OperationExtensionsEntity) error {
+	selectableValues := getSelectableExtensionValues(operations)
+	for _, condition := range rule.Conditions {
+		values, exists := selectableValues[condition.Extension]
+		if exists && len(values) == 0 && condition.Operator != view.AutoGroupConditionIsPresent {
+			return makeInvalidAutoGroupRuleError(exception.AutoGroupExtensionNotListable, exception.AutoGroupExtensionNotListableMsg, map[string]interface{}{"extension": condition.Extension, "operator": view.AutoGroupConditionIsPresent})
+		}
+	}
+	return nil
+}
+
+func makeInvalidAutoGroupRuleError(code string, message string, params map[string]interface{}) error {
+	return &exception.CustomError{
+		Status:  http.StatusBadRequest,
+		Code:    code,
+		Message: message,
+		Params:  params,
+	}
+}
+
+func (o operationGroupServiceImpl) trackOperationGroupEvent(ctx context.Context, eventType view.ATEventType, group entity.OperationGroupEntity, updateDetails map[string]interface{}) {
+	dataMap := map[string]interface{}{
+		"groupName": group.GroupName,
+		"version":   group.Version,
+		"revision":  group.Revision,
+		"apiType":   group.ApiType,
+	}
+	maps.Copy(dataMap, updateDetails)
+	o.atService.TrackEvent(ctx, view.ActivityTrackingEvent{
+		Type:      eventType,
+		Data:      dataMap,
+		PackageId: group.PackageId,
+		Date:      time.Now(),
+		UserId:    secctx.GetUserId(ctx),
+	})
+}
+
+func (o operationGroupServiceImpl) makeGroupedOperationEntities(ctx context.Context, groupEntity *entity.OperationGroupEntity, operations []view.GroupOperations) ([]entity.GroupedOperationEntity, error) {
 	if len(operations) > view.OperationGroupOperationsLimit {
 		return nil, &exception.CustomError{
 			Status:  http.StatusBadRequest,
@@ -169,7 +343,7 @@ func (o operationGroupServiceImpl) makeGroupedOperationEntities(ctx context.Cont
 	}
 	operationEntities := make([]entity.GroupedOperationEntity, 0)
 	allowedVersions := make(map[string]struct{}, 0)
-	refs, err := o.publishedRepo.GetVersionRefsV3(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision)
+	refs, err := o.publishedRepo.GetVersionRefsV3(ctx, groupEntity.PackageId, groupEntity.Version, groupEntity.Revision)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +355,7 @@ func (o operationGroupServiceImpl) makeGroupedOperationEntities(ctx context.Cont
 			allowedVersions[view.MakePackageRefKey(ref.RefPackageId, ref.RefVersion, ref.RefRevision)] = struct{}{}
 		}
 	} else {
-		allowedVersions[view.MakePackageRefKey(versionEnt.PackageId, versionEnt.Version, versionEnt.Revision)] = struct{}{}
+		allowedVersions[view.MakePackageRefKey(groupEntity.PackageId, groupEntity.Version, groupEntity.Revision)] = struct{}{}
 	}
 	versionMapCache := make(map[string]entity.PublishedVersionEntity, 0)
 	for _, operation := range operations {
@@ -236,44 +410,45 @@ func (o operationGroupServiceImpl) makeGroupedOperationEntities(ctx context.Cont
 	return operationEntities, nil
 }
 
-func (o operationGroupServiceImpl) UpdateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupName string, updateReq view.UpdateOperationGroupReq) error {
-	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
+func (o operationGroupServiceImpl) UpdateOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, updateReq view.UpdateOperationGroupReq) error {
+	existingGroup, err := o.GetOperationGroup(ctx, packageId, version, apiType, groupType, groupName)
 	if err != nil {
 		return err
 	}
-	if versionEnt == nil {
-		return &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.PublishedPackageVersionNotFound,
-			Message: exception.PublishedPackageVersionNotFoundMsg,
-			Params:  map[string]interface{}{"version": version, "packageId": packageId},
-		}
-	}
-	existingGroup, err := o.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
-	if err != nil {
-		return err
-	}
-	if existingGroup == nil {
-		return &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": groupName},
-		}
-	}
-	if existingGroup.Autogenerated && updateReq.Description == nil && updateReq.Template == nil {
+	nameOnlyLookup := groupType == ""
+	renamed := updateReq.GroupName != nil && *updateReq.GroupName != existingGroup.GroupName
+	if nameOnlyLookup && existingGroup.GroupType == view.OperationGroupTypeAuto {
 		return &exception.CustomError{
 			Status:  http.StatusBadRequest,
-			Code:    exception.OperationGroupNotModifiable,
-			Message: exception.OperationGroupNotModifiableMsg,
+			Code:    exception.AutoOperationGroupNotModifiable,
+			Message: exception.AutoOperationGroupNotModifiableMsg,
 			Params:  map[string]interface{}{"groupName": groupName},
 		}
 	}
-	if updateReq.GroupName == nil && updateReq.Description == nil && updateReq.Template == nil && updateReq.Operations == nil {
+	if existingGroup.GroupType == view.OperationGroupTypePathPrefix {
+		var notModifiable bool
+		if nameOnlyLookup {
+			//the deprecated endpoint accepts a new name and operations together with a description or a template
+			notModifiable = updateReq.Description == nil && updateReq.Template == nil
+		} else {
+			notModifiable = renamed || updateReq.Operations != nil
+		}
+		if notModifiable {
+			return &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.OperationGroupNotModifiable,
+				Message: exception.OperationGroupNotModifiableMsg,
+				Params:  map[string]interface{}{"groupName": groupName},
+			}
+		}
+	}
+	//an empty request to an auto group whose operations are not calculated starts the calculation again
+	emptyRequest := updateReq.GroupName == nil && updateReq.Description == nil && updateReq.Template == nil && updateReq.Operations == nil && updateReq.Rule == nil
+	if emptyRequest && (existingGroup.GroupType != view.OperationGroupTypeAuto || existingGroup.Calculated) {
 		return nil
 	}
 	updatedGroup := *existingGroup
-	if updateReq.GroupName != nil && *updateReq.GroupName != existingGroup.GroupName {
+	if renamed {
 		if *updateReq.GroupName == "" {
 			return &exception.CustomError{
 				Status:  http.StatusBadRequest,
@@ -281,23 +456,25 @@ func (o operationGroupServiceImpl) UpdateOperationGroup(ctx context.Context, pac
 				Message: exception.EmptyOperationGroupNameMsg,
 			}
 		}
-		existingNewGroup, err := o.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, *updateReq.GroupName)
-		if err != nil {
-			return err
-		}
-		if existingNewGroup != nil {
-			return &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.OperationGroupAlreadyExists,
-				Message: exception.OperationGroupAlreadyExistsMsg,
-				Params:  map[string]interface{}{"groupName": *updateReq.GroupName},
+		if nameOnlyLookup {
+			//the primary key rejects a taken name too, here it is reported before invalid operations
+			groupsWithNewName, err := o.operationRepo.GetOperationGroups(ctx, existingGroup.PackageId, existingGroup.Version, existingGroup.Revision, apiType, existingGroup.GroupType, *updateReq.GroupName)
+			if err != nil {
+				return err
+			}
+			if len(groupsWithNewName) > 0 {
+				return &exception.CustomError{
+					Status:  http.StatusBadRequest,
+					Code:    exception.OperationGroupAlreadyExists,
+					Message: exception.OperationGroupAlreadyExistsMsg,
+					Params:  map[string]interface{}{"groupName": *updateReq.GroupName},
+				}
 			}
 		}
-
 		updatedGroup.GroupName = *updateReq.GroupName
-		updatedGroup.GroupId = view.MakeOperationGroupId(updatedGroup.PackageId, updatedGroup.Version, updatedGroup.Revision, updatedGroup.ApiType, *updateReq.GroupName)
+		updatedGroup.GroupId = view.MakeOperationGroupId(updatedGroup.PackageId, updatedGroup.Version, updatedGroup.Revision, updatedGroup.ApiType, updatedGroup.GroupType, updatedGroup.GroupName)
 	}
-	if updateReq.Description != nil && *updateReq.Description != existingGroup.Description {
+	if updateReq.Description != nil {
 		updatedGroup.Description = *updateReq.Description
 	}
 	var templateEnt *entity.OperationGroupTemplateEntity
@@ -312,24 +489,47 @@ func (o operationGroupServiceImpl) UpdateOperationGroup(ctx context.Context, pac
 	}
 	var newGroupedOperationEntities *[]entity.GroupedOperationEntity
 	if updateReq.Operations != nil {
-		groupedOperationEntities, err := o.makeGroupedOperationEntities(ctx, versionEnt, &updatedGroup, *updateReq.Operations)
+		groupedOperationEntities, err := o.makeGroupedOperationEntities(ctx, &updatedGroup, *updateReq.Operations)
 		if err != nil {
 			return err
 		}
 		newGroupedOperationEntities = &groupedOperationEntities
 	}
+	if updateReq.Rule != nil {
+		updatedGroup.Rule = updateReq.Rule
+		err = o.validateAutoGroupRuleForVersion(ctx, updatedGroup, existingGroup.Rule)
+		if err != nil {
+			return err
+		}
+	}
 
-	err = o.operationRepo.UpdateOperationGroup(ctx, existingGroup, &updatedGroup, templateEnt, newGroupedOperationEntities)
+	err = o.operationRepo.UpdateOperationGroup(ctx, existingGroup, &updatedGroup, templateEnt, newGroupedOperationEntities, updateReq.Rule != nil)
 	if err != nil {
 		return err
 	}
-	err = o.clearOperationGroupCache(ctx, packageId, versionEnt.Version, versionEnt.Revision, apiType, existingGroup.GroupId)
-	if err != nil {
-		return err
-	}
 
+	//the repository has replaced both groups with the stored state before and after the update
 	groupParameters := make([]string, 0)
-	if existingGroup.GroupId != updatedGroup.GroupId {
+	if existingGroup.GroupName != updatedGroup.GroupName {
+		groupParameters = append(groupParameters, "name")
+	}
+	if existingGroup.Description != updatedGroup.Description {
+		groupParameters = append(groupParameters, "description")
+	}
+	if existingGroup.TemplateChecksum != updatedGroup.TemplateChecksum || existingGroup.TemplateFilename != updatedGroup.TemplateFilename {
+		groupParameters = append(groupParameters, "template")
+	}
+	if updateReq.Operations != nil {
+		groupParameters = append(groupParameters, "operations")
+	}
+	if !reflect.DeepEqual(existingGroup.Rule, updatedGroup.Rule) {
+		groupParameters = append(groupParameters, "rule")
+	}
+	//a request that changes nothing of an auto group, such as a repeated calculation, leaves no history
+	if len(groupParameters) == 0 && updatedGroup.GroupType == view.OperationGroupTypeAuto {
+		return nil
+	}
+	if existingGroup.GroupName != updatedGroup.GroupName {
 		err = o.operationRepo.AddOperationGroupHistory(ctx, entity.MakeOperationGroupHistoryEntity(*existingGroup, view.OperationGroupActionDelete, secctx.GetUserId(ctx)))
 		if err != nil {
 			log.Errorf("failed to insert operation group history: %v", err.Error())
@@ -338,65 +538,29 @@ func (o operationGroupServiceImpl) UpdateOperationGroup(ctx context.Context, pac
 		if err != nil {
 			log.Errorf("failed to insert operation group history: %v", err.Error())
 		}
-		groupParameters = append(groupParameters, "name")
 	} else {
 		err = o.operationRepo.AddOperationGroupHistory(ctx, entity.MakeOperationGroupHistoryEntity(updatedGroup, view.OperationGroupActionUpdate, secctx.GetUserId(ctx)))
 		if err != nil {
 			log.Errorf("failed to insert operation group history: %v", err.Error())
 		}
 	}
-	if existingGroup.Description != updatedGroup.Description {
-		groupParameters = append(groupParameters, "description")
+	if len(groupParameters) == 0 {
+		return nil
 	}
-	if existingGroup.TemplateChecksum != updatedGroup.TemplateChecksum {
-		groupParameters = append(groupParameters, "template")
-	}
-	if updateReq.Operations != nil {
-		groupParameters = append(groupParameters, "operations")
-	}
-	dataMap := map[string]interface{}{}
-	dataMap["groupName"] = updatedGroup.GroupName
-	dataMap["version"] = updatedGroup.Version
-	dataMap["revision"] = updatedGroup.Revision
-	dataMap["apiType"] = updatedGroup.ApiType
-	dataMap["isPrefixGroup"] = updatedGroup.Autogenerated
-	dataMap["groupParameters"] = groupParameters
-	o.atService.TrackEvent(ctx, view.ActivityTrackingEvent{
-		Type:      view.ATETOperationsGroupParameters,
-		Data:      dataMap,
-		PackageId: updatedGroup.PackageId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
+	o.trackOperationGroupEvent(ctx, view.ATETOperationsGroupParameters, updatedGroup, map[string]interface{}{
+		"groupType":       updatedGroup.GroupType,
+		"isPrefixGroup":   updatedGroup.GroupType == view.OperationGroupTypePathPrefix,
+		"groupParameters": groupParameters,
 	})
 	return nil
 }
 
-func (o operationGroupServiceImpl) DeleteOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupName string) error {
-	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
+func (o operationGroupServiceImpl) DeleteOperationGroup(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) error {
+	existingGroup, err := o.GetOperationGroup(ctx, packageId, version, apiType, groupType, groupName)
 	if err != nil {
 		return err
 	}
-	if versionEnt == nil {
-		return &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.PublishedPackageVersionNotFound,
-			Message: exception.PublishedPackageVersionNotFoundMsg,
-			Params:  map[string]interface{}{"version": version, "packageId": packageId},
-		}
-	}
-	existingGroup, err := o.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
-	if err != nil {
-		return err
-	}
-	if existingGroup == nil {
-		return &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": groupName},
-		}
-	}
-	if existingGroup.Autogenerated {
+	if existingGroup.GroupType == view.OperationGroupTypePathPrefix {
 		return &exception.CustomError{
 			Status:  http.StatusBadRequest,
 			Code:    exception.OperationGroupNotModifiable,
@@ -404,11 +568,19 @@ func (o operationGroupServiceImpl) DeleteOperationGroup(ctx context.Context, pac
 			Params:  map[string]interface{}{"groupName": groupName},
 		}
 	}
+	if groupType == "" && existingGroup.GroupType == view.OperationGroupTypeAuto {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.AutoOperationGroupNotModifiable,
+			Message: exception.AutoOperationGroupNotModifiableMsg,
+			Params:  map[string]interface{}{"groupName": groupName},
+		}
+	}
 	err = o.operationRepo.DeleteOperationGroup(ctx, existingGroup)
 	if err != nil {
 		return err
 	}
-	err = o.clearOperationGroupCache(ctx, packageId, versionEnt.Version, versionEnt.Revision, apiType, existingGroup.GroupId)
+	err = o.clearOperationGroupCache(ctx, *existingGroup)
 	if err != nil {
 		return err
 	}
@@ -416,19 +588,11 @@ func (o operationGroupServiceImpl) DeleteOperationGroup(ctx context.Context, pac
 	if err != nil {
 		log.Errorf("failed to insert operation group history: %v", err.Error())
 	}
-	dataMap := map[string]interface{}{}
-	dataMap["groupName"] = existingGroup.GroupName
-	dataMap["version"] = existingGroup.Version
-	dataMap["revision"] = existingGroup.Revision
-	dataMap["apiType"] = existingGroup.ApiType
-	o.atService.TrackEvent(ctx, view.ActivityTrackingEvent{
-		Type:      view.ATETDeleteManualGroup,
-		Data:      dataMap,
-		PackageId: existingGroup.PackageId,
-		Date:      time.Now(),
-		UserId:    secctx.GetUserId(ctx),
-	})
-
+	eventType := view.ATETDeleteManualGroup
+	if existingGroup.GroupType == view.OperationGroupTypeAuto {
+		eventType = view.ATETDeleteAutoGroup
+	}
+	o.trackOperationGroupEvent(ctx, eventType, *existingGroup, nil)
 	return nil
 }
 
@@ -452,7 +616,7 @@ func (o operationGroupServiceImpl) CalculateOperationGroups(ctx context.Context,
 	return operationGroups, nil
 }
 
-func (o operationGroupServiceImpl) GetGroupedOperations(ctx context.Context, packageId string, version string, apiType string, groupName string, searchReq view.OperationListReq) (*view.GroupedOperations, error) {
+func (o operationGroupServiceImpl) GetGroupedOperations(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, searchReq view.OperationListReq) (*view.GroupedOperations, error) {
 	if searchReq.RefPackageId != "" {
 		packageEnt, err := o.publishedRepo.GetPackage(ctx, packageId)
 		if err != nil {
@@ -474,28 +638,15 @@ func (o operationGroupServiceImpl) GetGroupedOperations(ctx context.Context, pac
 				Params:  map[string]interface{}{"param": "refPackageId"}}
 		}
 	}
-	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
+	existingGroup, err := o.GetOperationGroup(ctx, packageId, version, apiType, groupType, groupName)
 	if err != nil {
 		return nil, err
 	}
-	if versionEnt == nil {
-		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.PublishedPackageVersionNotFound,
-			Message: exception.PublishedPackageVersionNotFoundMsg,
-			Params:  map[string]interface{}{"version": version, "packageId": packageId},
-		}
-	}
-	existingGroup, err := o.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
-	if err != nil {
-		return nil, err
-	}
-	if existingGroup == nil {
-		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": groupName},
+	//deprecated endpoints, which have no group type, return the members as they are
+	if groupType != "" {
+		err = checkOperationGroupCalculated(existingGroup)
+		if err != nil {
+			return nil, err
 		}
 	}
 	if searchReq.Kind == "all" {
@@ -505,7 +656,7 @@ func (o operationGroupServiceImpl) GetGroupedOperations(ctx context.Context, pac
 	if err != nil {
 		return nil, err
 	}
-	operationEnts, err := o.operationRepo.GetGroupedOperations(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupName, searchReq)
+	operationEnts, err := o.operationRepo.GetGroupedOperations(ctx, existingGroup.PackageId, existingGroup.Version, existingGroup.Revision, apiType, existingGroup.GroupId, searchReq)
 	if err != nil {
 		return nil, err
 	}
@@ -526,11 +677,11 @@ func (o operationGroupServiceImpl) GetGroupedOperations(ctx context.Context, pac
 	return &operations, nil
 }
 
-func (o operationGroupServiceImpl) clearOperationGroupCache(ctx context.Context, packageId string, version string, revision int, apiType string, groupId string) error {
-	return o.exportRepository.DeleteTransformedDocuments(ctx, packageId, version, revision, apiType, groupId)
+func (o operationGroupServiceImpl) clearOperationGroupCache(ctx context.Context, group entity.OperationGroupEntity) error {
+	return o.exportRepository.DeleteTransformedDocuments(ctx, group.PackageId, group.Version, group.Revision, group.ApiType, group.GroupId)
 }
 
-func (o operationGroupServiceImpl) GetOperationGroupExportTemplate(ctx context.Context, packageId string, version string, apiType string, groupName string) ([]byte, string, error) {
+func (o operationGroupServiceImpl) GetOperationGroupExportTemplate(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string) ([]byte, string, error) {
 	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
 	if err != nil {
 		return nil, "", err
@@ -543,11 +694,27 @@ func (o operationGroupServiceImpl) GetOperationGroupExportTemplate(ctx context.C
 			Params:  map[string]interface{}{"version": version, "packageId": packageId},
 		}
 	}
-	operationsGroupTemplate, err := o.operationRepo.GetOperationGroupTemplateFile(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, apiType, groupName)
+	existingGroup, err := o.FindOperationGroup(ctx, versionEnt, apiType, groupType, groupName)
 	if err != nil {
 		return nil, "", err
 	}
-	if operationsGroupTemplate == nil || operationsGroupTemplate.TemplateFilename == "" {
+	//the deprecated endpoint reports a missing group as a missing template
+	if existingGroup == nil && groupType != "" {
+		return nil, "", &exception.CustomError{
+			Status:  http.StatusNotFound,
+			Code:    exception.OperationGroupNotFound,
+			Message: exception.OperationGroupNotFoundMsg,
+			Params:  map[string]interface{}{"groupName": groupName},
+		}
+	}
+	var template *entity.OperationGroupTemplateEntity
+	if existingGroup != nil && existingGroup.TemplateChecksum != "" {
+		template, err = o.operationRepo.GetOperationGroupTemplate(ctx, existingGroup.TemplateChecksum)
+		if err != nil {
+			return nil, "", err
+		}
+	}
+	if template == nil {
 		return nil, "", &exception.CustomError{
 			Status:  http.StatusNotFound,
 			Code:    exception.OperationGroupExportTemplateNotFound,
@@ -555,10 +722,10 @@ func (o operationGroupServiceImpl) GetOperationGroupExportTemplate(ctx context.C
 			Params:  map[string]interface{}{"groupName": groupName},
 		}
 	}
-	return operationsGroupTemplate.Template, operationsGroupTemplate.TemplateFilename, nil
+	return template.Template, existingGroup.TemplateFilename, nil
 }
 
-func (o operationGroupServiceImpl) StartOperationGroupPublish(ctx context.Context, packageId string, version string, apiType string, groupName string, req view.OperationGroupPublishReq) (string, error) {
+func (o operationGroupServiceImpl) StartOperationGroupPublish(ctx context.Context, packageId string, version string, apiType string, groupType view.OperationGroupType, groupName string, req view.OperationGroupPublishReq) (string, error) {
 	versionEnt, err := o.publishedRepo.GetVersion(ctx, packageId, version)
 	if err != nil {
 		return "", err
@@ -571,16 +738,14 @@ func (o operationGroupServiceImpl) StartOperationGroupPublish(ctx context.Contex
 			Params:  map[string]interface{}{"version": version},
 		}
 	}
-	exists, err := o.CheckOperationGroupExists(ctx, packageId, version, apiType, groupName)
+	group, err := o.GetOperationGroupForVersion(ctx, versionEnt, apiType, groupType, groupName)
 	if err != nil {
 		return "", err
 	}
-	if !exists {
-		return "", &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": groupName},
+	if groupType != "" {
+		err = checkOperationGroupCalculated(group)
+		if err != nil {
+			return "", err
 		}
 	}
 	if req.PreviousVersion != "" {
@@ -640,48 +805,51 @@ func (o operationGroupServiceImpl) StartOperationGroupPublish(ctx context.Contex
 	bgCtx, cancel := context.WithTimeout(secctx.Detach(ctx), operationGroupPublishTimeout)
 	utils.SafeAsync(func() {
 		defer cancel()
-		o.publishOperationGroup(bgCtx, versionEnt, apiType, groupName, req, operationGroupPublishEnt)
+		o.publishOperationGroup(bgCtx, group, req, operationGroupPublishEnt)
 	})
 	return publishId, nil
 }
 
-func (o operationGroupServiceImpl) publishOperationGroup(ctx context.Context, version *entity.PublishedVersionEntity, apiType string, groupName string, req view.OperationGroupPublishReq, publishEnt *entity.OperationGroupPublishEntity) {
+func (o operationGroupServiceImpl) publishOperationGroup(ctx context.Context, group *entity.OperationGroupEntity, req view.OperationGroupPublishReq, publishEnt *entity.OperationGroupPublishEntity) {
 	var buildConfig view.BuildConfig
-	if apiType == string(view.RestApiType) {
+	if group.ApiType == string(view.RestApiType) {
 		buildConfig = view.BuildConfig{
-			PackageId:                    version.PackageId,
-			Version:                      view.MakeVersionRefKey(version.Version, version.Revision),
+			PackageId:                    group.PackageId,
+			Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 			BuildType:                    view.ExportRestOperationsGroup,
 			CreatedBy:                    secctx.GetUserId(ctx),
 			ApiType:                      string(view.RestApiType),
-			GroupName:                    groupName,
+			GroupName:                    group.GroupName,
+			GroupType:                    group.GroupType,
 			OperationsSpecTransformation: view.TransformationReducedSource,
 			Format:                       view.FormatJSON,
 		}
-	} else if apiType == string(view.GraphqlApiType) {
+	} else if group.ApiType == string(view.GraphqlApiType) {
 		buildConfig = view.BuildConfig{
-			PackageId:                    version.PackageId,
-			Version:                      view.MakeVersionRefKey(version.Version, version.Revision),
+			PackageId:                    group.PackageId,
+			Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 			BuildType:                    view.ExportGraphqlOperationsGroup,
 			CreatedBy:                    secctx.GetUserId(ctx),
 			ApiType:                      string(view.GraphqlApiType),
-			GroupName:                    groupName,
+			GroupName:                    group.GroupName,
+			GroupType:                    group.GroupType,
 			OperationsSpecTransformation: view.TransformationReducedSource,
 			Format:                       "graphql",
 		}
-	} else if apiType == string(view.AsyncapiApiType) {
+	} else if group.ApiType == string(view.AsyncapiApiType) {
 		buildConfig = view.BuildConfig{
-			PackageId:                    version.PackageId,
-			Version:                      view.MakeVersionRefKey(version.Version, version.Revision),
+			PackageId:                    group.PackageId,
+			Version:                      view.MakeVersionRefKey(group.Version, group.Revision),
 			BuildType:                    view.ExportAsyncapiOperationsGroup,
 			CreatedBy:                    secctx.GetUserId(ctx),
 			ApiType:                      string(view.AsyncapiApiType),
-			GroupName:                    groupName,
+			GroupName:                    group.GroupName,
+			GroupType:                    group.GroupType,
 			OperationsSpecTransformation: view.TransformationReducedSource,
 			Format:                       view.FormatJSON,
 		}
 	} else {
-		o.updatePublishProcess(ctx, publishEnt, string(view.StatusError), fmt.Sprintf("unsupported API type: %s", apiType))
+		o.updatePublishProcess(ctx, publishEnt, string(view.StatusError), fmt.Sprintf("unsupported API type: %s", group.ApiType))
 		return
 	}
 	exportBuildId, _, err := o.buildService.CreateBuildWithoutDependencies(ctx, buildConfig, false, "")

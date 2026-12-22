@@ -58,13 +58,16 @@ type VersionOperationType struct {
 }
 
 type VersionOperationGroup struct {
-	GroupName              string `json:"groupName"`
-	ApiType                string `json:"apiType"`
-	Description            string `json:"description,omitempty"`
-	IsPrefixGroup          bool   `json:"isPrefixGroup"`
-	OperationsCount        int    `json:"operationsCount"`
-	GhostOperationsCount   int    `json:"ghostOperationsCount,omitempty"`
-	ExportTemplateFilename string `json:"exportTemplateFileName,omitempty"`
+	GroupName              string             `json:"groupName"`
+	ApiType                string             `json:"apiType"`
+	Description            string             `json:"description,omitempty"`
+	GroupType              OperationGroupType `json:"groupType"`
+	IsPrefixGroup          bool               `json:"isPrefixGroup"`
+	OperationsCount        int                `json:"operationsCount"`
+	GhostOperationsCount   int                `json:"ghostOperationsCount,omitempty"`
+	ExportTemplateFilename string             `json:"exportTemplateFileName,omitempty"`
+	Rule                   *AutoGroupRule     `json:"rule,omitempty"`
+	Calculated             *bool              `json:"calculated,omitempty"`
 }
 
 type VersionDocuments struct {

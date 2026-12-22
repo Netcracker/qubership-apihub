@@ -3,10 +3,13 @@ package repository
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/db"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/entity"
+	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/utils"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
 	"github.com/go-pg/pg/v10"
@@ -20,6 +23,8 @@ const globalSearchWorkMem = "16MB"
 // global search query. It is a SQL comment so the template stays valid SQL when no scope join is
 // applied (no packages requested).
 const globalSearchScopeJoinPlaceholder = "/*scope_join*/"
+
+const uniqueViolationSQLState = "23505"
 
 type OperationRepository interface {
 	GetOperationsByIds(ctx context.Context, packageId string, version string, revision int, operationIds []string) ([]entity.OperationEntity, error)
@@ -39,14 +44,15 @@ type OperationRepository interface {
 	GetDeprecatedOperations(ctx context.Context, packageId string, version string, revision int, operationType string, searchReq view.DeprecatedOperationListReq) ([]entity.OperationRichEntity, error)
 
 	AddOperationGroupHistory(ctx context.Context, ent *entity.OperationGroupHistoryEntity) error
-	CreateOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity, templateEntity *entity.OperationGroupTemplateEntity) error
+	CreateOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity, templateEntity *entity.OperationGroupTemplateEntity, groupedOperations []entity.GroupedOperationEntity) error
 	DeleteOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity) error
-	UpdateOperationGroup(ctx context.Context, oldGroupEntity *entity.OperationGroupEntity, newGroupEntity *entity.OperationGroupEntity, newTemplateEntity *entity.OperationGroupTemplateEntity, newGroupedOperations *[]entity.GroupedOperationEntity) error
-	GetOperationGroup(ctx context.Context, packageId string, version string, revision int, apiType string, groupName string) (*entity.OperationGroupEntity, error)
-	GetOperationGroupTemplateFile(ctx context.Context, packageId string, version string, revision int, apiType string, groupName string) (*entity.OperationGroupTemplateFileEntity, error)
+	UpdateOperationGroup(ctx context.Context, oldGroupEntity *entity.OperationGroupEntity, newGroupEntity *entity.OperationGroupEntity, newTemplateEntity *entity.OperationGroupTemplateEntity, newGroupedOperations *[]entity.GroupedOperationEntity, ruleProvided bool) error
+	GetOperationGroups(ctx context.Context, packageId string, version string, revision int, apiType string, groupType view.OperationGroupType, groupName string) ([]entity.OperationGroupEntity, error)
+	GetOperationGroupTemplate(ctx context.Context, checksum string) (*entity.OperationGroupTemplateEntity, error)
 	CalculateOperationGroups(ctx context.Context, packageId string, version string, revision int, groupingPrefix string) ([]string, error)
 	GetVersionOperationGroups(ctx context.Context, packageId string, version string, revision int) ([]entity.OperationGroupCountEntity, error)
-	GetGroupedOperations(ctx context.Context, packageId string, version string, revision int, operationType string, groupName string, searchReq view.OperationListReq) ([]entity.OperationRichEntity, error)
+	GetGroupedOperations(ctx context.Context, packageId string, version string, revision int, operationType string, groupId string, searchReq view.OperationListReq) ([]entity.OperationRichEntity, error)
+	GetOperationExtensions(ctx context.Context, packageId string, version string, revision int, apiTypes []string) ([]entity.OperationExtensionsEntity, error)
 	GetOperationsByModelHash(ctx context.Context, packageId string, version string, revision int, apiType string, modelHash string) ([]entity.OperationModelsEntity, error)
 	GetRESTOperationsByPathAndMethod(ctx context.Context, packageId string, version string, revision int, path string, method string) ([]string, error)
 	GetGQLOperationsByTypeAndMethod(ctx context.Context, packageId string, version string, revision int, operationType string, method string) ([]string, error)
@@ -177,15 +183,9 @@ func (o operationRepositoryImpl) GetOperations(ctx context.Context, packageId st
 			and go.version = operation.version
 			and go.revision = operation.revision
 		)`, packageId, version, revision)
-	} else if searchReq.Group != "" {
-		query.Join(`inner join operation_group og`).
-			JoinOn("og.package_id = ?", packageId).
-			JoinOn("og.version = ?", version).
-			JoinOn("og.revision = ?", revision).
-			JoinOn("og.api_type = operation.type").
-			JoinOn("og.group_name = ?", searchReq.Group).
-			Join("inner join grouped_operation go").
-			JoinOn("go.group_id = og.group_id").
+	} else if searchReq.GroupId != "" {
+		query.Join("inner join grouped_operation go").
+			JoinOn("go.group_id = ?", searchReq.GroupId).
 			JoinOn("go.package_id = operation.package_id").
 			JoinOn("go.version = operation.version").
 			JoinOn("go.revision = operation.revision").
@@ -381,15 +381,9 @@ func (o operationRepositoryImpl) GetDeprecatedOperations(ctx context.Context, pa
 			and go.version = operation.version
 			and go.revision = operation.revision
 		)`, packageId, version, revision)
-	} else if searchReq.Group != "" {
-		query.Join(`inner join operation_group og`).
-			JoinOn("og.package_id = ?", packageId).
-			JoinOn("og.version = ?", version).
-			JoinOn("og.revision = ?", revision).
-			JoinOn("og.api_type = operation.type").
-			JoinOn("og.group_name = ?", searchReq.Group).
-			Join("inner join grouped_operation go").
-			JoinOn("go.group_id = og.group_id").
+	} else if searchReq.GroupId != "" {
+		query.Join("inner join grouped_operation go").
+			JoinOn("go.group_id = ?", searchReq.GroupId).
 			JoinOn("go.package_id = operation.package_id").
 			JoinOn("go.version = operation.version").
 			JoinOn("go.revision = operation.revision").
@@ -658,21 +652,14 @@ func (o operationRepositoryImpl) GetChangelog(ctx context.Context, searchQuery e
 			and go.version = o.version
 			and go.revision = o.revision)`,
 			searchQuery.GroupPackageId, searchQuery.GroupVersion, searchQuery.GroupRevision)
-	} else if searchQuery.Group != "" {
+	} else if searchQuery.GroupId != "" {
 		//this filter also excludes all deleted operations
 		query.Where(`operation_comparison.data_hash is not null and o.operation_id in (
 			select operation_id from grouped_operation go
-			inner join operation_group og
-			on go.group_id = og.group_id
-			and og.package_id = ?
-			and og.version = ?
-			and og.revision = ?
-			and og.group_name = ?
-			and og.api_type = o.type
-			where go.package_id = o.package_id
+			where go.group_id = ?
+			and go.package_id = o.package_id
 			and go.version = o.version
-			and go.revision = o.revision)`,
-			searchQuery.GroupPackageId, searchQuery.GroupVersion, searchQuery.GroupRevision, searchQuery.Group)
+			and go.revision = o.revision)`, searchQuery.GroupId)
 	}
 
 	if len(searchQuery.Severities) > 0 {
@@ -949,36 +936,29 @@ func (o operationRepositoryImpl) GetDeprecatedOperationsRefsSummary(ctx context.
 	return result, nil
 }
 
-func (o operationRepositoryImpl) GetOperationGroup(ctx context.Context, packageId string, version string, revision int, apiType string, groupName string) (*entity.OperationGroupEntity, error) {
-	result := new(entity.OperationGroupEntity)
-	err := o.cp.GetConnection().WithContext(ctx).Model(result).
+func (o operationRepositoryImpl) GetOperationGroups(ctx context.Context, packageId string, version string, revision int, apiType string, groupType view.OperationGroupType, groupName string) ([]entity.OperationGroupEntity, error) {
+	var result []entity.OperationGroupEntity
+	query := o.cp.GetConnection().WithContext(ctx).Model(&result).
 		Where("package_id = ?", packageId).
 		Where("version = ?", version).
 		Where("revision = ?", revision).
 		Where("api_type = ?", apiType).
-		Where("group_name = ?", groupName).
-		First()
+		Where("group_name = ?", groupName)
+	if groupType != "" {
+		query.Where("group_type = ?", groupType)
+	}
+	err := query.Select()
 	if err != nil {
-		if err == pg.ErrNoRows {
-			return nil, nil
-		}
 		return nil, err
 	}
 	return result, nil
 }
 
-func (o operationRepositoryImpl) GetOperationGroupTemplateFile(ctx context.Context, packageId string, version string, revision int, apiType string, groupName string) (*entity.OperationGroupTemplateFileEntity, error) {
-	result := new(entity.OperationGroupTemplateFileEntity)
+func (o operationRepositoryImpl) GetOperationGroupTemplate(ctx context.Context, checksum string) (*entity.OperationGroupTemplateEntity, error) {
+	result := new(entity.OperationGroupTemplateEntity)
 	err := o.cp.GetConnection().WithContext(ctx).Model(result).
-		ColumnExpr("og.template_filename, operation_group_template.template").
-		Join("inner join operation_group og").
-		JoinOn("og.package_id = ?", packageId).
-		JoinOn("og.version = ?", version).
-		JoinOn("og.revision = ?", revision).
-		JoinOn("og.api_type = ?", apiType).
-		JoinOn("og.group_name = ?", groupName).
-		JoinOn("og.template_checksum = operation_group_template.checksum").
-		Select()
+		Where("checksum = ?", checksum).
+		First()
 	if err != nil {
 		if err == pg.ErrNoRows {
 			return nil, nil
@@ -996,19 +976,125 @@ func (o operationRepositoryImpl) AddOperationGroupHistory(ctx context.Context, e
 	return nil
 }
 
-func (o operationRepositoryImpl) CreateOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity, templateEntity *entity.OperationGroupTemplateEntity) error {
+func (o operationRepositoryImpl) CreateOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity, templateEntity *entity.OperationGroupTemplateEntity, groupedOperations []entity.GroupedOperationEntity) error {
 	return o.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		_, err := tx.Model(ent).Insert()
+		err := lockGroupedOperationVersions(tx, ent.PackageId, ent.Version, ent.Revision, "KEY SHARE")
 		if err != nil {
 			return err
 		}
-		return o.saveOperationGroupTemplate(tx, templateEntity)
+		_, err = tx.Model(ent).Insert()
+		if err != nil {
+			return mapOperationGroupUniqueViolation(err, ent.GroupName)
+		}
+		err = o.saveOperationGroupTemplate(tx, templateEntity)
+		if err != nil {
+			return err
+		}
+		if ent.GroupType == view.OperationGroupTypeAuto {
+			operations, err := getOperationExtensions(tx, ent.PackageId, ent.Version, ent.Revision, []string{ent.ApiType})
+			if err != nil {
+				return fmt.Errorf("failed to get operation extensions: %w", err)
+			}
+			if len(operations) == 0 {
+				return &exception.CustomError{
+					Status:  http.StatusBadRequest,
+					Code:    exception.AutoGroupNoOperations,
+					Message: exception.AutoGroupNoOperationsMsg,
+					Params:  map[string]interface{}{"apiType": ent.ApiType},
+				}
+			}
+			groupedOperations = entity.MakeAutoGroupOperationEntities([]entity.OperationGroupEntity{*ent}, operations)
+		}
+		return insertGroupedOperations(tx, groupedOperations)
 	})
+}
+
+// lockGroupedOperationVersions prevents migration from replacing operations while a group is updated.
+func lockGroupedOperationVersions(tx *pg.Tx, packageId string, version string, revision int, lockStrength string) error {
+	_, err := tx.Exec(`select 1 from published_version where package_id = ? and version = ? and revision = ? for `+lockStrength,
+		packageId, version, revision)
+	if err != nil {
+		return fmt.Errorf("failed to lock version: %w", err)
+	}
+	_, err = tx.Exec(`
+		select 1 from published_version v
+		inner join published_version_reference r
+		on r.reference_id = v.package_id and r.reference_version = v.version and r.reference_revision = v.revision
+		where r.package_id = ? and r.version = ? and r.revision = ?
+		order by v.package_id, v.version, v.revision
+		for key share of v`, packageId, version, revision)
+	if err != nil {
+		return fmt.Errorf("failed to lock referenced versions: %w", err)
+	}
+	return nil
+}
+
+func mapOperationGroupUniqueViolation(err error, groupName string) error {
+	pgErr, ok := err.(pg.Error)
+	if !ok || pgErr.Field('C') != uniqueViolationSQLState {
+		return err
+	}
+	switch pgErr.Field('n') {
+	case "operation_group_pkey", "operation_group_group_id_key":
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.OperationGroupAlreadyExists,
+			Message: exception.OperationGroupAlreadyExistsMsg,
+			Params:  map[string]interface{}{"groupName": groupName},
+		}
+	}
+	return err
+}
+
+func insertGroupedOperations(tx *pg.Tx, groupedOperations []entity.GroupedOperationEntity) error {
+	if len(groupedOperations) == 0 {
+		return nil
+	}
+	_, err := tx.Model(&groupedOperations).Insert()
+	if err != nil {
+		return fmt.Errorf("failed to insert grouped operations: %w", err)
+	}
+	return nil
+}
+
+// replaceAutoGroupOperations replaces the members of the auto group with the operations that its rule selects in the
+// version and marks the group as calculated.
+func replaceAutoGroupOperations(tx *pg.Tx, group *entity.OperationGroupEntity) error {
+	operations, err := getOperationExtensions(tx, group.PackageId, group.Version, group.Revision, []string{group.ApiType})
+	if err != nil {
+		return fmt.Errorf("failed to get operation extensions: %w", err)
+	}
+	_, err = tx.Exec(`delete from grouped_operation where group_id = ?`, group.GroupId)
+	if err != nil {
+		return fmt.Errorf("failed to delete grouped operations: %w", err)
+	}
+	err = insertGroupedOperations(tx, entity.MakeAutoGroupOperationEntities([]entity.OperationGroupEntity{*group}, operations))
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`update operation_group set calculated = true where group_id = ?`, group.GroupId)
+	if err != nil {
+		return fmt.Errorf("failed to mark operation group as calculated: %w", err)
+	}
+	group.Calculated = true
+	return nil
+}
+
+func deleteOperationGroupTransformedDocuments(tx *pg.Tx, groupId string) error {
+	_, err := tx.Exec(`delete from transformed_content_data where group_id = ?`, groupId)
+	if err != nil {
+		return fmt.Errorf("failed to delete transformed documents of operation group: %w", err)
+	}
+	return nil
 }
 
 func (o operationRepositoryImpl) DeleteOperationGroup(ctx context.Context, ent *entity.OperationGroupEntity) error {
 	return o.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		_, err := tx.Model(ent).WherePK().Delete()
+		err := lockGroupedOperationVersions(tx, ent.PackageId, ent.Version, ent.Revision, "KEY SHARE")
+		if err != nil {
+			return err
+		}
+		_, err = tx.Model(ent).WherePK().Delete()
 		if err != nil {
 			return err
 		}
@@ -1016,42 +1102,101 @@ func (o operationRepositoryImpl) DeleteOperationGroup(ctx context.Context, ent *
 	})
 }
 
-func (o operationRepositoryImpl) UpdateOperationGroup(ctx context.Context, oldGroupEntity *entity.OperationGroupEntity, newGroupEntity *entity.OperationGroupEntity, newTemplateEntity *entity.OperationGroupTemplateEntity, newGroupedOperations *[]entity.GroupedOperationEntity) error {
+func (o operationRepositoryImpl) UpdateOperationGroup(ctx context.Context, oldGroupEntity *entity.OperationGroupEntity, newGroupEntity *entity.OperationGroupEntity, newTemplateEntity *entity.OperationGroupTemplateEntity, newGroupedOperations *[]entity.GroupedOperationEntity, ruleProvided bool) error {
 	return o.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
-		//update to operation_group.group_id also updates grouped_operation.group_id
-		_, err := tx.Model(newGroupEntity).
-			Where("group_id = ?", oldGroupEntity.GroupId).
-			Set("group_name = ?group_name").
-			Set("group_id = ?group_id").
-			Set("description = ?description").
-			Set("template_checksum = ?template_checksum").
-			Set("template_filename = ?template_filename").
-			Update()
-		if err != nil {
-			return err
-		}
-		err = o.saveOperationGroupTemplate(tx, newTemplateEntity)
-		if err != nil {
-			return err
-		}
-		err = o.cleanupOperationGroupTemplate(tx, oldGroupEntity.TemplateChecksum)
-		if err != nil {
-			return err
-		}
-		if newGroupedOperations == nil {
-			return nil
-		}
-		_, err = tx.Exec(`delete from grouped_operation where group_id = ?`, newGroupEntity.GroupId)
-		if err != nil {
-			return err
-		}
-		if len(*newGroupedOperations) > 0 {
-			_, err = tx.Model(newGroupedOperations).Insert()
+		renamed := newGroupEntity.GroupName != oldGroupEntity.GroupName
+		// Any update can trigger recalculation if the Auto group has not been calculated yet.
+		if renamed || ruleProvided || newGroupedOperations != nil || oldGroupEntity.GroupType == view.OperationGroupTypeAuto {
+			err := lockGroupedOperationVersions(tx, newGroupEntity.PackageId, newGroupEntity.Version, newGroupEntity.Revision, "KEY SHARE")
 			if err != nil {
 				return err
 			}
 		}
-		return nil
+		//a rename changes the key that grouped operations refer to, any other update keeps their key share locks compatible
+		lockStrength := "NO KEY UPDATE"
+		if renamed {
+			lockStrength = "UPDATE"
+		}
+		currentGroupEntity := new(entity.OperationGroupEntity)
+		err := tx.Model(currentGroupEntity).
+			Where("group_id = ?", oldGroupEntity.GroupId).
+			For(lockStrength).
+			Select()
+		if err != nil {
+			if err == pg.ErrNoRows {
+				return &exception.CustomError{
+					Status:  http.StatusNotFound,
+					Code:    exception.OperationGroupNotFound,
+					Message: exception.OperationGroupNotFoundMsg,
+					Params:  map[string]interface{}{"groupName": oldGroupEntity.GroupName},
+				}
+			}
+			return err
+		}
+		if newGroupEntity.Description == oldGroupEntity.Description {
+			newGroupEntity.Description = currentGroupEntity.Description
+		}
+		if newTemplateEntity == nil && newGroupEntity.TemplateChecksum == oldGroupEntity.TemplateChecksum {
+			newGroupEntity.TemplateChecksum = currentGroupEntity.TemplateChecksum
+			newGroupEntity.TemplateFilename = currentGroupEntity.TemplateFilename
+		}
+		if !ruleProvided {
+			newGroupEntity.Rule = currentGroupEntity.Rule
+		}
+		newGroupEntity.Calculated = currentGroupEntity.Calculated
+		*oldGroupEntity = *currentGroupEntity
+
+		calculationRequired := currentGroupEntity.GroupType == view.OperationGroupTypeAuto && (ruleProvided || !currentGroupEntity.Calculated)
+		ruleChanged := ruleProvided && !reflect.DeepEqual(newGroupEntity.Rule, currentGroupEntity.Rule)
+		edited := renamed || ruleChanged || newTemplateEntity != nil || newGroupedOperations != nil ||
+			newGroupEntity.Description != currentGroupEntity.Description ||
+			newGroupEntity.TemplateChecksum != currentGroupEntity.TemplateChecksum ||
+			newGroupEntity.TemplateFilename != currentGroupEntity.TemplateFilename
+		if !edited && !calculationRequired {
+			return nil
+		}
+
+		if edited {
+			query := tx.Model(newGroupEntity).
+				Where("group_id = ?", oldGroupEntity.GroupId).
+				Set("description = ?description").
+				Set("template_checksum = ?template_checksum").
+				Set("template_filename = ?template_filename").
+				Set("rule = ?rule")
+			if renamed {
+				//update to operation_group.group_id also updates grouped_operation.group_id
+				query.Set("group_name = ?group_name").
+					Set("group_id = ?group_id")
+			}
+			_, err = query.Update()
+			if err != nil {
+				return mapOperationGroupUniqueViolation(err, newGroupEntity.GroupName)
+			}
+			err = o.saveOperationGroupTemplate(tx, newTemplateEntity)
+			if err != nil {
+				return err
+			}
+			err = o.cleanupOperationGroupTemplate(tx, oldGroupEntity.TemplateChecksum)
+			if err != nil {
+				return err
+			}
+		}
+		if calculationRequired {
+			err = replaceAutoGroupOperations(tx, newGroupEntity)
+			if err != nil {
+				return err
+			}
+		} else if newGroupedOperations != nil {
+			_, err = tx.Exec(`delete from grouped_operation where group_id = ?`, newGroupEntity.GroupId)
+			if err != nil {
+				return err
+			}
+			err = insertGroupedOperations(tx, *newGroupedOperations)
+			if err != nil {
+				return err
+			}
+		}
+		return deleteOperationGroupTransformedDocuments(tx, newGroupEntity.GroupId)
 	})
 }
 
@@ -1118,7 +1263,7 @@ func (o operationRepositoryImpl) CalculateOperationGroups(ctx context.Context, p
 func (o operationRepositoryImpl) GetVersionOperationGroups(ctx context.Context, packageId string, version string, revision int) ([]entity.OperationGroupCountEntity, error) {
 	var result []entity.OperationGroupCountEntity
 	operationGroupCountQuery := `
-	select og.package_id, og.version, og.revision, og.api_type, og.group_name, og.autogenerated, og.description,
+	select og.package_id, og.version, og.revision, og.api_type, og.group_type, og.group_name, og.description, og.rule, og.calculated,
 	(select count(*) from grouped_operation where group_id = og.group_id) operations_count,
 	og.template_filename export_template_filename
 	from operation_group og
@@ -1135,7 +1280,7 @@ func (o operationRepositoryImpl) GetVersionOperationGroups(ctx context.Context, 
 	return result, nil
 }
 
-func (o operationRepositoryImpl) GetGroupedOperations(ctx context.Context, packageId string, version string, revision int, operationType string, groupName string, searchReq view.OperationListReq) ([]entity.OperationRichEntity, error) {
+func (o operationRepositoryImpl) GetGroupedOperations(ctx context.Context, packageId string, version string, revision int, operationType string, groupId string, searchReq view.OperationListReq) ([]entity.OperationRichEntity, error) {
 	var result []entity.OperationRichEntity
 	query := o.cp.GetConnection().WithContext(ctx).Model(&result).
 		ColumnExpr("operation.*")
@@ -1170,26 +1315,14 @@ func (o operationRepositoryImpl) GetGroupedOperations(ctx context.Context, packa
 		//todo try to replace this 'not in' condition with join
 		query.Where(`operation.operation_id not in (
 			select operation_id from grouped_operation go
-			inner join operation_group og
-			on go.group_id = og.group_id
-			and og.package_id = ?
-			and og.version = ?
-			and og.revision = ?
-			and og.api_type = ?
-			and og.group_name = ?
-			where go.package_id = operation.package_id
+			where go.group_id = ?
+			and go.package_id = operation.package_id
 			and go.version = operation.version
 			and go.revision = operation.revision
-		)`, packageId, version, revision, operationType, groupName)
+		)`, groupId)
 	} else {
-		query.Join(`inner join operation_group og`).
-			JoinOn("og.package_id = ?", packageId).
-			JoinOn("og.version = ?", version).
-			JoinOn("og.revision = ?", revision).
-			JoinOn("og.api_type = ?", operationType).
-			JoinOn("og.group_name = ?", groupName).
-			Join("inner join grouped_operation go").
-			JoinOn("go.group_id = og.group_id").
+		query.Join("inner join grouped_operation go").
+			JoinOn("go.group_id = ?", groupId).
 			JoinOn("go.package_id = operation.package_id").
 			JoinOn("go.version = operation.version").
 			JoinOn("go.revision = operation.revision").
@@ -1273,6 +1406,30 @@ func (o operationRepositoryImpl) GetGroupedOperations(ctx context.Context, packa
 		if err == pg.ErrNoRows {
 			return nil, nil
 		}
+		return nil, err
+	}
+	return result, nil
+}
+
+func (o operationRepositoryImpl) GetOperationExtensions(ctx context.Context, packageId string, version string, revision int, apiTypes []string) ([]entity.OperationExtensionsEntity, error) {
+	return getOperationExtensions(o.cp.GetConnection().WithContext(ctx), packageId, version, revision, apiTypes)
+}
+
+func getOperationExtensions(conn orm.DB, packageId string, version string, revision int, apiTypes []string) ([]entity.OperationExtensionsEntity, error) {
+	var result []entity.OperationExtensionsEntity
+	operationExtensionsQuery := versionWithRefsCTE + `
+	select o.package_id, o.version, o.revision, o.operation_id, o.type, o.custom_tags
+	from operation o
+	inner join versions v
+	on o.package_id = v.package_id
+	and o.version = v.version
+	and o.revision = v.revision
+	where o.type in (?)`
+	_, err := conn.Query(&result, operationExtensionsQuery,
+		packageId, version, revision,
+		packageId, version, revision,
+		pg.In(apiTypes))
+	if err != nil {
 		return nil, err
 	}
 	return result, nil

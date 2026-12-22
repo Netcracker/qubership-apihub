@@ -258,7 +258,6 @@ func main() {
 
 	packageVersionEnrichmentService := service.NewPackageVersionEnrichmentService(publishedRepository)
 	activityTrackingService := service.NewActivityTrackingService(activityTrackingRepository, publishedRepository, userService)
-	operationService := service.NewOperationService(operationRepository, publishedRepository, packageVersionEnrichmentService)
 	roleService := service.NewRoleService(roleRepository, userService, activityTrackingService, publishedRepository, apihubApiKeyRepository)
 	ptHandler := service.NewPackageTransitionHandler(transitionRepository)
 	publishNotificationService := service.NewPublishNotificationService(olricProvider)
@@ -266,6 +265,7 @@ func main() {
 	portalService := service.NewPortalService(basePath, publishedService, publishedRepository)
 
 	operationGroupService := service.NewOperationGroupService(operationRepository, publishedRepository, exportRepository, packageVersionEnrichmentService, activityTrackingService, publishedService, systemInfoService)
+	operationService := service.NewOperationService(operationRepository, publishedRepository, packageVersionEnrichmentService, operationGroupService)
 	ddlContractServiceForVersion := service.NewDDLContractService(ddlContractRepository, publishedRepository, packageVersionEnrichmentService)
 	mcpContractServiceForVersion := service.NewMCPContractService(mcpContractRepository, publishedRepository, packageVersionEnrichmentService)
 	versionService := service.NewVersionService(favoritesRepository, publishedRepository, publishedService, operationRepository, exportRepository, operationService, activityTrackingService, systemInfoService, packageVersionEnrichmentService, portalService, versionCleanupRepository, operationGroupService, monitoringService, roleService, ddlContractServiceForVersion, mcpContractServiceForVersion)
@@ -280,7 +280,7 @@ func main() {
 
 	packageExportConfigService := service.NewPackageExportConfigService(packageExportConfigRepository, packageService)
 
-	exportService := service.NewExportService(exportRepository, buildService, packageExportConfigService)
+	exportService := service.NewExportService(exportRepository, buildService, packageExportConfigService, operationGroupService)
 
 	buildResultService := service.NewBuildResultService(buildResultRepository, buildRepository, publishedRepository, systemInfoService, minioStorageService, publishedService, exportService)
 	versionService.SetBuildService(buildService)
@@ -298,7 +298,7 @@ func main() {
 	}
 
 	transitionService := service.NewTransitionService(transitionRepository, publishedRepository, systemInfoService)
-	transformationService := service.NewTransformationService(publishedRepository, operationRepository, packageVersionEnrichmentService)
+	transformationService := service.NewTransformationService(publishedRepository, operationRepository, packageVersionEnrichmentService, operationGroupService)
 
 	zeroDayAdminService := service.NewZeroDayAdminService(userService, roleService, usersRepository, systemInfoService)
 
@@ -379,14 +379,14 @@ func main() {
 	jwtPubKeyController := controller.NewJwtPubKeyController(responder, authenticator)
 	logoutController := controller.NewLogoutController(tokenRevocationService, systemInfoService, responder)
 	operationController := controller.NewOperationController(roleService, operationService, buildService, monitoringService, ptHandler, responder)
-	operationGroupController := controller.NewOperationGroupController(roleService, operationGroupService, versionService, systemInfoService, packageService, responder)
+	operationGroupController := controller.NewOperationGroupController(roleService, operationGroupService, versionService, systemInfoService, packageService, ptHandler, responder)
 	searchController := controller.NewSearchController(operationService, versionService, monitoringService, ddlContractService, mcpContractService, roleService, responder)
 	dataMigrationController := mController.NewTempMigrationController(dbMigrationService, responder)
 	activityTrackingController := controller.NewActivityTrackingController(activityTrackingService, roleService, ptHandler, responder)
 	comparisonController := controller.NewComparisonController(operationService, versionService, buildService, roleService, comparisonService, monitoringService, ptHandler, responder)
 	transitionController := controller.NewTransitionController(transitionService, responder)
 	businessMetricController := controller.NewBusinessMetricController(businessMetricService, excelService, responder)
-	transformationController := controller.NewTransformationController(roleService, buildService, versionService, transformationService, operationGroupService, responder)
+	transformationController := controller.NewTransformationController(roleService, buildService, versionService, transformationService, operationGroupService, ptHandler, responder)
 	minioStorageController := controller.NewMinioStorageController(minioStorageCreds, minioStorageService, responder)
 	personalAccessTokenController := controller.NewPersonalAccessTokenController(personalAccessTokenService, responder)
 	packageExportConfigController := controller.NewPackageExportConfigController(roleService, packageExportConfigService, ptHandler, responder)
@@ -508,6 +508,7 @@ func main() {
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/operations/{operationId}/deprecatedItems", authenticator.Secure(operationController.GetOperationDeprecatedItems)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/deprecated/summary", authenticator.Secure(operationController.GetDeprecatedOperationsSummary)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/operations/{operationId}/changes/summary", authenticator.Secure(operationController.GetOperationChangesSummary)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/packages/{packageId}/versions/{version}/operations/extensions", authenticator.Secure(operationController.GetOperationExtensions)).Methods(http.MethodGet)
 
 	// DDL Contract routes.
 	// Static sub-routes (changes, export/*) are registered before the {ddlEntityId} wildcard
@@ -547,11 +548,16 @@ func main() {
 	r.HandleFunc("/api/v4/packages/{packageId}/activity", authenticator.Secure(activityTrackingController.GetActivityHistoryForPackage)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v4/activity", authenticator.Secure(activityTrackingController.GetActivityHistory)).Methods(http.MethodGet)
 
-	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups", authenticator.Secure(operationGroupController.CreateOperationGroup)).Methods(http.MethodPost)
-	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.DeleteOperationGroup)).Methods(http.MethodDelete)
-	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.GetGroupedOperations)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.UpdateOperationGroup)).Methods(http.MethodPatch)
-	r.HandleFunc("/api/v1/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/template", authenticator.Secure(operationGroupController.GetGroupExportTemplate)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups", authenticator.Secure(operationGroupController.CreateOperationGroup_deprecated)).Methods(http.MethodPost)                       //deprecated
+	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.DeleteOperationGroup_deprecated)).Methods(http.MethodDelete)         //deprecated
+	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.GetGroupedOperations_deprecated)).Methods(http.MethodGet)            //deprecated
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}", authenticator.Secure(operationGroupController.UpdateOperationGroup_deprecated)).Methods(http.MethodPatch)          //deprecated
+	r.HandleFunc("/api/v1/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/template", authenticator.Secure(operationGroupController.GetGroupExportTemplate_deprecated)).Methods(http.MethodGet) //deprecated
+	r.HandleFunc("/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}", authenticator.Secure(operationGroupController.CreateOperationGroup)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}", authenticator.Secure(operationGroupController.DeleteOperationGroup)).Methods(http.MethodDelete)
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/operations", authenticator.Secure(operationGroupController.GetGroupedOperations)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}", authenticator.Secure(operationGroupController.UpdateOperationGroup)).Methods(http.MethodPatch)
+	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/template", authenticator.Secure(operationGroupController.GetGroupExportTemplate)).Methods(http.MethodGet)
 
 	r.HandleFunc("/playground/proxy", authenticator.SecureProxy(playgroundProxyController.Proxy))
 
@@ -598,10 +604,13 @@ func main() {
 	r.Path("/metrics").Handler(promhttp.Handler())
 	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/build/groups/{groupName}/buildType/{buildType}", authenticator.Secure(transformationController.TransformDocuments_deprecated_2)).Methods(http.MethodPost)             //deprecated
 	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/export/groups/{groupName}/buildType/{buildType}", authenticator.Secure(exportController.ExportOperationGroupAsOpenAPIDocuments_deprecated_2)).Methods(http.MethodGet) //deprecated
-	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/documents", authenticator.Secure(transformationController.GetDataForDocumentsTransformation)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/documents", authenticator.Secure(transformationController.GetDataForDocumentsTransformation_deprecated)).Methods(http.MethodGet)                   //deprecated
+	r.HandleFunc("/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/documents", authenticator.Secure(transformationController.GetDataForDocumentsTransformation)).Methods(http.MethodGet)
 
-	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/publish", authenticator.Secure(operationGroupController.StartOperationGroupPublish)).Methods(http.MethodPost)
-	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/publish/{publishId}/status", authenticator.Secure(operationGroupController.GetOperationGroupPublishStatus)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/publish", authenticator.Secure(operationGroupController.StartOperationGroupPublish_deprecated)).Methods(http.MethodPost)                       //deprecated
+	r.HandleFunc("/api/v3/packages/{packageId}/versions/{version}/{apiType}/groups/{groupName}/publish/{publishId}/status", authenticator.Secure(operationGroupController.GetOperationGroupPublishStatus_deprecated)).Methods(http.MethodGet) //deprecated
+	r.HandleFunc("/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish", authenticator.Secure(operationGroupController.StartOperationGroupPublish)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v4/packages/{packageId}/versions/{version}/{apiType}/groups/{groupType}/{groupName}/publish/{publishId}/status", authenticator.Secure(operationGroupController.GetOperationGroupPublishStatus)).Methods(http.MethodGet)
 
 	r.HandleFunc("/api/v2/businessMetrics", authenticator.Secure(businessMetricController.GetBusinessMetrics)).Methods(http.MethodGet)
 

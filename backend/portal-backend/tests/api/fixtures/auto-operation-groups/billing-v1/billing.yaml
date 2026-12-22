@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Billing
+  version: "1.0"
+paths:
+  /api/payments/list:
+    get:
+      summary: List billing payments
+      x-owner: accounting
+      responses:
+        "200":
+          description: OK
+  /api/invoices/list:
+    get:
+      summary: List billing invoices
+      x-owner: billing
+      responses:
+        "200":
+          description: OK

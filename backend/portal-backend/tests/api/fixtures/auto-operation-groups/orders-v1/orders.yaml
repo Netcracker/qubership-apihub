@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: Orders
+  version: "1.0"
+paths:
+  /api/payments/list:
+    get:
+      summary: List payments
+      x-owner: billing
+      x-priority: 1
+      responses:
+        "200":
+          description: OK
+  /api/payments/refunds:
+    get:
+      summary: List refunds
+      deprecated: true
+      x-owner:
+        - orders
+        - billing
+      x-details: refunds
+      responses:
+        "200":
+          description: OK
+  /api/orders/list:
+    get:
+      summary: List orders
+      x-owner: orders
+      x-details:
+        team: orders
+      x-tags:
+        - api
+      x-codes:
+        - "200"
+        - true
+      x-nulls:
+        - a
+        - null
+      responses:
+        "200":
+          description: OK
+  /api/orders/status:
+    get:
+      summary: Get order status
+      x-codes:
+        - 200
+        - "404"
+      x-tags: []
+      x-empty: []
+      responses:
+        "200":
+          description: OK

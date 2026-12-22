@@ -33,6 +33,7 @@ type BuildConfig struct {
 	ServiceName                  string                  `json:"serviceName,omitempty"`
 	ApiType                      string                  `json:"apiType,omitempty"`   //for operation group
 	GroupName                    string                  `json:"groupName,omitempty"` //for operation group
+	GroupType                    OperationGroupType      `json:"groupType,omitempty"` //for operation group
 	Format                       string                  `json:"format,omitempty"`    //for operation group
 	ExternalMetadata             map[string]interface{}  `json:"externalMetadata,omitempty"`
 	ValidationRulesSeverity      ValidationRulesSeverity `json:"validationRulesSeverity,omitempty"`
@@ -175,12 +176,13 @@ type ChangelogBuildSearchRequest struct {
 }
 
 type DocumentGroupBuildSearchRequest struct {
-	PackageId string    `json:"packageId"`
-	Version   string    `json:"version"`
-	BuildType BuildType `json:"buildType"`
-	Format    string    `json:"format"`
-	ApiType   string    `json:"apiType"`
-	GroupName string    `json:"groupName"`
+	PackageId string             `json:"packageId"`
+	Version   string             `json:"version"`
+	BuildType BuildType          `json:"buildType"`
+	Format    string             `json:"format"`
+	ApiType   string             `json:"apiType"`
+	GroupName string             `json:"groupName"`
+	GroupType OperationGroupType `json:"groupType"`
 }
 
 type BuildView struct {

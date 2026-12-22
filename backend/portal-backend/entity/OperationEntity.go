@@ -1,7 +1,10 @@
 package entity
 
 import (
+	"bytes"
 	"encoding/json"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/iancoleman/orderedmap"
@@ -31,6 +34,62 @@ type OperationEntity struct {
 	ApiAudience               string                 `pg:"api_audience, type:varchar, use_zero"`
 	DocumentId                string                 `pg:"document_id, type:varchar"`
 	VersionInternalDocumentId string                 `pg:"version_internal_document_id, type:varchar"`
+}
+
+type OperationExtensionsEntity struct {
+	tableName struct{} `pg:"operation, alias:operation"`
+
+	PackageId   string                   `pg:"package_id, type:varchar"`
+	Version     string                   `pg:"version, type:varchar"`
+	Revision    int                      `pg:"revision, type:integer"`
+	OperationId string                   `pg:"operation_id, type:varchar"`
+	ApiType     string                   `pg:"type, type:varchar"`
+	Extensions  OperationExtensionValues `pg:"custom_tags, type:jsonb"`
+}
+
+// OperationExtensionValues holds the values of the "x-" custom tags of one operation as strings. An extension whose
+// value cannot be compared with strings, such as an object, is present without values.
+type OperationExtensionValues map[string][]string
+
+func (e *OperationExtensionValues) UnmarshalJSON(data []byte) error {
+	//numbers keep the notation they have in the JSON
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var customTags map[string]interface{}
+	err := decoder.Decode(&customTags)
+	if err != nil {
+		return err
+	}
+	*e = make(OperationExtensionValues)
+	for name, value := range customTags {
+		if strings.HasPrefix(name, view.OperationExtensionPrefix) {
+			(*e)[name] = makeExtensionValues(value)
+		}
+	}
+	return nil
+}
+
+// makeExtensionValues returns nil unless the value is a string, a number, a boolean, or an array of these types in any
+// mix. An empty array has no values, so it returns an empty slice.
+func makeExtensionValues(value interface{}) []string {
+	elements, isArray := value.([]interface{})
+	if !isArray {
+		elements = []interface{}{value}
+	}
+	values := make([]string, 0, len(elements))
+	for _, element := range elements {
+		switch element := element.(type) {
+		case string:
+			values = append(values, element)
+		case json.Number:
+			values = append(values, element.String())
+		case bool:
+			values = append(values, strconv.FormatBool(element))
+		default:
+			return nil
+		}
+	}
+	return values
 }
 
 type OperationsTypeCountEntity struct {
@@ -207,7 +266,7 @@ type ChangelogSearchQueryEntity struct {
 	Limit            int      `pg:"limit, type:integer, use_zero"`
 	Offset           int      `pg:"offset, type:integer, use_zero"`
 	EmptyGroup       bool     `pg:"-"`
-	Group            string   `pg:"-"`
+	GroupId          string   `pg:"-"`
 	GroupPackageId   string   `pg:"-"`
 	GroupVersion     string   `pg:"-"`
 	GroupRevision    int      `pg:"-"`
@@ -283,14 +342,6 @@ func MakeOperationView(operationEnt OperationRichEntity) interface{} {
 		return asyncapiOperationView
 	}
 	return MakeCommonOperationView(&operationEnt.OperationEntity)
-}
-
-func MakeOperationIdsSlice(operationEnt []OperationRichEntity) []string {
-	operationIds := make([]string, 0, len(operationEnt))
-	for _, entity := range operationEnt {
-		operationIds = append(operationIds, entity.OperationId)
-	}
-	return operationIds
 }
 
 func MakeCommonOperationView(operationEnt *OperationEntity) view.OperationListView {

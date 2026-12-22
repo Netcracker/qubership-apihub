@@ -283,6 +283,19 @@ type OperationTags struct {
 	Tags []string `json:"tags"`
 }
 
+const OperationExtensionPrefix = "x-"
+
+type OperationExtensions struct {
+	Extensions []OperationExtension `json:"extensions"`
+}
+
+type OperationExtension struct {
+	ApiType        string   `json:"apiType"`
+	Name           string   `json:"name"`
+	ValuesListable bool     `json:"valuesListable"`
+	Values         []string `json:"values"`
+}
+
 type Operations struct {
 	Operations []interface{}                `json:"operations"`
 	Packages   map[string]PackageVersionRef `json:"packages,omitempty"`
@@ -421,6 +434,8 @@ type OperationListReq struct {
 	DocumentSlug     string
 	EmptyGroup       bool
 	Group            string
+	GroupType        OperationGroupType
+	GroupId          string
 	OnlyAddable      bool
 	RefPackageId     string
 	CustomTagKey     string
@@ -444,6 +459,8 @@ type DeprecatedOperationListReq struct {
 	EmptyTag               bool
 	EmptyGroup             bool
 	Group                  string
+	GroupType              OperationGroupType
+	GroupId                string
 	ApiAudience            string
 	AsyncapiChannel        string
 	AsyncapiProtocol       string
@@ -476,6 +493,7 @@ type VersionChangesReq struct {
 	Offset                   int
 	EmptyGroup               bool
 	Group                    string
+	GroupType                OperationGroupType
 	Severities               []string
 	ApiAudience              string
 	AsyncapiChannel          string
@@ -501,6 +519,7 @@ type DocumentsForTransformationFilterReq struct {
 	Limit                  int
 	Offset                 int
 	FilterByOperationGroup string
+	OperationGroupType     OperationGroupType
 }
 
 type CalculationProcessStatus struct {

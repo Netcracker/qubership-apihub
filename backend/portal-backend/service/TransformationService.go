@@ -15,11 +15,12 @@ type TransformationService interface {
 }
 
 func NewTransformationService(publishedRepo repository.PublishedRepository, operationRepo repository.OperationRepository,
-	packageVersionEnrichmentService PackageVersionEnrichmentService) TransformationService {
+	packageVersionEnrichmentService PackageVersionEnrichmentService, operationGroupService OperationGroupService) TransformationService {
 	return &transformationServiceImpl{
 		publishedRepo:                   publishedRepo,
 		operationRepo:                   operationRepo,
 		packageVersionEnrichmentService: packageVersionEnrichmentService,
+		operationGroupService:           operationGroupService,
 	}
 }
 
@@ -27,6 +28,7 @@ type transformationServiceImpl struct {
 	publishedRepo                   repository.PublishedRepository
 	operationRepo                   repository.OperationRepository
 	packageVersionEnrichmentService PackageVersionEnrichmentService
+	operationGroupService           OperationGroupService
 }
 
 func (t transformationServiceImpl) GetDataForDocumentsTransformation(ctx context.Context, packageId, version string, filterReq view.DocumentsForTransformationFilterReq) (interface{}, error) {
@@ -43,30 +45,32 @@ func (t transformationServiceImpl) GetDataForDocumentsTransformation(ctx context
 		}
 	}
 
+	existingGroup, err := t.operationGroupService.GetOperationGroupForVersion(ctx, versionEnt, filterReq.ApiType, filterReq.OperationGroupType, filterReq.FilterByOperationGroup)
+	if err != nil {
+		return nil, err
+	}
+	if filterReq.OperationGroupType != "" {
+		err = checkOperationGroupCalculated(existingGroup)
+		if err != nil {
+			return nil, err
+		}
+	}
 	searchQuery := entity.ContentForDocumentsTransformationSearchQueryEntity{
 		Limit:               filterReq.Limit,
 		Offset:              filterReq.Offset,
 		DocumentTypesFilter: view.GetDocumentTypesForApiType(filterReq.ApiType),
-		OperationGroup:      view.MakeOperationGroupId(packageId, versionEnt.Version, versionEnt.Revision, filterReq.ApiType, filterReq.FilterByOperationGroup),
-	}
-	existingGroup, err := t.operationRepo.GetOperationGroup(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, filterReq.ApiType, filterReq.FilterByOperationGroup)
-	if err != nil {
-		return nil, err
-	}
-	if existingGroup == nil {
-		return nil, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": filterReq.FilterByOperationGroup},
-		}
+		OperationGroup:      existingGroup.GroupId,
 	}
 
-	operationByGroupEnts, err := t.operationRepo.GetGroupedOperations(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, filterReq.ApiType, filterReq.FilterByOperationGroup, view.OperationListReq{})
+	operationByGroupEnts, err := t.operationRepo.GetGroupedOperations(ctx, versionEnt.PackageId, versionEnt.Version, versionEnt.Revision, filterReq.ApiType, existingGroup.GroupId, view.OperationListReq{})
 	if err != nil {
 		return nil, err
 	}
-	operationIdsByGroupName := entity.MakeOperationIdsSlice(operationByGroupEnts)
+	groupOperationIdsByVersion := make(map[string][]string)
+	for _, operation := range operationByGroupEnts {
+		versionKey := view.MakePackageRefKey(operation.PackageId, operation.Version, operation.Revision)
+		groupOperationIdsByVersion[versionKey] = append(groupOperationIdsByVersion[versionKey], operation.OperationId)
+	}
 	versionDocuments := make([]view.DocumentForTransformationView, 0)
 	content, err := t.publishedRepo.GetVersionRevisionContentForDocumentsTransformation(ctx, packageId, versionEnt.Version, versionEnt.Revision, searchQuery)
 	if err != nil {
@@ -76,8 +80,9 @@ func (t transformationServiceImpl) GetDataForDocumentsTransformation(ctx context
 	packageVersions := make(map[string][]string, 0)
 
 	for _, versionDocumentEnt := range content {
+		versionKey := view.MakePackageRefKey(versionDocumentEnt.ContentPackageId, versionDocumentEnt.Version, versionDocumentEnt.Revision)
 		transformationView := *entity.MakeDocumentForTransformationView(&versionDocumentEnt)
-		transformationView.IncludedOperationIds = getCommonOperationFromGroupAndDocumentOperations(operationIdsByGroupName, transformationView)
+		transformationView.IncludedOperationIds = getCommonOperationFromGroupAndDocumentOperations(groupOperationIdsByVersion[versionKey], transformationView)
 		versionDocuments = append(versionDocuments, transformationView)
 
 		packageVersions[versionDocumentEnt.ContentPackageId] =
@@ -92,11 +97,11 @@ func (t transformationServiceImpl) GetDataForDocumentsTransformation(ctx context
 	return &view.DocumentsForTransformationView{Documents: versionDocuments, Packages: packagesRefs}, nil
 }
 
-func getCommonOperationFromGroupAndDocumentOperations(operationIdsByGroupName []string, document view.DocumentForTransformationView) []string {
+func getCommonOperationFromGroupAndDocumentOperations(groupOperationIds []string, document view.DocumentForTransformationView) []string {
 	commonOperations := make([]string, 0)
 	hash := make(map[string]struct{})
 
-	for _, v := range operationIdsByGroupName {
+	for _, v := range groupOperationIds {
 		hash[v] = struct{}{}
 	}
 

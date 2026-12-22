@@ -983,7 +983,7 @@ func (p packageServiceImpl) RecalculateOperationGroups(ctx context.Context, pack
 			Params:  map[string]interface{}{"packageId": packageId},
 		}
 	}
-	err = p.publishedRepo.RecalculatePackageOperationGroups(ctx, packageEnt.Id, view.MakePackageGroupingPrefixRegex(packageEnt.RestGroupingPrefix), secctx.GetUserId(ctx))
+	err = p.publishedRepo.RecalculatePackageOperationGroups(ctx, packageEnt.Id, view.MakePackageGroupingPrefixRegex(packageEnt.RestGroupingPrefix))
 	if err != nil {
 		return err
 	}

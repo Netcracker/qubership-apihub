@@ -76,12 +76,13 @@ type ChangelogBuildSearchQueryEntity struct {
 }
 
 type DocumentGroupBuildSearchQueryEntity struct {
-	PackageId string         `pg:"package_id, type:varchar, use_zero"`
-	Version   string         `pg:"version, type:varchar, use_zero"`
-	BuildType view.BuildType `pg:"build_type, type:varchar, use_zero"`
-	Format    string         `pg:"format, type:varchar, use_zero"`
-	ApiType   string         `pg:"api_type, type:varchar, use_zero"`
-	GroupName string         `pg:"group_name, type:varchar, use_zero"`
+	PackageId string                  `pg:"package_id, type:varchar, use_zero"`
+	Version   string                  `pg:"version, type:varchar, use_zero"`
+	BuildType view.BuildType          `pg:"build_type, type:varchar, use_zero"`
+	Format    string                  `pg:"format, type:varchar, use_zero"`
+	ApiType   string                  `pg:"api_type, type:varchar, use_zero"`
+	GroupName string                  `pg:"group_name, type:varchar, use_zero"`
+	GroupType view.OperationGroupType `pg:"group_type, type:varchar, use_zero"`
 }
 
 func MakeBuildView(buildEnt *BuildEntity) *view.BuildView {

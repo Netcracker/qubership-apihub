@@ -14,11 +14,12 @@ import (
 
 type TransformationController interface {
 	TransformDocuments_deprecated_2(w http.ResponseWriter, r *http.Request) //deprecated
+	GetDataForDocumentsTransformation_deprecated(w http.ResponseWriter, r *http.Request)
 	GetDataForDocumentsTransformation(w http.ResponseWriter, r *http.Request)
 }
 
-func NewTransformationController(roleService service.RoleService, buildService service.BuildService, versionService service.VersionService, transformationService service.TransformationService, operationGroupService service.OperationGroupService, responder responder.Responder) TransformationController {
-	return transformationControllerImpl{roleService: roleService, buildService: buildService, versionService: versionService, transformationService: transformationService, operationGroupService: operationGroupService, responder: responder}
+func NewTransformationController(roleService service.RoleService, buildService service.BuildService, versionService service.VersionService, transformationService service.TransformationService, operationGroupService service.OperationGroupService, ptHandler service.PackageTransitionHandler, responder responder.Responder) TransformationController {
+	return transformationControllerImpl{roleService: roleService, buildService: buildService, versionService: versionService, transformationService: transformationService, operationGroupService: operationGroupService, ptHandler: ptHandler, responder: responder}
 }
 
 type transformationControllerImpl struct {
@@ -27,6 +28,7 @@ type transformationControllerImpl struct {
 	versionService        service.VersionService
 	transformationService service.TransformationService
 	operationGroupService service.OperationGroupService
+	ptHandler             service.PackageTransitionHandler
 	responder             responder.Responder
 }
 
@@ -113,20 +115,22 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 		return
 	}
 
-	exists, err := t.operationGroupService.CheckOperationGroupExists(ctx, packageId, versionName, apiType, groupName)
+	group, err := t.operationGroupService.GetOperationGroup(ctx, packageId, versionName, apiType, "", groupName)
 	if err != nil {
-		t.responder.RespondWithError(w, r, "Failed to check if operation group exists", err)
+		//the endpoint reports a missing version as a missing group
+		if customError, ok := err.(*exception.CustomError); ok && customError.Code == exception.PublishedPackageVersionNotFound {
+			t.responder.RespondWithCustomError(w, &exception.CustomError{
+				Status:  http.StatusNotFound,
+				Code:    exception.OperationGroupNotFound,
+				Message: exception.OperationGroupNotFoundMsg,
+				Params:  map[string]interface{}{"groupName": groupName},
+			})
+			return
+		}
+		t.responder.RespondWithError(w, r, "Failed to get operation group", err)
 		return
 	}
-	if !exists {
-		t.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.OperationGroupNotFound,
-			Message: exception.OperationGroupNotFoundMsg,
-			Params:  map[string]interface{}{"groupName": groupName},
-		})
-		return
-	}
+	versionName = view.MakeVersionRefKey(group.Version, group.Revision)
 
 	builderId, err := url.QueryUnescape(r.URL.Query().Get("builderId"))
 	if err != nil {
@@ -178,19 +182,6 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 		}
 	}
 
-	_, revision, err := service.SplitVersionRevision(versionName)
-	if err != nil {
-		t.responder.RespondWithError(w, r, "Failed to split version revision", err)
-		return
-	}
-	if revision == 0 {
-		latestRevision, err := t.versionService.GetLatestRevision(ctx, packageId, versionName)
-		if err != nil {
-			t.responder.RespondWithError(w, r, "Failed to get version", err)
-			return
-		}
-		versionName = view.MakeVersionRefKey(versionName, latestRevision)
-	}
 	buildConfig := view.BuildConfig{
 		PackageId: packageId,
 		Version:   versionName,
@@ -199,6 +190,7 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 		CreatedBy: secctx.GetUserId(ctx),
 		ApiType:   apiType,
 		GroupName: groupName,
+		GroupType: group.GroupType,
 	}
 
 	if reCalculate {
@@ -220,7 +212,7 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 		return
 	}
 
-	content, err := t.versionService.GetTransformedDocuments(ctx, packageId, versionName, apiType, groupName, buildType, format)
+	content, err := t.versionService.GetTransformedDocuments(ctx, packageId, versionName, apiType, group.GroupType, groupName, buildType, format)
 	if err != nil {
 		t.responder.RespondWithError(w, r, "Failed to get transformed documents", err)
 		return
@@ -237,6 +229,7 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 		Format:    format,
 		ApiType:   apiType,
 		GroupName: groupName,
+		GroupType: group.GroupType,
 	}
 	var calculationProcessStatus view.CalculationProcessStatus
 	buildView, err := t.buildService.GetBuildViewByDocumentGroupSearchQuery(ctx, searchRequest)
@@ -276,7 +269,7 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 	case string(view.StatusComplete):
 		//this case is possible only if we have an old finished build for which we don't have a transformed documents (rebuild required)
 		//or if this build completed during this method execution (rebuild is not required)
-		content, err := t.versionService.GetTransformedDocuments(ctx, packageId, versionName, apiType, groupName, buildType, format)
+		content, err := t.versionService.GetTransformedDocuments(ctx, packageId, versionName, apiType, group.GroupType, groupName, buildType, format)
 		if err != nil {
 			t.responder.RespondWithError(w, r, "Failed to get transformed documents", err)
 			return
@@ -310,12 +303,25 @@ func (t transformationControllerImpl) TransformDocuments_deprecated_2(w http.Res
 	}
 }
 
+func (t transformationControllerImpl) GetDataForDocumentsTransformation_deprecated(w http.ResponseWriter, r *http.Request) {
+	t.getDataForDocumentsTransformation(w, r, "")
+}
+
 func (t transformationControllerImpl) GetDataForDocumentsTransformation(w http.ResponseWriter, r *http.Request) {
+	groupType, customError := getGroupTypePathParam(r)
+	if customError != nil {
+		t.responder.RespondWithCustomError(w, customError)
+		return
+	}
+	t.getDataForDocumentsTransformation(w, r, groupType)
+}
+
+func (t transformationControllerImpl) getDataForDocumentsTransformation(w http.ResponseWriter, r *http.Request, groupType view.OperationGroupType) {
 	packageId := getStringParam(r, "packageId")
 	ctx := secctx.MakeUserContext(r)
 	sufficientPrivileges, err := t.roleService.HasRequiredPermissions(ctx, packageId, view.ReadPermission)
 	if err != nil {
-		t.responder.RespondWithError(w, r, "Failed to check user privileges", err)
+		respondWithOperationGroupError(w, r, t.responder, t.ptHandler, packageId, groupType, "Failed to check user privileges", err)
 		return
 	}
 	if !sufficientPrivileges {
@@ -394,12 +400,13 @@ func (t transformationControllerImpl) GetDataForDocumentsTransformation(w http.R
 		Limit:                  limit,
 		Offset:                 limit * page,
 		FilterByOperationGroup: groupName,
+		OperationGroupType:     groupType,
 		ApiType:                apiType,
 	}
 
 	data, err := t.transformationService.GetDataForDocumentsTransformation(ctx, packageId, versionName, documentsForTransformationFilterReq)
 	if err != nil {
-		t.responder.RespondWithError(w, r, "Failed to get version documents", err)
+		respondWithOperationGroupError(w, r, t.responder, t.ptHandler, packageId, groupType, "Failed to get version documents", err)
 		return
 	}
 	t.responder.RespondWithJson(w, http.StatusOK, data)

@@ -643,6 +643,7 @@ func (b *buildServiceImpl) GetBuildViewByDocumentGroupSearchQuery(ctx context.Co
 		Format:    searchRequest.Format,
 		ApiType:   searchRequest.ApiType,
 		GroupName: searchRequest.GroupName,
+		GroupType: searchRequest.GroupType,
 	}
 
 	buildEnt, err := b.buildRepository.GetBuildByDocumentGroupSearchQuery(ctx, searchQuery)
