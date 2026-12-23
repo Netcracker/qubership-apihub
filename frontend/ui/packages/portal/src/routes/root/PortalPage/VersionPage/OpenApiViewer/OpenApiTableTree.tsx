@@ -23,8 +23,6 @@ type OpenApiTreeTableData = {
   operations: ReadonlyArray<OperationData>
 }
 
-const TAG_COLLATOR = new Intl.Collator(undefined, { numeric: true })
-
 export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug, operations }) => {
   const [collapsedTags, setCollapsedTags] = useState<ReadonlyArray<string>>([])
 
@@ -57,9 +55,10 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
 
   const data: OpenApiTreeTableData[] = useMemo(() => {
     const operationsByTag = groupOperationsByTags(sortByProperty(operations, 'operationKey'))
-    const tagGroups = Object.entries(operationsByTag)
-      .map(([tag, operations]) => ({ tag, operations }))
-      .sort(compareTagGroups)
+    const tagGroups = sortByProperty(
+      Object.entries(operationsByTag).map(([tag, operations]) => ({ tag, operations })),
+      'tag',
+    )
 
     return [
       ...tagGroups.filter(({ tag }) => isEmptyTag(tag)),
@@ -116,11 +115,3 @@ export const OpenApiTableTree: FC<OpenApiTableTreeProps> = memo(({ documentSlug,
     </TableContainer>
   )
 })
-
-function compareTagGroups(a: OpenApiTreeTableData, b: OpenApiTreeTableData): number {
-  const order = TAG_COLLATOR.compare(a.tag, b.tag)
-  if (order !== 0 || a.tag === b.tag) {
-    return order
-  }
-  return a.tag < b.tag ? -1 : 1
-}

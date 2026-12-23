@@ -45,7 +45,8 @@ export const OpenApiViewer: FC<OpenApiViewerProps> = memo<OpenApiViewerProps>(({
       {selectedSubPage === OPERATIONS_SUB_PAGE && (
         <OpenApiTableTree
           // Documents from different packages in a dashboard can share a slug.
-          key={`${encodeURIComponent(packageKey ?? '')}/${encodeURIComponent(versionKey ?? '')}/${encodeURIComponent(slug)}`}
+          // Serialize the tuple so delimiters within a field cannot make distinct documents share a key.
+          key={JSON.stringify([packageKey, versionKey, slug])}
           documentSlug={slug}
           operations={operations}
         />

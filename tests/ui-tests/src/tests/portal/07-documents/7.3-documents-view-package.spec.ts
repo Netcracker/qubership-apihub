@@ -373,12 +373,9 @@ test.describe('7.3 Documents viewing (Package)', () => {
         { operationId: 'stores-find', title: 'Find stores', tags: ['store'] },
         { operationId: 'admins-get', title: 'Get admins', tags: ['admin'] },
         { operationId: 'health-get', title: 'Get health', tags: [] },
-        { operationId: 'a-tag-get', title: 'Get tag details', tags: ['tag1'] },
-        { operationId: 'b-tag-find', title: 'Find first tag', tags: ['tag01'] },
-        { operationId: 'c-tag-find', title: 'Find second tag', tags: ['tag1'] },
       ]
-      const allTags = ['default', 'admin', 'pet', 'store', 'tag01', 'tag1', 'user']
-      const foundTags = ['pet', 'store', 'tag01', 'tag1']
+      const allTags = ['default', 'admin', 'pet', 'store', 'user']
+      const foundTags = ['pet', 'store']
 
       await mockDocumentOperations(page, testVersion, slug, operations)
 
@@ -389,10 +386,7 @@ test.describe('7.3 Documents viewing (Package)', () => {
       await test.step('Verify the order of the tags and the operations', async () => {
         await expect.soft(table.getTagRow()).toHaveText(allTags)
         await expect.soft(table.getOperationRow())
-          .toHaveText([
-            /Get health/, /Get admins/, /Find pets/, /Find stores/, /Find first tag/,
-            /Get tag details/, /Find second tag/, /Register users/, /Get users/,
-          ])
+          .toHaveText([/Get health/, /Get admins/, /Find pets/, /Find stores/, /Register users/, /Get users/])
       })
 
       await test.step('Collapse a tag during a search', async () => {
@@ -415,7 +409,7 @@ test.describe('7.3 Documents viewing (Package)', () => {
 
         await expect.soft(table.getTagRow()).toHaveText(foundTags)
         await expect.soft(table.getTagRow('pet').expandBtn).toBeVisible()
-        await expect.soft(table.getOperationRow()).toHaveText([/Find stores/, /Find first tag/, /Find second tag/])
+        await expect.soft(table.getOperationRow()).toHaveText([/Find stores/])
       })
     })
 
