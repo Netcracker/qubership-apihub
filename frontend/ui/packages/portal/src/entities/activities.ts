@@ -7,8 +7,6 @@ import type { ShareabilityStatus } from '@netcracker/qubership-apihub-api-proces
 
 type Version = string
 
-type VersionMeta = Array<'status' | 'label'>
-
 type PackageMeta = Array<'name' | 'description' | 'serviceName' | 'defaultRole'>
 
 type ActivityKind = PackageKind
@@ -55,7 +53,7 @@ export type PublishNewRevisionEventDetails = {
 
 export type PatchVersionMetaEventDetails = {
   version: Version
-  versionMeta: VersionMeta
+  versionMeta: string[]
 }
 
 export type PatchPackageMetaEventDetails = {

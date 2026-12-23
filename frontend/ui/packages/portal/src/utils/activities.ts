@@ -243,11 +243,14 @@ class PatchVersionMetaActivityMessageService extends BasicActivityMessageService
     const { activityType, packageId, packageName, kind, details } = this.activity
     const { version, versionMeta = [] } = details as PatchVersionMetaActivityDetails
     const { versionKey } = getSplittedVersionKey(version)
+    const versionMetaText = versionMeta
+      .map(field => field.replace(/^versionLabels(?= from |$)/, 'version labels'))
+      .join(', ')
 
     switch (activityType) {
       case ActivityType.PATCH_VERSION_META_EVENT:
         return {
-          messageTemplate: `Changed ${versionMeta.join(', ')} for ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Changed ${versionMetaText} for ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
           links: [this.getPackageVersionLink(packageId, versionKey, versionKey)],
         }
     }
