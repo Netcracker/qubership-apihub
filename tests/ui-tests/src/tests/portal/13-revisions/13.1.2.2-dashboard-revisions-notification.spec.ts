@@ -10,12 +10,10 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
   const testDashboard = D_REV_VAR
   const testVersion = V_P_DSH_REV_1_N
-  // The version the suite never publishes: publishing it creates the first revision, a new-version event.
-  const newVersion = V_P_DSH_REV_PREV_N
 
   // The revision number is generated on publish, so only the stable parts of the toast body are pinned down.
   const MSG_REVISION_PUBLISHED_BODY = (version: string): RegExp =>
-    new RegExp(`Published @\d+ revision of ${version} version in (draft|release) status in the `)
+    new RegExp(`Published @\\d+ revision of ${version} version in (draft|release) status in the `)
 
   test('[P-CODR-3.1] Publication notification on the "Contracts" tab',
     {
@@ -528,6 +526,10 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { publicationNotifications } = versionPage
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
+
+      // A fresh version key per attempt: a retry would otherwise publish revision 2 of the same version and
+      // produce a new-revision event instead of the new-version one.
+      const newVersion = { ...V_P_DSH_REV_PREV_N, version: `${V_P_DSH_REV_PREV_N.version}.${test.info().retry + 1}` }
 
       await portalPage.gotoDashboard(testDashboard)
 

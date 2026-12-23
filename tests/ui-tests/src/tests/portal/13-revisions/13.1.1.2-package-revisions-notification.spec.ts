@@ -10,8 +10,6 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
 
   const testPackage = PK_REV_VAR
   const testVersion = V_P_PKG_REV_1_N
-  // The version the suite never publishes: publishing it creates the first revision, a new-version event.
-  const newVersion = V_P_PKG_REV_PREV_N
 
   // The revision number is generated on publish, so only the stable parts of the toast body are pinned down.
   const MSG_REVISION_PUBLISHED_BODY = (version: string): RegExp =>
@@ -514,6 +512,10 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const { publicationNotifications } = versionPage
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testPackage.packageId)
+
+      // A fresh version key per attempt: a retry would otherwise publish revision 2 of the same version and
+      // produce a new-revision event instead of the new-version one.
+      const newVersion = { ...V_P_PKG_REV_PREV_N, version: `${V_P_PKG_REV_PREV_N.version}.${test.info().retry + 1}` }
 
       await portalPage.gotoPackage(testPackage)
 
