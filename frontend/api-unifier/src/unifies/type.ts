@@ -157,8 +157,19 @@ function inferTypes(jso: JsonSchema, allowedTypes: JsonSchemaNodeType[], options
 }
 
 export const isPureCombiner: (jso: Record<PropertyKey, unknown>) => boolean = jso => {
-  const propertyKeys = Object.keys(jso)
-  return propertyKeys.length === 1 && (JSON_SCHEMA_PROPERTY_ANY_OF === propertyKeys[0] || JSON_SCHEMA_PROPERTY_ONE_OF === propertyKeys[0] || JSON_SCHEMA_PROPERTY_NOT === propertyKeys[0])
+  let singleKey: string | undefined
+  for (const key in jso) {
+    if (!Object.prototype.hasOwnProperty.call(jso, key)) {
+      continue
+    }
+    if (singleKey !== undefined) {
+      return false
+    }
+    singleKey = key
+  }
+  return singleKey === JSON_SCHEMA_PROPERTY_ANY_OF ||
+    singleKey === JSON_SCHEMA_PROPERTY_ONE_OF ||
+    singleKey === JSON_SCHEMA_PROPERTY_NOT
 }
 
 export const isBroken: (jso: Record<PropertyKey, unknown>) => boolean = jso => {
@@ -293,8 +304,17 @@ export const cleanJsonSchemaTypeSpecificProperties: UnifyFunction = (jso, { opti
     return jso
   }
   const notAllowedProperties = JSON_SCHEMA_TYPE_TO_RESTRICTED_PROPS[types]
-  const toCleanupProperties = Object.keys(jso).filter(key => notAllowedProperties.has(key))
-  if (toCleanupProperties.length === 0) {
+  let toCleanupProperties: string[] | undefined
+  for (const key in jso) {
+    if (Object.prototype.hasOwnProperty.call(jso, key) && notAllowedProperties.has(key)) {
+      if (!toCleanupProperties) {
+        toCleanupProperties = [key]
+      } else {
+        toCleanupProperties.push(key)
+      }
+    }
+  }
+  if (!toCleanupProperties) {
     return jso
   }
   const shallowCopy = { ...jso }

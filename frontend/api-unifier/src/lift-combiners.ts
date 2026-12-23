@@ -55,6 +55,12 @@ function liftCombiners(
   valueOrigins: OriginLeafs | undefined,
   options: InternalLiftCombinersOptions,
 ): Record<PropertyKey, unknown> {
+  if (
+    !Object.prototype.hasOwnProperty.call(value, JSON_SCHEMA_PROPERTY_ONE_OF) &&
+    !Object.prototype.hasOwnProperty.call(value, JSON_SCHEMA_PROPERTY_ANY_OF)
+  ) {
+    return value
+  }
   const ignoredKeys: Set<PropertyKey> = new Set()
   options?.inlineRefsFlag && ignoredKeys.add(options.inlineRefsFlag)
   const { evaluationCacheService: cacheService, originsFlag } = options

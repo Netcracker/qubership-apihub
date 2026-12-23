@@ -101,11 +101,11 @@ export function createPropertySpreadWithCacheService<K extends PropertyKey, V>(p
     if (result) {
       return result
     }
-    const jsoCopy = { ...jso }
     const firstArg = jso[propertyKey]
     if (firstArg === undefined) {
       return [undefined, jso]
     }
+    const jsoCopy = { ...jso }
     delete jsoCopy[propertyKey]
     const spread: [V, Record<PropertyKey, unknown>] = [firstArg, jsoCopy]
     cache.set(jso, spread)

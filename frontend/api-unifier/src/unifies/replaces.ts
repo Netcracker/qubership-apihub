@@ -57,19 +57,19 @@ export const valueReplaces: (map: Record<string, ReplaceMapping>) => UnifyFuncti
         return jso
       }
       let shallowJso: typeof jso = PLACE_HOLDER_JSO
-      mapEntries
-        .forEach(([propertyKey, f]) => {
-          if (propertyKey in jso) {
-            const value = jso[propertyKey]
-            const replace = f.mapping?.get(value)
-            if (replace) {
-              if (shallowJso === PLACE_HOLDER_JSO) {
-                shallowJso = { ...jso }
-              }
-              shallowJso[propertyKey] = replace.value(resolveOrigins(shallowJso, propertyKey, options.originsFlag), options)
+      for (let i = 0; i < mapEntries.length; i++) {
+        const [propertyKey, f] = mapEntries[i]
+        if (propertyKey in jso) {
+          const value = jso[propertyKey]
+          const replace = f.mapping?.get(value)
+          if (replace) {
+            if (shallowJso === PLACE_HOLDER_JSO) {
+              shallowJso = { ...jso }
             }
+            shallowJso[propertyKey] = replace.value(resolveOrigins(shallowJso, propertyKey, options.originsFlag), options)
           }
-        })
+        }
+      }
       if (shallowJso === PLACE_HOLDER_JSO) {
         return jso
       }
@@ -83,24 +83,38 @@ export const valueReplaces: (map: Record<string, ReplaceMapping>) => UnifyFuncti
         return
       }
 
-      const candidates = mapEntries
-        .flatMap(([key, f]) => key in jso ? [{ value: jso[key], key, f }] : [])
-        .filter(({ key, value }) => !options.skip || (!options.skip(value, [...path, key])))
+      let candidates: Array<{ value: unknown; key: string; f: ReplaceMapping }> | undefined
+      for (let i = 0; i < mapEntries.length; i++) {
+        const [key, f] = mapEntries[i]
+        if (key in jso) {
+          const value = jso[key]
+          if (!options.skip || !options.skip(value, [...path, key])) {
+            if (!candidates) {
+              candidates = [{ value, key, f }]
+            } else {
+              candidates.push({ value, key, f })
+            }
+          }
+        }
+      }
+      if (!candidates) {
+        return
+      }
       const ignorePropertyKeys: Set<PropertyKey> = new Set(mapKeys)
       options.ignoreSymbols.forEach(s => ignorePropertyKeys.add(s))
-      candidates
-        .reverse()
-        .forEach(({ key: propertyKey, value, f }) => {
-          const mapping = f.mapping ?? new Map<unknown, Replace>()
-          const ignoreMe = [...mapping.entries()]
-            .some(([replaceMappingValue, possibleValue]) => {
-              if (possibleValue.reverseMatcher(value, ignorePropertyKeys, options)) {
-                jso[propertyKey] = replaceMappingValue
-                return true
-              }
-              return false
-            })
-        })
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const { key: propertyKey, value, f } = candidates[i]
+        const mapping = f.mapping
+        if (!mapping) {
+          continue
+        }
+        for (const [replaceMappingValue, possibleValue] of mapping) {
+          if (possibleValue.reverseMatcher(value, ignorePropertyKeys, options)) {
+            jso[propertyKey] = replaceMappingValue
+            break
+          }
+        }
+      }
     },
   }
 }

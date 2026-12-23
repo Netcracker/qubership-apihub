@@ -115,6 +115,9 @@ function mergeImpl(
     ? [createIgnoreSymbolsHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.ignoreSymbols)]
     : []
   const liftCombinersHook = createLiftCombinersHook(internalMergeOptions)
+  const selfOriginsHook = internalMergeOptions.originsFlag
+    ? [createSelfOriginsCloneHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.originsFlag)]
+    : []
   const crawlParams = {
     rules: RULES[spec.type] || {},
     state: { ignoreTreeUnderSymbols: false, selfOriginResolver: () => [] },
@@ -130,7 +133,7 @@ function mergeImpl(
         createAllOfResolverHook(internalMergeOptions),
         postTransformHook,
         ...(internalMergeOptions.liftCombiners ? [liftCombinersHook] : []),
-        createSelfOriginsCloneHook(internalMergeOptions.originsFlag),
+        ...selfOriginsHook,
       ],
       crawlParams,
       processed,
@@ -146,7 +149,7 @@ function mergeImpl(
       createAllOfResolverHook(internalMergeOptions),
       cycledJsoHandlerHook,
       ...(internalMergeOptions.liftCombiners ? [liftCombinersHook] : []),
-      createSelfOriginsCloneHook(internalMergeOptions.originsFlag),
+      ...selfOriginsHook,
     ],
     crawlParams,
   )
@@ -176,6 +179,11 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
 
     // check if in current node expected allOf merge rule in rules
     if (!isAllOfMergeRule(rules)) {
+      return { value }
+    }
+
+    const hasAllOf = value[JSON_SCHEMA_PROPERTY_ALL_OF] !== undefined
+    if (!hasAllOf && !isRefNode(value as unknown)) {
       return { value }
     }
 

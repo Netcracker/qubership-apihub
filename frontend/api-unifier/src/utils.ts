@@ -376,7 +376,16 @@ export function selfMetaResolverFactory<Meta>(metaFlag: symbol | undefined, defa
   } : () => () => defaultMeta
 }
 
-export function createSelfMetaCloneHook<Meta, StateProperty extends PropertyKey, State extends HasSelfMetaResolver<StateProperty, Meta>, Rules extends {}>(stateProperty: PropertyKey, metaFlag: symbol | undefined, defaultMeta: Meta = undefined as Meta): SyncCloneHook<State, Rules> {
+export function createSelfMetaCloneHook<Meta, StateProperty extends PropertyKey, State extends HasSelfMetaResolver<StateProperty, Meta>, Rules extends {}>(stateProperty: StateProperty, metaFlag: symbol | undefined, defaultMeta: Meta = undefined as Meta): SyncCloneHook<State, Rules> {
+  if (!metaFlag) {
+    const constantResolver: SelfMetaResolver<Meta> = () => defaultMeta
+    return ({ value, state }) => {
+      if (!isObject(value) || (state[stateProperty] as unknown) === constantResolver) {
+        return { value }
+      }
+      return { value, state: { ...state, [stateProperty]: constantResolver } }
+    }
+  }
   const factory = selfMetaResolverFactory(metaFlag, defaultMeta)
   const selfOriginsHook: SyncCloneHook<State, Rules> = ({ value, state }) => {
     if (!isObject(value)) {
