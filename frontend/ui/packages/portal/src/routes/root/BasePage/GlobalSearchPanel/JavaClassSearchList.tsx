@@ -1,14 +1,22 @@
+import { styled } from '@mui/material'
 import { type FC, useRef } from 'react'
-import { Chip, styled } from '@mui/material'
 import { Marker } from 'react-mark.js'
 
+import { JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 
 import type { JavaClassSearchResultDto } from '@portal/entities/libraries'
-import { getLibraryJavaClassPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
-import { GLOBAL_SEARCH_PANEL, useSidePanel } from '../PanelManager/SidePanelManager'
+import { GLOBAL_SEARCH_PANEL, useSidePanel } from '@portal/routes/root/BasePage/PanelManager/SidePanelManager'
+import { JavaPackageChip } from '@portal/routes/root/LibraryPage/LibraryVersionPage/javaapi/JavaPackageChip'
 import {
+  LIBRARY_CLASS_TYPE_KINDS,
+  splitLibraryClassName,
+} from '@portal/routes/root/LibraryPage/LibraryVersionPage/javaapi/libraryClassPresentation'
+import { getLibraryJavaClassPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+
+import {
+  SearchResultBreadcrumbs,
   SearchResultListRoot,
   SearchResultListSentinel,
   SearchResultMetaLine,
@@ -19,6 +27,7 @@ import {
 
 type JavaClassSearchListProps = {
   value: JavaClassSearchResultDto[]
+  workspaceName?: string
   searchText: string
   fetchNextPage?: () => void
   isNextPageFetching?: boolean
@@ -26,7 +35,12 @@ type JavaClassSearchListProps = {
 }
 
 export const JavaClassSearchList: FC<JavaClassSearchListProps> = ({
-  value, searchText, fetchNextPage, isNextPageFetching, hasNextPage,
+  value,
+  workspaceName,
+  searchText,
+  fetchNextPage,
+  isNextPageFetching,
+  hasNextPage,
 }) => {
   const ref = useRef<HTMLDivElement>(null)
   useIntersectionObserver(ref, isNextPageFetching, hasNextPage, fetchNextPage)
@@ -34,28 +48,35 @@ export const JavaClassSearchList: FC<JavaClassSearchListProps> = ({
 
   return (
     <SearchResultListRoot>
-      {value.map(({ libraryId, version, classId, qualifiedName, packageName, kind, methodId, signature }) => (
-        <SearchResultRowRoot key={`${libraryId}:${version}:${classId}:${methodId ?? ''}:${signature ?? ''}`} data-testid="SearchResultRow">
-          <Marker mark={searchText}>
-            <SearchResultRowSection>
-              <JavaClassTitle>
+      {value.map(({ libraryId, version, classId, qualifiedName, packageName, kind, methodId, signature }) => {
+        const className = splitLibraryClassName(classId)
+        const resolvedPackageName = packageName || className.packageName
+        const methodMatch = signature || methodId
+        const breadcrumbs = [workspaceName, libraryId, version].filter(Boolean).join(' / ')
+
+        return (
+          <JavaClassResultRow
+            key={`${libraryId}:${version}:${classId}:${methodId ?? ''}:${signature ?? ''}`}
+            data-testid="SearchResultRow"
+          >
+            <SearchResultBreadcrumbs breadcrumbs={breadcrumbs} />
+            <JavaClassTitleRow>
+              <JavaElementIcon kind={kind ? LIBRARY_CLASS_TYPE_KINDS[kind] : 'CLASS'} />
+              <JavaClassTitleMarker mark={searchText}>
                 <SearchResultPrimaryTitle
                   url={getLibraryJavaClassPath(libraryId, version, classId)}
-                  title={qualifiedName}
+                  title={className.displayName || qualifiedName}
                   onLinkClick={closePanel}
                 />
-              </JavaClassTitle>
-              {kind && <Chip size="small" label={kind} />}
-            </SearchResultRowSection>
-          </Marker>
-          <SearchResultMetaLine label="Library" value={libraryId} searchText={searchText} />
-          <SearchResultMetaLine label="Version" value={version} searchText={searchText} />
-          {packageName && <SearchResultMetaLine label="Package" value={packageName} searchText={searchText} />}
-          {(signature || methodId) && (
-            <SearchResultMetaLine label="Signature" value={signature || methodId || ''} searchText={searchText} />
-          )}
-        </SearchResultRowRoot>
-      ))}
+              </JavaClassTitleMarker>
+            </JavaClassTitleRow>
+            {resolvedPackageName && (
+              <PackageChip label={resolvedPackageName} title={resolvedPackageName} data-testid="JavaClassPackageChip" />
+            )}
+            {methodMatch && <SearchResultMetaLine value={methodMatch} searchText={searchText} />}
+          </JavaClassResultRow>
+        )
+      })}
       {hasNextPage && (
         <SearchResultListSentinel ref={ref}>
           <LoadingIndicator />
@@ -67,7 +88,22 @@ export const JavaClassSearchList: FC<JavaClassSearchListProps> = ({
 
 JavaClassSearchList.displayName = 'JavaClassSearchList'
 
-const JavaClassTitle = styled(SearchResultRowSection)({
+const JavaClassResultRow = styled(SearchResultRowRoot)(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  rowGap: theme.spacing(0.5),
+}))
+
+const JavaClassTitleRow = styled(SearchResultRowSection)({
+  columnGap: 0,
+})
+
+const JavaClassTitleMarker = styled(Marker)({
+  display: 'grid',
   minWidth: 0,
-  flex: 1,
+})
+
+const PackageChip = styled(JavaPackageChip)({
+  justifySelf: 'start',
+  maxWidth: '100%',
 })

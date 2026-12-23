@@ -3,13 +3,24 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
+
+import { type ApiContract, JAVA_API_CONTRACT } from '@portal/entities/global-search'
+
 import { useJavaClassesGlobalSearch } from './api/useJavaClassesGlobalSearch'
 import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
-import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
+import {
+  DOCUMENTS_TAB,
+  OPERATIONS_TAB,
+  PACKAGES_TAB,
+  useGlobalSearchActiveTab,
+  useGlobalSearchText,
+} from './GlobalSearchTextProvider'
 import { JavaClassSearchList } from './JavaClassSearchList'
 import { LibrarySearchList } from './LibrarySearchList'
 import { SearchResults } from './SearchResults'
+import { useDocumentsGlobalSearch } from './useDocumentsGlobalSearch'
 import { useOperationsGlobalSearch } from './useOperationsGlobalSearch'
+import { usePackagesGlobalSearch } from './usePackagesGlobalSearch'
 
 jest.mock('@mui/material', () => ({
   ...jest.requireActual('@mui/material'),
@@ -30,8 +41,8 @@ jest.mock(
 jest.mock('./api/useLibrariesGlobalSearch', () => ({ useLibrariesGlobalSearch: jest.fn() }))
 jest.mock('./api/useJavaClassesGlobalSearch', () => ({ useJavaClassesGlobalSearch: jest.fn() }))
 jest.mock('./useOperationsGlobalSearch', () => ({ useOperationsGlobalSearch: jest.fn() }))
-jest.mock('./useDocumentsGlobalSearch', () => ({ useDocumentsGlobalSearch: () => [{ documents: [] }] }))
-jest.mock('./usePackagesGlobalSearch', () => ({ usePackagesGlobalSearch: () => [{ packages: [] }] }))
+jest.mock('./useDocumentsGlobalSearch', () => ({ useDocumentsGlobalSearch: jest.fn() }))
+jest.mock('./usePackagesGlobalSearch', () => ({ usePackagesGlobalSearch: jest.fn() }))
 jest.mock('./ContractElementSearchList', () => ({ ContractElementSearchList: () => null }))
 jest.mock('./DocumentSearchList', () => ({ DocumentSearchList: () => null }))
 jest.mock('./PackageSearchList', () => ({ PackageSearchList: () => null }))
@@ -50,58 +61,72 @@ jest.mock('react-use', () => ({
   useEvent: (_: string, callback: (event: unknown) => void) => {
     if (!mockFiltersApplied) {
       mockFiltersApplied = true
-      callback({ detail: { filters: { workspace: mockWorkspace } } })
+      callback({
+        detail: {
+          filters: {
+            workspace: mockWorkspace,
+            workspaceName: 'Example workspace',
+            apiContract: mockApiContract,
+            packageIds: ['workspace.lib'],
+            versions: ['1'],
+          },
+        },
+      })
     }
   },
 }))
 
 let mockWorkspace: string | undefined
+let mockApiContract: ApiContract
 let mockFiltersApplied = false
 
 beforeEach(() => {
   jest.clearAllMocks()
   mockWorkspace = 'workspace'
+  mockApiContract = JAVA_API_CONTRACT
   mockFiltersApplied = false
   jest.mocked(useLibrariesBackendEnabled).mockReturnValue(true)
   jest.mocked(useGlobalSearchText).mockReturnValue('Example')
   jest.mocked(useOperationsGlobalSearch).mockReturnValue([{ contractElements: [] }, false, jest.fn(), false, false])
+  const emptyResults = { operations: [], documents: [], packages: [], mcpContracts: [], ddlContracts: [] }
+  jest.mocked(useDocumentsGlobalSearch).mockReturnValue([emptyResults, false, jest.fn(), false, false])
+  jest.mocked(usePackagesGlobalSearch).mockReturnValue([emptyResults, false, jest.fn(), false, false])
   jest.mocked(useLibrariesGlobalSearch).mockReturnValue(createSearchResult())
   jest.mocked(useJavaClassesGlobalSearch).mockReturnValue(createSearchResult())
 })
 
-// Disabling libraries redirects either library tab to operations and disables both library search hooks.
-test.each(['libraries', 'java-api'] as const)('falls back to operations when %s is disabled', tab => {
-  jest.mocked(useGlobalSearchActiveTab).mockReturnValue(tab)
-  jest.mocked(useLibrariesBackendEnabled).mockReturnValue(false)
+test('routes REST searches to the Portal even when libraries are enabled', () => {
+  mockApiContract = 'rest'
+  jest.mocked(useGlobalSearchActiveTab).mockReturnValue(OPERATIONS_TAB)
   const markup = renderToStaticMarkup(createElement(SearchResults))
-  expect(markup).not.toContain('LibrariesTabButton')
-  expect(markup).not.toContain('JavaApiTabButton')
   expect(markup).toContain('NoOperationsPlaceholder')
   expect(jest.mocked(useOperationsGlobalSearch).mock.calls.at(-1)?.[0].enabled).toBe(true)
   expect(jest.mocked(useLibrariesGlobalSearch).mock.calls.at(-1)?.[0].enabled).toBe(false)
   expect(jest.mocked(useJavaClassesGlobalSearch).mock.calls.at(-1)?.[0].enabled).toBe(false)
 })
 
-test('shows all five tabs when libraries are enabled', () => {
-  jest.mocked(useGlobalSearchActiveTab).mockReturnValue('libraries')
+test('keeps three standard tabs and shows an empty Documents tab for JavaAPI', () => {
+  jest.mocked(useGlobalSearchActiveTab).mockReturnValue(DOCUMENTS_TAB)
   const markup = renderToStaticMarkup(createElement(SearchResults))
   for (
     const testId of [
       'ApiOperationsTabButton',
       'DocumentsTabButton',
       'PackagesTabButton',
-      'LibrariesTabButton',
-      'JavaApiTabButton',
     ]
   ) {
     expect(markup).toContain(`data-testid="${testId}"`)
   }
+  expect(markup.match(/role="tab"/g)).toHaveLength(3)
+  expect(markup).toContain('data-testid="NoDocumentsPlaceholder">No documents to display')
+  expectPortalSearchDisabled()
+  expect(jest.mocked(useLibrariesGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
+  expect(jest.mocked(useJavaClassesGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
 })
 
-// Library and Java API panels apply the same search, placeholder, and pagination rules.
 describe.each([
   {
-    tab: 'libraries' as const,
+    tab: PACKAGES_TAB as typeof PACKAGES_TAB,
     hook: useLibrariesGlobalSearch,
     empty: 'NoLibrariesPlaceholder',
     workspace: 'SelectWorkspaceForLibrariesPlaceholder',
@@ -109,7 +134,7 @@ describe.each([
     data: { libraries: [{ libraryId: 'w.lib', name: 'Example' }] },
   },
   {
-    tab: 'java-api' as const,
+    tab: OPERATIONS_TAB as typeof OPERATIONS_TAB,
     hook: useJavaClassesGlobalSearch,
     empty: 'NoJavaApiPlaceholder',
     workspace: 'SelectWorkspaceForJavaApiPlaceholder',
@@ -119,20 +144,26 @@ describe.each([
 ])('$tab panel', ({ tab, hook, empty, workspace, results, data }) => {
   beforeEach(() => jest.mocked(useGlobalSearchActiveTab).mockReturnValue(tab))
 
-  // Only the active tab receives an enabled search; both hooks receive the current workspace and text.
-  test('enables only the selected search with workspace and text filters', () => {
+  test('routes the active tab to libraries-backend with the applicable filters', () => {
+    jest.mocked(hook).mockReturnValue({ ...createSearchResult(), ...data })
     const markup = renderToStaticMarkup(createElement(SearchResults))
-    expect(markup).toContain(empty)
+    expect(markup).toContain(results)
+    expectPortalSearchDisabled()
     expect(jest.mocked(useLibrariesGlobalSearch).mock.calls.at(-1)?.[0]).toEqual({
       workspace: 'workspace',
       textFilter: 'Example',
-      enabled: tab === 'libraries',
+      enabled: tab === PACKAGES_TAB,
     })
     expect(jest.mocked(useJavaClassesGlobalSearch).mock.calls.at(-1)?.[0]).toEqual({
       workspace: 'workspace',
+      libraryId: 'workspace.lib',
+      version: '1',
       textFilter: 'Example',
-      enabled: tab === 'java-api',
+      enabled: tab === OPERATIONS_TAB,
     })
+    if (tab === OPERATIONS_TAB) {
+      expect(jest.mocked(JavaClassSearchList).mock.lastCall?.[0].workspaceName).toBe('Example workspace')
+    }
   })
 
   // Search requires a top-level workspace; missing and nested workspaces display the selection prompt.
@@ -157,11 +188,6 @@ describe.each([
   test('shows initial loading before empty results', () => {
     jest.mocked(hook).mockReturnValue({ ...createSearchResult(), isLoading: true })
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain('Loading search results')
-  })
-
-  test('shows available results', () => {
-    jest.mocked(hook).mockReturnValue({ ...createSearchResult(), ...data })
-    expect(renderToStaticMarkup(createElement(SearchResults))).toContain(results)
   })
 
   // An initial request error with a valid workspace offers a Retry action that refetches the query.
@@ -209,7 +235,7 @@ describe.each([
     expect(markup).toContain('Request failed')
     expect(markup).toContain('Retry')
     expect(markup.indexOf(results)).toBeLessThan(markup.indexOf('role="alert"'))
-    const list = tab === 'libraries' ? LibrarySearchList : JavaClassSearchList
+    const list = tab === PACKAGES_TAB ? LibrarySearchList : JavaClassSearchList
     expect(jest.mocked(list).mock.calls.at(-1)?.[0].hasNextPage).toBe(false)
     expect(fetchNextPage).not.toHaveBeenCalled()
     expect(refetch).not.toHaveBeenCalled()
@@ -221,11 +247,17 @@ describe.each([
 
   test('uses the default empty message for whitespace searches', () => {
     jest.mocked(useGlobalSearchText).mockReturnValue('   ')
-    expect(renderToStaticMarkup(createElement(SearchResults))).toContain(
-      tab === 'libraries' ? 'No libraries to display' : 'No API Reference to display',
-    )
+    const markup = renderToStaticMarkup(createElement(SearchResults))
+    expect(markup).toContain(empty)
+    expect(markup).toContain(tab === PACKAGES_TAB ? 'No libraries to display' : 'No API Reference to display')
   })
 })
+
+function expectPortalSearchDisabled(): void {
+  expect(jest.mocked(useOperationsGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
+  expect(jest.mocked(useDocumentsGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
+  expect(jest.mocked(usePackagesGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
+}
 
 function createSearchResult():
   & ReturnType<typeof useLibrariesGlobalSearch>

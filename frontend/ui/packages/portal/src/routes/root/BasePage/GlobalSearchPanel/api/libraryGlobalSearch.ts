@@ -5,14 +5,19 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
+import { SEARCH_RESULTS_PAGE_SIZE } from '@portal/routes/root/BasePage/GlobalSearchPanel/globalSearchConstants'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
-import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 
 export type LibraryGlobalSearchOptions = {
   workspace?: Key
   textFilter: string
   enabled: boolean
   limit?: number
+}
+
+export type JavaClassesGlobalSearchOptions = LibraryGlobalSearchOptions & {
+  libraryId?: Key
+  version?: string
 }
 
 type LibraryGlobalSearchConfig<Page, Item> = {
@@ -23,25 +28,30 @@ type LibraryGlobalSearchConfig<Page, Item> = {
   toItems: (page: Page) => Item[]
 }
 
-type LibraryGlobalSearchResult<Page, Item> = Pick<
-  UseInfiniteQueryResult<Page, Error>,
-  'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'
-> & {
-  items: Item[]
-  isLoading: boolean
-  isFetchNextPageError: boolean
-}
+type LibraryGlobalSearchResult<Page, Item> =
+  & Pick<
+    UseInfiniteQueryResult<Page, Error>,
+    'fetchNextPage' | 'isFetchingNextPage' | 'hasNextPage' | 'error' | 'refetch'
+  >
+  & {
+    items: Item[]
+    isLoading: boolean
+    isFetchNextPageError: boolean
+  }
 
 export function useLibraryGlobalSearch<Page extends object, Item>(
-  { workspace, textFilter, enabled, limit = SEARCH_RESULTS_PAGE_SIZE }: LibraryGlobalSearchOptions,
+  { workspace, textFilter, enabled, limit = SEARCH_RESULTS_PAGE_SIZE, libraryId, version }:
+    JavaClassesGlobalSearchOptions,
   { queryKey, path, kind, pageSize, toItems }: LibraryGlobalSearchConfig<Page, Item>,
 ): LibraryGlobalSearchResult<Page, Item> {
   const librariesEnabled = useLibrariesBackendEnabled()
   const normalizedWorkspace = normalizeTopLevelWorkspace(workspace)
   const normalizedTextFilter = textFilter.trim()
+  const normalizedLibraryId = libraryId?.trim() || undefined
+  const normalizedVersion = version?.trim() || undefined
   const fetchingNextPage = useRef(false)
   const result = useInfiniteQuery<Page, Error>({
-    queryKey: [queryKey, normalizedWorkspace, normalizedTextFilter, limit],
+    queryKey: [queryKey, normalizedWorkspace, normalizedTextFilter, limit, normalizedLibraryId, normalizedVersion],
     enabled: librariesEnabled && enabled && !!normalizedWorkspace && !!normalizedTextFilter,
     queryFn: ({ pageParam, signal }) => {
       if (pageParam === undefined) {
@@ -51,6 +61,8 @@ export function useLibraryGlobalSearch<Page extends object, Item>(
         ...(kind ? { kind: { value: kind } } : {}),
         workspace: { value: normalizedWorkspace },
         textFilter: { value: normalizedTextFilter },
+        libraryId: { value: normalizedLibraryId },
+        version: { value: normalizedLibraryId ? normalizedVersion : undefined },
         limit: { value: limit },
         page: { value: pageParam ?? 0 },
       })

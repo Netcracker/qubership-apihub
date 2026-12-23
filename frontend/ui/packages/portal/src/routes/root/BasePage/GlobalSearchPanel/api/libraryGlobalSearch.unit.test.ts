@@ -7,10 +7,10 @@ import {
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import type { CatalogItemsDto, JavaClassSearchResultsDto } from '@portal/entities/libraries'
-import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { useJavaClassesGlobalSearch } from './useJavaClassesGlobalSearch'
@@ -24,7 +24,10 @@ jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   handleAuthentication: jest.fn(),
   isTokenRefreshed: () => false,
 }))
-jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: jest.fn() }))
+jest.mock(
+  '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions',
+  () => ({ useLibrariesBackendEnabled: jest.fn() }),
+)
 jest.mock('@portal/utils/requests', () => ({
   LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
   portalRequestJson: jest.fn(),
@@ -75,12 +78,7 @@ test('maps catalog search hits to library links', () => {
 // Library and class searches share request validation, pagination, and cancellation contracts.
 describe.each(searches)('$name global search', ({ field, path, hook, item }) => {
   function getOptions(options: Parameters<typeof hook>[0]): SearchOptions {
-    function Harness(): null {
-      hook(options)
-      return null
-    }
-    renderToStaticMarkup(createElement(Harness))
-    return jest.mocked(useInfiniteQuery).mock.calls.at(-1)![0] as SearchOptions
+    return getSearchOptions(hook, options)
   }
 
   // HTTP failures stay in the search result and preserve cancellation instead of dispatching a global error.
@@ -197,6 +195,63 @@ describe.each(searches)('$name global search', ({ field, path, hook, item }) => 
     }
   })
 })
+
+test.each([
+  { libraryId: ' w.lib ', version: ' 1.0/release ', expectedLibraryId: 'w.lib', expectedVersion: '1.0/release' },
+  { libraryId: '   ', version: ' 1.0 ', expectedLibraryId: null, expectedVersion: null },
+  { libraryId: ' w.lib ', version: '   ', expectedLibraryId: 'w.lib', expectedVersion: null },
+])('serializes library and version filters for library "$libraryId" and version "$version"', async ({
+  libraryId,
+  version,
+  expectedLibraryId,
+  expectedVersion,
+}) => {
+  const options = getSearchOptions(useJavaClassesGlobalSearch, {
+    workspace: 'w',
+    textFilter: 'Example',
+    enabled: true,
+    libraryId: libraryId,
+    version: version,
+  })
+  const client = new QueryClient()
+  jest.mocked(portalRequestJson).mockResolvedValue({ classes: [] })
+  try {
+    await new InfiniteQueryObserver(client, options).refetch()
+    const [[url]] = jest.mocked(portalRequestJson).mock.calls
+    const params = new URL(String(url), 'https://example.test').searchParams
+    expect(params.get('libraryId')).toBe(expectedLibraryId)
+    expect(params.get('version')).toBe(expectedVersion)
+  } finally {
+    client.clear()
+  }
+})
+
+test('keys class searches by trimmed library ID and version', () => {
+  const filters = { workspace: 'w', textFilter: 'Example', enabled: true }
+  const { queryKey } = getSearchOptions(useJavaClassesGlobalSearch, {
+    ...filters,
+    libraryId: ' w.lib ',
+    version: ' 1 ',
+  })
+  expect(getSearchOptions(useJavaClassesGlobalSearch, { ...filters, libraryId: 'w.lib', version: '1' }).queryKey)
+    .toEqual(queryKey)
+  expect(getSearchOptions(useJavaClassesGlobalSearch, { ...filters, libraryId: 'w.other', version: '1' }).queryKey)
+    .not.toEqual(queryKey)
+  expect(getSearchOptions(useJavaClassesGlobalSearch, { ...filters, libraryId: 'w.lib', version: '2' }).queryKey)
+    .not.toEqual(queryKey)
+})
+
+function getSearchOptions(
+  useSearch: typeof useJavaClassesGlobalSearch | typeof useLibrariesGlobalSearch,
+  options: Parameters<typeof useJavaClassesGlobalSearch>[0],
+): SearchOptions {
+  function Harness(): null {
+    useSearch(options)
+    return null
+  }
+  renderToStaticMarkup(createElement(Harness))
+  return jest.mocked(useInfiniteQuery).mock.calls.at(-1)![0] as SearchOptions
+}
 
 async function expectDisabled(options: SearchOptions): Promise<void> {
   expect(options.enabled).toBe(false)

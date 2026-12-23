@@ -1,10 +1,16 @@
-import { type JavaClassSearchResultsDto, type JavaClassSearchResultDto } from '@portal/entities/libraries'
-import { type LibraryGlobalSearchOptions, useLibraryGlobalSearch } from './libraryGlobalSearch'
+import { type JavaClassSearchResultDto, type JavaClassSearchResultsDto } from '@portal/entities/libraries'
+import {
+  type JavaClassesGlobalSearchOptions,
+  useLibraryGlobalSearch,
+} from '@portal/routes/root/BasePage/GlobalSearchPanel/api/libraryGlobalSearch'
 
-export function useJavaClassesGlobalSearch(options: LibraryGlobalSearchOptions): Omit<
-  ReturnType<typeof useLibraryGlobalSearch<JavaClassSearchResultsDto, JavaClassSearchResultDto>>,
-  'items'
-> & { classes: JavaClassSearchResultDto[] } {
+export function useJavaClassesGlobalSearch(options: JavaClassesGlobalSearchOptions):
+  & Omit<
+    ReturnType<typeof useLibraryGlobalSearch<JavaClassSearchResultsDto, JavaClassSearchResultDto>>,
+    'items'
+  >
+  & { classes: JavaClassSearchResultDto[] }
+{
   const { items, ...query } = useLibraryGlobalSearch<JavaClassSearchResultsDto, JavaClassSearchResultDto>(options, {
     queryKey: 'java-classes-global-search',
     path: '/catalog/search/classes',
