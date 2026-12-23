@@ -18,8 +18,8 @@ import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { getPackageRedirectDetails } from '@netcracker/qubership-apihub-ui-shared/utils/redirects'
 import { API_V4 } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
-const ACTIVITY_HISTORY_QUERY_KEY = 'activity-history-query-key'
-const PACKAGE_ACTIVITY_HISTORY_QUERY_KEY = 'package-activity-history-query-key'
+export const ACTIVITY_HISTORY_QUERY_KEY = 'activity-history-query-key'
+export const PACKAGE_ACTIVITY_HISTORY_QUERY_KEY = 'package-activity-history-query-key'
 
 export type ActivityHistoryQueryResult = {
   activities: Activities

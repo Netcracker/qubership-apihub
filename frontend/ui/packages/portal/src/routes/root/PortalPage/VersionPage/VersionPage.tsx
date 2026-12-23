@@ -67,7 +67,6 @@ export const VersionPage: FC = memo(() => {
                     toolbar={<VersionPageToolbar />}
                     body={<VersionPageBody menuItem={menuItem as VersionPageRoute} />}
                   />
-                  {/* Publication events are shown globally by the toast stack (Notification) fed from the PackageEventsProvider stream */}
                 </NoPackageVersionPlaceholder>
               </NoPackagePlaceholder>
               {packageObject?.kind === DASHBOARD_KIND && <PublishDashboardVersionFromCSVDialog />}

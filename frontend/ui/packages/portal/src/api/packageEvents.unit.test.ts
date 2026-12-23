@@ -247,7 +247,7 @@ describe('connectPackageEvents', () => {
     connection.close()
   })
 
-  it.each([301, 403, 404])('stops after terminal status %i without retry', async (status) => {
+  it.each([403, 404])('stops after terminal status %i without retry', async (status) => {
     const timer = createManualTimer()
     const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(streamResponse([], { status })))
 
@@ -265,13 +265,12 @@ describe('connectPackageEvents', () => {
     connection.close()
   })
 
-  it('stops after a followed redirect without retry', async () => {
-    // Browsers follow a 301 before response.status is visible, so a moved package surfaces as
-    // response.redirected instead of status 301; following the redirect would loop on a non-SSE body.
+  it('stops after an opaque redirect without opening the redirected stream', async () => {
+    // A moved package redirects the events path to the new package. With redirect: 'manual' the redirect
+    // surfaces as opaqueredirect and the second request is never sent.
     const timer = createManualTimer()
-    const redirectedResponse = streamResponse([], { status: 200 })
-    Object.defineProperty(redirectedResponse, 'redirected', { value: true })
-    Object.defineProperty(redirectedResponse, 'url', { value: 'http://localhost/portal/packages/pkg-2' })
+    const redirectedResponse = streamResponse([])
+    Object.defineProperty(redirectedResponse, 'type', { value: 'opaqueredirect' })
     const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(redirectedResponse))
 
     const connection = connectPackageEvents('pkg-1', () => { /* noop */ }, {

@@ -24,7 +24,6 @@ describe('createPublicationNotification', () => {
     expect(createPublicationNotification(event('new-version', 1), packageObject)).toEqual({
       id: 'pkg-1:new-version:1.0@1',
       severity: 'info',
-      persistent: true,
       title: 'New version published',
       messageTemplate: 'Published {link} version in release status in the Catalog API dashboard',
       links: [{
@@ -38,7 +37,6 @@ describe('createPublicationNotification', () => {
     expect(createPublicationNotification(event('new-revision', 4), packageObject)).toEqual({
       id: 'pkg-1:new-revision:1.0@4',
       severity: 'info',
-      persistent: true,
       title: 'New revision published',
       messageTemplate: 'Published {link} revision of {link} version in release status in the Catalog API dashboard',
       links: [{

@@ -85,16 +85,6 @@ export function useInvalidateVersionContent(): InvalidateQuery<InvalidateVersion
     }).then()
 }
 
-export function useAsyncInvalidateAllByVersion(): InvalidateQueryByVersionCallback {
-  const client = useQueryClient()
-  return (versionKey: Key) => client.invalidateQueries({
-    predicate: ({ queryKey }) => (
-      hasVersionKeyIn(queryKey, versionKey)
-    ),
-    refetchType: 'all',
-  })
-}
-
 export function useAsyncInvalidatePackageVersionContentByVersion(): InvalidateQueryByVersionCallback {
   const client = useQueryClient()
   return (versionKey: Key) => client.invalidateQueries({

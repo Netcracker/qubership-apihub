@@ -2,12 +2,12 @@ import type { FC, ReactNode } from 'react'
 import { useMemo } from 'react'
 import { Link } from '@mui/material'
 import { NavLink } from 'react-router'
-import type { ActivityMessage, ActivityMessageLink } from '../utils/activityMessages'
+import type { ActivityMessage } from '../utils/activityMessages'
 import { LINK_PLACEHOLDER } from '../utils/activityMessages'
 
 export type ActivityMessageContentProps = {
   message: ActivityMessage
-  onLinkClick?: (link: ActivityMessageLink, index: number) => void
+  onLinkClick?: () => void
 }
 
 // Renders an Activity message template with {link} placeholders replaced by navigation links.
@@ -29,7 +29,7 @@ export const ActivityMessageContent: FC<ActivityMessageContentProps> = ({ messag
         const link = links?.[linksHandled]
         linkElement = link
           ? (
-            <Link component={NavLink} to={{ pathname: link.path }} style={{}} onClick={() => onLinkClick?.(link, linksHandled)}>
+            <Link component={NavLink} to={{ pathname: link.path }} style={{}} onClick={() => onLinkClick?.()}>
               {link.displayName}
             </Link>
           )

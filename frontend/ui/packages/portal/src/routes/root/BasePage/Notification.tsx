@@ -86,7 +86,7 @@ type NotificationItemProps = {
 }
 
 const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDismiss }) => {
-  const { id, severity, persistent, title, message, link, button, messageTemplate, links } = notification
+  const { id, severity, title, message, link, button, messageTemplate, links } = notification
   const isPublication = messageTemplate !== undefined
 
   return (
@@ -100,7 +100,7 @@ const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDism
     >
       <Box sx={{ display: 'flex', p: 2, pr: 5 }}>
         {SEVERITY_ICON_MAP[severity]}
-        <Box sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', ml: 1, overflow: 'hidden' }}>
           {title &&
             <Typography variant="subtitle1">
               {title}
@@ -125,9 +125,7 @@ const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDism
               sx={{ p: 0, mr: 'auto', minWidth: 0, display: 'inline-block' }}
               onClick={() => {
                 button.onClick()
-                if (!persistent) {
-                  onDismiss(id)
-                }
+                onDismiss(id)
               }}
             >
               {button.title}

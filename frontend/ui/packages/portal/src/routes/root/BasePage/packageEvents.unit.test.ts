@@ -49,7 +49,7 @@ describe('parsePackageEvent', () => {
 })
 
 describe('PublicationEventTracker', () => {
-  it('deduplicates event IDs until reset', () => {
+  it('deduplicates event IDs', () => {
     const tracker = new PublicationEventTracker()
     const event = parsePackageEvent('pkg-1', frame('new-version', {
       version: '1.0',
@@ -61,7 +61,7 @@ describe('PublicationEventTracker', () => {
     tracker.add(event)
     expect(tracker.has(event)).toBe(true)
 
-    tracker.reset()
-    expect(tracker.has(event)).toBe(false)
+    const freshTracker = new PublicationEventTracker()
+    expect(freshTracker.has(event)).toBe(false)
   })
 })

@@ -1,23 +1,27 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { PortalPage } from '@portal/pages/PortalPage'
-import { createApihubTDM } from '@services/test-data-manager'
-import { TEST_USER_1 } from '@test-data'
-import { OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION, SHORT_EXPECT, SHORT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
+import { preparePublishingCollaborator } from './publication-notifications.support'
+import { SHORT_EXPECT, TICKET_BASE_URL } from '@test-setup'
 import { VERSION_OPERATIONS_TAB_REST } from '@portal/entities'
-import { D_REV_VAR, V_P_DSH_REV_1_N } from '@test-data/portal'
+import { D_REV_VAR, V_P_DSH_REV_1_N, V_P_DSH_REV_PREV_N } from '@test-data/portal'
 
 test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
   const testDashboard = D_REV_VAR
   const testVersion = V_P_DSH_REV_1_N
+  // The version the suite never publishes: publishing it creates the first revision, a new-version event.
+  const newVersion = V_P_DSH_REV_PREV_N
+
+  // The revision number is generated on publish, so only the stable parts of the toast body are pinned down.
+  const MSG_REVISION_PUBLISHED_BODY = (version: string): RegExp =>
+    new RegExp(`Published @\d+ revision of ${version} version in (draft|release) status in the `)
 
   test('[P-CODR-3.1] Publication notification on the "Contracts" tab',
     {
-      tag: ['@smoke', '@flaky'],
+      tag: '@smoke',
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -26,14 +30,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoDashboard(testDashboard)
@@ -47,6 +44,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
         const notification = publicationNotifications.notification()
         await expect(notification.mainLocator).toBeVisible()
         await expect(notification.mainLocator).toContainText('New revision published')
+        await expect(notification.mainLocator).toContainText(MSG_REVISION_PUBLISHED_BODY(testVersion.version))
 
         await notification.revisionLnk.click()
 
@@ -68,18 +66,15 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
         await notification.closeBtn.click()
 
-        await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
         await expect(notification.mainLocator).not.toBeVisible()
       })
     })
 
-  test.skip('[P-CODR-3.2] Publication notification on the "API Changes" tab',
+  test('[P-CODR-3.2] Publication notification on the "API Changes" tab',
     {
-      tag: ['@flaky'],
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Issue', description: `${TICKET_BASE_URL}TestCase-B-977` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -88,14 +83,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoDashboard(testDashboard)
@@ -128,17 +116,14 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
         await notification.closeBtn.click()
 
-        await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
     })
 
-  test.skip('[P-CODR-3.3] Publication notification on the "Deprecated" tab',
+  test('[P-CODR-3.3] Publication notification on the "Deprecated" tab',
     {
-      tag: ['@flaky'],
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Issue', description: `${TICKET_BASE_URL}TestCase-B-976` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -147,14 +132,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoDashboard(testDashboard)
@@ -187,16 +165,14 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
         await notification.closeBtn.click()
 
-        await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
     })
 
   test('[P-CODR-3.4] Publication notification on the "Documents" tab',
     {
-      tag: ['@flaky'],
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -205,14 +181,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoDashboard(testDashboard)
@@ -245,16 +214,14 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
         await notification.closeBtn.click()
 
-        await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
     })
 
   test('[P-CODR-3.5] Publication notification on the "Overview" tab',
     {
-      tag: ['@flaky'],
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -263,14 +230,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
         await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
@@ -279,14 +239,9 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
           await tdmUser1.publishVersion(testVersion)
         })
 
-        await portalPage.waitForTimeout(SHORT_TIMEOUT)
-        const notification = publicationNotifications.notification()
-        if (await notification.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
-          return
-        }
-
         await versionPage.overviewTab.click()
 
+        const notification = publicationNotifications.notification()
         await expect(notification.mainLocator).toBeVisible()
 
         await notification.revisionLnk.click()
@@ -301,28 +256,22 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
           await tdmUser1.publishVersion(testVersion)
         })
 
-        await portalPage.waitForTimeout(SHORT_TIMEOUT)
-        const notification = publicationNotifications.notification()
-        if (await notification.mainLocator.isVisible()) { // Notification appears immediately (not a bug)
-          return
-        }
-
         await versionPage.overviewTab.click()
 
+        const notification = publicationNotifications.notification()
         await expect(notification.mainLocator).toBeVisible()
 
         await notification.closeBtn.click()
 
-        await expect(versionPage.toolbar.versionSlt).toContainText('@')
+        await expect(versionPage.toolbar.versionSlt).toHaveText(testVersion.version)
       })
     })
 
   test('[P-CODR-3.6] Publication notification on the "Settings" page',
     {
-      tag: ['@smoke', '@flaky'],
+      tag: '@smoke',
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -331,14 +280,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('Settings page', async () => {
 
@@ -358,10 +300,9 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
   test('[P-CODR-3.7] Publication notification on the "Comparison" page',
     {
-      tag: ['@smoke', '@flaky'],
+      tag: '@smoke',
       annotation: [
         { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
-        { type: 'Flaky', description: OUTDATED_NOTIFICATION_FLAKY_TEST_ANNOTATION },
       ],
     },
     async ({ sysadminPage: page, apihubTDM }) => {
@@ -371,14 +312,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { compareSelectDialog } = versionPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('Comparison page', async () => {
 
@@ -411,14 +345,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -446,14 +373,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -478,14 +398,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -510,14 +423,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -542,14 +448,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` },
         VERSION_OPERATIONS_TAB_REST)
@@ -575,14 +474,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { versionDashboardPage: versionPage } = portalPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -607,14 +499,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const { compareSelectDialog } = versionPage
       const { publicationNotifications } = versionPage
 
-      // The events contract does not deliver a publication to its author (PR #1192), so the
-      // collaborator publishes while the sysadmin browser observes.
-      const tdmUser1 = await createApihubTDM(TEST_USER_1)
-      await apihubTDM.addMembersToPackage({
-        packageId: testDashboard.packageId,
-        emails: [TEST_USER_1.email],
-        roleIds: ['editor'],
-      })
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
 
@@ -630,5 +515,36 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       await portalPage.waitForTimeout(SHORT_EXPECT)
 
       await expect(publicationNotifications.notification().mainLocator).toBeVisible()
+    })
+
+  test('[P-CODR-3.15] Publication notification when a new version is published',
+    {
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-8423` },
+    },
+    async ({ sysadminPage: page, apihubTDM }) => {
+
+      const portalPage = new PortalPage(page)
+      const { versionDashboardPage: versionPage } = portalPage
+      const { publicationNotifications } = versionPage
+
+      const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
+
+      await portalPage.gotoDashboard(testDashboard)
+
+      await test.step('Publish new version', async () => {
+        await tdmUser1.publishVersion(newVersion)
+      })
+
+      const notification = publicationNotifications.notification()
+      await expect(notification.mainLocator).toBeVisible()
+      await expect(notification.mainLocator).toContainText('New version published')
+      await expect(notification.mainLocator).toContainText(`Published ${newVersion.version} version in`)
+
+      await test.step('With version link clicking', async () => {
+        await notification.versionLnk(newVersion.version).click()
+
+        await expect(versionPage.toolbar.versionSlt).toHaveText(newVersion.version)
+        await expect(notification.mainLocator).not.toBeVisible()
+      })
     })
 })

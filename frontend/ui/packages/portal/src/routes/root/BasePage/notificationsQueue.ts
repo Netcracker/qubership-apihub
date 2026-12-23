@@ -22,8 +22,6 @@ export type NotificationTemplateLink = {
 export type QueuedNotification = {
   id: string
   severity: NotificationSeverity
-  // Persistent notifications are closed only through the X button or a template link navigation.
-  persistent?: boolean
   title: string
   message?: string
   link?: NotificationLink

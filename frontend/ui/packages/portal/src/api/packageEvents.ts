@@ -42,7 +42,7 @@ export function getPackageEventsUrl(packageId: Key): string {
  *   off instead, so a non-SSE 200 body cannot loop)
  * - 401: refreshes the auth token and reconnects when the refresh succeeds; a rejected refresh or repeated 401
  *   after a refresh backs off
- * - 301/403/404: stops
+ * - redirect (a moved package, visible as opaqueredirect with redirect: 'manual')/403/404: stops
  * - 500/503/network errors: retries with exponential backoff, honoring Retry-After when present
  * There is no initial event and no replay after reconnect by design.
  */
@@ -151,6 +151,9 @@ export function connectPackageEvents(
       response = await fetchImpl(getPackageEventsUrl(packageId), {
         signal: abortController.signal,
         credentials: 'include',
+        // A moved package redirects the events path to the new package. Following it here would open a live
+        // stream for the new package and leave it unread, so redirects are left to navigation instead.
+        redirect: 'manual',
         headers: { Accept: 'text/event-stream' },
       })
     } catch {
@@ -165,11 +168,10 @@ export function connectPackageEvents(
       return
     }
 
-    if (response.redirected) {
-      // Browsers follow redirects before we can see the 301 status. A moved package redirects to the new package
-      // path; following it here would spin a tight reconnect loop against a non-SSE body, so stop and let
-      // navigation to the new package route open the stream for the new package ID.
-      console.warn(`Package events stream for ${packageId} stopped: the package was moved (redirected to ${response.url})`)
+    if (response.type === 'opaqueredirect') {
+      // With redirect: 'manual' a moved package surfaces as an opaque redirect: the second request is never
+      // sent. Stop and let navigation to the new package route open the stream for the new package ID.
+      console.warn(`Package events stream for ${packageId} stopped: the package was moved`)
       return
     }
 
@@ -207,8 +209,9 @@ export function connectPackageEvents(
       return
     }
 
-    if (response.status === 301 || response.status === 403 || response.status === 404) {
-      // Terminal statuses: reconnecting cannot help (moved package or lost access).
+    // With redirect: 'manual' a redirect never surfaces as a status here, so 301 is not listed.
+    if (response.status === 403 || response.status === 404) {
+      // Terminal statuses: reconnecting cannot help (lost access).
       console.warn(`Package events stream for ${packageId} stopped with status ${response.status}`)
       return
     }

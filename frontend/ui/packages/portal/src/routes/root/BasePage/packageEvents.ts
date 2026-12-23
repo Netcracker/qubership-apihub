@@ -75,8 +75,4 @@ export class PublicationEventTracker {
       }
     }
   }
-
-  reset(): void {
-    this.eventIds = new Set()
-  }
 }
