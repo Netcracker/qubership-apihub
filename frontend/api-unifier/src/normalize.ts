@@ -13,16 +13,26 @@ import {
 import { deDefineOriginsAndResolvedRefSymbols, defineOriginsAndResolveRef } from './define-origins-and-resolve-ref'
 import { defineDdlApiOrigins } from './define-ddlapi-origins'
 import { isDdlApi } from './spec-type'
-import { preValidate, validate } from './validate'
-import { mergeTraits } from './merge-traits'
-import { merge } from './merge'
-import { cleanUpSynthetic, deCleanUpSynthetic, deUnify, unify } from './unify'
+import { preValidate, validate, validateInPlace } from './validate'
+import { mergeTraits, mergeTraitsInPlace } from './merge-traits'
+import { merge, mergeInPlace } from './merge'
+import {
+  cleanUpSynthetic,
+  cleanUpSyntheticInPlace,
+  deCleanUpSynthetic,
+  deUnify,
+  unify,
+  unifyInPlace,
+} from './unify'
 import { deHash, hash } from './hash'
-import { removeOasExtensions } from './remove-oas-extensions'
+import { removeOasExtensions, removeOasExtensionsInPlace } from './remove-oas-extensions'
 
 export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
   const optionsWithDefaults = createOptionsWithDefaults(options)
   let spec = value
+  let ownedClone = false
+  let detectedTriggers: number | undefined
+
   if (optionsWithDefaults.validate) { preValidate(spec, options) }
   if (optionsWithDefaults.resolveRef || (!optionsWithDefaults.originsAlreadyDefined && optionsWithDefaults.originsFlag)) {
     // ddlapi uses a dedicated model-aware origins walk; the JSON `$ref`/origins path is
@@ -32,18 +42,72 @@ export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
     spec = isDdlApi(spec)
       ? defineDdlApiOrigins(spec, optionsWithDefaults)
       : defineOriginsAndResolveRef(spec, optionsWithDefaults)
+    ownedClone = true
   }
-  if (optionsWithDefaults.validate) { spec = validate(spec, optionsWithDefaults) }
-  if (optionsWithDefaults.mergeAllOf) { spec = merge(spec, optionsWithDefaults) }
+  if (optionsWithDefaults.validate) {
+    if (ownedClone) {
+      const validated = validateInPlace(spec, optionsWithDefaults)
+      spec = validated.value
+      detectedTriggers = validated.triggers
+    } else {
+      spec = validate(spec, optionsWithDefaults)
+      ownedClone = true
+    }
+  }
+  if (optionsWithDefaults.mergeAllOf) {
+    if (ownedClone) {
+      spec = mergeInPlace(spec, optionsWithDefaults, detectedTriggers)
+    } else {
+      const merged = merge(spec, optionsWithDefaults)
+      if (merged !== spec) {
+        ownedClone = true
+      }
+      spec = merged
+    }
+  }
 
   // we should really merge traits before mergeAllOf, since mergeAllOf changes structure
   // of the specification and could disrupt desired result of traits merging
   // but in order to do it, we should first get rid of the synthetic allOfs (synthetic titles, description overrides, etc.)
   // for now mergeAllOf at least allows to get rid of synthetic titles allOf before traits merge
-  if (optionsWithDefaults.mergeTraits) { spec = mergeTraits(spec, optionsWithDefaults) }
-  if (optionsWithDefaults.unify) { spec = unify(spec, optionsWithDefaults) }
-  if (optionsWithDefaults.mergeAllOf && !optionsWithDefaults.unify && !optionsWithDefaults.allowNotValidSyntheticChanges) { spec = cleanUpSynthetic(spec, optionsWithDefaults) }
-  if (optionsWithDefaults.removeOasExtensions) { spec = removeOasExtensions(spec, optionsWithDefaults) }
+  if (optionsWithDefaults.mergeTraits) {
+    if (ownedClone) {
+      spec = mergeTraitsInPlace(spec, optionsWithDefaults, detectedTriggers)
+    } else {
+      const mergedTraits = mergeTraits(spec, optionsWithDefaults)
+      if (mergedTraits !== spec) {
+        ownedClone = true
+      }
+      spec = mergedTraits
+    }
+  }
+  if (optionsWithDefaults.unify) {
+    if (ownedClone) {
+      spec = unifyInPlace(spec, optionsWithDefaults)
+    } else {
+      spec = unify(spec, optionsWithDefaults)
+      ownedClone = true
+    }
+  }
+  if (optionsWithDefaults.mergeAllOf && !optionsWithDefaults.unify && !optionsWithDefaults.allowNotValidSyntheticChanges) {
+    if (ownedClone) {
+      spec = cleanUpSyntheticInPlace(spec, optionsWithDefaults)
+    } else {
+      spec = cleanUpSynthetic(spec, optionsWithDefaults)
+      ownedClone = true
+    }
+  }
+  if (optionsWithDefaults.removeOasExtensions) {
+    if (ownedClone) {
+      spec = removeOasExtensionsInPlace(spec, optionsWithDefaults)
+    } else {
+      const cleaned = removeOasExtensions(spec, optionsWithDefaults)
+      if (cleaned !== spec) {
+        ownedClone = true
+      }
+      spec = cleaned
+    }
+  }
   if (optionsWithDefaults.hashFlag) { spec = hash(spec, optionsWithDefaults) }
   return spec
 }

@@ -180,7 +180,7 @@ const createDefineOriginsAndResolveRefHook: (rootJso: unknown, options: Internal
         const { referenceHandler } = rules || {}
         if (!referenceHandler) {
           options.onRefResolveError?.(ErrorMessage.referenceNotAllowed($ref), path, $ref, RefErrorTypes.REF_NOT_ALLOWED)
-          state.node[safeKey] = value
+          state.node[safeKey] = isObject(value) ? syncClone(value, [createCycledJsoHandlerHook()]) : value
           return { done: true }
         }
 

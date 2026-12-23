@@ -41,34 +41,37 @@ export const valueDefaults: (map: DefaultValueMapping) => UnifyFunction = (map) 
         return jso
       }
       let shallowJso: typeof jso = PLACE_HOLDER_JSO
-      const defaultsMeta: DefaultMetaRecord = { ...(options.defaultsFlag ? (jso[options.defaultsFlag] ?? {}) : {}) }
-      const overrideDefaultsKeys = new Set(Object.keys(defaultsMeta))
+      const existingDefaults = options.defaultsFlag
+        ? jso[options.defaultsFlag] as DefaultMetaRecord | undefined
+        : undefined
+      let defaultsMeta: DefaultMetaRecord | undefined
       let hasDefaults = false
-      const originsForDefaults = options.originsFlag ? options.createOriginsForDefaults(origins) : undefined
-      mapEntries
-        .forEach(([propertyKey, defaultValueOrFunction]) => {
-          // Calculate the default value - either static or dynamic
-          const defaultValue = resolveDefaultValue(defaultValueOrFunction, jso as Record<string, any>, ctx)
-          
-          // Skip if dynamic function returns undefined (no default for this case)
-          if (defaultValue === undefined) {
-            return
+      for (let i = 0; i < mapEntries.length; i++) {
+        const [propertyKey, defaultValueOrFunction] = mapEntries[i]
+        // Calculate the default value - either static or dynamic
+        const defaultValue = resolveDefaultValue(defaultValueOrFunction, jso as Record<string, any>, ctx)
+
+        // Skip if dynamic function returns undefined (no default for this case)
+        if (defaultValue === undefined) {
+          continue
+        }
+
+        if (!(propertyKey in jso)) {
+          if (shallowJso === PLACE_HOLDER_JSO) {
+            shallowJso = { ...jso }
           }
-          
-          if (!(propertyKey in jso)) {
-            if (shallowJso === PLACE_HOLDER_JSO) {
-              shallowJso = { ...jso }
-            }
-            shallowJso[propertyKey] = defaultValue
-            defaultsMeta[propertyKey] = DEFAULT_TYPE_FLAG_SYNTHETIC
-            hasDefaults = true
-          } else {
-            if (jso[propertyKey] === defaultValue) {
-              defaultsMeta[propertyKey] = overrideDefaultsKeys.has(propertyKey) ? defaultsMeta[propertyKey] : DEFAULT_TYPE_FLAG_PURE
-              hasDefaults = true
-            }
+          shallowJso[propertyKey] = defaultValue
+          defaultsMeta ??= existingDefaults ? { ...existingDefaults } : {}
+          defaultsMeta[propertyKey] = DEFAULT_TYPE_FLAG_SYNTHETIC
+          hasDefaults = true
+        } else if (jso[propertyKey] === defaultValue) {
+          defaultsMeta ??= existingDefaults ? { ...existingDefaults } : {}
+          if (!(existingDefaults !== undefined && Object.prototype.hasOwnProperty.call(existingDefaults, propertyKey))) {
+            defaultsMeta[propertyKey] = DEFAULT_TYPE_FLAG_PURE
           }
-        })
+          hasDefaults = true
+        }
+      }
       if (shallowJso === PLACE_HOLDER_JSO) {
         if (hasDefaults && options.defaultsFlag) {
           return {
@@ -82,17 +85,19 @@ export const valueDefaults: (map: DefaultValueMapping) => UnifyFunction = (map) 
       if (options.defaultsFlag) {
         shallowJso[options.defaultsFlag] = defaultsMeta
       }
-      if (options.originsFlag) {
-        const defaults = Object.entries(defaultsMeta)
-          .filter(([key, value]) => value === DEFAULT_TYPE_FLAG_SYNTHETIC)
-          .map(([key]) => key)
-        if (defaults.length > 0 && originsForDefaults) {
-          const newOrigins = defaults
-            .reduce((collector, key) => {
-              collector[key] = originsForDefaults
-              return collector
-            }, { ...resolveOriginsMetaRecord(shallowJso, options.originsFlag) ?? {} })
-          setJsoProperty(shallowJso, options.originsFlag, newOrigins)
+      if (options.originsFlag && defaultsMeta) {
+        const originsForDefaults = options.createOriginsForDefaults(origins)
+        if (originsForDefaults) {
+          let newOrigins: Record<PropertyKey, unknown> | undefined
+          for (const key in defaultsMeta) {
+            if (defaultsMeta[key] === DEFAULT_TYPE_FLAG_SYNTHETIC) {
+              newOrigins ??= { ...(resolveOriginsMetaRecord(shallowJso, options.originsFlag) ?? {}) }
+              newOrigins[key] = originsForDefaults
+            }
+          }
+          if (newOrigins) {
+            setJsoProperty(shallowJso, options.originsFlag, newOrigins)
+          }
         }
       }
       return shallowJso

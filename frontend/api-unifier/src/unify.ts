@@ -20,10 +20,11 @@ import {
   UnifyState,
   UnifySyncCloneHook,
 } from './types'
-import { isArray, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
+import { isArray, isObject, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3, SPEC_TYPE_GRAPH_API, SpecType } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
 import { createIgnoreSymbolsHook } from './ignore-symbols'
+import { createInPlaceCycleHooks, syncTransformInPlace } from './in-place-crawl'
 import { RULES } from './rules'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import {
@@ -69,7 +70,7 @@ function resolveDeUnifySpecType(specType: SpecType, override?: SpecType): SpecTy
   return override
 }
 
-const createUnifyHook: (options: InternalUnifyOptions, mandatoryOnly: boolean) => UnifySyncCloneHook = (options, mandatoryOnly) => {
+const createUnifyHook = (options: InternalUnifyOptions, mandatoryOnly: boolean, inPlace: boolean): UnifySyncCloneHook => {
   const unifyHook: UnifySyncCloneHook = ({ key, path, value, rules, state }) => {
     const safeKey = key ?? JSON_ROOT_KEY
     if (state.ignoreTreeUnderSymbols) {
@@ -79,33 +80,80 @@ const createUnifyHook: (options: InternalUnifyOptions, mandatoryOnly: boolean) =
       return { value, state: { ...state, ignoreTreeUnderSymbols: true } } //set state to ignore next work
     }
     if (!rules) {
-      return { value, state: { ...state, parentValue: value } }
+      return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }
     }
     const { unify, mandatoryUnify } = rules
     const activeUnify = mandatoryOnly ? mandatoryUnify : unify
     if (!activeUnify) {
-      return { value, state: { ...state, parentValue: value } }
+      return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }
     }
-    const unifiesFunctionsArray = (isArray(activeUnify) ? activeUnify : [activeUnify]).map(toForwardMutationFunction)
-    if (unifiesFunctionsArray.length === 0) {
-      return { value, state: { ...state, parentValue: value } }
+    if (isArray(activeUnify)) {
+      if (activeUnify.length === 0) {
+        return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }
+      }
+      try {
+        const context: UnifyContext<InternalUnifyOptions> = {
+          origins: state.selfOriginResolver(key),
+          options,
+          path,
+          parentValue: state.parentValue,
+        }
+        let unifiedValue = value
+        for (let i = 0; i < activeUnify.length; i++) {
+          unifiedValue = toForwardMutationFunction(activeUnify[i])(unifiedValue, context)
+        }
+        return isObject(unifiedValue)
+          ? { value: unifiedValue, state: { ...state, parentValue: value } }
+          : { value: unifiedValue }
+      } catch (e) {
+        options.onUnifyError?.(`Value under '${safeKey}' fail to unify`, path, value, e)
+        if (inPlace) {
+          if (safeKey === JSON_ROOT_KEY) {
+            state.node[safeKey] = undefined
+          } else {
+            delete state.node[safeKey]
+          }
+        }
+        return { done: true }
+      }
     }
     try {
-      const parentValue = state.parentValue
       const context: UnifyContext<InternalUnifyOptions> = {
         origins: state.selfOriginResolver(key),
         options,
         path,
-        parentValue,
+        parentValue: state.parentValue,
       }
-      const unifiedValue = unifiesFunctionsArray.reduce((v, f) => f(v, context), value)
-      return { value: unifiedValue, state: { ...state, parentValue: value } }
+      const unifiedValue = toForwardMutationFunction(activeUnify)(value, context)
+      return isObject(unifiedValue)
+        ? { value: unifiedValue, state: { ...state, parentValue: value } }
+        : { value: unifiedValue }
     } catch (e) {
       options.onUnifyError?.(`Value under '${safeKey}' fail to unify`, path, value, e)
+      if (inPlace) {
+        if (safeKey === JSON_ROOT_KEY) {
+          state.node[safeKey] = undefined
+        } else {
+          delete state.node[safeKey]
+        }
+      }
       return { done: true }
     }
   }
   return unifyHook
+}
+
+function hasBackwardUnify(activeUnify: UnifyFunction | UnifyFunction[]): boolean {
+  if (!isArray(activeUnify)) {
+    return typeof activeUnify !== 'function' && activeUnify.backward !== undefined
+  }
+  for (let i = 0; i < activeUnify.length; i++) {
+    const fn = activeUnify[i]
+    if (typeof fn !== 'function' && fn.backward !== undefined) {
+      return true
+    }
+  }
+  return false
 }
 
 const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolean) => UnifySyncCloneHook = (options, mandatoryOnly) => {
@@ -115,21 +163,12 @@ const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolea
     }
     const safeKey = key ?? JSON_ROOT_KEY
     if (!rules) {
-      return { value, state: { ...state, parentValue: value } }
+      return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }
     }
     const { unify, mandatoryUnify } = rules
     const activeUnify = mandatoryOnly ? mandatoryUnify : unify
-    if (!activeUnify) {
-      return { value, state: { ...state, parentValue: value } }
-    }
-    const deUnifiesFunctionsArray = (isArray(activeUnify) ? activeUnify : [activeUnify])
-      .flatMap<MutationFunction>(f => {
-        const nf = toBackwardMutationFunction(f)
-        return nf ? [nf] : []
-      })
-      .reverse()
-    if (deUnifiesFunctionsArray.length === 0) {
-      return { value, state: { ...state, parentValue: value } }
+    if (!activeUnify || !hasBackwardUnify(activeUnify)) {
+      return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }
     }
     return {
       value: value,
@@ -143,26 +182,46 @@ const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolea
             parentValue,
           }
           const copiedValue = state.node[safeKey]
-          deUnifiesFunctionsArray.forEach(f => f(copiedValue, context))
+          if (isArray(activeUnify)) {
+            for (let i = activeUnify.length - 1; i >= 0; i--) {
+              const backward = toBackwardMutationFunction(activeUnify[i])
+              backward?.(copiedValue, context)
+            }
+          } else {
+            toBackwardMutationFunction(activeUnify)?.(copiedValue, context)
+          }
         } catch (e) {
           options.onUnifyError?.(`Value under '${safeKey.toString()}' fail to deunify`, path, value, e)
         }
       },
-      state: { ...state, parentValue: value }
+      state: isObject(value) ? { ...state, parentValue: value } : state,
     }
   }
   return deUnifyHook
 }
 
 export const unify = (value: unknown, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
-  return unifyImpl(value, false, options)
+  return unifyImpl(value, false, false, options)
+}
+
+export const unifyInPlace = (value: unknown, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
+  return unifyImpl(value, false, true, options)
 }
 
 export const cleanUpSynthetic = (value: unknown, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
-  return unifyImpl(value, true, options)
+  return unifyImpl(value, true, false, options)
 }
 
-const unifyImpl = (value: unknown, mandatoryOnly: boolean, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
+export const cleanUpSyntheticInPlace = (value: unknown, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
+  return unifyImpl(value, true, true, options)
+}
+
+const unifyImpl = (
+  value: unknown,
+  mandatoryOnly: boolean,
+  inPlace: boolean,
+  options?: UnifyOptions & LiftCombinersOptions & ResolveOptions,
+) => {
   const spec = resolveSpec(value)
   const source = options?.source ?? value
   const internalOptions = {
@@ -188,25 +247,43 @@ const unifyImpl = (value: unknown, mandatoryOnly: boolean, options?: UnifyOption
       ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
     ]),
   } satisfies InternalUnifyOptions
-  const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
   const ignoreSymbolsHook = internalOptions.ignoreSymbols.size > 0
     ? [createIgnoreSymbolsHook<UnifyState, NormalizationRule>(internalOptions.ignoreSymbols)]
     : []
-  return syncClone(value, [
-    ...ignoreSymbolsHook,
-    cycledJsoHandlerHook,
-    createUnifyHook(internalOptions, mandatoryOnly),
-    cycledJsoHandlerHook,
-    createSelfOriginsCloneHook(internalOptions.originsFlag),
-  ],
-    {
-      rules: RULES[spec.type] || {},
-      state: {
-        parentValue: undefined,
-        ignoreTreeUnderSymbols: false,
-        selfOriginResolver: () => [],
-      },
+  const crawlParams = {
+    rules: RULES[spec.type] || {},
+    state: {
+      parentValue: undefined,
+      ignoreTreeUnderSymbols: false,
+      selfOriginResolver: () => [],
     },
+  }
+  if (inPlace) {
+    const { enterHook, postTransformHook, processed } = createInPlaceCycleHooks<UnifyState, NormalizationRule>()
+    return syncTransformInPlace(
+      value,
+      [
+        ...ignoreSymbolsHook,
+        enterHook,
+        createUnifyHook(internalOptions, mandatoryOnly, true),
+        postTransformHook,
+        createSelfOriginsCloneHook(internalOptions.originsFlag),
+      ],
+      crawlParams,
+      processed,
+    )
+  }
+  const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
+  return syncClone(
+    value,
+    [
+      ...ignoreSymbolsHook,
+      cycledJsoHandlerHook,
+      createUnifyHook(internalOptions, mandatoryOnly, false),
+      cycledJsoHandlerHook,
+      createSelfOriginsCloneHook(internalOptions.originsFlag),
+    ],
+    crawlParams,
   )
 }
 
