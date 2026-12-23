@@ -18,7 +18,6 @@ import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/compon
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { PUBLISH_STATUSES, VERSION_STATUSES } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
-import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 import type { VersionKey } from '@agents/entities/keys'
 import {
@@ -26,7 +25,7 @@ import {
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
-import { STEP_FIELD_WIDTH, StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
+import { StepToolbar, StepToolbarFields } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { BwcStatusFilter } from './BwcStatusFilter'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
@@ -34,7 +33,6 @@ import {
   type BwcStatus,
   getBwcStatusCounts,
   getPromotionVersionError,
-  getPublicationFailedServiceKeys,
   getServiceKeysByBaselineVersion,
   getServicesOutsidePromotedVersions,
   type ServiceToPromote,
@@ -43,9 +41,6 @@ import {
 import { usePromoteVersion } from './usePromoteVersion'
 import { useIsPromoteVersionStepRunning } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'
-
-// Leaves room for three digits in both BWC counters at the minimum width of the page
-const FIELD_MIN_WIDTH: Pixel = 140
 
 const EMPTY_SERVICES_TO_PROMOTE: ReadonlyArray<ServiceToPromote> = []
 // "Version" offers no versions, as in the design; the autocomplete gives it the error icon of the other version fields
@@ -56,7 +51,6 @@ const PROMOTION_FAILED_MESSAGE = `The promotion could not be started.\n${CHECK_A
 export const PromoteVersionStep: FC = memo(() => {
   const {
     promoteVersionFormData: { status, version, serviceKeys, searchValue, bwcStatusFilter },
-    isPromoteVersionFormDataEmpty,
     setPromoteVersionFormData,
   } = usePromoteVersionFormData()
   const {
@@ -82,15 +76,11 @@ export const PromoteVersionStep: FC = memo(() => {
     () => getServicesOutsidePromotedVersions(listedServicesToPromote, promotedVersions, allPublishDetails),
     [allPublishDetails, listedServicesToPromote, promotedVersions],
   )
-  const publicationFailedServiceKeys = useMemo(
-    () => getPublicationFailedServiceKeys(promotedVersions, allPublishDetails),
-    [allPublishDetails, promotedVersions],
-  )
   const versionPatternSplit = useMemo(
     () => (status !== undefined && version !== ''
-      ? splitByVersionPattern(servicesOutsidePromotedVersions, version, status, publicationFailedServiceKeys)
+      ? splitByVersionPattern(servicesOutsidePromotedVersions, version, status)
       : undefined),
-    [publicationFailedServiceKeys, servicesOutsidePromotedVersions, status, version],
+    [servicesOutsidePromotedVersions, status, version],
   )
   // A selected service that cannot be promoted with the status and the version keeps its key in the form data and is
   // not sent
@@ -101,7 +91,6 @@ export const PromoteVersionStep: FC = memo(() => {
   const versionError = getPromotionVersionError(version, listedServicesToPromote, selectedServiceKeys)
 
   const isPromoteEnabled = versionError === undefined && isNotEmpty(selectedServiceKeys) && !isRunning
-  const isResetEnabled = (isNotEmpty(promotedVersions) || !isPromoteVersionFormDataEmpty) && !isRunning
 
   const handleStatusChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
     const selectedStatus = VERSION_STATUSES.find(versionStatus => versionStatus === event.target.value)
@@ -153,7 +142,7 @@ export const PromoteVersionStep: FC = memo(() => {
   return (
     <Form onSubmit={handleSubmit}>
       <StepToolbar>
-        <PromoteVersionFields>
+        <StepToolbarFields>
           <OutlinedTextField
             data-testid="StatusSelect"
             select
@@ -189,9 +178,7 @@ export const PromoteVersionStep: FC = memo(() => {
             )}
             onInputChange={handleVersionInputChange}
           />
-        </PromoteVersionFields>
-
-        <StepToolbarResetButton disabled={!isResetEnabled} onClick={resetPromotedVersions} />
+        </StepToolbarFields>
 
         <Button
           data-testid="PromoteVersionButton"
@@ -235,10 +222,6 @@ const Form = styled('form')({
   flexDirection: 'column',
   flex: 1,
   minHeight: 0,
-})
-
-const PromoteVersionFields = styled(StepToolbarFields)({
-  gridTemplateColumns: `repeat(2, minmax(${FIELD_MIN_WIDTH}px, ${STEP_FIELD_WIDTH}px))`,
 })
 
 const SearchAndFilter = styled(Box)(({ theme }) => ({

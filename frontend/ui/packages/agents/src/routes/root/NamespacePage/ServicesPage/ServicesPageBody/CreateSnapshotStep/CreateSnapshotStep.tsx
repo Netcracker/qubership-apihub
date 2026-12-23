@@ -36,7 +36,7 @@ import {
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
-import { StepToolbar, StepToolbarFields, StepToolbarResetButton } from '../StepToolbar'
+import { StepToolbar, StepToolbarFields } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
@@ -224,7 +224,14 @@ export const CreateSnapshotStep: FC = memo(() => {
           />
         </StepToolbarFields>
 
-        <StepToolbarResetButton disabled={!isResetEnabled} onClick={resetSnapshotPublications} />
+        <Button
+          data-testid="ResetButton"
+          disabled={!isResetEnabled}
+          variant="outlined"
+          onClick={resetSnapshotPublications}
+        >
+          Reset
+        </Button>
 
         <Button
           data-testid="CreateSnapshotButton"

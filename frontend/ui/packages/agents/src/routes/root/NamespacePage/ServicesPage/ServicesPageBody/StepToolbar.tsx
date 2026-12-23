@@ -1,9 +1,8 @@
-import { Box, Button, styled } from '@mui/material'
-import type { FC } from 'react'
+import { Box, styled } from '@mui/material'
 
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
-export const STEP_FIELD_WIDTH: Pixel = 187
+const STEP_FIELD_WIDTH: Pixel = 187
 
 export const StepToolbar = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -18,16 +17,3 @@ export const StepToolbarFields = styled(Box)(({ theme }) => ({
   gridTemplateColumns: `repeat(2, ${STEP_FIELD_WIDTH}px)`,
   gap: theme.spacing(1),
 }))
-
-type StepToolbarResetButtonProps = {
-  disabled: boolean
-  onClick: () => void
-}
-
-export const StepToolbarResetButton: FC<StepToolbarResetButtonProps> = ({ disabled, onClick }) => (
-  <Button data-testid="ResetButton" variant="outlined" disabled={disabled} onClick={onClick}>
-    Reset
-  </Button>
-)
-
-StepToolbarResetButton.displayName = 'StepToolbarResetButton'

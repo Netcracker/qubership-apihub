@@ -176,16 +176,12 @@ export function useCreateSnapshotFormData(): CreateSnapshotFormDataContext {
 
 type PromoteVersionFormDataContext = {
   promoteVersionFormData: PromoteVersionFormData
-  isPromoteVersionFormDataEmpty: boolean
   setPromoteVersionFormData: Dispatch<SetStateAction<PromoteVersionFormData>>
 }
 
 export function usePromoteVersionFormData(): PromoteVersionFormDataContext {
-  const promoteVersionFormData = useContext(PromoteVersionFormDataContext)
-
   return {
-    promoteVersionFormData: promoteVersionFormData,
-    isPromoteVersionFormDataEmpty: isEqual(promoteVersionFormData, EMPTY_PROMOTE_VERSION_FORM_DATA),
+    promoteVersionFormData: useContext(PromoteVersionFormDataContext),
     setPromoteVersionFormData: useContext(SetPromoteVersionFormDataContext),
   }
 }

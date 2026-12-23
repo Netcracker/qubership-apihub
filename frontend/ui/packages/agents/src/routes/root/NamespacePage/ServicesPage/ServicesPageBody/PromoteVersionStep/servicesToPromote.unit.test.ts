@@ -30,9 +30,9 @@ import { ERROR_STEP_STATUS } from '../../ServicesPageProvider/servicesSteps'
 import {
   BACKWARD_COMPATIBLE_BWC_STATUS,
   BACKWARD_INCOMPATIBLE_BWC_STATUS,
+  getLatestServiceConfigs,
   getPromoteVersionStepStatus,
   getPromotionVersionError,
-  getPublicationFailedServiceKeys,
   getServiceKeysByBaselineVersion,
   getServicesOutsidePromotedVersions,
   getServicesToPromote,
@@ -45,7 +45,6 @@ import {
 } from './servicesToPromote'
 
 const BASELINE_VERSION = '2025.4'
-const NO_PUBLICATION_FAILED_SERVICE_KEYS: ReadonlySet<string> = new Set()
 
 describe('servicesToPromote', () => {
   test('lists the published services with a baseline package of every ended snapshot, in the order of discovery', () => {
@@ -192,18 +191,8 @@ describe('servicesToPromote', () => {
       createServiceToPromote('year-quarter', { releaseVersionPattern: String.raw`^\d{4}\.[1-4]$` }),
     ]
 
-    const releaseSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      RELEASE_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
-    const draftSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      DRAFT_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
+    const releaseSplit = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
+    const draftSplit = splitByVersionPattern(servicesToPromote, '2026.1', DRAFT_VERSION_STATUS)
 
     expect(getServiceKeys(releaseSplit.matching)).toEqual(['year-quarter'])
     expect(getServiceKeys(releaseSplit.notMatching)).toEqual(['semantic'])
@@ -214,12 +203,7 @@ describe('servicesToPromote', () => {
   test('matches a version against a pattern that the browser cannot compile', () => {
     const servicesToPromote = [createServiceToPromote('service-a', { releaseVersionPattern: '(' })]
 
-    const { matching } = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      RELEASE_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
+    const { matching } = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
 
     expect(getServiceKeys(matching)).toEqual(['service-a'])
   })
@@ -231,18 +215,8 @@ describe('servicesToPromote', () => {
       createServiceToPromote('changelog-errors', { snapshotChangelogHasErrors: true }),
     ]
 
-    const draftSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      DRAFT_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
-    const releaseSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      RELEASE_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
+    const draftSplit = splitByVersionPattern(servicesToPromote, '2026.1', DRAFT_VERSION_STATUS)
+    const releaseSplit = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
 
     expect(getServiceKeys(releaseSplit.matching)).toEqual(['clean', 'document-errors', 'changelog-errors'])
     expect([...draftSplit.promotableServiceKeys]).toEqual(['clean', 'document-errors', 'changelog-errors'])
@@ -254,34 +228,11 @@ describe('servicesToPromote', () => {
       createServiceToPromote('draft-only', { availablePromoteStatuses: [DRAFT_VERSION_STATUS] }),
     ]
 
-    const draftSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      DRAFT_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
-    const releaseSplit = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      RELEASE_VERSION_STATUS,
-      NO_PUBLICATION_FAILED_SERVICE_KEYS,
-    )
+    const draftSplit = splitByVersionPattern(servicesToPromote, '2026.1', DRAFT_VERSION_STATUS)
+    const releaseSplit = splitByVersionPattern(servicesToPromote, '2026.1', RELEASE_VERSION_STATUS)
 
     expect([...draftSplit.promotableServiceKeys]).toEqual(['draft-only'])
     expect([...releaseSplit.promotableServiceKeys]).toEqual([])
-  })
-
-  test('puts a service whose publication failed among the not matching services, also for a draft', () => {
-    const servicesToPromote = [createServiceToPromote('service-a'), createServiceToPromote('service-failed')]
-
-    const { notMatching } = splitByVersionPattern(
-      servicesToPromote,
-      '2026.1',
-      DRAFT_VERSION_STATUS,
-      new Set(['service-failed']),
-    )
-
-    expect(getServiceKeys(notMatching)).toEqual(['service-failed'])
   })
 
   test('groups the selected services by baseline version for the promote requests', () => {
@@ -314,16 +265,24 @@ describe('servicesToPromote', () => {
       .toEqual(['service-b', 'service-c', 'service-d'])
   })
 
-  test('names as failed only the services whose publication in a promoted version failed', () => {
-    const promotedVersions = [createPromotedVersion(
-      ['service-a', 'service-b', 'service-c'],
-      ['service-a', 'service-b', 'service-c'],
-    )]
+  test('takes the config of the last promotion of each service', () => {
+    const promotedVersions = [
+      [
+        { ...createServiceConfig('service-a'), publishId: 'service-a-publish-1' },
+        { ...createServiceConfig('service-b'), publishId: 'service-b-publish-1' },
+      ],
+      [{ ...createServiceConfig('service-a'), publishId: 'service-a-publish-2' }],
+    ].map((serviceConfigs): PromotedVersion => ({
+      version: '2026.1',
+      status: DRAFT_VERSION_STATUS,
+      serviceKeys: serviceConfigs.map(({ serviceId }) => serviceId),
+      configs: [{ serviceConfigs: serviceConfigs, builderId: 'builder' }],
+    }))
 
-    expect([...getPublicationFailedServiceKeys(promotedVersions, [
-      createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
-      createPublishDetails('service-b-publish', ERROR_PUBLISH_STATUS),
-    ])]).toEqual(['service-b'])
+    const latestServiceConfigs = getLatestServiceConfigs(promotedVersions)
+
+    expect(latestServiceConfigs.get('service-a')?.publishId).toBe('service-a-publish-2')
+    expect(latestServiceConfigs.get('service-b')?.publishId).toBe('service-b-publish-1')
   })
 
   test('takes no promotion as partly published when every service was published, with errors or without', () => {

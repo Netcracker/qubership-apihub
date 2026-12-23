@@ -166,7 +166,7 @@ export function getServicesToPromote({
 
 /**
  * Also returns the services of a promote request that failed and those whose publication failed, which leave their
- * promoted version.
+ * promoted version, unless a later promoted version holds them.
  */
 export function getServicesOutsidePromotedVersions(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
@@ -181,10 +181,14 @@ export function getServicesOutsidePromotedVersions(
   return servicesToPromote.filter(({ service }) => !promotedServiceKeys.has(service.key))
 }
 
-export function getPromotionServiceConfigs(
+export function getLatestServiceConfigs(
   promotedVersions: ReadonlyArray<PromotedVersion>,
-): ReadonlyArray<ServiceConfig> {
-  return promotedVersions.flatMap(({ configs }) => configs.flatMap(({ serviceConfigs }) => serviceConfigs))
+): ReadonlyMap<ServiceKey, ServiceConfig> {
+  return new Map(
+    promotedVersions
+      .flatMap(({ configs }) => configs.flatMap(({ serviceConfigs }) => serviceConfigs))
+      .map(serviceConfig => [serviceConfig.serviceId, serviceConfig]),
+  )
 }
 
 /** Leaves out the configs of the services whose publication failed. */
@@ -195,17 +199,6 @@ export function getPromotedVersionServiceConfigs(
   return configs
     .flatMap(({ serviceConfigs }) => serviceConfigs)
     .filter(serviceConfig => !isPublicationFailed(allPublishDetails, serviceConfig))
-}
-
-export function getPublicationFailedServiceKeys(
-  promotedVersions: ReadonlyArray<PromotedVersion>,
-  allPublishDetails: ReadonlyArray<PublishDetails>,
-): ReadonlySet<ServiceKey> {
-  return new Set(
-    getPromotionServiceConfigs(promotedVersions)
-      .filter(serviceConfig => isPublicationFailed(allPublishDetails, serviceConfig))
-      .map(({ serviceId }) => serviceId),
-  )
 }
 
 export function filterByBwcStatus(
@@ -248,19 +241,13 @@ export function getPromotionVersionError(
   return undefined
 }
 
-/**
- * A service of `publicationFailedServiceKeys` stands among the not matching services whatever the status and the
- * version.
- */
 export function splitByVersionPattern(
   servicesToPromote: ReadonlyArray<ServiceToPromote>,
   version: VersionKey,
   status: VersionStatus,
-  publicationFailedServiceKeys: ReadonlySet<ServiceKey>,
 ): VersionPatternSplit {
   const isMatching = (serviceToPromote: ServiceToPromote): boolean =>
-    !publicationFailedServiceKeys.has(serviceToPromote.service.key) &&
-    (status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version))
+    status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version)
   const matching = servicesToPromote.filter(isMatching)
   return {
     matching: matching,

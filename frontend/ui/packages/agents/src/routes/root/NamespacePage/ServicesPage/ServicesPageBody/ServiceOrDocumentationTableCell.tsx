@@ -155,10 +155,9 @@ const SnapshotServiceErrorIndicator: FC<SnapshotServiceErrorIndicatorProps> = me
         data-testid="ServiceDocumentErrorsIndicator"
       />
     )}
-    {/* Only a published service has a comparison, so a failed publication never has changelog errors */}
     <ErrorIndicator
       hasProblems={changelogHasErrors || publicationFailed}
-      tooltip={getServiceErrorTooltip(publicationFailed, isReleasePromotion)}
+      tooltip={getServiceErrorTooltip(changelogHasErrors, publicationFailed, isReleasePromotion)}
       fontSize="extra-small"
       data-testid="ServiceErrorIndicator"
     />
@@ -178,11 +177,14 @@ const ItemName = styled(Box)(({ theme }) => ({
   minWidth: 0,
 }))
 
-function getServiceErrorTooltip(publicationFailed: boolean, isReleasePromotion: boolean): string {
-  if (publicationFailed) {
-    return PUBLICATION_FAILED_TOOLTIP
+function getServiceErrorTooltip(
+  changelogHasErrors: boolean,
+  publicationFailed: boolean,
+  isReleasePromotion: boolean,
+): string {
+  // These errors, not the failed publication, disable the checkbox of the service
+  if (changelogHasErrors && isReleasePromotion) {
+    return RELEASE_REFUSED_SERVICE_ERRORS_TOOLTIP
   }
-  return isReleasePromotion
-    ? RELEASE_REFUSED_SERVICE_ERRORS_TOOLTIP
-    : PUBLICATION_ERROR_MESSAGES.packageVersion.changelog
+  return publicationFailed ? PUBLICATION_FAILED_TOOLTIP : PUBLICATION_ERROR_MESSAGES.packageVersion.changelog
 }

@@ -39,8 +39,8 @@ import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
   type BwcStatus,
   filterByBwcStatus,
+  getLatestServiceConfigs,
   getPromotedVersionServiceConfigs,
-  getPromotionServiceConfigs,
   getVersionPatternName,
   type ServiceToPromote,
   type VersionPatternSplit,
@@ -182,7 +182,10 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   const { promotedVersions } = usePromotedVersions()
   const allPublishDetails = usePromotedVersionPublicationDetails(promotedVersions)
 
+  // The table mounts its cells again for each new array of columns, so an array created on every selection would take
+  // the focus away from the clicked checkbox
   const matchingColumns = useMemo(() => getMatchingColumns(promoteStatus), [promoteStatus])
+  const matchingPublicationColumns = useMemo(() => [...matchingColumns, PUBLISH_STATUS_COLUMN], [matchingColumns])
 
   const isSelectable = useCallback(
     (service: Service) => selectable && (versionPatternSplit?.promotableServiceKeys.has(service.key) ?? false),
@@ -190,11 +193,11 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
   )
 
   const sections = useMemo<ReadonlyArray<ServiceSectionModel<PromotionServiceRow>>>(() => {
-    const promotedServiceConfigs = getPromotionServiceConfigs(promotedVersions)
+    const latestServiceConfigs = getLatestServiceConfigs(promotedVersions)
     // Below the promoted sections, only a service whose publication failed has a config
     const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
       filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(serviceToPromote => {
-        const serviceConfig = getServiceConfig(promotedServiceConfigs, serviceToPromote)
+        const serviceConfig = latestServiceConfigs.get(serviceToPromote.service.key)
         return serviceConfig
           ? toServiceRowWithPublication(serviceToPromote, serviceConfig, allPublishDetails)
           : toServiceRowWithDocuments(serviceToPromote)
@@ -226,6 +229,7 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
         },
       ]
     }
+    const matchingRows = toRows(versionPatternSplit.matching)
     const notMatchingRows = toRows(versionPatternSplit.notMatching)
     return [
       ...promotedVersionSections,
@@ -233,9 +237,9 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
         id: MATCHING_PROMOTION_VERSION_SECTION_ID,
         title: 'Matching Promotion Version',
         tooltip: MATCHING_PROMOTION_VERSION_TOOLTIP,
-        columns: matchingColumns,
+        columns: hasFailedPublication(matchingRows) ? matchingPublicationColumns : matchingColumns,
         link: serviceLink,
-        rows: toRows(versionPatternSplit.matching),
+        rows: matchingRows,
         selection: { selected: selected, onSelect: onSelect, isSelectable: isSelectable },
       },
       {
@@ -252,6 +256,7 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
     bwcStatusFilter,
     isSelectable,
     matchingColumns,
+    matchingPublicationColumns,
     onSelect,
     promotedVersions,
     selected,
@@ -333,9 +338,11 @@ function getServiceConfig(
 function getPromoteServiceColumns(
   rows: ReadonlyArray<PromotionServiceRow>,
 ): ReadonlyArray<ServiceTableColumn<PromotionServiceRow>> {
+  return hasFailedPublication(rows) ? PUBLICATION_COLUMNS : PROMOTE_SERVICE_COLUMNS
+}
+
+function hasFailedPublication(rows: ReadonlyArray<PromotionServiceRow>): boolean {
   return rows.some(({ publicationFailed }) => publicationFailed ?? false)
-    ? PUBLICATION_COLUMNS
-    : PROMOTE_SERVICE_COLUMNS
 }
 
 function getMatchingColumns(
