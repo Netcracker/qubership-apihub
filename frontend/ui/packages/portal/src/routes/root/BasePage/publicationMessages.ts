@@ -8,13 +8,16 @@ export function createPublicationNotification(
   event: PackagePublicationEvent,
   packageObject: Pick<Package, 'key' | 'name' | 'kind'>,
 ): QueuedNotification {
+  // The package name goes into a {link} template raw: strip placeholder occurrences so a name like
+  // "Catalog {link} API" cannot break the template-to-links matching at render time.
+  const packageName = sanitizeTemplateText(packageObject.name)
   if (event.type === 'new-version') {
     return {
       id: event.id,
       severity: 'info',
       persistent: true,
       title: 'New version published',
-      messageTemplate: `Published ${LINK_PLACEHOLDER} version in ${event.status} status in the ${packageObject.name} ${packageObject.kind}`,
+      messageTemplate: `Published ${LINK_PLACEHOLDER} version in ${event.status} status in the ${packageName} ${packageObject.kind}`,
       links: [getVersionLink(packageObject.key, event.version, event.version)],
     }
   }
@@ -24,12 +27,16 @@ export function createPublicationNotification(
     severity: 'info',
     persistent: true,
     title: 'New revision published',
-    messageTemplate: `Published ${LINK_PLACEHOLDER} revision of ${LINK_PLACEHOLDER} version in ${event.status} status in the ${packageObject.name} ${packageObject.kind}`,
+    messageTemplate: `Published ${LINK_PLACEHOLDER} revision of ${LINK_PLACEHOLDER} version in ${event.status} status in the ${packageName} ${packageObject.kind}`,
     links: [
       getRevisionLink(packageObject.key, event.version, event.revision),
       getVersionLink(packageObject.key, event.version, event.version),
     ],
   }
+}
+
+function sanitizeTemplateText(value: string): string {
+  return value.split(LINK_PLACEHOLDER).join('')
 }
 
 function getVersionLink(

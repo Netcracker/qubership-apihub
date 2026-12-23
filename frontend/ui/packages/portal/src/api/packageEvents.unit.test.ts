@@ -67,26 +67,63 @@ const NEW_VERSION_FRAME = 'event: new-version\ndata: {"version":"1.0","revision"
 const NEW_REVISION_FRAME = 'event: new-revision\ndata: {"version":"1.0","revision":2,"status":"release"}\n\n'
 
 describe('connectPackageEvents', () => {
-  it('passes parsed frames to onEvent and reconnects immediately after normal close', async () => {
+  it('passes parsed frames to onEvent and backs off when the stream closes at once', async () => {
     const frames: SseFrame[] = []
+    const timer = createManualTimer()
     const fetchImpl = jest.fn()
       .mockImplementationOnce(() => Promise.resolve(streamResponse([NEW_VERSION_FRAME])))
       .mockImplementationOnce(() => Promise.resolve(streamResponse([NEW_REVISION_FRAME])))
       .mockImplementation(() => new Promise<Response>(() => { /* hang to stop the loop */ }))
 
-    const connection = connectPackageEvents('pkg-1', frame => frames.push(frame), { fetchImpl })
+    const connection = connectPackageEvents('pkg-1', frame => frames.push(frame), {
+      fetchImpl: fetchImpl,
+      setTimeoutImpl: timer.setTimeoutImpl,
+      clearTimeoutImpl: timer.clearTimeoutImpl,
+    })
 
     await flush()
-    await flush()
 
-    expect(fetchImpl.mock.calls.length).toBeGreaterThanOrEqual(2)
     expect(fetchImpl).toHaveBeenNthCalledWith(1, '/api/v1/packages/pkg-1/events', expect.objectContaining({
       credentials: 'include',
       signal: expect.any(AbortSignal),
     }))
     expect(frames).toEqual([
       { event: 'new-version', data: '{"version":"1.0","revision":1,"status":"draft"}' },
+    ])
+    // The stream closed at once, so the reconnect backs off instead of looping tightly.
+    expect(timer.scheduled).toHaveLength(1)
+    expect(timer.scheduled[0]?.delay).toBe(1000)
+
+    timer.runNextRetry()
+    await flush()
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(frames).toEqual([
+      { event: 'new-version', data: '{"version":"1.0","revision":1,"status":"draft"}' },
       { event: 'new-revision', data: '{"version":"1.0","revision":2,"status":"release"}' },
+    ])
+    connection.close()
+  })
+
+  it('reconnects immediately after a long-lived stream closes', async () => {
+    const frames: SseFrame[] = []
+    let now = 0
+    const nowImpl = (): number => {
+      now += 60 * 1000
+      return now
+    }
+    const fetchImpl = jest.fn()
+      .mockImplementationOnce(() => Promise.resolve(streamResponse([NEW_VERSION_FRAME])))
+      .mockImplementation(() => new Promise<Response>(() => { /* hang to stop the loop */ }))
+
+    const connection = connectPackageEvents('pkg-1', frame => frames.push(frame), { fetchImpl, nowImpl })
+
+    await flush()
+    await flush()
+
+    expect(fetchImpl.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(frames).toEqual([
+      { event: 'new-version', data: '{"version":"1.0","revision":1,"status":"draft"}' },
     ])
     connection.close()
   })
@@ -155,6 +192,57 @@ describe('connectPackageEvents', () => {
     await flush()
 
     expect(fetchImpl).toHaveBeenCalledTimes(1)
+
+    connection.close()
+  })
+
+  it('backs off and retries when the token refresh rejects', async () => {
+    const timer = createManualTimer()
+    const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(streamResponse([], { status: 401 })))
+    const handleAuthenticationImpl = jest.fn().mockRejectedValue(new Error('network is not up yet'))
+
+    const connection = connectPackageEvents('pkg-1', () => { /* noop */ }, {
+      fetchImpl: fetchImpl,
+      handleAuthenticationImpl: handleAuthenticationImpl,
+      setTimeoutImpl: timer.setTimeoutImpl,
+      clearTimeoutImpl: timer.clearTimeoutImpl,
+    })
+    await flush()
+
+    expect(timer.scheduled).toHaveLength(1)
+    expect(timer.scheduled[0]?.delay).toBe(1000)
+
+    timer.runNextRetry()
+    for (let i = 0; i < 5 && handleAuthenticationImpl.mock.calls.length < 2; i++) {
+      await flush()
+    }
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(handleAuthenticationImpl).toHaveBeenCalledTimes(2)
+
+    connection.close()
+  })
+
+  it('backs off when the stream keeps answering 401 after a refresh', async () => {
+    const timer = createManualTimer()
+    const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(streamResponse([], { status: 401 })))
+    const handleAuthenticationImpl = jest.fn().mockResolvedValue('token-refreshed')
+
+    const connection = connectPackageEvents('pkg-1', () => { /* noop */ }, {
+      fetchImpl: fetchImpl,
+      handleAuthenticationImpl: handleAuthenticationImpl,
+      setTimeoutImpl: timer.setTimeoutImpl,
+      clearTimeoutImpl: timer.clearTimeoutImpl,
+    })
+    await flush()
+    await flush()
+
+    // The first retry after a refresh is immediate; the repeated 401 backs off instead of looping tightly
+    // (the second attempt is the first backed-off one, so the delay is doubled once).
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(handleAuthenticationImpl).toHaveBeenCalledTimes(2)
+    expect(timer.scheduled).toHaveLength(1)
+    expect(timer.scheduled[0]?.delay).toBe(2000)
 
     connection.close()
   })

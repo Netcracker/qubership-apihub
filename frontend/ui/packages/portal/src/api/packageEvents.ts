@@ -14,17 +14,23 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 type HandleAuthenticationLike = typeof handleAuthentication
 type SetTimeoutLike = (callback: () => void, delayMs: number) => number
 type ClearTimeoutLike = (timeoutId: number) => void
+type NowLike = () => number
 
 export type ConnectPackageEventsOptions = {
   fetchImpl?: FetchLike
   handleAuthenticationImpl?: HandleAuthenticationLike
   setTimeoutImpl?: SetTimeoutLike
   clearTimeoutImpl?: ClearTimeoutLike
+  nowImpl?: NowLike
 }
 
 const INITIAL_RETRY_DELAY_MS = 1000
 const MAX_RETRY_DELAY_MS = 30 * 1000
 const RETRY_AFTER_HEADER = 'retry-after'
+// A stream that closes sooner lived shorter than any real SSE connection and is treated as a failure (with
+// backoff) instead of an immediate reconnect, so a proxy page answering 200 and closing at once cannot spin
+// a tight reconnect loop.
+const MIN_STREAM_LIFETIME_MS = 5 * 1000
 
 export function getPackageEventsUrl(packageId: Key): string {
   return `${API_V1}/packages/${encodeURIComponent(packageId)}/events`
@@ -32,8 +38,10 @@ export function getPackageEventsUrl(packageId: Key): string {
 
 /**
  * Opens a package events stream (SSE over fetch) and keeps it alive:
- * - 200: reads frames until the stream closes, then reconnects immediately
- * - 401: refreshes the auth token and reconnects when the refresh succeeds
+ * - 200: reads frames until the stream closes, then reconnects immediately (a stream that closes at once backs
+ *   off instead, so a non-SSE 200 body cannot loop)
+ * - 401: refreshes the auth token and reconnects when the refresh succeeds; a rejected refresh or repeated 401
+ *   after a refresh backs off
  * - 301/403/404: stops
  * - 500/503/network errors: retries with exponential backoff, honoring Retry-After when present
  * There is no initial event and no replay after reconnect by design.
@@ -47,6 +55,7 @@ export function connectPackageEvents(
   const handleAuthenticationImpl = options.handleAuthenticationImpl ?? handleAuthentication
   const setTimeoutImpl = options.setTimeoutImpl ?? ((callback, delayMs) => setTimeout(callback, delayMs) as unknown as number)
   const clearTimeoutImpl = options.clearTimeoutImpl ?? ((timeoutId) => clearTimeout(timeoutId as Parameters<typeof clearTimeout>[0]))
+  const nowImpl = options.nowImpl ?? Date.now
 
   let closed = false
   let generation = 0
@@ -84,7 +93,7 @@ export function connectPackageEvents(
     }, delayMs)
   }
 
-  async function readStream(response: Response, myGeneration: number): Promise<void> {
+  async function readStream(response: Response, myGeneration: number, connectedAtMs: number): Promise<void> {
     const reader = response.body?.getReader()
     if (!reader) {
       scheduleReconnect(getRetryDelayMs(null))
@@ -120,7 +129,13 @@ export function connectPackageEvents(
     if (isStale(myGeneration)) {
       return
     }
-    // Normal close: reconnect immediately, resetting the backoff.
+    // Normal close (for example the server-side 30-minute limit): reconnect immediately, resetting the
+    // backoff. A stream that closed at once is a failure, not a normal close, and backs off instead.
+    if (nowImpl() - connectedAtMs < MIN_STREAM_LIFETIME_MS) {
+      scheduleReconnect(getRetryDelayMs(null))
+      retryAttempt++
+      return
+    }
     retryAttempt = 0
     void connect()
   }
@@ -160,14 +175,34 @@ export function connectPackageEvents(
 
     if (response.status === 200) {
       retryAttempt = 0
-      void readStream(response, myGeneration)
+      void readStream(response, myGeneration, nowImpl())
       return
     }
 
     if (response.status === 401) {
-      const tokenRefreshResult = await handleAuthenticationImpl(401)
-      if (!isStale(myGeneration) && isTokenRefreshed(tokenRefreshResult)) {
-        void connect()
+      // A rejected refresh (for example the network is not up yet) must not kill the stream: back off and
+      // retry. A refresh that succeeds but is answered with 401 again backs off too, so a revoked session
+      // cannot spin a tight reconnect loop.
+      let tokenRefreshResult: Awaited<ReturnType<HandleAuthenticationLike>> | undefined
+      try {
+        tokenRefreshResult = await handleAuthenticationImpl(401)
+      } catch {
+        if (!isStale(myGeneration)) {
+          scheduleReconnect(getRetryDelayMs(null))
+          retryAttempt++
+        }
+        return
+      }
+      if (isStale(myGeneration)) {
+        return
+      }
+      if (isTokenRefreshed(tokenRefreshResult)) {
+        if (retryAttempt === 0) {
+          void connect()
+        } else {
+          scheduleReconnect(getRetryDelayMs(null))
+        }
+        retryAttempt++
       }
       return
     }

@@ -10,9 +10,12 @@ import { useShowNotification } from '../BasePage/Notification'
 
 // Query keys refreshed when a package publication event arrives.
 // Some owners keep these constants private, so the first key segments are matched by predicate.
+// The package version content key is intentionally excluded: refetching it would silently move every page that
+// derives its revision from the content (useVersionWithRevision) to the newly published revision, while the design
+// requires the toast to never switch the user's context (GF-011, Flow 3). Fresh content loads when the user
+// navigates by the toast link: the stale cached query refetches on mount.
 const PUBLICATION_INVALIDATION_QUERY_KEYS = [
   'package-versions-query-key',
-  'package-version-content-query-key',
   'revisions-query-key',
   'package-activity-history-query-key',
   'activity-history-query-key',

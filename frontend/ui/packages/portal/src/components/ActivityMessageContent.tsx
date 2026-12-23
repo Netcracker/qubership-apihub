@@ -27,14 +27,13 @@ export const ActivityMessageContent: FC<ActivityMessageContentProps> = ({ messag
       let linkElement = null
       if (i > 0) {
         const link = links?.[linksHandled]
-        if (!link) {
-          throw new Error('Links array is incompatible with message template')
-        }
-        linkElement = (
-          <Link component={NavLink} to={{ pathname: link.path }} style={{}} onClick={() => onLinkClick?.(link, linksHandled)}>
-            {link.displayName}
-          </Link>
-        )
+        linkElement = link
+          ? (
+            <Link component={NavLink} to={{ pathname: link.path }} style={{}} onClick={() => onLinkClick?.(link, linksHandled)}>
+              {link.displayName}
+            </Link>
+          )
+          : LINK_PLACEHOLDER
         linksHandled++
       }
       element = (
