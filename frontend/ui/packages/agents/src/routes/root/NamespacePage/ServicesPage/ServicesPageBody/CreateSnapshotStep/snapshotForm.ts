@@ -5,7 +5,8 @@ import type { Service } from '@agents/entities/services'
 import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
 
 export const SNAPSHOT_VERSION_EQUALS_BASELINE_ERROR = 'Snapshot version must not be the same as Baseline Version'
-export const SNAPSHOT_VERSION_EXISTS_ERROR = 'A snapshot with this version already exists'
+export const SNAPSHOT_VERSION_EXISTS_ERROR =
+  'A snapshot with this version name already exists. Please enter a unique Snapshot Version.'
 
 export type BaselineVersionSplit = Readonly<{
   matching: ReadonlyArray<Service>
