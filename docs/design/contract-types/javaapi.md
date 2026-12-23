@@ -70,7 +70,7 @@ Library, with the same search behaviour.
 | **Overview → Activity history** | Library version events (TBD with backend) | — |
 | **API Reference** | Type list and detail; header **Compare** only; **Doc view** and **Raw view** | Full ADV; parameter names; JavaDoc |
 | **API Changes** | Diff list and compare layouts | — |
-| **Library Settings** | General, Library versions (no GA column), Roles, Access tokens, UAC | Changing coordinates |
+| **Library Settings** | General, Library versions (no GA column), Roles, UAC | Changing coordinates. Access Tokens: TBD (deferred: requires libraries-backend API keys endpoints). |
 | **Global search** | JavaAPI contract; Library / Library version filters; empty **No API Reference to display** | — |
 | **About / plugin** | Java task processor version | Mockup TBD |
 
@@ -258,7 +258,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| Same patterns as Package where mocked. | [6.5 Access Tokens](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-220579) | TBD |
+| Access Tokens follows the Package settings pattern. | [6.5 Access Tokens](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-220579) | TBD (deferred: requires libraries-backend API keys endpoints) |
 | User access control. | [6.6 User Access Control](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-222003) | TBD |
 
 ## Global search
@@ -299,16 +299,14 @@ The UI reads the API inventory and the jdiff comparison results of a Library ver
 
 | Data | Source | Use |
 | :---- | :---- | :---- |
-| Class list | `GET /libraries/{libraryId}/versions/{version}/classes` | Paged, at most 100 classes per request, filtered by `textFilter` (substring of the qualified name) and `kind`. The UI loads every page for the API Reference list and the Summary type counts. Per-class member counts (`methodCount`, `constructorCount`, `fieldCount`) appear in the API Reference Members column. The type view uses the full class list for type links and nested types. |
-| Class | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}` | One type with its methods, constructors, and fields; an enum's constants are fields of the enum's own type. API Reference shows it with its nested types. On API Changes the UI overlays the class's change rows (`changes?classId=`) on it: a change replaces the member with the same name and parameter types; removed members come from the change rows. |
-| Changes list | `GET /libraries/{libraryId}/versions/{version}/changes` | Each row has `classId` equal to the jdiff `className`, with the jdiff entry in `details`. The UI groups rows by type and uses the supplied `severity` for per-class counts and descriptions. `classId` limits the list to one type. |
+| Class list | `GET /libraries/{libraryId}/versions/{version}/classes` | API Reference loads up to 100 classes per page on demand as the user scrolls. The backend filters by `textFilter` (substring of the qualified name) and `kind`. Per-class member counts (`methodCount`, `constructorCount`, `fieldCount`) appear in the Members column. |
+| Class | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}` | Returns one type with its methods, constructors, fields, and nested types. Enum constants are fields of the enum's own type. The type view builds type links and nested type references from this response using `toClassTypeRefs`. API Changes overlays rows from the class changes endpoint, including `nestedChanges`. A change replaces the member with the same name and parameter types. Removed members come from the change rows. |
+| Version statistics | `GET /libraries/{libraryId}/versions/{version}` | Summary reads type counts from `version.statistics`. |
+| Changes list | `GET /libraries/{libraryId}/versions/{version}/changes` | Returns a page of changed classes (`LibraryChangedClassesDto`). The backend provides `changeCounts` and `memberCounts` for each class and filters the list by `textFilter`, `kind`, and `severity`. |
+| Class changes | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}/changes` | Returns paged change rows for one class, with jdiff entries in `details` and nested type changes in `nestedChanges`. |
 | Changes summary | `GET /libraries/{libraryId}/versions/{version}/changes/summary` | The UI reads `changeCounts` for the comparison summary. |
 
-The class list is empty until the version's build finishes. Known gaps of the class endpoints:
-
-* No modifiers; the `record` kind is shown as a class.
-* No class count: the list is loaded page by page.
-* The API Changes view of a type shows its own rows only: nested types have their own `classId`.
+The class list is empty until the version's build finishes.
 
 ### Type identity
 
@@ -321,11 +319,11 @@ the package, joining nested types with `.`, and shows the package name separatel
 
 ### Row fields
 
-These fields belong to the jdiff entry, which is nested in `details` in a changes-list row.
+These fields belong to the jdiff entry in `details` on a class changes row.
 
 | Field | UI use |
 | :---- | :---- |
-| `elementType` | Identifies the type kind (`CLASS`, `INTERFACE`, `ENUM`, or `ANNOTATION`) or member kind (`FIELD`, `METHOD`, or `CONSTRUCTOR`); drives grouping, member counts, and description wording. |
+| `elementType` | Identifies the type kind (`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD`) or member kind (`FIELD`, `METHOD`, or `CONSTRUCTOR`). The class diff uses it to match rows and choose wording for descriptions. |
 | `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. An absent or empty value identifies a type row. |
 | `status` | `NEW`, `REMOVED`, and `MODIFIED` drive added, removed, and changed actions. `UNCHANGED` is reportable only when change codes exist. Status also supplies the description when no change codes exist. |
 | `changeTypes` | Supplies ordered japicmp change codes for descriptions and annotation classification. A missing list is treated as empty. |
@@ -336,8 +334,8 @@ These fields belong to the jdiff entry, which is nested in `details` in a change
 
 ### Severity
 
-After excluding hidden rows, the class view follows the same severity classification rule as libraries-backend.
-Apply the first matching rule. The API Changes list uses the `severity` supplied by the backend.
+The API Changes list and the class diff view use the severity supplied by the backend. When a reportable row omits
+`severity`, the class diff view applies the first matching rule below.
 
 | Condition | Severity |
 | :---- | :---- |

@@ -11,7 +11,7 @@ export function getLibraryComparisonDefaultVersion(
   const libraryId = previous.previousLibraryId ?? version.libraryId
   const previousVersion = previous.previousVersion ?? version.previousVersion
   const candidates = versions.filter(item => libraryId !== version.libraryId || item.version !== version.version)
-  return candidates.find(item => item.version === previousVersion) ?? candidates[0]
+  return candidates.find(item => item.version === previousVersion)
 }
 
 export function toLibraryVersionOption(version: LibraryVersion): PackageVersion {

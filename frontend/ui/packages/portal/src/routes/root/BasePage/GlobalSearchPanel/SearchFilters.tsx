@@ -40,6 +40,9 @@ import { toISODateRange } from '@netcracker/qubership-apihub-ui-shared/utils/dat
 import {
   useSystemConfiguration,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/authorization/useSystemConfiguration'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
+
+import { JAVA_API_TAB, LIBRARIES_TAB, useGlobalSearchActiveTab } from './GlobalSearchTextProvider'
 
 const DEFAULT_WORKSPACE_ID = ''
 
@@ -60,6 +63,10 @@ type SearchFilters = {
 }
 
 export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
+  const activeTab = useGlobalSearchActiveTab()
+  const librariesEnabled = useLibrariesBackendEnabled()
+  const isLibrarySearchTab = librariesEnabled && (activeTab === LIBRARIES_TAB || activeTab === JAVA_API_TAB)
+
   const defaultPublicationDatePeriod = useMemo(() => {
     const oneYearAgo = new Date()
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1)
@@ -126,7 +133,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
   const { packages: groups, isLoading: isGroupsLoading } = usePackages({
     kind: GROUP_KIND,
     parentId: workspaceKey,
-    enabled: enabledFilters && !!workspaceKey,
+    enabled: enabledFilters && !!workspaceKey && !isLibrarySearchTab,
     textFilter: groupsFilter,
     showAllDescendants: true,
   })
@@ -137,7 +144,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
   const { packages, isLoading: isPackagesLoading } = usePackages({
     kind: PACKAGE_KIND,
     parentId: groupKey || workspaceKey,
-    enabled: enabledFilters && !!workspaceKey,
+    enabled: enabledFilters && !!workspaceKey && !isLibrarySearchTab,
     textFilter: packagesFilter,
     showAllDescendants: true,
   })
@@ -147,7 +154,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
   const [versionsFilter, setVersionsFilter] = useState('')
   const { versions: packageVersions, areVersionsInitiallyLoading } = usePackageVersions({
     packageKey: packageKey,
-    enabled: enabledFilters && !!packageKey,
+    enabled: enabledFilters && !!packageKey && !isLibrarySearchTab,
     textFilter: versionsFilter,
   })
   const handledVersions = handleVersionsRevision(packageVersions)
@@ -227,6 +234,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
         name="apiContract"
         control={control}
         render={({ field: { value, onChange } }) => <Autocomplete
+          disabled={isLibrarySearchTab}
           value={value ?? null}
           options={API_CONTRACT_OPTIONS}
           getOptionLabel={(option) => getRouteApiTypeTitle(option)}
@@ -292,7 +300,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
       <Tooltip
         disableHoverListener={!!workspaceKey}
         disableFocusListener={!!workspaceKey}
-        title="Specify Workspace for Group selection"
+        title={isLibrarySearchTab ? '' : 'Specify Workspace for Group selection'}
       >
         <Box>
           <Controller
@@ -301,7 +309,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
             render={({ field: { value } }) => <Autocomplete<Package>
               sx={AUTOCOMPLETE_STYLE}
               value={value}
-              disabled={!workspaceKey}
+              disabled={!workspaceKey || isLibrarySearchTab}
               isOptionEqualToValue={(option, value) => option.key === value.key}
               options={groups}
               filterOptions={disableAutocompleteSearch}
@@ -331,7 +339,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
       <Tooltip
         disableHoverListener={!!workspaceKey}
         disableFocusListener={!!workspaceKey}
-        title="Specify Workspace for Package selection"
+        title={isLibrarySearchTab ? '' : 'Specify Workspace for Package selection'}
       >
         <Box>
           <Controller
@@ -340,7 +348,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
             render={({ field: { value } }) => <Autocomplete<Package>
               sx={AUTOCOMPLETE_STYLE}
               value={value}
-              disabled={!workspaceKey}
+              disabled={!workspaceKey || isLibrarySearchTab}
               isOptionEqualToValue={(option, value) => option.key === value.key}
               options={packages}
               filterOptions={disableAutocompleteSearch}
@@ -370,6 +378,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
         name="version"
         control={control}
         render={({ field }) => <Autocomplete
+          disabled={isLibrarySearchTab}
           forcePopupIcon={false}
           value={field.value ?? null}
           options={handledVersions?.map(version => version.key)}
@@ -387,6 +396,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
         name="status"
         control={control}
         render={({ field }) => <Autocomplete
+          disabled={isLibrarySearchTab}
           freeSolo
           forcePopupIcon={true}
           value={field.value}
@@ -420,12 +430,13 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
                       color: 'transparent',
                     },
                   },
-                  ['& .Mui-disabled']: {
+                  ['& .MuiInputBase-input.Mui-disabled']: {
                     WebkitTextFillColor: 'transparent',
                   },
                 },
                 startAdornment: status
                   ? <VersionStatusChip
+                    disabled={isLibrarySearchTab}
                     sx={{ height: 16, mb: 1 }}
                     status={status}
                     data-testid={`${PUBLISH_STATUSES.get(status)}Chip`}/>
@@ -442,6 +453,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
         name="publicationDatePeriod"
         render={({ field }) => <DatePicker
           range
+          disabled={isLibrarySearchTab}
           containerStyle={{ width: '100%' }}
           ref={ref}
           value={field.value ?? null}
@@ -454,9 +466,10 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
           ) =>
             <TextField
               {...field}
+              disabled={isLibrarySearchTab}
               value={value ?? null}
               label="Version publication date"
-              onClick={() => ref.current?.openCalendar()}
+              onClick={() => !isLibrarySearchTab && ref.current?.openCalendar()}
               onChange={handleValueChange}
               InputProps={{ endAdornment: <CalendarIcon/> }}
               data-testid="DatePicker"/>

@@ -41,7 +41,7 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
   const { versions: defaultVersions, isLoading: areDefaultVersionsLoading, error: defaultVersionsError } =
     useLibraryVersions(defaultLibraryId)
   const defaultPrevious = getLibraryComparisonDefaultVersion(version, defaultVersions, defaults)
-  const { control, setValue, getValues, handleSubmit } = useForm<ComparisonFormData>({
+  const { control, setValue, getValues, reset, handleSubmit } = useForm<ComparisonFormData>({
     defaultValues: {
       original: {
         libraryId: defaultLibraryId,
@@ -73,10 +73,11 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
   const changed = useWatch({ control: control, name: 'changed' })
   const navigate = useNavigate()
   const isSameVersion = original.libraryId === changed.libraryId && original.version?.key === changed.version?.key
+  const isPrecomputedPair = original.libraryId === changed.libraryId && !!changed.version?.previousVersion &&
+    original.version?.key === changed.version.previousVersion
   const onSwap = (): void => {
     const { original, changed } = getValues()
-    setValue('original', changed)
-    setValue('changed', original)
+    reset({ original: changed, changed: original })
   }
 
   return (
@@ -118,9 +119,17 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
           libraries={libraries}
           isLoading={isLoading}
         />
+        {original.version && changed.version && !isSameVersion && !isPrecomputedPair && (
+          <Alert severity="info" sx={{ gridColumn: '1 / -1', mt: 1 }}>
+            Comparisons use the previous version selected at publication. Other version pairs may have no comparison
+            data.
+          </Alert>
+        )}
+        {error && <Alert severity="error" sx={{ gridColumn: '1 / -1', mt: 1 }}>{error.message}</Alert>}
+        {defaultVersionsError && (
+          <Alert severity="error" sx={{ gridColumn: '1 / -1', mt: 1 }}>{defaultVersionsError.message}</Alert>
+        )}
       </CompareContent>
-      {error && <Alert severity="error">{error.message}</Alert>}
-      {defaultVersionsError && <Alert severity="error">{defaultVersionsError.message}</Alert>}
       <DialogActions>
         <Button
           type="submit"
@@ -205,7 +214,7 @@ ComparisonSelectors.displayName = 'ComparisonSelectors'
 const CompareContent = styled(DialogContent)(({ theme }) => ({
   display: 'grid',
   columnGap: theme.spacing(1),
-  gridTemplateColumns: '300px max-content 300px',
+  gridTemplateColumns: '300px 28px 300px',
   gridTemplateRows: 'repeat(3, max-content)',
   gridTemplateAreas: `
     'originalTitle originalTitle changedTitle'

@@ -295,7 +295,7 @@ export const SearchResults: FC = memo(() => {
               onRetry={() => retryLibrarySearch(javaClassesSearch, hasJavaClasses)}
               workspaceMessage="Select a workspace in Filters to search Java API"
               workspaceTestId="SelectWorkspaceForJavaApiPlaceholder"
-              emptyMessage="No Java API items to display"
+              emptyMessage="No API Reference to display"
               emptyTestId="NoJavaApiPlaceholder"
             >
               <JavaClassSearchList

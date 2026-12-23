@@ -12,8 +12,13 @@ import {
 import { type Package, PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import {
+  LIBRARY_ERROR_MESSAGES,
+  LibraryErrorCodes,
+  LibraryLanguages,
+  type MavenLibraryCreateDto,
+} from '@portal/entities/libraries'
 import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
-import { LIBRARY_ERROR_MESSAGES, LibraryErrorCodes, LibraryLanguages, type MavenLibraryCreateDto } from '@portal/entities/libraries'
 import { useLibraryRepositories } from '@portal/routes/root/useLibraryRepositories'
 
 type LibraryDialogFormValues = CatalogItemDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
@@ -103,8 +108,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
             language: LibraryLanguages.JAVA,
             parentPackageId: value.parentGroup,
             description: value.description,
-            // TODO(libraries-backend): The service rejects "none" with 400 4005 (its role catalogue leaves it out),
-            // so a private library cannot be created until it accepts "none" as packages do. Omitted means "viewer".
+            // Omitted means "viewer".
             defaultRole: value.isPrivate ? PRIVATE_PACKAGE_ROLE : undefined,
             repository: value.repository.trim(),
             coordinates: {

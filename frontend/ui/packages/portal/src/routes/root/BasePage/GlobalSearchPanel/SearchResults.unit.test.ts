@@ -1,15 +1,15 @@
+import { Button, type ButtonProps } from '@mui/material'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Button, type ButtonProps } from '@mui/material'
 
 import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
-import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
-import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
 import { useJavaClassesGlobalSearch } from './api/useJavaClassesGlobalSearch'
-import { useOperationsGlobalSearch } from './useOperationsGlobalSearch'
-import { SearchResults } from './SearchResults'
-import { LibrarySearchList } from './LibrarySearchList'
+import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
+import { useGlobalSearchActiveTab, useGlobalSearchText } from './GlobalSearchTextProvider'
 import { JavaClassSearchList } from './JavaClassSearchList'
+import { LibrarySearchList } from './LibrarySearchList'
+import { SearchResults } from './SearchResults'
+import { useOperationsGlobalSearch } from './useOperationsGlobalSearch'
 
 jest.mock('@mui/material', () => ({
   ...jest.requireActual('@mui/material'),
@@ -23,7 +23,10 @@ jest.mock('./GlobalSearchTextProvider', () => ({
   useSetGlobalSearchText: () => jest.fn(),
   useSetGlobalSearchActiveTab: () => jest.fn(),
 }))
-jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: jest.fn() }))
+jest.mock(
+  '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions',
+  () => ({ useLibrariesBackendEnabled: jest.fn() }),
+)
 jest.mock('./api/useLibrariesGlobalSearch', () => ({ useLibrariesGlobalSearch: jest.fn() }))
 jest.mock('./api/useJavaClassesGlobalSearch', () => ({ useJavaClassesGlobalSearch: jest.fn() }))
 jest.mock('./useOperationsGlobalSearch', () => ({ useOperationsGlobalSearch: jest.fn() }))
@@ -82,13 +85,15 @@ test.each(['libraries', 'java-api'] as const)('falls back to operations when %s 
 test('shows all five tabs when libraries are enabled', () => {
   jest.mocked(useGlobalSearchActiveTab).mockReturnValue('libraries')
   const markup = renderToStaticMarkup(createElement(SearchResults))
-  for (const testId of [
-    'ApiOperationsTabButton',
-    'DocumentsTabButton',
-    'PackagesTabButton',
-    'LibrariesTabButton',
-    'JavaApiTabButton',
-  ]) {
+  for (
+    const testId of [
+      'ApiOperationsTabButton',
+      'DocumentsTabButton',
+      'PackagesTabButton',
+      'LibrariesTabButton',
+      'JavaApiTabButton',
+    ]
+  ) {
     expect(markup).toContain(`data-testid="${testId}"`)
   }
 })
@@ -131,10 +136,12 @@ describe.each([
   })
 
   // Search requires a top-level workspace; missing and nested workspaces display the selection prompt.
-  test.each([
-    ['missing', undefined],
-    ['nested', 'w.child'],
-  ] as const)('requests workspace selection when the workspace is %s', (_case, value) => {
+  test.each(
+    [
+      ['missing', undefined],
+      ['nested', 'w.child'],
+    ] as const,
+  )('requests workspace selection when the workspace is %s', (_case, value) => {
     mockWorkspace = value
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain(workspace)
   })
@@ -215,12 +222,15 @@ describe.each([
   test('uses the default empty message for whitespace searches', () => {
     jest.mocked(useGlobalSearchText).mockReturnValue('   ')
     expect(renderToStaticMarkup(createElement(SearchResults))).toContain(
-      tab === 'libraries' ? 'No libraries to display' : 'No Java API items to display',
+      tab === 'libraries' ? 'No libraries to display' : 'No API Reference to display',
     )
   })
 })
 
-function createSearchResult(): ReturnType<typeof useLibrariesGlobalSearch> & ReturnType<typeof useJavaClassesGlobalSearch> {
+function createSearchResult():
+  & ReturnType<typeof useLibrariesGlobalSearch>
+  & ReturnType<typeof useJavaClassesGlobalSearch>
+{
   return {
     libraries: [],
     classes: [],

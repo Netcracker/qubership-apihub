@@ -207,7 +207,7 @@ http {
         }
 
         # Special section for libraries-backend (rewrite required). Dynamic upstream resolution
-        location ^~ /libraries-backend {
+        location ^~ /libraries-backend/api/ {
             set $libraries_backend_upstream http://${APIHUB_LIBRARIES_BACKEND_ADDRESS};
 
             add_header Cache-Control "no-store" always;
@@ -216,7 +216,7 @@ http {
             add_header Referrer-Policy         "strict-origin-when-cross-origin" always;
             add_header X-Frame-Options         "DENY"                            always;
             add_header Content-Security-Policy "frame-ancestors 'none'"          always;
-            rewrite ^/libraries-backend/(.*)$ /$1 break;
+            rewrite ^/libraries-backend(/api/.*)$ $1 break;
 
             proxy_pass $libraries_backend_upstream;
 

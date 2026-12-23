@@ -2,6 +2,7 @@ import WorkspacesOutlinedIcon from '@mui/icons-material/WorkspacesOutlined'
 import { LoadingButton } from '@mui/lab'
 import {
   Autocomplete,
+  type AutocompleteInputChangeReason,
   Button,
   Checkbox,
   debounce,
@@ -15,7 +16,7 @@ import {
   styled,
   TextField,
 } from '@mui/material'
-import { type FC, type ReactNode, useEffect, useMemo } from 'react'
+import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 
 import type { Key } from '../../entities/keys'
@@ -74,8 +75,14 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
   formError,
 }) => {
   const { control, reset } = useFormContext<CatalogItemDialogFormValues>()
+  const [pickedParent, setPickedParent] = useState<Package | null>(null)
   const debouncedOnPackageInputChange = useMemo(
-    () => debounce((_: unknown, value: string) => onPackageSearch?.(value), DEFAULT_DEBOUNCE),
+    () =>
+      debounce(
+        (_: unknown, value: string, reason: AutocompleteInputChangeReason) =>
+          onPackageSearch?.(reason === 'input' ? value : ''),
+        DEFAULT_DEBOUNCE,
+      ),
     [onPackageSearch],
   )
   const includeSelectedWorkspace = currentWorkspace &&
@@ -85,8 +92,10 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
   useEffect(() => {
     if (!open) {
       reset()
+      setPickedParent(null)
+      debouncedOnPackageInputChange.clear()
     }
-  }, [open, reset])
+  }, [open, reset, debouncedOnPackageInputChange])
 
   return (
     <DialogForm open={open} onClose={() => setOpen(false)} onSubmit={onSubmit}>
@@ -104,7 +113,10 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
             render={({ field }) => (
               <Autocomplete<Package>
                 options={includeSelectedWorkspace ? [currentWorkspace, ...packages] : packages}
-                value={[currentWorkspace, parentPackage, ...packages].find(item => item?.key === field.value) ?? null}
+                value={field.value
+                  ? [pickedParent, currentWorkspace, parentPackage, ...packages].find(item => item?.key === field.value) ??
+                    null
+                  : null}
                 loading={arePackagesLoading}
                 filterOptions={disableAutocompleteSearch}
                 getOptionLabel={({ name }) => name}
@@ -118,8 +130,17 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
                 )}
                 isOptionEqualToValue={(option, value) => option.key === value.key}
                 renderInput={params => <TextField {...params} required label="Workspace/Parent Group" />}
-                onChange={(_, value) => field.onChange(value?.key ?? '')}
-                onBlur={field.onBlur}
+                onChange={(_, value) => {
+                  setPickedParent(value)
+                  field.onChange(value?.key ?? '')
+                  debouncedOnPackageInputChange.clear()
+                  onPackageSearch?.('')
+                }}
+                onBlur={() => {
+                  field.onBlur()
+                  debouncedOnPackageInputChange.clear()
+                  onPackageSearch?.('')
+                }}
                 onInputChange={debouncedOnPackageInputChange}
                 data-testid="ParentAutocomplete"
               />

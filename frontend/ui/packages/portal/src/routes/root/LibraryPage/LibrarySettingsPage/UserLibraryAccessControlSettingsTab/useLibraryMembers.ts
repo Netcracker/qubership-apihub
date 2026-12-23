@@ -13,11 +13,13 @@ import {
   type PackageMembersDto,
   toPackageMembers,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
+import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
 type DeleteLibraryMember = (data: DeleteLibraryMemberData) => Promise<void>
 type ChangeLibraryMemberRole = (data: ChangeLibraryMemberRoleData) => Promise<void>
 type AddLibraryMembers = (data: AddLibraryMembersData) => Promise<void>
+type InvalidateLibraryAccessControl = (libraryId: Key) => Promise<void>
 
 type DeleteLibraryMemberData = {
   libraryId: Key
@@ -68,25 +70,18 @@ async function getLibraryMembers(
       method: 'GET',
     },
     {
-      basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true,
+      basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
   )
 }
 
 export function useDeleteLibraryMember(): [DeleteLibraryMember, IsLoading] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateLibraryAccessControl = useInvalidateLibraryAccessControl()
 
   const { mutateAsync, isLoading } = useMutation<void, Error, DeleteLibraryMemberData>({
     mutationFn: ({ libraryId, userId }) => deleteLibraryMember(libraryId, userId),
-    onSuccess: (_, { libraryId }) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: [...libraryQueryKey(libraryId), 'members'],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(libraryId),
-      ]),
+    onSuccess: (_, { libraryId }) => invalidateLibraryAccessControl(libraryId),
   })
   return [mutateAsync, isLoading]
 }
@@ -101,14 +96,14 @@ async function deleteLibraryMember(
       method: 'DELETE',
     },
     {
-      basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true,
+      basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
   )
 }
 
 export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoading, IsSuccess] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateLibraryAccessControl = useInvalidateLibraryAccessControl()
 
   const { mutateAsync, isLoading, isSuccess } = useMutation<void, Error, ChangeLibraryMemberRoleData>({
     mutationFn: ({ libraryId, userId, roleId, action }) =>
@@ -116,14 +111,7 @@ export function useChangeLibraryMemberRole(): [ChangeLibraryMemberRole, IsLoadin
         roleId: roleId,
         action: action,
       }),
-    onSuccess: (_, { libraryId }) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: [...libraryQueryKey(libraryId), 'members'],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(libraryId),
-      ]),
+    onSuccess: (_, { libraryId }) => invalidateLibraryAccessControl(libraryId),
   })
 
   return [mutateAsync, isLoading, isSuccess]
@@ -142,14 +130,14 @@ async function changeLibraryMemberRole(
       body: JSON.stringify(value),
     },
     {
-      basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true,
+      basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
   )
 }
 
 export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess, IsError] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+  const invalidateLibraryAccessControl = useInvalidateLibraryAccessControl()
 
   const { mutateAsync, isLoading, isSuccess, isError } = useMutation<void, Error, AddLibraryMembersData>({
     mutationFn: ({ libraryId, emails, roleIds }) =>
@@ -162,14 +150,7 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
         },
         { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       ),
-    onSettled: (_, __, { libraryId }) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: [...libraryQueryKey(libraryId), 'members'],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(libraryId),
-      ]),
+    onSettled: (_, __, { libraryId }) => invalidateLibraryAccessControl(libraryId),
   })
 
   return [
@@ -178,6 +159,22 @@ export function useAddLibraryMembers(): [AddLibraryMembers, IsLoading, IsSuccess
     isSuccess,
     isError,
   ]
+}
+
+function useInvalidateLibraryAccessControl(): InvalidateLibraryAccessControl {
+  const client = useQueryClient()
+  const invalidateLibrary = useInvalidateLibrary()
+  const invalidateActivityHistory = useInvalidateLibraryActivityHistory()
+
+  return async libraryId => {
+    const queryKey = libraryQueryKey(libraryId)
+    await Promise.all([
+      invalidateLibrary(libraryId),
+      client.invalidateQueries({ queryKey: [...queryKey, 'members'], refetchType: 'all' }),
+      client.invalidateQueries({ queryKey: [...queryKey, 'roles'], refetchType: 'all' }),
+      invalidateActivityHistory(libraryId),
+    ])
+  }
 }
 
 function catalogMembersPath(libraryId: Key, userId?: Key): string {
