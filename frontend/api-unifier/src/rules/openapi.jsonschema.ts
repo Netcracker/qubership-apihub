@@ -154,6 +154,7 @@ const customFor30JsonSchemaRulesFactory = (): NormalizationRules => {
   const baseJsonSchemaVersion = SPEC_TYPE_JSON_SCHEMA_04
   const core = jsonSchemaRules(baseJsonSchemaVersion, () => customFor30JsonSchemaRules)
   const extension = openApiJsonSchemaExtensionRules()
+  let customFor30ItemsRule: NormalizationRules | undefined
   return ({
     ...core,
     ...extension,
@@ -162,7 +163,7 @@ const customFor30JsonSchemaRulesFactory = (): NormalizationRules => {
       merge: resolvers.mergeTypes,
       hashStrategy: BEFORE_SECOND_DATA_LEVEL,
     },
-    '/items': () => ({
+    '/items': () => (customFor30ItemsRule ??= {
       ...customFor30JsonSchemaRules,
       merge: resolvers.itemsMergeResolver,
       hashStrategy: CURRENT_DATA_LEVEL,

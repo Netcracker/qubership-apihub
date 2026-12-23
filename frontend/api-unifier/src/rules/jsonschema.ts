@@ -196,9 +196,46 @@ const referenceResolverRuleFunction = (version: JsonSchemaSpecVersion): Referenc
   }
 }
 
+const DEPENDENCIES_ARRAY_RULE: NormalizationRules = {
+  validate: checkType(TYPE_ARRAY),
+  '/*': {
+    validate: checkType(TYPE_STRING),
+  },
+}
+
+const TYPE_STRING_RULE: NormalizationRules = {
+  validate: [checkContains(...JSON_SCHEMA_NODE_TYPES)],
+  merge: resolvers.mergeTypes,
+  hashStrategy: BEFORE_SECOND_DATA_LEVEL,
+}
+
+const TYPE_ARRAY_RULE: NormalizationRules = {
+  validate: checkType(TYPE_ARRAY),
+  '/*': { validate: [checkType(TYPE_STRING), checkContains(...JSON_SCHEMA_NODE_TYPES)] },
+  merge: resolvers.mergeTypes,
+  hashStrategy: BEFORE_SECOND_DATA_LEVEL,
+}
+
+const ADDITIONAL_ITEMS_BOOLEAN_RULE: NormalizationRules = {
+  validate: [],
+  merge: resolvers.additionalItemsMergeResolver,
+  hashStrategy: CURRENT_DATA_LEVEL,
+}
+
+const ADDITIONAL_PROPERTIES_BOOLEAN_RULE: NormalizationRules = {
+  validate: [],
+  merge: resolvers.additionalPropertiesMergeResolver,
+  hashStrategy: BEFORE_SECOND_DATA_LEVEL,
+  newDataLayer: true,
+}
+
 const versionSpecific: Record<JsonSchemaSpecVersion, (self: () => NormalizationRules) => NormalizationRules> = {
   [SPEC_TYPE_JSON_SCHEMA_04]: () => ({}),
-  [SPEC_TYPE_JSON_SCHEMA_06]: self => ({
+  [SPEC_TYPE_JSON_SCHEMA_06]: self => {
+    let propertyNamesRule: NormalizationRules | undefined
+    let additionalPropertiesRule: NormalizationRules | undefined
+    let additionalItemsRule: NormalizationRules | undefined
+    return ({
     // [`/${JSON_SCHEMA_PROPERTY_CONTENT_MEDIA_TYPE}`]:{}, loose type matching :(
     '/contentMediaType': {
       validate: checkType(TYPE_STRING),
@@ -212,23 +249,21 @@ const versionSpecific: Record<JsonSchemaSpecVersion, (self: () => NormalizationR
       hashStrategy: CURRENT_DATA_LEVEL,
     },
     '/propertyNames': () => {
-      const common = self()
-      return {
-        ...common,
-        //maybe better to remove propertyNames at all?
-        unify: insertIntoArrayByInstruction(concatArrays<UnifyFunction>(common.unify), replaceValue(jsonSchemaTypeInfer, excludeNotAllowedTypes([JSON_SCHEMA_NODE_TYPE_STRING]))),
-        hashStrategy: CURRENT_DATA_LEVEL,
+      if (!propertyNamesRule) {
+        const common = self()
+        propertyNamesRule = {
+          ...common,
+          //maybe better to remove propertyNames at all?
+          unify: insertIntoArrayByInstruction(concatArrays<UnifyFunction>(common.unify), replaceValue(jsonSchemaTypeInfer, excludeNotAllowedTypes([JSON_SCHEMA_NODE_TYPE_STRING]))),
+          hashStrategy: CURRENT_DATA_LEVEL,
+        }
       }
+      return propertyNamesRule
     },
     '/contains': self,
     '/dependencies': {
-      '/*': ({ value }) => (Array.isArray(value)
-          ? {
-            validate: checkType(TYPE_ARRAY),
-            '/*': {
-              validate: checkType(TYPE_STRING),
-            },
-          }
+      '/*': ({ value }: { value: unknown }) => (Array.isArray(value)
+          ? DEPENDENCIES_ARRAY_RULE
           : self()
       ),
       validate: checkType(TYPE_OBJECT),
@@ -241,13 +276,13 @@ const versionSpecific: Record<JsonSchemaSpecVersion, (self: () => NormalizationR
       merge: resolvers.mergeObjects,
       hashStrategy: CURRENT_DATA_LEVEL,
     },
-    '/additionalProperties': () => ({
+    '/additionalProperties': () => (additionalPropertiesRule ??= {
       ...self(),
       merge: resolvers.additionalPropertiesMergeResolver,
       hashStrategy: BEFORE_SECOND_DATA_LEVEL,
       newDataLayer: true,
     }),
-    '/additionalItems': () => ({
+    '/additionalItems': () => (additionalItemsRule ??= {
       ...self(),
       merge: resolvers.additionalItemsMergeResolver,
       hashStrategy: CURRENT_DATA_LEVEL,
@@ -264,8 +299,8 @@ const versionSpecific: Record<JsonSchemaSpecVersion, (self: () => NormalizationR
       hashStrategy: CURRENT_DATA_LEVEL,
     },
     validate: checkType(TYPE_OBJECT, TYPE_BOOLEAN),
-  }),
-  [SPEC_TYPE_JSON_SCHEMA_07]: self => ({
+  })},
+  [SPEC_TYPE_JSON_SCHEMA_07]: (self: () => NormalizationRules) => ({
     ...versionSpecific[SPEC_TYPE_JSON_SCHEMA_06](self),
     '/readOnly': {
       validate: checkType(TYPE_BOOLEAN),
@@ -311,17 +346,17 @@ function createJsonSchemaRules(
   version: JsonSchemaSpecVersion,
   self: () => NormalizationRules,
 ): NormalizationRules {
+  let itemsArrayRule: NormalizationRules | undefined
+  let itemsObjectRule: NormalizationRules | undefined
+  let additionalItemsObjectRule: NormalizationRules | undefined
+  let propertyRule: NormalizationRules | undefined
+  let additionalPropertiesObjectRule: NormalizationRules | undefined
+  let patternPropertyRule: NormalizationRules | undefined
+  let oneOfItemRule: NormalizationRules | undefined
+  let notRule: NormalizationRules | undefined
+
   return {
-  '/type': ({ value }) => ({
-    ...(typeof value === 'string'
-      ? { validate: [checkContains(...JSON_SCHEMA_NODE_TYPES)] }
-      : {
-        validate: checkType(TYPE_ARRAY),
-        '/*': { validate: [checkType(TYPE_STRING), checkContains(...JSON_SCHEMA_NODE_TYPES)] },
-      }),
-    merge: resolvers.mergeTypes,
-    hashStrategy: BEFORE_SECOND_DATA_LEVEL,
-  }),
+  '/type': ({ value }) => (typeof value === 'string' ? TYPE_STRING_RULE : TYPE_ARRAY_RULE),
   '/title': {
     validate: checkType(TYPE_STRING),
     merge: resolvers.last,
@@ -406,38 +441,35 @@ function createJsonSchemaRules(
     merge: resolvers.maxValue,
     hashStrategy: CURRENT_DATA_LEVEL,
   },
-  '/items': ({ value }) => ({
-    ...(Array.isArray(value)
-        ? {
-          validate: [checkType(TYPE_ARRAY)],
-          '/*': {
-            ...self(),
-            hashStrategy: BEFORE_SECOND_DATA_LEVEL,
-            newDataLayer: true,
-          },
-        }
-        : {
-          ...self(),
-          newDataLayer: true,
-        }
-    ),
-    merge: resolvers.itemsMergeResolver,
-    hashStrategy: CURRENT_DATA_LEVEL,
-  }),
+  '/items': ({ value }): NormalizationRules => (Array.isArray(value)
+    ? (itemsArrayRule ??= {
+      validate: [checkType(TYPE_ARRAY)],
+      '/*': {
+        ...self(),
+        hashStrategy: BEFORE_SECOND_DATA_LEVEL,
+        newDataLayer: true,
+      },
+      merge: resolvers.itemsMergeResolver,
+      hashStrategy: CURRENT_DATA_LEVEL,
+    })
+    : (itemsObjectRule ??= {
+      ...self(),
+      newDataLayer: true,
+      merge: resolvers.itemsMergeResolver,
+      hashStrategy: CURRENT_DATA_LEVEL,
+    })),
   deprecation: {
     deprecationResolver: ctx => JSON_SCHEMA_DEPRECATION_RESOLVER(ctx),
     descriptionCalculator: ctx => `[Deprecated] schema ${calculateSchemaName(ctx)}`,
   },
-  '/additionalItems': ({ value }) => ({
-    ...(typeof value === 'boolean'
-      ? { validate: [] }
-      : {
-        ...self(),
-        newDataLayer: true,
-      }),
-    merge: resolvers.additionalItemsMergeResolver,
-    hashStrategy: CURRENT_DATA_LEVEL,
-  }),
+  '/additionalItems': ({ value }) => (typeof value === 'boolean'
+    ? ADDITIONAL_ITEMS_BOOLEAN_RULE
+    : (additionalItemsObjectRule ??= {
+      ...self(),
+      newDataLayer: true,
+      merge: resolvers.additionalItemsMergeResolver,
+      hashStrategy: CURRENT_DATA_LEVEL,
+    })),
   '/required': {
     validate: checkType(TYPE_ARRAY),
     merge: resolvers.mergeStringSets,
@@ -458,7 +490,7 @@ function createJsonSchemaRules(
     hashStrategy: CURRENT_DATA_LEVEL,
   },
   '/properties': {
-    '/*': () => ({
+    '/*': () => (propertyRule ??= {
       ...self(),
       newDataLayer: true,
       hashStrategy: BEFORE_SECOND_DATA_LEVEL,
@@ -467,14 +499,16 @@ function createJsonSchemaRules(
     merge: resolvers.propertiesMergeResolver,
     hashStrategy: CURRENT_DATA_LEVEL,
   },
-  '/additionalProperties': ({ value }) => ({
-    ...(typeof value === 'boolean' ? { validate: [] } : self()),
-    merge: resolvers.additionalPropertiesMergeResolver,
-    hashStrategy: BEFORE_SECOND_DATA_LEVEL,
-    newDataLayer: true,
-  }),
+  '/additionalProperties': ({ value }) => (typeof value === 'boolean'
+    ? ADDITIONAL_PROPERTIES_BOOLEAN_RULE
+    : (additionalPropertiesObjectRule ??= {
+      ...self(),
+      merge: resolvers.additionalPropertiesMergeResolver,
+      hashStrategy: BEFORE_SECOND_DATA_LEVEL,
+      newDataLayer: true,
+    })),
   '/patternProperties': {
-    '/*': () => ({
+    '/*': () => (patternPropertyRule ??= {
       ...self(),
       newDataLayer: true,
       hashStrategy: BEFORE_SECOND_DATA_LEVEL,
@@ -486,7 +520,7 @@ function createJsonSchemaRules(
   '/oneOf': {
     validate: checkType(TYPE_ARRAY),
     merge: resolvers.mergeCombination,
-    '/*': () => ({ ...self(), hashStrategy: BEFORE_SECOND_DATA_LEVEL }),
+    '/*': () => (oneOfItemRule ??= { ...self(), hashStrategy: BEFORE_SECOND_DATA_LEVEL }),
     hashStrategy: BEFORE_SECOND_DATA_LEVEL,
   },
   '/anyOf': {
@@ -495,7 +529,7 @@ function createJsonSchemaRules(
     '/*': self,
     hashStrategy: BEFORE_SECOND_DATA_LEVEL,
   },
-  '/not': () => ({
+  '/not': () => (notRule ??= {
     ...self(),
     merge: resolvers.mergeNot,
     hashStrategy: BEFORE_SECOND_DATA_LEVEL,

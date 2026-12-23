@@ -57,4 +57,23 @@ describe('jsonSchemaRules', () => {
     expect(standaloneAnyOfChild()).toBe(standalone)
     expect(jsonSchemaRules(SPEC_TYPE_JSON_SCHEMA_07)).toBe(standalone)
   })
+
+  it('memoizes repeated child rule thunks without leaking across custom self callbacks', () => {
+    const standalone = jsonSchemaRules(SPEC_TYPE_JSON_SCHEMA_07)
+    const propertyChild = (standalone['/properties'] as NormalizationRules)['/*'] as () => NormalizationRules
+    const oneOfChild = (standalone['/oneOf'] as NormalizationRules)['/*'] as () => NormalizationRules
+    const typeChild = standalone['/type'] as (ctx: { value: unknown }) => NormalizationRules
+
+    expect(propertyChild()).toBe(propertyChild())
+    expect(oneOfChild()).toBe(oneOfChild())
+    expect(typeChild({ value: 'string' })).toBe(typeChild({ value: 'number' }))
+    expect(typeChild({ value: ['string'] })).toBe(typeChild({ value: ['number'] }))
+    expect(typeChild({ value: 'string' })).not.toBe(typeChild({ value: ['string'] }))
+
+    const customWrapper: NormalizationRules = {}
+    const customRules = jsonSchemaRules(SPEC_TYPE_JSON_SCHEMA_07, () => customWrapper)
+    const customPropertyChild = (customRules['/properties'] as NormalizationRules)['/*'] as () => NormalizationRules
+    expect(customPropertyChild()).toBe(customPropertyChild())
+    expect(customPropertyChild()).not.toBe(propertyChild())
+  })
 })
