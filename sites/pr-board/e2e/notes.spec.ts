@@ -145,7 +145,10 @@ test.describe('notes', () => {
     await note.fill('')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Notes for PR #206' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Notes for PR #203' }).click()
+    // The row can be out of view: scroll to it first, because scrolling closes popovers.
+    const otherNote = page.getByRole('button', { name: 'Notes for PR #203' })
+    await otherNote.scrollIntoViewIfNeeded()
+    await otherNote.click()
     await page.getByRole('button', { name: 'Edit' }).click()
     await note.fill('Other note, changed')
     await expect(page.getByRole('alert')).toHaveText('Not saved: this browser\'s storage is full or blocked.')
