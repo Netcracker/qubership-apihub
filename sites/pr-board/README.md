@@ -99,8 +99,36 @@ For reproducible screenshots on Linux or Windows, run the pinned Playwright cont
 pnpm exec nx run pr-board:screenshot-test
 ```
 
-The runner uses Docker on Linux and Podman on Windows. Set `DOCKER_BINARY` to choose another engine.
-It installs dependencies in a temporary workspace and saves failure reports under `sites/pr-board/.logs/linux/`.
+The runner supports three container engines. Set `DOCKER_BINARY` to use an engine other than the default:
+
+| Engine | Default on | `DOCKER_BINARY` | Notes |
+|---|---|---|---|
+| Docker | Linux | `docker` | |
+| Podman | Windows | `podman` | On Windows, start the Podman machine first. The container uses host networking, so firewall rules of other local clusters do not block it. |
+| WSL containers | - | `wslc` | Windows with WSL 3.0 or later. Run it from PowerShell or Git Bash, not from inside a WSL distribution. |
+
+For example, to use WSL containers from PowerShell:
+
+```powershell
+$env:DOCKER_BINARY = 'wslc'
+pnpm exec nx run pr-board:screenshot-test
+```
+
+From Git Bash or a Linux shell, set the variable for one command:
+
+```sh
+DOCKER_BINARY=podman pnpm exec nx run pr-board:screenshot-test
+```
+
+Each engine keeps its own images, so the first run with an engine pulls the Playwright image.
+
+The runner installs dependencies in a temporary workspace and saves the test results and the HTML report under
+`sites/pr-board/.logs/linux/`. Each run replaces the results of the previous one. Open the report with:
+
+```sh
+pnpm --filter @netcracker/qubership-apihub-pr-board exec playwright show-report .logs/linux/playwright-report
+```
+
 The image version follows the module's exact Playwright dependency.
 
 After an intended visual change, update the Linux baselines and inspect the changed images:

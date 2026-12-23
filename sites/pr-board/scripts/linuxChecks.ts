@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { containerEngineArguments } from './containerEngine.ts'
 
 // Stage the workspace so Linux never rewrites the host's node_modules.
 const moduleRoot = fileURLToPath(new URL('../', import.meta.url))
@@ -10,6 +11,7 @@ const workspaceRoot = resolve(moduleRoot, '../..')
 const modulePackage = JSON.parse(readFileSync(join(moduleRoot, 'package.json'), 'utf8'))
 const workspacePackage = JSON.parse(readFileSync(join(workspaceRoot, 'package.json'), 'utf8'))
 const image = `mcr.microsoft.com/playwright:v${modulePackage.devDependencies['@playwright/test']}-noble`
+// Docker, Podman, or wslc; DOCKER_BINARY overrides the default of the platform.
 const engine = process.env.DOCKER_BINARY || (process.platform === 'win32' ? 'podman' : 'docker')
 const stagingDirectory = mkdtempSync(join(tmpdir(), 'pr-board-linux-'))
 const stagedModuleRoot = join(stagingDirectory, 'sites/pr-board')
@@ -23,6 +25,7 @@ const ignoredDirectories = new Set([
 ])
 const snapshots = join(moduleRoot, 'e2e/__screenshots__')
 const artifacts = join(moduleRoot, '.logs/linux')
+const reportDirectory = join(artifacts, 'playwright-report')
 mkdirSync(artifacts, { recursive: true })
 
 try {
@@ -30,8 +33,7 @@ try {
   const result = spawnSync(engine, [
     'run',
     '--rm',
-    '--init',
-    '--ipc=host',
+    ...containerEngineArguments(engine),
     '-e',
     'CI',
     '--mount',
@@ -46,6 +48,8 @@ try {
     'bash',
     '-c',
     'set -euo pipefail\n'
+    // On Linux these files belong to the container's root user, so the host cannot delete them.
+    + 'rm -rf /artifacts/test-results /artifacts/playwright-report\n'
     + 'cp -r /source/. /work/\n'
     + 'npm install --global "$1" --ignore-scripts\n'
     + 'pnpm install --filter @netcracker/qubership-apihub-pr-board --frozen-lockfile --ignore-scripts\n'
@@ -61,6 +65,9 @@ try {
     throw result.error
   }
   process.exitCode = result.status ?? 1
+  if (existsSync(reportDirectory)) {
+    console.log(`Playwright report: ${reportDirectory}`)
+  }
 } finally {
   rmSync(stagingDirectory, { recursive: true, force: true })
 }
