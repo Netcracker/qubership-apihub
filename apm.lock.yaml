@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-12-23T04:21:39.377208+00:00'
-apm_version: 0.39.2
+generated_at: '2026-12-23T07:48:22.417461+00:00'
+apm_version: 1.0.0
 manifest_targets:
 - agent-skills
 - claude
@@ -1336,7 +1336,7 @@ dependencies:
     .agents/skills/next-data-model-authoring/node-visibility/authoring.md: sha256:715c86a9ea31b91edd7caf625ce82411fdfc88a0175b3f748072d0fde847dad2
     .agents/skills/next-data-model-authoring/node-visibility/ddlapi.md: sha256:a8945401440060035907c66f79d124520351981a10d19544c951acf174c00400
     .agents/skills/next-data-model-authoring/node-visibility/general-approach.md: sha256:a48e44182de1c955ecc071433544525a36c78d2297daced8ec8863d61367477a
-    .claude/rules/next-data-model-authoring.md: sha256:40c358121f78527037a130522586d164c81519874b26b6c8355ad5a39a3e56ec
+    .claude/rules/next-data-model-authoring.md: sha256:dbd7c283bbf803a192c1d19df653d40f0f90aeb64d331a6b3aa03cab12b7737d
     .claude/skills/next-data-model-authoring/SKILL.md: sha256:8ee9be8de77cde08ff70b55a5a6323c51b59352942615adc3a805026537f144b
     .claude/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md: sha256:8e6d7f9bb652d770446d6afb7a7968bc42af0a2226a175cc819eb72899ad8d87
     .claude/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md: sha256:b46ea5cf738cc4ee5d8ac434b5c94dc6ef64bae6d9d00120ea187010426f6851
@@ -1345,7 +1345,7 @@ dependencies:
     .claude/skills/next-data-model-authoring/node-visibility/authoring.md: sha256:715c86a9ea31b91edd7caf625ce82411fdfc88a0175b3f748072d0fde847dad2
     .claude/skills/next-data-model-authoring/node-visibility/ddlapi.md: sha256:a8945401440060035907c66f79d124520351981a10d19544c951acf174c00400
     .claude/skills/next-data-model-authoring/node-visibility/general-approach.md: sha256:a48e44182de1c955ecc071433544525a36c78d2297daced8ec8863d61367477a
-    .cursor/rules/next-data-model-authoring.mdc: sha256:2d1d357104e86960cc240d9cf03e79926b259f9a0a2664f52d8fabc6d9ea66f7
+    .cursor/rules/next-data-model-authoring.mdc: sha256:092e5e26f67418d3df3e1a2785a79f56b2e97c43bc92e9e71866a50c46aeba73
   source: local
   local_path: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
   content_hash: sha256:f95ea4f5f78505ef7ae8a9c00d926f3f8ccd81c9eb1c2a6243499564eb3fd544
@@ -1458,12 +1458,12 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-developer-style
   host: github.com
-  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
+  resolved_commit: 5eef7c63b0d5e878115d3680f0961acc64eac13e
   version: 2.2.0
   virtual_path: agent-packages/english-developer-style
   is_virtual: true
   package_type: apm_package
-  content_hash: sha256:b1fe35a67fc16814afe1828af8e46a55c6dbabad226319fe381ddbbe87453ba9
+  content_hash: sha256:e781fa561a43d4b3a3f40a42db32bcae3cae957610c19d1d68052a8cfd9dc3f4
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -1472,7 +1472,7 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: markdown-line-length-120
   host: github.com
-  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
+  resolved_commit: 5eef7c63b0d5e878115d3680f0961acc64eac13e
   version: 1.0.1
   virtual_path: agent-packages/markdown-line-length-120
   is_virtual: true
@@ -1493,7 +1493,7 @@ dependencies:
     .claude/skills/markdown-line-length-120/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
     .claude/skills/markdown-line-length-120/SKILL.md: sha256:cf4d9f61dfbf07b8b86145e07710ba008016294db891c574f2ec876a5a7a972f
     .cursor/rules/markdown-line-length-120.mdc: sha256:c84876600d6c8c3adfe6843760904e405a0f2661fb57952689c8dd42cb7512ad
-  content_hash: sha256:b5638c0685e78f695c9976f1fc14ae3676fea1c1af3b027d005799afe15bf7ab
+  content_hash: sha256:d2baa841e51f3c8847d0b850401bb2e24b470dde65c53b10b4b67b55e75cd6b6
   carried_licenses:
   - path: .apm/skills/markdown-line-length-120/LICENSE
     source: LICENSE
@@ -1501,6 +1501,103 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- repo_url: netcracker/qubership-apihub-ci
+  materialization_repo_url: Netcracker/qubership-apihub-ci
+  name: development-conventions
+  host: github.com
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
+  version: 0.4.0
+  virtual_path: agent-packages/development-conventions
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .claude/rules/ci-super-linter.md
+  - .claude/rules/clarify-before-coding.md
+  - .cursor/rules/ci-super-linter.mdc
+  - .cursor/rules/clarify-before-coding.mdc
+  deployed_file_hashes:
+    .claude/rules/ci-super-linter.md: sha256:b3507967b2783567acff3e9830c2eaab4140dfda8e078ae303a2acf3679d8e2f
+    .claude/rules/clarify-before-coding.md: sha256:3b4bf7e4add2440de4d687bab10d47826ead2083e7d37f48144d8abad137e8bf
+    .cursor/rules/ci-super-linter.mdc: sha256:cab16d4a8f50d50b783ce2518ec2d557824921fe172a5abb09cf05fef034bbcf
+    .cursor/rules/clarify-before-coding.mdc: sha256:6b9da9af8262dc117cecc65dda6178c968ae75dabfbc10bdcafccefb61883deb
+  content_hash: sha256:f3c4bfd2edab38af2a47557dbbe3cc32aec021c3dda533604be3e5262a3c6e4b
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- repo_url: netcracker/qubership-apihub-ci
+  materialization_repo_url: Netcracker/qubership-apihub-ci
+  name: go-conventions
+  host: github.com
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
+  version: 0.3.0
+  virtual_path: agent-packages/go-conventions
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .claude/rules/api-first-openapi.md
+  - .claude/rules/go-comments.md
+  - .claude/rules/go-constants-and-http.md
+  - .claude/rules/go-error-handling.md
+  - .claude/rules/go-migrations.md
+  - .claude/rules/sql-performance.md
+  - .cursor/rules/api-first-openapi.mdc
+  - .cursor/rules/go-comments.mdc
+  - .cursor/rules/go-constants-and-http.mdc
+  - .cursor/rules/go-error-handling.mdc
+  - .cursor/rules/go-migrations.mdc
+  - .cursor/rules/sql-performance.mdc
+  deployed_file_hashes:
+    .claude/rules/api-first-openapi.md: sha256:d2a729347fa12ed86883e85a7cd103a99fe8ba7e1c9a990cb799c874afcbd6b9
+    .claude/rules/go-comments.md: sha256:dc64897e83fc652269d2e6dff1b9b6a0f345bad270a190542e7d13431dbfa006
+    .claude/rules/go-constants-and-http.md: sha256:7cbfc97857ced93e4c2d7af336b01668328ed157d7af19fc234437a9071cb357
+    .claude/rules/go-error-handling.md: sha256:3af0a16024e233a3354b8f7e834d512b3efc546b130635a41e6ff3deb185e26d
+    .claude/rules/go-migrations.md: sha256:6d0183ac2b32c559ed49503d582008f6eb91ca3b6c58729565743a6c7665c2a0
+    .claude/rules/sql-performance.md: sha256:6fdc93b24c0b0dee7dcab20124dc494d7eb158c7a3ef430637e74d441fd8f6dc
+    .cursor/rules/api-first-openapi.mdc: sha256:1738a19f8a6d15733e6e43e505d2a915ec0e0a51dba9d94c9e314fee032cb7bd
+    .cursor/rules/go-comments.mdc: sha256:67988f665f5b5439734fb95a2d623aaa716c82bf6768109f80b9c969503316fd
+    .cursor/rules/go-constants-and-http.mdc: sha256:854dd8882c246c37971e8889e93e18e13ef25d6e77ab08e27923a895e0c08ad1
+    .cursor/rules/go-error-handling.mdc: sha256:9709b21378589f21221e839f50fd16e01a61804339c7ee9aed8e19ce0d128f83
+    .cursor/rules/go-migrations.mdc: sha256:dd605fec7a44303f13f3327e213525afcc53d2b6612e43f29b1d7b2a2d95acc6
+    .cursor/rules/sql-performance.mdc: sha256:df38408f6cd2e5550ed3340eaaa4cf706a2a1ceca5b44b1f02adc50942eaba61
+  content_hash: sha256:296ca62c45fb908913a36116d003fbd4572c3a554d80497ee0b2760b1d5d5322
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- repo_url: netcracker/qubership-apihub-ci
+  materialization_repo_url: Netcracker/qubership-apihub-ci
+  name: github-ticket-implementation-planner
+  host: github.com
+  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
+  version: 0.2.0
+  virtual_path: agent-packages/github-ticket-implementation-planner
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/github-ticket-implementation-planner
+  - .agents/skills/github-ticket-implementation-planner/LICENSE
+  - .agents/skills/github-ticket-implementation-planner/SKILL.md
+  - .claude/rules/github-ticket-implementation-planner.md
+  - .claude/skills/github-ticket-implementation-planner
+  - .claude/skills/github-ticket-implementation-planner/LICENSE
+  - .claude/skills/github-ticket-implementation-planner/SKILL.md
+  - .cursor/rules/github-ticket-implementation-planner.mdc
+  deployed_file_hashes:
+    .agents/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .agents/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
+    .claude/rules/github-ticket-implementation-planner.md: sha256:bbfac186585f3dbe958ae351fb13ee6cb9378108128916c47a9efcf215319d78
+    .claude/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .claude/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
+    .cursor/rules/github-ticket-implementation-planner.mdc: sha256:e411974ca3391606e442fc2494eec270fdad0bfbc971fb599512a68da4d10d36
+  content_hash: sha256:adbfa06988974087690e9701beaa4762f7adf2879321d014518687311748e027
+  carried_licenses:
+  - path: .apm/skills/github-ticket-implementation-planner/LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-apihub-ci
   materialization_repo_url: Netcracker/qubership-apihub-ci
   name: apihub-go-developer
@@ -1571,109 +1668,12 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: netcracker/qubership-apihub-ci
-  materialization_repo_url: Netcracker/qubership-apihub-ci
-  name: development-conventions
-  host: github.com
-  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
-  version: 0.4.0
-  virtual_path: agent-packages/development-conventions
-  is_virtual: true
-  package_type: apm_package
-  deployed_files:
-  - .claude/rules/ci-super-linter.md
-  - .claude/rules/clarify-before-coding.md
-  - .cursor/rules/ci-super-linter.mdc
-  - .cursor/rules/clarify-before-coding.mdc
-  deployed_file_hashes:
-    .claude/rules/ci-super-linter.md: sha256:b3507967b2783567acff3e9830c2eaab4140dfda8e078ae303a2acf3679d8e2f
-    .claude/rules/clarify-before-coding.md: sha256:3b4bf7e4add2440de4d687bab10d47826ead2083e7d37f48144d8abad137e8bf
-    .cursor/rules/ci-super-linter.mdc: sha256:cab16d4a8f50d50b783ce2518ec2d557824921fe172a5abb09cf05fef034bbcf
-    .cursor/rules/clarify-before-coding.mdc: sha256:6b9da9af8262dc117cecc65dda6178c968ae75dabfbc10bdcafccefb61883deb
-  content_hash: sha256:f3c4bfd2edab38af2a47557dbbe3cc32aec021c3dda533604be3e5262a3c6e4b
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: netcracker/qubership-apihub-ci
-  materialization_repo_url: Netcracker/qubership-apihub-ci
-  name: github-ticket-implementation-planner
-  host: github.com
-  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
-  version: 0.2.0
-  virtual_path: agent-packages/github-ticket-implementation-planner
-  is_virtual: true
-  package_type: apm_package
-  deployed_files:
-  - .agents/skills/github-ticket-implementation-planner
-  - .agents/skills/github-ticket-implementation-planner/LICENSE
-  - .agents/skills/github-ticket-implementation-planner/SKILL.md
-  - .claude/rules/github-ticket-implementation-planner.md
-  - .claude/skills/github-ticket-implementation-planner
-  - .claude/skills/github-ticket-implementation-planner/LICENSE
-  - .claude/skills/github-ticket-implementation-planner/SKILL.md
-  - .cursor/rules/github-ticket-implementation-planner.mdc
-  deployed_file_hashes:
-    .agents/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-    .agents/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
-    .claude/rules/github-ticket-implementation-planner.md: sha256:bbfac186585f3dbe958ae351fb13ee6cb9378108128916c47a9efcf215319d78
-    .claude/skills/github-ticket-implementation-planner/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-    .claude/skills/github-ticket-implementation-planner/SKILL.md: sha256:65bd796eceb5bb9a29949d61651654d7db3e98021d736ef6c06864319f112226
-    .cursor/rules/github-ticket-implementation-planner.mdc: sha256:e411974ca3391606e442fc2494eec270fdad0bfbc971fb599512a68da4d10d36
-  content_hash: sha256:adbfa06988974087690e9701beaa4762f7adf2879321d014518687311748e027
-  carried_licenses:
-  - path: .apm/skills/github-ticket-implementation-planner/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: netcracker/qubership-apihub-ci
-  materialization_repo_url: Netcracker/qubership-apihub-ci
-  name: go-conventions
-  host: github.com
-  resolved_commit: ab029c43f4799953ff2a8b29c0f8f345e486a6ea
-  version: 0.3.0
-  virtual_path: agent-packages/go-conventions
-  is_virtual: true
-  package_type: apm_package
-  deployed_files:
-  - .claude/rules/api-first-openapi.md
-  - .claude/rules/go-comments.md
-  - .claude/rules/go-constants-and-http.md
-  - .claude/rules/go-error-handling.md
-  - .claude/rules/go-migrations.md
-  - .claude/rules/sql-performance.md
-  - .cursor/rules/api-first-openapi.mdc
-  - .cursor/rules/go-comments.mdc
-  - .cursor/rules/go-constants-and-http.mdc
-  - .cursor/rules/go-error-handling.mdc
-  - .cursor/rules/go-migrations.mdc
-  - .cursor/rules/sql-performance.mdc
-  deployed_file_hashes:
-    .claude/rules/api-first-openapi.md: sha256:d2a729347fa12ed86883e85a7cd103a99fe8ba7e1c9a990cb799c874afcbd6b9
-    .claude/rules/go-comments.md: sha256:dc64897e83fc652269d2e6dff1b9b6a0f345bad270a190542e7d13431dbfa006
-    .claude/rules/go-constants-and-http.md: sha256:7cbfc97857ced93e4c2d7af336b01668328ed157d7af19fc234437a9071cb357
-    .claude/rules/go-error-handling.md: sha256:3af0a16024e233a3354b8f7e834d512b3efc546b130635a41e6ff3deb185e26d
-    .claude/rules/go-migrations.md: sha256:6d0183ac2b32c559ed49503d582008f6eb91ca3b6c58729565743a6c7665c2a0
-    .claude/rules/sql-performance.md: sha256:6fdc93b24c0b0dee7dcab20124dc494d7eb158c7a3ef430637e74d441fd8f6dc
-    .cursor/rules/api-first-openapi.mdc: sha256:1738a19f8a6d15733e6e43e505d2a915ec0e0a51dba9d94c9e314fee032cb7bd
-    .cursor/rules/go-comments.mdc: sha256:67988f665f5b5439734fb95a2d623aaa716c82bf6768109f80b9c969503316fd
-    .cursor/rules/go-constants-and-http.mdc: sha256:854dd8882c246c37971e8889e93e18e13ef25d6e77ab08e27923a895e0c08ad1
-    .cursor/rules/go-error-handling.mdc: sha256:9709b21378589f21221e839f50fd16e01a61804339c7ee9aed8e19ce0d128f83
-    .cursor/rules/go-migrations.mdc: sha256:dd605fec7a44303f13f3327e213525afcc53d2b6612e43f29b1d7b2a2d95acc6
-    .cursor/rules/sql-performance.mdc: sha256:df38408f6cd2e5550ed3340eaaa4cf706a2a1ceca5b44b1f02adc50942eaba61
-  content_hash: sha256:296ca62c45fb908913a36116d003fbd4572c3a554d80497ee0b2760b1d5d5322
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-us-developer-style
   host: github.com
-  resolved_commit: 88e6e7a882e58527979d6c9e280b5071501007e6
-  resolved_ref: 88e6e7a882e58527979d6c9e280b5071501007e6
+  resolved_commit: 5eef7c63b0d5e878115d3680f0961acc64eac13e
+  resolved_ref: 5eef7c63b0d5e878115d3680f0961acc64eac13e
   version: 2.2.0
   virtual_path: agent-packages/english-us-developer-style
   is_virtual: true
@@ -1696,7 +1696,7 @@ dependencies:
     .claude/skills/english-developer-style/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
     .claude/skills/english-developer-style/SKILL.md: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
     .cursor/rules/english-developer-style.mdc: sha256:396ac43bf9e12c18dea727a4117ed8cf4ba149c8738d0843749a77225f6d446a
-  content_hash: sha256:eb4f7ae1ccbd14b9a3931253f1a868de78cf1a561905509b869aebed8eabf310
+  content_hash: sha256:eded26f781d29f6484c924efc4cab304631da7b763b4276e6d1ee3ec43f1f16e
   carried_licenses:
   - path: .apm/skills/english-developer-style/LICENSE
     source: LICENSE
@@ -4323,7 +4323,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
   active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:40c358121f78527037a130522586d164c81519874b26b6c8355ad5a39a3e56ec
+  content_hash: sha256:dbd7c283bbf803a192c1d19df653d40f0f90aeb64d331a6b3aa03cab12b7737d
 - kind: project-relative
   target: claude
   value: .claude/rules/next-data-model-using.md
@@ -6996,7 +6996,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
   active_owner: ./frontend/api-doc-viewer/agent-packages/next-data-model-authoring
-  content_hash: sha256:2d1d357104e86960cc240d9cf03e79926b259f9a0a2664f52d8fabc6d9ea66f7
+  content_hash: sha256:092e5e26f67418d3df3e1a2785a79f56b2e97c43bc92e9e71866a50c46aeba73
 - kind: project-relative
   target: cursor
   value: .cursor/rules/next-data-model-using.mdc
