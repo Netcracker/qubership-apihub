@@ -193,7 +193,7 @@ const CASES: Case[] = [
   {
     name: 'one operationId claimed by two documents whose content differs',
     category: MESSAGE_CATEGORY.DuplicateOperationId,
-    severity: MESSAGE_SEVERITY.Error, attributed: true, blocksRelease: true,
+    severity: MESSAGE_SEVERITY.Warning, attributed: true, blocksRelease: false,
     project: 'operation-id-collisions/same-path-different-documents',
     config: { files: [file('spec1.json'), file('spec2.json')] },
   },

@@ -3,7 +3,6 @@ import { OpenAPIV3 } from 'openapi-types'
 import { buildRestDocument, createRestExportDocument, dumpRestDocument } from './rest.document'
 import { REST_DOCUMENT_TYPE } from './rest.consts'
 import { compareDocuments } from './rest.changes'
-import { compareContestedOperations } from './rest.duplicates'
 import { buildRestOperations } from './rest.operations'
 import { parseRestFile } from './rest.parser'
 import { ApiBuilder } from '../../types'
@@ -22,7 +21,9 @@ export const restApiBuilder: ApiBuilder<OpenAPIV3.Document> = {
   buildOperations: buildRestOperations,
   dumpDocument: dumpRestDocument,
   compareDocuments: compareDocuments,
-  compareContestedOperations: compareContestedOperations,
+  // Content-based collision errors are temporarily disabled; REST duplicates remain warnings.
+  // TODO(api-processor): restore compareContestedOperations from './rest.duplicates' when ready.
+  // https://github.com/Netcracker/qubership-apihub/pull/1012
   createNormalizedOperationId: restOperationIdNormalizer,
   createExportDocument: createRestExportDocument,
 }
