@@ -323,24 +323,41 @@ const deUnifyImpl = (value: unknown, mandatoryOnly: boolean, options?: DeUnifyOp
       ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
     ]),
   } satisfies InternalUnifyOptions
-  const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
   const ignoreSymbolsHook = internalOptions.ignoreSymbols.size > 0
     ? [createIgnoreSymbolsHook<UnifyState, NormalizationRule>(internalOptions.ignoreSymbols)]
     : []
-  return syncClone(value, [
-    ...ignoreSymbolsHook,
-    cycledJsoHandlerHook,
-    createDeUnifyHook(internalOptions, mandatoryOnly),
-    cycledJsoHandlerHook,
-    createSelfOriginsCloneHook(internalOptions.originsFlag),
-  ],
-    {
-      rules: RULES[specType] || {},
-      state: {
-        parentValue: undefined,
-        ignoreTreeUnderSymbols: false,
-        selfOriginResolver: () => [],
-      },
+  const crawlParams = {
+    rules: RULES[specType] || {},
+    state: {
+      parentValue: undefined,
+      ignoreTreeUnderSymbols: false,
+      selfOriginResolver: () => [],
     },
+  }
+  if (options?.mutateInPlace) {
+    const { enterHook, processed } = createInPlaceCycleHooks<UnifyState, NormalizationRule>()
+    return syncTransformInPlace(
+      value,
+      [
+        ...ignoreSymbolsHook,
+        enterHook,
+        createDeUnifyHook(internalOptions, mandatoryOnly),
+        createSelfOriginsCloneHook(internalOptions.originsFlag),
+      ],
+      crawlParams,
+      processed,
+    )
+  }
+  const cycledJsoHandlerHook = createCycledJsoHandlerHook<UnifyState, NormalizationRule>()
+  return syncClone(
+    value,
+    [
+      ...ignoreSymbolsHook,
+      cycledJsoHandlerHook,
+      createDeUnifyHook(internalOptions, mandatoryOnly),
+      cycledJsoHandlerHook,
+      createSelfOriginsCloneHook(internalOptions.originsFlag),
+    ],
+    crawlParams,
   )
 }

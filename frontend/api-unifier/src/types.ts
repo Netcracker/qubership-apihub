@@ -63,6 +63,7 @@ export interface UnifyOptions {
 export interface DeUnifyOptions extends UnifyOptions {
   skip?: PropertySkipFunction,                     // predicate to skip rollback unification
   forceRulesForSpecVersion?: SpecType,             // force deunify rules (spec family only: OpenAPI 3.0/3.1, JsonSchemaSpecVersion); cannot override AsyncAPI / GraphAPI
+  mutateInPlace?: boolean,                         // mutate the owned graph during denormalization instead of cloning it
 }
 
 interface HasInternalIgnoreSymbols {

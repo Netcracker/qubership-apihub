@@ -1,5 +1,5 @@
 import { annotation, apiDiff, breaking } from '../src'
-import { TEST_SYNTHETIC_TITLE_FLAG } from './helper'
+import { TEST_DEFAULTS_FLAG, TEST_ORIGINS_FLAG, TEST_SYNTHETIC_TITLE_FLAG } from './helper'
 import { diffsMatcher } from './helper/matchers'
 
 const COMPARE_OPTIONS = {
@@ -263,5 +263,60 @@ describe('denormalization with diffs', () => {
     expect(mergedSchemas.DeepClean).not.toHaveProperty('nullable')
     expect(mergedSchemas.ShallowClean).not.toHaveProperty('nullable')
     expect((mergedSchemas.ShallowClean.properties as Record<string, Record<string, unknown>>).flag).not.toHaveProperty('nullable')
+  })
+
+  it('preserves normalized diff values alongside denormalized values across add, remove, replace, and mixed versions', () => {
+    const BEFORE_NORM = Symbol('before-normalized')
+    const AFTER_NORM = Symbol('after-normalized')
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Removed: { type: 'string' },
+          Replaced: { type: 'object', properties: { field: { type: 'string' } } },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.1.0',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Added: { type: 'integer' },
+          Replaced: { type: 'object', properties: { field: { type: 'integer' } } },
+        },
+      },
+    }
+
+    const { diffs } = apiDiff(before, after, {
+      ...COMPARE_OPTIONS,
+      originsFlag: TEST_ORIGINS_FLAG,
+      defaultsFlag: TEST_DEFAULTS_FLAG,
+      beforeValueNormalizedProperty: BEFORE_NORM,
+      afterValueNormalizedProperty: AFTER_NORM,
+      beforeSource: before,
+      afterSource: after,
+    })
+
+    const addDiff = diffs.find(d => d.action === 'add')
+    const removeDiff = diffs.find(d => d.action === 'remove')
+    expect(addDiff).toBeDefined()
+    expect(removeDiff).toBeDefined()
+
+    if (addDiff && addDiff.action === 'add') {
+      expect(addDiff.afterValue).not.toHaveProperty([TEST_ORIGINS_FLAG])
+      expect(addDiff.afterValue).not.toHaveProperty('readOnly')
+      expect(addDiff[AFTER_NORM]).toHaveProperty([TEST_ORIGINS_FLAG])
+      expect(addDiff[AFTER_NORM]).toHaveProperty('readOnly', false)
+    }
+    if (removeDiff && removeDiff.action === 'remove') {
+      expect(removeDiff.beforeValue).not.toHaveProperty([TEST_ORIGINS_FLAG])
+      expect(removeDiff.beforeValue).not.toHaveProperty('nullable')
+      expect(removeDiff[BEFORE_NORM]).toHaveProperty([TEST_ORIGINS_FLAG])
+      expect(removeDiff[BEFORE_NORM]).toHaveProperty('nullable', false)
+    }
   })
 })

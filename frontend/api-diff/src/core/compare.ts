@@ -1,7 +1,8 @@
-import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
+import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncClone, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   ChainItem,
+  createCycledJsoHandlerHook,
   DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS,
   denormalize,
   DenormalizeOptions,
@@ -789,29 +790,78 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
   )
 }
 
-function addNormalizedValuesToDenormalizedDiff(
-  denormalizedDiffs: Diff[],
+interface SavedNormalizedDiffValues {
+  beforeValue?: unknown
+  afterValue?: unknown
+}
+
+function snapshotAndDetachNormalizedDiffValues(
   rawDiffs: Diff[],
   beforeValueNormalizedProperty?: symbol,
   afterValueNormalizedProperty?: symbol,
-) {
-  for (let i = 0; i < denormalizedDiffs.length && i < rawDiffs.length; i++) {
+): SavedNormalizedDiffValues[] | undefined {
+  if ((!beforeValueNormalizedProperty && !afterValueNormalizedProperty) || rawDiffs.length === 0) {
+    return undefined
+  }
+  const cycledJsoHandlerHook = createCycledJsoHandlerHook()
+  const cloneNormalized = (val: unknown): unknown => (
+    isObject(val) ? syncClone(val, [cycledJsoHandlerHook]) : val
+  )
+  const saved: SavedNormalizedDiffValues[] = new Array(rawDiffs.length)
+  for (let i = 0; i < rawDiffs.length; i++) {
+    const diff = rawDiffs[i]
+    const entry: SavedNormalizedDiffValues = {}
+    if (isDiffAdd(diff)) {
+      if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
+        entry.afterValue = cloneNormalized(diff[afterValueNormalizedProperty])
+        delete diff[afterValueNormalizedProperty]
+      }
+    } else if (isDiffRemove(diff)) {
+      if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
+        entry.beforeValue = cloneNormalized(diff[beforeValueNormalizedProperty])
+        delete diff[beforeValueNormalizedProperty]
+      }
+    } else if (isDiffReplace(diff)) {
+      if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
+        entry.afterValue = cloneNormalized(diff[afterValueNormalizedProperty])
+        delete diff[afterValueNormalizedProperty]
+      }
+      if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
+        entry.beforeValue = cloneNormalized(diff[beforeValueNormalizedProperty])
+        delete diff[beforeValueNormalizedProperty]
+      }
+    }
+    saved[i] = entry
+  }
+  return saved
+}
+
+function restoreNormalizedValuesToDenormalizedDiff(
+  denormalizedDiffs: Diff[],
+  savedValues: SavedNormalizedDiffValues[] | undefined,
+  beforeValueNormalizedProperty?: symbol,
+  afterValueNormalizedProperty?: symbol,
+): void {
+  if (!savedValues) {
+    return
+  }
+  for (let i = 0; i < denormalizedDiffs.length && i < savedValues.length; i++) {
     const denormalizedDiff = denormalizedDiffs[i]
-    const normalizedDiff = rawDiffs[i]
-    if (isDiffAdd(normalizedDiff) && isDiffAdd(denormalizedDiff)) {
-      if (afterValueNormalizedProperty && normalizedDiff[afterValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[afterValueNormalizedProperty] = normalizedDiff[afterValueNormalizedProperty]
+    const saved = savedValues[i]
+    if (isDiffAdd(denormalizedDiff)) {
+      if (afterValueNormalizedProperty && saved.afterValue !== undefined) {
+        denormalizedDiff[afterValueNormalizedProperty] = saved.afterValue
       }
-    } else if (isDiffRemove(normalizedDiff) && isDiffRemove(denormalizedDiff)) {
-      if (beforeValueNormalizedProperty && normalizedDiff[beforeValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[beforeValueNormalizedProperty] = normalizedDiff[beforeValueNormalizedProperty]
+    } else if (isDiffRemove(denormalizedDiff)) {
+      if (beforeValueNormalizedProperty && saved.beforeValue !== undefined) {
+        denormalizedDiff[beforeValueNormalizedProperty] = saved.beforeValue
       }
-    } else if (isDiffReplace(normalizedDiff) && isDiffReplace(denormalizedDiff)) {
-      if (afterValueNormalizedProperty && normalizedDiff[afterValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[afterValueNormalizedProperty] = normalizedDiff[afterValueNormalizedProperty]
+    } else if (isDiffReplace(denormalizedDiff)) {
+      if (beforeValueNormalizedProperty && saved.beforeValue !== undefined) {
+        denormalizedDiff[beforeValueNormalizedProperty] = saved.beforeValue
       }
-      if (beforeValueNormalizedProperty && normalizedDiff[beforeValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[beforeValueNormalizedProperty] = normalizedDiff[beforeValueNormalizedProperty]
+      if (afterValueNormalizedProperty && saved.afterValue !== undefined) {
+        denormalizedDiff[afterValueNormalizedProperty] = saved.afterValue
       }
     }
   }
@@ -855,6 +905,12 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
       merged,
     }
   }
+  const savedNormalizedValues = snapshotAndDetachNormalizedDiffValues(
+    rawDiffs,
+    effectiveOptions.beforeValueNormalizedProperty,
+    effectiveOptions.afterValueNormalizedProperty,
+  )
+
   const diffFlags = Symbol('diffs')
   if (isObject(merged)) {
     merged[diffFlags] = rawDiffs
@@ -865,11 +921,15 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
   // The merged tree can contain values originating from both documents.
   // If before/after spec types differ, a single denormalization pass may only correctly interpret one side,
   // so we run it twice forcing each spec type to make diffs readable.
+  const denormalizeOptions: InternalCompareOptions & DenormalizeOptions = {
+    ...effectiveOptions,
+    mutateInPlace: true,
+  }
   if (beforeSpecType === afterSpecType) {
-    merged = denormalizeWithDiffsSave(merged, effectiveOptions)
+    merged = denormalizeWithDiffsSave(merged, denormalizeOptions)
   } else {
     for (const forceRulesForSpecVersion of [beforeSpecType, afterSpecType]) {
-      merged = denormalizeWithDiffsSave(merged, { ...effectiveOptions, forceRulesForSpecVersion })
+      merged = denormalizeWithDiffsSave(merged, { ...denormalizeOptions, forceRulesForSpecVersion })
     }
   }
 
@@ -879,11 +939,11 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
     delete merged[diffFlags]
   }
   // validateDiffs(denormalizedDiffs)
-  addNormalizedValuesToDenormalizedDiff(
+  restoreNormalizedValuesToDenormalizedDiff(
     denormalizedDiffs,
-    rawDiffs,
+    savedNormalizedValues,
     effectiveOptions.beforeValueNormalizedProperty,
-    effectiveOptions.afterValueNormalizedProperty
+    effectiveOptions.afterValueNormalizedProperty,
   )
   return {
     diffs: denormalizedDiffs,

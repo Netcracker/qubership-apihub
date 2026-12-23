@@ -1,4 +1,5 @@
 import {
+  anyArrayKeys,
   CloneState,
   CrawlRules,
   isObject,
@@ -6,7 +7,6 @@ import {
   JsonPath,
   syncClone,
   SyncCloneHook,
-  syncCrawl,
 } from '@netcracker/qubership-apihub-json-crawl'
 import { isRefNode, parsePointer, parseRef, pathItemToFullPath, resolveValueByPath, setJsoProperty } from './utils'
 import {
@@ -113,31 +113,38 @@ export const deDefineOriginsAndResolvedRefSymbols = (value: unknown, options?: R
   if (!originsFlag && !titleFlag && !allOfFlag && !inlineFlag) {
     return value
   }
+  if (!isObject(value)) {
+    return value
+  }
+  const removeOrigins = !!(originsFlag && !originsAlreadyDefined)
   const ignoreSymbols: Set<PropertyKey> = new Set([
-    ...(options?.originsFlag ? [options.originsFlag] : []),
-    ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
-    ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
-    ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
+    ...(originsFlag ? [originsFlag] : []),
+    ...(inlineFlag ? [inlineFlag] : []),
+    ...(titleFlag ? [titleFlag] : []),
+    ...(allOfFlag ? [allOfFlag] : []),
     ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
   ])
-  const cycleGuard: Set<unknown> = new Set()
-  syncCrawl(value, ({ key, value }) => {
-    if (!isObject(value)) {
-      return { done: true }
+  const cycleGuard: Set<unknown> = new Set([value])
+  const stack: Record<PropertyKey, unknown>[] = [value]
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (removeOrigins) { delete current[originsFlag!] }
+    if (titleFlag) { delete current[titleFlag] }
+    if (allOfFlag) { delete current[allOfFlag] }
+    if (inlineFlag) { delete current[inlineFlag] }
+    const keys = Array.isArray(current) ? anyArrayKeys(current) : Reflect.ownKeys(current)
+    for (let i = keys.length - 1; i >= 0; i--) {
+      const k = keys[i]
+      if (ignoreSymbols.has(k)) {
+        continue
+      }
+      const child = current[k]
+      if (isObject(child) && !cycleGuard.has(child)) {
+        cycleGuard.add(child)
+        stack.push(child)
+      }
     }
-    if (ignoreSymbols.has(key)) {
-      return { done: true }
-    }
-    if (cycleGuard.has(value)) {
-      return { done: true }
-    }
-    cycleGuard.add(value)
-    originsFlag && !originsAlreadyDefined && delete value[originsFlag]
-    titleFlag && delete value[titleFlag]
-    allOfFlag && delete value[allOfFlag]
-    inlineFlag && delete value[inlineFlag]
-    return { value }
-  })
+  }
   return value
 }
 
