@@ -89,7 +89,7 @@
     "jest-puppeteer": "11.0.0",
     "jest-snapshot": "30.4.1",
     "local-web-server": "5.4.2",
-    "postcss-selector-parser": "6.1.5",
+    "postcss-selector-parser": "6.1.6",
     "puppeteer": "24.42.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
