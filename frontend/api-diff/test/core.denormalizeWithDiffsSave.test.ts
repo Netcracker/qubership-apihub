@@ -180,4 +180,88 @@ describe('denormalization with diffs', () => {
     expect(mergedNode.properties.next).toBeDefined()
     expect(mergedNode.properties.value.type).toBe('integer')
   })
+
+  it('denormalizes clean sibling branches across varying nesting depths next to a changed branch', () => {
+    const createNestedSchema = (depth: number, leafType: SchemaType): Record<string, unknown> => {
+      let node: Record<string, unknown> = { type: leafType }
+      for (let i = depth - 1; i >= 0; i--) {
+        node = {
+          type: 'object',
+          properties: {
+            [`level${i}`]: node,
+          },
+        }
+      }
+      return node
+    }
+
+    const createDocument = (changedType: SchemaType) => ({
+      openapi: '3.0.3',
+      info: {
+        title: 'Test API',
+        version: '1.0.0',
+      },
+      paths: {},
+      components: {
+        schemas: {
+          DeepClean: createNestedSchema(12, 'string'),
+          ChangedBranch: createNestedSchema(4, changedType),
+          ShallowClean: {
+            type: 'object',
+            properties: {
+              flag: { type: 'boolean' },
+            },
+          },
+        },
+      },
+    })
+
+    const before = createDocument('string')
+    const after = createDocument('integer')
+
+    const { merged, diffs } = apiDiff(before, after, { ...COMPARE_OPTIONS, beforeSource: before, afterSource: after })
+
+    expect(diffs).toHaveLength(1) // the leaf type change in ChangedBranch
+    expect(diffs).toEqual(diffsMatcher([
+      expect.objectContaining({
+        action: 'replace',
+        type: breaking,
+        beforeValue: 'string',
+        afterValue: 'integer',
+        beforeDeclarationPaths: [[
+          'components',
+          'schemas',
+          'ChangedBranch',
+          'properties',
+          'level0',
+          'properties',
+          'level1',
+          'properties',
+          'level2',
+          'properties',
+          'level3',
+          'type',
+        ]],
+        afterDeclarationPaths: [[
+          'components',
+          'schemas',
+          'ChangedBranch',
+          'properties',
+          'level0',
+          'properties',
+          'level1',
+          'properties',
+          'level2',
+          'properties',
+          'level3',
+          'type',
+        ]],
+      }),
+    ]))
+
+    const mergedSchemas = (merged as { components: { schemas: Record<string, Record<string, unknown>> } }).components.schemas
+    expect(mergedSchemas.DeepClean).not.toHaveProperty('nullable')
+    expect(mergedSchemas.ShallowClean).not.toHaveProperty('nullable')
+    expect((mergedSchemas.ShallowClean.properties as Record<string, Record<string, unknown>>).flag).not.toHaveProperty('nullable')
+  })
 })

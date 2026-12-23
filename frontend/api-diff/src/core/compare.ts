@@ -35,7 +35,7 @@ import {
   NodeContext,
   ValueTransformer,
 } from '../types'
-import { getObjectValue, isArray, isDiffAdd, isDiffRemove, isDiffReplace, isNumber, isObject, typeOf } from '../utils'
+import { isArray, isDiffAdd, isDiffRemove, isDiffReplace, isNumber, isObject, typeOf } from '../utils'
 import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT } from './constants'
 import { EMPTY_CUSTOM_SCOPE, resolveCustomScopeProviders } from './customScope'
 import { addDiffObjectToContainer, createDiffEntry, diffFactory, NEVER_KEY } from './diff'
@@ -516,6 +516,30 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
     }
     while (queue.length) { for (const p of parents.get(queue.pop()) ?? []) { if (!dirty.has(p)) { dirty.add(p); queue.push(p) } } }
   }
+  const lastPath: PropertyKey[] = []
+  const lastNodes: unknown[] = [merged]
+  const resolveContainer = (path: JsonPath): Record<PropertyKey, unknown> | undefined => {
+    const containerLen = path.length - 1
+    const maxCommon = Math.min(lastPath.length, containerLen)
+    let commonLen = 0
+    while (commonLen < maxCommon && lastPath[commonLen] === path[commonLen]) {
+      commonLen++
+    }
+    let current: unknown = lastNodes[commonLen]
+    for (let i = commonLen; i < containerLen; i++) {
+      const segment = path[i]
+      lastPath[i] = segment
+      if (current !== undefined && isObject(current) && segment in current) {
+        current = current[segment]
+      } else {
+        current = undefined
+      }
+      lastNodes[i + 1] = current
+    }
+    lastPath.length = containerLen
+    lastNodes.length = containerLen + 1
+    return isObject(current) ? current : undefined
+  }
   const jsoWithoutDiff: Set<unknown> = new Set()
   const jsoWithDiff: Set<unknown> = new Set()
   return denormalize(merged,
@@ -529,8 +553,7 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
             return false
           }
           const key = path[path.length - 1]
-          const containerJsonPath = path.slice(0, path.length - 1)
-          const jso = getObjectValue(merged, ...containerJsonPath) as Record<PropertyKey, unknown> | undefined
+          const jso = resolveContainer(path)
           if (jso !== undefined) {
             const diffs = jso[metaKey] as Record<PropertyKey, unknown> | undefined
             if (isObject(diffs) && key in diffs) {
