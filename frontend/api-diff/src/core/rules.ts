@@ -28,8 +28,13 @@ export const transformCompareRules = (rules: CompareRules, transformer: CompareR
     cache = new WeakMap<object, unknown>()
     transformedRuleChildCaches.set(transformer, cache)
   }
+  const cachedRoot = cache.get(rules)
+  if (cachedRoot !== undefined) {
+    return cachedRoot as CompareRules
+  }
   const root = transformer(rules) as Record<PropertyKey, unknown>
   const result: Record<PropertyKey, unknown> = {}
+  cache.set(rules, result)
   for (const key of Reflect.ownKeys(root)) {
     const child = root[key]
     if (

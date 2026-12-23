@@ -113,4 +113,20 @@ describe('transformCompareRules', () => {
     expect(repeatedResponseResult.diffs).toHaveLength(1) // added pattern inside response /not
     expect(repeatedResponseResult.diffs[0].type).toBe(breaking)
   })
+
+  it('reuses cached root transformation when transformCompareRules receives the same root object again', () => {
+    const rootRules: CompareRules = {
+      $: [breaking, nonBreaking, breaking],
+      '/nested': { $: [nonBreaking, breaking, breaking] },
+    }
+    const spyTransformer = jest.fn<CompareRules, [CompareRules]>((value) =>
+      reverseClassifyRuleTransformer(value),
+    )
+
+    const first = transformCompareRules(rootRules, spyTransformer)
+    const second = transformCompareRules(rootRules, spyTransformer)
+
+    expect(second).toBe(first)
+    expect(spyTransformer).toHaveBeenCalledTimes(2) // root + /nested, computed once
+  })
 })

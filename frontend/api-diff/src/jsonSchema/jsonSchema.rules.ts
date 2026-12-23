@@ -9,6 +9,7 @@ import {
   breakingIf,
   deepEqualsUniqueItemsArrayMappingResolver,
   diffDescription,
+  NEVER_KEY,
   nonBreaking,
   onlyAddBreaking,
   reverseClassifyRuleTransformer,
@@ -82,6 +83,20 @@ export const jsonSchemaRules = ({
   additionalRules,
   version,
 }: JsonSchemaRulesOptions): CompareRules => {
+  let oneOfItemRule: CompareRules | undefined
+  let anyOfItemRule: CompareRules | undefined
+  let allOfItemRule: CompareRules | undefined
+  let notRule: CompareRules | undefined
+  let itemsTupleRule: CompareRules | undefined
+  let itemsSingleRule: CompareRules | undefined
+  let additionalItemsRule: CompareRules | undefined
+  let propertyRule: CompareRules | undefined
+  let additionalPropertiesRule: CompareRules | undefined
+  let patternPropertyRule: CompareRules | undefined
+  let propertyNamesRule: CompareRules | undefined
+  let definitionsItemRule: CompareRules | undefined
+  let defsItemRule: CompareRules | undefined
+
   const rules: CompareRules = {
     adapter: [
       jsonSchemaAdapter(jsonSchemaAnyFactory),
@@ -165,10 +180,13 @@ export const jsonSchemaRules = ({
         if (!isNumber(key)) {
           return undefined
         }
-        return ({
+        return (oneOfItemRule ??= {
           ...rules,
           $: [nonBreaking, breaking, breaking],
-          description: diffDescription(resolveSchemaDescriptionTemplates(`oneOf[${key.toString()}]`)),
+          description: (diff, ctx) => {
+            const itemKey = ctx.before.key !== NEVER_KEY ? ctx.before.key : ctx.after.key
+            return diffDescription(resolveSchemaDescriptionTemplates(`oneOf[${itemKey.toString()}]`))(diff, ctx)
+          },
         })
       },
     },
@@ -178,30 +196,35 @@ export const jsonSchemaRules = ({
         if (!isNumber(key)) {
           return undefined
         }
-        return ({
+        return (anyOfItemRule ??= {
           ...rules,
           $: [nonBreaking, breaking, breaking],
-          description: diffDescription(resolveSchemaDescriptionTemplates(`anyOf[${key.toString()}]`)),
+          description: (diff, ctx) => {
+            const itemKey = ctx.before.key !== NEVER_KEY ? ctx.before.key : ctx.after.key
+            return diffDescription(resolveSchemaDescriptionTemplates(`anyOf[${itemKey.toString()}]`))(diff, ctx)
+          },
         })
       },
     },
     '/allOf': {
       //TODO CHECK. This node will be only if allOf broken!!! do we need merge it?
       compare: combinersCompareResolver,
-      '/*': () => ({
+      '/*': () => (allOfItemRule ??= {
         ...rules,
         $: allBreaking,
       }),
     },
 
     '/const': simpleRule([breaking, nonBreaking, breaking], resolveSchemaDescriptionTemplates('const')),
-    '/not': () => ({
+    '/not': () => (notRule ??= {
       // TODO check
       ...transformCompareRules(rules, reverseClassifyRuleTransformer),
       $: allBreaking,
     }),
-    '/items': ({ value }) => arrayItemsRules(value, rules),
-    '/additionalItems': () => ({
+    '/items': ({ value }) => (Array.isArray(value)
+      ? (itemsTupleRule ??= arrayItemsRules(value, rules))
+      : (itemsSingleRule ??= arrayItemsRules(value, rules))),
+    '/additionalItems': () => (additionalItemsRule ??= {
       ...rules,
       $: [nonBreaking, breaking, unclassified],
     }),
@@ -210,33 +233,36 @@ export const jsonSchemaRules = ({
         if (!isString(key)) {
           return undefined
         }
-        return ({
+        return (propertyRule ??= {
           ...rules,
           $: propertyClassifyRule,
-          description: diffDescription(resolveSchemaDescriptionTemplates(`property '${key.toString()}'`)),
+          description: (diff, ctx) => {
+            const propertyKey = ctx.before.key !== NEVER_KEY ? ctx.before.key : ctx.after.key
+            return diffDescription(resolveSchemaDescriptionTemplates(`property '${propertyKey.toString()}'`))(diff, ctx)
+          },
         })
       },
     },
-    '/additionalProperties': () => ({
+    '/additionalProperties': () => (additionalPropertiesRule ??= {
       ...rules,
       $: additionalPropertiesClassifier,
     }),
     '/patternProperties': {
-      '/*': () => ({
+      '/*': () => (patternPropertyRule ??= {
         ...rules,
         $: [breaking, nonBreaking, unclassified],
       }),
     },
-    '/propertyNames': () => ({ ...rules, $: onlyAddBreaking }),
+    '/propertyNames': () => (propertyNamesRule ??= { ...rules, $: onlyAddBreaking }),
     // TODO "/dependencies": {},
     '/definitions': {
-      '/*': () => ({
+      '/*': () => (definitionsItemRule ??= {
         ...rules,
         $: allNonBreaking,
       }),
     },
     '/$defs': {
-      '/*': () => ({
+      '/*': () => (defsItemRule ??= {
         ...rules,
         $: allNonBreaking,
       }),

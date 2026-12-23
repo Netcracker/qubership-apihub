@@ -122,4 +122,82 @@ describe('Openapi3 compare options', () => {
     expect(diffs).toHaveProperty([1, 'beforeValue', 'nullable'], false)/*i hope index not change*/
     expect(merged).toHaveProperty(['components', 'schemas', 'Simple', 'anyOf'])
   })
+
+  it('computes lazy declaration paths for multi-origin allOf properties and renames while skipping equal primitives', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/users/{userId}': {
+          get: {
+            parameters: [
+              { name: 'userId', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      allOf: [
+                        { type: 'object', properties: { id: { type: 'string', description: 'same' } } },
+                        { type: 'object', properties: { id: { type: 'string', minLength: 1 } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/users/{accountId}': {
+          get: {
+            parameters: [
+              { name: 'accountId', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      allOf: [
+                        { type: 'object', properties: { id: { type: 'integer', description: 'same' } } },
+                        { type: 'object', properties: { id: { type: 'integer', minLength: 1 } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+
+    const { diffs } = apiDiff(before, after, {
+      validate: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      beforeSource: before,
+      afterSource: after,
+    })
+
+    const typeDiff = diffs.find(d => d.action === 'replace' && d.beforeValue === 'string' && d.afterValue === 'integer')
+    expect(typeDiff).toBeDefined()
+    expect(typeDiff?.action === 'replace' && typeDiff.beforeDeclarationPaths).toHaveLength(2)
+    expect(typeDiff?.action === 'replace' && typeDiff.afterDeclarationPaths).toHaveLength(2)
+
+    const renameDiff = diffs.find(d => d.action === 'rename')
+    expect(renameDiff).toBeDefined()
+    expect(renameDiff?.action === 'rename' && renameDiff.beforeKey).toBe('/users/{userId}')
+    expect(renameDiff?.action === 'rename' && renameDiff.afterKey).toBe('/users/{accountId}')
+  })
 })

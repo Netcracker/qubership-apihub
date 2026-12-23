@@ -1,4 +1,4 @@
-import { anyArrayKeys, getNodeRules, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
+import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   ChainItem,
@@ -55,11 +55,15 @@ function createNodeContext(
   key: PropertyKey,
   value: unknown,
   options: InternalCompareOptions,
-  root: unknown) {
+  root: unknown,
+): NodeContext {
+  let cachedPaths: JsonPath[] | undefined
   return {
     parentContext,
     key,
-    declarativePaths: extractDeclarationPaths(jso, options.originsFlag, key),
+    get declarativePaths(): JsonPath[] {
+      return (cachedPaths ??= extractDeclarationPaths(jso, options.originsFlag, key))
+    },
     parent: jso,
     value: value,
     root: root,
@@ -148,6 +152,164 @@ export const createChildContext = (
   }
 }
 
+type OriginPathsKey = number | string
+
+interface CompareCacheEntry {
+  beforePathsKey: OriginPathsKey
+  afterPathsKey: OriginPathsKey
+  scope: CompareScope
+  customScope: CustomScope
+  result: ReusableMergeResult
+}
+
+type CompareCacheSlot = CompareCacheEntry | CompareCacheEntry[]
+
+interface CompareRuntimeCache {
+  getOriginPathsKey(nodeCtx: NodeContext, originsFlag: symbol): OriginPathsKey
+  getOrComputeMergeResult(
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    evaluate: () => ReusableMergeResult,
+  ): ReusableMergeResult
+}
+
+const runtimeCachesByComparison = new WeakMap<EvaluationCacheService, CompareRuntimeCache>()
+
+function createCompareRuntimeCache(): CompareRuntimeCache {
+  const chainToId = new WeakMap<ChainItem, number>()
+  const childrenByNodeId: Map<string, number>[] = [new Map()]
+  let nextPathId = 1
+
+  const getChainId = (leaf: ChainItem): number => {
+    const cached = chainToId.get(leaf)
+    if (cached !== undefined) {
+      return cached
+    }
+    const pending: ChainItem[] = []
+    let cur: ChainItem | undefined = leaf
+    let parentId = 0
+    while (cur !== undefined) {
+      const known = chainToId.get(cur)
+      if (known !== undefined) {
+        parentId = known
+        break
+      }
+      pending.push(cur)
+      cur = cur.parent
+    }
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const item = pending[i]
+      if (parentId === 0 && item.parent === undefined && item.value === JSON_ROOT_KEY) {
+        chainToId.set(item, 0)
+        continue
+      }
+      const segment = String(item.value)
+      const children = childrenByNodeId[parentId]
+      let childId = children.get(segment)
+      if (childId === undefined) {
+        childId = nextPathId++
+        children.set(segment, childId)
+        childrenByNodeId.push(new Map())
+      }
+      chainToId.set(item, childId)
+      parentId = childId
+    }
+    return parentId
+  }
+
+  const getOriginPathsKey = (nodeCtx: NodeContext, originsFlag: symbol): OriginPathsKey => {
+    const parent = nodeCtx.parent
+    if (!isObject(parent)) {
+      return 0
+    }
+    const origins = resolveOrigins(parent, nodeCtx.key, originsFlag)
+    if (!origins || origins.length === 0) {
+      return 0
+    }
+    if (origins.length === 1) {
+      return getChainId(origins[0])
+    }
+    const ids = new Array<number>(origins.length)
+    for (let i = 0; i < origins.length; i++) {
+      ids[i] = getChainId(origins[i])
+    }
+    ids.sort((a, b) => a - b)
+    return ids.join(',')
+  }
+
+  const mergeCache = new Map<unknown, Map<unknown, CompareCacheSlot>>()
+
+  const getOrComputeMergeResult = (
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    evaluate: () => ReusableMergeResult,
+  ): ReusableMergeResult => {
+    let byAfter = mergeCache.get(beforeValue)
+    if (byAfter !== undefined) {
+      const slot = byAfter.get(afterValue)
+      if (slot !== undefined) {
+        if (Array.isArray(slot)) {
+          for (let i = 0; i < slot.length; i++) {
+            const entry = slot[i]
+            if (
+              entry.beforePathsKey === beforePathsKey &&
+              entry.afterPathsKey === afterPathsKey &&
+              entry.scope === scope &&
+              entry.customScope === customScope
+            ) {
+              return entry.result
+            }
+          }
+          const result = evaluate()
+          slot.push({ beforePathsKey, afterPathsKey, scope, customScope, result })
+          return result
+        }
+        if (
+          slot.beforePathsKey === beforePathsKey &&
+          slot.afterPathsKey === afterPathsKey &&
+          slot.scope === scope &&
+          slot.customScope === customScope
+        ) {
+          return slot.result
+        }
+        const result = evaluate()
+        byAfter.set(afterValue, [slot, { beforePathsKey, afterPathsKey, scope, customScope, result }])
+        return result
+      }
+      const result = evaluate()
+      byAfter.set(afterValue, { beforePathsKey, afterPathsKey, scope, customScope, result })
+      return result
+    }
+    const result = evaluate()
+    byAfter = new Map<unknown, CompareCacheSlot>()
+    byAfter.set(afterValue, { beforePathsKey, afterPathsKey, scope, customScope, result })
+    mergeCache.set(beforeValue, byAfter)
+    return result
+  }
+
+  return {
+    getOriginPathsKey,
+    getOrComputeMergeResult,
+  }
+}
+
+function resolveCompareRuntimeCache(mergedJsoCache: EvaluationCacheService): CompareRuntimeCache {
+  let runtimeCache = runtimeCachesByComparison.get(mergedJsoCache)
+  if (!runtimeCache) {
+    runtimeCache = createCompareRuntimeCache()
+    runtimeCachesByComparison.set(mergedJsoCache, runtimeCache)
+  }
+  return runtimeCache
+}
+
 const buildPathsIdentifier = (paths: JsonPath[]): string => {
   if (paths.length === 0) {
     return ''
@@ -156,21 +318,6 @@ const buildPathsIdentifier = (paths: JsonPath[]): string => {
     return paths[0].join('|')
   }
   return paths.map(path => path.join('|')).sort().join('\n')
-}
-
-const cleanUpRecursive = (ctx: NodeContext): NodeContext => {
-  if (!isObject(ctx.value)) {
-    return ctx
-  }
-  let lastGoodContext = ctx
-  let currentContext: NodeContext | undefined = ctx
-  while (currentContext) {
-    if (currentContext.value === ctx.value) {
-      lastGoodContext = currentContext
-    }
-    currentContext = currentContext.parentContext
-  }
-  return lastGoodContext
 }
 
 export const getOrCreateChildDiffAdd = (diffUniquenessCache: EvaluationCacheService, childCtx: CompareContext) => {
@@ -246,6 +393,9 @@ const adaptValues = (beforeJso: JsonNode, beforeKey: PropertyKey, afterJso: Json
 const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions): SyncCrawlHook<MergeState, CompareRule> => {
   const { metaKey } = options
   const { patchAt, interner } = resolveCustomScopeProviders(options)
+  const runtimeCache = resolveCompareRuntimeCache(options.mergedJsoCache)
+  const beforeActiveAncestors = new Map<unknown, NodeContext>()
+  const afterActiveAncestors = new Map<unknown, NodeContext>()
   // A nested crawl reports the zero-length path for its own root, where an answer meant for the document
   // would overwrite what the combiner was reached under
   const rootIsNotTheDocument = options.nestedCustomScope !== undefined
@@ -272,7 +422,6 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       beforeJso,
       afterJso,
       mergedJso,
-      mergedJsoCache,
       diffUniquenessCache,
       createdMergedJso,
       compareScope,
@@ -316,6 +465,19 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       afterValueAdapted,
     ] = adaptValues(beforeJso, beforeKey, afterJso, afterKey, adapter, options)
 
+    // Equal primitive leaves without custom comparators or scope providers emit no diffs and have no children.
+    if (
+      !compare &&
+      !patchAt &&
+      (ignoreKeyDifference || beforeKey === afterKey) &&
+      !isObject(beforeValueAdapted) &&
+      !isObject(afterValueAdapted) &&
+      beforeValueAdapted === afterValueAdapted
+    ) {
+      mergedJso[mergeKey] = afterValueAdapted
+      return { done: true }
+    }
+
     const computedCustomScope = interner.mergeOrReuse(
       parentCustomScope,
       rootIsNotTheDocument && crawlContext.path.length === 0
@@ -336,24 +498,26 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       path: crawlContext.path,
     }, options)
 
-    const beforeDeclarativePathsId = buildPathsIdentifier(cleanUpRecursive(ctx.before).declarativePaths)
-    const afterDeclarativePathsId = buildPathsIdentifier(cleanUpRecursive(ctx.after).declarativePaths)
+    const beforeCanonicalCtx = isObject(ctx.before.value)
+      ? (beforeActiveAncestors.get(ctx.before.value) ?? ctx.before)
+      : ctx.before
+    const afterCanonicalCtx = isObject(ctx.after.value)
+      ? (afterActiveAncestors.get(ctx.after.value) ?? ctx.after)
+      : ctx.after
 
-    const reuseResult: ReusableMergeResult = mergedJsoCache.cacheEvaluationResultByFootprint<[
-      typeof ctx.before.value,
-      typeof ctx.after.value,
-      typeof beforeDeclarativePathsId,
-      typeof afterDeclarativePathsId,
-      CompareScope,
-      CustomScope
-    ], ReusableMergeResult>([
+    const beforeDeclarativePathsKey = runtimeCache.getOriginPathsKey(beforeCanonicalCtx, options.originsFlag)
+    const afterDeclarativePathsKey = runtimeCache.getOriginPathsKey(afterCanonicalCtx, options.originsFlag)
+
+    const reuseResult: ReusableMergeResult = runtimeCache.getOrComputeMergeResult(
       ctx.before.value,
       ctx.after.value,
-      beforeDeclarativePathsId,
-      afterDeclarativePathsId,
+      beforeDeclarativePathsKey,
+      afterDeclarativePathsKey,
       ctx.scope,
       computedCustomScope,
-    ], ([beforeValue, afterValue]) => {
+      () => {
+        const beforeValue = ctx.before.value
+        const afterValue = ctx.after.value
       if (!ignoreKeyDifference && beforeKey !== afterKey) {
         const diffEntry = createDiffEntry(ctx, diffFactory.renamed(ctx))
         addDiff(diffEntry.diff)
@@ -477,6 +641,29 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         return { done: true }
       }
       createdMergedJso.add(mergedValue)
+      const trackBeforeAncestor = isObject(beforeValueAdapted) && !beforeActiveAncestors.has(beforeValueAdapted)
+      const trackAfterAncestor = isObject(afterValueAdapted) && !afterActiveAncestors.has(afterValueAdapted)
+      if (trackBeforeAncestor) {
+        beforeActiveAncestors.set(beforeValueAdapted, ctx.before)
+      }
+      if (trackAfterAncestor) {
+        afterActiveAncestors.set(afterValueAdapted, ctx.after)
+      }
+      const baseExitHook = reuseResult.exitHook
+      const wrappedExitHook = (trackBeforeAncestor || trackAfterAncestor)
+        ? () => {
+          try {
+            baseExitHook()
+          } finally {
+            if (trackBeforeAncestor) {
+              beforeActiveAncestors.delete(beforeValueAdapted)
+            }
+            if (trackAfterAncestor) {
+              afterActiveAncestors.delete(afterValueAdapted)
+            }
+          }
+        }
+        : baseExitHook
       const childState: MergeState = {
         ...crawlContext.state,
         parentContext: ctx,
@@ -487,7 +674,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         compareScope: newCompareScope ?? compareScope,
         customScope: computedCustomScope,
       }
-      return { value: reuseResult.nextValue, state: childState, exitHook: reuseResult.exitHook }
+      return { value: reuseResult.nextValue, state: childState, exitHook: wrappedExitHook }
     } else {
       return { done: true }
     }
