@@ -1,8 +1,7 @@
-import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncClone, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
+import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   ChainItem,
-  createCycledJsoHandlerHook,
   DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS,
   denormalize,
   DenormalizeOptions,
@@ -795,6 +794,42 @@ interface SavedNormalizedDiffValues {
   afterValue?: unknown
 }
 
+function cloneNormalizedValue(root: unknown, cloned: Map<object, unknown>): unknown {
+  if (!isObject(root)) {
+    return root
+  }
+  const existingRoot = cloned.get(root)
+  if (existingRoot !== undefined) {
+    return existingRoot
+  }
+  const rootCopy: Record<PropertyKey, unknown> = Array.isArray(root) ? ([] as unknown as Record<PropertyKey, unknown>) : {}
+  cloned.set(root, rootCopy)
+  const srcStack: Array<Record<PropertyKey, unknown>> = [root as Record<PropertyKey, unknown>]
+  const dstStack: Array<Record<PropertyKey, unknown>> = [rootCopy]
+  while (srcStack.length > 0) {
+    const src = srcStack.pop()!
+    const dst = dstStack.pop()!
+    const keys = Array.isArray(src) ? anyArrayKeys(src) : Reflect.ownKeys(src)
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]
+      const child = src[key]
+      if (!isObject(child)) {
+        dst[key] = child
+        continue
+      }
+      let childCopy = cloned.get(child)
+      if (childCopy === undefined) {
+        childCopy = Array.isArray(child) ? [] : {}
+        cloned.set(child, childCopy)
+        srcStack.push(child as Record<PropertyKey, unknown>)
+        dstStack.push(childCopy as Record<PropertyKey, unknown>)
+      }
+      dst[key] = childCopy
+    }
+  }
+  return rootCopy
+}
+
 function snapshotAndDetachNormalizedDiffValues(
   rawDiffs: Diff[],
   beforeValueNormalizedProperty?: symbol,
@@ -803,31 +838,28 @@ function snapshotAndDetachNormalizedDiffValues(
   if ((!beforeValueNormalizedProperty && !afterValueNormalizedProperty) || rawDiffs.length === 0) {
     return undefined
   }
-  const cycledJsoHandlerHook = createCycledJsoHandlerHook()
-  const cloneNormalized = (val: unknown): unknown => (
-    isObject(val) ? syncClone(val, [cycledJsoHandlerHook]) : val
-  )
+  const cloned = new Map<object, unknown>()
   const saved: SavedNormalizedDiffValues[] = new Array(rawDiffs.length)
   for (let i = 0; i < rawDiffs.length; i++) {
     const diff = rawDiffs[i]
     const entry: SavedNormalizedDiffValues = {}
     if (isDiffAdd(diff)) {
       if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
-        entry.afterValue = cloneNormalized(diff[afterValueNormalizedProperty])
+        entry.afterValue = cloneNormalizedValue(diff[afterValueNormalizedProperty], cloned)
         delete diff[afterValueNormalizedProperty]
       }
     } else if (isDiffRemove(diff)) {
       if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
-        entry.beforeValue = cloneNormalized(diff[beforeValueNormalizedProperty])
+        entry.beforeValue = cloneNormalizedValue(diff[beforeValueNormalizedProperty], cloned)
         delete diff[beforeValueNormalizedProperty]
       }
     } else if (isDiffReplace(diff)) {
       if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
-        entry.afterValue = cloneNormalized(diff[afterValueNormalizedProperty])
+        entry.afterValue = cloneNormalizedValue(diff[afterValueNormalizedProperty], cloned)
         delete diff[afterValueNormalizedProperty]
       }
       if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
-        entry.beforeValue = cloneNormalized(diff[beforeValueNormalizedProperty])
+        entry.beforeValue = cloneNormalizedValue(diff[beforeValueNormalizedProperty], cloned)
         delete diff[beforeValueNormalizedProperty]
       }
     }
