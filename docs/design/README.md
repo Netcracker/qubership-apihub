@@ -48,7 +48,7 @@ The next free number is computed from every ID that appears in a title or in a b
 | Package settings | PS | `package-settings/` | 7 | `DI-Portal-PS-008` |
 | Global settings | GS | `global-settings/` | 7 | `DI-Portal-GS-009` |
 | Operation view | OPVIEW | `operation-view/` | 3 | `DI-Portal-OPVIEW-004` |
-| Comparison | COMP | `comparison/` | 3 | `DI-Portal-COMP-004` |
+| Comparison | COMP | `comparison/` | 4 | `DI-Portal-COMP-005` |
 | Dashboard version | DSHVER | `dashboard-version/` | 2 | `DI-Portal-DSHVER-003` |
 | User settings | US | `user-settings/` | 1 | `DI-Portal-US-002` |
 | Custom OpenAPI extensions | COE | `custom-openapi-extensions/` | 1 | `DI-Portal-COE-002` |
@@ -200,6 +200,8 @@ Use `-` after `Related Design Items:` and `Related API:` when there is nothing t
 - Semi-breaking severity of changes ([COMP-001](./comparison/di-portal-comp-001-semi-breaking-severity-of-changes.md))
 - Severity of Changes ([COMP-002](./comparison/di-portal-comp-002-severity-of-changes.md))
 - API Changes ([COMP-003](./comparison/di-portal-comp-003-api-changes.md))
+- Migrated Operations in API Changes
+  ([COMP-004](./comparison/di-portal-comp-004-migrated-operations-in-api-changes.md))
 - Semi-breaking reclassification: sequence diagram ([source](./comparison/semi-breaking-reclassification-sequence.md))
 
 ### Dashboard version

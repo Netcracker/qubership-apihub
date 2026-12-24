@@ -3721,6 +3721,8 @@ paths:
                                 - $ref: '#/components/schemas/ChangeSummary'
                                 - type: object
                                   description: Number of declarative changes of each severety type.
+                            numberOfMigratedOperations:
+                              $ref: "#/components/schemas/OperationMigrationSummary"
                             tags:
                               type: array
                               items:
@@ -3781,6 +3783,8 @@ paths:
                                       - $ref: '#/components/schemas/ChangeSummary'
                                       - type: object
                                         description: Number of declarative changes of each severety type.
+                                  numberOfMigratedOperations:
+                                    $ref: "#/components/schemas/OperationMigrationSummary"
                                   tags:
                                     type: array
                                     items:
@@ -3852,6 +3856,7 @@ paths:
         - $ref: "#/components/parameters/severity"
         - $ref: "#/components/parameters/previousVersion"
         - $ref: "#/components/parameters/previousVersionPackageId"
+        - $ref: "#/components/parameters/hideMigrated"
         - name: version
           in: path
           description: |
@@ -3983,6 +3988,8 @@ paths:
                               type: string
                               pattern: "^[a-z0-9-]"
                               example: "qitmf-v5-11-qitmf-v5-12-merged-json"
+                            migration:
+                              $ref: "#/components/schemas/OperationMigrationView"
                   packages:
                     $ref: "#/components/schemas/PackagesMap"
         "301":
@@ -13364,6 +13371,15 @@ components:
           - asc
           - desc
         default: desc
+    hideMigrated:
+      name: hideMigrated
+      in: query
+      description: |
+        If `true`, the changes of removed REST operations that have a migration mark with a target are left out of the list and of the pagination.
+        Changes with a mark that has a comment only stay in the list.
+      schema:
+        type: boolean
+        default: false
   schemas:
     SystemInfo:
       description: Information about the APIHUB product
@@ -16549,6 +16565,66 @@ components:
               description: Operation unique identifier (slug).
               type: string
               example: "api-v1-customers-customerid-get"
+    OperationMigrationView:
+      description: |
+        Migration mark of a removed REST operation. The backend adds it when it reads a comparison, from the latest operation tracking record whose source is the package and the operation of the previous version. Only records from versions published no later than the current version are considered.
+        Only a removed REST operation with breaking or semi-breaking severity can have the mark. The mark does not change the severity of the change.
+      type: object
+      required:
+        - trackingId
+        - target
+        - comment
+      properties:
+        trackingId:
+          description: Identifier of the matching operation tracking record.
+          type: string
+          format: uuid
+          example: "a1b2c3d4-5e6f-4a70-8b91-c2d3e4f50617"
+        target:
+          description: |
+            Operation that replaces the removed operation, or `null` if the record has a comment only.
+            A change with `target: null` is not counted in `numberOfMigratedOperations` and is not hidden by `hideMigrated`.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/OperationTrackingOperationView"
+            - type: object
+              required:
+                - packageId
+                - version
+                - revision
+              properties:
+                packageId:
+                  description: Package unique identifier (full alias) of the target operation.
+                  type: string
+                  example: QS.CRM.BILLING
+                version:
+                  description: Version name of the target operation, without a revision.
+                  type: string
+                  example: "2026.4"
+                revision:
+                  description: Revision in which the target operation was checked when the record was saved.
+                  type: integer
+                  example: 1
+        comment:
+          description: Why the operation moved or was removed.
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Moved to billing"
+    OperationMigrationSummary:
+      description: |
+        Number of removed REST operations that have a migration mark with a target, by severity.
+        These operations are counted in `numberOfImpactedOperations` too.
+      type: object
+      properties:
+        breaking:
+          description: Number of removed breaking operations with a migration target.
+          type: integer
+          default: 0
+        semi-breaking:
+          description: Number of removed semi-breaking operations with a migration target.
+          type: integer
+          default: 0
     OperationTrackingCandidatesListView:
       description: Operations that can be tracked, with their suggested targets.
       type: object
