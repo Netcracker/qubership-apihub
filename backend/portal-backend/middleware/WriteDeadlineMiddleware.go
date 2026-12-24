@@ -65,7 +65,7 @@ func WriteDeadlineMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		d := responseWriteDeadline
-		if isAiChatSSEPath(r.URL.Path) {
+		if isAiChatSSEPath(r.URL.Path) || isPackageEventsRequest(r) {
 			d = StreamingResponseWriteDeadline
 		}
 		next.ServeHTTP(&deadlineResponseWriter{ResponseWriter: w, deadline: d}, r)

@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	TokenIssuedAtExt = "issuedAt"
 	TokenTypeExt     = "tokenType"
 	AccessTokenType  = "access"
 	RefreshTokenType = "refresh"
@@ -86,7 +85,7 @@ func (j jwtValidatorImpl) parseAndValidate(ctx context.Context, token string) (c
 		return claims.Standard{}, nil, fmt.Errorf("token is revoked")
 	}
 
-	info.GetExtensions().Set(TokenIssuedAtExt, strconv.FormatInt(time.Time(*c.IssuedAt).Unix(), 10))
+	info.GetExtensions().Set(secctx.TokenIssuedAtExt, strconv.FormatInt(time.Time(*c.IssuedAt).Unix(), 10))
 	info.GetExtensions().Set(secctx.TokenExpiresAtExt, strconv.FormatInt(time.Time(*c.ExpiresAt).Unix(), 10))
 
 	return c, info, nil

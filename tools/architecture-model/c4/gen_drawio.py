@@ -523,7 +523,7 @@ p.boxed(
         ('result', 'BuildResultService', 'service', 'Unpacks result ZIP, stores operations / docs / changes'),
         ('export', 'ExportService / ExcelService', 'service (excelize)', 'Async exports, xlsx, shareability reports'),
         ('transform', 'TransformationService', 'service', 'Merged / reduced specs, document groups'),
-        ('notify', 'PublishNotificationService', 'service (Olric)', "DTopic 'version-published'"),
+        ('notify', 'PackageNotificationService', 'service (Olric)', "DTopics 'version-published', 'package-lifecycle'"),
     ],
     'lblue',
 )
@@ -1694,7 +1694,7 @@ p.node(
     100,
     'APIHUB Backend',
     'Container',
-    'BuildService · BuildResultService · PublishNotificationService',
+    'BuildService · BuildResultService · PackageNotificationService',
     kind='core',
     w=300,
     h=100,
