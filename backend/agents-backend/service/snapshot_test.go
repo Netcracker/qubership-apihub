@@ -464,3 +464,44 @@ func TestCreateSnapshotFailsWhenAgentReturnsNoServices(t *testing.T) {
 		t.Fatalf("resp = %+v, want nil", resp)
 	}
 }
+
+func TestValidatePreviousVersionReportsAllInvalidPackages(t *testing.T) {
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{
+		versionsByPackageId: map[string]*view.VersionContent{
+			"pkg.release": {Status: string(view.ReleaseStatus)},
+			"pkg.draft":   {Status: string(view.DraftStatus)},
+		},
+	}}
+	services := []view.Service{
+		{Id: "missing", Baseline: &view.Baseline{PackageId: "pkg.missing"}},
+		{Id: "release", Baseline: &view.Baseline{PackageId: "pkg.release"}},
+		{Id: "no-baseline"},
+		{Id: "draft", Baseline: &view.Baseline{PackageId: "pkg.draft"}},
+	}
+
+	err := s.validatePreviousVersion(context.Background(), services, "2024.3")
+
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) {
+		t.Fatalf("error = %v, want *exception.CustomError", err)
+	}
+	if customErr.Status != http.StatusBadRequest || customErr.Code != exception.InvalidPreviousVersion {
+		t.Errorf("status = %d, code = %q", customErr.Status, customErr.Code)
+	}
+	want := "Previous version '2024.3' not found in package 'pkg.missing'\n" +
+		"Previous version '2024.3' in package 'pkg.draft' is not a release version"
+	if customErr.Message != want {
+		t.Errorf("message = %q, want %q", customErr.Message, want)
+	}
+}
+
+func TestFilterServicePromoteFailsForSelectedServiceWithoutBaseline(t *testing.T) {
+	services := []view.Service{{Id: "svc", Documents: []view.Document{{}}}}
+
+	_, err := filterService(services, []string{"svc"}, true)
+
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) || customErr.Code != exception.BaselineNotFound {
+		t.Fatalf("error = %v, want code %q", err, exception.BaselineNotFound)
+	}
+}

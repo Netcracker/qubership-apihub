@@ -82,5 +82,8 @@ const InvalidValidationRulesSeverity = "19"
 const InvalidValidationRulesSeverityMsg = "APIHUB system info did not report a valid validation rules severity for broken refs: '$brokenRefs'"
 
 const InvalidPreviousVersion = "20"
-const PreviousVersionNotFoundMsg = "Previous version '$version' not found in package '$packageId'"
-const PreviousVersionNotReleaseMsg = "Previous version '$version' in package '$packageId' is not a release version"
+const PreviousVersionNotFoundMsg = "Previous version '%s' not found in package '%s'"
+const PreviousVersionNotReleaseMsg = "Previous version '%s' in package '%s' is not a release version"
+
+const BaselineNotFound = "21"
+const BaselineNotFoundMsg = "Service '$serviceId' has no baseline package to promote to"

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -237,7 +238,10 @@ func (s *snapshotServiceImpl) CreateSnapshot(ctx context.Context, namespace stri
 		log.Infof("Create snapshot failed: incorrect discovery status %s for namespace %s", serviceListResponse.Status, namespace)
 		return nil, fmt.Errorf("unable to create snaphost since service discovery status is %s", serviceListResponse.Status)
 	}
-	serviceListResponse.Services = filterService(serviceListResponse.Services, snapshotDTO.Services, snapshotDTO.Promote)
+	serviceListResponse.Services, err = filterService(serviceListResponse.Services, snapshotDTO.Services, snapshotDTO.Promote)
+	if err != nil {
+		return nil, err
+	}
 	if len(serviceListResponse.Services) == 0 {
 		log.Infof("Create snapshot failed: no (selected) services in namespace %s", namespace)
 		return nil, fmt.Errorf("create snapshot failed: no (selected) services in namespace %s, try to run discovery", namespace)
@@ -286,27 +290,39 @@ func (s *snapshotServiceImpl) validatePreviousVersion(ctx context.Context, servi
 	if previousVersion == "" {
 		return nil
 	}
-	for _, svc := range services {
+	invalidVersionErrs := make([]error, len(services))
+	lookupErrs := make([]error, len(services))
+	wg := sync.WaitGroup{}
+	for it, svcIt := range services {
+		i := it
+		svc := svcIt
 		if svc.Baseline == nil {
 			continue
 		}
-		baselineVersion, err := s.apihubClient.GetVersion(ctx, svc.Baseline.PackageId, previousVersion)
-		if err != nil {
-			return fmt.Errorf("failed to get previous version %s of package %s: %w", previousVersion, svc.Baseline.PackageId, err)
-		}
-		msg := ""
-		if baselineVersion == nil {
-			msg = exception.PreviousVersionNotFoundMsg
-		} else if baselineVersion.Status != string(view.ReleaseStatus) {
-			msg = exception.PreviousVersionNotReleaseMsg
-		}
-		if msg != "" {
-			return &exception.CustomError{
-				Status:  http.StatusBadRequest,
-				Code:    exception.InvalidPreviousVersion,
-				Message: msg,
-				Params:  map[string]interface{}{"version": previousVersion, "packageId": svc.Baseline.PackageId},
+		wg.Add(1)
+		utils.SafeAsync(func() {
+			defer wg.Done()
+			baselineVersion, err := s.apihubClient.GetVersion(ctx, svc.Baseline.PackageId, previousVersion)
+			if err != nil {
+				lookupErrs[i] = fmt.Errorf("failed to get previous version %s of package %s: %w", previousVersion, svc.Baseline.PackageId, err)
+			} else if baselineVersion == nil {
+				invalidVersionErrs[i] = fmt.Errorf(exception.PreviousVersionNotFoundMsg, previousVersion, svc.Baseline.PackageId)
+			} else if baselineVersion.Status != string(view.ReleaseStatus) {
+				invalidVersionErrs[i] = fmt.Errorf(exception.PreviousVersionNotReleaseMsg, previousVersion, svc.Baseline.PackageId)
 			}
+		})
+	}
+	wg.Wait()
+
+	invalidVersionErr := errors.Join(invalidVersionErrs...)
+	if lookupErr := errors.Join(lookupErrs...); lookupErr != nil {
+		return errors.Join(lookupErr, invalidVersionErr)
+	}
+	if invalidVersionErr != nil {
+		return &exception.CustomError{
+			Status:  http.StatusBadRequest,
+			Code:    exception.InvalidPreviousVersion,
+			Message: invalidVersionErr.Error(),
 		}
 	}
 	return nil
@@ -324,7 +340,7 @@ func validateVersionName(versionName string) error {
 	return nil
 }
 
-func filterService(allService []view.Service, requiredServices []string, promote bool) []view.Service {
+func filterService(allService []view.Service, requiredServices []string, promote bool) ([]view.Service, error) {
 	var result []view.Service
 	filter := map[string]struct{}{}
 	for _, svc := range requiredServices {
@@ -335,9 +351,15 @@ func filterService(allService []view.Service, requiredServices []string, promote
 		if filterByList {
 			if _, exists := filter[svc.Id]; exists && len(svc.Documents) > 0 {
 				if promote {
-					if svc.Baseline != nil && svc.Baseline.PackageId != "" {
-						result = append(result, svc)
+					if svc.Baseline == nil || svc.Baseline.PackageId == "" {
+						return nil, &exception.CustomError{
+							Status:  http.StatusBadRequest,
+							Code:    exception.BaselineNotFound,
+							Message: exception.BaselineNotFoundMsg,
+							Params:  map[string]interface{}{"serviceId": svc.Id},
+						}
 					}
+					result = append(result, svc)
 				} else {
 					result = append(result, svc)
 				}
@@ -354,7 +376,7 @@ func filterService(allService []view.Service, requiredServices []string, promote
 			}
 		}
 	}
-	return result
+	return result, nil
 }
 
 func (s *snapshotServiceImpl) startSnapshot(ctx context.Context, namespace string, workspaceId string, version string, services []view.Service, snapshotDTO view.CreateSnapshotDTO) (*view.CreateSnapshotResponse, error) {
@@ -396,9 +418,6 @@ func (s *snapshotServiceImpl) startSnapshot(ctx context.Context, namespace strin
 		utils.SafeAsync(func() {
 			defer wg.Done()
 			svcPreviousVersion := snapshotDTO.PreviousVersion
-			if svc.Baseline == nil {
-				svcPreviousVersion = ""
-			}
 			var buildConfig view.BuildConfig
 			if snapshotDTO.Promote {
 				buildConfig = view.BuildConfig{
@@ -418,6 +437,9 @@ func (s *snapshotServiceImpl) startSnapshot(ctx context.Context, namespace strin
 					ValidationRulesSeverity:  validationRulesSeverity,
 				}
 			} else {
+				if svc.Baseline == nil {
+					svcPreviousVersion = ""
+				}
 				previousVersionPackageId := ""
 				if svcPreviousVersion != "" {
 					if svc.Baseline != nil {
