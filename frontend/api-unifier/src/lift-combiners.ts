@@ -18,6 +18,7 @@ import {
   setOrigins,
   setOriginsForArray,
 } from './origins'
+import { isSyntheticEmptySchemaAnyOf, markSyntheticEmptySchemaAnyOf } from './unifies/meta-types'
 
 const COMBINER_KEYS: JsonSchemaCombinerType[] = [JSON_SCHEMA_PROPERTY_ONE_OF, JSON_SCHEMA_PROPERTY_ANY_OF]
 
@@ -178,17 +179,21 @@ export function mergeProhibitLiftCombiners(
       cleanOrigins(collector, propertyKey, options.originsFlag)
       return collector
     }, { ...jso })
+  const liftedCombiner = arrayCombiner.map(combinerItem => {
+    if (hasCommonProperties(combinerItem, toTopLevel)) {
+      //todo log error?
+      throw new Error('Merge common properties should never happened on last phase')
+    }
+    mergeOrigins(toNestedLevel, [combinerItem], options.originsFlag)
+    const allForMerge = { ...combinerItem, ...toNestedLevel }
+    return mergeProhibitLiftCombiners(allForMerge, options)
+  })
+  if (isSyntheticEmptySchemaAnyOf(arrayCombiner)) {
+    markSyntheticEmptySchemaAnyOf(liftedCombiner)
+  }
   const result = {
     ...toTopLevel,
-    [combiner]: arrayCombiner.map(combinerItem => {
-      if (hasCommonProperties(combinerItem, toTopLevel)) {
-        //todo log error?
-        throw new Error('Merge common properties should never happened on last phase')
-      }
-      mergeOrigins(toNestedLevel, [combinerItem], options.originsFlag)
-      const allForMerge = { ...combinerItem, ...toNestedLevel }
-      return mergeProhibitLiftCombiners(allForMerge, options)
-    }),
+    [combiner]: liftedCombiner,
   }
   copyOrigins(jso, result, combiner, combiner, options.originsFlag)
   setOriginsForArray(result[combiner] as unknown[], options.originsFlag, arrayCombiner.map((_, index) => resolveOrigins(arrayCombiner, index, options.originsFlag)))
@@ -247,6 +252,9 @@ const extractCombinerItemsWithOrigins = (combiner: unknown, originsFlag: symbol 
    */
   const items = [...combiner]
   originsFlag && copyOriginsForArray(combiner, items, originsFlag)
+  if (isSyntheticEmptySchemaAnyOf(combiner)) {
+    markSyntheticEmptySchemaAnyOf(items)
+  }
   return items
 }
 

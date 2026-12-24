@@ -36,6 +36,15 @@ type NativeNothing = {
   [JSON_SCHEMA_PROPERTY_NOT]: NativeAny
 } & JsonSchema
 
+const syntheticEmptySchemaAnyOfArrays = new WeakSet<unknown[]>()
+
+export const isSyntheticEmptySchemaAnyOf = (value: unknown): boolean =>
+  isArray(value) && syntheticEmptySchemaAnyOfArrays.has(value)
+
+export const markSyntheticEmptySchemaAnyOf = (array: unknown[]): void => {
+  syntheticEmptySchemaAnyOfArrays.add(array)
+}
+
 const createNativeAnySchema: (specType: SpecType, origins: OriginLeafs | undefined, originsFlag: symbol | undefined) => NativeAny = (specType, origins, originsFlag) => {
   const any: NativeAny = {
     [JSON_SCHEMA_PROPERTY_ANY_OF]: [
@@ -52,6 +61,7 @@ const createNativeAnySchema: (specType: SpecType, origins: OriginLeafs | undefin
   if (specType === SPEC_TYPE_OPEN_API_30) {
     anyAnyOf.pop()
   }
+  markSyntheticEmptySchemaAnyOf(anyAnyOf)
   setOrigins(any, JSON_SCHEMA_PROPERTY_ANY_OF, originsFlag, origins)
   setOriginsForArray(any[JSON_SCHEMA_PROPERTY_ANY_OF], originsFlag, anyAnyOf.map(() => origins))
   anyAnyOf.forEach(schemaWithType => {
@@ -114,7 +124,7 @@ export const createNativeMetaDefinitions: (specType: SpecType, originsFlag: symb
     const { anyOf, ...rootProperties } = jso
     cleanOrigins(rootProperties, JSON_SCHEMA_PROPERTY_ANY_OF, originsFlag)
 
-    if (!isArray(anyOf) || anyOf.length !== someNativeAny[JSON_SCHEMA_PROPERTY_ANY_OF].length) {
+    if (!isArray(anyOf) || anyOf.length !== someNativeAny[JSON_SCHEMA_PROPERTY_ANY_OF].length || !isSyntheticEmptySchemaAnyOf(anyOf)) {
       return undefined
     }
     if (skip?.(anyOf, [JSON_SCHEMA_PROPERTY_ANY_OF])) {
