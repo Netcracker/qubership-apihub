@@ -2,7 +2,7 @@ import { registerVersionFiles, test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { DRAFT_VERSION_STATUS, RELEASE_VERSION_STATUS } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
-import { HOOK_PUBLISH_TIMEOUT, MIDDLE_EXPECT, SHORT_EXPECT, SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
+import { HOOK_PUBLISH_TIMEOUT, SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import { EMPTY_VALUE } from '@test-data/shared'
 import type { Version } from '@test-data/props'
 import {
@@ -323,19 +323,9 @@ test.describe('5.2.2 Package settings', () => {
         await activityHistoryTab.click()
       })
 
-      // Regression check for https://github.com/Netcracker/qubership-apihub/issues/1329:
-      // The record showed "versionLabels" instead of "version labels".
+      // Covers the bug: https://github.com/Netcracker/qubership-apihub/issues/1329
       await test.step('Verify Activity History shows the update', async () => {
         const record = activityHistoryTab.getHistoryRecord(`for ${testVersion.version} version`)
-
-        // Reload if the initial request ran before the backend stored the event.
-        await test.expect(async () => {
-          if (!await record.mainLocator.isVisible()) {
-            await portalPage.reload({ waitUntil: 'domcontentloaded' })
-          }
-          await expect(record.message).toBeVisible({ timeout: SHORT_EXPECT })
-        }).toPass({ timeout: MIDDLE_EXPECT })
-
         const packageName = await versionPage.toolbar.title.mainLocator.innerText()
         const MSG_VERSION_CHANGE = `Changed status from 'release' to 'draft', version labels from [] to [${NEW_LABEL}]`
         await expect(record.message).toHaveText(`${MSG_VERSION_CHANGE} for ${testVersion.version} version of ${packageName} package`)
