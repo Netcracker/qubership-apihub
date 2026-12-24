@@ -139,6 +139,8 @@ export interface CompareResult {
   diffs: Diff[]
   ownerDiffEntry: DiffEntry<Diff> | undefined
   merged: unknown
+  /** True when a custom comparator short-circuited an active cycle and must not be cached as final. */
+  skipCache?: boolean
 }
 
 export type DiffMetaRecord = Record<PropertyKey, Diff/*actually array should be here. Cause same JSO can be access by several parallel ways*/>
