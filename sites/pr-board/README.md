@@ -1,7 +1,8 @@
 # APIHub PR board
 
 The contributor board shows open pull requests across GitHub repositories, including CI results, reviews,
-merge conflicts, linked issues, and attention rules. Each viewer loads live data with a personal GitHub token.
+merge conflicts, merge readiness, PR size tiers, linked issues, and attention rules. Each viewer loads
+live data with a personal GitHub token.
 
 ![The board with fictional pull requests](e2e/__screenshots__/board-light-comfortable-linux.png)
 
@@ -13,9 +14,12 @@ The Authors menu includes Humans, NetcrackerCLPLCI, Dependabot, Renovate, and Ot
 The **Me** author shortcut and **Review requested** tile become available after a token identifies you.
 
 - Click a summary tile to filter PRs that need attention.
-- Search with words or qualifiers such as `label:bug`, `author:anna-dev`, `ci:failing`, or `-is:draft`.
-  The **?** button lists supported syntax.
-- Click CI or review status to see checks and reviewers. Click the last comment to read the conversation.
+- Search with words or qualifiers such as `label:bug`, `author:anna-dev`, `ci:failing`, `size:xl`, `is:mergeable`,
+  or `-is:draft`. The **?** button lists supported syntax.
+- Click CI, review status, or PR size to see checks, reviewers, and creature threat details (excluding lockfiles).
+  PR size tiers and creature lore take inspiration from *Heroes of Might and Magic III*; the creature portraits are
+  custom illustrations rather than game assets.
+- Click the last comment to read global and inline review comments.
 - Use the note icon beside a title to keep a Markdown note in this browser.
 - Adjust themes, columns, density, attention rules, and refresh intervals in Settings.
 - Use Settings → Filter settings to configure BE and UI classification by labels, title patterns, and repository
@@ -116,3 +120,5 @@ under another static hosting path. Serve `sites/pr-board/dist/` as static files.
 
 The published board queries GitHub directly from each viewer's browser. Personal tokens go only to GitHub
 and never enter a build or shared link.
+Use a fine-grained token with an expiry of 366 days or less. Some enterprises, Netcracker among them, refuse
+fine-grained tokens with a longer lifetime, and the board then shows the reason GitHub gives.

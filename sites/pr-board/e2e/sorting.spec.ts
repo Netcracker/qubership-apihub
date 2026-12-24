@@ -85,10 +85,18 @@ test.describe('sorting', () => {
     expect(ascending(merges)).toBe(true)
   })
 
-  test('Age sorts by opening time, the oldest PR first', async ({ page }) => {
+  test('Age and PR size sort descending first, and Ready for merge puts ready PRs first', async ({ page }) => {
     await openBoard(page, { report: 'typical', query: ALL })
     await header(page, 'Age · activity').click()
     const days = (await columnTexts(page, '.age')).map((t) => (t === 'today' ? 0 : Number(t.split(' ')[0])))
     expect(descending(days)).toBe(true)
+
+    await header(page, 'PR size').click()
+    const locs = (await columnTexts(page, '.size-loc')).map((t) => Number(t.replace(/,/g, '')))
+    expect(descending(locs)).toBe(true)
+
+    await header(page, 'Ready for merge').click()
+    const ready = (await columnTexts(page, 'td:nth-child(8) .pill')).map((t) => (t === 'Yes' ? 1 : 0))
+    expect(descending(ready)).toBe(true)
   })
 })

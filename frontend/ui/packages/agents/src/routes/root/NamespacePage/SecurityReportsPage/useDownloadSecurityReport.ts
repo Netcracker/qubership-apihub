@@ -3,7 +3,7 @@ import fileDownload from 'js-file-download'
 import type { Key } from '@agents/entities/keys'
 import type { SecurityReportType } from './useSecurityReports'
 import { SECURITY_REPORT_TYPE_AUTH_CHECK, SECURITY_REPORT_TYPE_GATEWAY_ROUTING } from './useSecurityReports'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { API_V2, API_V3, requestBlob } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import {
@@ -28,7 +28,7 @@ export const downloadSecurityReport = async (
   type: SecurityReportType,
   prefix: string,
 ): Promise<void> => {
-  const processId = encodeURIComponent(processKey)
+  const processId = processKey
 
   const [reportPath, apiPath] = reportTypeToPath[type]
   const pathPattern = '/security/:reportPath/:processId/report'

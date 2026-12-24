@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import { memo } from 'react'
 import { Breadcrumbs, Link } from '@mui/material'
 import type { ReactElement } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import type { LinkedComparedBreadcrumbPathItem } from '@portal/routes/root/PortalPage/VersionPage/breadcrumbs'
 
 export type ComparedPackagesBreadcrumbsProps = {

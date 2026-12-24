@@ -110,12 +110,14 @@ export function missingReposMessage(missing: string[], hasToken: boolean, source
 }
 
 // What the table body says when it has no rows.
-export type TableMessageKind = 'loading' | 'no-repos' | 'no-groups' | 'not-loaded' | 'no-match'
+export type TableMessageKind = 'loading' | 'no-repos' | 'no-groups' | 'not-loaded' | 'load-failed' | 'no-match'
 
-export function emptyTableKind({ loading, notLoaded, failed, plan }: {
+// liveFailed says the last live load failed, so a board with nothing loaded says that instead of "not loaded yet".
+export function emptyTableKind({ loading, notLoaded, failed, liveFailed = false, plan }: {
   loading: boolean
   notLoaded: boolean
   failed: boolean
+  liveFailed?: boolean
   plan: Pick<RepositoryPlan, 'wanted' | 'nothingChecked'>
 }): TableMessageKind {
   if (loading) {
@@ -123,7 +125,7 @@ export function emptyTableKind({ loading, notLoaded, failed, plan }: {
   }
   if (notLoaded) {
     if (plan.wanted.length) {
-      return 'not-loaded'
+      return liveFailed ? 'load-failed' : 'not-loaded'
     }
     return plan.nothingChecked ? 'no-groups' : 'no-repos'
   }

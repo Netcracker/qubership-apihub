@@ -7,7 +7,8 @@ import (
 )
 
 const (
-	mcpPathPrefix              = "/api/v1/mcp/"
+	mcpPath                    = "/api/v1/mcp"
+	mcpPathPrefix              = mcpPath + "/"
 	aiChatChatsPathPrefix      = "/api/v1/ai-chat/chats/"
 	aiChatMessagesStreamSuffix = "/messages/stream"
 	aiChatMessagesSuffix       = "/messages"
@@ -18,7 +19,7 @@ const (
 const StreamingResponseWriteDeadline = 30 * time.Minute
 
 func isMCPPath(path string) bool {
-	return strings.HasPrefix(path, mcpPathPrefix)
+	return path == mcpPath || strings.HasPrefix(path, mcpPathPrefix)
 }
 
 func isAiChatSSEPath(path string) bool {

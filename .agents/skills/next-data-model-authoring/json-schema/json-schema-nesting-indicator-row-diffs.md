@@ -349,10 +349,9 @@ would have silently regressed.
   prevent.
 - **The end state is the api-diff fix, then delete the fallback.** The review on PR #1117
   accepted either fixing `aggregateDiffsWithRollup` (preferred) or naming cause + limit with an
-  issue; the issue is #1140. Whoever fixes the rollup must also remove
-  `resolveDirectNodeChangesSummary` and its wiring in `buildSelectorOption`, and regenerate the
-  circular screenshot suites with the containerized Chrome config (collapsed-node markers on
-  cyclic fixtures will change).
+  issue (#1140). PR #1267 fixed `aggregateDiffsWithRollup`, removed
+  `resolveDirectNodeChangesSummary` and its wiring in `buildSelectorOption`, and verified the
+  circular screenshot suites alongside a new multi-hop circular case.
 
 ---
 

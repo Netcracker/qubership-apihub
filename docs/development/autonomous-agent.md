@@ -483,7 +483,7 @@ uses. Answers to questions and the replies of `/agent ci_check` are always new c
 ### Signatures
 
 A comment that reports the result of an AI run ends with one line, for example
-`<sub>🤖 gpt-6.1-sol high in=12k cached=40k out=3k usd=0.083</sub>`: the model without its provider prefix, the
+`<sub>🤖 gpt-6.2-sol high in=12k cached=40k out=3k usd=0.083</sub>`: the model without its provider prefix, the
 effort, the input, cached, and output tokens (`k` for thousands), and the cost in USD. A comment that shows the results
 of several runs signs the sum of all of them. A comment without a cost record has no signature. The inline comments of
 a review have none. The comments do not show a running total any more; `/agent cost` shows the full table.
@@ -508,8 +508,8 @@ the state, and the start of the diff.
 
 ## Weekly report
 
-The workflow `AI Autonomous: Weekly report` runs on Mondays at 06:00 UTC, and on demand with an optional `days`
-input. It uses no model and costs nothing. It counts, for the last `AGENT_REPORT_DAYS` days (default 7):
+The workflow `AI Autonomous: Weekly report` runs on Mondays at 06:00 UTC, and on demand with optional `days` and
+`send_email` inputs. It uses no model and costs nothing. It counts, for the last `AGENT_REPORT_DAYS` days (default 7):
 
 - the `Bug` and `Task` issues created, and how many are `ai:suitable`, `ai:unsuitable`, or not assessed yet;
 - the pull requests merged, by execution level and with the share of each level;
@@ -520,9 +520,11 @@ input. It uses no model and costs nothing. It counts, for the last `AGENT_REPORT
 - the attempts by result, and how many were forced;
 - the AI calls and their estimated cost, by flow and by model, from the state comments.
 
-The report shows numbers only. It always goes to the job summary. When `AGENT_REPORT_ISSUE` names an issue and
-`AGENT_DRY_RUN` is `false`, it is also posted there as a new comment. A forced attempt is an attempt on an issue that
-a person forced; the state keeps one flag per issue, so all its attempts count as forced.
+The Markdown report always goes to the job summary. When `AGENT_REPORT_ISSUE` names an issue and `AGENT_DRY_RUN` is
+`false`, it is also posted there as a new comment. When `AGENT_REPORT_EMAIL_TO` is set and `AGENT_DRY_RUN` is `false`,
+scheduled runs (attempt 1) and manual runs with `send_email` set to `true` also send a detailed HTML digest by email
+via SMTP. A forced attempt is an attempt on an issue that a person forced; the state keeps one flag per issue, so all
+its attempts count as forced.
 
 ## Settings
 
@@ -544,10 +546,14 @@ the scripts are in [`tools/agent/`](../../tools/agent/).
 | `AGENT_DAILY_ANALYSES`, `AGENT_DAILY_REVIEWS` | variables | automatic analyses (default 10) and reviews (default 15) in the last 24 hours; commands are not counted |
 | `AGENT_REPORT_ISSUE` | variable | the number of the issue that gets the weekly report as a comment; empty means the job summary only |
 | `AGENT_REPORT_DAYS` | variable | the length of the weekly report period in days (default 7); the `days` input of a manual run overrides it |
+| `AGENT_REPORT_EMAIL_TO` | secret | comma-separated recipient email addresses for the HTML weekly report; empty skips email delivery |
+| `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_FROM` | variables | SMTP server settings for the weekly report email (provided at the organization level) |
+| `EMAIL_PASSWORD` | secret | SMTP password or app password for the weekly report email (provided at the organization level) |
 | `AGENT_LOG_LEVEL` | variable | opencode's own log level in the job log: `DEBUG`, `INFO` (default), `WARN`, or `ERROR` |
 
 The review model and the implement model must differ: the agent refuses to start otherwise. `AGENT_MODEL_TRIAGE` is the
-model of `/agent ci_check`; its default is `openai/gpt-6.1-sol:medium`.
+model of `/agent ci_check`; its default is `openai/gpt-6.1-terra:medium`. The default model selection is recorded in
+[ADR 0014](../internal/adr/0014-autonomous-agent-openai-models.md).
 
 ## When something goes wrong
 

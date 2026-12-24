@@ -87,7 +87,7 @@ test.describe('columns', () => {
       await panel.getByLabel(label, { exact: true }).uncheck()
     }
     await page.keyboard.press('Escape')
-    await expect(page.locator('.board > thead > tr > th')).toHaveCount(8)
+    await expect(page.locator('.board > thead > tr > th')).toHaveCount(10)
     await expect(th(page, 'Assignee')).toHaveCount(0)
     const [available, table] = await page.locator('.table-wrap').evaluate((
       el,

@@ -21,7 +21,7 @@ export function reviewerCases(now: number): FixtureEntry[] {
       },
     ),
     node(
-      'A crowd of reviewers: ten lines, so the Reviewers list shows the first three and +7 more. The mock viewer boris-k is still to review and leads the list.',
+      'A crowd of reviewers: ten lines, so the Reviewers list shows the first six and +4 more. The mock viewer boris-k is still to review and leads the list.',
       {
         title: 'feat(portal-backend): publish packages in batches',
         author: user('anna-dev'),

@@ -1,8 +1,60 @@
 import { GRAPH_API_VERSION } from "../src/constants"
 import { buildGraphApi, graphapi } from "./helpers/build-graphApi"
 import { DEFAULT_DIRECTIVES } from './resources/default-directives'
+import { buildFromSchema, printGraphApi } from '../src'
+import { buildSchema, DirectiveLocation, GraphQLDirective, GraphQLObjectType, GraphQLSchema, GraphQLString } from 'graphql'
 
 describe('Directives', () => {
+  it('must retain an unused programmatic built-in directive override without an AST node', () => {
+    const deprecated = new GraphQLDirective({
+      name: 'deprecated',
+      locations: [DirectiveLocation.OBJECT, DirectiveLocation.FIELD_DEFINITION],
+      args: { reason: { type: GraphQLString, defaultValue: 'No longer supported' } },
+    })
+    const schema = new GraphQLSchema({
+      query: new GraphQLObjectType({
+        name: 'Query',
+        fields: { greeting: { type: GraphQLString } },
+      }),
+      directives: [deprecated],
+    })
+    expect(deprecated.astNode).toBeUndefined()
+
+    const graphApi = buildFromSchema(schema)
+
+    expect(graphApi.queries!.greeting.directives).toBeUndefined()
+    expect(graphApi.components?.directives?.deprecated).toEqual({
+      title: 'deprecated',
+      locations: ['OBJECT', 'FIELD_DEFINITION'],
+      args: {
+        reason: { typeDef: { type: { kind: 'string' } }, default: 'No longer supported' },
+      },
+    })
+  })
+
+  it('must round-trip repeatable schema directives without overwriting their arguments', () => {
+    const source = `
+      directive @base on SCHEMA
+      directive @link(url: String) repeatable on SCHEMA
+      directive @bar on SCHEMA
+      schema @base @link(url: "first") { query: Query }
+      extend schema @link(url: "second")
+      extend schema @link(url: "third") @bar
+      type Query { product: String }
+    `
+    const schema = buildFromSchema(buildSchema(source))
+    expect(schema.directives).toEqual({
+      base: { definition: { $ref: '#/components/directives/base' } },
+      link: { definition: { $ref: '#/components/directives/link' }, meta: { url: 'first' } },
+      'link#2': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'second' } },
+      'link#3': { definition: { $ref: '#/components/directives/link' }, meta: { url: 'third' } },
+      bar: { definition: { $ref: '#/components/directives/bar' } },
+    })
+    const printed = printGraphApi(schema)
+    expect(printed).toContain('schema @base @link')
+    expect(buildFromSchema(buildSchema(printed)).directives).toEqual(schema.directives)
+  })
+
   it('must apply directives on schema', () => {
     const graphApi = graphapi`
       directive @foo on SCHEMA
@@ -696,6 +748,7 @@ describe('Directives', () => {
         directives: {
           specifiedBy: {
             title: 'specifiedBy',
+            explicitBuiltIn: true,
             args: {
               url: { typeDef: { type: { kind: 'string' } }, nullable: false }
             },

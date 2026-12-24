@@ -166,13 +166,13 @@ test.describe('reviewers list', () => {
     const list = row.getByRole('list', { name: 'Reviewers of PR #9408' })
     const reviewHeader = page.locator('.board > thead th').filter({ hasText: /^Review/ })
     expect(Math.round((await reviewHeader.boundingBox())!.width)).toBe(180)
-    // Ten lines: the first three show, the rest wait behind a button.
-    await expect(list.getByRole('listitem')).toHaveCount(3)
+    // Ten lines: the first six show, the rest wait behind a button.
+    await expect(list.getByRole('listitem')).toHaveCount(6)
     await expect(
       list.getByRole('listitem').filter({ hasText: 'farah-ui' }).getByRole('img', { name: 'awaiting review' }),
     ).toBeVisible()
     // The name starts with the visible text and says what it opens.
-    const more = row.getByRole('button', { name: /^\+7 more\W+all 10 reviewers of PR #9408$/ })
+    const more = row.getByRole('button', { name: /^\+4 more\W+all 10 reviewers of PR #9408$/ })
     await expect(more).toBeVisible()
     await expect(row.locator('.reviewer.due')).toHaveCount(0)
 

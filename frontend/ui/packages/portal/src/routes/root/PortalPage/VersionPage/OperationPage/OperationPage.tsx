@@ -23,7 +23,7 @@ import { PACKAGE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/pa
 import { isObject } from '@netcracker/qubership-apihub-ui-shared/utils/objects'
 import type { FC, ReactElement } from 'react'
 import { memo, useCallback, useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useNavigation } from '../../../../NavigationProvider'
 import { useOperationNavigationDetails } from '../../../OperationNavigationDataProvider'
 import { PackageBreadcrumbs } from '../../../PackageBreadcrumbs'

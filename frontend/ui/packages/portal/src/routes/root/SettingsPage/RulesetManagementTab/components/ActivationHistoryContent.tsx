@@ -1,7 +1,7 @@
 import { Box, Tooltip, Typography } from '@mui/material'
 import { useRulesetActivationHistory } from '@portal/api-hooks/ApiQuality/useRulesetActivationHistory'
 import type { Ruleset } from '@portal/entities/api-quality/rulesets'
-import { InfoContextIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoContextIcon'
+import { InfoIcon } from '@netcracker/qubership-apihub-ui-shared/icons/InfoIcon'
 import { toDateFormat } from '@netcracker/qubership-apihub-ui-shared/utils/date'
 import { isEmpty } from 'lodash'
 import { type FC, memo, useMemo } from 'react'
@@ -55,7 +55,7 @@ export const ActivationHistoryContent: FC<ActivationHistoryContentProps> = memo(
         <Tooltip
           title={tooltipContent}
         >
-          <InfoContextIcon color="action" fontSize="extra-small" aria-label="Activation history details" />
+          <InfoIcon color="action" fontSize="extra-small" aria-label="Activation history details" />
         </Tooltip>
       )}
     </Box>

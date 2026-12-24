@@ -87,6 +87,7 @@ type PublishedVersionListView struct {
 	Version                  string                 `json:"version"`
 	Status                   string                 `json:"status"`
 	CreatedAt                time.Time              `json:"createdAt"`
+	FirstPublishedAt         time.Time              `json:"firstPublishedAt"`
 	CreatedBy                map[string]interface{} `json:"createdBy"`
 	VersionLabels            []string               `json:"versionLabels"`
 	PreviousVersion          string                 `json:"previousVersion"`

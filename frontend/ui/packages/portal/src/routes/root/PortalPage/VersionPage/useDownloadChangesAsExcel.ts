@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import fileDownload from 'js-file-download'
 import type { Key } from '@portal/entities/keys'
 import { useShowErrorNotification } from '../../BasePage/Notification'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { portalRequestBlob } from '@portal/utils/requests'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -47,8 +47,8 @@ export const downloadChangesAsExcel = async (
     previousVersion,
     previousVersionPackageId,
   } = options
-  const packageId = encodeURIComponent(packageKey)
-  const versionId = encodeURIComponent(version)
+  const packageId = packageKey
+  const versionId = version
   const severityDto = replaceStringDiffTypeForDTO(severityFilter)
 
   const queryParams = optionalSearchParams({

@@ -2,6 +2,7 @@
 
 import { stripHtmlComments } from '../model/comments.ts'
 import { parseNamedColor, parseSprint } from '../model/fields.ts'
+import { computeLineCounts } from '../model/size.ts'
 import { GHOST_LOGIN } from '../types.ts'
 import type {
   Actor,
@@ -19,12 +20,14 @@ import type {
 import type {
   Connection,
   RawActor,
+  RawChangedFile,
   RawComment,
   RawIssue,
   RawLabel,
   RawProjectItem,
   RawPullRequest,
   RawReview,
+  RawReviewComment,
   RawReviewRequest,
   RawRollup,
 } from './raw.ts'
@@ -97,8 +100,32 @@ function httpsUrl(url: string | null | undefined): string | null {
   return url && /^https:\/\//i.test(url) ? url : null
 }
 
-// Newest first: issue comments and review summaries together, skipping bodies that are empty or only HTML comments.
-export function mergeComments(comments: RawComment[], reviews: RawReview[]): Omit<Comment, 'truncated'>[] {
+// Newest first: issue comments, review summaries, and submitted inline review comments together, skipping bodies that
+// are empty or only HTML comments.
+export function mergeComments(
+  comments: RawComment[],
+  reviews: RawReview[],
+  reviewComments: RawReviewComment[] = [],
+): Omit<Comment, 'truncated'>[] {
+  const inlineFromReviews = reviews.flatMap((review) => {
+    if (review.state === 'PENDING' || ('submittedAt' in review && !review.submittedAt)) {
+      return []
+    }
+    return nodes(review.comments).map((comment) => ({
+      at: comment.publishedAt || comment.createdAt || review.submittedAt || '',
+      body: comment.body,
+      url: comment.url || review.url || null,
+      author: person(comment.author || review.author),
+      ...(comment.path ? { path: comment.path } : {}),
+    }))
+  })
+  const standaloneInline = reviewComments.map((comment) => ({
+    at: comment.publishedAt || comment.createdAt || '',
+    body: comment.body,
+    url: comment.url || null,
+    author: person(comment.author),
+    ...(comment.path ? { path: comment.path } : {}),
+  }))
   const candidates = [
     ...comments.map((comment) => ({
       at: comment.createdAt,
@@ -112,6 +139,8 @@ export function mergeComments(comments: RawComment[], reviews: RawReview[]): Omi
       url: review.url || null,
       author: person(review.author),
     })),
+    ...inlineFromReviews,
+    ...standaloneInline,
   ].filter((comment): comment is Omit<Comment, 'truncated'> => !!comment.at && !!stripHtmlComments(comment.body))
   candidates.sort((a, b) => {
     if (a.at < b.at) {
@@ -122,8 +151,15 @@ export function mergeComments(comments: RawComment[], reviews: RawReview[]): Omi
   return candidates
 }
 
-export function recentComments(comments: RawComment[], reviews: RawReview[], limit = RECENT_COMMENTS): Comment[] {
-  return mergeComments(comments, reviews).slice(0, limit).map((comment) => ({ ...comment, ...clip(comment.body) }))
+export function recentComments(
+  comments: RawComment[],
+  reviews: RawReview[],
+  limit = RECENT_COMMENTS,
+  reviewComments: RawReviewComment[] = [],
+): Comment[] {
+  return mergeComments(comments, reviews, reviewComments)
+    .slice(0, limit)
+    .map((comment) => ({ ...comment, ...clip(comment.body) }))
 }
 
 export function normalizeLabel(label: RawLabel): Label {
@@ -217,12 +253,25 @@ export function failedChecks(rollup: RawRollup | null | undefined): Checks | nul
   return { failed: failed, total: contexts.totalCount, complete: !(contexts.pageInfo && contexts.pageInfo.hasNextPage) }
 }
 
+function normalizeFile(file: RawChangedFile): { path: string; additions: number; deletions: number } {
+  return {
+    path: file.path,
+    additions: typeof file.additions === 'number' ? Math.max(0, file.additions) : 0,
+    deletions: typeof file.deletions === 'number' ? Math.max(0, file.deletions) : 0,
+  }
+}
+
 export function normalizePullRequest(node: RawPullRequest, { repo = '', projectsAvailable = true } = {}): PullRequest {
   const [commit] = nodes(node.commits)
   const rollup = commit && commit.commit && commit.commit.statusCheckRollup
   const reviews = nodes(node.latestOpinionatedReviews)
   const review = reviewState(reviews)
   const ci = (rollup && CI_BY_ROLLUP[rollup.state]) || 'none'
+  const lines = computeLineCounts(
+    typeof node.additions === 'number' ? node.additions : 0,
+    typeof node.deletions === 'number' ? node.deletions : 0,
+    nodes(node.files).map(normalizeFile),
+  )
   return {
     repo: repo,
     number: node.number,
@@ -234,6 +283,7 @@ export function normalizePullRequest(node: RawPullRequest, { repo = '', projects
     assignees: nodes(node.assignees).map((assignee) => person(assignee)!),
     createdAt: node.createdAt,
     updatedAt: node.updatedAt,
+    ...lines,
     ci: ci,
     checks: ci === 'failing' ? failedChecks(rollup) : null,
     review: review,

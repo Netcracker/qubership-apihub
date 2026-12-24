@@ -8,7 +8,7 @@ import { COMPARE_PACKAGES_MODE } from '../OperationContent/OperationView/Operati
 import { VersionsComparisonGlobalParamsContext } from '../VersionsComparisonGlobalParams'
 import { useCompareGroups } from '../../useCompareGroups'
 import { CompareRestGroupsDialog } from '../CompareRestGroupsDialog'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useComparisonParams } from '../useComparisonParams'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { GROUP_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'

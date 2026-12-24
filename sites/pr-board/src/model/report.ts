@@ -39,6 +39,8 @@ const date = (
   value: unknown,
   fallback: string,
 ): string => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : fallback)
+const nonNegativeInt = (value: unknown, fallback = 0): number =>
+  (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback)
 
 // Every field a row reads, checked and given a default, so one broken entry cannot blank the page. Fields from
 // before types, labels, or project fields were collected get none.
@@ -56,6 +58,8 @@ function readPullRequest(pr: Entry & { number: number }, repo: string, generated
       estimate: typeof issue.estimate === 'number' ? issue.estimate : null,
       sprint: parseSprint(issue.sprint),
     }))
+  const additions = nonNegativeInt(pr.additions)
+  const deletions = nonNegativeInt(pr.deletions)
   return {
     ...(pr as unknown as PullRequest),
     repo: repo,
@@ -68,6 +72,10 @@ function readPullRequest(pr: Entry & { number: number }, repo: string, generated
     assignees: listOf(pr.assignees, hasLogin),
     createdAt: createdAt,
     updatedAt: date(pr.updatedAt, createdAt),
+    additions: additions,
+    deletions: deletions,
+    totalAdditions: nonNegativeInt(pr.totalAdditions, additions),
+    totalDeletions: nonNegativeInt(pr.totalDeletions, deletions),
     ci: oneOf(pr.ci, CI_STATES, 'none'),
     checks: isObject(pr.checks) && Array.isArray(pr.checks.failed)
       ? pr.checks as unknown as PullRequest['checks']

@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useEffect } from 'react'
 import { Box } from '@mui/material'
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 import { DEFAULT_PAPER_SHADOW } from '@netcracker/qubership-apihub-ui-shared/themes/palette'
 import { DEFAULT_PAGE_LAYOUT_GAP } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
 import { MainPageNavigation } from '@portal/routes/root/MainPage/MainPageNavigation/MainPageNavigation'

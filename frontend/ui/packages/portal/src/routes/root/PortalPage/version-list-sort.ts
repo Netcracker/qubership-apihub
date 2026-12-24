@@ -17,12 +17,12 @@ export type VersionListSortOption = VersionListSort & Readonly<{
 }>
 
 const LAST_REVISION_DATE_NEWEST: VersionListSortOption = {
-  label: 'Last revision date (Newest)',
+  label: 'Last Revision Date (Newest)',
   sortBy: SORT_BY_CREATED_AT,
   sortOrder: DESC_ORDER,
 }
 const LAST_REVISION_DATE_OLDEST: VersionListSortOption = {
-  label: 'Last revision date (Oldest)',
+  label: 'Last Revision Date (Oldest)',
   sortBy: SORT_BY_CREATED_AT,
   sortOrder: ASC_ORDER,
 }

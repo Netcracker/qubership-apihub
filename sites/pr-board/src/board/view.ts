@@ -38,7 +38,18 @@ export const QUICK: QuickFilter[] = [
   { id: 'mine', label: 'Review requested', tone: 'accent', test: (pr) => pr.myReview !== null },
 ]
 
-export type SortKey = 'repo' | 'number' | 'title' | 'author' | 'ci' | 'review' | 'merge' | 'age' | 'attention'
+export type SortKey =
+  | 'repo'
+  | 'number'
+  | 'title'
+  | 'author'
+  | 'ci'
+  | 'review'
+  | 'merge'
+  | 'ready'
+  | 'size'
+  | 'age'
+  | 'attention'
 type SortDir = 'asc' | 'desc'
 
 const SORTS: Record<SortKey, (pr: DerivedPullRequest) => number | string> = {
@@ -49,6 +60,8 @@ const SORTS: Record<SortKey, (pr: DerivedPullRequest) => number | string> = {
   ci: (pr) => CI[pr.ci].rank,
   review: (pr) => REVIEW[pr.review].rank,
   merge: (pr) => MERGE[pr.mergeable].rank,
+  ready: (pr) => (pr.readyForMerge ? 1 : 0),
+  size: (pr) => pr.size.loc,
   age: (pr) => -Date.parse(pr.createdAt),
   attention: (pr) => pr.attention.length,
 }

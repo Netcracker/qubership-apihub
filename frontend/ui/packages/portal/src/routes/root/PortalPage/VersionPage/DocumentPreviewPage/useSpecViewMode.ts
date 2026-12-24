@@ -3,7 +3,7 @@ import { DOC_OPERATION_VIEW_MODE } from '@netcracker/qubership-apihub-ui-shared/
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { MODE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { useCallback } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useHash } from 'react-use'
 
 export function useSpecViewMode(defaultValue: SpecViewMode = DOC_OPERATION_VIEW_MODE): [SpecViewMode, SetOperationViewMode] {

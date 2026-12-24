@@ -1,5 +1,5 @@
 import { useHash } from 'react-use'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useCallback, useEffect } from 'react'
 import type { Key } from '@portal/entities/keys'
 import type { OperationViewMode } from '@netcracker/qubership-apihub-ui-shared/entities/operation-view-mode'

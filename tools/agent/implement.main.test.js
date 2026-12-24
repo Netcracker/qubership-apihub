@@ -178,6 +178,8 @@ function fakeExec({
   mergeFails = 0,
   markers = [],
   initialHead = BASE,
+  lockfileChanged = null,
+  installExitCode = 0,
 } = {}) {
   const calls = []
   const markerAnswers = [...markers]
@@ -190,6 +192,14 @@ function fakeExec({
   const exec = async (file, args, options = {}) => {
     calls.push({ file, args, options })
     if (file === 'pnpm') {
+      if (args[0] === 'install') {
+        return {
+          exitCode: installExitCode,
+          stdout: installExitCode ? '' : 'Done\n',
+          stderr: installExitCode ? 'ERR_PNPM_LOCKFILE' : '',
+          timedOut: false,
+        }
+      }
       const code = checks[checkCalls++] ?? 0
       const stdout = code ? 'FAIL packages/x\n' : 'ok\n'
       return { exitCode: code, stdout, stderr: code ? 'Error: tests failed' : '', timedOut: false }
@@ -222,6 +232,9 @@ function fakeExec({
       case 'diff':
         if (args.includes('--diff-filter=U')) return ok(conflicts.join('\n'))
         if (args.includes('--shortstat')) return ok(shortstat)
+        if (args.includes('--name-only') && args.at(-1) === 'pnpm-lock.yaml' && lockfileChanged !== null) {
+          return ok(lockfileChanged ? 'pnpm-lock.yaml\n' : '')
+        }
         if (args.includes('--name-only')) return ok(changed)
         if (args.includes('--stat')) return ok(' backend/x.go | 2 +-')
         return ok('diff --git a/backend/x.go b/backend/x.go\n+changed\n')
@@ -565,7 +578,7 @@ test('run, green path: branch, identity, implement, checks, self-review, push, P
 
     // The models: the implementer and the reviewer differ, and each sees its input.
     assert.deepEqual(ctx.runAgent.runs.map((r) => [r.agent, r.model.id]), [
-      ['implementer', 'openai/gpt-6.1-sol'],
+      ['implementer', 'openai/gpt-6.2-sol'],
       ['self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.match(ctx.runAgent.runs[0].inputText, /- Playbook: bug-fix\n/)
@@ -781,7 +794,7 @@ test('run: done without changes in the working tree is treated as blocked', asyn
 })
 
 test('run: a diff over the limit is blocked with the numbers, and nothing is pushed', async () => {
-  const exec = fakeExec({ shortstat: ' 25 files changed, 100 insertions(+), 3 deletions(-)' })
+  const exec = fakeExec({ shortstat: ' 55 files changed, 100 insertions(+), 3 deletions(-)' })
   const agents = { implementer: [done], 'self-reviewer': [approve] }
   await withContext({ ...readyToRun(), exec, agents }, async (ctx) => {
     const result = await run(ctx.env, ctx.deps)
@@ -789,16 +802,31 @@ test('run: a diff over the limit is blocked with the numbers, and nothing is pus
     assert.deepEqual(ctx.exec.git('push'), [])
     assert.deepEqual(ctx.patGh.calls, [])
     const reason = savedState(ctx.gh).attempts[0].reason
-    assert.match(reason, /outgrown the issue: 25 files and 103 changed lines/)
-    assert.match(reason, /limit for a bug-fix is 20 files or 600 lines/)
+    assert.match(reason, /outgrown the issue: 55 files and 103 changed lines/)
+    assert.match(reason, /limit for a bug-fix is 50 files or 5000 lines/)
     // The model calls were made and their cost is in the state.
     assert.equal(savedState(ctx.gh).costs.length, 2)
   })
 })
 
 for (const shortstat of [
+  ' 22 files changed, 700 insertions(+), 17 deletions(-)',
+  ' 50 files changed, 2500 insertions(+), 2500 deletions(-)',
+]) {
+  test(`run: a Bug diff within the new limits is published (${shortstat.trim()})`, async () => {
+    const agents = { implementer: [done], 'self-reviewer': [approve] }
+    await withContext({ ...readyToRun(), exec: fakeExec({ shortstat }), agents }, async (ctx) => {
+      const result = await run(ctx.env, ctx.deps)
+      assert.equal(result.result, 'pr-opened')
+      assert.equal(ctx.exec.git('push').length, 1)
+      assert.equal(savedState(ctx.gh).phase, 'waiting-ci')
+    })
+  })
+}
+
+for (const shortstat of [
   ' 15 files changed, 1200 insertions(+), 38 deletions(-)',
-  ' 30 files changed, 2500 insertions(+), 2500 deletions(-)',
+  ' 50 files changed, 2500 insertions(+), 2500 deletions(-)',
 ]) {
   test(`run: a Task diff within the new limits is published (${shortstat.trim()})`, async () => {
     const gh = fakeGh({
@@ -1290,7 +1318,7 @@ test('publish without outcome.json records the failure and the costs found in th
     const saved = savedState(ctx.gh)
     assert.deepEqual([saved.phase, saved.attempts[0].result], ['needs-human', 'error'])
     assert.deepEqual(saved.costs.map((c) => [c.flow, c.role, c.model, c.usd]), [
-      ['implement', 'implementer', 'openai/gpt-6.1-sol', 0.01],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol', 0.01],
     ])
     assert.deepEqual(ctx.gh.calls.map((c) => c[0]), ['updateIssueComment', 'removeLabel', 'addLabels', 'createIssueComment'])
     assert.match(ctx.gh.calls[3][2], /^@carol, the implementation failed: The work step left no outcome/)
@@ -1309,8 +1337,8 @@ test('recoverCosts reads every kind of event file and ignores the rest', () => {
     const records = recoverCosts(dir, config, RUN)
     assert.deepEqual(records.map((r) => [r.flow, r.role, r.model]), [
       ['analyze', 'analyst', 'openai/gpt-6-luna'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
-      ['implement', 'implementer', 'openai/gpt-6.1-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
+      ['implement', 'implementer', 'openai/gpt-6.2-sol'],
       ['implement', 'self-reviewer', 'openai/gpt-6-luna'],
     ])
     assert.deepEqual(recoverCosts(path.join(dir, 'missing'), config, RUN), [])
@@ -1512,8 +1540,8 @@ test('diffBlockReason: size, workflow files, and the agent\'s own files; nothing
   const small = { files: 2, insertions: 30, deletions: 5 }
   assert.equal(diffBlockReason({ stat: small, nameOnly: 'backend/x.go\n', playbook: 'bug-fix' }), null)
   assert.match(
-    diffBlockReason({ stat: { files: 21, insertions: 1, deletions: 0 }, nameOnly: '', playbook: 'bug-fix' }),
-    /outgrown the issue: 21 files and 1 changed lines, and the limit for a bug-fix is 20 files or 600 lines/,
+    diffBlockReason({ stat: { files: 51, insertions: 1, deletions: 0 }, nameOnly: '', playbook: 'bug-fix' }),
+    /outgrown the issue: 51 files and 1 changed lines, and the limit for a bug-fix is 50 files or 5000 lines/,
   )
   assert.match(
     diffBlockReason({ stat: small, nameOnly: '.github/workflows/ci.yml\n', playbook: 'task' }),
@@ -1889,6 +1917,79 @@ test('no-changes without inline threads posts its explanation on the PR conversa
   })
 })
 
+test('no-changes without inline threads includes threadReplies in the single PR comment', async () => {
+  const options = noChangesOptions({ ghOptions: { threads: [] } })
+  await withContext(options, async (ctx) => {
+    assert.equal((await runPerson(ctx)).result, 'no-changes')
+    const comments = ctx.gh.calls.filter((c) => c[0] === 'createIssueComment' && c[1] === 70)
+    assert.equal(comments.length, 1)
+    assert.deepEqual(ctx.gh.calls.filter((c) => c[0] === 'replyToReviewComment'), [])
+    assert.ok(comments[0][2].includes(noChanges.summary))
+    assert.ok(comments[0][2].includes(noChanges.threadReplies[0].body))
+    assert.ok(comments[0][2].includes(noChanges.threadReplies[1].body))
+    assert.match(comments[0][2], /#### 1\. Already satisfied/)
+    assert.match(comments[0][2], /#### 2\. Already satisfied/)
+  })
+})
+
+test('a PR comment retry with threadReplies and no inline threads posts the replies as a PR comment', async () => {
+  const answered = {
+    ...done,
+    threadReplies: [
+      { thread: 2, status: 'fixed', body: 'Synthesized definitions for @shareable and @link.' },
+      { thread: 1, status: 'fixed', body: 'Replaced the misspelled directive in the test suite.' },
+    ],
+  }
+  const command = { name: 'retry', force: false, notes: '1. Fix codespell.\n2. Fix directive refs.' }
+  const options = personOptions('human', {
+    command,
+    env: { AGENT_PR: '70', AGENT_COMMENT_ID: '9101' },
+    agents: { implementer: [answered], 'self-reviewer': [approve] },
+  })
+  await withContext(options, async (ctx) => {
+    const result = await runPerson(ctx)
+    assert.deepEqual(result, { result: 'pr-opened', pr: 70, branch: BRANCH })
+    assert.deepEqual(ctx.gh.calls.filter((c) => c[0] === 'replyToReviewComment'), [])
+    const comments = ctx.gh.calls.filter((c) => c[0] === 'createIssueComment' && c[1] === 70)
+    assert.equal(comments.length, 1)
+    const body = comments[0][2]
+    assert.match(body, /### AI feedback replies/)
+    assert.ok(body.indexOf('#### 1. Change published') < body.indexOf('#### 2. Change published'))
+    assert.ok(body.includes('Replaced the misspelled directive in the test suite.'))
+    assert.ok(body.includes('@\u200bshareable'))
+    assert.doesNotMatch(body, /@shareable/)
+    assert.match(body, /Update pushed in [0-9a-f]{7}\. CI determines verification status\./)
+  })
+})
+
+test('a halted PR retry with threadReplies and no inline threads includes them in the PR hand-off comment', async () => {
+  const answered = {
+    ...done,
+    threadReplies: [
+      { thread: 1, status: 'fixed', body: 'Prepared the GraphQL directive fix.' },
+    ],
+  }
+  const command = { name: 'retry', force: false, notes: '1. Fix directive refs.' }
+  const options = personOptions('human', {
+    command,
+    env: { AGENT_PR: '70', AGENT_COMMENT_ID: '9101' },
+    agents: { implementer: [answered], 'self-reviewer': [approve] },
+  })
+  await withContext(options, async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    await work(ctx.env, { exec: ctx.exec, runAgent: ctx.runAgent })
+    const exec = forgedDiff(ctx.exec, { shortstat: ' 51 files changed, 5001 insertions(+)' })
+    assert.equal((await publish(ctx.env, { ...ctx.deps, exec })).result, 'blocked')
+    const comments = ctx.gh.calls.filter((c) => c[0] === 'createIssueComment' && c[1] === 70)
+    assert.equal(comments.length, 1)
+    assert.match(comments[0][2], /### AI pull request update needs attention/)
+    assert.match(comments[0][2], /#### 1\. Change prepared, not published/)
+    assert.ok(comments[0][2].includes('Prepared the GraphQL directive fix.'))
+    assert.match(comments[0][2], /No update was pushed/)
+    assert.doesNotMatch(comments[0][2], /Update pushed in/)
+  })
+})
+
 test('no-changes dry-run previews substantive replies without GitHub writes', async () => {
   const options = noChangesOptions({ env: { AGENT_PR: '70', AGENT_COMMENT_ID: '9101', AGENT_DRY_RUN: 'true' } })
   await withContext(options, async (ctx) => {
@@ -1998,7 +2099,7 @@ test('a publish-time size block preserves substantive thread answers without cla
   await withContext(reviewOptions(), async (ctx) => {
     await preflight(ctx.env, ctx.deps)
     await work(ctx.env, { exec: ctx.exec, runAgent: ctx.runAgent })
-    const exec = forgedDiff(ctx.exec, { shortstat: ' 31 files changed, 5001 insertions(+)' })
+    const exec = forgedDiff(ctx.exec, { shortstat: ' 51 files changed, 5001 insertions(+)' })
     assert.equal((await publish(ctx.env, { ...ctx.deps, exec })).result, 'blocked')
     const replies = ctx.gh.calls.filter((c) => c[0] === 'replyToReviewComment')
     assert.equal(replies.length, 2)
@@ -2460,7 +2561,7 @@ async function runWithForgedDiff(ctx, forged) {
 }
 
 for (const shortstat of [
-  ' 31 files changed, 1 insertion(+)',
+  ' 51 files changed, 1 insertion(+)',
   ' 1 file changed, 2500 insertions(+), 2501 deletions(-)',
 ]) {
   test(`publish: a Task bundle over either limit is not pushed (${shortstat.trim()})`, async () => {
@@ -2474,7 +2575,7 @@ for (const shortstat of [
       assert.equal(result.result, 'blocked')
       assert.deepEqual(ctx.exec.git('push'), [])
       assert.deepEqual(ctx.patGh.calls, [])
-      assert.match(savedState(ctx.gh).attempts[0].reason, /limit for a task is 30 files or 5000 lines/)
+      assert.match(savedState(ctx.gh).attempts[0].reason, /limit for a task is 50 files or 5000 lines/)
     })
   })
 }
@@ -2482,14 +2583,14 @@ for (const shortstat of [
 test('publish measures the diff of the bundle itself: a change over the limit is not pushed', async () => {
   const agents = { implementer: [done], 'self-reviewer': [approve] }
   await withContext({ ...readyToRun(), agents }, async (ctx) => {
-    const forged = { shortstat: ' 40 files changed, 3000 insertions(+), 0 deletions(-)', nameOnly: 'backend/x.go\n' }
+    const forged = { shortstat: ' 55 files changed, 3000 insertions(+), 0 deletions(-)', nameOnly: 'backend/x.go\n' }
     const result = await runWithForgedDiff(ctx, forged)
     assert.equal(result.result, 'blocked')
     assert.deepEqual(ctx.exec.git('push'), [])
     assert.deepEqual([ctx.patGh.calls, ctx.patGh.edits], [[], []])
     const saved = savedState(ctx.gh)
     assert.deepEqual([saved.phase, saved.attempts[0].result], ['needs-human', 'blocked'])
-    assert.match(saved.attempts[0].reason, /outgrown the issue: 40 files and 3000 changed lines/)
+    assert.match(saved.attempts[0].reason, /outgrown the issue: 55 files and 3000 changed lines/)
     assert.equal(saved.branch, undefined)
     assert.ok(ctx.gh.calls.some((c) => c[0] === 'addLabels' && c[2].includes('needs-human:scope-review-required')))
     assert.deepEqual(saved.stops.map((x) => x.reason), ['scope-review-required'])
@@ -3216,7 +3317,7 @@ test('a new implementation comment follows an analysis comment, and publish edit
     assert.equal(ctx.gh.calls.filter((c) => c[0] === 'createIssueComment').length, 0)
     const edited = ctx.gh.store.find((c) => c.id === resultId)
     assert.match(edited.body, /### AI implementation: pull request #77 is open/)
-    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
+    assert.match(edited.body, /\n\n<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>\n$/)
     assert.doesNotMatch(ctx.gh.store[0].body, /AI implementation/)
     assert.deepEqual(savedState(ctx.gh).results.map((r) => r.family), ['analysis', 'implementation'])
   })
@@ -3242,7 +3343,65 @@ test('publishing a dry run shows the signed text of the run and writes nothing',
   await withContext({ ...options, env: { AGENT_DRY_RUN: 'true' } }, async (ctx) => {
     await run(ctx.env, ctx.deps)
     assert.match(ctx.summary(), /### AI implementation: pull request #\(dry run\)|ready for a pull request/)
-    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.1-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
+    assert.match(ctx.summary(), /<sub>🤖 gpt-6\.2-sol high in=200 cached=100 out=40 usd=0\.02<\/sub>/)
     assert.deepEqual(ctx.gh.calls, [])
+  })
+})
+
+test('continuing a PR branch whose pnpm-lock.yaml differs from develop reinstalls dependencies before round 1', async () => {
+  const events = []
+  const baseExec = fakeExec({ remote: REMOTE, initialHead: sha(777), lockfileChanged: true })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  const command = { name: 'retry', force: false, notes: 'Fix prettier formatting.' }
+  await withContext(personOptions('human', { command, env: { AGENT_PR: '70' }, exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    const installs = exec.calls.filter((c) => c.file === 'pnpm' && c.args[0] === 'install')
+    assert.equal(installs.length, 1)
+    assert.deepEqual(installs[0].args, ['install', '--frozen-lockfile'])
+    assert.deepEqual(installs[0].options.env, { PUPPETEER_SKIP_DOWNLOAD: '1', HUSKY: '0' })
+    const lockDiff = exec.git('diff').find((c) => c.args.at(-1) === 'pnpm-lock.yaml')
+    assert.deepEqual(lockDiff.args, ['diff', '--name-only', 'origin/develop', '--', 'pnpm-lock.yaml'])
+    // Install ran before the implementer, and local checks ran after the implementer.
+    assert.deepEqual(events, ['pnpm:install', 'agent:implementer', 'pnpm:exec', 'agent:self-reviewer'])
+  })
+})
+
+test('an update with any merge conflict defers pnpm install until the conflict commit is created', async () => {
+  const events = []
+  const baseExec = fakeExec({
+    remote: REMOTE,
+    initialHead: sha(777),
+    conflicts: ['frontend/ui/package.json'],
+    lockfileChanged: true,
+  })
+  const exec = async (file, args, options) => {
+    if (file === 'pnpm') events.push(`pnpm:${args[0]}`)
+    if (file === 'git' && args[0] === 'commit') events.push('git:commit')
+    return baseExec(file, args, options)
+  }
+  exec.calls = baseExec.calls
+  exec.git = baseExec.git
+  const baseRunAgent = fakeRunAgent({ implementer: [done], 'self-reviewer': [approve] })
+  const runAgent = async (options) => {
+    events.push(`agent:${options.agent}`)
+    return baseRunAgent(options)
+  }
+  await withContext(updateOptions({ exec }), async (ctx) => {
+    await preflight(ctx.env, ctx.deps)
+    const outcome = await work(ctx.env, { exec, runAgent })
+    assert.equal(outcome.result, 'pr-opened')
+    assert.deepEqual(events, ['agent:implementer', 'git:commit', 'pnpm:install', 'pnpm:exec', 'agent:self-reviewer'])
   })
 })

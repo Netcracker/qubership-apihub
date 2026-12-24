@@ -5,7 +5,7 @@ import type { Comment } from '../types.ts'
 import { type Fetch, GitHubError } from './http.ts'
 import { mergeComments } from './normalize.ts'
 import { AVATAR_SIZE } from './query.ts'
-import type { RawActor, RestComment, RestReview, RestUser } from './raw.ts'
+import type { RawActor, RestComment, RestReview, RestReviewComment, RestUser } from './raw.ts'
 
 export const REST_URL = 'https://api.github.com'
 
@@ -94,14 +94,15 @@ async function getAllPages<T>(
   return { items: items, complete: !next }
 }
 
-// Every non-empty comment and review summary of a PR, newest first and not cut.
+// Every non-empty issue comment, review summary, and inline review comment of a PR, newest first and not cut.
 export async function fetchAllComments(
   { number, repository, token = '', fetchImpl = fetch, restUrl = REST_URL }: AllCommentsOptions,
 ): Promise<AllComments> {
   const base = `${restUrl}/repos/${repositoryName(repository)}`
-  const [comments, reviews] = await Promise.all([
+  const [comments, reviews, reviewComments] = await Promise.all([
     getAllPages<RestComment>(fetchImpl, restUrl, `${base}/issues/${number}/comments`, token),
     getAllPages<RestReview>(fetchImpl, restUrl, `${base}/pulls/${number}/reviews`, token),
+    getAllPages<RestReviewComment>(fetchImpl, restUrl, `${base}/pulls/${number}/comments`, token),
   ])
   const merged = mergeComments(
     comments.items.map((comment) => ({
@@ -116,9 +117,16 @@ export async function fetchAllComments(
       url: review.html_url,
       author: restActor(review.user),
     })),
+    reviewComments.items.map((comment) => ({
+      createdAt: comment.created_at,
+      body: comment.body || '',
+      url: comment.html_url,
+      path: comment.path || null,
+      author: restActor(comment.user),
+    })),
   )
   return {
     comments: merged.map((comment) => ({ ...comment, truncated: false })),
-    complete: comments.complete && reviews.complete,
+    complete: comments.complete && reviews.complete && reviewComments.complete,
   }
 }

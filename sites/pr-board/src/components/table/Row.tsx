@@ -2,7 +2,7 @@ import { memo } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { Column } from '../../board/columns.ts'
 import { formatAge, formatAgo, repositoryLabel } from '../../board/format.ts'
-import { MERGE } from '../../board/states.ts'
+import { MERGE, readyForMergeState } from '../../board/states.ts'
 import { PrNameContext } from '../../context.ts'
 import type { DerivedPullRequest } from '../../types.ts'
 import { AttentionBadge } from '../cells/AttentionBadge.tsx'
@@ -11,6 +11,7 @@ import { CommentCell } from '../cells/CommentCell.tsx'
 import { IssueCell } from '../cells/IssueCell.tsx'
 import { NoteButton } from '../cells/NoteButton.tsx'
 import { ReviewCell } from '../cells/ReviewCell.tsx'
+import { SizeCell } from '../cells/SizeCell.tsx'
 import { LabelList } from '../common/LabelList.tsx'
 import { Person } from '../common/Person.tsx'
 import { Pill } from '../common/Pill.tsx'
@@ -31,6 +32,7 @@ export const Row = memo(({ pr, now, columns, repos, showLabels, groupColor, acti
   const cls = [`ci-${pr.ci}`, pr.example ? 'example' : ''].join(' ').trim()
   const prName = `PR ${repos.length > 1 ? repositoryLabel(pr.repo, repos) : ''}#${pr.number}`
   const merge = MERGE[pr.mergeable]
+  const ready = readyForMergeState(pr)
   const showBaseBranch = pr.base !== 'main'
   const link = (content: ReactNode): ReactElement => <a href={pr.url} target="_blank" rel="noopener">{content}</a>
   const cells: Record<string, ReactNode> = {
@@ -97,6 +99,16 @@ export const Row = memo(({ pr, now, columns, repos, showLabels, groupColor, acti
     merge: (
       <td key="merge" className="c-state">
         <Pill state={merge} />
+      </td>
+    ),
+    ready: (
+      <td key="ready" className="c-state">
+        <Pill state={ready} />
+      </td>
+    ),
+    size: (
+      <td key="size" className="c-size">
+        <SizeCell pr={pr} />
       </td>
     ),
     age: (

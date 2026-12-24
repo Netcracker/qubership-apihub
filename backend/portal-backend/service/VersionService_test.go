@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/entity"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
@@ -19,10 +20,12 @@ const (
 
 type versionsListRepoStub struct {
 	repository.PublishedRepository
-	kind            string
-	previousVersion string
-	errorSummary    entity.VersionErrorSummaryEntity
-	summaryQueried  bool
+	kind             string
+	previousVersion  string
+	publishedAt      time.Time
+	firstPublishedAt time.Time
+	errorSummary     entity.VersionErrorSummaryEntity
+	summaryQueried   bool
 }
 
 func (s *versionsListRepoStub) GetPackage(context.Context, string) (*entity.PackageEntity, error) {
@@ -37,7 +40,9 @@ func (s *versionsListRepoStub) GetReadonlyPackageVersionsWithLimit(context.Conte
 			Revision:        listRevision,
 			Status:          string(view.Draft),
 			PreviousVersion: s.previousVersion,
+			PublishedAt:     s.publishedAt,
 		},
+		FirstPublishedAt: s.firstPublishedAt,
 	}}, nil
 }
 
@@ -162,6 +167,37 @@ func TestGetPackageVersionsViewQueriesTheSummaryForPackagesToo(t *testing.T) {
 	}
 	if !repo.summaryQueried {
 		t.Fatal("expected the error summary to be queried for a package as well as for a dashboard")
+	}
+}
+
+// The Portal shows firstPublishedAt when the list is sorted by it, and createdAt when the list is sorted by the
+// last revision date, so each list item must report both dates.
+func TestGetPackageVersionsViewReportsFirstAndLatestPublicationDates(t *testing.T) {
+	firstPublishedAt := time.Date(2026, time.January, 10, 12, 0, 0, 0, time.UTC)
+	publishedAt := time.Date(2026, time.March, 5, 9, 30, 0, 0, time.UTC)
+	repo := &versionsListRepoStub{
+		kind:             entity.KIND_PACKAGE,
+		publishedAt:      publishedAt,
+		firstPublishedAt: firstPublishedAt,
+	}
+	service := versionServiceImpl{publishedRepo: repo}
+
+	versions, err := service.GetPackageVersionsView(context.Background(), view.VersionListReq{
+		PackageId: listPackageId,
+		SortBy:    view.VersionSortByFirstPublishedAt,
+		SortOrder: view.VersionSortOrderDesc,
+	}, false)
+	if err != nil {
+		t.Fatalf("expected the versions to be listed, got %v", err)
+	}
+	if len(versions.Versions) != 1 {
+		t.Fatalf("listed %d versions, want 1", len(versions.Versions))
+	}
+	if !versions.Versions[0].CreatedAt.Equal(publishedAt) {
+		t.Errorf("createdAt = %v, want %v", versions.Versions[0].CreatedAt, publishedAt)
+	}
+	if !versions.Versions[0].FirstPublishedAt.Equal(firstPublishedAt) {
+		t.Errorf("firstPublishedAt = %v, want %v", versions.Versions[0].FirstPublishedAt, firstPublishedAt)
 	}
 }
 

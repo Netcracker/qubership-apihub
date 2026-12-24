@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { REFRESH_SCENARIOS } from '../dev/scenarios/refresh.ts'
+import { REFRESH_SCENARIOS, TOKEN_LIFETIME_MESSAGE } from '../dev/scenarios/refresh.ts'
 import { fetchOpenPullRequests } from '../src/github/graphql.ts'
 import {
   COMMENT_BODY_LIMIT,
@@ -59,23 +59,45 @@ test('a dismissed review is not an approval', () => {
   assert.equal(reviewState([{ state: 'DISMISSED', author: { login: 'a' } }]), 'none')
 })
 
-test('recent comments mix issue comments and reviews, newest first, skipping empty bodies', () => {
+test('recent comments mix issue comments, review summaries, and submitted inline review comments, newest first', () => {
   const list = recentComments(
     [{ createdAt: '2026-10-02T00:00:00Z', body: 'old', author: null }, {
       createdAt: '2026-10-04T00:00:00Z',
       body: '  ',
       author: null,
     }],
-    [{
-      submittedAt: '2026-10-03T00:00:00Z',
-      body: 'review',
-      url: 'r-url',
-      author: { __typename: 'User', login: 'r', avatarUrl: null },
-    }],
+    [
+      {
+        submittedAt: '2026-10-03T00:00:00Z',
+        body: 'review',
+        url: 'r-url',
+        author: { __typename: 'User', login: 'r', avatarUrl: null },
+        comments: {
+          nodes: [{
+            createdAt: '2026-10-03T01:00:00Z',
+            publishedAt: '2026-10-05T00:00:00Z',
+            body: 'inline note',
+            url: 'inline-url',
+            path: 'src/app.ts',
+            author: { __typename: 'User', login: 'inline-user', avatarUrl: null },
+          }],
+        },
+      },
+      {
+        state: 'PENDING',
+        submittedAt: null,
+        body: 'unsubmitted summary',
+        comments: { nodes: [{ createdAt: '2026-10-06T00:00:00Z', body: 'unsubmitted inline' }] },
+      },
+    ],
+    3,
   )
-  assert.deepEqual(list.map((c) => c.body), ['review', 'old'])
-  assert.equal(list[0].author?.login, 'r')
-  assert.equal(list[0].url, 'r-url')
+  assert.deepEqual(list.map((c) => c.body), ['inline note', 'review', 'old'])
+  assert.equal(list[0].author?.login, 'inline-user')
+  assert.equal(list[0].url, 'inline-url')
+  assert.equal(list[0].path, 'src/app.ts')
+  assert.equal(list[1].author?.login, 'r')
+  assert.equal(list[1].url, 'r-url')
 })
 
 test('comments that hold only HTML comment markers are skipped', () => {
@@ -255,10 +277,10 @@ test('hidden columns drop their parts of the query', async () => {
     token: 't',
     repositories: [repository],
     fetchImpl: fetchImpl,
-    parts: { checks: false, comments: false },
+    parts: { checks: false, comments: false, files: false },
   })
-  assert.deepEqual([sent[0].withChecks, sent[0].withComments], [true, true])
-  assert.deepEqual([sent.at(-1)!.withChecks, sent.at(-1)!.withComments], [false, false])
+  assert.deepEqual([sent[0].withChecks, sent[0].withComments, sent[0].withFiles], [true, true, true])
+  assert.deepEqual([sent.at(-1)!.withChecks, sent.at(-1)!.withComments, sent.at(-1)!.withFiles], [false, false, false])
 })
 
 const restUrl = 'https://api.test'
@@ -274,9 +296,10 @@ function restFetch(
   return { fetchImpl, requested }
 }
 
-test('all comments: issue comments and reviews merge newest first, across pages, without cutting', async () => {
+test('all comments: issue comments, reviews, and inline comments merge newest first, across pages, without cutting', async () => {
   const comments = `${restUrl}/repos/acme/widgets/issues/7/comments`
   const reviews = `${restUrl}/repos/acme/widgets/pulls/7/reviews`
+  const reviewComments = `${restUrl}/repos/acme/widgets/pulls/7/comments`
   const long = 'x'.repeat(COMMENT_BODY_LIMIT + 10)
   const { fetchImpl, requested } = restFetch({
     [`${comments}?per_page=100`]: {
@@ -300,14 +323,24 @@ test('all comments: issue comments and reviews merge newest first, across pages,
         user: null,
       }],
     },
+    [`${reviewComments}?per_page=100`]: {
+      body: [{
+        'created_at': '2026-10-05T00:00:00Z',
+        body: 'inline',
+        'html_url': 'rc1',
+        path: 'src/index.ts',
+        user: { login: 'chen-li', type: 'User' },
+      }],
+    },
   })
   const result = await fetchAllComments({ number: 7, repository: repository, fetchImpl: fetchImpl, restUrl: restUrl })
-  assert.deepEqual(result.comments.map((c) => c.body.slice(0, 6)), ['xxxxxx', 'review', 'first'])
-  assert.equal(result.comments[0].body.length, COMMENT_BODY_LIMIT + 10)
-  assert.equal(result.comments[0].author?.bot, true)
-  assert.equal(result.comments[2].author?.avatarUrl, 'https://avatars.test/u/1?v=4&s=48')
+  assert.deepEqual(result.comments.map((c) => c.body.slice(0, 6)), ['inline', 'xxxxxx', 'review', 'first'])
+  assert.equal(result.comments[0].path, 'src/index.ts')
+  assert.equal(result.comments[1].body.length, COMMENT_BODY_LIMIT + 10)
+  assert.equal(result.comments[1].author?.bot, true)
+  assert.equal(result.comments[3].author?.avatarUrl, 'https://avatars.test/u/1?v=4&s=48')
   assert.equal(result.complete, true)
-  assert.equal(requested.length, 3)
+  assert.equal(requested.length, 4)
   assert.ok(requested.every((r) => r.auth === undefined))
 })
 
@@ -319,12 +352,13 @@ test('all comments: the token is sent when there is one, and a used-up anonymous
   }
   const comments = `${restUrl}/repos/acme/widgets/issues/7/comments?per_page=100`
   const reviews = `${restUrl}/repos/acme/widgets/pulls/7/reviews?per_page=100`
-  const anonymous = restFetch({ [comments]: limited, [reviews]: { body: [] } })
+  const reviewComments = `${restUrl}/repos/acme/widgets/pulls/7/comments?per_page=100`
+  const anonymous = restFetch({ [comments]: limited, [reviews]: { body: [] }, [reviewComments]: { body: [] } })
   await assert.rejects(
     fetchAllComments({ number: 7, repository: repository, fetchImpl: anonymous.fetchImpl, restUrl: restUrl }),
     /Add a token in Settings/,
   )
-  const withToken = restFetch({ [comments]: { body: [] }, [reviews]: { body: [] } })
+  const withToken = restFetch({ [comments]: { body: [] }, [reviews]: { body: [] }, [reviewComments]: { body: [] } })
   await fetchAllComments({
     number: 7,
     repository: repository,
@@ -435,6 +469,109 @@ test('a repository the organization blocks is a warning with the reason GitHub g
   assert.ok(upper.prs.length > 0, 'names compare without case, as on GitHub')
 })
 
+test('a refusal of the token for every repository fails once, in the words GitHub uses, as a token problem', async () => {
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [repository, gadgets, missing],
+      fetchImpl: mockFetch('token-lifetime').fetchImpl,
+    }),
+    { message: `GitHub refused the token for every repository: ${TOKEN_LIFETIME_MESSAGE}`, tokenRefused: true },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: mockFetch('token-lifetime').fetchImpl }),
+    { tokenRefused: true },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: mockFetch('unauthorized').fetchImpl }),
+    { tokenRefused: true },
+  )
+})
+
+test('a refused repository does not keep the other repositories of its owner from being read', async () => {
+  const { fetchImpl, calls } = mockFetch('ok')
+  const report = await fetchOpenPullRequests({
+    token: 't',
+    repositories: [
+      { owner: 'acme', name: 'private' },
+      ...Array.from({ length: 3 }, (_, i) => ({ owner: 'acme', name: `missing-${i}` })),
+      gadgets,
+      repository,
+    ],
+    fetchImpl: fetchImpl,
+  })
+  assert.deepEqual(report.repos, ['acme/gadgets', 'acme/widgets'])
+  assert.ok(calls() >= 6, `every repository is asked; got ${calls()} queries`)
+})
+
+test('when no repository can be read for different reasons, each one is named', async () => {
+  const blocked = { owner: 'acme', name: 'private' }
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [missing, blocked], fetchImpl: mockFetch('ok').fetchImpl }),
+    {
+      message: 'None of the repositories could be read. Repository acme/missing was not found, or the token cannot '
+        + 'read it. Repository acme/private cannot be read with this token: Resource protected by organization SAML '
+        + 'enforcement.',
+      tokenRefused: true,
+    },
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [missing, { owner: 'acme', name: 'gone' }],
+      fetchImpl: mockFetch('ok').fetchImpl,
+    }),
+    { message: 'None of the repositories acme/missing, acme/gone was found.', tokenRefused: false },
+  )
+  // A refusal listed first, and two refusals that differ, are not one refusal of the token.
+  const refusing = (messages: Record<string, string | null>) => async (_url: string, init: RequestInit) => {
+    const { variables } = JSON.parse(String(init.body))
+    const message = messages[variables.owner]
+    return new Response(
+      JSON.stringify({
+        data: { repository: null },
+        errors: [
+          message
+            ? { type: 'FORBIDDEN', path: ['repository'], message: message }
+            : { type: 'NOT_FOUND', path: ['repository'], message: 'missing' },
+        ],
+      }),
+      { status: 200 },
+    )
+  }
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [{ owner: 'blocked', name: 'a' }, { owner: 'gone', name: 'b' }],
+      fetchImpl: refusing({ blocked: 'SAML', gone: null }),
+    }),
+    /None of the repositories could be read\. Repository blocked\/a cannot be read with this token: SAML/,
+  )
+  await assert.rejects(
+    fetchOpenPullRequests({
+      token: 't',
+      repositories: [{ owner: 'first', name: 'a' }, { owner: 'second', name: 'b' }],
+      fetchImpl: refusing({ first: 'SAML', second: 'Token lifetime' }),
+    }),
+    /None of the repositories could be read\./,
+  )
+})
+
+test('a refusal deeper than the repository is a failure, not a token problem', async () => {
+  const fetchImpl = async (): Promise<Response> =>
+    new Response(
+      JSON.stringify({
+        data: { repository: null },
+        errors: [{ type: 'FORBIDDEN', path: ['repository', 'pullRequests'], message: 'Refused' }],
+      }),
+      { status: 200 },
+    )
+  await assert.rejects(
+    fetchOpenPullRequests({ token: 't', repositories: [repository], fetchImpl: fetchImpl }),
+    { message: 'GitHub GraphQL error at repository.pullRequests: Refused', tokenRefused: false },
+  )
+})
+
 test('with several repositories, a short page names its repository', async () => {
   const report = await fetchOpenPullRequests({
     token: 't',
@@ -447,9 +584,11 @@ test('with several repositories, a short page names its repository', async () =>
 test('the token follows next pages only within the API, and a body that is not a list fails readably', async () => {
   const comments = `${restUrl}/repos/acme/widgets/issues/7/comments?per_page=100`
   const reviews = `${restUrl}/repos/acme/widgets/pulls/7/reviews?per_page=100`
+  const reviewComments = `${restUrl}/repos/acme/widgets/pulls/7/comments?per_page=100`
   const elsewhere = restFetch({
     [comments]: { body: [], headers: { link: '<https://evil.test/collect?page=2>; rel="next"' } },
     [reviews]: { body: [] },
+    [reviewComments]: { body: [] },
   })
   const result = await fetchAllComments({
     number: 7,
@@ -465,6 +604,7 @@ test('the token follows next pages only within the API, and a body that is not a
     [comments]: { body: [], headers: { link: `<${byId}>; rel="next"` } },
     [byId]: { body: [] },
     [reviews]: { body: [] },
+    [reviewComments]: { body: [] },
   })
   assert.equal(
     (await fetchAllComments({
@@ -478,7 +618,7 @@ test('the token follows next pages only within the API, and a body that is not a
   )
   assert.ok(moved.requested.some((r) => r.url === byId))
   assert.ok(elsewhere.requested.every((r) => r.url.startsWith(`${restUrl}/`)), 'nothing went to another host')
-  const notList = restFetch({ [comments]: { body: { message: 'odd' } }, [reviews]: { body: [] } })
+  const notList = restFetch({ [comments]: { body: { message: 'odd' } }, [reviews]: { body: [] }, [reviewComments]: { body: [] } })
   await assert.rejects(
     fetchAllComments({ number: 7, repository: repository, fetchImpl: notList.fetchImpl, restUrl: restUrl }),
     /not a list/,

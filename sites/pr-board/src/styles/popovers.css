@@ -74,6 +74,82 @@
   font-weight: 600;
 }
 
+.comment-file {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--idle-soft);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.size-popover {
+  width: 310px;
+  gap: 8px;
+}
+
+.size-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.size-unit-large {
+  width: 58px;
+  height: 64px;
+  flex: none;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  image-rendering: auto;
+  display: block;
+}
+
+.size-card-title {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.size-tier-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.size-stats {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.loc-add {
+  color: var(--good);
+}
+
+.loc-del {
+  color: var(--bad);
+}
+
+.size-excluded {
+  font-size: 12px;
+}
+
+.size-lore {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.size-events {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
 .comment-full header a {
   margin-left: auto;
 }

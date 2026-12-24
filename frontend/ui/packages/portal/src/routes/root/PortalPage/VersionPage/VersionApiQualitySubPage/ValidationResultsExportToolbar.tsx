@@ -6,6 +6,7 @@ import { DownloadIcon } from '@netcracker/qubership-apihub-ui-shared/icons/Downl
 import fileDownload from 'js-file-download'
 import { memo, useCallback, useMemo, type FC } from 'react'
 import { useCopyToClipboard } from 'react-use'
+import { sortIssuesBySeveralFields } from './utilities/transformers'
 
 type ValidationResultsExportToolbarProps = {
   disabled?: boolean
@@ -32,6 +33,8 @@ export const ValidationResultsExportToolbar: FC<ValidationResultsExportToolbarPr
   return (
     <>
       <Button
+        data-testid="ValidationResultsDownloadButton"
+        aria-label="Download validation results"
         disabled={disabled}
         size="small"
         className="hoverable"
@@ -45,6 +48,8 @@ export const ValidationResultsExportToolbar: FC<ValidationResultsExportToolbarPr
         <DownloadIcon color='#353C4E' />
       </Button>
       <Button
+        data-testid="ValidationResultsCopyButton"
+        aria-label="Copy validation results"
         disabled={disabled}
         size="small"
         className="hoverable"
@@ -62,5 +67,5 @@ export const ValidationResultsExportToolbar: FC<ValidationResultsExportToolbarPr
 })
 
 function prepareDataForExport(data: Issue[]): string {
-  return JSON.stringify(data, null, 2)
+  return JSON.stringify(sortIssuesBySeveralFields(data), null, 2)
 }

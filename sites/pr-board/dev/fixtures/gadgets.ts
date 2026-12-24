@@ -45,6 +45,8 @@ export function gadgetsEntries(now: number): FixtureEntry[] {
       title: 'feat(firmware): check the gadget firmware version on connect',
       createdAt: ago(2),
       updatedAt: ago(0, 3),
+      additions: 92,
+      deletions: 28,
       labels: conn([label('module:firmware', '5319e7')]),
       comments: conn([{
         createdAt: ago(0, 3),
@@ -59,6 +61,8 @@ export function gadgetsEntries(now: number): FixtureEntry[] {
       author: user('gleb-be'),
       createdAt: ago(6),
       updatedAt: ago(1),
+      additions: 45,
+      deletions: 19,
       mergeable: 'CONFLICTING',
       commits: rollup('FAILURE', checks([run('pairing tests', 'FAILURE', 'CI')])),
     }),
@@ -68,6 +72,8 @@ export function gadgetsEntries(now: number): FixtureEntry[] {
       author: user('hana-docs'),
       createdAt: ago(1),
       updatedAt: ago(0, 8),
+      additions: 18,
+      deletions: 4,
       latestOpinionatedReviews: conn([review('APPROVED', 'anna-dev', ago(0, 8))]),
     }),
     gadget({
@@ -75,6 +81,8 @@ export function gadgetsEntries(now: number): FixtureEntry[] {
       title: 'chore: set up the gadgets repository',
       createdAt: ago(20),
       updatedAt: ago(12),
+      additions: 610,
+      deletions: 12,
       isDraft: true,
     }),
   ]

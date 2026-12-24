@@ -1,5 +1,5 @@
-import type { To } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
+import type { To } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useActiveTabContentContext, useSetActiveTabContentContext } from './ProfilePage'
 import type { FC } from 'react'
 import { memo, useCallback } from 'react'
@@ -7,6 +7,7 @@ import { Box, List, ListItemButton, ListItemText, Typography } from '@mui/materi
 import type { ProfilePageRoute } from '../../../routes'
 import { PERSONAL_ACCESS_TOKENS_PAGE } from '../../../routes'
 import { getProfilePath } from '@portal/routes/NavigationProvider'
+import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 
 export const ProfileNavigation: FC = memo(() => {
   const activeTab = useActiveTabContentContext()
@@ -32,7 +33,7 @@ export const ProfileNavigation: FC = memo(() => {
         </Typography>
       </Box>
       <List>
-        {PROFILE_SIDEBAR_ITEMS.map(({ value, url, label, description }) => (
+        {PROFILE_SIDEBAR_ITEMS.map(({ value, url, label, description, 'data-testid': dataTestId }) => (
           <ListItemButton
             key={value}
             selected={activeTab === value}
@@ -41,6 +42,7 @@ export const ProfileNavigation: FC = memo(() => {
               setActiveTab(value)
               navigateAndSelect(url)
             }}
+            data-testid={dataTestId}
           >
             <Box>
               <ListItemText primary={label} />
@@ -56,12 +58,14 @@ export const ProfileNavigation: FC = memo(() => {
   )
 })
 
-export type ProfileNavItemProps = Readonly<{
-  label: string
-  description: string
-  value: ProfilePageRoute
-  url: To
-}>
+export type ProfileNavItemProps =
+  & Readonly<{
+    label: string
+    description: string
+    value: ProfilePageRoute
+    url: To
+  }>
+  & TestableProps
 
 const PROFILE_SIDEBAR_ITEMS: ProfileNavItemProps[] = [
   {
@@ -69,5 +73,6 @@ const PROFILE_SIDEBAR_ITEMS: ProfileNavItemProps[] = [
     description: 'Manage access tokens',
     value: PERSONAL_ACCESS_TOKENS_PAGE,
     url: getProfilePath({ tab: PERSONAL_ACCESS_TOKENS_PAGE }),
+    'data-testid': 'PersonalAccessTokensTabButton',
   },
 ]

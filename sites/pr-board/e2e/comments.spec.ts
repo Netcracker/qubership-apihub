@@ -76,7 +76,7 @@ test.describe('comments panel', () => {
     })
     const panel = await openComments(page, 'import packages from an OpenAPI registry')
     await expect(panel.locator('article')).toHaveCount(15)
-    expect(auth).toEqual(['Bearer mock-token', 'Bearer mock-token'])
+    expect(auth).toEqual(['Bearer mock-token', 'Bearer mock-token', 'Bearer mock-token'])
   })
 
   test('the list loads once per PR', async ({ page }) => {
@@ -91,7 +91,15 @@ test.describe('comments panel', () => {
     await page.keyboard.press('Escape')
     await rows(page).first().locator('.comment-preview').click()
     await expect(panel.locator('article')).toHaveCount(15)
-    expect(requests).toBe(2)
+    expect(requests).toBe(3)
+  })
+
+  test('inline review comments show in the cell preview with their file name and in the panel', async ({ page }) => {
+    const panel = await openComments(page, 'preserve the requested revision when comparing')
+    await expect(rows(page).first().locator('.comment-path')).toHaveText('schema.ts')
+    await expect(rows(page).first().locator('.comment-body')).toContainText('Consider returning early')
+    await expect(panel.locator('article')).toHaveCount(1)
+    await expect(panel.locator('.comment-file')).toHaveText('frontend/api-diff/src/schema.ts')
   })
 
   test('each comment links to GitHub, and the footer opens the conversation', async ({ page }) => {

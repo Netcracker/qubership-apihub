@@ -34,19 +34,21 @@ user’s sort choice **per package** in **browser local storage**, and loads row
 
 1. User opens the version selector popup.
    - The popup shows **Release** and **Draft** tabs, **Search**, a **sort dropdown** (to the right of Search), and a
-    table with columns **Version**, **Publication Date**, and **Labels**.
+    table with three columns: **Version**, a date column, and **Labels**. The selected sort option determines the
+    header and the value of the date column (see step 3).
    - Table headers do **not** show sort arrow icons (remove the current Release/Draft header arrows).
 2. **Default sort** when the user has no saved preference for this package in local storage:
-   - The sort dropdown displays **Publication Date (Newest)**.
+   - The sort dropdown displays **First Publication Date (Newest)**.
    - The Portal requests the version list with `sortBy=firstPublishedAt` and `sortOrder=desc`.
-   - **Publication Date (Newest)** and **Publication Date (Oldest)** sort by the publication time of the **first
-   revision** of each version name; publishing a new revision does **not** change list position for these options.
+   - **First Publication Date (Newest)** and **First Publication Date (Oldest)** sort by the publication time of the
+   **first revision** of each version name; publishing a new revision does **not** change list position for these
+   options.
 3. User opens the sort dropdown and selects an option.
 
    | Dropdown label (UI) | `sortBy` | `sortOrder` |
    | ------------------- | -------- | ----------- |
-   | Publication Date (Newest) | `firstPublishedAt` | `desc` |
-   | Publication Date (Oldest) | `firstPublishedAt` | `asc` |
+   | First Publication Date (Newest) | `firstPublishedAt` | `desc` |
+   | First Publication Date (Oldest) | `firstPublishedAt` | `asc` |
    | Last revision date (Newest) | `createdAt` | `desc` |
    | Last revision date (Oldest) | `createdAt` | `asc` |
    | Version Name (A–Z) | `version` | `asc` |
@@ -58,8 +60,15 @@ user’s sort choice **per package** in **browser local storage**, and loads row
      - `textFilter` = Search value when the user typed in Search
      - `sortBy`, `sortOrder` = values from the selected row in the table above
      - `limit`, `page` = paging as today
-   - The **Publication Date** column shows the **latest revision** publication time (`createdAt` on each list item);
-   only row **order** follows the selected sort key.
+   - Each item of the response always contains both dates, `firstPublishedAt` and `createdAt`. The table has one
+   date column; the selected sort option sets the header of that column and the date it shows:
+
+     | Selected sort option | Date column header | Date shown |
+     | --------------------------------------------- | ----------------------- | ------------------- |
+     | First Publication Date (Newest) or (Oldest) | First Publication Date | `firstPublishedAt` |
+     | Last revision date (Newest) or (Oldest) | Last Revision Date | `createdAt` |
+     | Version Name (A–Z) or (Z–A) | First Publication Date | `firstPublishedAt` |
+
 4. User changes the sort selection.
    - The Portal reloads the list with the new query parameters.
    - The Portal stores `{ sortBy, sortOrder }` in **local storage** keyed by package id (for example

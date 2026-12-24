@@ -4,7 +4,7 @@ import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notific
 import { portalRequestVoid } from '@portal/utils/requests'
 import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { useMutation } from '@tanstack/react-query'
-import { generatePath } from 'react-router-dom'
+import { generatePath } from 'react-router'
 import { useInvalidateRulesets } from './useRulesets'
 
 export const useDeleteRuleset = (): [
@@ -27,7 +27,7 @@ export const useDeleteRuleset = (): [
 }
 
 async function deleteRuleset(rulesetId: string): Promise<void> {
-  const id = encodeURIComponent(rulesetId)
+  const id = rulesetId
   const pattern = '/rulesets/:id'
   const endpoint = generatePath(pattern, { id })
   await portalRequestVoid(

@@ -38,7 +38,7 @@ import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs
 import type { PackageReference } from '@netcracker/qubership-apihub-ui-shared/entities/version-references'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import { SHOW_ADD_USER_DIALOG, SHOW_USER_ROLES_DIALOG } from '@netcracker/qubership-apihub-ui-shared/types/dialogs'
-import type { Path } from '@remix-run/router'
+import type { Path } from 'react-router'
 import type { FC, PropsWithChildren } from 'react'
 import { createContext, memo, useContext, useState } from 'react'
 import { createEventBus, slot } from 'ts-event-bus'

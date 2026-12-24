@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { Emails, Schedules } from '@agents/entities/settings'
 import { updateSettings } from '@agents/entities/settings'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useSetSettings } from './useSettings'
 import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import type { VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'

@@ -125,7 +125,7 @@ jobs:
       postgres:
         # The major version is part of the key: POSTGRES_MAJOR in tools/ci/erd.js, which checks the
         # server it renders on.
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: erd
           POSTGRES_PASSWORD: erd

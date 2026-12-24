@@ -370,6 +370,7 @@ func MakeReadonlyPublishedVersionListView2(versionEnt *PackageVersionRevisionEnt
 		Version:                  view.MakeVersionRefKey(versionEnt.Version, versionEnt.Revision),
 		Status:                   versionEnt.Status,
 		CreatedAt:                versionEnt.PublishedAt,
+		FirstPublishedAt:         versionEnt.FirstPublishedAt,
 		CreatedBy:                *MakePrincipalView(&versionEnt.PrincipalEntity),
 		PreviousVersion:          view.MakeVersionRefKey(versionEnt.PreviousVersion, versionEnt.PreviousVersionRevision),
 		VersionLabels:            versionEnt.Labels,

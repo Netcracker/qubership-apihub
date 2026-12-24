@@ -13774,6 +13774,7 @@ components:
         - version
         - status
         - createdAt
+        - firstPublishedAt
         - createdBy
       properties:
         version:
@@ -13786,8 +13787,13 @@ components:
           $ref: "#/components/schemas/Principal"
         createdAt:
           type: string
-          description: Date of package creation.
+          description: Publication time of the returned revision.
           format: datetime
+        firstPublishedAt:
+          type: string
+          description: |
+            Publication time of the first revision of the version. Publishing a new revision does not change it.
+          format: date-time
         versionLabels:
           description: List of version labels.
           type: array
