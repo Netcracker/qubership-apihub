@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     // A common wide screen, wide enough that every column is in view: a click on a hidden cell scrolls the table, and
@@ -23,7 +23,8 @@ export default defineConfig({
   // page and the clock is pinned, so the per-pixel threshold can be strict enough to catch a changed text color.
   expect: { toHaveScreenshot: { animations: 'disabled', caret: 'hide', threshold: 0.05 } },
   // Baselines live in e2e/__screenshots__ using only Linux images from the pinned container.
-  updateSnapshots: process.env.CI ? 'none' : 'missing',
+  // 'default' writes a missing baseline and fails the test; 'missing' would let it pass.
+  updateSnapshots: process.env.CI ? 'none' : 'default',
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}-{platform}{ext}',
   projects: [
     { name: 'e2e', use: { browserName: 'chromium' }, testIgnore: /screenshots\.spec\.ts$/ },
