@@ -274,7 +274,7 @@ type fakeDocResultRepository struct {
 	saved []savedLintResult
 }
 
-func (f *fakeDocResultRepository) SaveLintResult(_ context.Context, _, _ string, status view.LintedDocumentStatus, details string, _ int64,
+func (f *fakeDocResultRepository) SaveLintResult(_ context.Context, _, _ string, status view.LintedDocumentStatus, details string, _ view.ErrorKind, _ int64,
 	docEnt entity.LintedDocument, lintFileResult *entity.LintFileResult, _ string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

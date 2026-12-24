@@ -13,18 +13,20 @@ import (
 	"github.com/go-pg/pg/v10/orm"
 )
 
+const versionTaskRestartDelaySec = 5
+
 type VersionLintTaskRepository interface {
 	GetTaskById(ctx context.Context, taskId string) (*entity.VersionLintTask, error)
 	GetTaskByValidationProcessId(ctx context.Context, validationProcessId string) (*entity.VersionLintTask, error)
 	GetRunningTaskForVersion(ctx context.Context, packageId, version string, revision int) ([]entity.VersionLintTask, error)
-	IncOwnedRestartCount(ctx context.Context, taskId string, executorId string) (owned bool, err error)
+	RestartOwnedLint(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind) (owned bool, err error)
 	IncWaitingRestartCount(ctx context.Context, taskId string) (waiting bool, err error)
 	FindFreeVersionTask(ctx context.Context, executorId string) (*entity.VersionLintTask, error)
 	GetWaitingForDocTasks(ctx context.Context, executorId string) ([]entity.VersionLintTask, error)
 	CompleteOwnedLint(ctx context.Context, taskId string, executorId string, lintStatus view.LintedVersionStatus, lintDetails string) (completed bool, err error)
-	CompleteWaitingLint(ctx context.Context, taskId string, lintStatus view.LintedVersionStatus, lintDetails string) (completed bool, err error)
-	FailOwnedLint(ctx context.Context, taskId string, executorId string, details string) (failed bool, err error)
-	FailWaitingLint(ctx context.Context, taskId string, details string) (failed bool, err error)
+	CompleteWaitingLint(ctx context.Context, taskId string, lintStatus view.LintedVersionStatus, lintDetails string, errorKind view.ErrorKind) (completed bool, err error)
+	FailOwnedLint(ctx context.Context, taskId string, executorId string, taskDetails string, lintDetails string, errorKind view.ErrorKind) (failed bool, err error)
+	FailWaitingLint(ctx context.Context, taskId string, taskDetails string, lintDetails string, errorKind view.ErrorKind) (failed bool, err error)
 	UpdateLastActive(ctx context.Context, taskId string, executorId string) error
 }
 
@@ -49,11 +51,16 @@ func NewVersionLintTaskRepository(cp db.ConnectionProvider) VersionLintTaskRepos
 	return &versionLintTaskRepositoryImpl{cp: cp}
 }
 
-func (r *versionLintTaskRepositoryImpl) IncOwnedRestartCount(ctx context.Context, taskId string, executorId string) (bool, error) {
+func (r *versionLintTaskRepositoryImpl) RestartOwnedLint(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind) (bool, error) {
 	res, err := r.cp.GetConnection().ExecContext(ctx, `update version_lint_task
-		set restart_count = restart_count + 1
+		set status = ?,
+			executor_id = '',
+			restart_count = restart_count + 1,
+			details = ?,
+			error_kind = nullif(?, ''),
+			last_active = now()
 		where id = ? and executor_id = ? and status = ?`,
-		taskId, executorId, view.TaskStatusProcessing)
+		view.TaskStatusNotStarted, details, errorKind, taskId, executorId, view.TaskStatusProcessing)
 	if err != nil {
 		return false, err
 	}
@@ -92,7 +99,7 @@ func (r *versionLintTaskRepositoryImpl) CompleteOwnedLint(ctx context.Context, t
 	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var task entity.VersionLintTask
 		_, err := tx.QueryOne(&task, `update version_lint_task
-			set status = ?, last_active = now()
+			set status = ?, details = '', error_kind = null, last_active = now()
 			where id = ? and executor_id = ? and status = ?
 			returning package_id, version, revision, validation_process_id`,
 			view.TaskStatusSuccess, taskId, executorId, view.TaskStatusProcessing)
@@ -123,18 +130,18 @@ func (r *versionLintTaskRepositoryImpl) CompleteOwnedLint(ctx context.Context, t
 }
 
 // A lint task waiting for documents completes only when none of its document tasks is still running.
-func (r *versionLintTaskRepositoryImpl) CompleteWaitingLint(ctx context.Context, taskId string, lintStatus view.LintedVersionStatus, lintDetails string) (bool, error) {
+func (r *versionLintTaskRepositoryImpl) CompleteWaitingLint(ctx context.Context, taskId string, lintStatus view.LintedVersionStatus, lintDetails string, errorKind view.ErrorKind) (bool, error) {
 	completed := false
 	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var task entity.VersionLintTask
 		_, err := tx.QueryOne(&task, `update version_lint_task t
-			set status = ?, last_active = now()
+			set status = ?, error_kind = nullif(?, ''), last_active = now()
 			where t.id = ? and t.status = ?
 				and not exists (select 1
 					from document_lint_task d
 					where d.version_lint_task_id = t.id and d.status in (?, ?))
 			returning t.package_id, t.version, t.revision, t.validation_process_id`,
-			view.TaskStatusSuccess, taskId, view.TaskStatusWaitingForDocs,
+			view.TaskStatusSuccess, errorKind, taskId, view.TaskStatusWaitingForDocs,
 			view.TaskStatusNotStarted, view.TaskStatusProcessing)
 		if err != nil {
 			if errors.Is(err, pg.ErrNoRows) {
@@ -162,15 +169,15 @@ func (r *versionLintTaskRepositoryImpl) CompleteWaitingLint(ctx context.Context,
 	return completed, nil
 }
 
-func (r *versionLintTaskRepositoryImpl) FailOwnedLint(ctx context.Context, taskId string, executorId string, details string) (bool, error) {
+func (r *versionLintTaskRepositoryImpl) FailOwnedLint(ctx context.Context, taskId string, executorId string, taskDetails string, lintDetails string, errorKind view.ErrorKind) (bool, error) {
 	failed := false
 	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var task entity.VersionLintTask
 		_, err := tx.QueryOne(&task, `update version_lint_task
-			set status = ?, details = ?, last_active = now()
+			set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now()
 			where id = ? and executor_id = ? and status = ?
 			returning package_id, version, revision, validation_process_id`,
-			view.TaskStatusError, details, taskId, executorId, view.TaskStatusProcessing)
+			view.TaskStatusError, taskDetails, errorKind, taskId, executorId, view.TaskStatusProcessing)
 		if err != nil {
 			if errors.Is(err, pg.ErrNoRows) {
 				return nil
@@ -184,7 +191,7 @@ func (r *versionLintTaskRepositoryImpl) FailOwnedLint(ctx context.Context, taskI
 				lint_details          = excluded.lint_details,
 				linted_at             = excluded.linted_at,
 				validation_process_id = excluded.validation_process_id`,
-			task.PackageId, task.Version, task.Revision, view.VersionStatusError, details, time.Now(), task.ValidationProcessId)
+			task.PackageId, task.Version, task.Revision, view.VersionStatusError, lintDetails, time.Now(), task.ValidationProcessId)
 		if err != nil {
 			return fmt.Errorf("failed to write the linted version of version lint task %s: %w", taskId, err)
 		}
@@ -197,18 +204,18 @@ func (r *versionLintTaskRepositoryImpl) FailOwnedLint(ctx context.Context, taskI
 	return failed, nil
 }
 
-func (r *versionLintTaskRepositoryImpl) FailWaitingLint(ctx context.Context, taskId string, details string) (bool, error) {
+func (r *versionLintTaskRepositoryImpl) FailWaitingLint(ctx context.Context, taskId string, taskDetails string, lintDetails string, errorKind view.ErrorKind) (bool, error) {
 	failed := false
 	err := r.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var task entity.VersionLintTask
 		_, err := tx.QueryOne(&task, `update version_lint_task t
-			set status = ?, details = ?, last_active = now()
+			set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now()
 			where t.id = ? and t.status = ?
 				and not exists (select 1
 					from document_lint_task d
 					where d.version_lint_task_id = t.id and d.status in (?, ?))
 			returning t.package_id, t.version, t.revision, t.validation_process_id`,
-			view.TaskStatusError, details, taskId, view.TaskStatusWaitingForDocs,
+			view.TaskStatusError, taskDetails, errorKind, taskId, view.TaskStatusWaitingForDocs,
 			view.TaskStatusNotStarted, view.TaskStatusProcessing)
 		if err != nil {
 			if errors.Is(err, pg.ErrNoRows) {
@@ -223,7 +230,7 @@ func (r *versionLintTaskRepositoryImpl) FailWaitingLint(ctx context.Context, tas
 				lint_details          = excluded.lint_details,
 				linted_at             = excluded.linted_at,
 				validation_process_id = excluded.validation_process_id`,
-			task.PackageId, task.Version, task.Revision, view.VersionStatusError, details, time.Now(), task.ValidationProcessId)
+			task.PackageId, task.Version, task.Revision, view.VersionStatusError, lintDetails, time.Now(), task.ValidationProcessId)
 		if err != nil {
 			return fmt.Errorf("failed to write the linted version of version lint task %s: %w", taskId, err)
 		}
@@ -307,13 +314,13 @@ func (r *versionLintTaskRepositoryImpl) FindFreeVersionTask(ctx context.Context,
 			_, err := tx.Query(&ents, `select b.*
 				from version_lint_task b
 				join version_validation_process r on r.id = b.validation_process_id
-				where (b.status = ?
+				where ((b.status = ? and (b.restart_count = 0 or b.last_active < now() - ? * interval '1 second'))
 						or (b.status = ? and b.last_active < now() - ? * interval '1 second'))
 					and r.status = ?
 				order by b.created_at asc
 				limit 1
 				for no key update of b skip locked`,
-				view.TaskStatusNotStarted, view.TaskStatusProcessing, buildKeepaliveTimeoutSec, view.ValidationProcessProcessing)
+				view.TaskStatusNotStarted, versionTaskRestartDelaySec, view.TaskStatusProcessing, buildKeepaliveTimeoutSec, view.ValidationProcessProcessing)
 			if err != nil {
 				if errors.Is(err, pg.ErrNoRows) {
 					return nil
@@ -324,11 +331,12 @@ func (r *versionLintTaskRepositoryImpl) FindFreeVersionTask(ctx context.Context,
 				result = &ents[0]
 
 				if result.RestartCount >= 2 {
-					details := fmt.Sprintf("Restart count exceeded limit. Details: %v", result.Details)
+					taskDetails := fmt.Sprintf("Restart count exceeded limit. Details: %v", result.Details)
 					query := tx.Model(result).
 						Where("id = ?", result.Id).
 						Set("status = ?", view.TaskStatusError).
-						Set("details = ?", details).
+						Set("details = ?", taskDetails).
+						Set("error_kind = case when error_kind = ? then ? else ? end", view.ErrorKindRetriable, view.ErrorKindRetriable, view.ErrorKindNotRetriable).
 						Set("last_active = now()")
 					_, err := query.Update()
 					if err != nil {
@@ -341,7 +349,7 @@ func (r *versionLintTaskRepositoryImpl) FindFreeVersionTask(ctx context.Context,
 							lint_details          = excluded.lint_details,
 							linted_at             = excluded.linted_at,
 							validation_process_id = excluded.validation_process_id`,
-						result.PackageId, result.Version, result.Revision, view.VersionStatusError, details, time.Now(), result.ValidationProcessId)
+						result.PackageId, result.Version, result.Revision, view.VersionStatusError, "Restart count exceeded limit", time.Now(), result.ValidationProcessId)
 					if err != nil {
 						return fmt.Errorf("failed to write the linted version of version lint task %s: %w", result.Id, err)
 					}

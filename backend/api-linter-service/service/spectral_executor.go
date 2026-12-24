@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/utils"
 	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/view"
 	log "github.com/sirupsen/logrus"
@@ -89,20 +91,26 @@ func (s *spectralExecutorImpl) LintLocalDoc(docPath string, rulesetPath string) 
 	if err != nil {
 		// in case of timeout err is "exit status 1", so need to distinguish context deadline explicitly
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			errStr := fmt.Sprintf("lint time exceeded limit(%v)", limit)
+			// TODO: discuss on review whether Spectral 10m timeout should be retriable (e.g. under K8s CPU throttling or slow external $ref)
+			details := fmt.Sprintf("exceeded %v", limit)
 			if stderr.String() != "" {
-				errStr += " | stderr: " + stderr.String()
+				details += " | stderr: " + stderr.String()
 			}
-			return "", calculationTime.Milliseconds(), errors.New(errStr)
+			return "", calculationTime.Milliseconds(), &exception.CustomError{
+				Status:  http.StatusGatewayTimeout,
+				Code:    exception.SpectralLintTimeout,
+				Message: exception.SpectralLintTimeoutMsg,
+				Debug:   details,
+			}
 		}
 
 		//spectral process exits with status 1 if validation contains at least one error...
 		if err.Error() != "exit status 1" {
-			errStr := err.Error()
+			execErr := err
 			if stderr.String() != "" {
-				errStr += " | stderr: " + stderr.String()
+				execErr = fmt.Errorf("%w | stderr: %s", err, stderr.String())
 			}
-			return "", calculationTime.Milliseconds(), fmt.Errorf("failed to get Spectral report: %v", errStr)
+			return "", calculationTime.Milliseconds(), fmt.Errorf("failed to get Spectral report: %w", wrapLocalFSError(execErr, exception.SpectralExecutionError, exception.SpectralExecutionErrorMsg))
 		}
 	}
 

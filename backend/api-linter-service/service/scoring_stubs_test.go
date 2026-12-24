@@ -215,7 +215,7 @@ func (r *scoringTaskRepoStub) ownedLocked(taskId string, executorId string) *ent
 	return task
 }
 
-func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
+func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId string, executorId string, details string, errorKind view.ErrorKind, lastErrors *entity.ScoringAttemptErrors) (bool, error) {
 	r.mu.Lock()
 	if r.incCalls == nil {
 		r.incCalls = map[string]int{}
@@ -240,6 +240,7 @@ func (r *scoringTaskRepoStub) RecordAttemptFailure(ctx context.Context, taskId s
 	}
 	task.RestartCount++
 	task.Details = details
+	task.ErrorKind = errorKind
 	if lastErrors != nil {
 		copied := *lastErrors
 		task.LastAttemptErrors = &copied
@@ -321,7 +322,7 @@ func (r *scoringTaskRepoStub) UpdateQualityCheck(_ context.Context, task entity.
 	})
 }
 
-func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string) (bool, error) {
+func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
 	if r.beforeComplete != nil {
 		if err := r.beforeComplete(); err != nil {
 			return false, err
@@ -333,11 +334,12 @@ func (r *scoringTaskRepoStub) CompleteScoring(_ context.Context, task entity.Ver
 		row.ProcessDetails = score.ProcessDetails
 		owned.Status = view.TaskStatus(score.ProcessDetails.ProcessStatus)
 		owned.Details = details
+		owned.ErrorKind = errorKind
 		return nil
 	})
 }
 
-func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string) (bool, error) {
+func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.VersionScoringTask, score entity.VersionScore, details string, errorKind view.ErrorKind) (bool, error) {
 	return r.withOwnedScore(task, func(row *entity.VersionScore, owned *entity.VersionScoringTask) error {
 		if len(r.scoringFailedErrs) > 0 {
 			err := r.scoringFailedErrs[0]
@@ -349,6 +351,7 @@ func (r *scoringTaskRepoStub) ScoringFailed(_ context.Context, task entity.Versi
 		row.ProcessDetails = score.ProcessDetails
 		owned.Status = view.TaskStatusError
 		owned.Details = details
+		owned.ErrorKind = errorKind
 		return nil
 	})
 }

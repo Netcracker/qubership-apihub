@@ -2,12 +2,15 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/Netcracker/qubership-apihub/backend/api-linter-service/exception"
 	"gopkg.in/resty.v1"
 )
 
@@ -47,8 +50,8 @@ func TestGetAvailableRolesNon200Statuses(t *testing.T) {
 				if err == nil {
 					t.Fatalf("err = nil, want an error carrying status %d", tc.status)
 				}
-				if !strings.Contains(err.Error(), tc.errPart) {
-					t.Fatalf("err = %v, want it to mention status %s", err, tc.errPart)
+				if !strings.Contains(exception.FormatErrorWithDebug(err), tc.errPart) {
+					t.Fatalf("err = %s, want debug details to mention status %s", exception.FormatErrorWithDebug(err), tc.errPart)
 				}
 			} else {
 				if err != nil {
@@ -174,10 +177,45 @@ func TestGetRsaPublicKeyUnexpectedStatusIsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("err = nil, want an error carrying status 500")
 	}
-	if !strings.Contains(err.Error(), "500") {
-		t.Fatalf("err = %v, want it to mention status 500", err)
+	if !strings.Contains(exception.FormatErrorWithDebug(err), "500") {
+		t.Fatalf("err = %s, want debug details to mention status 500", exception.FormatErrorWithDebug(err))
 	}
 	if key != nil {
 		t.Fatalf("key = %+v, want nil", key)
+	}
+}
+
+func TestApihubClientRedirectPolicy(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/same-host/api/v1/system/info":
+			http.Redirect(w, r, "/api/v1/system/info", http.StatusFound)
+		case "/other-host/api/v1/system/info":
+			_, port, _ := net.SplitHostPort(r.Host)
+			http.Redirect(w, r, "http://"+net.JoinHostPort("localhost", port)+"/api/v1/system/info", http.StatusFound)
+		case "/api/v1/system/info":
+			fmt.Fprint(w, `{}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	sameHostClient, err := NewApihubClient(srv.URL+"/same-host", "token")
+	if err != nil {
+		t.Fatalf("NewApihubClient() err = %v", err)
+	}
+	if _, err := sameHostClient.GetSystemInfo(context.Background()); err != nil {
+		t.Fatalf("redirect to the same host: err = %s, want nil", exception.FormatErrorWithDebug(err))
+	}
+
+	otherHostClient, err := NewApihubClient(srv.URL+"/other-host", "token")
+	if err != nil {
+		t.Fatalf("NewApihubClient() err = %v", err)
+	}
+	_, err = otherHostClient.GetSystemInfo(context.Background())
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) || customErr.Code != exception.ApihubRequestFailed || customErr.Retriable {
+		t.Fatalf("redirect to another host: err = %s, want not retriable %s", exception.FormatErrorWithDebug(err), exception.ApihubRequestFailed)
 	}
 }

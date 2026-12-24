@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -107,6 +109,7 @@ func (d docTaskProcessorImpl) runWorkerLoop(workerExecutorId string, linters ...
 		}
 		running.Store(true)
 		utils.SafeAsync(func() {
+			defer running.Store(false)
 			for {
 				moreWork := d.processTask(workerExecutorId, linters...)
 				if !moreWork {
@@ -114,7 +117,6 @@ func (d docTaskProcessorImpl) runWorkerLoop(workerExecutorId string, linters ...
 				}
 				log.Tracef("docTaskProcessorImpl: keep on running")
 			}
-			running.Store(false)
 		})
 	}
 }
@@ -132,8 +134,8 @@ func (d docTaskProcessorImpl) processTask(workerExecutorId string, linters ...vi
 	return false
 }
 
-func (d docTaskProcessorImpl) handleError(ctx context.Context, task entity.DocumentLintTask, err error, lintTimeMs int64) {
-	log.Infof("Doc task %s failed with error: %s", task.Id, err)
+func (d docTaskProcessorImpl) handleError(ctx context.Context, task entity.DocumentLintTask, taskErr error, lintTimeMs int64) {
+	log.Infof("Doc task %s failed with error: %s", task.Id, exception.FormatErrorWithDebug(taskErr))
 
 	docEnt := entity.LintedDocument{
 		PackageId:         task.PackageId,
@@ -145,11 +147,11 @@ func (d docTaskProcessorImpl) handleError(ctx context.Context, task entity.Docum
 		RulesetId:         task.RulesetId,
 		DataHash:          "", // set to empty string because in some error cases it is not available
 		LintStatus:        view.StatusError,
-		LintDetails:       err.Error(),
+		LintDetails:       taskErr.Error(),
 	}
 
-	saved, err := d.docResultRepository.SaveLintResult(ctx, task.VersionLintTaskId, task.Id, view.StatusError, err.Error(),
-		lintTimeMs, docEnt, nil, task.ExecutorId)
+	saved, err := d.docResultRepository.SaveLintResult(ctx, task.VersionLintTaskId, task.Id, view.StatusError, exception.FormatErrorWithDebug(taskErr),
+		ClassifyError(taskErr), lintTimeMs, docEnt, nil, task.ExecutorId)
 	if err != nil {
 		log.Errorf("Handle error for doc task %s failed: unable to save lint result: %s", task.Id, err)
 		return
@@ -165,6 +167,17 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 	runningC := make(chan struct{})
 	defer func() {
 		close(runningC)
+	}()
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("Doc task %s failed with panic: %v\n%s", task.Id, r, debug.Stack())
+			d.handleError(ctx, task, &exception.CustomError{
+				Status:  http.StatusInternalServerError,
+				Code:    exception.ValidationInternalError,
+				Message: exception.ValidationInternalErrorMsg,
+				Debug:   fmt.Sprintf("panic: %v", r),
+			}, time.Since(start).Milliseconds())
+		}
 	}()
 
 	// Update last_active during long run
@@ -203,8 +216,24 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 		return
 	}
 
+	if data == nil {
+		d.handleError(ctx, task, &exception.CustomError{
+			Status:    http.StatusNotFound,
+			Code:      exception.ApihubResourceNotFound,
+			Message:   exception.ApihubResourceNotFoundMsg,
+			Debug:     fmt.Sprintf("document %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+			Retriable: true,
+		}, time.Since(start).Milliseconds())
+		return
+	}
+
 	if len(data) == 0 {
-		d.handleError(ctx, task, fmt.Errorf("document data is empty"), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, &exception.CustomError{
+			Status:  http.StatusInternalServerError,
+			Code:    exception.ValidationInternalError,
+			Message: exception.ValidationInternalErrorMsg,
+			Debug:   "document data is empty",
+		}, time.Since(start).Milliseconds())
 		return
 	}
 
@@ -226,7 +255,7 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 
 	tempDir := filepath.Join(os.TempDir(), task.Id)
 	if err := os.MkdirAll(tempDir, 0700); err != nil {
-		d.handleError(ctx, task, fmt.Errorf("error creating temp directory: %s", err), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, fmt.Errorf("error creating temp directory: %w", wrapLocalFSError(err, exception.ValidationInternalError, exception.ValidationInternalErrorMsg)), time.Since(start).Milliseconds())
 		return
 	}
 	defer os.RemoveAll(tempDir)
@@ -234,25 +263,35 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 	fileName := "file" + ext // Some linters (e.g. Spectral) have a problem with some characters is file names, so generating a safe one.
 	filePath := filepath.Join(tempDir, fileName)
 	if err := os.WriteFile(filePath, data, 0600); err != nil {
-		d.handleError(ctx, task, fmt.Errorf("error writing doc file: %s", err), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, fmt.Errorf("error writing doc file: %w", wrapLocalFSError(err, exception.ValidationInternalError, exception.ValidationInternalErrorMsg)), time.Since(start).Milliseconds())
 		return
 	}
 
 	rs, err := d.ruleSetRepository.GetRulesetWithData(ctx, task.RulesetId)
 	if err != nil {
-		d.handleError(ctx, task, fmt.Errorf("error getting ruleset: %s", err), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, fmt.Errorf("error getting ruleset: %w", wrapDBError(err)), time.Since(start).Milliseconds())
+		return
+	}
+	if rs == nil {
+		d.handleError(ctx, task, &exception.CustomError{
+			Status:  http.StatusInternalServerError,
+			Code:    exception.ValidationInternalError,
+			Message: exception.ValidationInternalErrorMsg,
+			Debug:   fmt.Sprintf("ruleset %s not found", task.RulesetId),
+		}, time.Since(start).Milliseconds())
 		return
 	}
 	rsExt := filepath.Ext(rs.FileName)
 	rulesetFileName := "ruleset" + rsExt // Some linters (e.g. Spectral) have a problem with some characters is file names, so generating a safe one.
 	rulesetPath := filepath.Join(tempDir, rulesetFileName)
 	if err := os.WriteFile(rulesetPath, rs.Data, 0600); err != nil {
-		d.handleError(ctx, task, fmt.Errorf("error writing ruleset file: %s", err), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, fmt.Errorf("error writing ruleset file: %w", wrapLocalFSError(err, exception.ValidationInternalError, exception.ValidationInternalErrorMsg)), time.Since(start).Milliseconds())
 		return
 	}
 
 	status := view.StatusSuccess
 	details := ""
+	var taskErr error
 	var result []byte
 	var report []interface{}
 	var summary view.SpectralResultSummary
@@ -271,14 +310,14 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 		resultPath, calcTimeMs, err = d.spectralExecutor.LintLocalDoc(filePath, rulesetPath)
 		if err != nil {
 			status = view.StatusError
-			details = fmt.Sprintf("error linting doc with spectral: %s", err)
+			taskErr = fmt.Errorf("error linting doc with spectral: %w", err)
 		}
 
 		if status == view.StatusSuccess {
 			result, err = os.ReadFile(resultPath)
 			if err != nil {
 				status = view.StatusError
-				details = fmt.Sprintf("error reading result file: %s", err)
+				taskErr = fmt.Errorf("error reading result file: %w", wrapLocalFSError(err, exception.SpectralExecutionError, exception.SpectralExecutionErrorMsg))
 			}
 			log.Tracef("result file size is %d bytes", len(result))
 		}
@@ -287,7 +326,13 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			err = json.Unmarshal(result, &report)
 			if err != nil {
 				status = view.StatusError
-				details = fmt.Sprintf("error unmarshalling result: %s", err)
+				var unmarshalErr error = &exception.CustomError{
+					Status:  http.StatusInternalServerError,
+					Code:    exception.SpectralExecutionError,
+					Message: exception.SpectralExecutionErrorMsg,
+					Debug:   err.Error(),
+				}
+				taskErr = fmt.Errorf("error unmarshalling result: %w", unmarshalErr)
 			}
 		}
 
@@ -297,18 +342,24 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			sumJson, err := json.Marshal(summary)
 			if err != nil {
 				status = view.StatusError
-				details = fmt.Sprintf("error marshaling summary: %s", err)
+				taskErr = &exception.CustomError{
+					Status:  http.StatusInternalServerError,
+					Code:    exception.ValidationInternalError,
+					Message: exception.ValidationInternalErrorMsg,
+					Debug:   fmt.Sprintf("error marshaling summary: %s", err),
+				}
 			} else {
 				err = json.Unmarshal(sumJson, &sumAsMap)
 				if err != nil {
 					status = view.StatusError
-					details = fmt.Sprintf("error unmarshaling summary: %s", err)
+					taskErr = &exception.CustomError{
+						Status:  http.StatusInternalServerError,
+						Code:    exception.ValidationInternalError,
+						Message: exception.ValidationInternalErrorMsg,
+						Debug:   fmt.Sprintf("error unmarshaling summary: %s", err),
+					}
 				}
 			}
-		}
-
-		if details != "" {
-			logDetails = fmt.Sprintf("details = %s, ", details)
 		}
 
 		LinterVersion = d.spectralExecutor.GetLinterVersion()
@@ -319,7 +370,16 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 		doc, err := d.cl.GetDocumentDetails(ctx, task.PackageId, fmt.Sprintf("%s@%d", task.Version, task.Revision), task.FileSlug)
 		if err != nil {
 			status = view.StatusError
-			details = fmt.Sprintf("error getting document details: %s", err)
+			taskErr = fmt.Errorf("error getting document details: %w", err)
+		} else if doc == nil {
+			status = view.StatusError
+			taskErr = &exception.CustomError{
+				Status:    http.StatusNotFound,
+				Code:      exception.ApihubResourceNotFound,
+				Message:   exception.ApihubResourceNotFoundMsg,
+				Debug:     fmt.Sprintf("document details for %s not found for package %s, version %s@%d", task.FileSlug, task.PackageId, task.Version, task.Revision),
+				Retriable: true,
+			}
 		}
 
 		var rulesetData view.AiRuleset
@@ -328,7 +388,12 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			err = yaml.Unmarshal(rs.Data, &rulesetData)
 			if err != nil {
 				status = view.StatusError
-				details = fmt.Sprintf("failed to unmarshal AI ruleset: %s", err)
+				taskErr = &exception.CustomError{
+					Status:  http.StatusInternalServerError,
+					Code:    exception.ValidationInternalError,
+					Message: exception.ValidationInternalErrorMsg,
+					Debug:   fmt.Sprintf("failed to unmarshal AI ruleset: %s", err),
+				}
 			}
 		}
 
@@ -339,7 +404,7 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			issues, calcTimeMs, err = d.lintDocumentWithAi(ctx, task, doc.Operations, rulesetData)
 			if err != nil {
 				status = view.StatusError
-				details = err.Error()
+				taskErr = err
 			}
 		}
 
@@ -360,29 +425,49 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			sumJson, err := json.Marshal(summary)
 			if err != nil {
 				status = view.StatusError
-				details = fmt.Sprintf("error marshaling summary: %s", err)
+				taskErr = &exception.CustomError{
+					Status:  http.StatusInternalServerError,
+					Code:    exception.ValidationInternalError,
+					Message: exception.ValidationInternalErrorMsg,
+					Debug:   fmt.Sprintf("error marshaling summary: %s", err),
+				}
 			} else {
 				err = json.Unmarshal(sumJson, &sumAsMap)
 				if err != nil {
 					status = view.StatusError
-					details = fmt.Sprintf("error unmarshaling summary: %s", err)
+					taskErr = &exception.CustomError{
+						Status:  http.StatusInternalServerError,
+						Code:    exception.ValidationInternalError,
+						Message: exception.ValidationInternalErrorMsg,
+						Debug:   fmt.Sprintf("error unmarshaling summary: %s", err),
+					}
 				}
 			}
 		}
 
-		if details != "" {
-			logDetails = fmt.Sprintf("details = %s, ", details)
-		}
-
 		LinterVersion = d.aiOasExecutor.GetLinterVersion()
 
-		issuesB, err := json.Marshal(issues)
-		if err != nil {
-			status = view.StatusError
-			details = fmt.Sprintf("error marshaling issues: %s", err)
+		if status == view.StatusSuccess {
+			issuesB, err := json.Marshal(issues)
+			if err != nil {
+				status = view.StatusError
+				taskErr = &exception.CustomError{
+					Status:  http.StatusInternalServerError,
+					Code:    exception.ValidationInternalError,
+					Message: exception.ValidationInternalErrorMsg,
+					Debug:   fmt.Sprintf("error marshaling issues: %s", err),
+				}
+			} else {
+				result = issuesB
+			}
 		}
+	}
 
-		result = issuesB
+	var taskDetails string
+	if taskErr != nil {
+		details = taskErr.Error()
+		taskDetails = exception.FormatErrorWithDebug(taskErr)
+		logDetails = fmt.Sprintf("details = %s, ", taskDetails)
 	}
 
 	if LinterVersion != "" { // if lint was performed
@@ -419,16 +504,21 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			}
 		}
 
-		saved, err := d.docResultRepository.SaveLintResult(context.Background(), task.VersionLintTaskId, task.Id, status, details, calcTimeMs, docEnt, lintFileResult, task.ExecutorId)
+		saved, err := d.docResultRepository.SaveLintResult(context.Background(), task.VersionLintTaskId, task.Id, status, taskDetails, ClassifyError(taskErr), calcTimeMs, docEnt, lintFileResult, task.ExecutorId)
 		if err != nil {
-			d.handleError(ctx, task, fmt.Errorf("failed to save lint result with error: %s", err), time.Since(start).Milliseconds())
+			d.handleError(ctx, task, fmt.Errorf("failed to save lint result with error: %w", wrapDBError(err)), time.Since(start).Milliseconds())
 			return
 		}
 		if !saved {
 			log.Infof("Doc task %s is closed without a result: version lint task %s is already finished", task.Id, task.VersionLintTaskId)
 		}
 	} else {
-		d.handleError(ctx, task, fmt.Errorf("selected linter %s is not supported", task.Linter), time.Since(start).Milliseconds())
+		d.handleError(ctx, task, &exception.CustomError{
+			Status:  http.StatusInternalServerError,
+			Code:    exception.ValidationInternalError,
+			Message: exception.ValidationInternalErrorMsg,
+			Debug:   fmt.Sprintf("selected linter %s is not supported", task.Linter),
+		}, time.Since(start).Milliseconds())
 		return
 	}
 }
@@ -439,6 +529,7 @@ func (d docTaskProcessorImpl) lintDocumentWithAi(ctx context.Context, task entit
 	operationIssues := make([][]issueWithResolvedPath, len(operations))
 	operationStats := make([][]entity.AiLintOperationStats, len(operations))
 	lintStart := time.Now()
+	// TODO: consider limiting errgroup concurrency with g.SetLimit
 	g, gCtx := errgroup.WithContext(ctx)
 	for i, op := range operations {
 		g.Go(func() error {
@@ -575,9 +666,9 @@ func (d docTaskProcessorImpl) saveLintResultFromCache(ctx context.Context, task 
 		Summary:       cached.Summary,
 	}
 
-	saved, err := d.docResultRepository.SaveLintResult(ctx, task.VersionLintTaskId, task.Id, view.StatusSuccess, "", lintTimeMs, docEnt, lintFileResult, task.ExecutorId)
+	saved, err := d.docResultRepository.SaveLintResult(ctx, task.VersionLintTaskId, task.Id, view.StatusSuccess, "", "", lintTimeMs, docEnt, lintFileResult, task.ExecutorId)
 	if err != nil {
-		log.Errorf("Failed to save cached lint result for task %s: %s", task.Id, err)
+		d.handleError(ctx, task, fmt.Errorf("failed to save cached lint result: %w", wrapDBError(err)), lintTimeMs)
 		return
 	}
 	if !saved {
