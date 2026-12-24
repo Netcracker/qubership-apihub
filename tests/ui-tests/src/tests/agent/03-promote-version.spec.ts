@@ -3,13 +3,11 @@ import { expect } from '@services/expect-decorator'
 import {
   AGENT_ERROR_STATUS_ICON,
   AGENT_SUCCESS_STATUS_ICON,
-  AGENT_WARNING_STATUS_ICON,
   COMPLETE_PUBLISH_STATUS,
   DRAFT_VERSION_STATUS_TITLE,
 } from '@shared/entities'
 import {
   BACKWARD_INCOMPATIBLE_MSG,
-  BASELINE_VERSION_NOT_FOUND_MSG,
   INCORRECT_RELEASE_VERSION_FORMAT_MSG,
   SUCCESS_STEP_STATUS,
 } from '@agent/entities'
@@ -113,8 +111,8 @@ test.describe('05. Promote Version', () => {
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.nonBreakingChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.annotationChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.unclassifiedChanges).toHaveText('1')
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveText(BASELINE_VERSION_NOT_FOUND_MSG)
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveIcon(AGENT_WARNING_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveText(BACKWARD_INCOMPATIBLE_MSG)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveIcon(AGENT_ERROR_STATUS_ICON)
       })
 
       await test.step('Check changes tooltips on the changes summary', async () => {
