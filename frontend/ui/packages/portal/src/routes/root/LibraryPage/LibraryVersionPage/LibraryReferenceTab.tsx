@@ -4,7 +4,6 @@ import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Path, useSearchParams } from 'react-router'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { RichFiltersLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/RichFiltersLayout'
 import { ListBox } from '@netcracker/qubership-apihub-ui-shared/components/Panels/ListBox'
@@ -33,6 +32,7 @@ import { toLibraryClassListItems } from './javaapi/libraryClassDocument'
 import { JAVA_CLASS_SEARCH_PARAM } from './javaapi/useSelectedJavaClass'
 import { useLibraryClassPages } from './useLibraryClasses'
 import { useLibraryClassDetails } from './useLibraryJavaClass'
+import type { LibraryClassListItem } from './javaapi/libraryClassListItem'
 
 const VIEW_OPTIONS = [
   { icon: <MenuOutlinedIcon fontSize="small" />, value: LIST_OPERATIONS_VIEW_MODE, tooltip: 'List view' },
@@ -47,11 +47,11 @@ type LibraryReferenceBodyProps = Readonly<{
   isLoading: boolean
   error: Error | null
   viewMode: Key
-  classes: ReadonlyArray<JavaApiClassListItem>
+  classes: ReadonlyArray<LibraryClassListItem>
   fetchNextPage: () => void
   hasNextPage: boolean | undefined
   isNextPageFetching: boolean
-  prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+  prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
   previewSize: number
   onResize: ResizeCallback
   maxPreviewWidth: number
@@ -122,7 +122,7 @@ export const LibraryReferenceTab: FC<LibraryReferenceTabProps> = memo(({ version
   }, [resetFilters, setSearchParams])
 
   const prepareLinkFn = useCallback(
-    (javaClass: JavaApiClassListItem) =>
+    (javaClass: LibraryClassListItem) =>
       getJavaReferenceLink(version.libraryId, version.version, javaClass.className, javaType),
     [version.libraryId, version.version, javaType],
   )

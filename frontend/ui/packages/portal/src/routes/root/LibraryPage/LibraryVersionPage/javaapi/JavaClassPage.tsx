@@ -65,7 +65,7 @@ const JavaClassComparePage: FC = () => {
     previousLibraryId,
     previousVersion,
   })
-  const javaClass = data?.javaClass
+  const hasClass = data?.hasClass
   const classKey = useMemo(() => ({ className }), [className])
   const rawData = data?.raw
   const [viewMode, setViewMode] = useSpecViewMode(DOC_SPEC_VIEW_MODE)
@@ -133,7 +133,7 @@ const JavaClassComparePage: FC = () => {
               />
             </ToolbarHeaderRow>
           }
-          action={!isLoading && !error && !!javaClass && (
+          action={!isLoading && !error && hasClass && (
             <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
           )}
         />
@@ -172,7 +172,7 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
   if (!data) {
     return <Alert severity="info">Class details are not available for this version yet</Alert>
   }
-  if (!data.javaClass) {
+  if (!data.hasClass) {
     return <Alert severity="info">Java type not found.</Alert>
   }
   if (viewMode === RAW_SPEC_VIEW_MODE) {

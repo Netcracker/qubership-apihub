@@ -1,4 +1,3 @@
-import type { JavaApiChangeRow } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type {
   ANNOTATION_CHANGE_SEVERITY,
   BREAKING_CHANGE_SEVERITY,
@@ -307,7 +306,35 @@ export type LibraryChangeSeverity =
   | typeof NON_BREAKING_CHANGE_SEVERITY
   | typeof ANNOTATION_CHANGE_SEVERITY
 
-export type LibraryChangeDto = JavaApiChangeRow
+export type LibraryChangeDetailsDto = Readonly<{
+  elementType: string
+  member?: string
+  name?: string
+  type?: string
+  enumConstant?: boolean
+  modifiers?: readonly JavaModifier[]
+  deprecated?: boolean
+  superclass?: string
+  interfaces?: readonly string[]
+  changeTypes?: readonly string[]
+  status?: string
+  binaryCompatible?: boolean
+  sourceCompatible?: boolean
+  breaking?: boolean
+  semver?: string
+  details?: string
+}>
+
+export type LibraryChangeDto = Readonly<{
+  changeId: string
+  classId: string
+  kind?: string
+  methodId?: string
+  changeType: LibraryChangeType
+  severity?: string
+  description?: string
+  details: LibraryChangeDetailsDto
+}>
 
 export type LibraryNestedClassChangeDto = Readonly<{
   classId: string

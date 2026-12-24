@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
-import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
@@ -43,7 +42,7 @@ type LibraryJavaClassRaw = {
 
 type LibraryJavaClassData = {
   document: LibraryJavaApiDocumentDto
-  javaClass: JavaApiClassListItem | undefined
+  hasClass: boolean
   raw: LibraryJavaClassRaw
 }
 
@@ -179,12 +178,10 @@ function buildLibraryJavaClassData(
     return undefined
   }
   if (kind === 'report') {
-    const document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
+    const rows = toClassReportRows(details)
     return {
-      document: document,
-      javaClass: new JavaApiClassListBuilder({ source: document })
-        .build()
-        .find((item: JavaApiClassListItem) => item.className === className),
+      document: toJavaApiDocument(rows, toClassTypeRefs(details)),
+      hasClass: rows.some(row => row.className === className),
       raw: { class: details },
     }
   }
@@ -198,12 +195,10 @@ function buildLibraryJavaClassData(
   if (!details && !changes.length && !nestedChanges.length) {
     return null
   }
-  const document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
+  const rows = toDiffRows(details ?? undefined, changes, nestedChanges)
   return {
-    document: document,
-    javaClass: new JavaApiClassListBuilder({ source: document })
-      .build()
-      .find((item: JavaApiClassListItem) => item.className === className),
+    document: toJavaApiDocument(rows, toClassTypeRefs(details)),
+    hasClass: rows.some(row => row.className === className),
     raw: { class: details, changes: changes, nestedChanges: nestedChanges },
   }
 }

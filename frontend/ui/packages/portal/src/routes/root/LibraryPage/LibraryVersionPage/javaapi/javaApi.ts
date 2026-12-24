@@ -1,4 +1,4 @@
-import type { JavaApiClassListItem, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 import {
   ANNOTATION_CHANGE_SEVERITY,
   BREAKING_CHANGE_SEVERITY,
@@ -16,6 +16,7 @@ import {
 
 import { LIBRARY_CLASS_TYPE_KINDS } from './libraryClassPresentation'
 import { JAVA_CLASS_SEARCH_PARAM } from './useSelectedJavaClass'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 export const JAVA_TYPE_FILTER_SEARCH_PARAM = 'javaType'
 export const JAVA_DOCUMENT_SEARCH_PARAM = 'document'
@@ -69,7 +70,7 @@ export function parseJavaTypeFilter(raw: string | null): JavaTypeFilterValue | u
   return JAVA_TYPE_FILTER_OPTIONS.find(option => option === raw)
 }
 
-export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCounts'], separator: string): string {
+export function formatMemberCounts(counts: LibraryClassListItem['memberKindCounts'], separator: string): string {
   const parts = MEMBER_KIND_TITLES
     .filter(([kind]) => counts[kind] > 0)
     .map(([kind, one, many]) => `${counts[kind]} ${counts[kind] === 1 ? one : many}`)
@@ -83,10 +84,10 @@ export function toLibraryClassKinds(javaType: JavaTypeFilterValue | undefined): 
 }
 
 export function filterJavaClasses(
-  classes: ReadonlyArray<JavaApiClassListItem>,
+  classes: ReadonlyArray<LibraryClassListItem>,
   searchValue: string,
   javaType: JavaTypeFilterValue | undefined,
-): JavaApiClassListItem[] {
+): LibraryClassListItem[] {
   const phrase = searchValue.trim().toLowerCase().replaceAll('$', '.')
   // people type `Outer.Inner`, the binary name is `org.example.Outer$Inner`; normalize both sides
   return classes.filter(({ className, typeKind }) =>
@@ -96,7 +97,7 @@ export function filterJavaClasses(
 }
 
 export function isJavaReferenceTargetHidden(
-  target: JavaApiClassListItem | undefined,
+  target: LibraryClassListItem | undefined,
   searchValue: string,
   javaType: JavaTypeFilterValue | undefined,
 ): boolean {

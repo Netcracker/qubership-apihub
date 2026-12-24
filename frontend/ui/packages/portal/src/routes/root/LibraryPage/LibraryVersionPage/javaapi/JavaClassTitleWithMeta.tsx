@@ -2,15 +2,18 @@ import { Box, Link, styled, Typography } from '@mui/material'
 import { type FC, memo } from 'react'
 import { NavLink, type Path } from 'react-router'
 
-import { type JavaApiClassListItem, type JavaApiModifier, JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
+import { JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DeprecatedBadge } from '@netcracker/qubership-apihub-ui-shared/components/Operations/DeprecatedBadge'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 
+import type { JavaModifier } from '@portal/entities/libraries'
+
 import { JavaModifierChip } from './JavaModifierChip'
 import { JavaPackageChip } from './JavaPackageChip'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 type JavaClassTitleWithMetaProps = Readonly<{
-  javaClass: JavaApiClassListItem
+  javaClass: LibraryClassListItem
   link?: Partial<Path>
   onLinkClick?: () => void
   onlyTitle?: boolean
@@ -53,7 +56,7 @@ export const JavaClassTitleWithMeta: FC<JavaClassTitleWithMetaProps> = memo<Java
           {!!modifiers?.length && (
             <OverflowTooltip title={modifiers.join(' ')}>
               <ModifiersRow>
-                {modifiers.map((modifier: JavaApiModifier) => (
+                {modifiers.map((modifier: JavaModifier) => (
                   <JavaModifierChip key={modifier} label={modifier} data-testid="JavaClassModifierChip" />
                 ))}
               </ModifiersRow>

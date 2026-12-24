@@ -2,7 +2,6 @@ import { Alert } from '@mui/material'
 import { type FC, memo, useMemo, useState } from 'react'
 
 import {
-  type JavaApiClassListItem,
   type JavaApiNavigationLinkBuilder,
   JavaClassViewer,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
@@ -21,12 +20,13 @@ import { ViewerBox, ViewerScrollBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 import { JavaClassViewModeToggler } from './JavaClassViewModeToggler'
 import { toLibraryClassListItems } from './libraryClassDocument'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 type JavaClassPreviewProps = Readonly<{
   libraryId: Key
   version: string
   className: string | undefined
-  javaClass: JavaApiClassListItem | undefined
+  javaClass: LibraryClassListItem | undefined
   navigationLinkBuilder: JavaApiNavigationLinkBuilder
   maxWidthHeaderToolbar: number
 }>
@@ -64,7 +64,7 @@ export const JavaClassPreview: FC<JavaClassPreviewProps> = memo<JavaClassPreview
           javaClass={titleClass}
         />
       )}
-      action={!isLoading && !error && !!data?.javaClass && (
+      action={!isLoading && !error && data?.hasClass && (
         <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
       )}
       isLoading={!!className && isLoading}

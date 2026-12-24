@@ -57,11 +57,7 @@ jest.mock('./libraryClassDocument', () => ({ toLibraryClassListItems: () => [] }
 
 const VALID_DATA: NonNullable<ReturnType<typeof useLibraryJavaClass>['data']> = {
   document: { artifacts: [] },
-  javaClass: {
-    className: 'example.Order', displayName: 'Order', packageName: 'example', typeKind: 'CLASS',
-    memberCount: 0, memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
-    changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 }, changes: [], elements: [],
-  },
+  hasClass: true,
   raw: { class: null },
 }
 
@@ -91,7 +87,7 @@ describe('Java class view actions', () => {
   // The full page and preview expose the view toggler only for usable class content, including removed classes.
   test.each([
     ['error', { data: VALID_DATA, error: new Error('Request failed'), isLoading: false }, false],
-    ['missing type', { data: { ...VALID_DATA, javaClass: undefined }, error: null, isLoading: false }, false],
+    ['missing type', { data: { ...VALID_DATA, hasClass: false }, error: null, isLoading: false }, false],
     ['unavailable', { data: null, error: null, isLoading: false }, false],
     ['removed class', { data: VALID_DATA, error: null, isLoading: false }, true],
   ] as const)('sets view toggler visibility for %s based on usable content', (_state, result, visible) => {

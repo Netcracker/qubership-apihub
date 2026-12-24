@@ -1,11 +1,9 @@
-import {
-  type JavaApiClassListItem,
-  type JavaApiTypeKind,
-} from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import type {
-  JavaModifier,
+  LibraryChangeDetailsDto,
   LibraryChangeDto,
+  LibraryChangeSeverity,
   LibraryClassDetailsDto,
   LibraryClassDto,
   LibraryFieldDto,
@@ -15,6 +13,7 @@ import type {
   LibraryTypeLinkDto,
 } from '@portal/entities/libraries'
 
+import type { LibraryClassListItem } from './libraryClassListItem'
 import { LIBRARY_CLASS_TYPE_KINDS, splitLibraryClassName } from './libraryClassPresentation'
 
 type JdiffTypeRef = Readonly<{
@@ -23,26 +22,22 @@ type JdiffTypeRef = Readonly<{
   typeKind?: JavaApiTypeKind
 }>
 
-type JdiffRow = Readonly<{
-  className: string
-  elementType: string
-  status: string
-  member?: string
-  name?: string
-  type?: string
-  enumConstant?: boolean
-  changeTypes: readonly string[]
-  details?: string
-  breaking: boolean
-  severity?: LibraryNestedClassChangeDto['severity']
-  binaryCompatible?: boolean
-  sourceCompatible?: boolean
-  semver?: string
-  modifiers?: readonly JavaModifier[]
-  superclass?: string
-  interfaces?: readonly string[]
-  deprecated?: boolean
-}>
+type JdiffRow =
+  & Omit<LibraryChangeDetailsDto, 'status' | 'changeTypes' | 'breaking'>
+  & Readonly<{
+    className: string
+    status: string
+    changeTypes: readonly string[]
+    breaking: boolean
+    severity?: LibraryChangeSeverity
+  }>
+
+type JdiffChangeRow = JdiffRow & Readonly<{ severity: LibraryChangeSeverity }>
+type ReportableLibraryChange = Readonly<{ row: JdiffChangeRow; methodId?: string }>
+
+const SEVERITY_PRIORITY: Record<LibraryChangeSeverity, number> = { breaking: 3, 'non-breaking': 2, annotation: 1 }
+const STATUS_PRIORITY: Record<string, number> = { REMOVED: 4, NEW: 3, MODIFIED: 2, UNCHANGED: 1 }
+const SEMVER_PRIORITY: Record<string, number> = { MAJOR: 4, MINOR: 3, PATCH: 2, NONE: 1 }
 
 const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['status'], string>> = {
   added: 'NEW',
@@ -174,7 +169,7 @@ function toEnclosingClassId(classId: string): string | undefined {
   return separator > 0 && classId[separator - 1] !== '.' ? classId.slice(0, separator) : undefined
 }
 
-export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): JavaApiClassListItem[] {
+export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): LibraryClassListItem[] {
   return classes.map(cls => ({
     className: cls.classId,
     ...splitLibraryClassName(cls.classId),
@@ -185,7 +180,6 @@ export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): Ja
     memberCount: cls.fieldCount + cls.constructorCount + cls.methodCount,
     changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
     changes: [],
-    elements: [],
   }))
 }
 
@@ -194,26 +188,43 @@ export function toDiffRows(
   changes: readonly LibraryChangeDto[],
   nestedChanges: readonly LibraryNestedClassChangeDto[] = [],
 ): JdiffRow[] {
-  const rows = current ? [toJdiffTypeRow(current), ...toJdiffClassMemberRows(current)] : []
-  const inventoryByKey = new Map(rows.map(row => [toJdiffRowKey(row), row]))
+  const rows = toClassReportRows(current ?? null)
+  const inventoryCount = rows.length
   const indices = new Map(rows.map((row, index) => [toJdiffRowKey(row), index]))
-  changes.forEach(change => {
-    const row = toJdiffChangeRow(change)
+  const methodIndices = new Map<string, number>()
+  current?.constructors.forEach(method => indexInventoryMethod(method, 'CONSTRUCTOR', indices, methodIndices))
+  current?.methods.forEach(method => indexInventoryMethod(method, 'METHOD', indices, methodIndices))
+  const changesByIndex = new Map<number, JdiffChangeRow[]>()
+  toReportableLibraryChangeRows(changes).forEach(({ row, methodId }) => {
     const key = toJdiffRowKey(row)
-    const index = indices.get(key)
-    if (index === undefined) {
-      indices.set(key, rows.length)
-      rows.push(row)
-    } else {
-      const inventoryRow = inventoryByKey.get(key)
-      rows[index] = row.status === 'REMOVED' || !inventoryRow ? row : mergeDiffRow(inventoryRow, row)
+    const methodKey = getMethodKey(row, methodId)
+    const matchingMethod = methodKey === undefined ? undefined : methodIndices.get(methodKey)
+    const index = matchingMethod ?? indices.get(key) ?? rows.length
+    indices.set(key, index)
+    if (methodKey) {
+      methodIndices.set(methodKey, index)
     }
+    const declarationChanges = changesByIndex.get(index)
+    if (declarationChanges) {
+      declarationChanges.push(row)
+      return
+    }
+    changesByIndex.set(index, [row])
+    if (index === rows.length) {
+      rows.push(row)
+    }
+  })
+  changesByIndex.forEach((declarationChanges, index) => {
+    const change = mergeDeclarationChanges(declarationChanges)
+    rows[index] = change.status === 'REMOVED' || index >= inventoryCount
+      ? change
+      : mergeDiffRow(rows[index], change)
   })
   // Without class details and without a class row, the change rows' kind is all the page knows about the class
   if (!current) {
-    const change = changes.find(change => change.kind && Object.hasOwn(LIBRARY_CLASS_TYPE_KINDS, change.kind))
-    if (change) {
-      const elementType = LIBRARY_CLASS_TYPE_KINDS[change.kind as LibraryClassDto['kind']]
+    const change = changes.find(change => getTypeKind(change.kind) !== undefined)
+    const elementType = getTypeKind(change?.kind)
+    if (change && elementType) {
       const row: JdiffRow = {
         className: change.classId,
         elementType: elementType,
@@ -238,32 +249,50 @@ export function toDiffRows(
       severity: change.severity,
     }
     const key = toJdiffRowKey(row)
-    if (indices.has(key)) {
-      return
+    const index = indices.get(key)
+    if (index === undefined) {
+      indices.set(key, rows.length)
+      rows.push(row)
+    } else if (!changesByIndex.has(index) && rows[index].status === 'UNCHANGED' && row.className !== current?.classId) {
+      rows[index] = row
     }
-    indices.set(key, rows.length)
-    rows.push(row)
   })
   return rows
 }
 
-export function toJdiffChangeRow(row: LibraryChangeDto): JdiffRow {
-  const changeTypes = row.details.changeTypes ?? []
-  const kind = Object.entries(LIBRARY_CLASS_TYPE_KINDS).find(([kind]) => kind === row.kind)?.[1]
-  const elementType = !row.details.member && row.details.elementType === 'CLASS' && kind
+export function toJdiffChangeRow(row: LibraryChangeDto): JdiffChangeRow {
+  const codes = row.details.changeTypes ?? []
+  const changeTypes = row.changeType === 'deprecated' && codes.length === 0 ? ['ANNOTATION_DEPRECATED_ADDED'] : codes
+  const kind = getTypeKind(row.kind)
+  const elementType = !row.details.member?.trim() && row.details.elementType === 'CLASS' && kind
     ? kind
     : row.details.elementType
+  const severity = getChangeSeverity(row, changeTypes)
   return {
     ...row.details,
     elementType: elementType,
     className: row.classId,
-    status: row.details.status ?? CHANGE_TYPE_STATUSES[row.changeType],
-    changeTypes: row.changeType === 'deprecated' && changeTypes.length === 0
-      ? ['ANNOTATION_DEPRECATED_ADDED']
-      : changeTypes,
-    breaking: row.severity === 'breaking',
-    severity: row.severity,
+    status: row.details.status?.trim() || CHANGE_TYPE_STATUSES[row.changeType],
+    changeTypes: changeTypes,
+    breaking: severity === 'breaking',
+    severity: severity,
   }
+}
+
+export function toReportableLibraryChangeRows(
+  changes: readonly LibraryChangeDto[],
+): ReportableLibraryChange[] {
+  const seen = new Set<string>()
+  return changes.flatMap(change => {
+    if (seen.has(change.changeId)) {
+      return []
+    }
+    seen.add(change.changeId)
+    const row = toJdiffChangeRow(change)
+    const hasCodes = row.changeTypes.length > 0
+    const inherited = !row.member?.trim() && row.status === 'MODIFIED' && !hasCodes && !row.details?.trim()
+    return inherited || (row.status === 'UNCHANGED' && !hasCodes) ? [] : [{ row: row, methodId: change.methodId }]
+  })
 }
 
 export function toJavaApiDocument(
@@ -276,17 +305,17 @@ export function toJavaApiDocument(
 // a method keeps its key when only its return type changes: the backend's methodId uses the same erasure
 function toJdiffRowKey(row: JdiffRow): string {
   if (row.elementType === 'METHOD' || row.elementType === 'CONSTRUCTOR') {
-    return `${row.className}\0${erasedMethodId(row.member ?? '')}`
+    return `${row.className}\0${row.elementType}\0${normalizeErasedSignature(row.member ?? '')}`
   }
   if (row.elementType === 'FIELD') {
-    return `${row.className}\0FIELD\0${extractFieldName(row)}`
+    return `${row.className}\0FIELD\0${getJdiffFieldName(row)}`
   }
   return `${row.className}\0TYPE`
 }
 
-function extractFieldName(row: JdiffRow): string {
+export function getJdiffFieldName(row: Pick<JdiffRow, 'name' | 'member'>): string {
   if (row.name?.trim()) {
-    return row.name
+    return row.name.trim()
   }
   const member = (row.member ?? '').trim()
   const separator = member.lastIndexOf(' ')
@@ -327,13 +356,103 @@ function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
   }
 }
 
-function erasedMethodId(member: string): string {
-  const openParen = member.indexOf('(')
-  if (openParen < 0) {
-    return member
+export function parseJdiffExecutableSignature(member: string): { name: string; parameters: string } {
+  const open = member.indexOf('(')
+  const declaration = (open < 0 ? member : member.slice(0, open)).trim()
+  const name = declaration.split(/\s+/).at(-1) ?? ''
+  const close = member.lastIndexOf(')')
+  const parameters = open < 0 ? '' : member.slice(open + 1, close > open ? close : undefined).trim()
+  return { name: name, parameters: parameters }
+}
+
+function normalizeErasedSignature(member: string): string {
+  const { name, parameters } = parseJdiffExecutableSignature(member)
+  return `${name}(${parameters.replace(/\s*,\s*/g, ',')})`
+}
+
+function getMethodKey(row: Pick<JdiffRow, 'elementType' | 'className'>, methodId?: string): string | undefined {
+  if (methodId?.trim() && (row.elementType === 'METHOD' || row.elementType === 'CONSTRUCTOR')) {
+    return `${row.className}\0${row.elementType}\0${methodId.trim()}`
   }
-  const head = member.slice(0, openParen)
-  return head.slice(head.lastIndexOf(' ') + 1) + member.slice(openParen)
+  return undefined
+}
+
+function indexInventoryMethod(
+  method: LibraryMethodDto,
+  elementType: 'METHOD' | 'CONSTRUCTOR',
+  indices: ReadonlyMap<string, number>,
+  methodIndices: Map<string, number>,
+): void {
+  const row = toJdiffMemberRow(method, elementType)
+  const methodKey = getMethodKey(row, method.methodId)
+  const index = indices.get(toJdiffRowKey(row))
+  if (methodKey && index !== undefined) {
+    methodIndices.set(methodKey, index)
+  }
+}
+
+function getTypeKind(kind: string | undefined): JavaApiTypeKind | undefined {
+  const normalized = kind?.toLowerCase()
+  return Object.entries(LIBRARY_CLASS_TYPE_KINDS).find(([key]) => key === normalized)?.[1]
+}
+
+function getChangeSeverity(row: LibraryChangeDto, changeTypes: readonly string[]): LibraryChangeSeverity {
+  if (row.severity === 'breaking' || row.severity === 'non-breaking' || row.severity === 'annotation') {
+    return row.severity
+  }
+  if (row.details.breaking) {
+    return 'breaking'
+  }
+  return changeTypes.length > 0 && changeTypes.every(code => code.startsWith('ANNOTATION_'))
+    ? 'annotation'
+    : 'non-breaking'
+}
+
+function mergeDeclarationChanges(changes: readonly JdiffChangeRow[]): JdiffChangeRow {
+  if (changes.length === 1) {
+    return changes[0]
+  }
+  const merged = changes.reduce((first, second) => {
+    const primary = higherPriority(first.status, second.status, STATUS_PRIORITY) === first.status ? first : second
+    const secondary = primary === first ? second : first
+    const binaryCompatible = mergeCompatibility(first.binaryCompatible, second.binaryCompatible)
+    const sourceCompatible = mergeCompatibility(first.sourceCompatible, second.sourceCompatible)
+    const semver = higherPriority(first.semver, second.semver, SEMVER_PRIORITY)
+    const deprecated = first.deprecated || second.deprecated ? true : first.deprecated ?? second.deprecated
+    return {
+      ...mergeDiffRow(secondary, { ...primary, details: undefined }),
+      severity: higherPriority(first.severity, second.severity, SEVERITY_PRIORITY),
+      changeTypes: [...new Set([...first.changeTypes, ...second.changeTypes])],
+      breaking: first.breaking || second.breaking,
+      ...(deprecated !== undefined ? { deprecated: deprecated } : {}),
+      ...(binaryCompatible !== undefined ? { binaryCompatible: binaryCompatible } : {}),
+      ...(sourceCompatible !== undefined ? { sourceCompatible: sourceCompatible } : {}),
+      ...(semver !== undefined ? { semver: semver } : {}),
+    }
+  })
+  const details = [...new Set(changes.map(row => row.details?.trim()).filter(Boolean))].join('\n')
+  return details ? { ...merged, details: details } : merged
+}
+
+function higherPriority<T extends string>(first: T, second: T, priority: Record<string, number>): T
+function higherPriority<T extends string>(
+  first: T | undefined,
+  second: T | undefined,
+  priority: Record<string, number>,
+): T | undefined
+function higherPriority<T extends string>(
+  first: T | undefined,
+  second: T | undefined,
+  priority: Record<string, number>,
+): T | undefined {
+  if (first === undefined || second === undefined) {
+    return first ?? second
+  }
+  return (priority[second] ?? 0) > (priority[first] ?? 0) ? second : first
+}
+
+function mergeCompatibility(first: boolean | undefined, second: boolean | undefined): boolean | undefined {
+  return first === false || second === false ? false : first ?? second
 }
 
 function toTypeLinkName(link: LibraryTypeLinkDto): string | undefined {

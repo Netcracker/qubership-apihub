@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
@@ -24,6 +23,7 @@ import {
   setPreviousLibraryVersion,
   toChangesSummary,
 } from './javaapi/javaApi'
+import type { LibraryClassListItem } from './javaapi/libraryClassListItem'
 
 
 const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']
@@ -35,7 +35,7 @@ type LibraryChangesFilters = {
 }
 
 type LibraryChangesResult = {
-  data: Readonly<{ classes: readonly JavaApiClassListItem[] }> | null | undefined
+  data: Readonly<{ classes: readonly LibraryClassListItem[] }> | null | undefined
   isLoading: boolean
   error: Error | null
   hasNextPage: boolean | undefined
@@ -159,7 +159,7 @@ export function getLibraryClassChanges(
   return getLibraryChanges(libraryId, version, `classes/${encodeURIComponent(classId)}/changes`, previous, signal, page)
 }
 
-export function toChangedClassListItem(value: LibraryChangedClassDto): JavaApiClassListItem {
+export function toChangedClassListItem(value: LibraryChangedClassDto): LibraryClassListItem {
   const { methods, constructors, fields } = value.memberCounts
   return {
     className: value.classId,
@@ -170,7 +170,6 @@ export function toChangedClassListItem(value: LibraryChangedClassDto): JavaApiCl
     memberCount: methods + constructors + fields,
     memberKindCounts: { METHOD: methods, CONSTRUCTOR: constructors, FIELD: fields },
     changes: [],
-    elements: [],
   }
 }
 

@@ -9,14 +9,6 @@ jest.mock('@tanstack/react-query', () => ({
   useQuery: () => mockDetails,
   useInfiniteQuery: () => mockChanges,
 }))
-// Keep the real hook and document adapters; the viewer package is ESM-only in this suite.
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({
-  JavaApiClassListBuilder: class {
-    build(): [] {
-      return []
-    }
-  },
-}))
 jest.mock('@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages', () => ({
   useAutoFetchInfinitePages: jest.fn(),
 }))
@@ -41,7 +33,7 @@ const change: LibraryChangeDto = {
   classId: details.classId,
   changeType: 'changed',
   severity: 'breaking',
-  details: { elementType: 'CLASS', status: 'MODIFIED' },
+  details: { elementType: 'CLASS', status: 'MODIFIED', changeTypes: ['CLASS_NOW_ABSTRACT'] },
 }
 const page: LibraryChangesDto = {
   comparison: {
@@ -82,7 +74,7 @@ test('builds a report from details independently of comparison loading or errors
 
   const result = renderClass('report')
 
-  expect(result).toMatchObject({ isLoading: false, error: null, data: { raw: { class: details } } })
+  expect(result).toMatchObject({ isLoading: false, error: null, data: { hasClass: true, raw: { class: details } } })
   expect(result.data?.raw).not.toHaveProperty('changes')
   expect(result.data?.document).toEqual({
     artifacts: [{
@@ -121,6 +113,7 @@ test('keeps a removed class diff when current class details are null', () => {
 
   const result = renderClass('diff')
 
+  expect(result.data?.hasClass).toBe(true)
   expect(result.data?.raw).toEqual({ class: null, changes: [removed], nestedChanges: [] })
   expect(result.data?.document).toEqual({
     artifacts: [{

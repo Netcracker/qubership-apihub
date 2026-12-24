@@ -1,5 +1,3 @@
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
-
 import {
   filterJavaClasses,
   formatMemberCounts,
@@ -9,8 +7,9 @@ import {
   parseJavaTypeFilter,
   toLibraryClassKinds,
 } from './javaApi'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
-const CLASSES: JavaApiClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(typeKind => ({
+const CLASSES: LibraryClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(typeKind => ({
   className: `example.${typeKind}`,
   displayName: typeKind,
   packageName: 'example',
@@ -19,7 +18,6 @@ const CLASSES: JavaApiClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(ty
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
   changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
   changes: [],
-  elements: [],
 }))
 
 describe('Java type filters', () => {
@@ -58,21 +56,21 @@ describe('library class kind filters', () => {
 describe('Java class filtering', () => {
   // Records and ordinary classes remain separate when applying a type filter.
   test.each(['RECORD', 'CLASS'] as const)('keeps only %s types when filtering classes and records', javaType => {
-    const record: JavaApiClassListItem = { ...CLASSES[0], className: 'example.UserId', typeKind: 'RECORD' }
+    const record: LibraryClassListItem = { ...CLASSES[0], className: 'example.UserId', typeKind: 'RECORD' }
     expect(filterJavaClasses([...CLASSES, record], '', javaType)).toEqual(
       javaType === 'RECORD' ? [record] : [CLASSES[0]],
     )
   })
 
   test('keeps only annotation types when filtering by ANNOTATION', () => {
-    const annotation: JavaApiClassListItem = { ...CLASSES[0], className: 'example.Audited', typeKind: 'ANNOTATION' }
-    const enumClass: JavaApiClassListItem = { ...CLASSES[0], typeKind: 'ENUM' }
+    const annotation: LibraryClassListItem = { ...CLASSES[0], className: 'example.Audited', typeKind: 'ANNOTATION' }
+    const enumClass: LibraryClassListItem = { ...CLASSES[0], typeKind: 'ENUM' }
     expect(filterJavaClasses([...CLASSES, enumClass, annotation], '', 'ANNOTATION')).toEqual([annotation])
   })
 
   // Inner classes match both binary names with a dollar sign and display names with a dot.
   test.each(['Outer$In', 'Outer.In'])('finds an inner class with search %s', search => {
-    const innerClass: JavaApiClassListItem = { ...CLASSES[0], className: 'org.example.Outer$Inner' }
+    const innerClass: LibraryClassListItem = { ...CLASSES[0], className: 'org.example.Outer$Inner' }
     expect(filterJavaClasses([innerClass], search, undefined)).toEqual([innerClass])
   })
 })

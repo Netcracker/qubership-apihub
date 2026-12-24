@@ -2,13 +2,12 @@ import { createElement, type FC } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useSearchParams } from 'react-router'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
-
 import { useSelectedJavaClass } from './useSelectedJavaClass'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 jest.mock('react-router', () => ({ useSearchParams: jest.fn() }))
 
-const CLASSES: JavaApiClassListItem[] = ['Hidden', 'First', 'Second'].map(className => ({
+const CLASSES: LibraryClassListItem[] = ['Hidden', 'First', 'Second'].map(className => ({
   className: className,
   displayName: className,
   packageName: '',
@@ -17,7 +16,6 @@ const CLASSES: JavaApiClassListItem[] = ['Hidden', 'First', 'Second'].map(classN
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
   changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
   changes: [],
-  elements: [],
 }))
 
 beforeEach(() => jest.clearAllMocks())

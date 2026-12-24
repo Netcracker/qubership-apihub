@@ -352,12 +352,145 @@ describe('library class document', () => {
       { qualifiedName: 'example.Outer.Inner.Helper', className: nested.classId, typeKind: 'ANNOTATION' },
     ])
     expect(toClassReportRows(details).filter(row => row.className === nested.classId)).toHaveLength(1)
-    expect(toDiffRows(details, []).some(row => row.className === nested.classId)).toBe(false)
+    expect(toDiffRows(details, []).filter(row => row.className === nested.classId)).toEqual([toJdiffTypeRow(nested)])
   })
 
   test('returns no rows or references without class details', () => {
     expect(toClassReportRows(null)).toEqual([])
     expect(toClassTypeRefs(null)).toEqual([])
+  })
+
+  test('distinguishes a constructor from a same-named method', () => {
+    const classId = 'pkg.Widget'
+    const ctor = { ...GET_NAME, classId: classId, name: 'Widget', methodId: 'Widget()', signature: 'Widget()' }
+    const method = { ...ctor, signature: 'pkg.Widget Widget()' }
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      classId: classId,
+      methodId: ctor.methodId,
+      details: { elementType: 'CONSTRUCTOR', member: ctor.signature, status: 'REMOVED' },
+    }
+
+    const rows = toDiffRows({ ...CURRENT, classId: classId, constructors: [ctor], methods: [method] }, [change])
+    expect(rows.slice(1)).toEqual([
+      toJdiffChangeRow(change),
+      toJdiffMemberRow(method, 'METHOD'),
+    ])
+  })
+
+  test('matches parameter comma spacing without a shared method ID', () => {
+    const method = { ...GET_NAME, methodId: 'foo(int,long)', name: 'foo', signature: 'void foo(int, long)' }
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      methodId: undefined,
+      details: { elementType: 'METHOD', member: 'void foo(int,long)', status: 'REMOVED' },
+    }
+
+    expect(toDiffRows({ ...CURRENT, methods: [method] }, [change])).toEqual([
+      toJdiffTypeRow(CURRENT),
+      toJdiffChangeRow(change),
+    ])
+  })
+
+  test('prefers a shared method ID when the member signature changes', () => {
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      details: { elementType: 'METHOD', member: 'java.lang.String getName(int)' },
+    }
+
+    expect(toDiffRows(CURRENT, [change])).toEqual([
+      toJdiffTypeRow(CURRENT),
+      { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(change) },
+    ])
+  })
+
+  test('keeps the first occurrence of a change ID', () => {
+    const replay = { ...RETURN_TYPE_CHANGE, details: { elementType: 'METHOD', member: 'void other()' } }
+    expect(toDiffRows(CURRENT, [RETURN_TYPE_CHANGE, replay])).toEqual(toDiffRows(CURRENT, [RETURN_TYPE_CHANGE]))
+  })
+
+  test('merges distinct change rows for a method in first-seen code order', () => {
+    const breaking = {
+      ...RETURN_TYPE_CHANGE,
+      details: {
+        ...RETURN_TYPE_CHANGE.details,
+        changeTypes: ['METHOD_RETURN_TYPE_CHANGED', 'METHOD_LESS_ACCESSIBLE'],
+        binaryCompatible: false,
+        sourceCompatible: true,
+        semver: 'MAJOR',
+        details: 'Changed return type',
+      },
+    }
+    const annotation: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      changeId: 'deprecated',
+      changeType: 'deprecated',
+      severity: 'annotation',
+      details: {
+        elementType: 'METHOD',
+        member: GET_NAME.signature,
+        changeTypes: ['ANNOTATION_DEPRECATED_ADDED', 'METHOD_LESS_ACCESSIBLE'],
+        binaryCompatible: true,
+        sourceCompatible: false,
+        semver: 'PATCH',
+        deprecated: true,
+        details: 'Deprecated',
+      },
+    }
+
+    const [, row] = toDiffRows(CURRENT, [breaking, annotation])
+    expect(row).toMatchObject({
+      severity: 'breaking',
+      status: 'MODIFIED',
+      changeTypes: ['METHOD_RETURN_TYPE_CHANGED', 'METHOD_LESS_ACCESSIBLE', 'ANNOTATION_DEPRECATED_ADDED'],
+      breaking: true,
+      binaryCompatible: false,
+      sourceCompatible: false,
+      semver: 'MAJOR',
+      deprecated: true,
+      details: 'Changed return type\nDeprecated',
+    })
+  })
+
+  test.each([
+    [false, true, true],
+    [true, false, true],
+    [undefined, false, false],
+    [false, undefined, false],
+    [undefined, undefined, undefined],
+  ])('merges deprecation values %s and %s to %s', (first, second, expected) => {
+    const [row] = toDiffRows(undefined, [
+      { ...RETURN_TYPE_CHANGE, details: { ...RETURN_TYPE_CHANGE.details, deprecated: first } },
+      { ...RETURN_TYPE_CHANGE, changeId: 'second', details: { ...RETURN_TYPE_CHANGE.details, deprecated: second } },
+    ])
+
+    expect(row.deprecated).toBe(expected)
+  })
+
+  test('omits details when all merged messages are blank', () => {
+    const [row] = toDiffRows(undefined, [
+      { ...RETURN_TYPE_CHANGE, details: { ...RETURN_TYPE_CHANGE.details, details: ' \t ' } },
+      { ...RETURN_TYPE_CHANGE, changeId: 'second', details: { ...RETURN_TYPE_CHANGE.details, details: '' } },
+    ])
+
+    expect(row).not.toHaveProperty('details')
+  })
+
+  test('retains unchanged nested inventory alongside matching and removed nested changes', () => {
+    const nested = { classId: 'example.Order$Item', kind: 'record' } as const
+    const changed = { classId: 'example.Order$Builder', kind: 'class' } as const
+    const removed = { classId: 'example.Order$Legacy', kind: 'enum' } as const
+    const rows = toDiffRows({ ...CURRENT, nestedClasses: [nested, changed, nested] }, [RETURN_TYPE_CHANGE], [
+      { ...changed, status: 'changed', severity: 'non-breaking' },
+      { ...removed, status: 'removed', severity: 'breaking' },
+    ])
+
+    expect(rows.filter(row => [nested.classId, changed.classId, removed.classId].some(id => id === row.className)))
+      .toEqual([
+        toJdiffTypeRow(nested),
+        { ...toJdiffTypeRow(changed), status: 'MODIFIED', severity: 'non-breaking' },
+        { ...toJdiffTypeRow(removed), status: 'REMOVED', severity: 'breaking', breaking: true },
+      ])
   })
 
   // Signature matching ignores generic return types while retaining parameter types to identify the method.
@@ -383,11 +516,13 @@ describe('library class document', () => {
   test('replaces type and constructor rows in inventory order', () => {
     const constructorChange: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
+      changeId: 'constructor',
       methodId: undefined,
       details: { elementType: 'CONSTRUCTOR', member: ORDER_CONSTRUCTOR.signature },
     }
     const typeChange: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
+      changeId: 'type',
       methodId: undefined,
       details: { elementType: 'CLASS', changeTypes: ['CLASS_NOW_ABSTRACT'] },
     }
@@ -486,26 +621,44 @@ describe('library class document', () => {
     expect(Object.values(row)).not.toContain(undefined)
   })
 
-  // A later matching field change uses the original inventory metadata rather than an earlier change row.
-  test.each(['MODIFIED', 'REMOVED'])(
-    'recovers inventory metadata after a %s field change with a different member',
-    status => {
-      const first: LibraryChangeDto = {
-        ...RETURN_TYPE_CHANGE,
-        details: { elementType: 'FIELD', member: 'int name', status: status, modifiers: [], deprecated: false },
-      }
-      const second: LibraryChangeDto = {
-        ...RETURN_TYPE_CHANGE,
-        details: { elementType: 'FIELD', member: NAME_FIELD.signature, status: 'MODIFIED' },
-      }
-
-      expect(toDiffRows({ ...CURRENT, fields: [NAME_FIELD] }, [first, second])).toStrictEqual([
-        toJdiffTypeRow(CURRENT),
-        { ...toJdiffFieldRow(NAME_FIELD), ...toJdiffChangeRow(second) },
-        toJdiffMemberRow(GET_NAME, 'METHOD'),
-      ])
-    },
-  )
+  test.each([
+    ['NEW', 'REMOVED', 'REMOVED', 'NONE', 'PATCH', 'PATCH'],
+    ['MODIFIED', 'NEW', 'NEW', 'MINOR', 'PATCH', 'MINOR'],
+    ['MODIFIED', 'UNCHANGED', 'MODIFIED', 'MAJOR', 'MINOR', 'MAJOR'],
+  ])('merges %s and %s as %s with SemVer priority', (firstStatus, secondStatus, status, firstSemver, secondSemver, semver) => {
+    const row = { ...RETURN_TYPE_CHANGE, severity: 'annotation' }
+    const details = { elementType: 'FIELD', member: NAME_FIELD.signature, details: 'Shared note' }
+    const [, field] = toDiffRows({ ...CURRENT, fields: [NAME_FIELD] }, [
+      {
+        ...row,
+        details: {
+          ...details,
+          status: firstStatus,
+          changeTypes: ['ANNOTATION_DEPRECATED_ADDED'],
+          semver: firstSemver,
+        },
+      },
+      {
+        ...row,
+        changeId: 'field-2',
+        severity: 'non-breaking',
+        details: {
+          ...details,
+          status: secondStatus,
+          changeTypes: ['FIELD_TYPE_CHANGED'],
+          semver: secondSemver,
+          binaryCompatible: true,
+        },
+      },
+    ])
+    expect(field).toMatchObject({
+      status: status,
+      semver: semver,
+      severity: 'non-breaking',
+      binaryCompatible: true,
+      details: 'Shared note',
+    })
+  })
 
   // An unchanged field signature retains the structured inventory type when the incoming type is absent or blank.
   test.each([
@@ -540,7 +693,7 @@ describe('library class document', () => {
     }
     const change: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
-      details: { elementType: 'CLASS', status: 'MODIFIED', superclass: superclass },
+      details: { elementType: 'CLASS', status: 'MODIFIED', superclass: superclass, changeTypes: ['SUPERCLASS_REMOVED'] },
     }
 
     expect(toDiffRows(current, [change])[0]).toStrictEqual({
@@ -583,6 +736,7 @@ describe('library class document', () => {
     }
     const field: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
+      changeId: 'field',
       methodId: undefined,
       details: { elementType: 'FIELD', member: 'java.lang.String name', status: 'REMOVED' },
     }
@@ -605,6 +759,7 @@ describe('library class document', () => {
     const removed: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
       kind: kind,
+      changeId: 'clear',
       methodId: 'clear()',
       changeType: 'removed',
       details: { elementType: 'METHOD', member: 'void clear()', status: 'REMOVED' },
@@ -731,6 +886,47 @@ describe('library class document', () => {
       changeType: 'deprecated',
       details: { elementType: 'METHOD', status: 'MODIFIED', changeTypes: ['METHOD_NOW_DEPRECATED'] },
     })).toMatchObject({ status: 'MODIFIED', changeTypes: ['METHOD_NOW_DEPRECATED'] })
+  })
+
+  test('falls back from a blank status and refines a case-insensitive class kind', () => {
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      kind: 'INTERFACE',
+      changeType: 'removed',
+      details: { elementType: 'CLASS', status: ' \t ' },
+    }
+    expect(toJdiffChangeRow(change)).toMatchObject({ elementType: 'INTERFACE', status: 'REMOVED' })
+  })
+
+  test.each([
+    [undefined, true, ['ANNOTATION_DEPRECATED_ADDED'], 'breaking'],
+    ['unrecognized', true, [], 'breaking'],
+    [undefined, false, ['ANNOTATION_DEPRECATED_ADDED'], 'annotation'],
+    [undefined, undefined, ['METHOD_RETURN_TYPE_CHANGED', 'ANNOTATION_DEPRECATED_ADDED'], 'non-breaking'],
+    [undefined, false, [], 'non-breaking'],
+  ] as const)('derives severity from breaking and change codes with severity %s', (severity, breaking, changeTypes, expected) => {
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      severity: severity,
+      details: { ...RETURN_TYPE_CHANGE.details, breaking: breaking, changeTypes: changeTypes },
+    }
+    expect(toJdiffChangeRow(change)).toMatchObject({ severity: expected, breaking: expected === 'breaking' })
+  })
+
+  test('excludes inherited type changes and unchanged rows without codes', () => {
+    const inherited: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      changeId: 'inherited',
+      details: { elementType: 'CLASS', status: 'MODIFIED', details: '  ' },
+    }
+    const unchanged: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      changeId: 'unchanged',
+      details: { elementType: 'METHOD', member: 'void ignored()', status: 'UNCHANGED' },
+    }
+    expect(toDiffRows(CURRENT, [inherited, unchanged, RETURN_TYPE_CHANGE])).toEqual(
+      toDiffRows(CURRENT, [RETURN_TYPE_CHANGE]),
+    )
   })
 
   // Documents omit empty type references and retain nonempty references alongside the artifact rows.

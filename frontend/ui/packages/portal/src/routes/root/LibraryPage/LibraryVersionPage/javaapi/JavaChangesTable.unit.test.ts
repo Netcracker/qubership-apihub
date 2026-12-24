@@ -1,13 +1,15 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { ExpandableItem } from '@netcracker/qubership-apihub-ui-shared/components/ExpandableItem'
 import { Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
 
+import type { LibraryChangeDto } from '@portal/entities/libraries'
+
 import { useLibraryClassChanges } from '../useLibraryJavaClass'
 import { JavaChangesTable } from './JavaChangesTable'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 jest.mock('../useLibraryJavaClass', () => ({ useLibraryClassChanges: jest.fn() }))
 jest.mock('@tanstack/react-table', () => ({
@@ -21,19 +23,6 @@ jest.mock('@tanstack/react-table', () => ({
 
 let mockExpanded = {}
 
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({
-  JavaApiChangesClassListBuilder: class {
-    build(): Pick<JavaApiClassListItem, 'className' | 'changes'>[] {
-      return [{
-        className: 'example.Order',
-        changes: [
-          { severity: 'breaking', description: 'Removed method', typeChange: undefined },
-        ],
-      }]
-    }
-  },
-  JavaApiChangeActions: { ADDED: 'added', REMOVED: 'removed', CHANGED: 'changed' },
-}))
 jest.mock('@netcracker/qubership-apihub-ui-shared/components/Placeholder', () => ({
   CONTENT_PLACEHOLDER_AREA: 'content',
   Placeholder: jest.fn(() => null),
@@ -92,7 +81,7 @@ describe('Java changes empty state', () => {
 
   // Loaded classes keep the table visible even when pagination has ended.
   test('keeps populated results visible without another page', () => {
-    const javaClass: JavaApiClassListItem = {
+    const javaClass: LibraryClassListItem = {
       className: 'example.Order',
       displayName: 'Order',
       packageName: 'example',
@@ -101,7 +90,6 @@ describe('Java changes empty state', () => {
       memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
       changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
       changes: [],
-      elements: [],
     }
     renderToStaticMarkup(createElement(JavaChangesTable, {
       libraryId: 'library',
@@ -128,7 +116,7 @@ describe('Java changes empty state', () => {
   })
 })
 
-const changedClass: JavaApiClassListItem = {
+const changedClass: LibraryClassListItem = {
   className: 'example.Order',
   displayName: 'Order',
   packageName: 'example',
@@ -137,7 +125,6 @@ const changedClass: JavaApiClassListItem = {
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 1 },
   changeCounts: { breaking: 1, 'non-breaking': 0, annotation: 0 },
   changes: [],
-  elements: [],
 }
 
 function renderChanges(expanded: boolean): string {
@@ -163,13 +150,26 @@ test('loads class changes only for an expanded row with summary counts', () => {
   expect(jest.mocked(ChangesSubTable).mock.calls.at(-1)?.[0]).toMatchObject({ isLoading: true, columnCount: 3 })
 })
 
-// Loaded detail rows use the viewer builder to produce change descriptions.
-test('renders loaded class change descriptions', () => {
-  jest.mocked(useLibraryClassChanges).mockReturnValue({ data: { changes: [] }, isLoading: false, error: null })
+test('preserves the original change code order for equal-severity descriptions', () => {
+  const change: LibraryChangeDto = {
+    changeId: 'method',
+    classId: 'example.Order',
+    changeType: 'changed',
+    severity: 'breaking',
+    details: {
+      elementType: 'METHOD',
+      member: 'void clear()',
+      changeTypes: ['METHOD_REMOVED', 'METHOD_RETURN_TYPE_CHANGED'],
+    },
+  }
+  jest.mocked(useLibraryClassChanges).mockReturnValue({ data: { changes: [change] }, isLoading: false, error: null })
   renderChanges(true)
   expect(jest.mocked(ChangesSubTable).mock.calls.at(-1)?.[0]).toMatchObject({
     isLoading: false,
-    changes: [expect.objectContaining({ severity: 'breaking', description: 'Removed method' })],
+    changes: [
+      { severity: 'breaking', description: '[Removed] method \'clear()\'' },
+      { severity: 'breaking', description: '[Changed] return type of method \'clear()\'' },
+    ],
   })
 })
 

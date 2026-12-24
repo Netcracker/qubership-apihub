@@ -23,13 +23,6 @@ import {
 import { type FC, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Path } from 'react-router'
 
-import {
-  type JavaApiChangeAction,
-  JavaApiChangeActions,
-  type JavaApiChangeDescription,
-  JavaApiChangesClassListBuilder,
-  type JavaApiClassListItem,
-} from '@netcracker/qubership-apihub-api-doc-viewer'
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
 import { ColumnDelimiter } from '@netcracker/qubership-apihub-ui-shared/components/ColumnDelimiter'
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
@@ -52,12 +45,16 @@ import {
   DEFAULT_CONTAINER_WIDTH,
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
-import { sortChanges } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
+import { severityOrder } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
 import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
+
+import { LibraryChangeStatuses } from '@portal/entities/libraries'
 
 import { useLibraryClassChanges } from '../useLibraryJavaClass'
 import { formatMemberCounts, type PreviousLibraryVersion, toChangesSummary } from './javaApi'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
+import { toLibraryChangeDescriptions } from './libraryChangeDescriptions'
+import type { LibraryChangeAction, LibraryClassListItem } from './libraryClassListItem'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
 const MEMBERS_COLUMN_ID = 'members'
@@ -71,18 +68,18 @@ const COLUMN_MODELS: ColumnModel[] = [
   { name: CHANGES_COLUMN_ID, percentage: COLUMN_PERCENTAGE, minWidth: CHANGES_COLUMN_MIN_WIDTH },
 ]
 
-const CHANGE_ACTION_TYPES: Record<JavaApiChangeAction, ActionType> = {
-  [JavaApiChangeActions.ADDED]: ADD_ACTION_TYPE,
-  [JavaApiChangeActions.REMOVED]: REMOVE_ACTION_TYPE,
-  [JavaApiChangeActions.CHANGED]: REPLACE_ACTION_TYPE,
+const CHANGE_ACTION_TYPES: Record<LibraryChangeAction, ActionType> = {
+  [LibraryChangeStatuses.ADDED]: ADD_ACTION_TYPE,
+  [LibraryChangeStatuses.REMOVED]: REMOVE_ACTION_TYPE,
+  [LibraryChangeStatuses.CHANGED]: REPLACE_ACTION_TYPE,
 }
 
 type JavaChangesTableProps = Readonly<{
   libraryId: Key
   version: string
   previous?: PreviousLibraryVersion
-  classes: ReadonlyArray<JavaApiClassListItem>
-  prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+  classes: ReadonlyArray<LibraryClassListItem>
+  prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
   onLinkClick: () => void
   fetchNextPage?: () => void
   hasNextPage?: boolean
@@ -114,7 +111,7 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
     columnSizingInfo: columnSizingInfo,
     defaultMinColumnSize: 60,
   })
-  const columns: ColumnDef<JavaApiClassListItem>[] = useMemo(() => [
+  const columns: ColumnDef<LibraryClassListItem>[] = useMemo(() => [
     {
       id: JAVA_TYPES_COLUMN_ID,
       header: () => <CustomTableHeadCell title="Java types" />,
@@ -234,13 +231,8 @@ const JavaChangesSubTable: FC<
   }>
 > = memo(({ libraryId, version, previous, className }) => {
   const { data, isLoading, error } = useLibraryClassChanges(libraryId, version, previous, className)
-  const changes = useMemo<readonly JavaApiChangeDescription[]>(
-    () =>
-      new JavaApiChangesClassListBuilder({ changes: data?.changes ?? [] })
-        .build().find((item: JavaApiClassListItem) => item.className === className)?.changes ?? [],
-    [data, className],
-  )
   const changeLines: OperationChanges = useMemo(() => {
+    const changes = toLibraryChangeDescriptions(className, data?.changes ?? [])
     const lines = changes.map(({ severity, description, typeChange }, index) => ({
       description: description,
       severity: severity,
@@ -250,9 +242,9 @@ const JavaChangesSubTable: FC<
     } as const))
     return [
       ...lines.filter(line => line.typeChange),
-      ...sortChanges(lines.filter(line => !line.typeChange)),
+      ...lines.filter(line => !line.typeChange).sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]),
     ]
-  }, [changes])
+  }, [className, data])
   if (error || data === null) {
     return (
       <TableRow>
