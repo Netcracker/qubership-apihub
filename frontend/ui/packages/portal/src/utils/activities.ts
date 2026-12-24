@@ -1,24 +1,26 @@
 import { EventType as ActivityType } from '../entities/activity-enums'
 import { GENERAL_PAGE, PACKAGE_SETTINGS_PAGE, SUMMARY_ROUTE } from '../routes'
-import type {
-  Activity,
-  CreateOrDeleteManualGroupEventDetails,
-  GrantOrDeleteRoleActivityDetails,
-  GroupParameter,
-  PatchPackageMetaActivityDetails,
-  PatchVersionMetaActivityDetails,
-  PublishNewRevisionActivityDetails,
-  PublishOrDeleteVersionActivityDetails,
-  Role,
-  UpdateOperationsGroupParametersEventDetails,
-  UpdateRoleActivityDetails,
-  UpdateDocumentShareabilityEventDetails,
-} from '@portal/entities/activities'
 import {
   GROUP_PARAMETER_DESCRIPTION,
   GROUP_PARAMETER_NAME,
   GROUP_PARAMETER_OPERATIONS,
   GROUP_PARAMETER_TEMPLATE,
+  VERSION_META_LABELS,
+  VERSION_META_STATUS,
+  type Activity,
+  type CreateOrDeleteManualGroupEventDetails,
+  type GrantOrDeleteRoleActivityDetails,
+  type GroupParameter,
+  type PatchPackageMetaActivityDetails,
+  type PatchVersionMetaActivityDetails,
+  type PublishNewRevisionActivityDetails,
+  type PublishOrDeleteVersionActivityDetails,
+  type Role,
+  type UpdateDocumentShareabilityEventDetails,
+  type UpdateOperationsGroupParametersEventDetails,
+  type UpdateRoleActivityDetails,
+  type VersionMetaChange,
+  type VersionMetaField,
 } from '@portal/entities/activities'
 import { format } from '@netcracker/qubership-apihub-ui-shared/utils/strings'
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
@@ -238,16 +240,22 @@ class PublishAndDeleteRevisionActivityMessageService extends BasicActivityMessag
   }
 }
 
+const VERSION_META_FIELDS: Record<VersionMetaField, string> = {
+  [VERSION_META_STATUS]: 'status',
+  [VERSION_META_LABELS]: 'version labels',
+}
+
 class PatchVersionMetaActivityMessageService extends BasicActivityMessageService {
   mapActivityToMessage(): ActivityMessage {
     const { activityType, packageId, packageName, kind, details } = this.activity
     const { version, versionMeta = [] } = details as PatchVersionMetaActivityDetails
     const { versionKey } = getSplittedVersionKey(version)
+    const versionMetaText = versionMeta.map(toVersionMetaText).join(', ')
 
     switch (activityType) {
       case ActivityType.PATCH_VERSION_META_EVENT:
         return {
-          messageTemplate: `Changed ${versionMeta.join(', ')} for ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Changed ${versionMetaText} for ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
           links: [this.getPackageVersionLink(packageId, versionKey, versionKey)],
         }
     }
@@ -400,4 +408,13 @@ export function getActivityMessageServiceInstance(activity: Activity): ActivityM
       return new UpdateDocumentShareabilityActivityMessageService(activity)
   }
   throw new Error(`Unknown activity type = ${activity.activityType}`)
+}
+
+function toVersionMetaText(change: VersionMetaChange): string {
+  const [field] = change.split(' from ', 1)
+  if (!Object.hasOwn(VERSION_META_FIELDS, field)) {
+    return change
+  }
+
+  return `${VERSION_META_FIELDS[field as VersionMetaField]}${change.slice(field.length)}`
 }
