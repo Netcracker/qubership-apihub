@@ -18,7 +18,7 @@ import type { FC, ReactNode } from 'react'
 
 import type { HardCodedColor } from '../../.storybook/hardCodedColors'
 import * as colors from '../themes/colors'
-import { getColorDistance } from './commons/colorDistance'
+import { getColorDistance, type Rgb } from './commons/colorDistance'
 
 // Defined in .storybook/main.ts
 declare const __HARD_CODED_COLORS__: readonly HardCodedColor[]
@@ -26,13 +26,12 @@ declare const __HARD_CODED_COLORS__: readonly HardCodedColor[]
 type ColorConstantName = Extract<keyof typeof colors, `COLOR_${string}`>
 
 type LibraryColor = Readonly<{
-  /** The name in the design library. */
   name: string
   constant: ColorConstantName
 }>
 
 type Rgba = Readonly<{
-  rgb: readonly [red: number, green: number, blue: number]
+  rgb: Rgb
   opacity: number
 }>
 
@@ -383,7 +382,6 @@ export const HardCoded: StoryObj = {
   ),
 }
 
-/** Lists every color of a palette, also the ones that MUI adds; a value that is no color stays out. */
 function getPaletteColors(palette: Palette): PaletteColor[] {
   return Object.entries(palette).flatMap(([group, groupValue]) => {
     const entries: [path: string, value: unknown][] = typeof groupValue === 'string'
@@ -397,7 +395,6 @@ function getGreyKey(shade: GreyShade): string {
   return `${GREY_GROUP}[${shade}]`
 }
 
-/** Groups the literals by color, whatever their notation, the most used color first. */
 function getHardCodedColors(): UsedColor[] {
   const colorToLiterals = new Map<string, HardCodedColor[]>()
   __HARD_CODED_COLORS__.forEach(literal => {

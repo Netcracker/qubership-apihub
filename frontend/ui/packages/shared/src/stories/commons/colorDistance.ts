@@ -1,4 +1,4 @@
-type Rgb = readonly [red: number, green: number, blue: number]
+export type Rgb = readonly [red: number, green: number, blue: number]
 type Lab = readonly [lightness: number, a: number, b: number]
 
 const DEGREE = Math.PI / 180
@@ -18,12 +18,11 @@ export function getColorDistance(first: Rgb, second: Rgb): number {
   const h1 = getHue(a1 * aScale, b1)
   const h2 = getHue(a2 * aScale, b2)
 
-  const isGrey = c1 * c2 === 0
   const isHueWrapped = Math.abs(h1 - h2) > 180
-  const hueStep = isGrey ? 0 : h2 - h1 - (isHueWrapped ? Math.sign(h2 - h1) * 360 : 0)
+  const hueStep = h2 - h1 - (isHueWrapped ? Math.sign(h2 - h1) * 360 : 0)
   const hueSum = h1 + h2
   const hueTurn = hueSum < 360 ? 360 : -360
-  const h = isGrey ? hueSum : (hueSum + (isHueWrapped ? hueTurn : 0)) / 2
+  const h = (hueSum + (isHueWrapped ? hueTurn : 0)) / 2
   const l = (l1 + l2) / 2
   const c = (c1 + c2) / 2
 
