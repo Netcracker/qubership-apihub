@@ -2,7 +2,12 @@ import type { UseInfiniteQueryResult, UseQueryResult } from '@tanstack/react-que
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { LibraryChangeDto, LibraryChangesDto, LibraryClassDetailsDto } from '@portal/entities/libraries'
+import type {
+  LibraryChangeDto,
+  LibraryChangesDto,
+  LibraryClassDetailsDto,
+  LibraryNestedClassChangeDto,
+} from '@portal/entities/libraries'
 import { useLibraryJavaClass } from './useLibraryJavaClass'
 
 jest.mock('@tanstack/react-query', () => ({
@@ -143,11 +148,25 @@ test.each([
     changeId: 'method',
     details: { elementType: 'METHOD', member: 'void read()', status: 'REMOVED' },
   }
+  const lastNestedChange: LibraryNestedClassChangeDto = {
+    classId: 'example.Reader$Sibling',
+    kind: 'interface',
+    status: 'added',
+    severity: 'non-breaking',
+  }
+  const firstNestedChanges = page.nestedChanges ?? []
   mockChanges = {
     ...mockChanges,
     hasNextPage: false,
     isFetchingNextPage: false,
-    data: { pages: [page, { ...page, changes: [lastChange] }], pageParams: [0, 1] },
+    data: {
+      pages: [page, {
+        ...page,
+        changes: [lastChange],
+        nestedChanges: [...firstNestedChanges.map(nestedChange => ({ ...nestedChange })), lastNestedChange],
+      }],
+      pageParams: [0, 1],
+    },
   }
   const result = renderClass('diff')
 
@@ -155,7 +174,14 @@ test.each([
   expect(result.data?.raw).toEqual({
     class: details,
     changes: [change, lastChange],
-    nestedChanges: page.nestedChanges,
+    nestedChanges: [...firstNestedChanges, lastNestedChange],
+  })
+  expect(result.data?.document).toMatchObject({
+    artifacts: [{
+      changes: expect.arrayContaining([
+        expect.objectContaining({ className: lastNestedChange.classId, elementType: 'INTERFACE', status: 'NEW' }),
+      ]),
+    }],
   })
 })
 

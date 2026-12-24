@@ -21,6 +21,7 @@ import type { LibraryVersion } from '@portal/entities/libraries'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
 import {
   getJavaReferenceLink,
+  getPreviousLibraryVersion,
   isJavaReferenceTargetHidden,
   JAVA_TYPE_FILTER_SEARCH_PARAM,
   toLibraryClassKinds,
@@ -61,6 +62,7 @@ export const LibraryReferenceTab: FC<LibraryReferenceTabProps> = memo(({ version
   const [searchValue, setSearchValue] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)
+  const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(searchParams)
   const [javaType] = useJavaTypeFilter()
   const {
     hideFiltersPanel,
@@ -123,8 +125,11 @@ export const LibraryReferenceTab: FC<LibraryReferenceTabProps> = memo(({ version
 
   const prepareLinkFn = useCallback(
     (javaClass: LibraryClassListItem) =>
-      getJavaReferenceLink(version.libraryId, version.version, javaClass.className, javaType),
-    [version.libraryId, version.version, javaType],
+      getJavaReferenceLink(version.libraryId, version.version, javaClass.className, javaType, undefined, {
+        previousLibraryId,
+        previousVersion,
+      }),
+    [version.libraryId, version.version, javaType, previousLibraryId, previousVersion],
   )
   const onViewChange = (value: Key | undefined): void => {
     if (!value) {

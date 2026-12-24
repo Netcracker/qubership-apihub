@@ -133,7 +133,8 @@ export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTy
   if (!details) {
     return []
   }
-  const references = new Map<string, JdiffTypeRef>()
+  const aliases = new Map<string, { qualifiedName: string; className: string }>()
+  const typeKinds = new Map<string, JavaApiTypeKind>()
   const members = [...details.methods, ...details.constructors, ...details.fields]
   const localRefs: LibraryTypeLinkDto[] = [
     ...(details.superclass ? [details.superclass] : []),
@@ -145,28 +146,26 @@ export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTy
     localRefs.push({ qualifiedName: classId, classId: classId })
   }
   localRefs.forEach(ref => {
-    if (!ref.classId?.trim() || !ref.qualifiedName.trim()) {
+    const className = ref.classId
+    if (!className?.trim() || !ref.qualifiedName.trim() || className === details.classId) {
       return
     }
-    if (ref.classId === details.classId) {
-      return
+    const typeKind = ref.kind === undefined ? undefined : LIBRARY_CLASS_TYPE_KINDS[ref.kind]
+    if (typeKind !== undefined && !typeKinds.has(className)) {
+      typeKinds.set(className, typeKind)
     }
-    const existing = references.get(ref.classId)
-    const typeKind = existing?.typeKind ?? (ref.kind !== undefined ? LIBRARY_CLASS_TYPE_KINDS[ref.kind] : undefined)
-    references.set(ref.classId, {
-      qualifiedName: existing?.qualifiedName ?? ref.qualifiedName,
-      className: ref.classId,
-      ...(typeKind !== undefined ? { typeKind: typeKind } : {}),
-    })
+    aliases.set(JSON.stringify([ref.qualifiedName, className]), { qualifiedName: ref.qualifiedName, className: className })
   })
-  return [...references.values()]
+  return Array.from(aliases.values(), alias => {
+    const typeKind = typeKinds.get(alias.className)
+    return typeKind === undefined ? alias : { ...alias, typeKind: typeKind }
+  })
 }
 
-// The same rule as toJavaEnclosingClassName in next-data-model, which names the enclosing class in the header.
-// A top-level class with `$` in its name still gets a link to a class that does not exist, as the header names one.
 function toEnclosingClassId(classId: string): string | undefined {
+  const simpleNameStart = classId.lastIndexOf('.') + 1
   const separator = classId.lastIndexOf('$')
-  return separator > 0 && classId[separator - 1] !== '.' ? classId.slice(0, separator) : undefined
+  return separator > simpleNameStart ? classId.slice(0, separator) : undefined
 }
 
 export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): LibraryClassListItem[] {

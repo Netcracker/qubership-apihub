@@ -48,7 +48,8 @@ export const JavaClassPage: FC = () => {
   const { libraryId = '', versionId = '', className = '' } = useParams()
   const [query] = useSearchParams()
   if (query.get(JAVA_DOCUMENT_SEARCH_PARAM) !== 'diff') {
-    return <Navigate replace to={getJavaReferenceLink(libraryId, versionId, className)} />
+    const previous = getPreviousLibraryVersion(query)
+    return <Navigate replace to={getJavaReferenceLink(libraryId, versionId, className, undefined, undefined, previous)} />
   }
   return <JavaClassComparePage />
 }
@@ -65,7 +66,6 @@ const JavaClassComparePage: FC = () => {
     previousLibraryId,
     previousVersion,
   })
-  const hasClass = data?.hasClass
   const classKey = useMemo(() => ({ className }), [className])
   const rawData = data?.raw
   const [viewMode, setViewMode] = useSpecViewMode(DOC_SPEC_VIEW_MODE)
@@ -133,7 +133,7 @@ const JavaClassComparePage: FC = () => {
               />
             </ToolbarHeaderRow>
           }
-          action={!isLoading && !error && hasClass && (
+          action={!isLoading && !error && data && (
             <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
           )}
         />
@@ -172,11 +172,17 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
   if (!data) {
     return <Alert severity="info">Class details are not available for this version yet</Alert>
   }
-  if (!data.hasClass) {
-    return <Alert severity="info">Java type not found.</Alert>
-  }
   if (viewMode === RAW_SPEC_VIEW_MODE) {
     return <JsonRawSpecView data={data.raw} />
+  }
+  if (!data.hasClass) {
+    const { class: details, changes, nestedChanges } = data.raw
+    const nestedOnly = details === null && !changes?.length && !!nestedChanges?.length
+    return (
+      <Alert severity="info">
+        {nestedOnly ? 'Only nested-class changes are available for this type.' : 'Java type not found.'}
+      </Alert>
+    )
   }
   return (
     <ViewerBox>

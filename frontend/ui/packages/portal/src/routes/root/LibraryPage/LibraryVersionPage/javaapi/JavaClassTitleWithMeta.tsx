@@ -11,6 +11,7 @@ import type { JavaModifier } from '@portal/entities/libraries'
 import { JavaModifierChip } from './JavaModifierChip'
 import { JavaPackageChip } from './JavaPackageChip'
 import type { LibraryClassListItem } from './libraryClassListItem'
+import { splitLibraryClassName } from './libraryClassPresentation'
 
 type JavaClassTitleWithMetaProps = Readonly<{
   javaClass: LibraryClassListItem
@@ -23,12 +24,14 @@ export const JavaClassTitleWithMeta: FC<JavaClassTitleWithMetaProps> = memo<Java
   { javaClass, link, onLinkClick, onlyTitle = false },
 ) => {
   const { className, deprecated, displayName, modifiers, packageName, typeKind } = javaClass
+  const { displayName: canonicalName, packageName: binaryPackage } = splitLibraryClassName(className)
+  const qualifiedName = binaryPackage ? `${binaryPackage}.${canonicalName}` : canonicalName
 
   return (
     <TitleColumn>
       <TitleRow>
         <JavaElementIcon kind={typeKind} />
-        <OverflowTooltip title={className.replaceAll('$', '.')}>
+        <OverflowTooltip title={qualifiedName}>
           {link
             ? (
               <Typography noWrap variant="subtitle1">

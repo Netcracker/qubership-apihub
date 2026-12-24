@@ -296,6 +296,23 @@ describe('library class document', () => {
     ])
   })
 
+  test('preserves unique alias pairs in order and shares the kind across aliases', () => {
+    const classId = 'example.Outer$Inner'
+    expect(toClassTypeRefs({
+      ...CURRENT,
+      interfaces: [
+        { qualifiedName: 'example.Outer.Inner', classId: classId },
+        { qualifiedName: 'example.Other', classId: 'example.Other' },
+        { qualifiedName: classId, classId: classId, kind: 'interface' },
+        { qualifiedName: 'example.Outer.Inner', classId: classId },
+      ],
+    })).toStrictEqual([
+      { qualifiedName: 'example.Outer.Inner', className: classId, typeKind: 'INTERFACE' },
+      { qualifiedName: 'example.Other', className: 'example.Other' },
+      { qualifiedName: classId, className: classId, typeKind: 'INTERFACE' },
+    ])
+  })
+
   // Nested binary names produce enclosing class references without adding report rows.
   test('collects enclosing classes as references without adding stub rows', () => {
     const details: LibraryClassDetailsDto = {
@@ -312,18 +329,20 @@ describe('library class document', () => {
     ])
   })
 
-  // A generated simple name beginning with a dollar sign has no enclosing class.
-  test('adds no enclosing class for a generated class whose name starts with $', () => {
-    const details: LibraryClassDetailsDto = {
-      ...CURRENT,
-      classId: 'example.$AutoValue_Order',
-      qualifiedName: 'example.$AutoValue_Order',
-      methods: [],
-    }
+  test.each(['example.$AutoValue_Order', '$AutoValue_Order', 'com$vendor.api.Order'])(
+    'adds no enclosing class for the top-level type %s',
+    classId => {
+      const details: LibraryClassDetailsDto = {
+        ...CURRENT,
+        classId: classId,
+        qualifiedName: classId,
+        methods: [],
+      }
 
-    expect(toClassReportRows(details)).toEqual([toJdiffTypeRow(details)])
-    expect(toClassTypeRefs(details)).toEqual([])
-  })
+      expect(toClassReportRows(details)).toEqual([toJdiffTypeRow(details)])
+      expect(toClassTypeRefs(details)).toEqual([])
+    },
+  )
 
   // References retain first-seen order and acquire later kind metadata; duplicate nested types produce one report row.
   test('collects hierarchy, nested, and enclosing refs in first-seen order and upgrades missing kinds', () => {
@@ -350,6 +369,7 @@ describe('library class document', () => {
       { qualifiedName: 'example.Outer', className: 'example.Outer', typeKind: 'ENUM' },
       { qualifiedName: 'example.Contract', className: 'example.Contract', typeKind: 'INTERFACE' },
       { qualifiedName: 'example.Outer.Inner.Helper', className: nested.classId, typeKind: 'ANNOTATION' },
+      { qualifiedName: nested.classId, className: nested.classId, typeKind: 'ANNOTATION' },
     ])
     expect(toClassReportRows(details).filter(row => row.className === nested.classId)).toHaveLength(1)
     expect(toDiffRows(details, []).filter(row => row.className === nested.classId)).toEqual([toJdiffTypeRow(nested)])

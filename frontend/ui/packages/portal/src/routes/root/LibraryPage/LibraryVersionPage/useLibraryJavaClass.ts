@@ -102,9 +102,17 @@ export function useLibraryClassChanges(
     if (data.pages.some(page => page === null)) {
       return null
     }
+    const nestedChanges = new Map<string, LibraryNestedClassChangeDto>()
+    data.pages.forEach(page => {
+      page?.nestedChanges?.forEach(change => {
+        if (!nestedChanges.has(change.classId)) {
+          nestedChanges.set(change.classId, change)
+        }
+      })
+    })
     return {
       changes: data.pages.flatMap(page => page?.changes ?? []),
-      nestedChanges: data.pages[0]?.nestedChanges ?? [],
+      nestedChanges: [...nestedChanges.values()],
     }
   }, [data])
   const hasPendingPages = !!hasNextPage && !error

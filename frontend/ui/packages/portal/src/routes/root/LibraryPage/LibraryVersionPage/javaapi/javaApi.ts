@@ -110,6 +110,7 @@ export function getJavaReferenceLink(
   className: string,
   javaType?: JavaTypeFilterValue,
   targetTypeKind?: JavaApiTypeKind,
+  previous?: PreviousLibraryVersion,
 ): { pathname: string; search: string } {
   const query = new URLSearchParams({ [JAVA_CLASS_SEARCH_PARAM]: className })
   // Keep the type filter only when it matches the target or when target kind is unknown.
@@ -117,6 +118,7 @@ export function getJavaReferenceLink(
   if (javaType && (!targetTypeKind || targetTypeKind === javaType)) {
     query.set(JAVA_TYPE_FILTER_SEARCH_PARAM, javaType)
   }
+  setPreviousLibraryVersion(query, previous)
   return {
     pathname: getLibraryVersionPath(libraryId, versionId, CONTRACTS_PAGE),
     search: `?${query}`,

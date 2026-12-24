@@ -3,6 +3,7 @@ import {
   formatMemberCounts,
   getJavaReferenceLink,
   getJavaClassPageLink,
+  getPreviousLibraryVersion,
   isJavaReferenceTargetHidden,
   parseJavaTypeFilter,
   toLibraryClassKinds,
@@ -113,6 +114,17 @@ describe('Java reference selection', () => {
     ] as const,
   )('links a type with filter %s and target kind %s', (javaType, targetTypeKind, search) => {
     expect(getJavaReferenceLink('w.LIB', '1.0', 'a.B$C', javaType, targetTypeKind).search).toBe(search)
+  })
+
+  test('carries the comparison pair from the current query into a reference link', () => {
+    const query = new URLSearchParams('previousLibraryId=other%2Flibrary&previousVersion=1.0&document=diff&search=Order')
+    const link = getJavaReferenceLink('w.LIB', '2.0', 'a.B$C', 'CLASS', 'CLASS', getPreviousLibraryVersion(query))
+    expect(Object.fromEntries(new URLSearchParams(link.search))).toEqual({
+      javaClass: 'a.B$C',
+      javaType: 'CLASS',
+      previousLibraryId: 'other/library',
+      previousVersion: '1.0',
+    })
   })
 })
 
