@@ -1,7 +1,7 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { PortalPage } from '@portal/pages/PortalPage'
-import { preparePublishingCollaborator } from './publication-notifications.support'
+import { openWithEventStream, preparePublishingCollaborator } from './publication-notifications.support'
 import { SHORT_EXPECT, TICKET_BASE_URL } from '@test-setup'
 import { VERSION_OPERATIONS_TAB_REST } from '@portal/entities'
 import { PK_REV_VAR, V_P_PKG_REV_1_N, V_P_PKG_REV_PREV_N } from '@test-data/portal'
@@ -29,7 +29,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testPackage.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -49,7 +49,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -80,7 +80,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testPackage.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -97,7 +97,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -127,7 +127,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testPackage.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -144,7 +144,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -174,7 +174,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testPackage.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -191,7 +191,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -270,7 +270,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
 
       await test.step('Settings page', async () => {
 
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -300,7 +300,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
 
       await test.step('Comparison page', async () => {
 
-        await portalPage.gotoPackage(testPackage)
+        await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -517,7 +517,7 @@ test.describe('13.1.1.2 Package revisions (Publication notification)', () => {
       // produce a new-revision event instead of the new-version one.
       const newVersion = { ...V_P_PKG_REV_PREV_N, version: `${V_P_PKG_REV_PREV_N.version}.${test.info().retry + 1}` }
 
-      await portalPage.gotoPackage(testPackage)
+      await openWithEventStream(page, () => portalPage.gotoPackage(testPackage))
 
       await test.step('Publish new version', async () => {
         await tdmUser1.publishVersion(newVersion)

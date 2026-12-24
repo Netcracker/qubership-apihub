@@ -1,7 +1,7 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { PortalPage } from '@portal/pages/PortalPage'
-import { preparePublishingCollaborator } from './publication-notifications.support'
+import { openWithEventStream, preparePublishingCollaborator } from './publication-notifications.support'
 import { SHORT_EXPECT, TICKET_BASE_URL } from '@test-setup'
 import { VERSION_OPERATIONS_TAB_REST } from '@portal/entities'
 import { D_REV_VAR, V_P_DSH_REV_1_N, V_P_DSH_REV_PREV_N } from '@test-data/portal'
@@ -31,7 +31,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -51,7 +51,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -84,7 +84,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -101,7 +101,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -133,7 +133,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -150,7 +150,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -182,7 +182,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -199,7 +199,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -282,7 +282,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       await test.step('Settings page', async () => {
 
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -314,7 +314,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       await test.step('Comparison page', async () => {
 
-        await portalPage.gotoDashboard(testDashboard)
+        await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -531,7 +531,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       // produce a new-revision event instead of the new-version one.
       const newVersion = { ...V_P_DSH_REV_PREV_N, version: `${V_P_DSH_REV_PREV_N.version}.${test.info().retry + 1}` }
 
-      await portalPage.gotoDashboard(testDashboard)
+      await openWithEventStream(page, () => portalPage.gotoDashboard(testDashboard))
 
       await test.step('Publish new version', async () => {
         await tdmUser1.publishVersion(newVersion)
