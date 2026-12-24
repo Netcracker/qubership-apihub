@@ -8,12 +8,17 @@ import { collectJavaApiTypeReferences } from '@netcracker/qubership-apihub-next-
 import { ClassKey } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/class-key'
 import { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/navigation-link-builder'
 import { FC, memo, useMemo } from 'react'
+import '../../index.css'
 import { ErrorBoundary } from '../services/ErrorBoundary'
 import { ErrorBoundaryFallback } from '../services/ErrorBoundaryFallback'
 import {
   DefaultNavigationLink,
   type NavigationLinkComponent,
 } from '../shared-components/DefaultNavigationLink/DefaultNavigationLink'
+import '../shared-styles/diffs/index.css'
+import '../shared-styles/property-table-subheader.css'
+import '../shared-styles/property-table.css'
+import '../shared-styles/preceded-by.css'
 import { ClassNodeViewer } from './ClassNodeViewer'
 import { JavaClassViewerContext } from './JavaClassViewerContext'
 import './styles/index.css'
