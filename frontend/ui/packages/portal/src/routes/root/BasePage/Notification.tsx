@@ -57,6 +57,9 @@ export const Notification: FC = memo(() => {
     push(detail)
   })
 
+  const [frontNotification] = state.visible
+  const chinCount = state.visible.length > 1 ? MAX_STACK_CHINS : 0
+
   return (
     <Box
       data-testid="Snackbar"
@@ -68,17 +71,42 @@ export const Notification: FC = memo(() => {
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: (theme) => theme.zIndex.snackbar,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
+        width: NOTIFICATION_STACK_WIDTH,
+        // Room for the chins peeking under the front card, so the deck keeps the same bottom offset.
+        pb: `${chinCount * STACK_CHIN_PEEK}px`,
       }}
     >
-      {state.visible.map(notification => (
-        <NotificationItem key={notification.id} notification={notification} onDismiss={dismiss}/>
-      ))}
+      <Box sx={{ position: 'relative' }}>
+        {Array.from({ length: chinCount }, (_, index) => (
+          <Paper
+            key={index}
+            elevation={6}
+            aria-hidden
+            sx={{
+              position: 'absolute',
+              left: (index + 1) * STACK_CHIN_INSET,
+              right: (index + 1) * STACK_CHIN_INSET,
+              bottom: -(index + 1) * STACK_CHIN_PEEK,
+              height: STACK_CHIN_HEIGHT,
+              borderRadius: '0 0 8px 8px',
+              bgcolor: 'background.paper',
+              opacity: 1 - (index + 1) * 0.2,
+              zIndex: MAX_STACK_CHINS - index,
+            }}
+          />
+        ))}
+        {frontNotification &&
+          <NotificationItem key={frontNotification.id} notification={frontNotification} onDismiss={dismiss}/>}
+      </Box>
     </Box>
   )
 })
+
+const NOTIFICATION_STACK_WIDTH = 360
+const MAX_STACK_CHINS = 2
+const STACK_CHIN_HEIGHT = 16
+const STACK_CHIN_INSET = 8
+const STACK_CHIN_PEEK = 8
 
 type NotificationItemProps = {
   notification: QueuedNotification
@@ -96,7 +124,7 @@ const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDism
       // Error notifications are announced immediately; everything else goes through the polite live region
       // of the stack container.
       role={severity === ERROR_NOTIFICATION_TYPE ? 'alert' : undefined}
-      sx={{ minWidth: 320, maxWidth: 480, position: 'relative', bgcolor: 'background.paper' }}
+      sx={{ width: '100%', position: 'relative', zIndex: MAX_STACK_CHINS + 1, bgcolor: 'background.paper', borderRadius: '8px' }}
     >
       <Box sx={{ display: 'flex', p: 2, pr: 5 }}>
         {SEVERITY_ICON_MAP[severity]}
