@@ -26,6 +26,7 @@
 | 17.11.2026 | Initial version. |
 | 08.12.2026 | Publication signal uses package events SSE (PR #1192) instead of polling activity or version content. |
 | 10.12.2026 | Publication info toast is not shown to the user who initiated that publish in the Portal. |
+| 24.12.2026 | All Portal toasts share one stack. The three newest appear first, regardless of severity. |
 
 ***
 
@@ -33,8 +34,8 @@
 
 ### Scope
 
-This item describes **Portal UI behavior**: publication **info** toasts, global snackbar dismiss rules, and how
-the UI reacts to backend publication signals.
+This item describes how the Portal handles publication events, displays publication **info** toasts, and
+stacks and dismisses all Portal toasts.
 
 Wire format, clustering, security, and nginx limits for the stream live in
 [Publication notifications](../package-version/publication-notifications.md). That document is aimed at
@@ -55,11 +56,11 @@ show it to the user who **initiated** that publication in the Portal (the publis
 `version` and `revision` as the SSE event). For that user, a successful publish already navigates to the new
 version or revision Overview; a separate success toast for publish is out of scope for this design item.
 
-### Global toast dismiss behaviour
+### Shared toast stack
 
-This design also changes **dismiss behaviour for all Portal toasts** (success, error, info, warning): a toast
-stays until the user closes it with **X** or, for publication toasts, follows a version/revision link. Clicks
-outside the toast, tab switches, navigation, and elapsed time do **not** dismiss it.
+All Portal toasts (success, error, info, and warning) share one stack at the **bottom center** of the screen.
+The Portal shows the **three newest** undismissed toasts, **newest on top**. Severity does not affect the order.
+Older toasts stay in the stack until the user dismisses them.
 
 ### Out of scope for publication toasts
 
@@ -77,7 +78,7 @@ showing the **Outdated revision** confirmation dialog. Publication toasts in thi
 as the realtime signal. The frontend change that implements GF-011 should use the stream for toasts and may
 retire or narrow that polling path as part of the same work; until then both mechanisms can coexist.
 
-## Flow 1 — Global toast dismiss behaviour
+## Flow 1 — Toast order and dismissal across the Portal
 
 ### Start Point
 
@@ -85,13 +86,20 @@ retire or narrow that polling path as part of the same work; until then both mec
 
 ### Execution
 
-1. The system shows a toast at the **bottom center** (success, error, info, or warning).
-2. The toast stays visible while the user continues work (clicks controls, switches tabs, opens an operation,
-   navigates to Workspaces or another route).
-3. The toast does **not** close after a timeout.
-4. The toast does **not** close when the user clicks outside the toast (**click-away** is ignored).
-5. User closes the toast with **X** on the toast, unless a specific toast defines another explicit dismiss (Flow
-   3, step 7, for publication links).
+1. Each new toast appears immediately on top of the stack and pushes the others down one position.
+2. If three toasts are already visible, the Portal hides the oldest visible toast but keeps it in the stack.
+3. Toasts do not expire. Clicking outside a toast, switching tabs, or navigating to another page does not
+   dismiss it.
+4. The user dismisses a visible toast with **X** or, for a publication toast, by following a version or revision
+   link (Flow 3, step 7).
+5. The Portal removes only that toast. The remaining toasts keep their order. If any toasts are hidden, the
+   newest hidden toast reappears at the bottom of the visible stack.
+
+### Example
+
+Three publication toasts are visible in order `3, 2, 1` from top to bottom. An error (4) appears immediately,
+so the order becomes `4, 3, 2`. A success toast (5) then appears above the error: `5, 4, 3`.
+When the user dismisses the error, the Portal shows `5, 3, 2`. Toast 1 remains hidden.
 
 ## Flow 2 — Package events stream in the Portal
 
@@ -122,13 +130,13 @@ retire or narrow that polling path as part of the same work; until then both mec
    **N**.
 6. Events for other packages never arrive on this stream; no extra client-side filter by entity is required
    beyond subscribing to the correct `packageId`.
-7. If the current user initiated that publication in the Portal, the Portal **does not** enqueue a publication
+7. If the current user initiated that publication in the Portal, the Portal **does not** show a publication
    toast for the matching event (see [Who sees the publication toast](#who-sees-the-publication-toast)).
-8. For each other accepted event, the Portal enqueues **one** publication toast (Flow 3). Duplicate events for
+8. For each other accepted event, the Portal shows **one** publication toast (Flow 3). Duplicate events for
    the same publication are not expected from the backend; if they occur, the Portal may collapse or ignore
    duplicates (implementation detail).
 
-## Flow 3 — Publication toast content and queue
+## Flow 3 — Publication toast content and placement
 
 ### Start Point
 
@@ -136,22 +144,21 @@ retire or narrow that polling path as part of the same work; until then both mec
 
 ### Execution
 
-1. When a **new version** is published in **N**, the system enqueues one publication toast:
+1. When a **new version** is published in **N**, the Portal shows a publication toast:
    - **Header:** **New version published**
    - **Body:** Published **{version}** version in {status} status in the {packageName} {kind} (same template as
      Activity history; `{version}` is a link to that version Summary). Use `version` and `status` from the SSE
      payload; resolve `{packageName}` and `{kind}` from package context already loaded in the Portal.
    - UI (Mockup): see [Mockups](#mockups) (new version published).
-2. When a **new revision** is published in **N**, the system enqueues one publication toast:
+2. When a **new revision** is published in **N**, the Portal shows a publication toast:
    - **Header:** **New revision published**
    - **Body:** Published **{@revision}** revision of **{versionKey}** version in {status} status in the
      {packageName} {kind} (same links as Activity history: `{@revision}` → revision Summary; `{versionKey}` →
      version Summary). Map `revision` and `version` from the SSE payload to `{@revision}` and `{versionKey}`.
    - UI (Mockup): see [Mockups](#mockups) (new revision published).
 3. Each toast uses the **info** icon (blue).
-4. If several publishes occur in **N**, the system shows at most **three** toasts at once, stacked (**newest on
-   top**). Further events wait in a queue. When the user dismisses one visible toast, the next queued event
-   appears so up to three remain visible.
+4. Each publication toast appears on top of the shared stack and counts toward the same three-toast limit
+   as all other Portal toasts (Flow 1).
    - UI (Mockup): see [Mockups](#mockups) (stack of publication toasts).
 5. User may keep working on the version/revision they already opened; the toast does not switch context
    automatically.
