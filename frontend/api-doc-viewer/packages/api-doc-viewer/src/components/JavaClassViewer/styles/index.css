@@ -1,0 +1,11 @@
+@import url("../../../index.css");
+@import url("../../shared-styles/diffs/index.css");
+@import url("../../shared-styles/property-table-subheader.css");
+@import url("../../shared-styles/property-table.css");
+@import url("../../shared-components/SubheaderValue/SubheaderValue.css");
+@import url("../../shared-styles/preceded-by.css");
+@import url("./JavaElementIcon.css");
+@import url("./MemberNodeViewer.css");
+@import url("./ClassNodeViewer.css");
+@import url("./ClassHierarchy.css");
+@import url("./TypeReference.css");

@@ -66,13 +66,19 @@ export const AddUserPopup: FC<AddUserPopupProps> = memo<AddUserPopupProps>((prop
     isUsersLoading,
   } = props
 
-  const { handleSubmit, control } = useForm<AddUserForm>()
+  const { handleSubmit, control, watch } = useForm<AddUserForm>({
+    defaultValues: { users: [], roles: [] },
+  })
+  const [selectedUsers, selectedRoles] = watch(['users', 'roles'])
 
   const [searchValue, setSearchValue] = useState('')
   useDebounce(() => setUserSearch(searchValue), DEFAULT_DEBOUNCE, [searchValue])
 
   const onConfirmCallback = useCallback((formData: AddUserForm): void => {
     const { users, roles } = formData
+    if (!users?.length || !roles?.length) {
+      return
+    }
     onConfirm(users, roles)
     setOpen(false)
   }, [onConfirm, setOpen])
@@ -179,7 +185,12 @@ export const AddUserPopup: FC<AddUserPopupProps> = memo<AddUserPopupProps>((prop
         />
       </DialogContent>
       <DialogActions>
-        <Button variant="contained" type="submit" data-testid="AddButton">
+        <Button
+          variant="contained"
+          type="submit"
+          disabled={!selectedUsers?.length || !selectedRoles?.length}
+          data-testid="AddButton"
+        >
           Add
         </Button>
         <Button variant="outlined" onClick={() => setOpen(false)} data-testid="CancelButton">

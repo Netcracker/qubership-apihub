@@ -1,0 +1,17 @@
+.java-class-hierarchy {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.java-class-hierarchy-label {
+  flex-shrink: 0;
+  line-height: 20px;
+}
+
+.java-class-hierarchy-values {
+  font-family: "Inter Variable", sans-serif;
+  font-size: 12px;
+  line-height: 20px;
+  color: #000;
+  overflow-wrap: anywhere;
+}

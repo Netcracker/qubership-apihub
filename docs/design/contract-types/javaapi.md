@@ -6,7 +6,7 @@
 | **Design Item Name**     | JavaAPI Library Support |
 | **Related Design Items** |                         |
 | **Related API**          |                         |
-| **Revision History**     | 09.11.2026 — Initial version (task 13547, Figma JavaAPI). |
+| **Revision History**     | 09.11.2026 — Initial version (task 13547, Figma JavaAPI); 24.11.2026 — Data collection logic. |
 
 ## Summary
 
@@ -70,7 +70,7 @@ Library, with the same search behaviour.
 | **Overview → Activity history** | Library version events (TBD with backend) | — |
 | **API Reference** | Type list and detail; header **Compare** only; **Doc view** and **Raw view** | Full ADV; parameter names; JavaDoc |
 | **API Changes** | Diff list and compare layouts | — |
-| **Library Settings** | General, Library versions (no GA column), Roles, Access tokens, UAC | Changing coordinates |
+| **Library Settings** | General, Library versions (no GA column), Roles, UAC | Changing coordinates. Access Tokens: TBD (deferred: requires libraries-backend API keys endpoints). |
 | **Global search** | JavaAPI contract; Library / Library version filters; empty **No API Reference to display** | — |
 | **About / plugin** | Java task processor version | Mockup TBD |
 
@@ -215,6 +215,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
+| Clicking a type in API Reference (list or detailed view, or a type link in the type view) opens it in the detailed view of API Reference; there is no separate type page. The API Changes compare page is separate. | — | `operations?javaClass=<className>` |
 | Class detail. | [4.1 Detailed view — class](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7345-376690) | — |
 | Interface detail. | [4.2 Detailed view — interface](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-231022) | — |
 | Enum detail. | [4.3 Detailed view — enum](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7364-75885) | — |
@@ -257,7 +258,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| Same patterns as Package where mocked. | [6.5 Access Tokens](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-220579) | TBD |
+| Access Tokens follows the Package settings pattern. | [6.5 Access Tokens](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-220579) | TBD (deferred: requires libraries-backend API keys endpoints) |
 | User access control. | [6.6 User Access Control](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7329-222003) | TBD |
 
 ## Global search
@@ -289,6 +290,88 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
 | When installed, About (or equivalent) shows Java task processor version. | Mockup TBD | TBD |
+
+## Data collection logic
+
+### Source
+
+The UI reads the API inventory and the jdiff comparison results of a Library version through libraries-backend.
+
+| Data | Source | Use |
+| :---- | :---- | :---- |
+| Class list | `GET /libraries/{libraryId}/versions/{version}/classes` | API Reference loads up to 100 classes per page on demand as the user scrolls. The backend filters by `textFilter` (substring of the qualified name) and `kind`. Per-class member counts (`methodCount`, `constructorCount`, `fieldCount`) appear in the Members column. |
+| Class | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}` | Returns one type with its methods, constructors, fields, and nested types. Enum constants are fields of the enum's own type. The type view builds type links and nested type references from this response using `toClassTypeRefs`. API Changes overlays rows from the class changes endpoint, including `nestedChanges`. A change replaces the member with the same name and parameter types. Removed members come from the change rows. |
+| Version statistics | `GET /libraries/{libraryId}/versions/{version}` | Summary reads type counts from `version.statistics`. |
+| Changes list | `GET /libraries/{libraryId}/versions/{version}/changes` | Returns a page of changed classes (`LibraryChangedClassesDto`). The backend provides `changeCounts` and `memberCounts` for each class and filters the list by `textFilter`, `kind`, and `severity`. |
+| Class changes | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}/changes` | Returns paged change rows for one class, with jdiff entries in `details` and nested type changes in `nestedChanges`. |
+| Changes summary | `GET /libraries/{libraryId}/versions/{version}/changes/summary` | The UI reads `changeCounts` for the comparison summary. |
+
+The class list is empty until the version's build finishes.
+
+### Type identity
+
+A Java type is keyed by `className`, its binary name, with `$` separating nested types. The UI shows the name within
+the package, joining nested types with `.`, and shows the package name separately.
+
+| Binary name | Display name | Package name |
+| :---- | :---- | :---- |
+| `example.Order$OrderBuilder` | `Order.OrderBuilder` | `example` |
+
+### Row fields
+
+These fields belong to the jdiff entry in `details` on a class changes row.
+
+| Field | UI use |
+| :---- | :---- |
+| `elementType` | Identifies the type kind (`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD`) or member kind (`FIELD`, `METHOD`, or `CONSTRUCTOR`). The class diff uses it to match rows and choose wording for descriptions. |
+| `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. An absent or empty value identifies a type row. |
+| `status` | `NEW`, `REMOVED`, and `MODIFIED` drive added, removed, and changed actions. `UNCHANGED` is reportable only when change codes exist. Status also supplies the description when no change codes exist. |
+| `changeTypes` | Supplies ordered japicmp change codes for descriptions and annotation classification. A missing list is treated as empty. |
+| `details` | Supplies explanatory text; for `MODIFIED` rows without change codes, it is appended to the description in parentheses. It also distinguishes a direct type change from a change only through members. |
+| `breaking` | Determines breaking severity for reportable rows, taking precedence over annotation codes. |
+| `binaryCompatible`, `sourceCompatible` | Retained as compatibility metadata; neither flag determines severity. |
+| `semver` | Retained as element-level semantic version metadata; it does not determine severity or descriptions. |
+
+### Severity
+
+The API Changes list and the class diff view use the severity supplied by the backend. When a reportable row omits
+`severity`, the class diff view applies the first matching rule below.
+
+| Condition | Severity |
+| :---- | :---- |
+| `breaking` is `true` | `breaking` |
+| `breaking` is `false`, `changeTypes` is nonempty, and every code starts with `ANNOTATION_` | `annotation` |
+| Any other reportable row | `non-breaking` |
+
+Counts represent element rows. A row with several change codes counts once even when it produces several descriptions.
+
+### Hidden rows
+
+A type row with `status` = `MODIFIED`, no `changeTypes`, and no `details` changed only through its members.
+It is neither highlighted nor counted; its member rows carry the changes. A class with no rows left after this
+exclusion is not listed in API Changes.
+
+Rows with `status` = `UNCHANGED` and no change codes are not reportable. An unchanged row with change codes remains
+reportable. These exclusions govern row highlights and per-class counts; the changes summary uses backend counts.
+
+### Change descriptions
+
+Descriptions use the form `[Added|Removed|Changed] <kind> '<name>'`, with wording derived from japicmp change codes
+of the form `<SUBJECT>_<ACTION>[_<QUALIFIER>]`. When a code changes a part of an element, the description names that
+part before the subject; qualifiers follow it. Type names omit the package and join nested types with `.`.
+
+| Element or code | Description |
+| :---- | :---- |
+| Interface `example.Type`, `CLASS_REMOVED` | `[Removed] interface 'Type'` |
+| Field `count`, `FIELD_LESS_ACCESSIBLE` | `[Changed] field 'count': less accessible` |
+| Method `getValue()`, `METHOD_RETURN_TYPE_CHANGED` | `[Changed] return type of method 'getValue()'` |
+| Constructor `Order(java.lang.String, java.lang.Long, java.lang.Boolean)`, `status` = `NEW`, no change codes | `[Added] constructor 'Order(String, Long, Boolean)'` |
+| Method `getValue()`, `ANNOTATION_DEPRECATED_ADDED` | `[Deprecated] method 'getValue()'` |
+
+Each change code produces one line, preserving code order. Without change codes, `NEW`, `REMOVED`, and `MODIFIED`
+produce `[Added]`, `[Removed]`, and `[Changed]` lines, respectively. Special codes have dedicated wording, including
+deprecation. A code with no recognized action or state pattern is shown as plain words after `[Changed]` and the
+subject, as in the field example above.
 
 ## Backend
 

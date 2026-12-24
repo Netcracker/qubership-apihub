@@ -2,6 +2,9 @@ export { AsyncApiTreeBuilder } from "./building-service/async-api/tree/builder"
 export { AsyncApiTreeWithDiffsBuilder } from "./building-service/async-api/tree-with-diffs/builder"
 export { DdlApiTreeBuilder } from "./building-service/ddlapi/tree/builder"
 export { DdlApiTreeWithDiffsBuilder } from "./building-service/ddlapi/tree-with-diffs/builder"
+export { JavaApiClassListBuilder } from "./building-service/javaapi/class-list/builder"
+export { JavaApiChangesClassListBuilder } from "./building-service/javaapi/changes-class-list/builder"
+export { JavaApiTreeBuilder } from "./building-service/javaapi/tree/builder"
 export { JsonSchemaTreeBuilder } from "./building-service/json-schema/tree/builder"
 export { JsonSchemaTreeWithDiffsBuilder } from "./building-service/json-schema/tree-with-diffs/builder"
 export { OpenApiTreeBuilder } from "./building-service/openapi/tree/builder"
@@ -31,6 +34,22 @@ export type {
   DdlApiTreeBuilderParams,
   DdlApiTreeWithDiffsBuilderParams,
 } from "./shared/ddlapi/types/tree-builder-params"
+export { JavaApiChangeActions } from "./model/javaapi/class-list/class-list-item"
+export type {
+  JavaApiChangeAction,
+  JavaApiChangeDescription,
+  JavaApiClassListItem,
+} from "./model/javaapi/class-list/class-list-item"
+export type {
+  JavaApiChangeRow,
+  JavaApiChangesClassListBuilderParams,
+} from "./building-service/javaapi/changes-class-list/builder"
+export type { JavaApiClassListBuilderParams, JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-builder-params"
+export type { JavaApiModifier } from "./shared/javaapi/types/modifier"
+export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
+export type {
+  JavaApiTypeKind,
+} from "./model/javaapi/tree/node-value"
 export type {
   JsoTreeBuilderParams,
   JsoTreeWithDiffsBuilderParams,
