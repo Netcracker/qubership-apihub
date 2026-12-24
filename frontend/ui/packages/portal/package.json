@@ -82,7 +82,7 @@
     "react-window-infinite-loader": "1.0.9",
     "rehype-highlight": "6.0.0",
     "remark-gfm": "3.0.1",
-    "ts-event-bus": "4.1.1",
+    "ts-event-bus": "4.2.0",
     "unified": "10.1.2",
     "uuid": "^11.1.0"
   },
