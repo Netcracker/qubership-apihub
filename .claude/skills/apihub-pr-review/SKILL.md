@@ -43,7 +43,7 @@ guesses.
 | `frontend/json-crawl/**` | `json-crawl-authoring`, `json-crawl-testing` | |
 | `frontend/ui/**` | `apihub-ui-authoring`, `apihub-react-coding` | a renamed or removed `data-testid`, or changed visible behavior, without the matching change in `tests/ui-tests` |
 | `tests/postman-collections/**` | `postman-e2e-authoring` | |
-| `tests/ui-tests/**` | `ui-tests-authoring`, and `ui-tests-testing` for the framework code outside `src/tests/` | test data that a retry cannot create twice, expected texts not taken from the UI code, legacy page object patterns, a test whose case in `docs/regression/` did not change with it |
+| `tests/ui-tests/**` | `ui-tests-authoring`, and `ui-tests-testing` for the framework code outside `src/tests/` | test data that a retry cannot create twice, expected texts not taken from the UI code, legacy page object patterns, a test whose case in `docs/regression/` did not change with it, a test of a fixed bug that goes against `Test of a fixed bug` of `ui-tests-authoring`: `major` when an extension changes the existing checks or puts new ones before them, `minor` when a new test creates entities that an extension or shared data would save |
 | `deploy/**`, `docs/configuration-reference.md` | `apihub-deployment-authoring` | values, templates, Compose, and the reference agree |
 | `sites/landing/**` | `apihub-landing-refresh` | |
 | any Markdown or English text | `english-developer-style`, `markdown-line-length-120` | only real problems: wrong facts, broken links, unreadable text |

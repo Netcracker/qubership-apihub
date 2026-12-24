@@ -35,7 +35,9 @@ If yes, it is `needs-info`.
 - **Modules**: the modules the change touches, as named in `.github/labeler.yml` (`portal-backend`, `ui`, `api-diff`,
   ...).
 - **Approach**: what to change and where, in two to five sentences, naming files or functions.
-- **Tests**: the test that proves the fix (for a bug: the failing test to write first) and the module checks to run.
+- **Tests**: the behavior the test must prove (for a bug, the test fails before the fix); the closest existing test of
+  it, by file and name, or that none exists; and the module checks to run. Leave the choice between extending that test
+  and adding a new one to the implementer.
 - **ADR**: when the issue makes a decision that needs one (`apihub-adr`), the ADR to write; otherwise omit the line.
 - **Risk**: `low`, `medium`, or `high` for the change itself.
 
