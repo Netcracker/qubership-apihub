@@ -6,6 +6,8 @@ import type { StorybookConfig } from '@storybook/react-vite'
 import { dirname, join, resolve } from 'path'
 import { mergeConfig, normalizePath, type Plugin, type PluginOption } from 'vite'
 
+import { findHardCodedColors } from './hardCodedColors'
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
@@ -78,6 +80,8 @@ const config: StorybookConfig = {
     return mergeConfig({ ...config, plugins: limitDocgenToUiPackages(config.plugins) }, {
       define: {
         'process.env': {},
+        // Read by the Design System/Colors story
+        __HARD_CODED_COLORS__: JSON.stringify(findHardCodedColors(uiPackagesDir)),
       },
       /* As in packages/portal and packages/agents. The dev server always serves the Monaco workers as ES modules,
          and a build without this option bundles them as classic scripts. */

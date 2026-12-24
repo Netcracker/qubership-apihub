@@ -1,5 +1,5 @@
 import type { CSSObject } from '@mui/material/styles'
-import { GREY_LONDON_FOG_COLOR } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
+import { COLOR_GREY_LONDON_FOG } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 
 type ScrollbarSize = Readonly<{
   thumbWidth: number
@@ -31,7 +31,7 @@ export function getScrollbarStyles(scope: string, { thumbWidth, gap }: Scrollbar
     },
     [`${scope}::-webkit-scrollbar-thumb`]: {
       backgroundClip: 'padding-box',
-      backgroundColor: GREY_LONDON_FOG_COLOR,
+      backgroundColor: COLOR_GREY_LONDON_FOG,
     },
     [`${scope}::-webkit-scrollbar-thumb:vertical`]: {
       borderRight: `${gap}px solid transparent`,

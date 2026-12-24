@@ -4,8 +4,8 @@ import { type FC, memo, useId } from 'react'
 import { InfoHint, VISIBLE_ON_HOVER_HOST_STYLES } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
 import { CheckCircleIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckCircleIcon'
 import {
-  WIZARD_STEP_CURRENT_BACKGROUND_COLOR,
-  WIZARD_STEP_SUCCEEDED_BACKGROUND_COLOR,
+  COLOR_BACKGROUND_UNCLASSIFIED,
+  COLOR_PALE_GREEN,
 } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
@@ -51,12 +51,12 @@ const STEP_LOOK_TO_COLORS: Record<StepLook, (theme: Theme) => StepLookColors> = 
     name: palette.action.disabled,
   }),
   [CURRENT_STEP_LOOK]: ({ palette }) => ({
-    background: WIZARD_STEP_CURRENT_BACKGROUND_COLOR,
+    background: COLOR_BACKGROUND_UNCLASSIFIED,
     badge: palette.primary.main,
     name: palette.common.black,
   }),
   [SUCCEEDED_STEP_LOOK]: ({ palette }) => ({
-    background: WIZARD_STEP_SUCCEEDED_BACKGROUND_COLOR,
+    background: COLOR_PALE_GREEN,
     badge: palette.secondary.main,
     name: palette.common.black,
   }),

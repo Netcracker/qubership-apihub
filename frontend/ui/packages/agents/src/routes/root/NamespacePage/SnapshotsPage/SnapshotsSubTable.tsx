@@ -41,7 +41,7 @@ export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTa
     return (
       <TableRow key={id}>
         <TableCell colSpan={getVisibleCells().length}>
-          <Typography noWrap variant="inherit" color="#8F9EB4" pl={5}>No services</Typography>
+          <Typography noWrap variant="inherit" color="grey.500" pl={5}>No services</Typography>
         </TableCell>
       </TableRow>
     )

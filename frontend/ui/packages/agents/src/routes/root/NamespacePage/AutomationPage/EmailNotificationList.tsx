@@ -1,22 +1,33 @@
 import type { FC } from 'react'
 import { memo, useCallback, useState } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material'
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+  Typography,
+  useTheme,
+} from '@mui/material'
 import type { Emails } from '@agents/entities/settings'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 
 const boxSX = {
-  backgroundColor: '#fff',
-  color: '#000',
+  backgroundColor: 'common.white',
+  color: 'common.black',
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  borderBottom: '2px solid #ccc',
+  borderBottom: '2px solid',
+  borderColor: 'grey.300',
   padding: '6px 12px',
   width: '410px',
   height: '20',
   '&:hover': {
-    backgroundColor: '#F5F5FA',
+    backgroundColor: 'background.default',
   },
 }
 
@@ -47,6 +58,7 @@ export type NotificationListProps = {
 
 // TODO: Refactor this later
 export const EmailNotificationList: FC<NotificationListProps> = memo<NotificationListProps>(({ value, onChange }) => {
+  const { palette } = useTheme()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [newEmail, setNewEmail] = useState('')
   const [deletingIndex, setDeletingIndex] = useState(-1)
@@ -88,7 +100,7 @@ export const EmailNotificationList: FC<NotificationListProps> = memo<Notificatio
       </Box>
       {value && isNotEmpty(value) && (
         <Box width="410px">
-          <Typography variant="body2" mt={1} paddingBottom={'4px'} borderBottom={'3px solid #ccc'}>
+          <Typography variant="body2" mt={1} paddingBottom={'4px'} borderBottom={'3px solid'} borderColor="grey.300">
             Emails
           </Typography>
         </Box>
@@ -103,7 +115,7 @@ export const EmailNotificationList: FC<NotificationListProps> = memo<Notificatio
                   style={{ cursor: 'pointer' }}
                   onClick={() => setDeletingIndex(index)}
                 >
-                  <DeleteIcon color="#626D82"/>
+                  <DeleteIcon color={palette.action.active}/>
                 </Box>
               )}
             </Box>

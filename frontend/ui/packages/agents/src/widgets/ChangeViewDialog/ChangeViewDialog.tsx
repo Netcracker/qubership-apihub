@@ -51,7 +51,7 @@ export const ChangeViewContent: FC<PopupProps> = memo<PopupProps>(({ open, setOp
         />
         <Box display="flex" marginLeft="auto" alignItems="center" gap={3}>
           <IconButton
-            sx={{ color: '#353C4E' }}
+            sx={{ color: 'text.primary' }}
             onClick={onClose}
           >
             <CloseOutlinedIcon/>

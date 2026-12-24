@@ -14,10 +14,10 @@ import { type FC, Fragment, type ReactElement, type ReactNode, useId, useState }
 import { InfoHint, VISIBLE_ON_HOVER_HOST_STYLES } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 import {
-  SERVICE_SECTION_HEADER_BACKGROUND_COLOR,
-  SERVICE_SECTION_HEADER_EXPANDED_BACKGROUND_COLOR,
-  SERVICE_SECTION_HEADER_EXPANDED_HOVER_BACKGROUND_COLOR,
-  SERVICE_SECTION_HEADER_HOVER_BACKGROUND_COLOR,
+  COLOR_BACKGROUND_UNCLASSIFIED,
+  COLOR_ELEMENTS_BACKGROUND,
+  COLOR_GREY_SOLID_HOVER,
+  COLOR_LAVENDER_BLUE,
 } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
@@ -158,21 +158,21 @@ const SectionHeader = styled(AccordionSummary)(({ theme }) => ({
   minHeight: 44,
   padding: theme.spacing(0, 1.5),
   borderRadius: 6,
-  backgroundColor: SERVICE_SECTION_HEADER_BACKGROUND_COLOR,
+  backgroundColor: COLOR_ELEMENTS_BACKGROUND,
   // The chevrons take this color; the title keeps the black of its variant
   color: theme.palette.text.secondary,
   // MUI greys a summary with keyboard focus; the outline of the theme marks that focus instead
   [`&.${accordionSummaryClasses.focusVisible}`]: {
-    backgroundColor: SERVICE_SECTION_HEADER_BACKGROUND_COLOR,
+    backgroundColor: COLOR_ELEMENTS_BACKGROUND,
   },
   '&:hover': {
-    backgroundColor: SERVICE_SECTION_HEADER_HOVER_BACKGROUND_COLOR,
+    backgroundColor: COLOR_GREY_SOLID_HOVER,
   },
   [`&.${accordionSummaryClasses.expanded}`]: {
-    backgroundColor: SERVICE_SECTION_HEADER_EXPANDED_BACKGROUND_COLOR,
+    backgroundColor: COLOR_BACKGROUND_UNCLASSIFIED,
   },
   [`&.${accordionSummaryClasses.expanded}:hover`]: {
-    backgroundColor: SERVICE_SECTION_HEADER_EXPANDED_HOVER_BACKGROUND_COLOR,
+    backgroundColor: COLOR_LAVENDER_BLUE,
   },
   [`& .${accordionSummaryClasses.content}`]: {
     alignItems: 'center',

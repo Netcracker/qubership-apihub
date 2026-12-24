@@ -9,6 +9,7 @@ import {
   CardHeader,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material'
 import { Header } from './internal/Header'
 import { useSpecsRaw } from '../../useSpecRaw'
@@ -54,6 +55,7 @@ export const GraphQlSpecificationPopup: FC<GraphQlSpecificationPopupProps> = mem
   agentId,
   namespaceKey,
 }) => {
+  const { palette } = useTheme()
   const [endpoint, setEndpoint] = useState(DEFAULT_GRAPHQL_ENDPOINT)
   const [currentSchemaOption, setCurrentSchemaOption] = useState<SchemaOption>(COMBINED_SCHEMA_OPTION)
   const [schemaOptions, setSchemaOptions] = useState<SchemaOption[]>([COMBINED_SCHEMA_OPTION])
@@ -175,7 +177,7 @@ export const GraphQlSpecificationPopup: FC<GraphQlSpecificationPopupProps> = mem
                 expandIcon={<ExpandMoreIcon/>}
                 onClick={() => setExpand(!expand)}
               >
-                <KeyIcon color="#626D82"/>
+                <KeyIcon color={palette.action.active}/>
                 <Typography width="100%" noWrap variant="button">Authenticate</Typography>
               </AccordionSummary>
               <AccordionDetails>

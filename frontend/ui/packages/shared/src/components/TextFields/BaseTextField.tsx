@@ -10,7 +10,7 @@ import TextField, { type FilledTextFieldProps } from '@mui/material/TextField'
 import { forwardRef } from 'react'
 
 import { RequiredMarkIcon } from '../../icons/RequiredMarkIcon'
-import { FIELD_BACKGROUND_COLOR, HINT_COLOR } from '../../themes/colors'
+import { COLOR_GREY_SOLID_IDLE } from '../../themes/colors'
 
 export type BaseTextFieldProps = Omit<FilledTextFieldProps, 'variant'>
 
@@ -106,8 +106,8 @@ const StyledTextField = styled(TextField, {
 })<AppearanceProps>(({ theme, appearance, size, select, disabled }) => {
   const isSmall = size === 'small'
   const isOutlined = appearance === OUTLINED_TEXT_FIELD_APPEARANCE
-  const background = isOutlined ? theme.palette.common.white : FIELD_BACKGROUND_COLOR
-  const restBorderColor = isOutlined ? HINT_COLOR : 'transparent'
+  const background = isOutlined ? theme.palette.common.white : COLOR_GREY_SOLID_IDLE
+  const restBorderColor = isOutlined ? theme.palette.grey[400] : 'transparent'
   const labelTransform = `translate(${LABEL_X}px, ${isSmall ? SMALL_LABEL_Y : MEDIUM_LABEL_Y}px) scale(1)`
 
   return {

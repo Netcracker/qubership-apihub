@@ -1,8 +1,8 @@
 import type { CSSObject } from '@mui/material/styles'
 import {
+  COLOR_GREY_CLOUD,
+  COLOR_GREY_TRANSPARENT_HOVER,
   DROPDOWN_SHADOW,
-  GREY_CLOUD_COLOR,
-  GREY_TRANSPARENT_HOVER_COLOR,
 } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 
 import { getScrollbarStyles, SMALL_SCROLLBAR } from './scrollbar'
@@ -51,11 +51,11 @@ export function getListItemStyles({ hover, selected }: ListItemStateSelectors): 
     borderRadius: '3px',
     lineHeight: LIST_LINE_HEIGHT,
     [hover.join(', ')]: {
-      backgroundColor: GREY_CLOUD_COLOR,
+      backgroundColor: COLOR_GREY_CLOUD,
     },
     // Comes after the hover, so a selected row under the pointer keeps the color of the selection
     [selected.join(', ')]: {
-      backgroundColor: GREY_TRANSPARENT_HOVER_COLOR,
+      backgroundColor: COLOR_GREY_TRANSPARENT_HOVER,
     },
   }
 }

@@ -350,11 +350,11 @@ const BodyTableCell = styled(AutoLayoutTableCell, {
   cursor: clickable ? 'pointer' : undefined,
 }))
 
-const HeadTableCell = styled(TableCell)({
+const HeadTableCell = styled(TableCell)(({ theme }) => ({
   '&:hover': {
-    borderRight: '2px solid rgba(224, 224, 224, 1)',
+    borderRight: `2px solid ${theme.palette.divider}`,
   },
-})
+}))
 
 function getSelectionColumn<TRow extends ServiceTableRow<TRow>>(): ColumnDef<TRow> {
   return {

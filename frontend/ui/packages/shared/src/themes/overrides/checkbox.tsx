@@ -1,7 +1,13 @@
 import type { Theme } from '@mui/material/styles'
 import type { Components } from '@mui/material/styles/components'
 
-import { BLUE_HOVER_COLOR, BLUE_SONIC_COLOR, FIELD_BACKGROUND_COLOR, GREY_NIAGARA_COLOR, HINT_COLOR } from '../colors'
+import {
+  COLOR_BLUE_HOVER,
+  COLOR_BLUE_SONIC,
+  COLOR_GREY_NIAGARA,
+  COLOR_GREY_PERIWINKLE,
+  COLOR_GREY_SOLID_IDLE,
+} from '../colors'
 
 type CheckboxOverrides = NonNullable<Components<Theme>['MuiCheckbox']>
 
@@ -11,12 +17,12 @@ export const CHECKBOX_OVERRIDES: CheckboxOverrides = {
     disableRipple: true,
     icon: (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke={HINT_COLOR} />
+        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke={COLOR_GREY_PERIWINKLE} />
       </svg>
     ),
     checkedIcon: (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill={BLUE_SONIC_COLOR} stroke={BLUE_SONIC_COLOR} />
+        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill={COLOR_BLUE_SONIC} stroke={COLOR_BLUE_SONIC} />
         <path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -27,12 +33,12 @@ export const CHECKBOX_OVERRIDES: CheckboxOverrides = {
     ),
     indeterminateIcon: (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke={HINT_COLOR} />
+        <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" stroke={COLOR_GREY_PERIWINKLE} />
         <path
           fillRule="evenodd"
           clipRule="evenodd"
           d="M4 8C4 6.89543 4.89543 6 6 6H10C11.1046 6 12 6.89543 12 8C12 9.10457 11.1046 10 10 10H6C4.89543 10 4 9.10457 4 8Z"
-          fill={BLUE_SONIC_COLOR}
+          fill={COLOR_BLUE_SONIC}
         />
       </svg>
     ),
@@ -47,21 +53,21 @@ export const CHECKBOX_OVERRIDES: CheckboxOverrides = {
       // mark (`path`) of each icon
       '&:not(.Mui-disabled):hover, .MuiFormControlLabel-root:hover > &:not(.Mui-disabled)': {
         '& rect': {
-          fill: FIELD_BACKGROUND_COLOR,
+          fill: COLOR_GREY_SOLID_IDLE,
         },
         '&.Mui-checked:not(.MuiCheckbox-indeterminate) rect': {
-          fill: BLUE_HOVER_COLOR,
-          stroke: BLUE_HOVER_COLOR,
+          fill: COLOR_BLUE_HOVER,
+          stroke: COLOR_BLUE_HOVER,
         },
       },
       '&.Mui-disabled svg': {
         opacity: 0.5,
         '& rect': {
-          fill: FIELD_BACKGROUND_COLOR,
-          stroke: HINT_COLOR,
+          fill: COLOR_GREY_SOLID_IDLE,
+          stroke: COLOR_GREY_PERIWINKLE,
         },
         '& path': {
-          fill: GREY_NIAGARA_COLOR,
+          fill: COLOR_GREY_NIAGARA,
         },
       },
     },
