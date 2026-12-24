@@ -2,29 +2,28 @@ import { GraphQLSchema } from "graphql"
 import { GRAPH_API_VERSION } from "../../constants"
 import { GraphApiSchema } from "../../types"
 import { transformBaseType } from "./atomics.transformer"
-import { USED_BUILT_IN_DIRECTIVES, OVERRIDDEN_BUILT_IN_DIRECTIVES } from "./declarations"
+import { UsedBuiltInDirectives } from "./declarations"
 import { transformDirectiveTypes2Definitions } from "./definitions.transformer"
 import { transformDefinitions, transformOperations } from "./root-level.transformer"
 
 export function buildFromSchema(schema: GraphQLSchema): GraphApiSchema {
-  USED_BUILT_IN_DIRECTIVES.clear()
-  OVERRIDDEN_BUILT_IN_DIRECTIVES.clear()
+  const usedBuiltInDirectives: UsedBuiltInDirectives = new Set()
 
   const qType = schema.getQueryType()
   const mType = schema.getMutationType()
   const sType = schema.getSubscriptionType()
 
-  const schemaDefinition = transformBaseType(schema)
+  const schemaDefinition = transformBaseType(schema, usedBuiltInDirectives)
   const operationsDefinitions = {
-    ...qType ? { queries: transformOperations(qType.getFields()) } : {},
-    ...mType ? { mutations: transformOperations(mType.getFields()) } : {},
-    ...sType ? { subscriptions: transformOperations(sType.getFields()) } : {},
+    ...qType ? { queries: transformOperations(qType.getFields(), usedBuiltInDirectives) } : {},
+    ...mType ? { mutations: transformOperations(mType.getFields(), usedBuiltInDirectives) } : {},
+    ...sType ? { subscriptions: transformOperations(sType.getFields(), usedBuiltInDirectives) } : {},
   }
 
   // skip Query, Mutation and Subscription in components
   const skippedTypes = [qType, mType, sType].reduce((r: string[], i) => i ? [...r, i.name] : r, [])
-  const typeDefinitions = transformDefinitions(schema.getTypeMap(), skippedTypes)
-  const directiveDefinitions = transformDirectiveTypes2Definitions(schema.getDirectives())
+  const typeDefinitions = transformDefinitions(schema.getTypeMap(), skippedTypes, usedBuiltInDirectives)
+  const directiveDefinitions = transformDirectiveTypes2Definitions(schema.getDirectives(), usedBuiltInDirectives)
 
   const hasComponents = Object.keys(typeDefinitions).length > 0 || Object.keys(directiveDefinitions).length > 0
 

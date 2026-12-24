@@ -1,17 +1,16 @@
-import { GRAPH_API_NODE_KIND_OBJECT, GRAPH_API_NODE_KIND_INTERFACE, BUILT_IN_DIRECTIVES_SET } from "../constants"
+import { GRAPH_API_NODE_KIND_OBJECT, GRAPH_API_NODE_KIND_INTERFACE } from "../constants"
 import { GraphApiComponents, GraphApiDirectiveDefinition, GraphApiScalarDefinition, GraphApiObjectDefinition, GraphApiUnionDefinition, GraphApiEnumDefinition, GraphApiInputObjectDefinition } from "../types"
 import { printDescription, typeName, printBlock } from "./atomics.printer"
 import { BUILT_IN_SCALARS, GRAPH_API_DEFAULT_INDENT } from "./declarations"
 import { printArgsDefinition, printUsedDirectives, printImplementedInterfaces, printFields, printInputFields } from "./definition-parts.printer"
-import { OVERRIDDEN_BUILT_IN_DIRECTIVES } from "../build-graph-api/of-schema/declarations"
+import { isStandardBuiltInDirectiveDefinition } from "../built-in-directives"
 
 export function printDirectiveDefinition(
   name: string,
   directive: GraphApiDirectiveDefinition,
   components: GraphApiComponents = {}
 ): string {
-  // Don't print built-in directives unless they're overridden
-  if (directive.synthetic || (BUILT_IN_DIRECTIVES_SET.has(name) && !OVERRIDDEN_BUILT_IN_DIRECTIVES.has(name))) {
+  if (directive.synthetic || (!directive.explicitBuiltIn && isStandardBuiltInDirectiveDefinition(name, directive))) {
     return ""
   }
 
