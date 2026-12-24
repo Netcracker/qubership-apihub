@@ -86,7 +86,7 @@ type NotificationItemProps = {
 }
 
 const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDismiss }) => {
-  const { id, severity, title, message, link, button, messageTemplate, links } = notification
+  const { id, severity, title, message, link, button, messageTemplate, links, onLinkClick } = notification
   const isPublication = messageTemplate !== undefined
 
   return (
@@ -115,7 +115,10 @@ const NotificationItem: FC<NotificationItemProps> = memo(({ notification, onDism
             <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
               <ActivityMessageContent
                 message={{ messageTemplate: messageTemplate, links: links }}
-                onLinkClick={() => onDismiss(id)}
+                onLinkClick={() => {
+                  onLinkClick?.()
+                  onDismiss(id)
+                }}
               />
             </Typography>
           }

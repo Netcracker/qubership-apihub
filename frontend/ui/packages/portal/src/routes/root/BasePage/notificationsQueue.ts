@@ -15,6 +15,9 @@ export type QueuedNotification = {
   button?: ButtonType
   messageTemplate?: string
   links?: ActivityMessageLink[]
+  // Runs when a link of a template notification is clicked, before the notification is dismissed
+  // (publication notifications invalidate the target version content there).
+  onLinkClick?: () => void
 }
 
 export type NotificationStackState = {
