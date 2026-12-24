@@ -79,7 +79,7 @@ export const buildGraphQLOperation = (
     apiType: GRAPHQL_API_TYPE,
     apiKind: documentApiKind || APIHUB_API_COMPATIBILITY_KIND_BWC,
     deprecated: !!operation?.directives?.deprecated,
-    title: toTitleCase(method),
+    title: toTitleCase(method) || method,
     metadata: {
       type: GRAPHQL_TYPE[type],
       method: method,

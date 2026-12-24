@@ -18,15 +18,15 @@ catalog:
   '@storybook/react': 10.6.3
   '@storybook/react-vite': 10.6.9
   '@types/jest': 30.0.0
-  '@types/node': 24.19.4
+  '@types/node': 24.19.5
   '@vitejs/plugin-react': 6.3.1
   eslint-plugin-storybook: 10.6.9
   jest: 30.4.2
-  jest-util: 30.4.1
+  jest-util: 30.5.1
   storybook: 10.6.3
   ts-jest: 29.4.15
   typescript: 6.0.3
-  vite: 8.3.4
+  vite: 8.3.7
   vite-plugin-dts: 4.5.4
 
 # Settings other than auth and registry live here, not in .npmrc: pnpm 12 ignores them there without a
@@ -74,8 +74,8 @@ verifyDepsBeforeRun: false
 overrides:
   # jest-environment-puppeteer 11 pulls jest-environment-node 29 beside jest 30, and jest then
   # fails at load with `this._moduleMocker.clearMocksOnScope is not a function` (gap G15).
-  jest-environment-node: 30.4.1
-  jest-mock: 30.4.1
+  jest-environment-node: 30.5.2
+  jest-mock: 30.5.2
 
   # @stoplight/mosaic depends on @types/react 17, which breaks every React 18 consumer with TS2786
   # (gap G23). `$` resolves against the root package.json, so the whole workspace gets one version.
