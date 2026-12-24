@@ -3547,6 +3547,23 @@ paths:
                   - $ref: "#/components/schemas/PackageVersionContent"
                   - type: object
                     properties:
+                      operationTracking:
+                        description: |
+                          Number of operation tracking records of the version. Returned with `includeSummary=true`.
+                          Records are counted even if the user has no access to the package on the other side.
+                        type: object
+                        required:
+                          - outgoingCount
+                          - incomingCount
+                        properties:
+                          outgoingCount:
+                            description: Number of records in which the version is the source, in the addressed revision, the latest one by default.
+                            type: integer
+                            example: 3
+                          incomingCount:
+                            description: Number of records in which the version is the target, from the latest revision of each source version.
+                            type: integer
+                            example: 2
                       operationTypes:
                         type: array
                         items:
@@ -9456,10 +9473,11 @@ paths:
         - Operation tracking
       summary: Get operations that can be tracked
       description: |
-        Returns all REST operations that have no tracking record in the latest revision of the source version and are either:
+        Returns the REST operations of the latest revision of the source version that are either:
         * deprecated in that revision, or
         * removed compared to the previous version.
 
+        By default, operations that already have a tracking record in that revision are left out; `showTracked=true` includes them.
         For each operation, the response contains the matching operation of the target version, if one is found.
         Operations match when their methods and normalized paths are equal and there is exactly one such operation in the target version. If there is no such match, operations are matched by `operationId`.
         The revision in `version` is ignored: candidates are always taken from the latest revision. The response is not paginated.
@@ -9481,6 +9499,12 @@ paths:
           schema:
             type: string
             example: "2026.3"
+        - name: showTracked
+          in: query
+          description: If `true`, the response also includes operations that already have a tracking record. Such an item has `trackingId`.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Success
@@ -9542,198 +9566,54 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
-  "/api/v1/packages/{packageId}/versions/{version}/tracking/count":
+  "/api/v1/packages/{packageId}/operations-tracking":
     get:
       tags:
         - Operation tracking
-      summary: Get the number of operation tracking records
+      summary: Get operation tracking records of a package
       description: |
-        Returns how many records have the version as their source and how many have it as their target.
-        Outgoing records are counted in the addressed revision, the latest one by default. Incoming records are counted for the whole version, as in the incoming list with default parameters.
-        Records are counted even if the user has no access to the package on the other side.
-      operationId: getPackageVersionOperationTrackingsCount
+        Returns the records in which the package is the source (`direction=from`) or the target (`direction=to`).
+        By default, only records from the latest revision of each source version are returned.
+        Records are returned in full even if the user has no access to the package on the other side.
+      operationId: getPackageOperationTrackings
       parameters:
         - $ref: "#/components/parameters/packageId"
-        - $ref: "#/components/parameters/version"
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperationTrackingCountView"
-        "301":
-          description: Moved Permanently
-          headers:
-            Location:
-              schema:
-                type: string
-              description: Current endpoint with new packageId of moved package
-            X-New-Package-Id:
-              schema:
-                type: string
-              description: New packageId of moved package
-        "400":
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                IncorrectInputParameters:
-                  $ref: "#/components/examples/IncorrectInputParameters"
-        "401":
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                PackageNotFound:
-                  $ref: "#/components/examples/PackageNotFound"
-                VersionNotFound:
-                  $ref: "#/components/examples/VersionNotFound"
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                InternalServerError:
-                  $ref: "#/components/examples/InternalServerError"
-                RequestTimeout:
-                  $ref: "#/components/examples/RequestTimeout"
-  "/api/v1/packages/{packageId}/versions/{version}/tracking/outgoing":
-    get:
-      tags:
-        - Operation tracking
-      summary: Get records in which the version is the source
-      description: |
-        Returns the records of the addressed revision of the source version, the latest one by default.
-        Records are returned in full even if the user has no access to the target package.
-      operationId: getPackageVersionOutgoingOperationTrackings
-      parameters:
-        - $ref: "#/components/parameters/packageId"
-        - $ref: "#/components/parameters/version"
-        - $ref: "#/components/parameters/operationTrackingTextFilter"
-        - name: targetPackageId
+        - name: direction
           in: query
-          description: Filter by target package.
+          description: |
+            * from - records in which the package is the source.
+            * to - records in which the package is the target.
+          required: true
           schema:
             type: string
-            example: QS.CRM.AMB
-        - name: targetVersion
-          in: query
-          description: Filter by target version, without a revision. Requires `targetPackageId`; otherwise 400 is returned.
-          schema:
-            type: string
-            example: "2026.3"
-        - $ref: "#/components/parameters/operationTrackingDeprecated"
-        - $ref: "#/components/parameters/operationTrackingLastModifiedFrom"
-        - $ref: "#/components/parameters/operationTrackingLastModifiedTo"
-        - $ref: "#/components/parameters/operationTrackingSortOrder"
-        - $ref: "#/components/parameters/limit"
-        - $ref: "#/components/parameters/page"
-      responses:
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperationTrackingListView"
-        "301":
-          description: Moved Permanently
-          headers:
-            Location:
-              schema:
-                type: string
-              description: Current endpoint with new packageId of moved package
-            X-New-Package-Id:
-              schema:
-                type: string
-              description: New packageId of moved package
-        "400":
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                IncorrectInputParameters:
-                  $ref: "#/components/examples/IncorrectInputParameters"
-        "401":
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                PackageNotFound:
-                  $ref: "#/components/examples/PackageNotFound"
-                VersionNotFound:
-                  $ref: "#/components/examples/VersionNotFound"
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                InternalServerError:
-                  $ref: "#/components/examples/InternalServerError"
-                RequestTimeout:
-                  $ref: "#/components/examples/RequestTimeout"
-  "/api/v1/packages/{packageId}/versions/{version}/tracking/incoming":
-    get:
-      tags:
-        - Operation tracking
-      summary: Get records in which the version is the target
-      description: |
-        Returns the records that point to the version. By default, only records from the latest revision of each source version are returned.
-        The revision in `version` is ignored, because a record points to a target version and not to its revision.
-        Records are returned in full even if the user has no access to the source package.
-      operationId: getPackageVersionIncomingOperationTrackings
-      parameters:
-        - $ref: "#/components/parameters/packageId"
-        - $ref: "#/components/parameters/version"
+            enum:
+              - from
+              - to
         - $ref: "#/components/parameters/operationTrackingTextFilter"
         - name: sourcePackageId
           in: query
-          description: Filter by source package.
+          description: Filter by source package. Only with `direction=to`; otherwise 400 is returned.
           schema:
             type: string
             example: QS.CRM.CM
         - name: sourceVersion
           in: query
-          description: Filter by source version, without a revision. Requires `sourcePackageId`; otherwise 400 is returned.
+          description: Filter by source version, without a revision. With `direction=to`, requires `sourcePackageId`; otherwise 400 is returned.
           schema:
             type: string
             example: "2026.2"
+        - name: targetPackageId
+          in: query
+          description: Filter by target package. Only with `direction=from`; otherwise 400 is returned.
+          schema:
+            type: string
+            example: QS.CRM.AMB
+        - name: targetVersion
+          in: query
+          description: Filter by target version, without a revision. With `direction=from`, requires `targetPackageId`; otherwise 400 is returned.
+          schema:
+            type: string
+            example: "2026.3"
         - $ref: "#/components/parameters/operationTrackingDeprecated"
         - name: showInactive
           in: query
@@ -9796,8 +9676,6 @@ paths:
               examples:
                 PackageNotFound:
                   $ref: "#/components/examples/PackageNotFound"
-                VersionNotFound:
-                  $ref: "#/components/examples/VersionNotFound"
         "500":
           description: Internal Server Error
           content:
@@ -13342,7 +13220,7 @@ components:
     operationTrackingDeprecated:
       name: deprecated
       in: query
-      description: Filter by whether the operation of the version in the path is deprecated. If omitted, all records are returned.
+      description: Filter by whether the operation on the side of the package in the path is deprecated in the latest revision of its version. If omitted, all records are returned.
       schema:
         type: boolean
     operationTrackingLastModifiedFrom:
@@ -16584,6 +16462,7 @@ components:
           description: |
             Operation that replaces the removed operation, or `null` if the record has a comment only.
             A change with `target: null` is not counted in `numberOfMigratedOperations` and is not hidden by `hideMigrated`.
+          type: object
           nullable: true
           allOf:
             - $ref: "#/components/schemas/OperationTrackingOperationView"
@@ -16640,6 +16519,11 @@ components:
               - source
               - match
             properties:
+              trackingId:
+                description: Tracking record of the operation in the latest revision of the source version. Present only if the operation has a record, which happens only with `showTracked=true`.
+                type: string
+                format: uuid
+                example: "a1b2c3d4-5e6f-4a70-8b91-c2d3e4f50617"
               source:
                 description: Deprecated or removed operation of the source version.
                 allOf:
@@ -16656,6 +16540,7 @@ components:
                           - removed
               match:
                 description: Matching operation of the target version, or `null` if none is found.
+                type: object
                 nullable: true
                 allOf:
                   - $ref: "#/components/schemas/OperationTrackingOperationView"
@@ -16732,6 +16617,7 @@ components:
             - $ref: "#/components/schemas/OperationTrackingSideView"
         target:
           description: Operation that replaces the source, or `null` if there is no replacement.
+          type: object
           nullable: true
           allOf:
             - $ref: "#/components/schemas/OperationTrackingSideView"
@@ -16757,10 +16643,11 @@ components:
         - canManage
         - total
         - items
-        - facets
+        - sourceVersions
+        - targetVersions
       properties:
         canManage:
-          description: Whether the user can create, update, and delete the listed records. Always `false` for incoming records and for an earlier revision.
+          description: Whether the user can create, update, and delete records of the package. Always `false` with `direction=to`. Records returned because of `showInactive` cannot be changed.
           type: boolean
         total:
           description: Number of records that match the filters, on all pages.
@@ -16771,70 +16658,52 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OperationTrackingView"
-        facets:
-          description: Values available for filtering, regardless of the applied filters.
-          type: object
-          required:
-            - counterparts
-          properties:
-            counterparts:
-              description: Target packages and versions for outgoing records, source packages and versions for incoming records.
-              type: array
-              items:
-                type: object
-                required:
-                  - packageId
-                  - versions
-                properties:
-                  packageId:
-                    description: Package unique identifier (full alias).
-                    type: string
-                    example: QS.CRM.AMB
-                  packageName:
-                    description: Current package name. Absent if the package no longer exists.
-                    type: string
-                    example: "Account Management Billing"
-                  versions:
-                    description: Versions of the package that occur in the records.
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - version
-                        - count
-                      properties:
-                        version:
-                          description: Version name without a revision.
-                          type: string
-                          example: "2026.3"
-                        versionStatus:
-                          description: Current version status. Absent if the version no longer exists.
-                          allOf:
-                            - $ref: "#/components/schemas/VersionStatusEnum"
-                        count:
-                          description: Number of records with this version.
-                          type: integer
-                          example: 1
-    OperationTrackingCountView:
-      description: Number of operation tracking records of a version.
+        sourceVersions:
+          description: Source packages and versions that occur in the records, regardless of the applied filters. With `direction=from`, only the package in the path.
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationTrackingPackageVersionsView"
+        targetVersions:
+          description: Target packages and versions that occur in the records, regardless of the applied filters. With `direction=to`, only the package in the path.
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationTrackingPackageVersionsView"
+    OperationTrackingPackageVersionsView:
+      description: Package and its versions that occur in operation tracking records.
       type: object
       required:
-        - outgoingCount
-        - incomingCount
-        - total
+        - packageId
+        - versions
       properties:
-        outgoingCount:
-          description: Number of records in which the version is the source.
-          type: integer
-          example: 3
-        incomingCount:
-          description: Number of records in which the version is the target.
-          type: integer
-          example: 2
-        total:
-          description: Sum of `outgoingCount` and `incomingCount`.
-          type: integer
-          example: 5
+        packageId:
+          description: Package unique identifier (full alias).
+          type: string
+          example: QS.CRM.AMB
+        packageName:
+          description: Current package name. Absent if the package no longer exists.
+          type: string
+          example: "Account Management Billing"
+        versions:
+          description: Versions of the package that occur in the records.
+          type: array
+          items:
+            type: object
+            required:
+              - version
+              - count
+            properties:
+              version:
+                description: Version name without a revision.
+                type: string
+                example: "2026.3"
+              versionStatus:
+                description: Current version status. Absent if the version no longer exists.
+                allOf:
+                  - $ref: "#/components/schemas/VersionStatusEnum"
+              count:
+                description: Number of records with this version.
+                type: integer
+                example: 1
     OperationTrackingPathView:
       description: Records linked to the operation in both directions.
       type: object

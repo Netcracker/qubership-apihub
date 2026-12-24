@@ -13,9 +13,8 @@
 - Create operation tracking records (POST /api/v1/packages/{packageId}/versions/{version}/tracking)
 - Update an operation tracking record (PATCH /api/v1/packages/{packageId}/versions/{version}/tracking/{trackingId})
 - Delete an operation tracking record (DELETE /api/v1/packages/{packageId}/versions/{version}/tracking/{trackingId})
-- Get the number of records (GET /api/v1/packages/{packageId}/versions/{version}/tracking/count)
-- Get records in which the version is the source (GET /api/v1/packages/{packageId}/versions/{version}/tracking/outgoing)
-- Get records in which the version is the target (GET /api/v1/packages/{packageId}/versions/{version}/tracking/incoming)
+- Get operation tracking records of a package (GET /api/v1/packages/{packageId}/operations-tracking)
+- Get package version content (GET /api/v3/packages/{packageId}/versions/{version}), for the number of records
 - Get the path along which an operation moved (GET /api/v1/packages/{packageId}/versions/{version}/tracking/path)
 
 **Revision History:**
@@ -23,6 +22,7 @@
 | Date | Description |
 | ---- | ----------- |
 | 2026-12-21 | Initial version |
+| 2026-12-25 | Counters moved to the version summary; one package-level list with `direction`; `showTracked` in candidates |
 
 ***
 
@@ -38,7 +38,8 @@ Only REST operations are supported.
 ## Start point
 
 1. User opens APIHUB Portal → package → version page.
-2. User clicks **Migrations (N)** in the version toolbar, where N is the number of records of the version.
+2. User clicks **Migrations (N)** in the version toolbar, where N is the sum of `outgoingCount` and `incomingCount`
+   from the version summary.
 3. The page has two tabs:
    - **Migrated From**: records in which the version is the source.
    - **Migrated To**: records in which the version is the target.
@@ -80,13 +81,15 @@ Constraints:
 
 ## Visibility
 
-Records are not hidden from a user who has no access to the package on the other side: lists, the counter, and the path
-return them in full. Creating or updating a record requires access to the target package.
+Records are not hidden from a user who has no access to the package on the other side: the list, the counters, and the
+path return them in full. Creating or updating a record requires access to the target package.
 
 ## Endpoints
 
-All paths start with `/api/v1/packages/{packageId}/versions/{version}/tracking`. The `version` parameter accepts
-`<version>@<revision>`; without a revision, the latest one is used.
+The paths of candidates, create, update, delete, and path start with
+`/api/v1/packages/{packageId}/versions/{version}/tracking`. The `version` parameter accepts `<version>@<revision>`;
+without a revision, the latest one is used. The list of records is at the package level, and the counters are in the
+version summary.
 
 ### Candidates: GET `…/candidates`
 
@@ -96,7 +99,8 @@ Prepares the **Add** form.
 2. Collects REST operations that are deprecated in that revision, and operations removed compared to the previous
    version according to the changelog. For removed operations, the title, method, and path come from the previous
    version.
-3. Excludes operations that already have a record in the latest revision.
+3. Excludes operations that already have a record in the latest revision. With `showTracked=true`, keeps them and
+   returns `trackingId` for each, so the Portal can show which operations are already tracked.
 4. For each operation, looks for a match in the latest revision of `targetVersion` of `targetPackageId`:
    the same method and normalized path with exactly one result, otherwise the same `operationId`, otherwise `null`.
 5. Returns the whole list without pagination; the Portal searches in it.
@@ -122,22 +126,37 @@ not a candidate.
 
 Deletes the record from the latest revision. Copies in earlier revisions stay.
 
-### Counter: GET `…/count`
+### Counters: version summary
 
-Returns `outgoingCount` (records of the addressed revision of the source version), `incomingCount` (records that point
-to the version, as in the default **Migrated To** list), and their sum.
+GET /api/v3/packages/{packageId}/versions/{version}?includeSummary=true returns `operationTracking`:
 
-### Migrated From: GET `…/outgoing`
+- `outgoingCount`: records of the addressed revision of the version as the source, the latest one by default;
+- `incomingCount`: records that point to the version, from the latest revision of each source version, as in the
+  default **Migrated To** list.
 
-Records of the addressed revision of the source version. Filters: text, target package and version, `deprecated`, last
-modification dates. Sorted by `lastModifiedAt`, paginated. `canManage` is `true` only for a user who can manage the
-version, and only in the latest revision.
+### List: GET `/api/v1/packages/{packageId}/operations-tracking?direction=from|to`
 
-### Migrated To: GET `…/incoming`
+One list for both tabs:
 
-Records whose target is the version; the revision in `version` is ignored. By default, only records from the latest
-revision of each source version. `showInactive=true` adds records that are missing from the latest revision of their
-source version, once each. Filters and sorting are the same as in **Migrated From**; `canManage` is always `false`.
+- `direction=from`: records in which the package is the source. **Migrated From** sends `sourceVersion=<version>`.
+- `direction=to`: records in which the package is the target. **Migrated To** sends `targetVersion=<version>`.
+
+By default, only records from the latest revision of each source version are returned. `showInactive=true` adds
+records that are missing from the latest revision of their source version, once each, from the last revision that
+contains them.
+
+Filters: text, `sourcePackageId` and `sourceVersion`, `targetPackageId` and `targetVersion`, `deprecated` (of the
+operation on the side of the package in the path), last modification dates. The package id of the side of the package
+in the path is not accepted: `sourcePackageId` only with `direction=to`, `targetPackageId` only with `direction=from`.
+Sorted by `lastModifiedAt`, paginated.
+
+The response carries `sourceVersions` and `targetVersions` for the filter controls, regardless of the applied filters.
+Each is a list of packages, and each package has the list of its versions that occur in the records, with the number of
+records per version. With `direction=from`, `sourceVersions` holds the package in the path only; with `direction=to`,
+`targetVersions` does.
+
+`canManage` is `true` only with `direction=from` and for a user who can manage the package. Records returned because of
+`showInactive` are read-only.
 
 ### Path: GET `…/path?operationId=…`
 
