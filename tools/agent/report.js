@@ -28,6 +28,7 @@ const usage = require('./lib/usage')
 const log = require('./lib/log')
 const { LEVELS, levelOfLabels } = require('./levels')
 const { agentIssueOf } = require('./route')
+const { formatSubject, renderEmailHtml } = require('./report-email')
 
 const REPORT_MARKER = '<!-- ai-autonomous-report -->'
 const DEFAULT_DAYS = 7
@@ -405,18 +406,47 @@ async function main(
     log.info('states read', { states: states.length, unreadable })
   })
 
+  const issues = issueCounts(found.issues)
+  const levels = levelCounts(found.merged)
+  const agentPrs = agentPrCounts(found.agentPrs)
+  const costs = costByFlow(states.flatMap((st) => st.costs ?? []), period)
+  const attempts = attemptCounts(states.filter((st) => st.kind !== 'pull'), period)
+  const sources = { read: states.length, unreadable }
+
   const report = renderReport({
     period,
-    issues: issueCounts(found.issues),
-    levels: levelCounts(found.merged),
-    agentPrs: agentPrCounts(found.agentPrs),
+    issues,
+    levels,
+    agentPrs,
     reviewed: found.reviewed.length,
-    costs: costByFlow(states.flatMap((st) => st.costs ?? []), period),
-    attempts: attemptCounts(states.filter((st) => st.kind !== 'pull'), period),
-    sources: { read: states.length, unreadable },
+    costs,
+    attempts,
+    sources,
   })
 
   const posting = reportIssue !== null && !config.dryRun
+  const html = renderEmailHtml({
+    repo: env.GITHUB_REPOSITORY ?? '',
+    period,
+    issues,
+    levels,
+    agentPrs,
+    reviewed: found.reviewed.length,
+    attempts,
+    sources,
+    issueItems: found.issues,
+    mergedItems: found.merged,
+    agentPrItems: found.agentPrs,
+    reviewedItems: found.reviewed,
+    states,
+    summaryUrl: env.AGENT_REPORT_SUMMARY_URL ?? '',
+    reportIssue: posting ? reportIssue : null,
+  })
+
+  if (env.AGENT_REPORT_MD_FILE) fs.writeFileSync(env.AGENT_REPORT_MD_FILE, report)
+  if (env.AGENT_REPORT_HTML_FILE) fs.writeFileSync(env.AGENT_REPORT_HTML_FILE, html)
+  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `subject=${formatSubject(period, env.GITHUB_REPOSITORY)}\n`)
+
   const note = config.dryRun
     ? reportIssue === null
       ? 'Dry run: nothing is posted.'

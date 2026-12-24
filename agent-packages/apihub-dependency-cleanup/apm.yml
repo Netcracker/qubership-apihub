@@ -1,0 +1,6 @@
+name: apihub-dependency-cleanup
+version: 0.1.0
+description: Audit and remove unused or redundant dependencies across the qubership-apihub monorepo safely
+author: Qubership
+dependencies:
+  apm: []
