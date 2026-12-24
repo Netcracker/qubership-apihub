@@ -7,6 +7,14 @@ import type { ShareabilityStatus } from '@netcracker/qubership-apihub-api-proces
 
 type Version = string
 
+export const VERSION_META_STATUS = 'status'
+export const VERSION_META_LABELS = 'versionLabels'
+
+export type VersionMetaField = typeof VERSION_META_STATUS | typeof VERSION_META_LABELS
+
+// The backend returns the field name alone when the stored event lacks either value.
+export type VersionMetaChange = VersionMetaField | `${VersionMetaField} from ${string} to ${string}`
+
 type PackageMeta = Array<'name' | 'description' | 'serviceName' | 'defaultRole'>
 
 type ActivityKind = PackageKind
@@ -53,7 +61,7 @@ export type PublishNewRevisionEventDetails = {
 
 export type PatchVersionMetaEventDetails = {
   version: Version
-  versionMeta: string[]
+  versionMeta: VersionMetaChange[]
 }
 
 export type PatchPackageMetaEventDetails = {

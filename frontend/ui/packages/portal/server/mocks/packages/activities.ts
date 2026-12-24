@@ -6,7 +6,9 @@ import type { OperationsApiType } from './types'
 
 type Version = string
 
-type VersionMeta = Array<'status' | 'label'>
+type VersionMetaField = 'status' | 'versionLabels'
+
+type VersionMeta = Array<VersionMetaField | `${VersionMetaField} from ${string} to ${string}`>
 
 type PackageMeta = Array<'name' | 'description' | 'serviceName' | 'defaultRole'>
 
@@ -281,7 +283,7 @@ export const ACTIVITIES_LIST: ActivityHistory = {
       principal: TOKEN_SAMPLE,
       params: {
         version: 'project-build-20230704-1234',
-        versionMeta: ['label'],
+        versionMeta: ['versionLabels from [] to [new-label]'],
       },
     },
     // Patch Package Meta
