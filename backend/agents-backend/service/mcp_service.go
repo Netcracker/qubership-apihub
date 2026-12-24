@@ -69,10 +69,10 @@ func (m mcpService) toolHandlers() map[string]mcpToolHandler {
 const mcpInstructionsAgent = `The apihub-agent-mcp MCP server exposes the APIHub discovery agents registered in agents-backend and the services they discover in Kubernetes namespaces. Use it to troubleshoot discovery.
 
 Typical order of calls:
-1. list_agents: find the agent and its agentId.
-2. list_agent_namespaces: find the namespace the agent can discover.
-3. list_discovered_services: read the result of the last discovery run and its status.
-4. start_discovery: run discovery again when there is no result, or it is stale or failed. The run is asynchronous; poll list_discovered_services while its status is running.
+1. list_agents: list the available agents (cloud/cluster), find the agent for the specified cloud.
+2. list_agent_namespaces: list the namespaces for the agent (cloud/cluster) that can be used for discovery.
+3. list_discovered_services: check the discovery status. If it is none, run discovery. If running, wait and poll it. If ready, use the discovered data or report the error.
+4. start_discovery: start the discovery process. The run is asynchronous; poll list_discovered_services while its status is running.
 5. get_service_specification: download a specification file of a discovered service.`
 
 type agentToolMetadata struct {
@@ -270,16 +270,18 @@ const toolDescriptionStartDiscovery = `Starts an asynchronous discovery run of a
 
 The tool returns as soon as the agent accepts the run. It does not return discovered services. To check whether the run has finished, call list_discovered_services with the same agentId, namespace, workspaceId, and services, and repeat while status is running.
 
+Important: do not run multiple discoveries concurrently for the same agent (cloud/cluster).
+
 When to use:
 - list_discovered_services returns status none, or a result that is outdated or failed.
 - The user asks to rediscover a namespace or particular services.
 
-Pass services to discover only the named services; omit it to discover the whole namespace.`
+Pass services to discover only the named services, or labels to discover only the services with specific labels; omit both to discover the whole namespace.`
 
 const toolDescriptionListDiscoveredServices = `Lists the services found by the last discovery run of a namespace, with the status of that run.
 
 Returns serviceList with:
-- status: none (no discovery was run for this scope), running, complete, error, or failed;
+- status: none (no discovery was run for this scope), running, complete, or error;
 - debug: details of a failed run;
 - services: each service with its id, serviceName, documents (discovered specifications, each with a fileId), and an error field when the service failed to be discovered.
 
