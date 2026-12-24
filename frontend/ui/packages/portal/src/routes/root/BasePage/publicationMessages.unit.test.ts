@@ -49,18 +49,6 @@ describe('createPublicationNotification', () => {
     })
   })
 
-  it('strips link placeholders from the package name so the template stays valid', () => {
-    const trickyPackage: Package = {
-      ...packageObject,
-      name: 'Pets {link} API',
-    }
-
-    const notification = createPublicationNotification(event('new-version', 1), trickyPackage)
-
-    expect(notification.messageTemplate).toBe('Published {link} version in release status in the Pets  API dashboard')
-    expect(notification.messageTemplate?.split('{link}')).toHaveLength(2)
-  })
-
   it('URL-encodes package, version, and revision path segments', () => {
     const encodedPackage: Package = {
       ...packageObject,

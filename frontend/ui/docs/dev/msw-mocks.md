@@ -63,8 +63,8 @@ that test data cannot create.
 `handlers/package-events-handlers.ts` answers `GET /api/v1/packages/{packageId}/events` when the backend has no SSE
 endpoint yet. The mock keeps the stream open with ping frames and sends one sample `new-revision` event a few
 seconds after the connection opens, so the publication toast (see the GF-011 design) shows on any open package
-version without a second browser. Remove the sample event once a backend serves the route for real: the handler
-would otherwise hide it in `dev:proxy:msw` mode.
+version without a second browser. Remove the handler once a backend serves the route: it would otherwise hide the real
+stream in `dev:proxy:msw` mode.
 
 ## Publication error cases
 

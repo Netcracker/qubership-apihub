@@ -1,19 +1,6 @@
-export type NotificationSeverity = 'success' | 'error' | 'info' | 'warning'
-
-export type NotificationLink = {
-  href: string
-  name: string
-}
-
-export type NotificationButton = {
-  title: string
-  onClick: () => void
-}
-
-export type NotificationTemplateLink = {
-  path: string
-  displayName: string
-}
+import type { NotificationType } from './Notification'
+import type { ButtonType, LinkType } from '../../EventBusProvider'
+import type { ActivityMessageLink } from '@portal/utils/activityMessages'
 
 // One notification in the global stack.
 // A simple notification renders `message` (optionally with an external `link` and an action `button`).
@@ -21,13 +8,13 @@ export type NotificationTemplateLink = {
 // (publication notifications).
 export type QueuedNotification = {
   id: string
-  severity: NotificationSeverity
+  severity: NotificationType
   title: string
   message?: string
-  link?: NotificationLink
-  button?: NotificationButton
+  link?: LinkType
+  button?: ButtonType
   messageTemplate?: string
-  links?: NotificationTemplateLink[]
+  links?: ActivityMessageLink[]
 }
 
 export type NotificationStackState = {

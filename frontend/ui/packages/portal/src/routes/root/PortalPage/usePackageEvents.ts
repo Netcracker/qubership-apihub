@@ -28,9 +28,9 @@ type PackageInfo = Pick<Package, 'key' | 'name' | 'kind'>
 // Keeps one publication events stream per package route.
 // The stream starts when the package object is loaded and is closed only when the package key or its displayed
 // name/kind changes or the route unmounts. The effect takes the name and kind as primitives, so background
-// refetches of the package object do not reconnect the stream.
-// The tab-visibility pause (close the stream while the tab is hidden) is temporarily disabled for testing,
-// see the TODO in the hook body.
+// refetches of the package object do not reconnect the stream. The stream stays connected in a hidden tab:
+// with HTTP/2 it does not consume one of the six connections per origin, and events published while the tab
+// is hidden are shown when it becomes visible again.
 // The dedup tracker survives package switches, so already shown events are not repeated.
 export function usePackageEvents(packageKey: Key | undefined, packageObject: Package | null): void {
   const queryClient = useQueryClient()
@@ -38,25 +38,12 @@ export function usePackageEvents(packageKey: Key | undefined, packageObject: Pac
   const trackerRef = useRef(new PublicationEventTracker())
   const showNotificationRef = useRef(showNotification)
   showNotificationRef.current = showNotification
-  // TODO: the tab-visibility pause is temporarily disabled for testing — the stream must stay connected in a
-  // background tab so the reconnect/notification behaviour there can be verified. Restore together with the
-  // visibilitychange listener below.
-  const isTabVisible = true
-  // const [isTabVisible, setIsTabVisible] = useState(() => document.visibilityState === 'visible')
-
-  // useEffect(() => {
-  //   const onVisibilityChange = (): void => {
-  //     setIsTabVisible(document.visibilityState === 'visible')
-  //   }
-  //   document.addEventListener('visibilitychange', onVisibilityChange)
-  //   return () => document.removeEventListener('visibilitychange', onVisibilityChange)
-  // }, [])
 
   const packageName = packageObject?.name
   const packageKind = packageObject?.kind
 
   useEffect(() => {
-    if (!packageKey || !packageName || !packageKind || !isTabVisible) {
+    if (!packageKey || !packageName || !packageKind) {
       return
     }
     const packageInfo: PackageInfo = { key: packageKey, name: packageName, kind: packageKind }
@@ -77,5 +64,5 @@ export function usePackageEvents(packageKey: Key | undefined, packageObject: Pac
     })
 
     return () => connection.close()
-  }, [packageKey, packageName, packageKind, queryClient, isTabVisible])
+  }, [packageKey, packageName, packageKind, queryClient])
 }

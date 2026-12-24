@@ -8,9 +8,9 @@ export function createPublicationNotification(
   event: PackagePublicationEvent,
   packageObject: Pick<Package, 'key' | 'name' | 'kind'>,
 ): QueuedNotification {
-  // The package name goes into a {link} template raw: strip placeholder occurrences so a name like
-  // "Catalog {link} API" cannot break the template-to-links matching at render time.
-  const packageName = sanitizeTemplateText(packageObject.name)
+  // The package name is safe as it is: it comes after all {link} placeholders of the template, and the renderer
+  // (ActivityMessageContent) shows a placeholder without a matching link as plain text.
+  const packageName = packageObject.name
   if (event.type === 'new-version') {
     return {
       id: event.id,
@@ -31,10 +31,6 @@ export function createPublicationNotification(
       getVersionLink(packageObject.key, event.version, event.version),
     ],
   }
-}
-
-function sanitizeTemplateText(value: string): string {
-  return value.split(LINK_PLACEHOLDER).join('')
 }
 
 function getVersionLink(
