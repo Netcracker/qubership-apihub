@@ -32,7 +32,7 @@ tags:
   - name: Validation Operations
     description: API operations for managing validation processes.
   - name: Scoring
-    description: API for retrieving version scoring (quality and backwards compatibility).
+    description: API for retrieving version scoring (publication integrity, backwards compatibility, and quality).
 paths:
   /api/v1/system/version:
     get:
@@ -236,11 +236,19 @@ paths:
       tags:
         - Validation Result
       summary: Get validation summary for a package version (v1)
-      description: >
-        Returns an aggregated validation summary for the specified package version, including the ruleset
-        used and issue counts grouped by severity. If the package version contains multiple documents,
-        the summary is aggregated across all validated documents. Use GET
-        /api/v2/packages/{packageId}/versions/{version}/validation/summary for multi-linter support.
+      description: |
+        DEPRECATED: Returns an aggregated validation summary for the specified package version, including the
+        ruleset used and issue counts grouped by severity. If the package version contains multiple documents,
+        the summary is aggregated across all validated documents.
+        The status stays inProgress until both the lint and the score calculation of the validation have ended,
+        so the final lint result is returned only after the score is calculated. A success or error status
+        therefore also means that the score of the same validation is final.
+
+        #### Upgrade details
+
+        `GET /api/v3/packages/{packageId}/versions/{version}/validation/summary` replaces this operation. It
+        supports multiple linters per document and returns the lint result as soon as the lint ends, without
+        waiting for the score. The score is returned by `GET /api/v2/packages/{packageId}/versions/{version}/scoring`.
       operationId: getPackageVersionValidationSummary
       deprecated: true
       parameters:
@@ -284,12 +292,71 @@ paths:
     get:
       tags:
         - Validation Result
+      summary: Get validation summary for a package version (v2)
+      description: |
+        DEPRECATED: Returns a summary of the validation status for the specified package version,
+        including the rulesets used and issue counts grouped by severity.
+        Supports multiple linters (Spectral, ai_linter) per document.
+        The status stays inProgress until both the lint and the score calculation of the validation have ended,
+        so the final lint result is returned only after the score is calculated. A success or error status
+        therefore also means that the score of the same validation is final.
+
+        #### Upgrade details
+
+        `GET /api/v3/packages/{packageId}/versions/{version}/validation/summary` replaces this operation. It
+        returns the lint result as soon as the lint ends, without waiting for the score. The score is returned by
+        `GET /api/v2/packages/{packageId}/versions/{version}/scoring`.
+      operationId: getPackageVersionValidationSummaryV2
+      deprecated: true
+      parameters:
+        - name: packageId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationSummary"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v3/packages/{packageId}/versions/{version}/validation/summary:
+    get:
+      tags:
+        - Validation Result
       summary: Get validation summary for a package version
       description: >
         Returns a summary of the validation status for the specified package version,
         including the rulesets used and issue counts grouped by severity.
         Supports multiple linters (Spectral, ai_linter) per document.
-      operationId: getPackageVersionValidationSummaryV2
+        The status and the details show the lint result as soon as the lint ends. The score of the version is
+        returned by GET /api/v2/packages/{packageId}/versions/{version}/scoring.
+      operationId: getPackageVersionValidationSummaryV3
       parameters:
         - name: packageId
           in: path
@@ -331,16 +398,98 @@ paths:
     get:
       tags:
         - Scoring
-      summary: Get scoring for a package version
-      description: >
-        Returns the scoring result for the specified package version: overall status, human-readable
-        reasons and optional debug messages, publicationIntegrityDetails, backwardsCompatibilityDetails
+      summary: Get scoring for a package version (v1)
+      description: |
+        DEPRECATED: Returns the scoring result for the specified package version: overall status, human-readable
+        reasons, debug messages, publicationIntegrityDetails, backwardsCompatibilityDetails
         per API kind (rest, graphql, protobuf, asyncapi), and qualityCheckDetails with linter results
         per API kind. Publication integrity, backwards compatibility, and quality checks are independent;
         overall status is the worst of the three. An unsound published version (APIHUB hasErrors or
         changelogHasErrors) cannot have overall status passed or passed_with_defects.
         The version parameter may include revision (e.g., 1.0.0@1) or omit it to resolve the latest revision.
+        Returns the score only when it is final. While the score is being calculated, the operation returns 404;
+        this includes a recalculation, from the moment a new validation of the version starts until its score is
+        final.
+
+        #### Upgrade details
+
+        `GET /api/v2/packages/{packageId}/versions/{version}/scoring` replaces this operation. It also returns
+        the score while the score is being calculated, with the state of the calculation and of each check in
+        `processDetails`, and `status` is absent until the calculation ends. The results of the checks move
+        under `processDetails`: `publicationIntegrityDetails`, `backwardsCompatibilityDetails`, and
+        `qualityCheckDetails` become `details` of `publicationIntegrity`, `backwardsCompatibility`, and
+        `qualityCheck`, and the lines of `debug` go to `debug` of the check they belong to or to
+        `processDetails.debug`. A publication integrity check that ended in error has no `details` there.
+        `reason` is never null, and quality entries carry the `fileId` of their document.
       operationId: getScoringForVersion
+      deprecated: true
+      parameters:
+        - name: packageId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: >
+            Unique APIHUB package identifier (for example, a dot-separated hierarchical ID such as SD.TL.TLQSS).
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Package version (optionally with revision, e.g. 1.0.0@1)
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionScore_deprecated"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The package version has no score, or its score is still being calculated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v2/packages/{packageId}/versions/{version}/scoring:
+    get:
+      tags:
+        - Scoring
+      summary: Get scoring for a package version
+      description: >
+        Returns the score of the specified package version, also while the score is being calculated.
+        processDetails holds the state of the calculation and the state, result, and diagnostics of each check.
+        Read processDetails.processStatus first: processing means that the score is still being calculated, so
+        read it again later; success means that every check ended and status is the verdict of the checks; error
+        means that the calculation ended with an internal failure, described in the debug of the failed check or
+        in processDetails.debug. While processDetails.processStatus is processing, status is absent and reason is
+        an empty array; both are set when the calculation ends.
+        processDetails.processStatus reports whether the calculation ran; status reports what the checks found,
+        so a version with breaking changes in external operations ends with processStatus success and status
+        not_passed. A check in error makes status not_passed.
+        The checks end independently, and the result of each check appears as soon as the check ends. Quality
+        entries are added while the documents of the version are being linted, and quality is final when the
+        lint of the version ends. When a new validation of the version starts, the score is calculated again
+        from the beginning.
+        The version parameter may include revision (e.g., 1.0.0@1) or omit it to resolve the latest revision.
+      operationId: getScoringForVersionV2
       parameters:
         - name: packageId
           in: path
@@ -362,6 +511,167 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VersionScore"
+              examples:
+                finding:
+                  summary: Every check succeeded and found breaking changes
+                  value:
+                    status: not_passed
+                    reason:
+                      - Version contains 2 breaking change(s) in external operation(s).
+                    processDetails:
+                      processStatus: success
+                      publicationIntegrity:
+                        processStatus: success
+                        details:
+                          status: passed
+                          hasErrors: false
+                          changelogHasErrors: false
+                      backwardsCompatibility:
+                        processStatus: success
+                        details:
+                          rest:
+                            status: not_passed
+                            reason: Version contains 2 breaking change(s) in external operation(s).
+                            breaking: 2
+                            breakingInternal: 0
+                            breakingExternal: 2
+                            breakingUnknown: 0
+                            internal2Unknown: 0
+                            external2Internal: 0
+                            external2Unknown: 0
+                      qualityCheck:
+                        processStatus: success
+                        details:
+                          rest:
+                            - fileId: orders.yaml
+                              linter: spectral
+                              optional: false
+                              status: passed
+                              reason: ""
+                              errorsCount: 0
+                              warningsCount: 0
+                bwcInternalError:
+                  summary: Backwards compatibility ended in error
+                  value:
+                    status: not_passed
+                    reason:
+                      - "Internal error: failed to calculate backwards compatibility details."
+                      - Version contain 3 warnings for linter spectral.
+                    processDetails:
+                      processStatus: error
+                      publicationIntegrity:
+                        processStatus: success
+                        details:
+                          status: passed
+                          hasErrors: false
+                          changelogHasErrors: false
+                      backwardsCompatibility:
+                        processStatus: error
+                        debug:
+                          - "failed to get the changes for package SD.TL.TLQSS version 1.0.0@1 : status code 500"
+                      qualityCheck:
+                        processStatus: success
+                        details:
+                          rest:
+                            - fileId: orders.yaml
+                              linter: spectral
+                              optional: false
+                              status: passed_with_defects
+                              reason: Version contain 3 warnings for linter spectral.
+                              errorsCount: 0
+                              warningsCount: 3
+                requiredLinterFailed:
+                  summary: A required linter failed on a document, so quality and the score end in error
+                  value:
+                    status: not_passed
+                    reason:
+                      - Version contain 1 errors for linter spectral.
+                      - Validation internal error for linter spectral.
+                    processDetails:
+                      processStatus: error
+                      publicationIntegrity:
+                        processStatus: success
+                        details:
+                          status: passed
+                          hasErrors: false
+                          changelogHasErrors: false
+                      backwardsCompatibility:
+                        processStatus: success
+                        details: {}
+                      qualityCheck:
+                        processStatus: error
+                        debug:
+                          - "1 required lint result(s) unavailable"
+                        details:
+                          rest:
+                            - fileId: billing.yaml
+                              linter: spectral
+                              status: not_passed
+                              optional: false
+                              reason: Version contain 1 errors for linter spectral.
+                              errorsCount: 1
+                              warningsCount: 0
+                            - fileId: orders.yaml
+                              linter: ai_linter
+                              status: passed
+                              optional: true
+                              reason: ""
+                              errorsCount: 0
+                              warningsCount: 0
+                              internalErrors: AI linter timed out
+                            - fileId: orders.yaml
+                              linter: spectral
+                              status: not_passed
+                              optional: false
+                              reason: Validation internal error for linter spectral.
+                              errorsCount: 0
+                              warningsCount: 0
+                              internalErrors: "spectral: process exited with code 2"
+                integrityNotStarted:
+                  summary: Publication integrity and backwards compatibility ended in error
+                  value:
+                    status: not_passed
+                    reason:
+                      - "Internal error: failed to calculate backwards compatibility details."
+                      - "Internal error: failed to get version content."
+                    processDetails:
+                      processStatus: error
+                      publicationIntegrity:
+                        processStatus: error
+                        debug:
+                          - "failed to get version content: 503 Service Unavailable"
+                      backwardsCompatibility:
+                        processStatus: error
+                        debug:
+                          - "failed to get version content: 503 Service Unavailable"
+                      qualityCheck:
+                        processStatus: success
+                        details: {}
+                processing:
+                  summary: Integrity is known; backwards compatibility has not started and the lint is running
+                  value:
+                    reason: []
+                    processDetails:
+                      processStatus: processing
+                      publicationIntegrity:
+                        processStatus: success
+                        details:
+                          status: passed
+                          hasErrors: false
+                          changelogHasErrors: false
+                      backwardsCompatibility:
+                        processStatus: not_started
+                      qualityCheck:
+                        processStatus: processing
+                        details:
+                          rest:
+                            - fileId: orders.yaml
+                              linter: spectral
+                              optional: false
+                              status: passed
+                              reason: ""
+                              errorsCount: 0
+                              warningsCount: 0
         "401":
           description: Unauthorized
           content:
@@ -375,7 +685,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Scoring not found for the package version
+          description: >
+            The package version has no score: it has never been validated, or its first validation has not
+            started yet.
           content:
             application/json:
               schema:
@@ -394,11 +706,14 @@ paths:
       description: >
         Manually triggers validation for a specific package version. Used when the linter service was
         deployed after version publication. Returns 202 Accepted with an empty body when the validation
-        task is queued. Poll GET /api/v2/packages/{packageId}/versions/{version}/validation/summary
-        (or the v1 equivalent) until status is no longer inProgress to observe completion. Repeating
-        the request with recalculate=false is idempotent when cached results exist; recalculate=true
-        forces a fresh run. Requires the manage_draft_version permission on the target package (or
-        system administrator access).
+        is queued. The lint result is returned by
+        GET /api/v3/packages/{packageId}/versions/{version}/validation/summary: poll it until status is no
+        longer inProgress. The score is returned by GET /api/v2/packages/{packageId}/versions/{version}/scoring.
+        Repeating the request with recalculate=false is idempotent when cached results exist; recalculate=true
+        forces a fresh run. Validations of the same revision run one after another, in the order they were
+        requested. Until a queued validation starts, the summary and the score keep showing the results of the
+        previous one.
+        Requires the manage_draft_version permission on the target package (or system administrator access).
       operationId: runPackageVersionValidation
       parameters:
         - name: packageId
@@ -1062,7 +1377,7 @@ components:
         message:
           description: Description of the validation issue.
           type: string
-    VersionScore:
+    VersionScore_deprecated:
       description: Scoring result for a package version.
       type: object
       required:
@@ -1082,22 +1397,34 @@ components:
             - passed_with_defects
             - not_passed
         reason:
-          description: Human-readable reasons for the overall status.
+          description: >
+            Human-readable reasons for the overall status.
           type: array
+          nullable: true
           items:
             type: string
         debug:
-          description: Diagnostic messages for troubleshooting.
+          description: >
+            Diagnostic lines of internal failures. A line of one check starts with the name of the check and a
+            colon (publicationIntegrity, backwardsCompatibility, qualityCheck); the lines that belong to no check
+            follow them. Always present; an empty array when there are no diagnostics.
           type: array
           items:
             type: string
         publicationIntegrityDetails:
-          $ref: "#/components/schemas/PublicationIntegrityDetails"
+          allOf:
+            - $ref: "#/components/schemas/PublicationIntegrityDetails"
+            - description: >
+                When the check ended in error before it had a result: status not_passed, reason "Internal error:
+                failed to get version content.", and both flags false. Absent when the score has no publication
+                integrity result.
         backwardsCompatibilityDetails:
           description: >
             Backwards compatibility breakdown per API kind. A property is present only when that API type
-            exists for the version. Supported kinds are rest, graphql, protobuf, and asyncapi.
+            exists for the version. Supported kinds are rest, graphql, protobuf, and asyncapi. Null when the
+            check has no result.
           type: object
+          nullable: true
           properties:
             rest:
               $ref: "#/components/schemas/BackwardsCompatibilityDetails"
@@ -1108,33 +1435,216 @@ components:
             asyncapi:
               $ref: "#/components/schemas/BackwardsCompatibilityDetails"
         qualityCheckDetails:
-          description: Quality check results from each linter, grouped by API kind.
+          description: >
+            Quality check results from each linter, grouped by API kind. Null when the check has no result.
+          type: object
+          nullable: true
+          properties:
+            rest:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/QualityCheckDetails_deprecated"
+            graphql:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/QualityCheckDetails_deprecated"
+            protobuf:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/QualityCheckDetails_deprecated"
+            asyncapi:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/QualityCheckDetails_deprecated"
+    VersionScore:
+      description: >
+        Score of a package version: the verdict, its reasons, and in processDetails the state of the calculation
+        and the state, result, and diagnostics of each check.
+      type: object
+      required:
+        - reason
+        - processDetails
+      properties:
+        status:
+          description: >
+            Overall scoring status derived from publication integrity, backwards-compatibility, and
+            quality-check results; the worst of the three. Absent until processDetails.processStatus is success
+            or error. passed — no blocking issues; passed_with_defects — non-blocking warnings or minor
+            defects; not_passed — blocking errors, breaking changes, unsound publication (hasErrors or
+            changelogHasErrors), or a check in error.
+          type: string
+          enum:
+            - passed
+            - passed_with_defects
+            - not_passed
+        reason:
+          description: >
+            Human-readable reasons for the overall status. An empty array while processDetails.processStatus is
+            processing.
+          type: array
+          items:
+            type: string
+        processDetails:
+          $ref: "#/components/schemas/ScoringProcessDetails"
+    ScoringProcessDetails:
+      description: >
+        State of the score calculation and the state, result, and diagnostics of each check. The processStatus
+        values report whether the calculation ran, not what the checks found: a version with breaking changes in
+        external operations ends in success with the status not_passed. The cause of a check in error is in the
+        debug of the check.
+      type: object
+      required:
+        - processStatus
+        - publicationIntegrity
+        - backwardsCompatibility
+        - qualityCheck
+      properties:
+        processStatus:
+          description: >
+            The value is processing until every check has ended, even when a check has already ended in error.
+            Then the value becomes success when every check ended in success, or error when a check ended in error
+            or the calculation failed. The value does not change until a new validation of the version starts.
+            status and reason of the score are set when processStatus becomes success or error.
+          type: string
+          enum:
+            - processing
+            - success
+            - error
+        debug:
+          description: >
+            Diagnostic lines of internal failures that are not in the debug of a check, such as a failure of the
+            whole calculation. Omitted when empty.
+          type: array
+          items:
+            type: string
+        publicationIntegrity:
+          $ref: "#/components/schemas/PublicationIntegrityCheck"
+        backwardsCompatibility:
+          $ref: "#/components/schemas/BackwardsCompatibilityCheck"
+        qualityCheck:
+          $ref: "#/components/schemas/QualityCheck"
+    PublicationIntegrityCheck:
+      description: State and result of the publication integrity check.
+      type: object
+      required:
+        - processStatus
+      properties:
+        processStatus:
+          type: string
+          enum:
+            - not_started
+            - success
+            - error
+        details:
+          allOf:
+            - $ref: "#/components/schemas/PublicationIntegrityDetails"
+            - description: >
+                Absent while processStatus is not_started and when the check ended in error before it had a result.
+        debug:
+          description: >
+            Diagnostic lines of internal failures of the publication integrity check, for example a failed
+            request to APIHUB. Omitted when empty.
+          type: array
+          items:
+            type: string
+    BackwardsCompatibilityCheck:
+      description: State and result of the backwards compatibility check.
+      type: object
+      required:
+        - processStatus
+      properties:
+        processStatus:
+          type: string
+          enum:
+            - not_started
+            - success
+            - error
+        details:
+          description: >
+            Backwards compatibility breakdown per API kind. A property is present only when that API type
+            exists for the version. Supported kinds are rest, graphql, protobuf, and asyncapi. Absent while
+            processStatus is not_started and when the check ended in error before it had a result. An empty object
+            when the version has no previous version.
+          type: object
+          properties:
+            rest:
+              $ref: "#/components/schemas/BackwardsCompatibilityDetails"
+            graphql:
+              $ref: "#/components/schemas/BackwardsCompatibilityDetails"
+            protobuf:
+              $ref: "#/components/schemas/BackwardsCompatibilityDetails"
+            asyncapi:
+              $ref: "#/components/schemas/BackwardsCompatibilityDetails"
+        debug:
+          description: >
+            Diagnostic lines of internal failures of the backwards compatibility check, for example a failed
+            request to APIHUB. Omitted when empty.
+          type: array
+          items:
+            type: string
+    QualityCheck:
+      description: State and result of the quality check.
+      type: object
+      required:
+        - processStatus
+      properties:
+        processStatus:
+          description: >
+            processing while the documents of the version are being linted. error when the lint of the version
+            failed, when a required linter failed internally on a document (see internalErrors of the entries), or
+            when the calculation failed before the check ended; the cause is in debug.
+          type: string
+          enum:
+            - not_started
+            - processing
+            - success
+            - error
+        details:
+          description: >
+            Quality check results from each linter, grouped by API kind. Absent while the check has no result
+            yet and when the lint of the version failed before any document was linted. An empty object while no
+            document has been linted yet, and for a version with no document to lint. Entries are added while
+            processStatus is processing; a check that ended in error keeps the entries it had.
           type: object
           properties:
             rest:
               type: array
+              nullable: true
               items:
                 $ref: "#/components/schemas/QualityCheckDetails"
             graphql:
               type: array
+              nullable: true
               items:
                 $ref: "#/components/schemas/QualityCheckDetails"
             protobuf:
               type: array
+              nullable: true
               items:
                 $ref: "#/components/schemas/QualityCheckDetails"
             asyncapi:
               type: array
+              nullable: true
               items:
                 $ref: "#/components/schemas/QualityCheckDetails"
+        debug:
+          description: >
+            Diagnostic lines of internal failures of the quality check, such as a failed lint of the version or
+            the number of required lint results that are unavailable. A failure of a linter on one document is in
+            internalErrors of its entry instead. Omitted when empty.
+          type: array
+          items:
+            type: string
     PublicationIntegrityDetails:
       description: >
         Publication integrity for a package version, derived from APIHUB version flags
         (hasErrors, changelogHasErrors, operationTypes[].hasErrors, contractsSummary.*.hasErrors).
-        Independent of qualityCheckDetails and backwardsCompatibilityDetails. Unsound versions
-        have status not_passed so overall scoring cannot be passed. The section also reports
-        not_passed when the flags could not be read from APIHUB, with the failure named in reason,
-        so a failed check is never mistaken for a sound publication.
+        Independent of the quality and backwards compatibility results. Unsound versions
+        have status not_passed so overall scoring cannot be passed.
       type: object
       required:
         - status
@@ -1201,9 +1711,9 @@ components:
                 some endpoint has publication errors without identifying which one.
     BackwardsCompatibilityDetails:
       description: >
-        Backwards compatibility analysis for one API kind. When the version's changelog has errors
-        (publicationIntegrityDetails.changelogHasErrors), the comparison is incomplete: the status is
-        not_passed and reason says so, while the counts are kept for context only.
+        Backwards compatibility analysis for one API kind. When the version's changelog has errors (the
+        changelogHasErrors flag of the publication integrity result), the comparison is incomplete: the status
+        is not_passed and reason says so, while the counts are kept for context only.
       type: object
       required:
         - status
@@ -1239,6 +1749,50 @@ components:
           type: integer
           description: Number of changes where the audience changed from external to unknown.
     QualityCheckDetails:
+      description: Quality check result from a single linter for one document of one API kind.
+      type: object
+      required:
+        - linter
+        - status
+        - errorsCount
+        - warningsCount
+      properties:
+        fileId:
+          type: string
+          description: >
+            ID of the linted document.
+        linter:
+          type: string
+          enum:
+            - spectral
+            - ai_linter
+        status:
+          type: string
+          enum:
+            - passed
+            - passed_with_defects
+            - not_passed
+        optional:
+          description: >
+            Whether this linter is non-blocking. When true, an internal/execution failure of the linter
+            (see internalErrors) does not push the overall score to not_passed; issues found on a
+            successful run still count.
+          type: boolean
+        reason:
+          type: string
+          description: Summary reason for this linter's result.
+        errorsCount:
+          type: integer
+        warningsCount:
+          type: integer
+        internalErrors:
+          type: string
+          description: >
+            Diagnostic of an internal failure of the linter on this document (for example, a runtime or
+            configuration error) instead of validation issues. Omitted when empty. Visible to authenticated
+            API clients with access to scoring results; intended for operators and integrators, not for
+            display in end-user interfaces. The API does not redact or truncate this field in any environment.
+    QualityCheckDetails_deprecated:
       description: Quality check result from a single linter for one API kind.
       type: object
       required:
