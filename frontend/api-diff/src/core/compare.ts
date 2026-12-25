@@ -727,14 +727,12 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
     lastNodes.length = containerLen + 1
     return isObject(current) ? current : undefined
   }
-  const jsoWithoutDiff: Set<unknown> = new Set()
-  const jsoWithDiff: Set<unknown> = new Set()
   return denormalize(merged,
     {
       ...options,
       source: merged,
       ...(options.metaKey !== undefined ? {
-        skip: (value: unknown, path: JsonPath) => {
+        skip: (_value: unknown, path: JsonPath) => {
           const metaKey = options.metaKey!
           if (path.length === 0) {
             return false
@@ -744,45 +742,12 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
           if (jso !== undefined) {
             const diffs = jso[metaKey] as Record<PropertyKey, unknown> | undefined
             if (isObject(diffs) && key in diffs) {
-              jsoWithDiff.add(jso)
               return true
             }
           }
-          //inner diffs
-          // deUnify passes the CLONED value, so the lookup goes through the same key of the merged original
+          // Look up the property in the merged graph against the precomputed dirty set.
           const original = jso !== undefined ? (jso as Record<PropertyKey, unknown>)[key] : undefined
-          if (isObject(original)) { return dirty.has(original) }
-          if (isObject(value)) {
-            let found = false
-            const operationObjects: Set<unknown> = new Set()
-            syncCrawl(value, ({ value: innerValue }) => {
-              if (!isObject(innerValue)) {
-                return { done: true }
-              }
-              if (jsoWithoutDiff.has(innerValue)) {
-                return { done: true }
-              }
-              if (jsoWithDiff.has(innerValue)) {
-                found = true
-                return { terminate: true }
-              }
-              if (operationObjects.has(innerValue)) {
-                return { done: true }
-              }
-              operationObjects.add(innerValue)
-              if (metaKey in innerValue) {
-                found = true
-                return { terminate: true }
-              }
-            })
-            if (found) {
-              operationObjects.forEach(v => jsoWithDiff.add(v))
-              return true
-            } else {
-              operationObjects.forEach(v => jsoWithoutDiff.add(v))
-              return false
-            }
-          }
+          return isObject(original) && dirty.has(original)
         },
       } as DenormalizeOptions : {}),
     },
