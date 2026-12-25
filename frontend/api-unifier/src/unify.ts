@@ -31,6 +31,8 @@ import {
   createNativeMetaDefinitions,
   createNativeMetaDefinitionsForDeUnify,
   createSyntheticMetaDefinitions,
+  isSyntheticEmptySchemaAnyOf,
+  markSyntheticEmptySchemaAnyOf,
 } from './unifies/meta-types'
 import { createSelfOriginsCloneHook } from './origins'
 import { JSON_SCHEMA_PROPERTY_ALL_OF } from './rules/jsonschema.const'
@@ -197,6 +199,23 @@ const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolea
   return deUnifyHook
 }
 
+const createPropagateSyntheticAnyOfHook = (): UnifySyncCloneHook =>
+  ({ key, value, state }) => {
+    if (!isSyntheticEmptySchemaAnyOf(value)) {
+      return
+    }
+    const safeKey = key ?? JSON_ROOT_KEY
+    return {
+      value,
+      afterHooksHook: () => {
+        const cloned = state.node[safeKey]
+        if (isArray(cloned)) {
+          markSyntheticEmptySchemaAnyOf(cloned)
+        }
+      },
+    }
+  }
+
 export const unify = (value: unknown, options?: UnifyOptions & LiftCombinersOptions & ResolveOptions) => {
   return unifyImpl(value, false, false, options)
 }
@@ -280,6 +299,7 @@ const unifyImpl = (
       cycledJsoHandlerHook,
       createUnifyHook(internalOptions, mandatoryOnly, false),
       cycledJsoHandlerHook,
+      createPropagateSyntheticAnyOfHook(),
       ...selfOriginsHook,
     ],
     crawlParams,
@@ -355,6 +375,7 @@ const deUnifyImpl = (value: unknown, mandatoryOnly: boolean, options?: DeUnifyOp
     [
       ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
+      createPropagateSyntheticAnyOfHook(),
       createDeUnifyHook(internalOptions, mandatoryOnly),
       cycledJsoHandlerHook,
       ...selfOriginsHook,

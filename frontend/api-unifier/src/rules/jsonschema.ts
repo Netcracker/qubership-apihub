@@ -13,10 +13,12 @@ import {
   SPEC_TYPE_JSON_SCHEMA_06,
   SPEC_TYPE_JSON_SCHEMA_07,
 } from '../spec-type'
+import { isObject } from '@netcracker/qubership-apihub-json-crawl'
 import {
   JSON_SCHEMA_NODE_TYPE_STRING,
   JSON_SCHEMA_NODE_TYPES,
   JSON_SCHEMA_PROPERTY_ADDITIONAL_PROPERTIES,
+  JSON_SCHEMA_PROPERTY_ANY_OF,
   JSON_SCHEMA_PROPERTY_DEPRECATED,
   JSON_SCHEMA_PROPERTY_EXCLUSIVE_MAXIMUM,
   JSON_SCHEMA_PROPERTY_EXCLUSIVE_MINIMUM,
@@ -52,10 +54,8 @@ import {
 import { concatArrays, insertIntoArrayByInstruction, replaceValue } from '../utils'
 import { unifyJsonSchemaRequired } from '../unifies/required'
 import { unifyEnum } from '../unifies/enums'
-import {
-  cleanUpSyntheticJsonSchemaTypes,
-  forwardOnlyCleanUpSyntheticJsonSchemaTypes,
-} from '../unifies/cleanup-sythetic-types'
+import { cleanUpSyntheticJsonSchemaTypes, forwardOnlyCleanUpSyntheticJsonSchemaTypes } from '../unifies/cleanup-sythetic-types'
+import { isSyntheticEmptySchemaAnyOf } from '../unifies/meta-types'
 import { DefaultValueMapping, valueDefaults } from '../unifies/defaults'
 import { deepEqualsMatcher, ReplaceMapping, ReverseMatcherFunction, valueReplaces } from '../unifies/replaces'
 import { ANY_VALUE, CompareMeta, deepCircularEqualsWithPropertyFilter } from '../unifies/deep-equals'
@@ -103,6 +103,13 @@ export const JSON_SCHEMA_DEFAULTS_UNIFY_FUNCTION: Record<JsonSchemaSpecVersion, 
 const IGNORED_IN_FUTURE_ORIGINS: OriginLeafs = []
 
 export const deepEqualsWithEmptySchema: ReverseMatcherFunction = (value, extraIgnoreProperties, opts) => {
+  if (
+    isObject(value) &&
+    JSON_SCHEMA_PROPERTY_ANY_OF in value &&
+    !isSyntheticEmptySchemaAnyOf((value as Record<PropertyKey, unknown>)[JSON_SCHEMA_PROPERTY_ANY_OF])
+  ) {
+    return false
+  }
   const syntheticAny = { ...opts.syntheticMetaDefinitions.emptyJsonSchema(IGNORED_IN_FUTURE_ORIGINS) }
   const nativeAny = { ...opts.nativeMetaDefinitions.emptyJsonSchema(IGNORED_IN_FUTURE_ORIGINS) }
   extraIgnoreProperties.forEach(key => {
@@ -123,6 +130,15 @@ export const deepEqualsWithEmptySchema: ReverseMatcherFunction = (value, extraIg
   return deepCircularEqualsWithPropertyFilter(value, {}/*means value absolutely empty and ready to cleanup*/, compareConfig)
 }
 export const deepEqualsWithInvertedEmptySchema: ReverseMatcherFunction = (value, extraIgnoreProperties, opts) => {
+  if (
+    isObject(value) &&
+    isObject((value as Record<PropertyKey, unknown>)[JSON_SCHEMA_PROPERTY_NOT])
+  ) {
+    const inverted = (value as Record<PropertyKey, unknown>)[JSON_SCHEMA_PROPERTY_NOT] as Record<PropertyKey, unknown>
+    if (JSON_SCHEMA_PROPERTY_ANY_OF in inverted && !isSyntheticEmptySchemaAnyOf(inverted[JSON_SCHEMA_PROPERTY_ANY_OF])) {
+      return false
+    }
+  }
   const compareConfig: CompareMeta = {
     cache: createEvaluationCacheService()/*may be more global?*/,
     ignoreProperties: {

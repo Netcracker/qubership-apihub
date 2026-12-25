@@ -40,6 +40,7 @@ import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT } from './constants'
 import { EMPTY_CUSTOM_SCOPE, resolveCustomScopeProviders } from './customScope'
 import { addDiffObjectToContainer, createDiffEntry, diffFactory, NEVER_KEY } from './diff'
 import { arrayMappingResolver, objectMappingResolver } from './mapping'
+import { reachUnknownOpenNode, resolveOpenCycles } from './openCycles'
 
 const extractDeclarationPaths = (jso: Record<PropertyKey, unknown>, originMetaKey: symbol, property: PropertyKey): JsonPath[] => {
   const origins = resolveOrigins(jso, property, originMetaKey)
@@ -271,6 +272,9 @@ function createCompareRuntimeCache(): CompareRuntimeCache {
     customScope: CustomScope,
     result: ReusableMergeResult,
   ): void => {
+    if (result.skipCache) {
+      return
+    }
     const newEntry: CompareCacheEntry = { beforePathsKey, afterPathsKey, scope, customScope, result }
     let byAfter = mergeCache.get(beforeValue)
     if (byAfter === undefined) {
@@ -430,13 +434,18 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
   const { metaKey } = options
   const { patchAt, interner } = resolveCustomScopeProviders(options)
   const runtimeCache = resolveCompareRuntimeCache(options.mergedJsoCache)
+  const openCycles = resolveOpenCycles(options.mergedJsoCache)
   const beforeActiveAncestors = new Map<unknown, NodeContext>()
   const afterActiveAncestors = new Map<unknown, NodeContext>()
   // A nested crawl reports the zero-length path for its own root, where an answer meant for the document
   // would overwrite what the combiner was reached under
   const rootIsNotTheDocument = options.nestedCustomScope !== undefined
   const diffs: Set<Diff> = new Set()
+  const activeSubtreeDiffsStack: Set<Diff>[] = []
   const addDiff: (diff: Diff) => void = (diff) => {
+    for (let i = 0; i < activeSubtreeDiffsStack.length; i++) {
+      activeSubtreeDiffsStack[i].add(diff)
+    }
     const oldSize = diffs.size
     diffs.add(diff)
     if (diffs.size !== oldSize)
@@ -544,6 +553,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
     const beforeDeclarativePathsKey = runtimeCache.getOriginPathsKey(beforeCanonicalCtx, options.originsFlag)
     const afterDeclarativePathsKey = runtimeCache.getOriginPathsKey(afterCanonicalCtx, options.originsFlag)
 
+    let computedFresh = false
     const reuseResult: ReusableMergeResult = runtimeCache.getOrComputeMergeResult(
       ctx.before.value,
       ctx.after.value,
@@ -552,131 +562,173 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       ctx.scope,
       computedCustomScope,
       () => {
+        computedFresh = true
         const beforeValue = ctx.before.value
         const afterValue = ctx.after.value
-      if (!ignoreKeyDifference && beforeKey !== afterKey) {
-        const diffEntry = createDiffEntry(ctx, diffFactory.renamed(ctx))
-        addDiff(diffEntry.diff)
-        addDiffObjectToContainer(mergedJso, metaKey, [diffEntry])
-      }
-      const compared = compare?.(ctx)//adaptedValues
-      if (compared) {
-        const { diffs: customComparedDiffs, ownerDiffEntry: ownerDiff, merged } = compared
-        customComparedDiffs.forEach(diff => addDiff(diff))
-        //how we prevent doubling for diff. Cause compare can already found nested diffs. Need more clear contract anf fix
-        return { diffsToPullUp: ownerDiff ? [ownerDiff] : [], mergedValue: merged } satisfies ReusableMergeResult
-      }
-
-      // types are different
-      if (typeOf(beforeValue) !== typeOf(afterValue)) {
-        const diffEntry = createDiffEntry(ctx, diffFactory.replaced(ctx))
-        addDiff(diffEntry.diff)
-        return { diffsToPullUp: [diffEntry], mergedValue: afterValue } satisfies ReusableMergeResult
-      }
-
-      // compare objects or arrays
-      if (isObject(beforeValue) && isObject(afterValue)) {
-        const mergedJsoValue: JsonNode = isArray(beforeValue) ? [] as JsonNode<number> : {} as JsonNode<string | symbol>
-        const mapKeys = mapping ?? (isArray(beforeValue) ? arrayMappingResolver : objectMappingResolver)
-        const mappingData = mapKeys(beforeValue as any, afterValue as any, ctx)
-
-        // Adding synthetic diffs if necessary
-        mappingSyntheticDiffsPostProcessor?.(mappingData, beforeValue, afterValue)
-
-        const {
-          added: addedKeys,
-          removed: removedKeys,
-          mapped: mappedKeys,
-        } = mappingData
-
-        const jsoDiffEntries: DiffEntry<Diff>[] = []
-        const keyToRemove = removedKeys
-          .filter(key => !isDefaultValue(beforeValue, key, options.defaultsFlag))
-        const keysToAdd = addedKeys
-          .filter(key => !isDefaultValue(afterValue, key, options.defaultsFlag))
-
-        let once = false
-        const exitHook = () => {
-          if (once) {
-            return
-          }
-          once = true
-
-          // ignoreAddRemove on the child rule drops the diff only. A removed child is still
-          // merged by the crawl (the removed-node branch of the hook), an added one below.
-          keyToRemove.forEach((keyToBefore) => {
-            const removalPath = [...crawlContext.path, keyToBefore]
-            const removalCustomScope = interner.mergeOrReuse(computedCustomScope, patchAt?.({ path: removalPath, beforeJso: beforeValue[keyToBefore] }))
-            const childCtx = createChildContext(ctx, keyToBefore, keyToBefore, undefined, removalCustomScope)
-            if (!childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
-              jsoDiffEntries.push(getOrCreateChildDiffRemove(diffUniquenessCache, childCtx))
-            }
-          })
-
-          keysToAdd.forEach((keyInAfter) => {
-            const additionPath = [...crawlContext.path, keyInAfter]
-            // `afterValue[keyInAfter]`, not the container: a provider inspecting an added value must
-            // see the value itself
-            const additionCustomScope = interner.mergeOrReuse(computedCustomScope, patchAt?.({ path: additionPath, afterJso: afterValue[keyInAfter] }))
-            const keyInMerge = isArray(mergedJsoValue) ? mergedJsoValue.length : keyInAfter
-            const childCtx = createChildContext(ctx, keyInMerge, undefined, keyInAfter, additionCustomScope)
-            if (!childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
-              jsoDiffEntries.push(getOrCreateChildDiffAdd(diffUniquenessCache, childCtx))
-            }
-            mergedJsoValue[keyInMerge] = afterValue[keyInAfter]
-            // add case- cleanup firstReferenceKeyProperty if required
-            if (!options.retainFirstReferenceKeyProperty && options.firstReferenceKeyProperty && isObject(afterValue[keyInAfter])) {
-              delete (afterValue[keyInAfter] as Record<PropertyKey, unknown>)[options.firstReferenceKeyProperty]
-            }
-          })
-
-          jsoDiffEntries.forEach(e => addDiff(e.diff))
-          addDiffObjectToContainer(mergedJsoValue, metaKey, jsoDiffEntries)
-
-          // merge case- keep firstReferenceKeyProperty if required
-          if (
-            options.retainFirstReferenceKeyProperty &&
-            options.firstReferenceKeyProperty &&
-            !isArray(mergedJsoValue) &&
-            isObject(afterValue)
-          ) {
-            const firstRefKey = (afterValue as Record<PropertyKey, unknown>)[options.firstReferenceKeyProperty]
-            if (firstRefKey !== undefined) {
-              mergedJsoValue[options.firstReferenceKeyProperty] = firstRefKey
-            }
-          }
+        let renamedEntry: DiffEntry<Diff> | undefined
+        if (!ignoreKeyDifference && beforeKey !== afterKey) {
+          renamedEntry = createDiffEntry(ctx, diffFactory.renamed(ctx))
+          addDiff(renamedEntry.diff)
+          addDiffObjectToContainer(mergedJso, metaKey, [renamedEntry])
+        }
+        const compared = compare?.(ctx)//adaptedValues
+        if (compared) {
+          const { diffs: customComparedDiffs, ownerDiffEntry: ownerDiff, merged, skipCache, reachedOpenCycle } = compared
+          customComparedDiffs.forEach(diff => addDiff(diff))
+          //how we prevent doubling for diff. Cause compare can already found nested diffs. Need more clear contract anf fix
+          return {
+            diffsToPullUp: ownerDiff ? [ownerDiff] : [],
+            emittedDiffs: customComparedDiffs,
+            mergedValue: merged,
+            renamedEntry,
+            skipCache,
+            reachedOpenCycle,
+          } satisfies ReusableMergeResult
         }
 
-        return {
-          mergedValue: mergedJsoValue,
-          nextValue: beforeValue,
-          nextMappedKeys: mappedKeys,
-          exitHook,
-        } satisfies ReusableMergeResult
-      }
+        // types are different
+        if (typeOf(beforeValue) !== typeOf(afterValue)) {
+          const diffEntry = createDiffEntry(ctx, diffFactory.replaced(ctx))
+          addDiff(diffEntry.diff)
+          return {
+            diffsToPullUp: [diffEntry],
+            emittedDiffs: [diffEntry.diff],
+            mergedValue: afterValue,
+            renamedEntry,
+          } satisfies ReusableMergeResult
+        }
 
-      const diffsToPullUp: DiffEntry<Diff>[] = []
-      const res: LeafReusableMergeResult = {
-        mergedValue: afterValue,
-        diffsToPullUp: diffsToPullUp,
-      }
-      if (beforeValue !== afterValue) {
-        const diffEntry = createDiffEntry(ctx, diffFactory.replaced(ctx))
-        diffsToPullUp.push(diffEntry)
-        addDiff(diffEntry.diff)
-      }
-      return res
-    })
+        // compare objects or arrays
+        if (isObject(beforeValue) && isObject(afterValue)) {
+          const mergedJsoValue: JsonNode = isArray(beforeValue) ? [] as JsonNode<number> : {} as JsonNode<string | symbol>
+          const mapKeys = mapping ?? (isArray(beforeValue) ? arrayMappingResolver : objectMappingResolver)
+          const mappingData = mapKeys(beforeValue as any, afterValue as any, ctx)
+
+          // Adding synthetic diffs if necessary
+          mappingSyntheticDiffsPostProcessor?.(mappingData, beforeValue, afterValue)
+
+          const {
+            added: addedKeys,
+            removed: removedKeys,
+            mapped: mappedKeys,
+          } = mappingData
+
+          const jsoDiffEntries: DiffEntry<Diff>[] = []
+          const keyToRemove = removedKeys
+            .filter(key => !isDefaultValue(beforeValue, key, options.defaultsFlag))
+          const keysToAdd = addedKeys
+            .filter(key => !isDefaultValue(afterValue, key, options.defaultsFlag))
+
+          let once = false
+          const exitHook = () => {
+            if (once) {
+              return
+            }
+            once = true
+
+            // ignoreAddRemove on the child rule drops the diff only. A removed child is still
+            // merged by the crawl (the removed-node branch of the hook), an added one below.
+            keyToRemove.forEach((keyToBefore) => {
+              const removalPath = [...crawlContext.path, keyToBefore]
+              const removalCustomScope = interner.mergeOrReuse(computedCustomScope, patchAt?.({ path: removalPath, beforeJso: beforeValue[keyToBefore] }))
+              const childCtx = createChildContext(ctx, keyToBefore, keyToBefore, undefined, removalCustomScope)
+              if (!childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
+                jsoDiffEntries.push(getOrCreateChildDiffRemove(diffUniquenessCache, childCtx))
+              }
+            })
+
+            keysToAdd.forEach((keyInAfter) => {
+              const additionPath = [...crawlContext.path, keyInAfter]
+              // `afterValue[keyInAfter]`, not the container: a provider inspecting an added value must
+              // see the value itself
+              const additionCustomScope = interner.mergeOrReuse(computedCustomScope, patchAt?.({ path: additionPath, afterJso: afterValue[keyInAfter] }))
+              const keyInMerge = isArray(mergedJsoValue) ? mergedJsoValue.length : keyInAfter
+              const childCtx = createChildContext(ctx, keyInMerge, undefined, keyInAfter, additionCustomScope)
+              if (!childCtx.rules[IGNORE_ADD_REMOVE_RULE]) {
+                jsoDiffEntries.push(getOrCreateChildDiffAdd(diffUniquenessCache, childCtx))
+              }
+              mergedJsoValue[keyInMerge] = afterValue[keyInAfter]
+              // add case- cleanup firstReferenceKeyProperty if required
+              if (!options.retainFirstReferenceKeyProperty && options.firstReferenceKeyProperty && isObject(afterValue[keyInAfter])) {
+                delete (afterValue[keyInAfter] as Record<PropertyKey, unknown>)[options.firstReferenceKeyProperty]
+              }
+            })
+
+            jsoDiffEntries.forEach(e => addDiff(e.diff))
+            addDiffObjectToContainer(mergedJsoValue, metaKey, jsoDiffEntries)
+
+            // merge case- keep firstReferenceKeyProperty if required
+            if (
+              options.retainFirstReferenceKeyProperty &&
+              options.firstReferenceKeyProperty &&
+              !isArray(mergedJsoValue) &&
+              isObject(afterValue)
+            ) {
+              const firstRefKey = (afterValue as Record<PropertyKey, unknown>)[options.firstReferenceKeyProperty]
+              if (firstRefKey !== undefined) {
+                mergedJsoValue[options.firstReferenceKeyProperty] = firstRefKey
+              }
+            }
+          }
+
+          return {
+            mergedValue: mergedJsoValue,
+            nextValue: beforeValue,
+            nextMappedKeys: mappedKeys,
+            exitHook,
+            renamedEntry,
+          } satisfies ReusableMergeResult
+        }
+
+        const diffsToPullUp: DiffEntry<Diff>[] = []
+        const emittedDiffs: Diff[] = []
+        const res: LeafReusableMergeResult = {
+          mergedValue: afterValue,
+          diffsToPullUp,
+          emittedDiffs,
+          renamedEntry,
+        }
+        if (beforeValue !== afterValue) {
+          const diffEntry = createDiffEntry(ctx, diffFactory.replaced(ctx))
+          diffsToPullUp.push(diffEntry)
+          emittedDiffs.push(diffEntry.diff)
+          addDiff(diffEntry.diff)
+        }
+        return res
+      })
     mergedJso[mergeKey] = reuseResult.mergedValue
+    if (!computedFresh && reuseResult.reachedOpenCycle) {
+      reachUnknownOpenNode(openCycles)
+    }
+    if (!computedFresh && reuseResult.renamedEntry && !ignoreKeyDifference && beforeKey !== afterKey) {
+      addDiff(reuseResult.renamedEntry.diff)
+      addDiffObjectToContainer(mergedJso, metaKey, [reuseResult.renamedEntry])
+    }
     if ('diffsToPullUp' in reuseResult) {
       addDiffObjectToContainer(mergedJso, metaKey, reuseResult.diffsToPullUp)
+      if (!computedFresh) {
+        for (let i = 0; i < reuseResult.emittedDiffs.length; i++) {
+          addDiff(reuseResult.emittedDiffs[i])
+        }
+      }
     }
     if ('nextValue' in reuseResult) {
       const mergedValue = reuseResult.mergedValue as JsonNode /*safe cause it only happens for object*/
       if (createdMergedJso.has(mergedValue)) {
+        if (reuseResult.subtreeDiffs !== undefined) {
+          for (let i = 0; i < reuseResult.subtreeDiffs.length; i++) {
+            addDiff(reuseResult.subtreeDiffs[i])
+          }
+        } else if (reuseResult.openDepth !== undefined) {
+          openCycles.reach(reuseResult.openDepth)
+        }
         return { done: true }
       }
       createdMergedJso.add(mergedValue)
+      const ownSubtreeDiffs = new Set<Diff>()
+      const openDepth = openCycles.enter()
+      reuseResult.openDepth = openDepth
+      activeSubtreeDiffsStack.push(ownSubtreeDiffs)
       const trackBeforeAncestor = isObject(beforeValueAdapted) && !beforeActiveAncestors.has(beforeValueAdapted)
       const trackAfterAncestor = isObject(afterValueAdapted) && !afterActiveAncestors.has(afterValueAdapted)
       if (trackBeforeAncestor) {
@@ -686,20 +738,22 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         afterActiveAncestors.set(afterValueAdapted, ctx.after)
       }
       const baseExitHook = reuseResult.exitHook
-      const wrappedExitHook = (trackBeforeAncestor || trackAfterAncestor)
-        ? () => {
-          try {
-            baseExitHook()
-          } finally {
-            if (trackBeforeAncestor) {
-              beforeActiveAncestors.delete(beforeValueAdapted)
-            }
-            if (trackAfterAncestor) {
-              afterActiveAncestors.delete(afterValueAdapted)
-            }
+      const wrappedExitHook = () => {
+        try {
+          baseExitHook()
+        } finally {
+          activeSubtreeDiffsStack.pop()
+          reuseResult.subtreeDiffs = [...ownSubtreeDiffs]
+          reuseResult.openDepth = undefined
+          reuseResult.reachedOpenCycle = openCycles.exit(openDepth)
+          if (trackBeforeAncestor) {
+            beforeActiveAncestors.delete(beforeValueAdapted)
+          }
+          if (trackAfterAncestor) {
+            afterActiveAncestors.delete(afterValueAdapted)
           }
         }
-        : baseExitHook
+      }
       const childState: MergeState = {
         ...crawlContext.state,
         parentContext: ctx,
@@ -1008,8 +1062,16 @@ export const nestedCompare = (
   options: InternalCompareOptions,
 ): CompareResult => {
   const diffs: Diff[] = []
-  const merged = compareInternal(before, after, (diff) => diffs.push(diff), { ...options, nestedCustomScope: reachedUnder })
-  return { merged, diffs: diffs, ownerDiffEntry: undefined }
+  const openCycles = resolveOpenCycles(options.mergedJsoCache)
+  const openDepth = openCycles.enter()
+  let merged: CompareResult['merged']
+  let reachedOpenCycle = false
+  try {
+    merged = compareInternal(before, after, (diff) => diffs.push(diff), { ...options, nestedCustomScope: reachedUnder })
+  } finally {
+    reachedOpenCycle = openCycles.exit(openDepth)
+  }
+  return { merged, diffs, ownerDiffEntry: undefined, reachedOpenCycle }
 }
 
 const compareInternal = (before: unknown, after: unknown, onDiff: DiffCallback, options: InternalCompareOptions): CompareResult['merged'] => {
@@ -1049,16 +1111,22 @@ const compareInternal = (before: unknown, after: unknown, onDiff: DiffCallback, 
 
 interface BaseReusableMergeResult {
   mergedValue: unknown
+  renamedEntry?: DiffEntry<Diff>
+  skipCache?: boolean
+  reachedOpenCycle?: boolean
 }
 
 interface LeafReusableMergeResult extends BaseReusableMergeResult {
   diffsToPullUp: DiffEntry<Diff>[]
+  emittedDiffs: Diff[]
 }
 
 interface ContinueReusableMergeResult extends BaseReusableMergeResult {
   nextMappedKeys: Record<PropertyKey, PropertyKey>
   nextValue: unknown
   exitHook: () => void
+  subtreeDiffs?: Diff[]
+  openDepth?: number
 }
 
 type ReusableMergeResult = LeafReusableMergeResult | ContinueReusableMergeResult
