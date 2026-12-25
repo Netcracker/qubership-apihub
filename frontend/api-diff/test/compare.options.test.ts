@@ -233,4 +233,53 @@ describe('Openapi3 compare options', () => {
     expect(before).toEqual(beforeSnapshot)
     expect(after).toEqual(afterSnapshot)
   })
+
+  it('keeps cached OpenAPI rules isolated across openApiPathItemPerOperationDiffs settings', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items': {
+          get: { responses: { '200': { description: 'OK' } } },
+          post: { responses: { '201': { description: 'Created' } } },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+    }
+
+    const pathLevelFirst = apiDiff(before, after, { openApiPathItemPerOperationDiffs: false })
+    expect(pathLevelFirst.diffs).toHaveLength(1) // whole path item removed
+    expect(pathLevelFirst.diffs).toEqual([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items']],
+      }),
+    ])
+
+    const perOperation = apiDiff(before, after, { openApiPathItemPerOperationDiffs: true })
+    expect(perOperation.diffs).toHaveLength(2) // per-method synthetic diffs for get and post
+    expect(perOperation.diffs).toIncludeSameMembers([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items', 'get']],
+      }),
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items', 'post']],
+      }),
+    ])
+
+    const pathLevelSecond = apiDiff(before, after, { openApiPathItemPerOperationDiffs: false })
+    expect(pathLevelSecond.diffs).toHaveLength(1) // cached false entry remains isolated
+    expect(pathLevelSecond.diffs).toEqual([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items']],
+      }),
+    ])
+  })
 })
