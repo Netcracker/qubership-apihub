@@ -102,13 +102,7 @@ export function resolveNodeRules<R extends {} = {}>(
     if (cache) {
       resolved = getMergedGlobalRuleView(cache.globalViews, rawGlobalRules, globalRules, localRules, prefixRules, matchedRules)
     } else {
-      resolved = {
-        '/**': rawGlobalRules,
-        ...globalRules,
-        ...(localRules ?? EMPTY_RULE_PART),
-        ...(prefixRules ?? EMPTY_RULE_PART),
-        ...(matchedRules ?? EMPTY_RULE_PART),
-      } as CrawlRules<R>
+      resolved = mergeRuleParts(localRules, prefixRules, matchedRules, rawGlobalRules, globalRules)
     }
   } else if (!prefixRules && !localRules) {
     resolved = matchedRules
@@ -121,11 +115,7 @@ export function resolveNodeRules<R extends {} = {}>(
       resolved = getMergedLocalRuleView(cache.nonGlobalViews, localRules, prefixRules, matchedRules)
     }
   } else {
-    resolved = {
-      ...(localRules ?? EMPTY_RULE_PART),
-      ...(prefixRules ?? EMPTY_RULE_PART),
-      ...(matchedRules ?? EMPTY_RULE_PART),
-    } as CrawlRules<R>
+    resolved = mergeRuleParts(localRules, prefixRules, matchedRules)
   }
 
   if (canCacheStatic) {
@@ -202,6 +192,29 @@ function findLongestMatchingPrefix(
   return longestPrefix
 }
 
+function mergeRuleParts<R extends {} = {}>(
+  localRules: CrawlRules<R> | undefined,
+  prefixRules: CrawlRules<R> | undefined,
+  matchedRules: CrawlRules<R> | undefined,
+  rawGlobalRules?: unknown,
+  globalRules?: CrawlRules<R>,
+): CrawlRules<R> {
+  if (globalRules) {
+    return {
+      '/**': rawGlobalRules,
+      ...globalRules,
+      ...(localRules ?? EMPTY_RULE_PART),
+      ...(prefixRules ?? EMPTY_RULE_PART),
+      ...(matchedRules ?? EMPTY_RULE_PART),
+    } as CrawlRules<R>
+  }
+  return {
+    ...(localRules ?? EMPTY_RULE_PART),
+    ...(prefixRules ?? EMPTY_RULE_PART),
+    ...(matchedRules ?? EMPTY_RULE_PART),
+  } as CrawlRules<R>
+}
+
 function getMergedGlobalRuleView<R extends {} = {}>(
   globalMergedRuleViews: GlobalMergedRuleViewCache,
   rawGlobalRules: unknown,
@@ -227,25 +240,13 @@ function getMergedGlobalRuleView<R extends {} = {}>(
     const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
     let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
     if (!view) {
-      view = {
-        '/**': rawGlobalRules,
-        ...globalRules,
-        ...(localRules ?? EMPTY_RULE_PART),
-        ...(prefixRules ?? EMPTY_RULE_PART),
-        ...(matchedRules ?? EMPTY_RULE_PART),
-      } as CrawlRules<R>
+      view = mergeRuleParts(localRules, prefixRules, matchedRules, rawGlobalRules, globalRules)
       byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
     }
     return view
   }
 
-  return {
-    '/**': rawGlobalRules,
-    ...globalRules,
-    ...(localRules ?? EMPTY_RULE_PART),
-    ...(prefixRules ?? EMPTY_RULE_PART),
-    ...(matchedRules ?? EMPTY_RULE_PART),
-  } as CrawlRules<R>
+  return mergeRuleParts(localRules, prefixRules, matchedRules, rawGlobalRules, globalRules)
 }
 
 function getMergedLocalRuleView<R extends {} = {}>(
@@ -263,19 +264,11 @@ function getMergedLocalRuleView<R extends {} = {}>(
     const byMatched = getOrCreateWeakMap(byPrefix, prefixKey)
     let view = byMatched.get(matchedKey) as CrawlRules<R> | undefined
     if (!view) {
-      view = {
-        ...(localRules ?? EMPTY_RULE_PART),
-        ...(prefixRules ?? EMPTY_RULE_PART),
-        ...(matchedRules ?? EMPTY_RULE_PART),
-      } as CrawlRules<R>
+      view = mergeRuleParts(localRules, prefixRules, matchedRules)
       byMatched.set(matchedKey, view as CrawlRules<Record<string, unknown>>)
     }
     return view
   }
 
-  return {
-    ...(localRules ?? EMPTY_RULE_PART),
-    ...(prefixRules ?? EMPTY_RULE_PART),
-    ...(matchedRules ?? EMPTY_RULE_PART),
-  } as CrawlRules<R>
+  return mergeRuleParts(localRules, prefixRules, matchedRules)
 }
