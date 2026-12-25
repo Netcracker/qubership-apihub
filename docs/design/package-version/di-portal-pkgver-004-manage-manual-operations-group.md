@@ -5,7 +5,7 @@
 **Related Design Items**:
 
 - [DI-Portal-PKGVER-009: List Operations Groups](di-portal-pkgver-009-list-of-operations-groups.md)
--  
+- [DI-Portal-PKGVER-027: Support Groups Configuration by Custom Property](di-portal-pkgver-027-support-groups-configuration-by-custom-property.md)
 
 **Related API**:
 
@@ -18,7 +18,7 @@
 
 | Date           | Description                         |
 | -------------- | ----------------------------------- |
-|||
+| 2026-12-17 | A group name is unique within the pair of API type and group type |
 
 ***
 
@@ -43,7 +43,11 @@ To create manual group:
 
 1. User clicks **Create Manual Group**.
 2. The system opens Create Manual Group popup:
-   - Group Name - required field. Group name must be unique within one API type.
+   - Group Name - required field. The group name must be unique within the pair of API type and group type. A
+     Manual group, a REST Path Prefix group and an Auto group can all be named "billing" for REST API in the same
+     version. The same name can also be used for another API type, for example one group named "test-2" for REST API
+     and another one named "test-2" for GraphQL.
+     See [DI-Portal-PKGVER-027](di-portal-pkgver-027-support-groups-configuration-by-custom-property.md).
    - API Type - required field. The system provides the ability to select those API types which are available in current
      package version.
    - Description
@@ -55,6 +59,11 @@ To create manual group:
    - apiType = \<type of the API\> (REST/GraphQL)
    - packageId = \<current package Id\>
    - version = \<current package version\>
+   - If a Manual group with the entered name already exists for the selected API type, the API returns HTTP 400 with
+     `params.groupName`. The group is not created, the field "Group Name" is highlighted and carries the error icon,
+     and hovering the icon opens the tooltip
+     "A Manual group with this name already exists for {API Type} operations".
+     **Create** stays disabled until the name is changed.
 4. The system creates group and opens "Edit \<Group Name\> Group of REST API Operations" popup where user can add
    required operations in the group.  
 Popup contains two sections "\<API type\> API Operations" (left) and "Group \<Group name\>" (right). Left section
@@ -83,6 +92,10 @@ To edit parameters of the manual group:
      - packageId = \<current package Id\>
      - version = \<current package version\>
      - groupName = \<group name\>
+   - The new name is checked the same way as on creation. It has to be free for the pair of API type and group type,
+     otherwise the API returns HTTP 400 with `params.groupName`, the group keeps its old name, and the field
+     "Group Name" carries the error icon with the tooltip
+     "A Manual group with this name already exists for {API Type} operations".
 
 To change operations in the current group:
 
@@ -109,6 +122,20 @@ To delete manual group:
      - packageId = \<current package Id\>
      - version = \<current package version\>
      - groupName = \<group name\>
+
+## Resolving a group by name
+
+The endpoints of this design item identify a group by `groupName` alone, and a name can now belong to groups of
+different types. Before the requested action, the server looks up all group types in the version and API type:
+
+- No match returns HTTP 404.
+- A single Manual group is updated or deleted as described above, subject to the caller's permissions.
+- A single Path Prefix group accepts changes to the description and the template, and direct deletion returns
+  HTTP 400.
+- A single Auto group returns HTTP 400 for PATCH and DELETE, and the group and its rule stay unchanged.
+- More than one match returns HTTP 409 and changes nothing. The group has to be addressed through the endpoints
+  that take `groupType`, see
+  [DI-Portal-PKGVER-027](di-portal-pkgver-027-support-groups-configuration-by-custom-property.md).
 
 ## Screen View
 
