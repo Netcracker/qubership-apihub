@@ -1,7 +1,7 @@
 import { cn } from '@apihub/utils/common/cn'
 import { JavaClassViewer } from '@apihub/components/JavaClassViewer/JavaClassViewer'
 import type { NavigationLinkComponent } from '@apihub/components/shared-components/DefaultNavigationLink/DefaultNavigationLink'
-import { collectJavaApiClassNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/class-names'
+import { JavaTypeReferences } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-references'
 import { FC, useEffect, useMemo, useState } from 'react'
 import { API_DIFF, API_DIFF_ENRICHED, API_REPORT, API_REPORT_ENRICHED, javaClassKey } from './java-samples-common'
 import { javaStoryNavigationLinkBuilder } from './java-story-navigation'
@@ -18,7 +18,7 @@ const SAMPLES = {
 /* Clicking a type reference opens that class, the way a host router would */
 export const JavaClassBrowserDebug: FC<JavaClassBrowserDebugProps> = ({ sample }) => {
   const source = SAMPLES[sample]
-  const classNames = useMemo(() => [...collectJavaApiClassNames(source)].sort(), [source])
+  const classNames = useMemo(() => [...JavaTypeReferences.collectJavaApiClassNames(source)].sort(), [source])
   const [className, setClassName] = useState(classNames[0] ?? '')
   const [notice, setNotice] = useState<string>()
   const selectedClassName = classNames.includes(className) ? className : classNames[0] ?? ''

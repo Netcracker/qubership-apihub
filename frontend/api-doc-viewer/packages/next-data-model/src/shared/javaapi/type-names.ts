@@ -1,4 +1,6 @@
-class JavaTypeNames {
+const QUALIFIED_JAVA_NAME = /[$_\p{ID_Start}][$_\p{ID_Continue}]*(?:\.[$_\p{ID_Start}][$_\p{ID_Continue}]*)*/gu
+
+export class JavaTypeNames {
   // `org.example.Outer$Inner[]` -> `org.example.Outer$Inner`
   public static toJavaBaseTypeName(type: string): string {
     return type.replace(/(\[\]|\.\.\.)+$/, '')
@@ -7,13 +9,17 @@ class JavaTypeNames {
   // `org.example.Outer$Inner[]` -> `org.example.Outer.Inner[]`; a `$` that starts a name is part of it, as in
   // generated classes such as `org.example.$Gson$Types` -> `org.example.$Gson.Types`
   public static toJavaCanonicalTypeName(type: string): string {
-    return type.replace(/(?<=[^.$])\$/g, '.')
+    return type.replace(QUALIFIED_JAVA_NAME, name => {
+      // Signatures can contain several qualified names, each with its own package boundary.
+      const simpleNameStart = name.lastIndexOf('.') + 1
+      return name.slice(0, simpleNameStart) + name.slice(simpleNameStart).replace(/(?<=[^$])\$/g, '.')
+    })
   }
 
   // `org.example.Outer$Inner[]` -> `Outer.Inner[]`
   public static toJavaSimpleTypeName(type: string): string {
-    const base = JavaTypeNames.toJavaBaseTypeName(type)
-    return JavaTypeNames.toJavaCanonicalTypeName(base.slice(base.lastIndexOf('.') + 1)) + type.slice(base.length)
+    return type.replace(QUALIFIED_JAVA_NAME, name =>
+      JavaTypeNames.toJavaCanonicalTypeName(name.slice(name.lastIndexOf('.') + 1)))
   }
 
   // `org.example.Outer$Inner` -> `org.example`
@@ -29,16 +35,8 @@ class JavaTypeNames {
 
   // `org.example.Outer$Inner` -> `org.example.Outer`
   public static toJavaEnclosingClassName(className: string): string | undefined {
+    const simpleNameStart = className.lastIndexOf('.') + 1
     const separator = className.lastIndexOf('$')
-    return separator > 0 && className[separator - 1] !== '.' ? className.slice(0, separator) : undefined
+    return separator > simpleNameStart ? className.slice(0, separator) : undefined
   }
 }
-
-export const {
-  toJavaBaseTypeName,
-  toJavaCanonicalTypeName,
-  toJavaSimpleTypeName,
-  toJavaPackageName,
-  toJavaDisplayName,
-  toJavaEnclosingClassName,
-} = JavaTypeNames

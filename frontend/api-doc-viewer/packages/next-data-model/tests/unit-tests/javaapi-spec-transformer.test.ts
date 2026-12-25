@@ -4,40 +4,36 @@ import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API document validation', () => {
   it('treats a string breaking flag as false', () => {
+    const className = 'example.Type'
     const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
-    const [item] = transformer.transformSourceToClassList(javaApiDocument({
-      ...javaApiElement('example.Type', { status: 'REMOVED' }),
+    const spec = transformer.transformSourceToClassOrientedSpec(javaApiDocument({
+      ...javaApiElement(className, { status: 'REMOVED' }),
       breaking: 'false',
-    }))
+    }), { className })
 
-    expect(item.compatibility).toMatchObject({ breaking: false, severity: 'non-breaking' })
-    expect(item.changeCounts).toEqual({ breaking: 0, 'non-breaking': 1, annotation: 0 })
+    expect(spec?.classValue.compatibility).toMatchObject({ breaking: false, severity: 'non-breaking' })
   })
 
   // Invalid optional fields are discarded independently; explicit boolean false remains valid.
   it('discards optional fields with invalid types and preserves false compatibility flags', () => {
+    const className = 'example.Type'
     const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
-    const [item] = transformer.transformSourceToClassList(javaApiDocument({
-      ...javaApiElement('example.Type', { status: 'REMOVED' }),
+    const spec = transformer.transformSourceToClassOrientedSpec(javaApiDocument({
+      ...javaApiElement(className, { status: 'REMOVED' }),
       details: { text: 'Removed type' },
       semver: 42,
       binaryCompatible: 'false',
       sourceCompatible: false,
       deprecated: 'true',
-    }))
+    }), { className })
 
-    expect(item.compatibility).toMatchObject({
+    expect(spec?.classValue.compatibility).toMatchObject({
       details: undefined,
       semver: undefined,
       binaryCompatible: undefined,
       sourceCompatible: false,
     })
-    expect(item.deprecated).toBe(false)
-    expect(item.changes).toEqual([{
-      severity: 'non-breaking',
-      description: "[Removed] class 'Type'",
-      typeChange: true,
-    }])
+    expect(spec?.classValue.deprecated).toBe(false)
   })
 
   // Each invalid required field drops only its row and emits a warning; valid neighboring rows remain.
@@ -49,12 +45,14 @@ describe('Java API document validation', () => {
   ])('drops a row with %s and logs a warning', (_label, invalidFields) => {
     const warn = jest.fn()
     const transformer = new JavaApiSpecTransformer({ ...createBuildingServiceLogger(), warn })
-    const items = transformer.transformSourceToClassList(javaApiDocument(
+    const source = javaApiDocument(
       { ...javaApiElement('example.Invalid'), ...invalidFields },
       javaApiElement('example.Valid'),
-    ))
+    )
 
-    expect(items.map(item => item.className)).toEqual(['example.Valid'])
+    expect(transformer.transformSourceToClassOrientedSpec(source, { className: 'example.Valid' })?.classValue.className)
+      .toBe('example.Valid')
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${JAVA_API_LOG_PREFIX} Dropped invalid jdiff element`))
+    expect(transformer.transformSourceToClassOrientedSpec(source, { className: 'example.Invalid' })).toBeNull()
   })
 })

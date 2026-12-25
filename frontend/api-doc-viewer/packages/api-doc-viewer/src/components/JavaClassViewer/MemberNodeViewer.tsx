@@ -7,7 +7,7 @@ import {
 } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/tree/node-value'
 import { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
 import { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
-import { toJavaCanonicalTypeName } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-names'
+import { JavaTypeNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-names'
 
 import { cn } from '@apihub/utils/common/cn'
 import { javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
@@ -50,7 +50,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = memo((props) => {
       ? typeKind ?? JavaApiTypeKinds.CLASS
       : memberKind
     return (
-      <div className={cn('java-member-title flex flex-row items-center')} title={toJavaCanonicalTypeName(signature)}>
+      <div className={cn('java-member-title flex flex-row items-center')} title={JavaTypeNames.toJavaCanonicalTypeName(signature)}>
         <JavaElementIcon kind={iconKind} />
         <span className={cn('java-member-signature')}>
           {className

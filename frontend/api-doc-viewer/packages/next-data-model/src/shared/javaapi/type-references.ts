@@ -1,44 +1,41 @@
 import { isArray, isObject, isString } from '../../utilities'
-import { isJavaApiTypeKind } from './guards/element-kind'
+import { isJavaApiTypeKind } from './guards/jdiff'
+import { JdiffChanges } from './jdiff-changes'
 import type { JavaApiTypeReference } from './types/type-reference'
 
-class JavaTypeReferences {
+export class JavaTypeReferences {
+  public static collectJavaApiClassNames(source: unknown): ReadonlySet<string> {
+    const names = new Set<string>()
+    for (const { element } of JdiffChanges.read(source)) {
+      if (isObject(element) && isString(element.className)) {
+        names.add(element.className)
+      }
+    }
+    return names
+  }
+
   public static collectJavaApiTypeReferences(source: unknown): ReadonlyMap<string, JavaApiTypeReference> {
     const references = new Map<string, JavaApiTypeReference>()
     if (!isObject(source)) {
       return references
     }
 
-    if (isArray(source.artifacts)) {
-      JavaTypeReferences.collectArtifactTypeReferences(source.artifacts, references)
+    for (const { element } of JdiffChanges.read(source)) {
+      if (!isObject(element) || !isString(element.className) || !element.className.trim()) {
+        continue
+      }
+      const className = element.className
+      if (isJavaApiTypeKind(element.elementType)) {
+        references.set(className, { qualifiedName: className, className, typeKind: element.elementType })
+      } else if (!references.has(className)) {
+        references.set(className, { qualifiedName: className, className })
+      }
     }
 
     if (isArray(source.typeRefs)) {
       JavaTypeReferences.mergeExplicitTypeReferences(source.typeRefs, references)
     }
     return references
-  }
-
-  private static collectArtifactTypeReferences(
-    artifacts: readonly unknown[],
-    references: Map<string, JavaApiTypeReference>,
-  ): void {
-    artifacts.forEach((artifact: unknown) => {
-      if (!isObject(artifact) || !isArray(artifact.changes)) {
-        return
-      }
-      artifact.changes.forEach((element: unknown) => {
-        if (!isObject(element) || !isString(element.className) || !element.className.trim()) {
-          return
-        }
-        const className = element.className
-        if (isString(element.elementType) && isJavaApiTypeKind(element.elementType)) {
-          references.set(className, { qualifiedName: className, className, typeKind: element.elementType })
-        } else if (!references.has(className)) {
-          references.set(className, { qualifiedName: className, className })
-        }
-      })
-    })
   }
 
   private static mergeExplicitTypeReferences(
@@ -51,7 +48,7 @@ class JavaTypeReferences {
         return
       }
       const entryClassName = isString(entry.className) && entry.className.trim() ? entry.className : undefined
-      const entryTypeKind = isString(entry.typeKind) && isJavaApiTypeKind(entry.typeKind) ? entry.typeKind : undefined
+      const entryTypeKind = isJavaApiTypeKind(entry.typeKind) ? entry.typeKind : undefined
       const existingByQualifiedName = references.get(entry.qualifiedName)
       const resolvedClassName = entryClassName ?? existingByQualifiedName?.className
       const existingByClassName = resolvedClassName !== undefined ? references.get(resolvedClassName) : undefined
@@ -79,5 +76,3 @@ class JavaTypeReferences {
     })
   }
 }
-
-export const { collectJavaApiTypeReferences } = JavaTypeReferences

@@ -123,6 +123,18 @@ describe('Java class view actions', () => {
       .toContain('Only nested-class changes are available for this type.')
   })
 
+  test('reports a missing type in Doc view when no nested changes exist', () => {
+    jest.mocked(useLibraryJavaClass).mockReturnValue({
+      data: { ...NESTED_ONLY_DATA, raw: { class: null, changes: [], nestedChanges: [] } },
+      error: null,
+      isLoading: false,
+    })
+
+    renderPage()
+    const [[{ body }]] = jest.mocked(PageLayout).mock.calls
+    expect(renderToStaticMarkup(createElement(Fragment, null, body))).toContain('Java type not found.')
+  })
+
   test('renders the nested-only payload in Raw view', () => {
     jest.mocked(useLibraryJavaClass).mockReturnValue({ data: NESTED_ONLY_DATA, error: null, isLoading: false })
     jest.mocked(useSpecViewMode).mockReturnValue(['raw', jest.fn()])
@@ -187,4 +199,23 @@ test('preserves the comparison pair when following a viewer type reference', () 
   expect(link).toBe(
     '/portal/libraries/library/versions/2.0/operations?javaClass=example.Base&previousLibraryId=base&previousVersion=1.0',
   )
+})
+
+test.each([
+  ['CLASS', 'CLASS'],
+  ['INTERFACE', null],
+] as const)('keeps the comparison pair when the target kind is %s', (kind, expectedFilter) => {
+  const query = new URLSearchParams('javaType=CLASS&previousLibraryId=base&previousVersion=1.0')
+  jest.mocked(useSearchParams).mockReturnValue([query, jest.fn()])
+  let link: string | undefined
+  const Probe = (): null => {
+    link = useJavaClassNavigationLinkBuilder()('example.Base', kind)
+    return null
+  }
+  renderToStaticMarkup(createElement(Probe))
+
+  const target = new URL(link ?? '', 'https://portal.example')
+  expect(target.searchParams.get('javaType')).toBe(expectedFilter)
+  expect(target.searchParams.get('previousLibraryId')).toBe('base')
+  expect(target.searchParams.get('previousVersion')).toBe('1.0')
 })

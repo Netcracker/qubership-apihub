@@ -9,7 +9,7 @@ export type JavaExecutableSignature = {
   readonly parameterTypes: string[]
 }
 
-class JavaMemberSignatures {
+export class JavaMemberSignatures {
   // `java.lang.String API_PATH` -> { type: 'java.lang.String', name: 'API_PATH' }
   public static parseJavaFieldSignature(signature: string): JavaFieldSignature {
     const [type, name] = JavaMemberSignatures.splitAtLastSpace(signature)
@@ -19,7 +19,7 @@ class JavaMemberSignatures {
   // `java.util.List getValues(java.lang.String, boolean)`
   //   -> { returnType: 'java.util.List', name: 'getValues', parameterTypes: ['java.lang.String', 'boolean'] }
   // `Order()` -> { returnType: undefined, name: 'Order', parameterTypes: [] }
-  // jdiff writes erased types (no `<…>`), so splitting the parameters on `,` is safe
+  // jdiff normally writes erased types. Depth tracking also accepts enriched signatures with generic types.
   public static parseJavaExecutableSignature(signature: string): JavaExecutableSignature {
     const { declaration, rawParameters } = JavaMemberSignatures.splitExecutableSignature(signature)
     const [returnType, name] = JavaMemberSignatures.splitAtLastSpace(declaration.trim())
@@ -42,7 +42,25 @@ class JavaMemberSignatures {
 
   private static parseParameterTypes(rawParameters: string): string[] {
     const parameters = rawParameters.trim()
-    return parameters ? parameters.split(',').map(parameter => parameter.trim()) : []
+    if (!parameters) {
+      return []
+    }
+    const types: string[] = []
+    let depth = 0
+    let start = 0
+    for (let index = 0; index < parameters.length; index++) {
+      const character = parameters[index]
+      if (character === '<') {
+        depth++
+      } else if (character === '>' && depth > 0) {
+        depth--
+      } else if (character === ',' && depth === 0) {
+        types.push(parameters.slice(start, index).trim())
+        start = index + 1
+      }
+    }
+    types.push(parameters.slice(start).trim())
+    return types
   }
 
   // `java.lang.String NAME` -> [`java.lang.String`, `NAME`]; `NAME` -> [``, `NAME`]
@@ -51,5 +69,3 @@ class JavaMemberSignatures {
     return [text.slice(0, separator < 0 ? 0 : separator), text.slice(separator + 1)]
   }
 }
-
-export const { parseJavaFieldSignature, parseJavaExecutableSignature } = JavaMemberSignatures

@@ -4,10 +4,6 @@ export type { NavigationLinkBuilder } from '@netcracker/qubership-apihub-next-da
 export type { TableKey } from '@netcracker/qubership-apihub-next-data-model/shared/ddlapi/types/table-key'
 export type { OpenApiOperationKeys } from '@netcracker/qubership-apihub-next-data-model/shared/openapi/types/operation-keys'
 export type {
-  JavaApiChangeAction,
-  JavaApiChangeDescription,
-  JavaApiChangeRow,
-  JavaApiClassListItem,
   JavaApiModifier,
   JavaApiNavigationLinkBuilder,
   JavaApiTypeKind,
@@ -29,9 +25,4 @@ export * from './components/JsonSchemaViewer/JsonSchemaViewer'
 export * from './components/JsonSchemaViewer/JsonSchemaDiffsViewer'
 export * from './types/DisplayMode'
 export * from './types/LayoutMode'
-export {
-  JavaApiChangeActions,
-  JavaApiChangesClassListBuilder,
-  JavaApiClassListBuilder,
-} from '@netcracker/qubership-apihub-next-data-model'
 export { buildDiffCauseByPathCausedAt, buildOpenApiDiffCause } from './utils/common/changes'

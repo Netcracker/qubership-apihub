@@ -1,4 +1,4 @@
-import { DiffAction, type DiffType } from '@netcracker/qubership-apihub-api-diff'
+import type { DiffType } from '@netcracker/qubership-apihub-api-diff'
 
 import { type JdiffStatus, JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
 import { HighlightVariant } from '../../abstract/tree-with-diffs/tree-node.interface'
@@ -9,20 +9,11 @@ export type JavaApiRowDiff = {
   readonly diffType: DiffType
 }
 
-type DiffActionValue = typeof DiffAction[keyof typeof DiffAction]
-
-const STATUS_ACTIONS: Readonly<Record<JdiffStatus, DiffActionValue>> = {
-  [JdiffStatuses.NEW]: DiffAction.add,
-  [JdiffStatuses.REMOVED]: DiffAction.remove,
-  [JdiffStatuses.MODIFIED]: DiffAction.replace,
-  [JdiffStatuses.UNCHANGED]: DiffAction.replace,
-}
-
-const ACTION_BACKGROUNDS: Readonly<Record<DiffActionValue, HighlightVariant>> = {
-  [DiffAction.add]: HighlightVariant.Green,
-  [DiffAction.remove]: HighlightVariant.Red,
-  [DiffAction.replace]: HighlightVariant.Yellow,
-  [DiffAction.rename]: HighlightVariant.Yellow,
+const STATUS_BACKGROUNDS: Readonly<Record<JdiffStatus, HighlightVariant>> = {
+  [JdiffStatuses.NEW]: HighlightVariant.Green,
+  [JdiffStatuses.REMOVED]: HighlightVariant.Red,
+  [JdiffStatuses.MODIFIED]: HighlightVariant.Yellow,
+  [JdiffStatuses.UNCHANGED]: HighlightVariant.Yellow,
 }
 
 export class JavaApiRowDiffs {
@@ -32,14 +23,9 @@ export class JavaApiRowDiffs {
     if (!compatibility?.severity) {
       return undefined
     }
-    const action = STATUS_ACTIONS[compatibility.status]
-    if (!action) {
-      return undefined
-    }
-    const diffType: DiffType = compatibility.severity
     return {
-      backgroundColor: ACTION_BACKGROUNDS[action],
-      diffType,
+      backgroundColor: STATUS_BACKGROUNDS[compatibility.status],
+      diffType: compatibility.severity,
     }
   }
 }
