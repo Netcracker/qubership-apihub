@@ -1,34 +1,68 @@
 import type { QueuedNotification, NotificationStackState } from './notificationsQueue'
 import { dismissNotification, enqueueNotification } from './notificationsQueue'
 
-function notification(id: string): QueuedNotification {
+function notification(id: string, severity: QueuedNotification['severity'] = 'info'): QueuedNotification {
   return {
     id: id,
-    severity: 'info',
+    severity: severity,
     title: `Notification ${id}`,
     message: `Message ${id}`,
   }
 }
 
-function state(ids: string[]): NotificationStackState {
-  return { visible: ids.map(notification), queued: [] }
+function state(visibleIds: string[], queuedIds: string[] = []): NotificationStackState {
+  return { visible: visibleIds.map(id => notification(id)), queued: queuedIds.map(id => notification(id)) }
+}
+
+function ids(notifications: QueuedNotification[]): string[] {
+  return notifications.map(({ id }) => id)
 }
 
 describe('notifications queue', () => {
-  it('shows up to three newest notifications and queues the rest', () => {
-    let result = state(['3', '2', '1'])
-    result = enqueueNotification(result, notification('4'))
+  it('puts a new notification on top and pushes the others down', () => {
+    const result = enqueueNotification(state(['3', '2']), notification('4'))
 
-    expect(result.visible.map(({ id }) => id)).toEqual(['3', '2', '1'])
-    expect(result.queued.map(({ id }) => id)).toEqual(['4'])
+    expect(ids(result.visible)).toEqual(['4', '3', '2'])
+    expect(result.queued).toEqual([])
   })
 
-  it('promotes the next queued notification when a visible one is dismissed', () => {
-    let result = state(['3', '2', '1'])
-    result = enqueueNotification(result, notification('4'))
-    result = dismissNotification(result, '2')
+  it('shows a new notification at once, hiding the oldest visible one even at full stack', () => {
+    const result = enqueueNotification(state(['3', '2', '1']), notification('4'))
 
-    expect(result.visible.map(({ id }) => id)).toEqual(['4', '3', '1'])
+    expect(ids(result.visible)).toEqual(['4', '3', '2'])
+    expect(ids(result.queued)).toEqual(['1'])
+  })
+
+  it('orders by arrival time, not by severity', () => {
+    let result = enqueueNotification(state(['3', '2', '1']), notification('4', 'error'))
+    result = enqueueNotification(result, notification('5', 'success'))
+
+    expect(ids(result.visible)).toEqual(['5', '4', '3'])
+    expect(ids(result.queued)).toEqual(['2', '1'])
+  })
+
+  it('brings the newest hidden notification back at the bottom when a visible one is dismissed', () => {
+    let result = enqueueNotification(state(['3', '2', '1']), notification('4'))
+    result = dismissNotification(result, '4')
+
+    expect(ids(result.visible)).toEqual(['3', '2', '1'])
+    expect(result.queued).toEqual([])
+  })
+
+  it('matches the GF-011 example: 4 error, 5 success, dismiss 4 leaves 5, 3, 2 with 1 hidden', () => {
+    let result = enqueueNotification(state(['3', '2', '1']), notification('4', 'error'))
+    result = enqueueNotification(result, notification('5', 'success'))
+    result = dismissNotification(result, '4')
+
+    expect(ids(result.visible)).toEqual(['5', '3', '2'])
+    expect(ids(result.queued)).toEqual(['1'])
+  })
+
+  it('dismisses a hidden notification without changing the visible order', () => {
+    let result = enqueueNotification(state(['3', '2', '1']), notification('4'))
+    result = dismissNotification(result, '1')
+
+    expect(ids(result.visible)).toEqual(['4', '3', '2'])
     expect(result.queued).toEqual([])
   })
 
@@ -43,21 +77,17 @@ describe('notifications queue', () => {
     expect(result).toEqual(before)
   })
 
-  it('dismisses only the notification with the requested ID', () => {
-    const result = dismissNotification(state(['3', '2', '1']), '3')
-
-    expect(result.visible.map(({ id }) => id)).toEqual(['2', '1'])
-    expect(result.queued).toEqual([])
-  })
-
-  it('stacks notifications uniformly, queuing arrivals beyond the third one', () => {
-    let result = enqueueNotification(state(['3', '2']), notification('4'))
-
-    expect(result.visible.map(({ id }) => id)).toEqual(['4', '3', '2'])
-
+  it('keeps hidden notifications in hiding order across several dismissals', () => {
+    let result = state(['3', '2', '1'])
+    result = enqueueNotification(result, notification('4'))
     result = enqueueNotification(result, notification('5'))
 
-    expect(result.visible.map(({ id }) => id)).toEqual(['4', '3', '2'])
-    expect(result.queued.map(({ id }) => id)).toEqual(['5'])
+    result = dismissNotification(result, '5')
+    expect(ids(result.visible)).toEqual(['4', '3', '2'])
+    expect(ids(result.queued)).toEqual(['1'])
+
+    result = dismissNotification(result, '4')
+    expect(ids(result.visible)).toEqual(['3', '2', '1'])
+    expect(result.queued).toEqual([])
   })
 })
