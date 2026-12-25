@@ -158,9 +158,6 @@ function hasBackwardUnify(activeUnify: UnifyFunction | UnifyFunction[]): boolean
 
 const createDeUnifyHook: (options: InternalDeUnifyOptions, mandatoryOnly: boolean) => UnifySyncCloneHook = (options, mandatoryOnly) => {
   const deUnifyHook: UnifySyncCloneHook = ({ key, path, value, rules, state }) => {
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
     const safeKey = key ?? JSON_ROOT_KEY
     if (!rules) {
       return isObject(value) ? { value, state: { ...state, parentValue: value } } : { value }

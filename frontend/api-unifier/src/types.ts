@@ -210,10 +210,10 @@ export type HasSelfDefaultsResolver = HasSelfMetaResolver<'selfDefaultsResolver'
 
 export type OriginsFactory = (ownerOrigins: OriginLeafs | undefined) => OriginLeafs | undefined
 
-export interface MergeAndLiftCombinersState extends HasIgnoreTreeUnderSymbols, HasSelfOriginsResolver {
+export interface MergeAndLiftCombinersState extends HasSelfOriginsResolver {
 }
 
-export interface MergeTraitsState extends HasIgnoreTreeUnderSymbols, HasSelfOriginsResolver {
+export interface MergeTraitsState extends HasSelfOriginsResolver {
 }
 
 export type SelfOriginResolver = (key: PropertyKey) => OriginLeafs | undefined
@@ -234,7 +234,7 @@ export interface DefineOriginsAndResolveRefState extends HasIgnoreTreeUnderSymbo
   inlineRefsChainCapture?: string[]
 }
 
-export interface ValidateState extends HasIgnoreTreeUnderSymbols {
+export interface ValidateState {
   propertiesToCleanup: PropertyKey[]
 }
 

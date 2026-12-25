@@ -76,9 +76,6 @@ function createIgnoreSymbolsSet(options?: ValidateOptions & ResolveOptions): Set
 
 const createValidationHook: (options: InternalValidationOptions) => ValidateSyncCloneHook = (options) => {
   const validateHook: ValidateSyncCloneHook = ({ key, path, value, rules, state }) => {
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
     const safeKey = key ?? JSON_ROOT_KEY
     if (!rules) {
       options.onValidateError?.(`Key '${safeKey.toString()}' unexpected here`, path, value)
@@ -133,7 +130,7 @@ export const validate = (value: unknown, options?: ValidateOptions & ResolveOpti
     ...ignoreSymbolsHook,
     cycledJsoHandlerHook,
     createValidationHook(internalOptions),
-  ], { rules: RULES[spec.type] || {}, state: { ignoreTreeUnderSymbols: false, propertiesToCleanup } })
+  ], { rules: RULES[spec.type] || {}, state: { propertiesToCleanup } })
   if (isObject(result)) {
     cleanSeveralOrigins(result, propertiesToCleanup, internalOptions.originsFlag)
   }

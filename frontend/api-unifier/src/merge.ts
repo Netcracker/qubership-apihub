@@ -122,7 +122,7 @@ function mergeImpl(
     : []
   const crawlParams = {
     rules: RULES[spec.type] || {},
-    state: { ignoreTreeUnderSymbols: false, selfOriginResolver: () => [] },
+    state: { selfOriginResolver: () => [] },
   }
 
   if (inPlace) {
@@ -167,10 +167,6 @@ const isAllOfMergeRule = (rules?: NormalizationRules): rules is {
 const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCombinersSyncCloneHook => {
   //do not inline cause need to separate hooks in debug
   const allOfResolver: MergeAndLiftCombinersSyncCloneHook = ({ value, key, path, rules, state }) => {
-
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
     const safeKey = key ?? JSON_ROOT_KEY
     const mergeError: MergeError = (valuesWithOrigins, message = ErrorMessage.mergeError()) => options.onMergeError?.(message, path, valuesWithOrigins.map(valueWithOrigins => valueWithOrigins.value))
 

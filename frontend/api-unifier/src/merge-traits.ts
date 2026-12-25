@@ -104,7 +104,7 @@ function mergeTraitsImpl(
     : []
   const crawlParams = {
     rules: RULES[spec.type] || {},
-    state: { ignoreTreeUnderSymbols: false, selfOriginResolver: () => [] },
+    state: { selfOriginResolver: () => [] },
   }
 
   if (inPlace) {
@@ -150,11 +150,6 @@ const isTraitsMergeRule = (rules?: NormalizationRules): boolean => {
  */
 const createMergeTraitsHook = (options: InternalMergeTraitsOptions): MergeTraitsSyncCloneHook => {
   const traitsResolver: MergeTraitsSyncCloneHook = ({ value, key, path, rules, state }) => {
-
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
-
     // Skip if not object or array
     if (!isObject(value) || isArray(value)) {
       return { value }
