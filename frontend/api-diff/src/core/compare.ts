@@ -162,7 +162,26 @@ interface CompareCacheEntry {
   result: ReusableMergeResult
 }
 
-type CompareCacheSlot = CompareCacheEntry | CompareCacheEntry[]
+// Most object pairs are compared once, while repeated primitive leaves (such as
+// `type: "string"`) share one `(beforeValue, afterValue)` slot across the document.
+// Promoting multi-entry slots to a Map keyed by declaration path pair keeps lookups
+// O(1) instead of scanning every leaf linearly.
+type CompareCacheSlot = CompareCacheEntry | Map<string, CompareCacheEntry[]>
+
+const matchesCacheEntry = (
+  entry: CompareCacheEntry,
+  beforePathsKey: OriginPathsKey,
+  afterPathsKey: OriginPathsKey,
+  scope: CompareScope,
+  customScope: CustomScope,
+): boolean =>
+  entry.beforePathsKey === beforePathsKey &&
+  entry.afterPathsKey === afterPathsKey &&
+  entry.scope === scope &&
+  entry.customScope === customScope
+
+const createPathsPairKey = (beforePathsKey: OriginPathsKey, afterPathsKey: OriginPathsKey): string =>
+  `${beforePathsKey}/${afterPathsKey}`
 
 interface CompareRuntimeCache {
   getOriginPathsKey(nodeCtx: NodeContext, originsFlag: symbol): OriginPathsKey
@@ -243,6 +262,47 @@ function createCompareRuntimeCache(): CompareRuntimeCache {
 
   const mergeCache = new Map<unknown, Map<unknown, CompareCacheSlot>>()
 
+  const storeMergeResult = (
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    result: ReusableMergeResult,
+  ): void => {
+    const newEntry: CompareCacheEntry = { beforePathsKey, afterPathsKey, scope, customScope, result }
+    let byAfter = mergeCache.get(beforeValue)
+    if (byAfter === undefined) {
+      byAfter = new Map<unknown, CompareCacheSlot>()
+      byAfter.set(afterValue, newEntry)
+      mergeCache.set(beforeValue, byAfter)
+      return
+    }
+    let slot = byAfter.get(afterValue)
+    if (slot === undefined || (!(slot instanceof Map) && matchesCacheEntry(slot, beforePathsKey, afterPathsKey, scope, customScope))) {
+      byAfter.set(afterValue, newEntry)
+      return
+    }
+    if (!(slot instanceof Map)) {
+      slot = new Map<string, CompareCacheEntry[]>([[createPathsPairKey(slot.beforePathsKey, slot.afterPathsKey), [slot]]])
+      byAfter.set(afterValue, slot)
+    }
+    const pathsPairKey = createPathsPairKey(beforePathsKey, afterPathsKey)
+    const entries = slot.get(pathsPairKey)
+    if (entries === undefined) {
+      slot.set(pathsPairKey, [newEntry])
+      return
+    }
+    for (let i = 0; i < entries.length; i++) {
+      if (matchesCacheEntry(entries[i], beforePathsKey, afterPathsKey, scope, customScope)) {
+        entries[i] = newEntry
+        return
+      }
+    }
+    entries.push(newEntry)
+  }
+
   const getOrComputeMergeResult = (
     beforeValue: unknown,
     afterValue: unknown,
@@ -252,46 +312,22 @@ function createCompareRuntimeCache(): CompareRuntimeCache {
     customScope: CustomScope,
     evaluate: () => ReusableMergeResult,
   ): ReusableMergeResult => {
-    let byAfter = mergeCache.get(beforeValue)
-    if (byAfter !== undefined) {
-      const slot = byAfter.get(afterValue)
-      if (slot !== undefined) {
-        if (Array.isArray(slot)) {
-          for (let i = 0; i < slot.length; i++) {
-            const entry = slot[i]
-            if (
-              entry.beforePathsKey === beforePathsKey &&
-              entry.afterPathsKey === afterPathsKey &&
-              entry.scope === scope &&
-              entry.customScope === customScope
-            ) {
-              return entry.result
-            }
+    const slot = mergeCache.get(beforeValue)?.get(afterValue)
+    if (slot instanceof Map) {
+      const entries = slot.get(createPathsPairKey(beforePathsKey, afterPathsKey))
+      if (entries !== undefined) {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i]
+          if (matchesCacheEntry(entry, beforePathsKey, afterPathsKey, scope, customScope)) {
+            return entry.result
           }
-          const result = evaluate()
-          slot.push({ beforePathsKey, afterPathsKey, scope, customScope, result })
-          return result
         }
-        if (
-          slot.beforePathsKey === beforePathsKey &&
-          slot.afterPathsKey === afterPathsKey &&
-          slot.scope === scope &&
-          slot.customScope === customScope
-        ) {
-          return slot.result
-        }
-        const result = evaluate()
-        byAfter.set(afterValue, [slot, { beforePathsKey, afterPathsKey, scope, customScope, result }])
-        return result
       }
-      const result = evaluate()
-      byAfter.set(afterValue, { beforePathsKey, afterPathsKey, scope, customScope, result })
-      return result
+    } else if (slot !== undefined && matchesCacheEntry(slot, beforePathsKey, afterPathsKey, scope, customScope)) {
+      return slot.result
     }
     const result = evaluate()
-    byAfter = new Map<unknown, CompareCacheSlot>()
-    byAfter.set(afterValue, { beforePathsKey, afterPathsKey, scope, customScope, result })
-    mergeCache.set(beforeValue, byAfter)
+    storeMergeResult(beforeValue, afterValue, beforePathsKey, afterPathsKey, scope, customScope, result)
     return result
   }
 
@@ -918,6 +954,17 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
   // The merged tree can contain values originating from both documents.
   // If before/after spec types differ, a single denormalization pass may only correctly interpret one side,
   // so we run it twice forcing each spec type to make diffs readable.
+  // TODO(api-diff): Denormalizing `merged` and `merged[diffFlags]` (`rawDiffs`) with `mutateInPlace: true` shares one
+  // in-place cycle-tracking set across both trees. When `allowNotValidSyntheticChanges` is false (the public `apiDiff`
+  // default), a cyclic native-`any` schema skipped under `merged` can remain uncollapsed inside `diff.afterValue`, so
+  // `JSON.stringify(diffs)` throws `TypeError: Converting circular structure to JSON`.
+  // Reproducer: compare an OpenAPI 3.0 schema where `additionalProperties: false` or
+  // `additionalProperties: { type: 'string' }` is removed from `{ type: 'object' }` using
+  // `{ validate: true, unify: true, liftCombiners: true }`. With `mutateInPlace: false`, `afterValue` collapses to
+  // `{ type: 'array', items: {} }` without cycles.
+  // Product builds in `api-processor` always set `allowNotValidSyntheticChanges: true`, so they are unaffected.
+  // Fix options: denormalize `rawDiffs` with its own visited set, or disable `mutateInPlace` when
+  // `!effectiveOptions.allowNotValidSyntheticChanges`.
   const denormalizeOptions: InternalCompareOptions & DenormalizeOptions = {
     ...effectiveOptions,
     mutateInPlace: true,
