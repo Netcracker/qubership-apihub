@@ -1,5 +1,5 @@
-import { deUnify, unify } from '../../src/unify'
 import {
+  DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS,
   DEFAULT_TYPE_FLAG_PURE,
   DEFAULT_TYPE_FLAG_SYNTHETIC,
   DenormalizeOptions,
@@ -10,7 +10,13 @@ import {
   JSON_SCHEMA_PROPERTY_READ_ONLY,
   JSON_SCHEMA_PROPERTY_WRITE_ONLY,
   NormalizeOptions,
+  denormalize,
+  mergeTraits,
+  normalize,
 } from '../../src'
+import { deUnify, unify } from '../../src/unify'
+import { merge } from '../../src/merge'
+import { validate } from '../../src/validate'
 import { jsoValueByPath } from '../helpers'
 
 describe('deunify', () => {
@@ -180,5 +186,191 @@ describe('deunify', () => {
         },
       },
     })
+  })
+
+  it('freezes default origins leaf and reuses it across normalized defaults', () => {
+    expect(Object.isFrozen(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS)).toBe(true)
+    expect(Object.isFrozen(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS[0])).toBe(true)
+
+    const originsFlag = Symbol('origins')
+    const defaultsFlag = Symbol('defaults')
+    const initial = {
+      type: 'object',
+      properties: {
+        empty: {},
+        label: { type: 'string' },
+      },
+    }
+    const normalized = normalize(initial, {
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag,
+      defaultsFlag,
+    }) as Record<PropertyKey, any>
+
+    expect(normalized.properties.empty[originsFlag].type[0]).toBe(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS[0])
+    expect(normalized.properties.label[originsFlag].minLength).toBe(DEFAULT_OPTION_ORIGINS_FOR_DEFAULTS)
+
+    const restored = denormalize(normalized, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+    }) as Record<PropertyKey, any>
+    expect(restored).toMatchObject(initial)
+    expect(restored.properties.empty).not.toHaveProperty('type')
+    expect(restored.properties.label).not.toHaveProperty(JSON_SCHEMA_PROPERTY_MIN_LENGTH)
+  })
+
+  it('preserves diff identity and denormalizes values under non-ignored symbols', () => {
+    const originsFlag = Symbol('origins')
+    const defaultsFlag = Symbol('defaults')
+    const inlineRefsFlag = Symbol('inlineRefs')
+    const metaKey = Symbol('diff')
+    const diffsFlag = Symbol('diffs')
+
+    const initial = {
+      type: 'object',
+      properties: {
+        item: { type: 'string' },
+      },
+    }
+    const unified = unify(initial, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+      inlineRefsFlag,
+    }) as Record<PropertyKey, any>
+
+    const diffEntry = { action: 'add', afterValue: unified.properties.item }
+    const inlineRefs = [['components', 'schemas', 'Item']]
+    unified[diffsFlag] = [diffEntry]
+    unified.properties[metaKey] = { item: diffEntry }
+    unified.properties[inlineRefsFlag] = inlineRefs
+
+    const result = deUnify(unified, {
+      unify: true,
+      originsFlag,
+      defaultsFlag,
+      inlineRefsFlag,
+    }) as Record<PropertyKey, any>
+
+    expect(result[diffsFlag][0]).toBe(result.properties[metaKey].item)
+    expect(result[diffsFlag][0]).not.toBe(diffEntry)
+    expect(result[diffsFlag][0].afterValue).toBe(result.properties.item)
+    expect(result[diffsFlag][0].afterValue).toEqual({
+      type: 'string',
+      [originsFlag]: {},
+    })
+    expect(result.properties[inlineRefsFlag]).toBe(inlineRefs)
+  })
+
+  it('does not poison clone tracking when an ignored symbol aliases a schema node', () => {
+    const ignoredSym = Symbol('ignored')
+    const inlineRefsFlag = Symbol('inlineRefs')
+
+    // unify: ignored symbol visited before normal property must not skip unifying or cloning the property
+    const sharedRaw = { type: 'string' }
+    const unifyInput = {
+      type: 'object',
+      properties: {
+        first: { type: 'number', [ignoredSym]: sharedRaw },
+        second: sharedRaw,
+      },
+    }
+    const unified = unify(unifyInput, { unify: true, ignoreSymbols: [ignoredSym] }) as Record<PropertyKey, any>
+    expect(unified.properties.first[ignoredSym]).toBe(sharedRaw)
+    expect(unified.properties.second).not.toBe(sharedRaw)
+    expect(unified.properties.second[JSON_SCHEMA_PROPERTY_MIN_LENGTH]).toBe(0)
+    expect(sharedRaw).not.toHaveProperty(JSON_SCHEMA_PROPERTY_MIN_LENGTH)
+
+    // deUnify (ignored symbol before normal property): must denormalize without mutating caller input
+    const sharedUnified = {
+      type: 'string',
+      [JSON_SCHEMA_PROPERTY_MIN_LENGTH]: 0,
+      [JSON_SCHEMA_PROPERTY_READ_ONLY]: false,
+      [JSON_SCHEMA_PROPERTY_WRITE_ONLY]: false,
+      [JSON_SCHEMA_PROPERTY_DEPRECATED]: false,
+    }
+    const deUnifyInput = {
+      type: 'object',
+      properties: {
+        first: { type: 'number', [ignoredSym]: sharedUnified },
+        second: sharedUnified,
+      },
+    }
+    const deUnified = deUnify(deUnifyInput, { unify: true, ignoreSymbols: [ignoredSym] }) as Record<PropertyKey, any>
+    expect(deUnified.properties.first[ignoredSym]).toBe(sharedUnified)
+    expect(deUnified.properties.second).not.toBe(sharedUnified)
+    expect(deUnified.properties.second).toEqual({ type: 'string' })
+    expect(sharedUnified[JSON_SCHEMA_PROPERTY_MIN_LENGTH]).toBe(0)
+
+    // deUnify (normal property before ignored symbol): ignored metadata keeps its original reference
+    const reverseDeUnifyInput = {
+      type: 'object',
+      properties: {
+        first: sharedUnified,
+        second: { type: 'number', [ignoredSym]: sharedUnified },
+      },
+    }
+    const reverseDeUnified = deUnify(reverseDeUnifyInput, { unify: true, ignoreSymbols: [ignoredSym] }) as Record<PropertyKey, any>
+    expect(reverseDeUnified.properties.first).toEqual({ type: 'string' })
+    expect(reverseDeUnified.properties.second[ignoredSym]).toBe(sharedUnified)
+
+    // validate: ignored symbol alias must not skip validation on normal property
+    const sharedInvalid = { type: 'string', unexpectedProp: 'drop-me' }
+    const validateInput = {
+      type: 'object',
+      properties: {
+        first: { type: 'number', [inlineRefsFlag]: sharedInvalid },
+        second: sharedInvalid,
+      },
+    }
+    const validated = validate(validateInput, { inlineRefsFlag }) as Record<PropertyKey, any>
+    expect(validated.properties.first[inlineRefsFlag]).toBe(sharedInvalid)
+    expect(validated.properties.second).not.toBe(sharedInvalid)
+    expect(validated.properties.second).toEqual({ type: 'string' })
+    expect(sharedInvalid.unexpectedProp).toBe('drop-me')
+
+    // merge: ignored symbol alias must not skip allOf merging on normal property
+    const sharedAllOf = { allOf: [{ type: 'string' }, { minLength: 3 }] }
+    const mergeInput = {
+      type: 'object',
+      properties: {
+        first: { type: 'number', [ignoredSym]: sharedAllOf },
+        second: sharedAllOf,
+      },
+    }
+    const merged = merge(mergeInput, { mergeAllOf: true, ignoreSymbols: [ignoredSym] }) as Record<PropertyKey, any>
+    expect(merged.properties.first[ignoredSym]).toBe(sharedAllOf)
+    expect(merged.properties.second).not.toBe(sharedAllOf)
+    expect(merged.properties.second).toEqual({ type: 'string', minLength: 3 })
+    expect(sharedAllOf).toHaveProperty('allOf')
+
+    // mergeTraits: ignored symbol alias must not skip trait merging on normal message
+    const sharedMessage = {
+      name: 'OrderCreated',
+      traits: [{ summary: 'From trait' }],
+    }
+    const traitsInput = {
+      asyncapi: '3.0.0',
+      info: { title: 'Test API', version: '1.0.0' },
+      channels: {
+        first: {
+          messages: {
+            holder: { name: 'Holder', [ignoredSym]: sharedMessage },
+          },
+        },
+        second: {
+          messages: {
+            target: sharedMessage,
+          },
+        },
+      },
+    }
+    const mergedTraits = mergeTraits(traitsInput, { mergeTraits: true, ignoreSymbols: [ignoredSym] }) as Record<PropertyKey, any>
+    expect(mergedTraits.channels.first.messages.holder[ignoredSym]).toBe(sharedMessage)
+    expect(mergedTraits.channels.second.messages.target).not.toBe(sharedMessage)
+    expect(mergedTraits.channels.second.messages.target.summary).toBe('From trait')
+    expect(sharedMessage).not.toHaveProperty('summary')
   })
 })

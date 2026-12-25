@@ -1,4 +1,5 @@
-import { getNodeRules, mergeRules } from "./rules";
+import { mergeRules } from "./rules";
+import { createRuleResolutionCache, resolveNodeRules, type RuleResolutionCache } from "./rule-resolution";
 import { CrawlContext, CrawlParams, CrawlRules, Runnable, SyncCrawlHook } from "./types";
 import { isArray, isObject } from "./utils";
 
@@ -14,6 +15,7 @@ export function breadthFirstTraverse<T extends {}, R extends {} = {}>(
 
   hooks = isArray(hooks) ? hooks : [hooks]
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
+  let ruleCache: RuleResolutionCache | undefined
 
   // Queue for breadth-first traversal
   interface QueueItem {
@@ -34,14 +36,22 @@ export function breadthFirstTraverse<T extends {}, R extends {} = {}>(
       rules: currentRules,
     } = queue[queueIndex++];
 
+    let nodeRules: CrawlRules<R> | undefined = _rules
+    if (currentKey !== undefined) {
+      if (currentRules) {
+        ruleCache ??= createRuleResolutionCache()
+        nodeRules = resolveNodeRules(currentRules, currentKey, currentPath, currentValue, ruleCache)
+      } else {
+        nodeRules = undefined
+      }
+    }
+
     let context: CrawlContext<T, R> | null = {
       value: currentValue,
       path: currentPath,
       key: currentKey as PropertyKey,
       state: {} as T,
-      rules: currentKey !== undefined
-        ? getNodeRules(currentRules, currentKey, currentPath, currentValue)
-        : _rules
+      rules: nodeRules,
     }
     const afterHooksHooks: Runnable[] = []
     const exitHooks: Runnable[] = []

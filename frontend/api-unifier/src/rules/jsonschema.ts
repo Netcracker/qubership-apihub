@@ -285,14 +285,33 @@ const versionSpecific: Record<JsonSchemaSpecVersion, (self: () => NormalizationR
   }),
 }
 
+const standaloneJsonSchemaRulesCache = new Map<JsonSchemaSpecVersion, NormalizationRules>()
+
+const getStandaloneJsonSchemaRules = (version: JsonSchemaSpecVersion): NormalizationRules => {
+  const existing = standaloneJsonSchemaRulesCache.get(version)
+  if (existing) {
+    return existing
+  }
+  const created: NormalizationRules = createJsonSchemaRules(version, () => created)
+  standaloneJsonSchemaRulesCache.set(version, created)
+  return created
+}
+
 export const jsonSchemaRules: (
   version: JsonSchemaSpecVersion,
   self?: () => NormalizationRules,
-) => NormalizationRules
-  = (
-  version,
-  self = () => jsonSchemaRules(version),
-) => ({
+) => NormalizationRules = (version, self) => {
+  if (!self) {
+    return getStandaloneJsonSchemaRules(version)
+  }
+  return createJsonSchemaRules(version, self)
+}
+
+function createJsonSchemaRules(
+  version: JsonSchemaSpecVersion,
+  self: () => NormalizationRules,
+): NormalizationRules {
+  return {
   '/type': ({ value }) => ({
     ...(typeof value === 'string'
       ? { validate: [checkContains(...JSON_SCHEMA_NODE_TYPES)] }
@@ -540,4 +559,5 @@ export const jsonSchemaRules: (
   ...versionSpecific[version](self),
   hashStrategy: CURRENT_DATA_LEVEL,
   hashOwner: true,
-})
+  }
+}

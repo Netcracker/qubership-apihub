@@ -25,17 +25,49 @@ import { flattenAllOfItems, isSiblingKeysAreImportant, unifyBooleanSchemas } fro
 import { ErrorMessage } from './errors'
 import { resolveSpec, SPEC_TYPE_GRAPH_API } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
+import { hasAnyObjectKey } from './object-scan'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import { RULES } from './rules'
 import { createLiftCombinersHook } from './lift-combiners'
-import { JSON_SCHEMA_PROPERTY_ALL_OF } from './rules/jsonschema.const'
+import {
+  JSON_SCHEMA_PROPERTY_ALL_OF,
+  JSON_SCHEMA_PROPERTY_ANY_OF,
+  JSON_SCHEMA_PROPERTY_ONE_OF,
+  JSON_SCHEMA_PROPERTY_REF,
+} from './rules/jsonschema.const'
 import { createSyntheticMetaDefinitions } from './unifies/meta-types'
 import { createSelfOriginsCloneHook, resolveOrigins } from './origins'
+
+// Include $ref so unresolved references still run through allOfResolver and report onMergeError.
+const MERGE_TRIGGER_KEYS: readonly string[] = [
+  JSON_SCHEMA_PROPERTY_ALL_OF,
+  JSON_SCHEMA_PROPERTY_REF,
+]
+
+const MERGE_AND_LIFT_TRIGGER_KEYS: readonly string[] = [
+  JSON_SCHEMA_PROPERTY_ALL_OF,
+  JSON_SCHEMA_PROPERTY_REF,
+  JSON_SCHEMA_PROPERTY_ONE_OF,
+  JSON_SCHEMA_PROPERTY_ANY_OF,
+]
 
 export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & LiftCombinersOptions) => {
   const spec = resolveSpec(value)
   if (spec.type === SPEC_TYPE_GRAPH_API){
     return value //cause no need
+  }
+  const liftCombiners = options?.liftCombiners ?? DEFAULT_OPTION_LIFT_COMBINERS
+  const ignoreSymbols = new Set([
+    ...(options?.originsFlag ? [options.originsFlag] : []),
+    ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
+    ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
+    ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
+    ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
+  ])
+  const triggerKeys = liftCombiners ? MERGE_AND_LIFT_TRIGGER_KEYS : MERGE_TRIGGER_KEYS
+  if (!hasAnyObjectKey(value, triggerKeys, ignoreSymbols)) {
+    return value
   }
   const internalMergeOptions = {
     resolveRef: DEFAULT_OPTION_RESOLVE_REF,
@@ -45,20 +77,18 @@ export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & 
     syntheticMetaDefinitions: createSyntheticMetaDefinitions(spec.type, options?.originsFlag),
     evaluationCacheService: createEvaluationCacheService(),
     spreadAllOfCache: createPropertySpreadWithCacheService(JSON_SCHEMA_PROPERTY_ALL_OF),
-    liftCombiners: options?.liftCombiners ?? DEFAULT_OPTION_LIFT_COMBINERS,
-    ignoreSymbols: new Set([
-      ...(options?.originsFlag ? [options.originsFlag] : []),
-      ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
-      ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
-      ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
-      ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
-    ]),
+    liftCombiners,
+    ignoreSymbols,
   } satisfies InternalMergeOptions & LiftCombinersOptions
 
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeAndLiftCombinersState, NormalizationRule>()
+  const ignoreSymbolsHook = internalMergeOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.ignoreSymbols)]
+    : []
   const liftCombinersHook = createLiftCombinersHook(internalMergeOptions)
   return syncClone(value,
     [
+      ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
       createAllOfResolverHook(internalMergeOptions),
       cycledJsoHandlerHook,
@@ -82,12 +112,6 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
       return { value }
     }
     const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return {
-        value,
-        state: { ...state, ignoreTreeUnderSymbols: true },
-      } //set state to ignore next work
-    }
     const mergeError: MergeError = (valuesWithOrigins, message = ErrorMessage.mergeError()) => options.onMergeError?.(message, path, valuesWithOrigins.map(valueWithOrigins => valueWithOrigins.value))
 
     // skip if not object
