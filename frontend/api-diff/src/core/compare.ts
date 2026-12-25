@@ -40,6 +40,7 @@ import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT } from './constants'
 import { EMPTY_CUSTOM_SCOPE, resolveCustomScopeProviders } from './customScope'
 import { addDiffObjectToContainer, createDiffEntry, diffFactory, NEVER_KEY } from './diff'
 import { arrayMappingResolver, objectMappingResolver } from './mapping'
+import { reachUnknownOpenNode, resolveOpenCycles } from './openCycles'
 
 const extractDeclarationPaths = (jso: Record<PropertyKey, unknown>, originMetaKey: symbol, property: PropertyKey): JsonPath[] => {
   const origins = resolveOrigins(jso, property, originMetaKey)
@@ -433,6 +434,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
   const { metaKey } = options
   const { patchAt, interner } = resolveCustomScopeProviders(options)
   const runtimeCache = resolveCompareRuntimeCache(options.mergedJsoCache)
+  const openCycles = resolveOpenCycles(options.mergedJsoCache)
   const beforeActiveAncestors = new Map<unknown, NodeContext>()
   const afterActiveAncestors = new Map<unknown, NodeContext>()
   // A nested crawl reports the zero-length path for its own root, where an answer meant for the document
@@ -571,7 +573,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         }
         const compared = compare?.(ctx)//adaptedValues
         if (compared) {
-          const { diffs: customComparedDiffs, ownerDiffEntry: ownerDiff, merged, skipCache } = compared
+          const { diffs: customComparedDiffs, ownerDiffEntry: ownerDiff, merged, skipCache, reachedOpenCycle } = compared
           customComparedDiffs.forEach(diff => addDiff(diff))
           //how we prevent doubling for diff. Cause compare can already found nested diffs. Need more clear contract anf fix
           return {
@@ -580,6 +582,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
             mergedValue: merged,
             renamedEntry,
             skipCache,
+            reachedOpenCycle,
           } satisfies ReusableMergeResult
         }
 
@@ -694,6 +697,9 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         return res
       })
     mergedJso[mergeKey] = reuseResult.mergedValue
+    if (!computedFresh && reuseResult.reachedOpenCycle) {
+      reachUnknownOpenNode(openCycles)
+    }
     if (!computedFresh && reuseResult.renamedEntry && !ignoreKeyDifference && beforeKey !== afterKey) {
       addDiff(reuseResult.renamedEntry.diff)
       addDiffObjectToContainer(mergedJso, metaKey, [reuseResult.renamedEntry])
@@ -713,11 +719,15 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
           for (let i = 0; i < reuseResult.subtreeDiffs.length; i++) {
             addDiff(reuseResult.subtreeDiffs[i])
           }
+        } else if (reuseResult.openDepth !== undefined) {
+          openCycles.reach(reuseResult.openDepth)
         }
         return { done: true }
       }
       createdMergedJso.add(mergedValue)
       const ownSubtreeDiffs = new Set<Diff>()
+      const openDepth = openCycles.enter()
+      reuseResult.openDepth = openDepth
       activeSubtreeDiffsStack.push(ownSubtreeDiffs)
       const trackBeforeAncestor = isObject(beforeValueAdapted) && !beforeActiveAncestors.has(beforeValueAdapted)
       const trackAfterAncestor = isObject(afterValueAdapted) && !afterActiveAncestors.has(afterValueAdapted)
@@ -734,6 +744,8 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         } finally {
           activeSubtreeDiffsStack.pop()
           reuseResult.subtreeDiffs = [...ownSubtreeDiffs]
+          reuseResult.openDepth = undefined
+          reuseResult.reachedOpenCycle = openCycles.exit(openDepth)
           if (trackBeforeAncestor) {
             beforeActiveAncestors.delete(beforeValueAdapted)
           }
@@ -1050,8 +1062,16 @@ export const nestedCompare = (
   options: InternalCompareOptions,
 ): CompareResult => {
   const diffs: Diff[] = []
-  const merged = compareInternal(before, after, (diff) => diffs.push(diff), { ...options, nestedCustomScope: reachedUnder })
-  return { merged, diffs: diffs, ownerDiffEntry: undefined }
+  const openCycles = resolveOpenCycles(options.mergedJsoCache)
+  const openDepth = openCycles.enter()
+  let merged: CompareResult['merged']
+  let reachedOpenCycle = false
+  try {
+    merged = compareInternal(before, after, (diff) => diffs.push(diff), { ...options, nestedCustomScope: reachedUnder })
+  } finally {
+    reachedOpenCycle = openCycles.exit(openDepth)
+  }
+  return { merged, diffs, ownerDiffEntry: undefined, reachedOpenCycle }
 }
 
 const compareInternal = (before: unknown, after: unknown, onDiff: DiffCallback, options: InternalCompareOptions): CompareResult['merged'] => {
@@ -1093,6 +1113,7 @@ interface BaseReusableMergeResult {
   mergedValue: unknown
   renamedEntry?: DiffEntry<Diff>
   skipCache?: boolean
+  reachedOpenCycle?: boolean
 }
 
 interface LeafReusableMergeResult extends BaseReusableMergeResult {
@@ -1105,6 +1126,7 @@ interface ContinueReusableMergeResult extends BaseReusableMergeResult {
   nextValue: unknown
   exitHook: () => void
   subtreeDiffs?: Diff[]
+  openDepth?: number
 }
 
 type ReusableMergeResult = LeafReusableMergeResult | ContinueReusableMergeResult

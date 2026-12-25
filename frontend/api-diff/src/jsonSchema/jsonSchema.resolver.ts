@@ -1,5 +1,4 @@
 import { getNodeRules } from '@netcracker/qubership-apihub-json-crawl'
-import { circularDeepEqual } from 'fast-equals'
 import {
   addDiffObjectToContainer,
   annotation,
@@ -12,12 +11,16 @@ import {
   getOrCreateChildDiffAdd,
   getOrCreateChildDiffRemove,
   nestedCompare,
+  type OpenCycles,
+  reachUnknownOpenNode,
   resolveCustomScopeProviders,
+  resolveOpenCycles,
   risky,
   shareCustomScopeProviders,
 } from '../core'
 import type {
   CompareResolver,
+  CompareResult,
   CompareScope,
   CustomScope,
   Diff,
@@ -27,6 +30,7 @@ import type {
 import { isArray, isObject, onlyExistedArrayIndexes } from '../utils'
 import {
   copyDescriptors,
+  copySyntheticEmptySchemaAnyOfMark,
   createEvaluationCacheService,
   EvaluationCacheService,
   JSON_SCHEMA_NODE_SYNTHETIC_TYPE_ANY,
@@ -36,7 +40,13 @@ import {
   JSON_SCHEMA_PROPERTY_TYPE,
 } from '@netcracker/qubership-apihub-api-unifier'
 
-type ActiveCombinersByCustomScope = Map<CustomScope, unknown[]>
+interface ActiveCombiner {
+  merged: unknown[]
+  openCycles: OpenCycles
+  openDepth: number
+}
+
+type ActiveCombinersByCustomScope = Map<CustomScope, ActiveCombiner>
 type ActiveCombinersByScope = Map<CompareScope, ActiveCombinersByCustomScope>
 type ActiveCombinersByAfter = Map<unknown[], ActiveCombinersByScope>
 type ActiveCombinersByBefore = Map<unknown[], ActiveCombinersByAfter>
@@ -56,13 +66,13 @@ const activeCombinersByRootCache = new WeakMap<EvaluationCacheService, ActiveCom
 const resolveRootCache = (cache: EvaluationCacheService): EvaluationCacheService =>
   rootCacheByTrialCache.get(cache) ?? cache
 
-const getActiveCombinerMerged = (
+const getActiveCombiner = (
   rootCache: EvaluationCacheService,
   beforeArr: unknown[],
   afterArr: unknown[],
   scope: CompareScope,
   customScope: CustomScope,
-): unknown[] | undefined =>
+): ActiveCombiner | undefined =>
   activeCombinersByRootCache.get(rootCache)?.get(beforeArr)?.get(afterArr)?.get(scope)?.get(customScope)
 
 const registerActiveCombiner = (
@@ -71,7 +81,7 @@ const registerActiveCombiner = (
   afterArr: unknown[],
   scope: CompareScope,
   customScope: CustomScope,
-  merged: unknown[],
+  activeCombiner: ActiveCombiner,
 ): void => {
   let byBefore = activeCombinersByRootCache.get(rootCache)
   if (!byBefore) {
@@ -93,7 +103,7 @@ const registerActiveCombiner = (
     byCustomScope = new Map()
     byScope.set(scope, byCustomScope)
   }
-  byCustomScope.set(customScope, merged)
+  byCustomScope.set(customScope, activeCombiner)
 }
 
 const unregisterActiveCombiner = (
@@ -127,6 +137,33 @@ const haveSameLastRef = (a: string[], b: string[]): boolean => {
   // Earlier entries are transitive refs from nested allOf inheritance and would
   // cause false matches between unrelated schemas sharing a common base.
   return a.length > 0 && b.length > 0 && a[a.length - 1] === b[b.length - 1]
+}
+
+// Compares two combiner options by own enumerable string keys, excluding symbol metadata.
+// Memoizing each visited object pair prevents exponential traversal on shared DAG schemas.
+const haveEqualContent = (left: unknown, right: unknown): boolean => {
+  const visited = new Map<unknown, Set<unknown>>()
+  const stack: [unknown, unknown][] = [[left, right]]
+  while (stack.length > 0) {
+    const [a, b] = stack.pop()!
+    if (Object.is(a, b)) { continue }
+    if (!isObject(a) || !isObject(b) || isArray(a) !== isArray(b)) { return false }
+    if (isArray(a) && isArray(b) && a.length !== b.length) { return false }
+    let comparedWith = visited.get(a)
+    if (!comparedWith) {
+      comparedWith = new Set()
+      visited.set(a, comparedWith)
+    }
+    if (comparedWith.has(b)) { continue }
+    comparedWith.add(b)
+    const keys = Object.keys(a)
+    if (keys.length !== Object.keys(b).length) { return false }
+    for (const key of keys) {
+      if (!Object.prototype.hasOwnProperty.call(b, key)) { return false }
+      stack.push([(a as Record<PropertyKey, unknown>)[key], (b as Record<PropertyKey, unknown>)[key]])
+    }
+  }
+  return true
 }
 
 const getConcreteSchemaType = (item: unknown): string | undefined => {
@@ -198,12 +235,21 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
   const afterValue = after.value
 
   const rootCache = resolveRootCache(options.mergedJsoCache)
-  const activeMerged = getActiveCombinerMerged(rootCache, beforeValue, afterValue, scope, ctxCustomScope)
-  if (activeMerged !== undefined) {
+  const openCycles = resolveOpenCycles(options.mergedJsoCache)
+  const activeCombiner = getActiveCombiner(rootCache, beforeValue, afterValue, scope, ctxCustomScope)
+  if (activeCombiner !== undefined) {
+    // Active combiners are keyed by rootCache, while openCycles is per-cache (root vs trial).
+    // Only reach the exact depth when both belong to the same OpenCycles stack; otherwise record
+    // an unknown open ancestor outside the trial's own stack.
+    if (activeCombiner.openCycles === openCycles) {
+      openCycles.reach(activeCombiner.openDepth)
+    } else {
+      reachUnknownOpenNode(openCycles)
+    }
     return {
       diffs: [],
       ownerDiffEntry: undefined,
-      merged: activeMerged,
+      merged: activeCombiner.merged,
       skipCache: true,
     }
   }
@@ -218,21 +264,37 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
 
   const rules = getNodeRules(ctxRules, ANY_COMBINER_INDEX, ANY_COMBINER_PATH, beforeValue) || {}
 
-  const compareCombinerItems = (beforeItem: unknown, afterItem: unknown) =>
-    options.mergedJsoCache.cacheEvaluationResultByFootprint(
+  const compareCombinerItems = (beforeItem: unknown, afterItem: unknown) => {
+    let computedFresh = false
+    const compared = options.mergedJsoCache.cacheEvaluationResultByFootprint<unknown[], CompareResult>(
       [beforeItem, afterItem, scope, ctxCustomScope],
-      ([b, a]) => nestedCompare(b, a, ctxCustomScope, { ...options, rules, compareScope: scope }),
-      { diffs: [], ownerDiffEntry: undefined, merged: {} },
+      ([b, a]) => {
+        computedFresh = true
+        return nestedCompare(b, a, ctxCustomScope, { ...options, rules, compareScope: scope })
+      },
+      { diffs: [], ownerDiffEntry: undefined, merged: {}, reachedOpenCycle: true },
       (result, guard) => {
         guard.diffs.push(...result.diffs)
+        guard.reachedOpenCycle = result.reachedOpenCycle
         if (isObject(guard.merged) && isObject(result.merged))
           guard.merged = copyDescriptors(guard.merged, result.merged)
         else
           guard.merged = result.merged
         return guard
       })
+    if (!computedFresh && compared.reachedOpenCycle) {
+      reachUnknownOpenNode(openCycles)
+    }
+    return compared
+  }
 
   const compareCombinerItemsTrial = (beforeItem: unknown, afterItem: unknown) => {
+    // Reuse the outer trial's caches for nested trials. Creating a fresh cache at each
+    // nesting level would re-compare lower subtrees for every outer pair and grow
+    // exponentially with combiner depth.
+    if (rootCacheByTrialCache.has(options.mergedJsoCache)) {
+      return compareCombinerItems(beforeItem, afterItem)
+    }
     const trialMergedJsoCache = createEvaluationCacheService()
     rootCacheByTrialCache.set(trialMergedJsoCache, rootCache)
     shareCustomScopeProviders(options.mergedJsoCache, trialMergedJsoCache)
@@ -259,7 +321,13 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
     localDiffs.forEach(diff => diffs.add(diff))
   }
 
-  registerActiveCombiner(rootCache, beforeValue, afterValue, scope, ctxCustomScope, mergedCombinerJsoArray)
+  const openDepth = openCycles.enter()
+  let reachedOpenCycle = false
+  registerActiveCombiner(rootCache, beforeValue, afterValue, scope, ctxCustomScope, {
+    merged: mergedCombinerJsoArray,
+    openCycles,
+    openDepth,
+  })
   try {
     // Stage 1: match combiner options that have the same last $ref.
     // When schema names match, those two branches represent the same named definition.
@@ -295,7 +363,7 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
         for (const j of afterArrayIndexes) {
           if (!afterUnmatchedIndexes.has(j)) { continue }
           const afterItem = afterValue[j]
-          if (!circularDeepEqual(beforeItem, afterItem)) { continue }
+          if (!haveEqualContent(beforeItem, afterItem)) { continue }
           const { diffs: localDiffs, merged } = compareCombinerItems(beforeItem, afterItem)
           if (!localDiffs.length) {
             beforeUnmatchedIndexes.delete(i)
@@ -410,6 +478,7 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
       }
     }
   } finally {
+    reachedOpenCycle = openCycles.exit(openDepth)
     unregisterActiveCombiner(rootCache, beforeValue, afterValue, scope, ctxCustomScope)
   }
 
@@ -444,10 +513,16 @@ export const combinersCompareResolver: CompareResolver = (ctx) => {
     diffs.add(diffEntry.diff)
   }
   addDiffObjectToContainer(mergedCombinerJsoArray, metaKey, arrayMetaDiffEntries)
+  if (diffs.size === 0) {
+    copySyntheticEmptySchemaAnyOfMark(afterValue, mergedCombinerJsoArray)
+  }
   return {
     diffs: [...diffs],
     ownerDiffEntry: undefined,
+    reachedOpenCycle,
+    // When no diffs were found, reuse `afterValue` unless a branch reached an open ancestor:
+    // that ancestor's diffs are recorded later and are reachable only through `mergedCombinerJsoArray`.
     //actually we don't make deep copy here and create "way to modify" original source. But fix not so trivial and performance expansive
-    merged: diffs.size === 0 ? afterValue : mergedCombinerJsoArray,
+    merged: diffs.size === 0 && !reachedOpenCycle ? afterValue : mergedCombinerJsoArray,
   }
 }
