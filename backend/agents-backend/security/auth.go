@@ -15,6 +15,7 @@ type Authenticator struct {
 	responder     responder.Responder
 	strategy      union.Union
 	proxyStrategy auth.Strategy
+	mcpStrategy   auth.Strategy
 }
 
 func NewAuthenticator(apihubClient client.ApihubClient, r responder.Responder) (Authenticator, error) {
@@ -31,9 +32,12 @@ func NewAuthenticator(apihubClient client.ApihubClient, r responder.Responder) (
 	customJwtStrategy := NewCustomJWTStrategy(apihubClient)
 	proxyStrategy := union.New(customJwtStrategy, cookieTokenStrategy)
 
+	mcpStrategy := union.New(apihubApiKeyStrategy, patStrategy)
+
 	return Authenticator{
 		responder:     r,
 		strategy:      strategy,
 		proxyStrategy: proxyStrategy,
+		mcpStrategy:   mcpStrategy,
 	}, nil
 }

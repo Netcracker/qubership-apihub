@@ -168,6 +168,62 @@ http {
             proxy_intercept_errors off;
         }
 
+        # Long-lived MCP streams (streamable HTTP) of the extensions. A longer ^~ prefix than the generic
+        # extension location below, so nginx picks it for the MCP path; a regex location would not win over ^~.
+        location ^~ /api-linter/api/v1/mcp {
+            set $api_linter_upstream http://${API_LINTER_SERVICE_ADDRESS};
+
+            add_header Cache-Control "no-store" always;
+            add_header X-Accel-Buffering       "no"                              always;
+            add_header X-Content-Type-Options  "nosniff"                         always;
+            add_header X-XSS-Protection        "0"                               always;
+            add_header Referrer-Policy         "strict-origin-when-cross-origin" always;
+            add_header X-Frame-Options         "DENY"                            always;
+            add_header Content-Security-Policy "frame-ancestors 'none'"          always;
+            rewrite ^/api-linter/(.*)$ /$1 break;
+
+            gzip off;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_cache off;
+
+            proxy_pass $api_linter_upstream;
+
+            proxy_connect_timeout 1s;
+            proxy_read_timeout    1800s;
+            proxy_send_timeout    1800s;
+            send_timeout          1800s;
+            proxy_next_upstream off;
+            proxy_intercept_errors off;
+        }
+
+        location ^~ /agents-backend/api/v1/mcp {
+            set $agents_backend_upstream http://${APIHUB_AGENTS_BACKEND_ADDRESS};
+
+            add_header Cache-Control "no-store" always;
+            add_header X-Accel-Buffering       "no"                              always;
+            add_header X-Content-Type-Options  "nosniff"                         always;
+            add_header X-XSS-Protection        "0"                               always;
+            add_header Referrer-Policy         "strict-origin-when-cross-origin" always;
+            add_header X-Frame-Options         "DENY"                            always;
+            add_header Content-Security-Policy "frame-ancestors 'none'"          always;
+            rewrite ^/agents-backend/(.*)$ /$1 break;
+
+            gzip off;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_cache off;
+
+            proxy_pass $agents_backend_upstream;
+
+            proxy_connect_timeout 1s;
+            proxy_read_timeout    1800s;
+            proxy_send_timeout    1800s;
+            send_timeout          1800s;
+            proxy_next_upstream off;
+            proxy_intercept_errors off;
+        }
+
         # Special section for api-linter (rewrite required). Dynamic upstream resolution
         location ^~ /api-linter {
             set $api_linter_upstream http://${API_LINTER_SERVICE_ADDRESS};
