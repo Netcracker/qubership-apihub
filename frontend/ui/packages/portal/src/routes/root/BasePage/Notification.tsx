@@ -57,8 +57,11 @@ export const Notification: FC = memo(() => {
     push(detail)
   })
 
+  // The deck has one view (GF-011 mockup): only the front (newest) notification is fully rendered,
+  // the rest stay behind it as deck chins and surface one by one when the front one is dismissed.
+  // One chin per notification behind the front one, at most two.
   const [frontNotification] = state.visible
-  const chinCount = state.visible.length > 1 ? MAX_STACK_CHINS : 0
+  const chinCount = Math.min(Math.max(state.visible.length - 1, 0), MAX_STACK_CHINS)
 
   return (
     <Box
