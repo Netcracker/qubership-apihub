@@ -27,22 +27,13 @@ import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/enti
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import { GROUP_TYPE_MANUAL, GROUP_TYPE_REST_PATH_PREFIX } from '@netcracker/qubership-apihub-ui-shared/entities/operation-groups'
 import { API_TYPE_TITLE_MAP } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
+import { EMPTY_ACTIVITY_MESSAGE, LINK_PLACEHOLDER } from './activityMessages'
+import type { ActivityMessage, ActivityMessageLink } from './activityMessages'
 
-export const EMPTY_ACTIVITY_MESSAGE: ActivityMessage = {
-  messageTemplate: '',
-}
+export { EMPTY_ACTIVITY_MESSAGE, LINK_PLACEHOLDER } from './activityMessages'
+export type { ActivityMessage, ActivityMessageLink } from './activityMessages'
 
-export const LINK_PLACEHOLDER = '{link}'
-
-type LinkData = {
-  path: string
-  displayName: string
-}
-
-export type ActivityMessage = {
-  messageTemplate: string
-  links?: LinkData[]
-}
+type LinkData = ActivityMessageLink
 
 export interface ActivityMessageService {
   mapActivityToMessage(): ActivityMessage

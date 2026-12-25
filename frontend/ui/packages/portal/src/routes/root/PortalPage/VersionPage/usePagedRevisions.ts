@@ -16,7 +16,7 @@ import { API_V3 } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import type { Revisions, RevisionsDto } from '@netcracker/qubership-apihub-ui-shared/entities/revisions'
 import { toRevisions } from '@netcracker/qubership-apihub-ui-shared/entities/revisions'
 
-const REVISIONS_QUERY_KEY = 'revisions-query-key'
+export const REVISIONS_QUERY_KEY = 'revisions-query-key'
 export type FetchNextRevisionList = (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<Revisions, Error>>
 
 type PagedRevisionsQueryState = {

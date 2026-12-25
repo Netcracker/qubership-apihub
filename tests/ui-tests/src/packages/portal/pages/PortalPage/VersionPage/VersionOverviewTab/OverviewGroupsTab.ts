@@ -1,4 +1,5 @@
-import { Locator, test as report } from '@playwright/test'
+import { test as report } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { Button, Tab } from '@shared/components/base'
 import { BaseDeleteDialog } from '@shared/components/custom'
 import { OverviewGroupRow } from './OverviewGroupsTab/OverviewGroupRow'

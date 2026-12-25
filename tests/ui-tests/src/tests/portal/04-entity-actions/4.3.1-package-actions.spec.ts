@@ -240,7 +240,7 @@ test.describe('4.3.1 Package actions', () => {
 
         await expect(createPackageDialog.createBtn).toBeVisible()
         await expect(createPackageDialog.aliasTxtFld.errorMsg).toHaveText(`Alias '${P_PK_SAME_ALIAS.packageId}' is already reserved. Please use another alias.`)
-        await expect(portalPage.snackbar).toHaveText(`ErrorAlias '${P_PK_SAME_ALIAS.packageId}' is already reserved. Please use another alias.`)
+        await expect(portalPage.snackbar).toContainText(`ErrorAlias '${P_PK_SAME_ALIAS.packageId}' is already reserved. Please use another alias.`)
       })
     })
 

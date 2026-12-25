@@ -21,7 +21,7 @@ import { handleVersionsRevision } from '../../utils/versions'
 import type { PackageVersionsSortBy, SortOrder } from '../../types/sorting'
 import { getPatchedBody } from '../../utils/request-bodies'
 
-const PACKAGE_VERSIONS_QUERY_KEY = 'package-versions-query-key'
+export const PACKAGE_VERSIONS_QUERY_KEY = 'package-versions-query-key'
 
 const PACKAGE_VERSIONS_STALE_TIME = 30_000
 
