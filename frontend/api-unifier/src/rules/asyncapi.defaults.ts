@@ -39,7 +39,7 @@ import { EMPTY_MARKER, TO_EMPTY_ARRAY_MAPPING, TO_EMPTY_OBJECT_MAPPING, ReplaceM
 import { UnifyFunction, DefaultMetaRecord, DEFAULT_TYPE_FLAG_SYNTHETIC, DEFAULT_TYPE_FLAG_PURE } from '../types'
 import { isObject, isArray } from '@netcracker/qubership-apihub-json-crawl'
 import { setJsoProperty } from '../utils'
-import { resolveOriginsMetaRecord } from '../origins'
+import { cleanOrigins, resolveOriginsMetaRecord } from '../origins'
 
 export const ASYNCAPI_TAG_DEFAULTS: DefaultValueMapping = {
   [ASYNCAPI_PROPERTY_EXTERNAL_DOCS]: EMPTY_MARKER,
@@ -295,7 +295,7 @@ export const contentTypeDefault: UnifyFunction = {
 
       // Set custom origin pointing to root's defaultContentType
       if (options.originsFlag) {
-        const originsRecord = resolveOriginsMetaRecord(shallowJso, options.originsFlag) ?? {}
+        const originsRecord = { ...(resolveOriginsMetaRecord(shallowJso, options.originsFlag) ?? {}) }
 
         // Get the origin from the root document's defaultContentType property
         const rootOriginsRecord = resolveOriginsMetaRecord(rootDoc, options.originsFlag)
@@ -357,10 +357,7 @@ export const contentTypeDefault: UnifyFunction = {
 
         // Clean up origins
         if (options.originsFlag) {
-          const originsRecord = resolveOriginsMetaRecord(jso, options.originsFlag)
-          if (originsRecord && CONTENT_TYPE_KEY in originsRecord) {
-            delete originsRecord[CONTENT_TYPE_KEY]
-          }
+          cleanOrigins(jso, CONTENT_TYPE_KEY, options.originsFlag)
         }
       }
     }
