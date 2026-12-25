@@ -87,3 +87,6 @@ const PreviousVersionNotReleaseMsg = "Previous version '%s' in package '%s' is n
 
 const BaselineNotFound = "21"
 const BaselineNotFoundMsg = "Service '$serviceId' has no baseline package to promote to"
+
+const PreviousVersionLookupFailed = "22"
+const PreviousVersionLookupFailedMsg = "Failed to get previous version '$version' of packages: $packageIds"

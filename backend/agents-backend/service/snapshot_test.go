@@ -500,6 +500,45 @@ func TestValidatePreviousVersionReportsAllInvalidPackages(t *testing.T) {
 	}
 }
 
+func TestValidatePreviousVersionReportsLookupErrorOnlyInDebug(t *testing.T) {
+	const internalErr = "dial tcp 10.0.0.1:8080: connection refused"
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{versionErr: errors.New(internalErr)}}
+	services := []view.Service{
+		{Id: "no-baseline"},
+		{Id: "svc-1", Baseline: &view.Baseline{PackageId: "pkg.one"}},
+		{Id: "svc-2", Baseline: &view.Baseline{PackageId: "pkg.two"}},
+	}
+
+	err := s.validatePreviousVersion(context.Background(), services, "2024.3")
+
+	customErr, ok := err.(*exception.CustomError)
+	if !ok {
+		t.Fatalf("error = %v, want *exception.CustomError", err)
+	}
+	if customErr.Status != http.StatusFailedDependency || customErr.Code != exception.PreviousVersionLookupFailed {
+		t.Errorf("status = %d, code = %q", customErr.Status, customErr.Code)
+	}
+	// Error() substitutes Params into Message, so it covers both client-visible fields.
+	want := "Failed to get previous version '2024.3' of packages: pkg.one, pkg.two"
+	if customErr.Error() != want {
+		t.Errorf("message = %q, want %q", customErr.Error(), want)
+	}
+	if !strings.Contains(customErr.Debug, internalErr) {
+		t.Errorf("debug = %q, want it to contain %q", customErr.Debug, internalErr)
+	}
+}
+
+func TestValidatePreviousVersionKeepsCustomLookupError(t *testing.T) {
+	authErr := &exception.CustomError{Status: http.StatusFailedDependency, Code: exception.NoApihubAccess}
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{versionErr: authErr}}
+	services := []view.Service{{Id: "svc", Baseline: &view.Baseline{PackageId: "pkg"}}}
+
+	// The responder uses a type assertion, so the error must be returned unwrapped.
+	if err := s.validatePreviousVersion(context.Background(), services, "2024.3"); err != authErr {
+		t.Fatalf("error = %v, want the original custom error", err)
+	}
+}
+
 func TestFilterServicePromoteFailsForSelectedServiceWithoutBaseline(t *testing.T) {
 	services := []view.Service{{Id: "svc", Documents: []view.Document{{}}}}
 

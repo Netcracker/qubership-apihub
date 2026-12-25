@@ -317,7 +317,23 @@ func (s *snapshotServiceImpl) validatePreviousVersion(ctx context.Context, servi
 
 	invalidVersionErr := errors.Join(invalidVersionErrs...)
 	if lookupErr := errors.Join(lookupErrs...); lookupErr != nil {
-		return errors.Join(lookupErr, invalidVersionErr)
+		var customErr *exception.CustomError
+		if errors.As(lookupErr, &customErr) {
+			return customErr
+		}
+		var failedPackageIds []string
+		for i, err := range lookupErrs {
+			if err != nil {
+				failedPackageIds = append(failedPackageIds, services[i].Baseline.PackageId)
+			}
+		}
+		return &exception.CustomError{
+			Status:  http.StatusFailedDependency,
+			Code:    exception.PreviousVersionLookupFailed,
+			Message: exception.PreviousVersionLookupFailedMsg,
+			Params:  map[string]interface{}{"version": previousVersion, "packageIds": strings.Join(failedPackageIds, ", ")},
+			Debug:   errors.Join(lookupErr, invalidVersionErr).Error(),
+		}
 	}
 	if invalidVersionErr != nil {
 		return &exception.CustomError{
