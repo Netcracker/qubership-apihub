@@ -45,6 +45,13 @@ export const markSyntheticEmptySchemaAnyOf = (array: unknown[]): void => {
   syntheticEmptySchemaAnyOfArrays.add(array)
 }
 
+/** Marks `target` as an expanded synthetic `any` array when `source` is one, so denormalization collapses it. */
+export const copySyntheticEmptySchemaAnyOfMark = (source: unknown, target: unknown[]): void => {
+  if (isSyntheticEmptySchemaAnyOf(source)) {
+    markSyntheticEmptySchemaAnyOf(target)
+  }
+}
+
 const createNativeAnySchema: (specType: SpecType, origins: OriginLeafs | undefined, originsFlag: symbol | undefined) => NativeAny = (specType, origins, originsFlag) => {
   const any: NativeAny = {
     [JSON_SCHEMA_PROPERTY_ANY_OF]: [
