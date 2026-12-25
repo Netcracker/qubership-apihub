@@ -93,6 +93,41 @@ describe('merge errors handling', function () {
     })
   })
 
+  it('preserves onMergeError for unresolved $ref when liftCombiners is enabled with and without validate', () => {
+    const createBrokenSpec = () => ({
+      openapi: '3.0.3',
+      info: { title: 'Broken Ref', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Broken: {
+            $ref: '#/components/schemas/Missing',
+          },
+        },
+      },
+    })
+
+    for (const validate of [false, true]) {
+      const mergeErrors: { message: string, path: JsonPath, values: unknown[] }[] = []
+
+      normalize(createBrokenSpec(), {
+        validate,
+        liftCombiners: true,
+        onMergeError: (message, path, values) => {
+          mergeErrors.push({ message, path, values })
+        },
+      })
+
+      expect(mergeErrors).toEqual([
+        {
+          message: 'Could not merge values with unresolved ref',
+          path: ['components', 'schemas', 'Broken'],
+          values: [{ $ref: '#/components/schemas/Missing' }],
+        },
+      ])
+    }
+  })
+
   it('preserves onMergeError and combiner lifting when calling merge directly outside normalize', () => {
     const mergeErrors: { message: string, path: JsonPath }[] = []
     const brokenRefDoc = {
