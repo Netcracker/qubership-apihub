@@ -102,9 +102,13 @@ export const pathMask = {
 }
 
 const PARSE_POINTER_CACHE_MAX_SIZE = 50000
+const PARSE_POINTER_CACHE_MAX_LENGTH = 256
 const parsePointerCache = new Map<string, readonly string[]>()
 
 export function parsePointer(pointer: string): string[] {
+  if (pointer.length > PARSE_POINTER_CACHE_MAX_LENGTH) {
+    return parsePointerUncached(pointer)
+  }
   let parsed = parsePointerCache.get(pointer)
   if (parsed === undefined) {
     parsed = parsePointerUncached(pointer)
