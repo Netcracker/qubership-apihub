@@ -231,7 +231,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
       await test.step('With revision link clicking', async () => {
-        await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
+        await openWithEventStream(page, () => portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -248,7 +248,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
       })
 
       await test.step('With "Close" button clicking', async () => {
-        await portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST)
+        await openWithEventStream(page, () => portalPage.gotoVersion(testVersion, VERSION_OPERATIONS_TAB_REST))
 
         await test.step('Publish new revision', async () => {
           await tdmUser1.publishVersion(testVersion)
@@ -345,7 +345,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -373,7 +373,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -398,7 +398,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -423,7 +423,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -448,8 +448,8 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` },
-        VERSION_OPERATIONS_TAB_REST)
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` },
+        VERSION_OPERATIONS_TAB_REST))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -474,7 +474,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
@@ -499,7 +499,7 @@ test.describe('13.1.2.2 Dashboard revisions (Publication notification)', () => {
 
       const tdmUser1 = await preparePublishingCollaborator(apihubTDM, testDashboard.packageId)
 
-      await portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` })
+      await openWithEventStream(page, () => portalPage.gotoVersion({ ...testVersion, version: `${testVersion.version}@1` }))
 
       await test.step('Publish new revision', async () => {
         await tdmUser1.publishVersion(testVersion)
