@@ -579,4 +579,55 @@ describe('normalize options', () => {
     expect(schemaA.properties.anyField.type).toBe('any')
     commonOriginsCheck(result, { source: data })
   })
+
+  it('does not mutate caller input when resolveRef is false and validate is disabled', () => {
+    const createOasWithPathDefaults = () => ({
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items/{id}': {
+          summary: 'Path summary',
+          servers: [{ url: 'https://example.com' }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          get: {
+            parameters: [
+              { name: 'q', in: 'query', schema: { type: 'string' } },
+              { name: 'q', in: 'query', schema: { type: 'integer' } },
+            ],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    })
+
+    for (const mergeAllOf of [true, false]) {
+      const oasInput = createOasWithPathDefaults()
+      const oasSnapshot = structuredClone(oasInput)
+      const normalized = normalize(oasInput, {
+        resolveRef: false,
+        mergeAllOf,
+        unify: true,
+      }) as Record<string, any>
+
+      expect(oasInput).toEqual(oasSnapshot)
+      expect(normalized.paths['/items/{id}'].get.summary).toBe('Path summary')
+      expect(normalized.paths['/items/{id}'].get.parameters).toHaveLength(2)
+    }
+
+    const hashFlag = Symbol('test-hash')
+    for (const mergeAllOf of [true, false]) {
+      const schemaInput = { type: 'object', properties: { a: { type: 'string' } } }
+      const schemaSnapshot = structuredClone(schemaInput)
+      const hashed = normalize(schemaInput, {
+        resolveRef: false,
+        mergeAllOf,
+        allowNotValidSyntheticChanges: true,
+        hashFlag,
+      }) as Record<PropertyKey, any>
+
+      expect(schemaInput).toEqual(schemaSnapshot)
+      expect(hashFlag in schemaInput).toBe(false)
+      expect(typeof hashed[hashFlag]).toBe('function')
+    }
+  })
 })

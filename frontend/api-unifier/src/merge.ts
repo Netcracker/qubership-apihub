@@ -88,15 +88,17 @@ function mergeImpl(
     ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
     ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
   ])
-  if (knownTriggers !== undefined) {
-    const triggerMask = liftCombiners ? MERGE_AND_LIFT_TRIGGER_MASK : MERGE_TRIGGER_MASK
-    if ((knownTriggers & triggerMask) === 0) {
-      return value
-    }
-  } else {
-    const triggerKeys = liftCombiners ? MERGE_AND_LIFT_TRIGGER_KEYS : MERGE_TRIGGER_KEYS
-    if (!hasAnyObjectKey(value, triggerKeys, ignoreSymbols)) {
-      return value
+  if (inPlace) {
+    if (knownTriggers !== undefined) {
+      const triggerMask = liftCombiners ? MERGE_AND_LIFT_TRIGGER_MASK : MERGE_TRIGGER_MASK
+      if ((knownTriggers & triggerMask) === 0) {
+        return value
+      }
+    } else {
+      const triggerKeys = liftCombiners ? MERGE_AND_LIFT_TRIGGER_KEYS : MERGE_TRIGGER_KEYS
+      if (!hasAnyObjectKey(value, triggerKeys, ignoreSymbols)) {
+        return value
+      }
     }
   }
   const internalMergeOptions = {

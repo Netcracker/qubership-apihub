@@ -1,3 +1,5 @@
+import { isObject, syncClone } from '@netcracker/qubership-apihub-json-crawl'
+
 import {
   DEFAULT_OPTION_ALLOW_NOT_VALID_SYNTHETIC_CHANGES,
   DEFAULT_OPTION_LIFT_COMBINERS,
@@ -21,11 +23,12 @@ import {
   cleanUpSyntheticInPlace,
   deCleanUpSynthetic,
   deUnify,
-  unify,
   unifyInPlace,
 } from './unify'
 import { deHash, hash } from './hash'
 import { removeOasExtensions, removeOasExtensionsInPlace } from './remove-oas-extensions'
+import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
 
 export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
   const optionsWithDefaults = createOptionsWithDefaults(options)
@@ -82,12 +85,11 @@ export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
     }
   }
   if (optionsWithDefaults.unify) {
-    if (ownedClone) {
-      spec = unifyInPlace(spec, optionsWithDefaults)
-    } else {
-      spec = unify(spec, optionsWithDefaults)
+    if (!ownedClone) {
+      spec = cloneForNormalize(spec, optionsWithDefaults)
       ownedClone = true
     }
+    spec = unifyInPlace(spec, optionsWithDefaults)
   }
   if (optionsWithDefaults.mergeAllOf && !optionsWithDefaults.unify && !optionsWithDefaults.allowNotValidSyntheticChanges) {
     if (ownedClone) {
@@ -108,7 +110,13 @@ export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
       spec = cleaned
     }
   }
-  if (optionsWithDefaults.hashFlag) { spec = hash(spec, optionsWithDefaults) }
+  if (optionsWithDefaults.hashFlag) {
+    if (!ownedClone) {
+      spec = cloneForNormalize(spec, optionsWithDefaults)
+      ownedClone = true
+    }
+    spec = hash(spec, optionsWithDefaults)
+  }
   return spec
 }
 
@@ -148,4 +156,25 @@ function createOptionsWithDefaults<O extends NormalizeOptions>(options: O): Opti
     originsAlreadyDefined: DEFAULT_OPTION_ORIGINS_ALREADY_DEFINED,
     ...options,
   }
+}
+
+function cloneForNormalize(value: unknown, options: NormalizeOptions): unknown {
+  if (!isObject(value)) {
+    return value
+  }
+  const ignoreSymbols = new Set<symbol>([
+    ...(options.originsFlag ? [options.originsFlag] : []),
+    ...(options.inlineRefsFlag ? [options.inlineRefsFlag] : []),
+    ...(options.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
+    ...(options.defaultsFlag ? [options.defaultsFlag] : []),
+    ...(options.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
+    ...(options.firstReferenceKeyProperty ? [options.firstReferenceKeyProperty] : []),
+    ...(options.lastReferenceKeyProperty ? [options.lastReferenceKeyProperty] : []),
+    ...(options.ignoreSymbols ?? []),
+  ])
+  const ignoreSymbolsHook = ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook(ignoreSymbols)]
+    : []
+  const cycledJsoHandlerHook = createCycledJsoHandlerHook()
+  return syncClone(value, [...ignoreSymbolsHook, cycledJsoHandlerHook], { state: {} })
 }

@@ -200,4 +200,37 @@ describe('Openapi3 compare options', () => {
     expect(renameDiff?.action === 'rename' && renameDiff.beforeKey).toBe('/users/{userId}')
     expect(renameDiff?.action === 'rename' && renameDiff.afterKey).toBe('/users/{accountId}')
   })
+
+  it('does not mutate caller documents when resolveRef is false and originsAlreadyDefined is true', () => {
+    const createSpec = () => ({
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items/{id}': {
+          summary: 'Path summary',
+          servers: [{ url: 'https://example.com' }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          get: {
+            parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    })
+
+    const before = createSpec()
+    const after = createSpec()
+    const beforeSnapshot = structuredClone(before)
+    const afterSnapshot = structuredClone(after)
+
+    apiDiff(before, after, {
+      resolveRef: false,
+      originsAlreadyDefined: true,
+      unify: true,
+      metaKey: DIFF_META_KEY,
+    })
+
+    expect(before).toEqual(beforeSnapshot)
+    expect(after).toEqual(afterSnapshot)
+  })
 })
