@@ -46,6 +46,9 @@ zeroDayConfiguration:
   adminEmail: ${APIHUB_ADMIN_EMAIL}
   # <admin_password, example: password>
   adminPassword: ${APIHUB_ADMIN_PASSWORD}
+olric:
+  # Keep the listeners reachable from other containers in local mode.
+  bindAddr: '0.0.0.0'
 extensions:
   - name: api-linter
     baseUrl: http://host.docker.internal:8091
