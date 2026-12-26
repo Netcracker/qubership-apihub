@@ -2317,8 +2317,8 @@ importers:
         specifier: 4.4.2
         version: 4.4.2
       github-markdown-css:
-        specifier: 5.1.0
-        version: 5.1.0
+        specifier: 5.9.0
+        version: 5.9.0
       highlight.js:
         specifier: 11.13.0
         version: 11.13.0
@@ -2573,8 +2573,8 @@ importers:
         specifier: ^6.4.4
         version: 6.4.4
       github-markdown-css:
-        specifier: 5.1.0
-        version: 5.1.0
+        specifier: 5.9.0
+        version: 5.9.0
       graphiql:
         specifier: 3.1.1
         version: 3.1.1(@codemirror/language@6.0.0)(@types/node@24.19.5)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(graphql@16.12.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -13192,8 +13192,9 @@ packages:
     deprecated: Deprecated and no longer maintained. Use @conventional-changelog/git-client instead.
     hasBin: true
 
-  github-markdown-css@5.1.0:
-    resolution: {integrity: sha512-QLtORwHHtUHhPMHu7i4GKfP6Vx5CWZn+NKQXe+cBhslY1HEt0CTEkP4d/vSROKV0iIJSpl4UtlQ16AD8C6lMug==}
+  github-markdown-css@5.9.0:
+    resolution: {integrity: sha512-tmT5sY+zvg2302XLYEfH2mtkViIM1SWf2nvYoF5N1ZsO0V6B2qZTiw3GOzw4vpjLygK/KG35qRlPFweHqfzz5w==}
+    engines: {node: '>=10'}
 
   github-slugger@1.5.0:
     resolution: {integrity: sha512-wIh+gKBI9Nshz2o46B0B3f5k/W+WI9ZAv6y5Dn5WJ5SK1t0TnDimB4WE5rmTD05ZAIn8HALCZVmCsvj0w0v0lw==}
@@ -36529,7 +36530,7 @@ snapshots:
       meow: 12.1.1
       split2: 4.2.0
 
-  github-markdown-css@5.1.0: {}
+  github-markdown-css@5.9.0: {}
 
   github-slugger@1.5.0: {}
 
