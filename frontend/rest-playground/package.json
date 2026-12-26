@@ -59,7 +59,7 @@
     "@monaco-editor/react": "4.7.0",
     "browserify-fs": "^1.0.0",
     "buffer": "^6.0.3",
-    "monaco-editor": "0.52.2"
+    "monaco-editor": "0.58.0"
   },
   "devDependencies": {
     "@babel/core": "^7.17.9",
