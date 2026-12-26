@@ -15,7 +15,7 @@ legacy code in a change that does not need it. Before you add or change a class 
 | What                | Portal                                                        | Agent                                 |
 | ------------------- | ------------------------------------------------------------- | ------------------------------------- |
 | Spec                | `src/tests/portal/<nn>-<area>/<n.n>-<feature>.spec.ts`        | `src/tests/agent/<nn>-<name>.spec.ts` |
-| Spec of a fixed bug | `src/tests/portal/99-bugs/<issue>-<slug>/<slug>.spec.ts`      | the spec of the feature               |
+| New spec of a fixed bug | `src/tests/portal/99-bugs/<issue>-<slug>/<slug>.spec.ts`, when no spec of a feature fits | the spec of the feature |
 | Shared test data    | `src/test-data/portal/<category>.ts`                          | `src/test-data/agent/<category>.ts`   |
 | Resource files      | `resources/portal/<category>/`                                | `resources/agent/`                    |
 | Page objects        | `src/packages/portal/pages/<Page>/<Component>/<Component>.ts` | `src/packages/agent/pages/`           |
@@ -35,6 +35,36 @@ legacy code in a change that does not need it. Before you add or change a class 
   calls `requireEnv('AGENT_TEST_CLOUD')` at import, so a Portal run fails in its setup. Import the module you need,
   such as `@test-data/agent/packages`, and keep Agent navigation and assertions in `src/tests/agent/`.
 
+## Test of a fixed bug
+
+Search the specs for tests that already perform the user action that shows the bug (by the page object calls of that
+action), and read them with their data. Then weigh a new test against an extension of one of them:
+
+- A new test is isolated and checks only the bug. It is expensive only when it has to create entities, published
+  versions most of all; repeated UI steps are cheap. Look for shared data first. Data that another test changes or
+  leaves behind is not shared data, and a test that changes data needs its own (`Retry safety`).
+- An extension can break the existing test: a new check that fails turns it red for another reason, and hides every
+  check after it.
+
+Write a new test when it needs no new entity. When it needs one, extend an existing test only if all of this holds:
+
+- the test already performs the action on data that shows the bug;
+- the new steps fit after all its checks, and only open the place that shows the result and assert it;
+- its title, ID, annotations, steps, and checks stay as they are;
+- the extended test passes a retry without adding a publication to the run. Moving a version that only this test uses
+  from the setup into the test adds none.
+
+Otherwise write the new test with the fewest entities that show the bug. Put it in the spec of the feature, or in a new
+spec when none fits.
+
+Link the issue of an extension in a comment above the new steps, not in a `URL` annotation: the report keeps one link
+per test, and `URL` would replace the `Test Case` link. The comment only marks the bug; the step titles and
+the assertions say what is checked:
+
+```ts
+// Covers the bug: https://github.com/Netcracker/qubership-apihub/issues/<issue>
+```
+
 ## Spec structure
 
 `src/tests/portal/00-serial/15-api-quality/` is a complete suite to copy: the spec, its `*.support.ts` modules, test
@@ -48,11 +78,11 @@ data created in hooks, and `usedResources`. Its hooks publish with `publishVersi
   and a skipped test gets `skipped` with the reason.
 - Title: `P-<AREA>-<n> <behavior>` in the Portal, `A-<AREA>-<n> <behavior>` in the Agent, without brackets: a
   bracket is a character class in `--grep`. Older titles in brackets are legacy. The ID is unique in its project. A
-  regression test adds `-BUG-<issue>` to the ID (`A-SNP-5-BUG-837`), or is `P-BUG-<issue>` under `99-bugs/`. A test
-  on a mocked response adds `-M`, and the variants of one case add `-YAML` or `-JSON`.
+  new regression test adds `-BUG-<issue>` to the ID (`A-SNP-5-BUG-837`), or is `P-BUG-<issue>` under `99-bugs/`. A
+  test on a mocked response adds `-M`, and the variants of one case add `-YAML` or `-JSON`.
 - Annotations: `` { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-<id>` } `` links the test case, with
   `TICKET_BASE_URL` from `@test-setup`; never write the host of the ticket system. `{ type: 'URL', description:
-  <issue URL> }` links a fixed bug. `type: 'Issue'` is only for a test that is skipped or
+  <issue URL> }` links a fixed bug from its new test. `type: 'Issue'` is only for a test that is skipped or
   failing because of an open bug: the custom reporter counts a passed test with it as affected.
 - Tags: `@smoke` for Critical and Major cases. CI skips `@flaky` and `@specific` (a test that needs a specially
   prepared stand); `@cleanup` belongs to the `Cleanup` project.

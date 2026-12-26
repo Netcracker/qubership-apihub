@@ -13,9 +13,12 @@ before the fix and passes after it, and nothing else.
 1. **Locate.** Start from the analysis plan when you have one. Find the code path the issue describes and read the
    module's `AGENTS.md` and the skills it names (for Go in `backend/portal-backend`, `apihub-backend-developer`; for
    `frontend/api-diff`, `api-diff-authoring` and `api-diff-testing`; and so on).
-2. **Reproduce.** Write the test that shows the bug, in the module's existing test style and location, and run it:
-   it must fail for the reason the issue describes. When a test cannot show it (the bug lives in a deployment file, a
-   workflow, or documentation), say so in the verification and check the change another way.
+2. **Reproduce.** Find the tests that already exercise the broken behavior. Then write the test that shows the bug in
+   the module's existing test style and location: a new test, or an extension where the module's testing skill calls
+   for one. When an existing test exercises the same behavior, say in the verification which you chose, why, and what
+   test data it adds. Run the test: it must fail for the reason the issue describes. When a test cannot show the bug
+   (it lives in a deployment file, a workflow, or documentation), say so in the verification and check the change
+   another way.
 3. **Fix.** Change the least code that makes the test pass. Fix the cause, not the symptom: no catch-all error
    handling, no silent fallback, no special case for the test's input.
 4. **Check.** Run the module's tests and build through Nx (`pnpm exec nx run <project>:test`, `:build`). Fix what you
