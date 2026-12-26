@@ -15,11 +15,14 @@ public final class TestSupport {
     private TestSupport() {
     }
 
+    public static final String TEST_WORKER_VERSION = "0.1.0-SNAPSHOT";
+
     public static WorkerConfig workerConfig(int backendPort, Path workDir, String builderId) {
         return new WorkerConfig(
                 "localhost:" + backendPort,
                 "test-api-key",
                 builderId,
+                TEST_WORKER_VERSION,
                 1_000,
                 60_000,
                 3_000,

@@ -320,7 +320,7 @@ export const workerLanes: {
   {
     key: 'JTC',
     steps: [
-      { name: 'Task poller', note: 'Asks /api/v2/java-builders/{id}/tasks' },
+      { name: 'Task poller', note: 'Asks /api/v1/java-builders/{id}/tasks' },
       { name: 'Build executor', note: 'Maps a build type to a pipeline' },
       { name: 'jdiff-engine', note: 'ApiReport · ApiDiff · UpgradeImpact' },
       { name: 'Jar resolver', note: 'Maven coordinates or OCI image layers' },

@@ -48,6 +48,25 @@ class JapicmpXmlParserTest {
             assertThat(change.changeTypes()).contains("ANNOTATION_DEPRECATED_ADDED");
             assertThat(change.breaking()).isFalse();
             assertThat(change.semver()).isEqualTo("PATCH");
+            assertThat(change.name()).isEqualTo("US_ASCII");
+            assertThat(change.type()).isEqualTo("java.nio.charset.Charset");
+            assertThat(change.modifiers()).containsExactly("public", "static", "final");
+            assertThat(change.deprecated()).isTrue();
+            assertThat(change.enumConstant()).isFalse();
+        });
+    }
+
+    @Test
+    void parsesGuavaFixtureClassModifiersAndSuperclass() {
+        JapicmpResult result = JapicmpXmlParser.parse(guavaFixture(), false);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.google.common.base.Joiner");
+            assertThat(change.member()).isNull();
+            assertThat(change.modifiers()).contains("public");
+            assertThat(change.superclass()).isNull();
+            assertThat(change.interfaces()).isEmpty();
+            assertThat(change.deprecated()).isFalse();
         });
     }
 
@@ -136,9 +155,43 @@ class JapicmpXmlParserTest {
             assertThat(change.className()).isEqualTo("com.example.NewClass");
             assertThat(change.member()).isNull();
             assertThat(change.elementType()).isEqualTo("CLASS");
+            assertThat(change.classKind()).isEqualTo("CLASS");
             assertThat(change.status()).isEqualTo("NEW");
             assertThat(change.breaking()).isFalse();
             assertThat(change.semver()).isEqualTo("MINOR");
+        });
+    }
+
+    // A member entry names the kind of the member in elementType, so the kind of its class is only in
+    // classKind. A caller cannot tell an interface method from a class method without it.
+    @Test
+    void miniFixtureMemberEntryCarriesTheKindOfItsClass() {
+        JapicmpResult result = JapicmpXmlParser.parse(miniFixture(), false);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.ChangedInterface");
+            assertThat(change.elementType()).isEqualTo("METHOD");
+            assertThat(change.member()).isEqualTo("void run()");
+            assertThat(change.classKind()).isEqualTo("INTERFACE");
+        });
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.ChangedClass");
+            assertThat(change.elementType()).isEqualTo("METHOD");
+            assertThat(change.member()).isEqualTo("void removedMethod(java.lang.String)");
+            assertThat(change.classKind()).isEqualTo("CLASS");
+        });
+    }
+
+    @Test
+    void miniFixtureRemovedInterfaceKeepsItsKind() {
+        JapicmpResult result = JapicmpXmlParser.parse(miniFixture(), false);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.RemovedInterface");
+            assertThat(change.member()).isNull();
+            assertThat(change.elementType()).isEqualTo("INTERFACE");
+            assertThat(change.classKind()).isEqualTo("INTERFACE");
+            assertThat(change.status()).isEqualTo("REMOVED");
         });
     }
 
@@ -168,6 +221,37 @@ class JapicmpXmlParserTest {
 
     private static Path miniFixture() {
         return resource("/japicmp/mini-report.xml");
+    }
+
+    private static Path inventoryFixture() {
+        return resource("/japicmp/inventory-report.xml");
+    }
+
+    @Test
+    void inventoryFixtureEmitsHierarchyModifiersAndDefaultMethod() {
+        JapicmpResult result = JapicmpXmlParser.parse(inventoryFixture(), true);
+
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Color");
+            assertThat(change.member()).isNull();
+            assertThat(change.modifiers()).containsExactly("public", "final");
+            assertThat(change.superclass()).isEqualTo("java.lang.Enum");
+            assertThat(change.interfaces()).isEmpty();
+        });
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Repository");
+            assertThat(change.member()).isNull();
+            assertThat(change.deprecated()).isTrue();
+            assertThat(change.interfaces()).containsExactly("java.io.Serializable", "java.lang.AutoCloseable");
+        });
+        assertThat(result.changes()).anySatisfy(change -> {
+            assertThat(change.className()).isEqualTo("com.example.Repository");
+            assertThat(change.elementType()).isEqualTo("METHOD");
+            assertThat(change.name()).isEqualTo("find");
+            assertThat(change.modifiers()).containsExactly("public", "default");
+        });
+        assertThat(result.changes()).filteredOn(change -> "FIELD".equals(change.elementType()))
+                .allSatisfy(change -> assertThat(change.enumConstant()).isFalse());
     }
 
     private static Path resource(String name) {

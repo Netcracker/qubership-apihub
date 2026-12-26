@@ -174,7 +174,7 @@ flowchart TB
     ui -- "/agents-backend/* (rewrite)" --> abe
 
     btc == "poll POST /api/v2/builders/{id}/tasks<br/>post POST /api/v3/…/publish/{id}/status" ==> backend
-    jtc -. "poll /api/v2/java-builders/{id}/tasks<br/>(contract only)" .-> backend
+    jtc -. "poll /api/v1/java-builders/{id}/tasks<br/>(contract only)" .-> backend
     jtc -.-> maven
 
     backend --> pg
@@ -592,7 +592,7 @@ flowchart LR
 
     maven["Maven repos / OCI registries"]:::ext
 
-    be -. "POST /api/v2/java-builders/{id}/tasks" .-> client --> poller --> orch --> exec --> report & diff & impact
+    be -. "POST /api/v1/java-builders/{id}/tasks" .-> client --> poller --> orch --> exec --> report & diff & impact
     report & diff & impact --> resolve & tools
     resolve --> maven
     orch -. "POST /api/v3/packages/{id}/java-publish/{publishId}/status" .-> be

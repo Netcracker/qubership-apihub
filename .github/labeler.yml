@@ -10,6 +10,10 @@
   - changed-files:
       - any-glob-to-any-file: 'backend/api-linter-service/**'
 
+'module:libraries-backend':
+  - changed-files:
+      - any-glob-to-any-file: 'backend/libraries-backend/**'
+
 'module:agents-backend':
   - changed-files:
       - any-glob-to-any-file: 'backend/agents-backend/**'
@@ -37,10 +41,6 @@
 'module:java-task-consumer':
   - changed-files:
       - any-glob-to-any-file: 'backend/java-task-consumer/**'
-
-'module:libraries-backend':
-  - changed-files:
-      - any-glob-to-any-file: 'backend/libraries-backend/**'
 
 'module:api-doc-viewer':
   - changed-files:
