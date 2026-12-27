@@ -1,5 +1,6 @@
-import { cn } from '@apihub/utils/common/cn'
 import { type FC, memo } from 'react'
+
+import { cn } from '@apihub/utils/common/cn'
 import {
   JAVA_ELEMENT_ICONS,
   type JavaElementIconKind,

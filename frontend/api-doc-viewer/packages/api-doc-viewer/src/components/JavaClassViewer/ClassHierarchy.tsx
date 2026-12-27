@@ -20,11 +20,8 @@ type ClassHierarchyProps = {
   interfaces?: readonly string[]
 }
 
-export const ClassHierarchy: FC<ClassHierarchyProps> = memo<ClassHierarchyProps>(({ typeKind, superclass, interfaces }) => {
-  const normalizedSuperclass = superclass?.trim()
-  const normalizedInterfaces = [...new Set((interfaces ?? []).map(iface => iface.trim()).filter(iface => iface.length > 0))]
-
-  if (!normalizedSuperclass && normalizedInterfaces.length === 0) {
+export const ClassHierarchy: FC<ClassHierarchyProps> = memo<ClassHierarchyProps>(({ typeKind, superclass, interfaces = [] }) => {
+  if (!superclass && interfaces.length === 0) {
     return null
   }
   const interfacesLabel = typeKind === JavaApiTypeKinds.INTERFACE
@@ -36,17 +33,17 @@ export const ClassHierarchy: FC<ClassHierarchyProps> = memo<ClassHierarchyProps>
       data-testid="java-class-hierarchy"
       className={cn(`java-class-hierarchy flex flex-col gap-1 ${X_AXIS_PADDING_ROWS}`)}
     >
-      {normalizedSuperclass && (
+      {superclass && (
         <div data-testid="java-class-extends" className={cn('flex items-baseline gap-2 min-w-0')}>
           <span className={cn('java-class-hierarchy-label additional-info-row-label')}>{JAVA_API_HIERARCHY_LABEL_EXTENDS}:</span>
-          <span className={cn('java-class-hierarchy-values min-w-0')}><TypeReference type={normalizedSuperclass} /></span>
+          <span className={cn('java-class-hierarchy-values min-w-0')}><TypeReference type={superclass} /></span>
         </div>
       )}
-      {normalizedInterfaces.length > 0 && (
+      {interfaces.length > 0 && (
         <div data-testid="java-class-interfaces" className={cn('flex items-baseline gap-2 min-w-0')}>
           <span className={cn('java-class-hierarchy-label additional-info-row-label')}>{interfacesLabel}:</span>
           <span className={cn('java-class-hierarchy-values min-w-0')}>
-            {normalizedInterfaces.map((iface, index) => (
+            {interfaces.map((iface, index) => (
               <Fragment key={iface}>{index > 0 && ', '}<TypeReference type={iface} /></Fragment>
             ))}
           </span>

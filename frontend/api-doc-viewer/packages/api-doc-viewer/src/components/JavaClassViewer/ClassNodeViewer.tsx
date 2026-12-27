@@ -1,15 +1,13 @@
-import { FC, useCallback, useMemo, memo } from 'react'
+import { type FC, memo, useCallback, useMemo } from 'react'
 
 import { JavaApiRowDiffs } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/tree/property-row-diffs'
-import { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
-import { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
+import type { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
+import type { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
 
 import { cn } from '@apihub/utils/common/cn'
 import { X_AXIS_PADDING_ROWS } from '@apihub/components/shared-styles/tailwind-classnames'
 import { javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
-import { hasChangeInfoContent } from '@apihub/utils/javaapi/has-change-info-content'
 import { getJavaApiChildNodes, isJavaApiSectionNode } from '@apihub/utils/javaapi/node-type-checkers'
-
 import { DiffFloatingBadgeWrapper } from '../shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper'
 import { SubheaderValue } from '../shared-components/SubheaderValue/SubheaderValue'
 import { TextValueVariant } from '../shared-components/TextValue/types'
@@ -18,7 +16,7 @@ import {
   ATTRIBUTE_PRECEDED_BY,
   getPropertyTableHeaderPrecededBy,
   PrecededBy,
-  WithPrecededByProps,
+  type WithPrecededByProps,
 } from '../shared-components/WithPrecededByProps'
 import { ChangeInfoRows } from './ChangeInfoRows'
 import { ClassHierarchy } from './ClassHierarchy'
@@ -60,8 +58,8 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
   }
   const headerPrecededBy = getPropertyTableHeaderPrecededBy(noHeading)
 
-  const hasHierarchy = !!value.superclass?.trim() || !!value.interfaces?.some(type => type.trim())
-  const hasChangeInfo = hasChangeInfoContent(value.compatibility)
+  const hasHierarchy = !!value.superclass || !!value.interfaces?.length
+  const hasChangeInfo = JavaApiRowDiffs.hasChangeInfoContent(value.compatibility)
   const hasHeader = !noHeading || !!value.packageName || !!value.enclosingClassName
     || !!value.modifiers?.length || hasHierarchy || hasChangeInfo
   const backgroundClass = javaApiRowBackgroundClass(rowDiff)
@@ -69,7 +67,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
     <div data-testid="java-class-node-viewer" className={cn('flex flex-col')}>
       {hasHeader && (
         <DiffFloatingBadgeWrapper diffType={rowDiff?.diffType} diffTypeCause={undefined}>
-          <div className={cn(`java-class-header flex flex-col w-full ${backgroundClass}`.trim())}>
+          <div className={cn('java-class-header flex flex-col w-full', backgroundClass)}>
             {!noHeading && (
               <TitleRow
                 data-precededby={precededBy}
@@ -104,10 +102,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
             <ClassHierarchy typeKind={value.typeKind} superclass={value.superclass} interfaces={value.interfaces} />
             {hasChangeInfo && (
               <div className={cn(`property-table-entry ${X_AXIS_PADDING_ROWS}`)}>
-                <ChangeInfoRows
-                  data-precededby={PrecededBy.PROPERTY_TABLE_SUBHEADER_ROW}
-                  compatibility={value.compatibility}
-                />
+                <ChangeInfoRows compatibility={value.compatibility} />
               </div>
             )}
           </div>
@@ -123,4 +118,3 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
     </div>
   )
 })
-ClassNodeViewer.displayName = 'ClassNodeViewer'

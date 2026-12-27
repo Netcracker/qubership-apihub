@@ -130,8 +130,7 @@
   Uniform property-row band: same min-height (26 px in TSX) and symmetric 3 px
   row-body padding for TitleRow, TextRow, and AdditionalInfoRow.
   Inter-row spacing = 3 px bottom + 3 px top on the next row (6 px total).
-  Section-to-first-item spacing is margin-bottom on PropertyTableSection headers (6 px),
-  greater than row padding and less than the Columns→Indexes section gap (16 px).
+  Section headers use the title-row padding selected by data-precededby.
 */
 
 .property-table-entry .title-row-content .property-table-entry-body,

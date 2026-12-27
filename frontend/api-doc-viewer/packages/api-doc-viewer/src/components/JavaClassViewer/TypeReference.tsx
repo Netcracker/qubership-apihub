@@ -1,6 +1,8 @@
-import { cn } from '@apihub/utils/common/cn'
+import { type FC, memo, useMemo } from 'react'
+
 import { JavaTypeNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-names'
-import { FC, memo, useMemo } from 'react'
+
+import { cn } from '@apihub/utils/common/cn'
 import { useJavaClassViewerContext } from './JavaClassViewerContext'
 import { JavaElementIcon } from './JavaElementIcon'
 

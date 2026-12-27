@@ -1,9 +1,9 @@
 import { cn } from "@apihub/utils/common/cn"
-import { FC, isValidElement, memo } from "react"
+import { type FC, isValidElement, memo, type ReactElement } from "react"
 
 export type SubheaderValueBaseProps = {
   isVisible: boolean
-  value: unknown
+  value: string | ReactElement
   className?: string
 }
 

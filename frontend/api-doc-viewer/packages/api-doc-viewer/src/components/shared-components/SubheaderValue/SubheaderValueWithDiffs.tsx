@@ -1,6 +1,6 @@
 import { cn } from "@apihub/utils/common/cn"
-import { HighlightVariant } from "@netcracker/qubership-apihub-next-data-model/model/abstract/tree-with-diffs/tree-node.interface"
-import { FC, memo } from "react"
+import type { HighlightVariant } from "@netcracker/qubership-apihub-next-data-model/model/abstract/tree-with-diffs/tree-node.interface"
+import { type FC, memo } from "react"
 import { SubheaderValueBase } from "./SubheaderValueBase"
 import './SubheaderValue.css'
 import { SubheaderValueAppearance } from "./types"
@@ -8,7 +8,7 @@ import { useSubheaderValueWithDiffsStyles } from "./useSubheaderValueWithDiffsSt
 
 export type SubheaderValueWithDiffsProps = {
   isVisible: boolean
-  value: unknown
+  value: string
   appearance?: SubheaderValueAppearance
   textHighlighterColor?: Exclude<HighlightVariant, HighlightVariant.Gray>
   backgroundColor?: HighlightVariant
