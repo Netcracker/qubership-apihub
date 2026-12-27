@@ -2,6 +2,7 @@ import { Alert } from '@mui/material'
 import { type FC, memo, useMemo, useState } from 'react'
 
 import {
+  type ClassKey,
   type JavaApiNavigationLinkBuilder,
   JavaClassViewer,
 } from '@netcracker/qubership-apihub-api-doc-viewer'
@@ -35,7 +36,7 @@ type JavaClassPreviewBodyProps = Readonly<
   & Pick<ReturnType<typeof useLibraryJavaClass>, 'data' | 'error'>
   & Pick<JavaClassPreviewProps, 'navigationLinkBuilder'>
   & {
-    classKey: { className: string } | undefined
+    classKey: ClassKey | undefined
     viewMode: SpecViewMode
   }
 >

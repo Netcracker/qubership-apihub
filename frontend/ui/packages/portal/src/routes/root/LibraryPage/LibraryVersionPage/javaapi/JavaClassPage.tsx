@@ -4,7 +4,7 @@ import { type FC, useCallback, useMemo } from 'react'
 import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
-import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
+import { type ClassKey, type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -40,7 +40,7 @@ import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkB
 
 type JavaClassCompareBodyProps = ReturnType<typeof useLibraryJavaClass> & {
   viewMode: SpecViewMode
-  classKey: { className: string }
+  classKey: ClassKey
   navigationLinkBuilder: ReturnType<typeof useJavaClassNavigationLinkBuilder>
 }
 

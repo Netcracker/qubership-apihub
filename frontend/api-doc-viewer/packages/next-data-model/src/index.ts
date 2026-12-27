@@ -36,6 +36,7 @@ export type { JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-build
 export type { JavaApiModifier } from "./shared/javaapi/types/modifier"
 export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
 export type {
+  JavaApiMemberKind,
   JavaApiTypeKind,
 } from "./model/javaapi/tree/node-value"
 export type {

@@ -2,8 +2,10 @@ export type { DiffMetaKeys } from '@netcracker/qubership-apihub-api-data-model'
 export type { OperationKeys as AsyncApiOperationKeys } from '@netcracker/qubership-apihub-next-data-model/shared/async-api/types/operation-keys'
 export type { NavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/ddlapi/types/navigation-link-builder'
 export type { TableKey } from '@netcracker/qubership-apihub-next-data-model/shared/ddlapi/types/table-key'
+export type { ClassKey } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/class-key'
 export type { OpenApiOperationKeys } from '@netcracker/qubership-apihub-next-data-model/shared/openapi/types/operation-keys'
 export type {
+  JavaApiMemberKind,
   JavaApiModifier,
   JavaApiNavigationLinkBuilder,
   JavaApiTypeKind,

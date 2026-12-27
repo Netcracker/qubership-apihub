@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src",
+    "../api-data-model/src",
+    "../api-state-model/src",
+    "../next-data-model/src"
+  ],
+  "exclude": [
+    "src/it",
+    "src/stories",
+    "src/mocks",
+    "**/*.test.*"
+  ]
+}
