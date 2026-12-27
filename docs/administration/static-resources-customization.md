@@ -19,8 +19,13 @@ static/
         └── mcp/
             ├── prompts/             # LLM prompt templates loaded at startup
             │   └── ids_generation_prompt.md
-            └── resources/           # Document templates registered as MCP resources
-                └── ids_template.md
+            ├── resources/           # Document templates registered as MCP resources
+            │   └── ids_template.md
+            └── skills/              # Agent Skills served over MCP (SEP-2640 + tools)
+                ├── apihub-create-package/
+                │   └── SKILL.md
+                └── apihub-publish-version/
+                    └── SKILL.md
 ```
 
 In the production image (`WORKDIR=/app/qubership-apihub-service`) the paths resolve to:
@@ -29,9 +34,10 @@ In the production image (`WORKDIR=/app/qubership-apihub-service`) the paths reso
 /app/qubership-apihub-service/static/templates/resources/mcp/
 ```
 
-The service reads every file in `mcp/prompts/` and `mcp/resources/` once at startup and
-holds them in memory for the lifetime of the process. To deploy updated templates you
-**rebuild and redeploy the image** — no rolling config reload is required or supported.
+The service reads every file in `mcp/prompts/`, `mcp/resources/`, and `mcp/skills/` once
+at startup and holds them in memory for the lifetime of the process. To deploy updated
+templates or skills you **rebuild and redeploy the image** — no rolling config reload is
+required or supported.
 
 ---
 
@@ -122,6 +128,32 @@ the LLM fills in when generating a new specification.
 
 - The file must remain valid UTF-8 text (Markdown).
 - Removing or renaming this file disables the IDS generation feature (same as the prompt).
+
+---
+
+### `mcp/skills/<name>/`
+
+**Purpose:** Agent Skills (each directory containing `SKILL.md` with YAML frontmatter and
+optional supporting files such as `reference.md` and `scripts/*`) distributed by the
+APIHUB MCP server.
+
+**How it is used:**
+
+1. At startup, `service/MCPAssets.go` validates every subdirectory under `mcp/skills/`
+   against the Agent Skills format (`name` must match the directory name, `description` is
+   required) and computes SHA-256 digests and byte sizes for every file in the skill.
+2. External MCP clients that support the SEP-2640 `io.modelcontextprotocol/skills`
+   extension discover skills via `skills/list` and `skills/get`, and read files via
+   `resources/read` using `skill://<name>/<path>` URIs.
+3. Clients that do not implement the extension directly can call the `list_skills` and
+   `get_skill` MCP tools backed by the same bundled files.
+
+**Constraints:**
+
+- Each skill subdirectory must contain a `SKILL.md` with YAML frontmatter whose `name`
+  matches the directory name.
+- Removing all skill subdirectories disables both the `io.modelcontextprotocol/skills`
+  extension capability and the `list_skills` / `get_skill` tools.
 
 ---
 

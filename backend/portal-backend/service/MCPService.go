@@ -33,6 +33,9 @@ type MCPService interface {
 	ExecuteListMcpContractEntitiesTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
 	ExecuteGetMcpContractEntityTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
 	ExecuteListApiOperationsTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
+	ExecuteListSkillsTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
+	ExecuteGetSkillTool(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
+	HandleSkillsMessage(ctx context.Context, rawBody []byte) (mcp.JSONRPCMessage, bool)
 	GetPackagesList(ctx context.Context, workspaceId string) ([]mcp.ResourceContents, error)
 	IDSAssetsAvailable() bool
 	IDSAuthoringKit(userInput string) (string, error)
@@ -88,12 +91,26 @@ func (m mcpService) MakeMCPServer() *mcpserver.MCPServer {
 		metrics.MCPSessionsTotal.WithLabelValues(clientLabel).Inc()
 	})
 
+	var loadedSkills []mcpSkill
+	if m.assets != nil {
+		loadedSkills = m.assets.ListSkills()
+	}
+
+	serverOpts := []mcpserver.ServerOption{
+		mcpserver.WithToolCapabilities(false),
+		mcpserver.WithInstructions(buildMCPInstructionsWithSkills(mcpInstructions, loadedSkills)),
+		mcpserver.WithHooks(hooks),
+	}
+	if len(loadedSkills) > 0 {
+		serverOpts = append(serverOpts, mcpserver.WithExtensions(map[string]any{
+			mcpExtensionSkills: map[string]any{},
+		}))
+	}
+
 	s := mcpserver.NewMCPServer(
 		"apihub-mcp",
 		"0.1.0",
-		mcpserver.WithToolCapabilities(false),
-		mcpserver.WithInstructions(mcpInstructions),
-		mcpserver.WithHooks(hooks),
+		serverOpts...,
 	)
 
 	toolHandlers := map[string]func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error){
@@ -166,6 +183,44 @@ func (m mcpService) MakeMCPServer() *mcpserver.MCPServer {
 				}, nil
 			})
 		}
+	}
+
+	// Register every file of each bundled skill as a skill:// MCP resource so
+	// SEP-2640 clients can read them via standard resources/read, and expose
+	// universal tool wrappers for clients that do not implement the extension.
+	if len(loadedSkills) > 0 {
+		for _, skill := range loadedSkills {
+			for _, skillFile := range skill.Files {
+				sf := skillFile
+				skillName := skill.Name
+				s.AddResource(mcp.Resource{
+					URI:         sf.URI,
+					Name:        fmt.Sprintf("%s/%s", skillName, sf.RelPath),
+					Description: fmt.Sprintf("Bundled skill file %s for skill %s.", sf.RelPath, skillName),
+					MIMEType:    sf.MIMEType,
+				}, func(ctx context.Context, request mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
+					return []mcp.ResourceContents{
+						&mcp.TextResourceContents{
+							URI:      sf.URI,
+							MIMEType: sf.MIMEType,
+							Text:     string(sf.Bytes),
+						},
+					}, nil
+				})
+			}
+		}
+
+		s.AddTool(mcp.Tool{
+			Name:           ToolNameListSkills,
+			Description:    buildListSkillsToolDescription(loadedSkills),
+			RawInputSchema: listSkillsSchema,
+		}, m.ExecuteListSkillsTool)
+
+		s.AddTool(mcp.Tool{
+			Name:           ToolNameGetSkill,
+			Description:    buildGetSkillToolDescription(loadedSkills),
+			RawInputSchema: getSkillSchema,
+		}, m.ExecuteGetSkillTool)
 	}
 
 	// IDS-specific prompt: it's the only one (so far) that takes a templated argument
