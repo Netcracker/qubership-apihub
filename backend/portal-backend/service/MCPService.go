@@ -51,7 +51,7 @@ func NewMCPService(systemInfoService SystemInfoService, operationService Operati
 		roleService:        roleService,
 		ddlContractService: ddlContractService,
 		mcpContractService: mcpContractService,
-		assets:             loadMCPAssets(mcpAssetsRootDir),
+		assets:             loadMCPAssets(mcpAssetsRootDir, defaultBundledSkillSourceDirs...),
 	}
 }
 

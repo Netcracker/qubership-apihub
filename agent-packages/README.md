@@ -22,6 +22,18 @@ and [`qubership-ai-packages`](https://github.com/Netcracker/qubership-ai-package
 | `apihub-autonomous-agent` | `apihub-autonomous-agent/` | Skills of the AI Autonomous agent: issue analysis, bug fix, task, pull request review, CI failure triage |
 | `apihub-dependency-cleanup` | `apihub-dependency-cleanup/` | Safe dependency pruning, lockfile diffing, deploy verification, and UI singleton checks |
 
+## User-facing product packages (not deployed in this repo)
+
+The packages below teach external users' agents how to work with an APIHUB instance. They live here as a single
+source of truth so external repositories can install them with APM and `backend/portal-backend/Dockerfile` can
+bundle their skills into the APIHUB MCP server image without copying them into `static/`. They are intentionally
+omitted from the root `apm.yml` so `apm install` does not deploy them into this repository's contributor harness.
+
+| Package | Path | Scope |
+|---------|------|-------|
+| `apihub-create-package` | `apihub-create-package/` | Create groups, packages, and package hierarchies in APIHUB over the REST API |
+| `apihub-publish-version` | `apihub-publish-version/` | Assemble sources, publish a package version over the REST API, and poll the build |
+
 ## One manifest for the whole repository
 
 The root `apm.yml` lists the store packages and every local package, from all modules. There is no module-level

@@ -73,10 +73,11 @@ type mcpAsset struct {
 }
 
 // loadMCPAssets reads every regular file under <rootDir>/prompts and <rootDir>/resources,
-// plus every skill directory under <rootDir>/skills, once. Missing directories are tolerated
-// (just produce empty maps + a warning) so a minimally-configured deployment can still start;
-// the dependent features simply won't register.
-func loadMCPAssets(rootDir string) *mcpAssets {
+// plus every skill directory under <rootDir>/skills, once. When fallbackSkillDirs are
+// supplied (for local runs outside the Docker image), each listed skill directory is loaded
+// if a skill with the same name was not already loaded from <rootDir>/skills. Missing
+// directories are tolerated so a minimally-configured deployment can still start.
+func loadMCPAssets(rootDir string, fallbackSkillDirs ...string) *mcpAssets {
 	a := &mcpAssets{
 		prompts:     map[string]mcpAsset{},
 		resources:   map[string]mcpAsset{},
@@ -85,7 +86,7 @@ func loadMCPAssets(rootDir string) *mcpAssets {
 	}
 	a.prompts = readAssetsDir(filepath.Join(rootDir, mcpAssetsPromptsSubdir))
 	a.resources = readAssetsDir(filepath.Join(rootDir, mcpAssetsResourcesSubdir))
-	a.skills, a.skillsByURI = readSkillsDir(filepath.Join(rootDir, mcpAssetsSkillsSubdir))
+	a.skills, a.skillsByURI = readSkillsDir(filepath.Join(rootDir, mcpAssetsSkillsSubdir), fallbackSkillDirs...)
 	log.Infof("MCP assets loaded: %d prompts, %d resources, %d skills (root=%s)",
 		len(a.prompts), len(a.resources), len(a.skills), rootDir)
 	return a

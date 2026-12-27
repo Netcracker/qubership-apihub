@@ -16,7 +16,11 @@ import (
 
 func bundledMCPAssetsForTest(t *testing.T) *mcpAssets {
 	t.Helper()
-	assets := loadMCPAssets(filepath.Join("..", "static", "templates", "resources", "mcp"))
+	fallbackDirs := make([]string, len(defaultBundledSkillSourceDirs))
+	for i, dir := range defaultBundledSkillSourceDirs {
+		fallbackDirs[i] = filepath.Join("..", dir)
+	}
+	assets := loadMCPAssets(filepath.Join("..", "static", "templates", "resources", "mcp"), fallbackDirs...)
 	require.NotNil(t, assets)
 	return assets
 }
@@ -90,6 +94,29 @@ func TestReadSkillsDirSkipsInvalidDirectories(t *testing.T) {
 	skills := assets.ListSkills()
 	require.Len(t, skills, 1)
 	require.Equal(t, "valid-skill", skills[0].Name)
+}
+
+func TestSkillsPrimaryDirOverridesFallback(t *testing.T) {
+	primaryRoot := t.TempDir()
+	fallbackRoot := t.TempDir()
+
+	writeSkill := func(base, name, desc string) string {
+		dir := filepath.Join(base, name)
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+		content := "---\nname: " + name + "\ndescription: " + desc + "\n---\n# " + name + "\n"
+		require.NoError(t, os.WriteFile(filepath.Join(dir, mcpSkillEntryFile), []byte(content), 0o644))
+		return dir
+	}
+
+	writeSkill(filepath.Join(primaryRoot, mcpAssetsSkillsSubdir), "skill-a", "From primary override.")
+	fbA := writeSkill(fallbackRoot, "skill-a", "From fallback source.")
+	fbB := writeSkill(fallbackRoot, "skill-b", "Only in fallback source.")
+
+	assets := loadMCPAssets(primaryRoot, fbA, fbB)
+	skills := assets.ListSkills()
+	require.Len(t, skills, 2)
+	require.Equal(t, "From primary override.", skills[0].Description)
+	require.Equal(t, "Only in fallback source.", skills[1].Description)
 }
 
 func TestMCPServerAdvertisesSkillsExtensionAndResources(t *testing.T) {

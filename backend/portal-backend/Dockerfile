@@ -6,10 +6,11 @@ ARG TARGETARCH
 
 WORKDIR /workspace
 
-# Built from backend/, so that `replace ... => ../commons-go` in go.mod resolves to
-# /workspace/commons-go.
-COPY commons-go ./commons-go
-COPY portal-backend ./portal-backend
+# Built from the repository root, so that `replace ... => ../commons-go` in go.mod
+# resolves to /workspace/commons-go and bundled MCP skills come straight from
+# agent-packages/ without duplicating them under static/.
+COPY backend/commons-go ./commons-go
+COPY backend/portal-backend ./portal-backend
 
 WORKDIR /workspace/portal-backend
 
@@ -24,9 +25,11 @@ FROM ghcr.io/netcracker/qubership-core-base:2.6.2@sha256:e8f95ea40d06ac086ab2e37
 WORKDIR /app/qubership-apihub-service
 
 COPY --chown=10001:0 --chmod=555 --from=builder /workspace/portal-backend/qubership-apihub-service ./qubership-apihub-service
-COPY --chown=10001:0 --chmod=555 portal-backend/static ./static
-COPY --chown=10001:0 --chmod=555 portal-backend/resources ./resources
-COPY --chown=10001:0 --chmod=555 portal-backend/docs/api ./api
+COPY --chown=10001:0 --chmod=555 backend/portal-backend/static ./static
+COPY --chown=10001:0 --chmod=555 backend/portal-backend/resources ./resources
+COPY --chown=10001:0 --chmod=555 backend/portal-backend/docs/api ./api
+COPY --chown=10001:0 --chmod=555 agent-packages/apihub-create-package/.apm/skills/apihub-create-package ./static/templates/resources/mcp/skills/apihub-create-package
+COPY --chown=10001:0 --chmod=555 agent-packages/apihub-publish-version/.apm/skills/apihub-publish-version ./static/templates/resources/mcp/skills/apihub-publish-version
 
 USER 10001:10001
 

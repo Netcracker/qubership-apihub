@@ -139,13 +139,17 @@ APIHUB MCP server.
 
 **How it is used:**
 
-1. At startup, `service/MCPAssets.go` validates every subdirectory under `mcp/skills/`
+1. In this repository, the default skills live once under `agent-packages/`
+   (`apihub-create-package` and `apihub-publish-version`) and are copied into
+   `/app/qubership-apihub-service/static/templates/resources/mcp/skills/` when building the
+   `qubership-apihub-backend` Docker image.
+2. At startup, `service/MCPAssets.go` validates every subdirectory under `mcp/skills/`
    against the Agent Skills format (`name` must match the directory name, `description` is
    required) and computes SHA-256 digests and byte sizes for every file in the skill.
-2. External MCP clients that support the SEP-2640 `io.modelcontextprotocol/skills`
+3. External MCP clients that support the SEP-2640 `io.modelcontextprotocol/skills`
    extension discover skills via `skills/list` and `skills/get`, and read files via
    `resources/read` using `skill://<name>/<path>` URIs.
-3. Clients that do not implement the extension directly can call the `list_skills` and
+4. Clients that do not implement the extension directly can call the `list_skills` and
    `get_skill` MCP tools backed by the same bundled files.
 
 **Constraints:**

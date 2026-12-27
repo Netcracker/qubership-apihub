@@ -43,10 +43,10 @@ blocked="$sep"
 
 # Print "<http> <kind>" for one id, or "- -" when the check does not mention it.
 status_of() {
-  local want=$1 sid status_http skind
-  while IFS=$'\t' read -r sid status_http skind || [ -n "$sid" ]; do
+  local want=$1 sid shttp skind
+  while IFS=$'\t' read -r sid shttp skind || [ -n "$sid" ]; do
     if [ "$sid" = "$want" ]; then
-      echo "$status_http $skind"
+      echo "$shttp $skind"
       return
     fi
   done < "$dir/status.tsv"

@@ -118,7 +118,7 @@ They use `podman`; `docker` takes the same arguments.
 
 | Image | Build first | Image build (from the repository root) |
 |---|---|---|
-| `qubership-apihub-backend` | nothing | `podman build -f backend/portal-backend/Dockerfile backend` |
+| `qubership-apihub-backend` | nothing | `podman build -f backend/portal-backend/Dockerfile .` |
 | `qubership-api-linter-service` | nothing | `podman build -f backend/api-linter-service/Dockerfile backend` |
 | `qubership-apihub-agents-backend` | nothing | `podman build -f backend/agents-backend/Dockerfile backend` |
 | `qubership-apihub-agent` | nothing | `podman build -f backend/agent/Dockerfile backend` |
@@ -129,8 +129,9 @@ They use `podman`; `docker` takes the same arguments.
 
 Add `-t <name>:<tag>` to name the image, for example `-t ghcr.io/netcracker/qubership-apihub-backend:local`.
 
-- The Go images compile inside the image with `GOWORK=off`. The service images use `backend` as the build context
-  because they copy `commons-go` next to the service.
+- The Go images compile inside the image with `GOWORK=off`. Most Go service images use `backend` as the build
+  context because they copy `commons-go` next to the service; `qubership-apihub-backend` uses `.` so it also copies
+  bundled MCP skills from `agent-packages/`.
 - The UI and builder images copy what the workspace build wrote on the host, so build first. `pnpm deploy` writes a
   production `node_modules` for the builder into `.deploy/`, which Git ignores.
 

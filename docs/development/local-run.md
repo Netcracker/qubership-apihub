@@ -77,7 +77,7 @@ Build the image you changed, tag it, and point the stack at the tag. Build from 
 
 ```bash
 # Go images: the build compiles the module inside the image.
-podman build -f backend/portal-backend/Dockerfile -t localhost/qubership-apihub-backend:local backend
+podman build -f backend/portal-backend/Dockerfile -t localhost/qubership-apihub-backend:local .
 podman build -f backend/api-linter-service/Dockerfile -t localhost/qubership-api-linter-service:local backend
 podman build -f backend/agents-backend/Dockerfile -t localhost/qubership-apihub-agents-backend:local backend
 podman build -f backend/agent/Dockerfile -t localhost/qubership-apihub-agent:local backend
@@ -96,8 +96,9 @@ pnpm exec nx run java-task-consumer:build
 podman build -t localhost/qubership-apihub-java-task-consumer:local backend/java-task-consumer
 ```
 
-The root `.dockerignore` admits only the paths that the UI and builder images copy, so build those projects with Nx
-first. On Windows, `pnpm deploy` can fail with `EPERM` while a virus scanner holds the files it has just written;
+The root `.dockerignore` admits only the paths that the root-context images (UI, builder, and portal-backend) copy,
+so build the frontend projects with Nx first. On Windows, `pnpm deploy` can fail with `EPERM` while a virus scanner
+holds the files it has just written;
 build the builder image in WSL then.
 
 Then change the `image:` line of that service in `docker-compose.yml`, for example:

@@ -47,6 +47,16 @@ const (
 	ToolNameGetSkill   = "get_skill"
 )
 
+// defaultBundledSkillSourceDirs points at the single-source APM skill directories
+// in the repository root for local runs and tests executed from backend/portal-backend/.
+// In the container image, Dockerfile copies these directories into
+// static/templates/resources/mcp/skills/, which takes precedence and lets downstream
+// images override skills without rebuilding Go code.
+var defaultBundledSkillSourceDirs = []string{
+	"../../agent-packages/apihub-create-package/.apm/skills/apihub-create-package",
+	"../../agent-packages/apihub-publish-version/.apm/skills/apihub-publish-version",
+}
+
 // mcpSkill is the in-memory snapshot of one validated skill directory loaded
 // from static/templates/resources/mcp/skills/<name>/.
 type mcpSkill struct {
@@ -112,30 +122,48 @@ func (s mcpSkill) toSkillEntry() SkillEntry {
 }
 
 // readSkillsDir loads every direct subdirectory of dir that contains a valid
-// SKILL.md entry file. Invalid skill directories are logged and skipped so one
-// malformed directory does not prevent other skills from loading.
-func readSkillsDir(dir string) (map[string]mcpSkill, map[string]mcpSkill) {
+// SKILL.md entry file, then loads any explicit fallback skill directories whose
+// skill name is not already present. Invalid skill directories are logged and
+// skipped so one malformed directory does not prevent other skills from loading.
+func readSkillsDir(dir string, fallbackSkillDirs ...string) (map[string]mcpSkill, map[string]mcpSkill) {
 	byName := map[string]mcpSkill{}
 	byURI := map[string]mcpSkill{}
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
+		if !errors.Is(err, fs.ErrNotExist) {
+			log.Warnf("Failed to read MCP skills directory %s: %v", dir, err)
+		} else if len(fallbackSkillDirs) == 0 {
 			log.Warnf("MCP skills directory not found, skipping: %s", dir)
-			return byName, byURI
 		}
-		log.Warnf("Failed to read MCP skills directory %s: %v", dir, err)
-		return byName, byURI
+	} else {
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			skillDir := filepath.Join(dir, entry.Name())
+			skill, loadErr := loadSkillDirectory(skillDir, entry.Name())
+			if loadErr != nil {
+				log.Errorf("Skipping invalid MCP skill directory %s: %v", skillDir, loadErr)
+				continue
+			}
+			byName[skill.Name] = skill
+			byURI[skill.URI] = skill
+		}
 	}
 
-	for _, entry := range entries {
-		if !entry.IsDir() {
+	for _, fallbackDir := range fallbackSkillDirs {
+		info, statErr := os.Stat(fallbackDir)
+		if statErr != nil || !info.IsDir() {
 			continue
 		}
-		skillDir := filepath.Join(dir, entry.Name())
-		skill, err := loadSkillDirectory(skillDir, entry.Name())
-		if err != nil {
-			log.Errorf("Skipping invalid MCP skill directory %s: %v", skillDir, err)
+		dirName := filepath.Base(filepath.Clean(fallbackDir))
+		if _, exists := byName[dirName]; exists {
+			continue
+		}
+		skill, loadErr := loadSkillDirectory(fallbackDir, dirName)
+		if loadErr != nil {
+			log.Errorf("Skipping invalid fallback MCP skill directory %s: %v", fallbackDir, loadErr)
 			continue
 		}
 		byName[skill.Name] = skill
