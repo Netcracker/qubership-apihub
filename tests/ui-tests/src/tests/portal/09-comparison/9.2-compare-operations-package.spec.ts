@@ -589,6 +589,34 @@ test.describe('09.2 Compare Operations (Package)', () => {
       // await expect.soft(compareOperationsPage.sidebar.searchbar).toHaveValue('user') //TestCase-B-1353
     })
 
+  test('P-COPORFI-5 A collapsed tag stays collapsed after switching to Raw view',
+    async ({ sysadminPage: page }) => {
+
+      const portalPage = new PortalPage(page)
+      const { compareOperationsPage } = portalPage.versionPackagePage
+      const operationBtn = compareOperationsPage.sidebar.getOperationButton(CREATE_LIST_OF_USERS_V1_UPDATED)
+
+      await portalPage.gotoComparisonOperationInPackages(
+        testPackage,
+        V_P_PKG_CHANGELOG_REST_CHANGED_R.version,
+        V_P_PKG_CHANGELOG_REST_INTERMEDIATE_R.version,
+        CREATE_LIST_OF_USERS_V1_UPDATED,
+      )
+
+      await expect(compareOperationsPage.docView).toBeVisible()
+      await expect(operationBtn).toBeVisible()
+
+      await compareOperationsPage.sidebar.getTagButton('user').click()
+
+      await expect(operationBtn).toBeHidden()
+
+      await compareOperationsPage.toolbar.rawBtn.click()
+
+      await expect(compareOperationsPage.rawView).toBeVisible()
+      await expect(compareOperationsPage.sidebar.getTagButton('user')).toBeVisible()
+      await expect(operationBtn).toBeHidden()
+    })
+
   test('[P-COPODSE-1] Search Operations on the Compare Operations page',
     {
       tag: '@smoke',

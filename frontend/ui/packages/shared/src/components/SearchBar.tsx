@@ -2,7 +2,7 @@ import { IconButton, TextField } from '@mui/material'
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import type { FC } from 'react'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { StandardTextFieldProps } from '@mui/material/TextField/TextField'
 import { useDebounce } from 'react-use'
 
@@ -21,10 +21,21 @@ export const SearchBar: FC<SearchBarProps> = memo<SearchBarProps>(({
   ...props
 }) => {
   const [searchValue, setSearchValue] = useState('')
-  useEffect(() => setSearchValue(value), [value])
+  // The value that the parent passed or that `onValueChange` last reported.
+  const knownValueRef = useRef(value)
+  useEffect(() => {
+    knownValueRef.current = value
+    setSearchValue(value)
+  }, [value])
 
   useDebounce(
-    () => onValueChange?.(searchValue),
+    () => {
+      if (searchValue === knownValueRef.current) {
+        return
+      }
+      knownValueRef.current = searchValue
+      onValueChange?.(searchValue)
+    },
     500,
     [searchValue],
   )

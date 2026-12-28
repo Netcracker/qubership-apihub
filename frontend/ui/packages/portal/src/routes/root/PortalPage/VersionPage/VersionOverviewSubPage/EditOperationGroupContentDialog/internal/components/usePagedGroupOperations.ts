@@ -143,6 +143,8 @@ export function usePagedGroupOperations(options: PagedGroupOperationsOptions): P
       return lastPage.length === limit ? allPages.length + 1 : undefined
     },
     enabled: !!packageKey && !!fullVersion,
+    // Each opening of the dialog loads the group again: saving a stale list would undo the changes made since.
+    cacheTime: 0,
   })
 
   return {

@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { memo, useEffect } from 'react'
 import { Box } from '@mui/material'
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import { DEFAULT_PAPER_SHADOW } from '@netcracker/qubership-apihub-ui-shared/themes/palette'
 import { DEFAULT_PAGE_LAYOUT_GAP } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
 import { MainPageNavigation } from '@portal/routes/root/MainPage/MainPageNavigation/MainPageNavigation'
@@ -9,7 +9,6 @@ import { DASHBOARD_KIND, GROUP_KIND, PACKAGE_KIND } from '@netcracker/qubership-
 import { useNavigation } from '@portal/routes/NavigationProvider'
 import { FAVORITE_PAGE_REFERER } from '@portal/entities/referer-pages-names'
 import { usePackages } from '@portal/routes/root/usePackages'
-import { useLocation } from 'react-use'
 import { FAVORITE_PAGE } from '../../../routes'
 
 export const MAIN_CARD_STYLES = {
@@ -30,7 +29,7 @@ export const MainPage: FC = memo(() => {
   const location = useLocation()
 
   useEffect(() => {
-    if (!packages.length && !isLoading && location.pathname?.includes(FAVORITE_PAGE)) {
+    if (!packages.length && !isLoading && location.pathname.includes(FAVORITE_PAGE)) {
       navigateToWorkspace({ workspaceKey: '' })
     }
   }, [isLoading, location.pathname, navigateToWorkspace, packages.length])

@@ -45,6 +45,13 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
     viewModeBeforeSearchRef.current = null
   }, [rootPackageKey])
 
+  // A navigation that drops the text from the URL ends the search too.
+  useEffect(() => {
+    if (!textFilter) {
+      viewModeBeforeSearchRef.current = null
+    }
+  }, [textFilter])
+
   const [packageObject] = usePackage({ packageKey: rootPackageKey })
   const { showCreatePackageDialog } = useEventBus()
   const isWorkspace = packageObject?.kind === WORKSPACE_KIND
