@@ -13,7 +13,7 @@ export function getSourceKey(source: DashboardSource): string {
 
 export function normalizeSource<T extends DashboardSource & { usedBy: readonly string[] | null }>(
   source: T,
-): T & { paths: string[][]; usedBy: readonly string[] } {
+): T & Readonly<{ paths: readonly (readonly string[])[]; usedBy: readonly string[] }> {
   return { ...source, paths: source.paths ?? [], usedBy: source.usedBy ?? [] }
 }
 
@@ -39,14 +39,37 @@ export function matchesDashboardChange(
   const query = search.trim().toLowerCase()
   return (!severities.length || severities.some(key => row.changeCounts?.[key] > 0)) &&
     (!query ||
-      [row.classId, row.libraryId, row.dashboardId, row.version, row.previousVersion, ...(row.paths ?? []).flat()]
+      [
+        row.classId,
+        row.libraryId,
+        row.dashboardId,
+        row.dashboardVersion,
+        row.previousDashboardVersion,
+        row.version,
+        row.previousVersion,
+        ...(row.paths ?? []).flat(),
+      ]
         .some(value => value?.toLowerCase().includes(query)))
 }
 
+export function shouldFetchMoreFilteredRows({
+  filteredCount,
+  hasNextPage,
+  isFetchingNextPage,
+  error,
+}: {
+  filteredCount: number
+  hasNextPage?: boolean
+  isFetchingNextPage: boolean
+  error: Error | null
+}): boolean {
+  return filteredCount === 0 && hasNextPage === true && !isFetchingNextPage && error === null
+}
+
 export function formatSource(row: DashboardSource): string {
-  return `${row.dashboardId} ${row.dashboardVersion ?? row.previousDashboardVersion ?? ''} · ${row.libraryId} ${
-    row.previousVersion ?? 'New'
-  } → ${row.version ?? 'Removed'}`
+  const revision = row.dashboardVersion ?? row.previousDashboardVersion
+  const dashboard = revision ? `${row.dashboardId} ${revision}` : row.dashboardId
+  return `${dashboard} · ${row.libraryId} ${row.previousVersion ?? 'New'} → ${row.version ?? 'Removed'}`
 }
 
 export function groupSourceChanges<T extends DashboardSource>(rows: readonly T[]): Map<string, T[]> {

@@ -48,7 +48,7 @@ export function useLibraryBuildStatus(
   libraryId: Key,
   buildId: string | undefined,
 ): UseQueryResult<LibraryBuildStatusDto, Error> {
-  return useCatalogBuildStatus(libraryId, buildId, [...libraryQueryKey(libraryId), 'publication'], build => {
+  return useCatalogBuildStatus(libraryId, buildId, [...libraryQueryKey(libraryId), 'publication', buildId], build => {
     if (build.buildType === 'publish-dashboard' || build.libraryId !== libraryId) {
       throw new Error('Unexpected library build.')
     }

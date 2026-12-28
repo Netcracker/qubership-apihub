@@ -1,7 +1,15 @@
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
-import type { CatalogItemDto, LibraryChangeDto, LibraryChangeSeverity, LibraryChangeType, LibraryClassDetailsDto, LibraryClassDto, MavenLibraryDto } from './libraries'
+import type {
+  CatalogItemDto,
+  LibraryChangeDto,
+  LibraryChangeSeverity,
+  LibraryChangeType,
+  LibraryClassDetailsDto,
+  LibraryClassDto,
+  MavenLibraryDto,
+} from './libraries'
 
 export type DashboardDto =
   & Omit<
@@ -19,9 +27,11 @@ export type DashboardDto =
     permissions?: MavenLibraryDto['permissions']
   }>
 
-export type DashboardCreateDto = Pick<DashboardDto, 'name' | 'alias' | 'parentPackageId' | 'description'> & {
-  defaultRole?: string
-}
+export type DashboardCreateDto =
+  & Pick<DashboardDto, 'name' | 'alias' | 'parentPackageId' | 'description'>
+  & Readonly<{
+    defaultRole?: string
+  }>
 
 export type DashboardSource = Readonly<{
   dashboardId: Key
@@ -30,43 +40,47 @@ export type DashboardSource = Readonly<{
   libraryId: Key
   version?: string
   previousVersion?: string
-  paths: string[][] | null
+  paths: readonly (readonly string[])[] | null
 }>
 
 export type DashboardClass = LibraryClassDto & DashboardSource & Readonly<{ usedBy: readonly string[] | null }>
 export type DashboardClassDetails = DashboardSource & LibraryClassDetailsDto & Readonly<{ usedBy: readonly string[] }>
 
-type DashboardCounts = {
+type DashboardCounts = Readonly<{
   changeCounts: Readonly<Record<LibraryChangeSeverity, number>>
   changeTypeCounts: Readonly<Record<LibraryChangeType, number>>
-}
-export type DashboardComparison = DashboardCounts & {
-  comparisonId: string
-  dashboardId: Key
-  version: string
-  previousVersion: string
-}
+}>
+export type DashboardComparison =
+  & DashboardCounts
+  & Readonly<{
+    comparisonId: string
+    dashboardId: Key
+    version: string
+    previousVersion: string
+  }>
 export type DashboardComparisonReference = DashboardCounts & DashboardSource
 export type DashboardChangedClass =
   & Pick<DashboardClass, 'classId' | 'kind' | 'usedBy'>
   & DashboardSource
   & Pick<DashboardCounts, 'changeCounts'>
-export type DashboardChange = LibraryChangeDto & DashboardSource & { usedBy: string[] | null }
+export type DashboardChange = LibraryChangeDto & DashboardSource & Readonly<{ usedBy: readonly string[] | null }>
 
 export type DashboardReference =
   & Readonly<{ version: string }>
   & (
-    | { libraryId: Key; dashboardId?: never }
-    | { dashboardId: Key; libraryId?: never }
+    | Readonly<{ libraryId: Key; dashboardId?: never }>
+    | Readonly<{ dashboardId: Key; libraryId?: never }>
   )
 
-export type DashboardReferenceTree = DashboardReference & { references?: DashboardReferenceTree[] | null }
+export type DashboardReferenceTree =
+  & DashboardReference
+  & Readonly<{ references?: readonly DashboardReferenceTree[] | null }>
 
 export type DashboardPublication = Readonly<{
   version: string
   status: VersionStatus
   previousVersion?: string
-  labels?: string[]
+  labels?: readonly string[]
   jdeps?: string
   references: readonly DashboardReference[]
 }>
@@ -77,7 +91,7 @@ export type DashboardVersionDto = Readonly<{
   revision: number
   previousVersion?: string
   status: VersionStatus
-  labels?: string[] | null
+  labels?: readonly string[] | null
   createdAt: string
   createdBy: string
   buildId: string

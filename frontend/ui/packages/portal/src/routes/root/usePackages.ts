@@ -1,5 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+
 import type { PackageKind, Packages } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import type { InvalidateQuery, IsFetching, IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import { EMPTY_PAGE_REFERER } from '@netcracker/qubership-apihub-ui-shared/entities/referer-pages-names'
@@ -21,6 +22,7 @@ export function usePackages(options: {
   showAllDescendants?: boolean
   enabled?: boolean
   refererPageKey?: string
+  suppressGlobalError?: boolean
 }): [Packages, IsLoading, IsFetching, Error | null] {
   const {
     kind,
@@ -36,12 +38,20 @@ export function usePackages(options: {
     showAllDescendants = false,
     enabled = true,
     refererPageKey = EMPTY_PAGE_REFERER,
+    suppressGlobalError = false,
   } = options ?? {}
 
-  const queryKey = [PACKAGES_QUERY_KEY, refererPageKey, kind, parentId, page, limit, onlyFavorite, textFilter, onlyShared, showAllDescendants, lastReleaseVersionDetails]
+  const queryKey = [
+    PACKAGES_QUERY_KEY, refererPageKey, kind, parentId, page, limit, onlyFavorite, textFilter, onlyShared,
+    showAllDescendants, lastReleaseVersionDetails,
+    ...(suppressGlobalError ? [{ suppressGlobalError }] : []),
+  ]
   const { data, isLoading, isFetching, error } = useQuery<Packages, Error, Packages>({
     queryKey: queryKey,
-    queryFn: () => getPackages(kind, limit, onlyFavorite, page, parentId, showParents, textFilter, onlyShared, lastReleaseVersionDetails, versionLabel, showAllDescendants),
+    queryFn: () => getPackages(
+      kind, limit, onlyFavorite, page, parentId, showParents, textFilter, onlyShared, lastReleaseVersionDetails,
+      versionLabel, showAllDescendants, undefined, { suppressGlobalError },
+    ),
     enabled: enabled,
   })
 

@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Stack, styled, TextField, Typography } from '@mui/material'
-import { type FC, useState } from 'react'
-import { Navigate, useParams, useSearchParams } from 'react-router'
+import { type FC, useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { ButtonWithHint } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/ButtonWithHint'
@@ -8,13 +8,16 @@ import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/compone
 import { NavigationMenu, type SidebarMenu } from '@netcracker/qubership-apihub-ui-shared/components/NavigationMenu'
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import { UploadButton } from '@netcracker/qubership-apihub-ui-shared/components/UploadButton'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import {
   useExpandNavigationMenuSearchParam,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useExpandNavigationMenuSearchParam'
 import { ConfigureIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ConfigureIcon'
 
-import type { DashboardReferenceTree, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import type { DashboardDto, DashboardReferenceTree, DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import { CONFIGURATION_PAGE } from '@portal/routes'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
 import { useDashboard } from './api/useDashboard'
@@ -22,17 +25,36 @@ import { useDashboardContent } from './api/useDashboardContent'
 import { useDashboardVersion } from './api/useDashboardVersions'
 import { isMissingDashboardContent } from './dashboardErrors'
 import { DashboardSidebar } from './DashboardNavigation'
-import { getDashboardPath, parseDashboardVersion } from './dashboardPaths'
+import { getConfigurePath, getDashboardPath, parseDashboardVersion } from './dashboardPaths'
 import { DashboardReferenceEditor } from './DashboardReferenceEditor'
 import { DashboardReferenceList } from './DashboardReferences'
 import { DashboardToolbar } from './DashboardToolbar'
 import { PublishDashboardDialog } from './PublishDashboardDialog'
 import { useDashboardPublicationStatus } from './useDashboardPublicationStatus'
 
+const CONFIGURE_MENU_ITEMS: SidebarMenu[] = [
+  {
+    id: CONFIGURATION_PAGE,
+    title: 'Configuration',
+    tooltip: 'Configuration',
+    icon: <ConfigureIcon />,
+    'data-testid': 'ConfigureVersionButton',
+  },
+]
+
+type PublicationFormProps = {
+  dashboard?: DashboardDto
+  source?: DashboardVersionDto
+  direct: DashboardReferenceTree[]
+  initialJdeps: string
+}
+
 export const ConfigureDashboardPage: FC = () => {
   const { dashboardId = '' } = useParams()
   const [params] = useSearchParams()
   const from = params.get('from') ?? ''
+  const { data: dashboard } = useDashboard(dashboardId)
+  useDocumentTitle(['Configuration', from, dashboard?.name ?? dashboardId])
   const pin = parseDashboardVersion(from)?.revision ? from : ''
   const version = useDashboardVersion(dashboardId, pin)
   const tree = useDashboardContent(dashboardId, pin, 'references')
@@ -48,15 +70,22 @@ export const ConfigureDashboardPage: FC = () => {
     return <LoadingIndicator />
   }
   const direct = tree.data?.references ?? []
-  return <PublicationForm key={pin} source={version.data} direct={direct} initialJdeps={report.data?.jdeps ?? ''} />
+  return (
+    <PublicationForm
+      key={pin}
+      dashboard={dashboard}
+      source={version.data}
+      direct={direct}
+      initialJdeps={report.data?.jdeps ?? ''}
+    />
+  )
 }
 ConfigureDashboardPage.displayName = 'ConfigureDashboardPage'
 
-const PublicationForm: FC<{ source?: DashboardVersionDto; direct: DashboardReferenceTree[]; initialJdeps: string }> = (
-  { source, direct, initialJdeps },
-) => {
+const PublicationForm: FC<PublicationFormProps> = ({ dashboard, source, direct, initialJdeps }) => {
   const { dashboardId: id = '' } = useParams()
-  const { data: dashboard } = useDashboard(id)
+  const navigate = useNavigate()
+  const showSuccessNotification = useShowSuccessNotification()
   const [params, setParams] = useSearchParams()
   const buildId = params.get('buildId') || undefined
 
@@ -69,8 +98,15 @@ const PublicationForm: FC<{ source?: DashboardVersionDto; direct: DashboardRefer
   const [reading, setReading] = useState(false)
   const [expand, setExpand] = useExpandNavigationMenuSearchParam()
   const result = useDashboardPublicationStatus(id, buildId)
-  if (result.pin) {
-    return <Navigate replace to={getDashboardPath(id, result.pin)} />
+  const publishedPin = result.pin
+  useEffect(() => {
+    if (publishedPin) {
+      showSuccessNotification({ message: 'Dashboard revision has been published' })
+      navigate(getDashboardPath(id, publishedPin), { replace: true })
+    }
+  }, [id, navigate, publishedPin, showSuccessNotification])
+  if (publishedPin) {
+    return null
   }
   if (!dashboard || !getManageableVersionStatuses(dashboard).length) {
     return <Alert severity="warning">You do not have permission to publish versions.</Alert>
@@ -79,7 +115,7 @@ const PublicationForm: FC<{ source?: DashboardVersionDto; direct: DashboardRefer
   const items = [{ id: 'references', title: 'References' }, { id: 'jdeps', title: 'jdeps' }].map(item => {
     const query = new URLSearchParams(params)
     query.set('section', item.id)
-    return { ...item, url: `?${query}` }
+    return { ...item, url: `${getConfigurePath(id)}?${query}` }
   })
   const disabled = !!buildId
   const action = (
@@ -261,13 +297,3 @@ const ReportActions = styled(Box)(({ theme }) => ({
   gap: theme.spacing(2),
   flexWrap: 'wrap',
 }))
-
-const CONFIGURE_MENU_ITEMS: SidebarMenu[] = [
-  {
-    id: CONFIGURATION_PAGE,
-    title: 'Configuration',
-    tooltip: 'Configuration',
-    icon: <ConfigureIcon />,
-    'data-testid': 'ConfigureVersionButton',
-  },
-]

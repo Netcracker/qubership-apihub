@@ -1,11 +1,11 @@
-import { Stack } from '@mui/material'
+import { Stack, styled } from '@mui/material'
 import { type FC, useRef } from 'react'
 
-import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
+import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 
-import type { LibrarySearchResultDto } from '@portal/entities/libraries'
+import { CatalogItemKinds, type LibrarySearchResultDto } from '@portal/entities/libraries'
 import { getDashboardPath } from '@portal/routes/root/LibraryDashboardPage/dashboardPaths'
 import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 
@@ -40,17 +40,17 @@ export const LibrarySearchList: FC<LibrarySearchListProps> = ({
       {value.map(({ kind, libraryId, name, coordinatesKey, repository, language }) => (
         <SearchResultRowRoot key={libraryId} data-testid="SearchResultRow">
           <ResultCommonHeader
-            url={kind === 'dashboard' ? getDashboardPath(libraryId) : getLibraryPath(libraryId)}
+            url={kind === CatalogItemKinds.DASHBOARD ? getDashboardPath(libraryId) : getLibraryPath(libraryId)}
             title={name}
             parents={[]}
             searchText={searchText}
           />
-          {kind === 'dashboard'
+          {kind === CatalogItemKinds.DASHBOARD
             ? (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <DashboardMetaRow direction="row" spacing={1} alignItems="center">
                 <DashboardIcon />
                 <SearchResultMetaLine label="Library Dashboard" value={libraryId} searchText={searchText} />
-              </Stack>
+              </DashboardMetaRow>
             )
             : (
               <>
@@ -74,3 +74,5 @@ export const LibrarySearchList: FC<LibrarySearchListProps> = ({
 }
 
 LibrarySearchList.displayName = 'LibrarySearchList'
+
+const DashboardMetaRow = styled(Stack)({ minWidth: 0 })

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import {
   type AddPackageMemberPropsDto,
   type ChangePackageMemberDto,
@@ -12,9 +11,10 @@ import {
   type PackageMembersDto,
   toPackageMembers,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
-import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
+import { catalogMembersQueryKey, catalogRolesQueryKey, dashboardQueryKey, libraryQueryKey } from './catalogQueryKeys'
+import { invalidateCatalogQueries } from './invalidateCatalogQueries'
 import { useInvalidateCatalogActivity } from './useCatalogActivity'
 
 const EMPTY_MEMBERS: PackageMembers = []
@@ -45,7 +45,7 @@ export function useCatalogMembers(
   enabled = true,
 ): [PackageMembers, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<PackageMembersDto, Error, PackageMembers>({
-    queryKey: [...libraryQueryKey(catalogItemId), 'members'],
+    queryKey: catalogMembersQueryKey(catalogItemId),
     queryFn: ({ signal }) => getCatalogMembers(catalogItemId, signal),
     enabled: !!catalogItemId && enabled,
     select: value =>
@@ -168,15 +168,14 @@ export function useAddCatalogMembers(): [AddCatalogMembers, IsLoading, IsSuccess
 
 function useInvalidateCatalogAccessControl(): InvalidateCatalogAccessControl {
   const client = useQueryClient()
-  const invalidateLibrary = useInvalidateLibrary()
   const invalidateActivityHistory = useInvalidateCatalogActivity()
 
   return async catalogItemId => {
-    const queryKey = libraryQueryKey(catalogItemId)
     await Promise.all([
-      invalidateLibrary(catalogItemId),
-      client.invalidateQueries({ queryKey: [...queryKey, 'members'], refetchType: 'all' }),
-      client.invalidateQueries({ queryKey: [...queryKey, 'roles'], refetchType: 'all' }),
+      invalidateCatalogQueries(client, { queryKey: libraryQueryKey(catalogItemId), exact: true }),
+      invalidateCatalogQueries(client, { queryKey: dashboardQueryKey(catalogItemId), exact: true }),
+      invalidateCatalogQueries(client, { queryKey: catalogMembersQueryKey(catalogItemId) }),
+      invalidateCatalogQueries(client, { queryKey: catalogRolesQueryKey(catalogItemId) }),
       invalidateActivityHistory(catalogItemId),
     ])
   }

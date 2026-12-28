@@ -15,15 +15,9 @@ import {
 import type { FC, RefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
-import { useFavorPackage } from './useFavorPackage'
-import { useDisfavorPackage } from './useDisfavorPackage'
-import { useTextSearchParam } from '../useTextSearchParam'
-import { useIsFavoritesMainPage, useIsSharedMainPage, useIsWorkspacesPage } from './useMainPage'
-import { FavoriteIconButton } from './FavoriteIconButton'
-import { useUpdatingPackageKeyWritableContext } from './UpdatingPackageKeyProvider'
 import type { ColumnDef, ColumnSizingInfoState, ColumnSizingState, OnChangeFn } from '@tanstack/react-table'
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { usePagedPackages } from '../usePagedPackages'
+
 import { MAIN_PAGE_REFERER } from '@netcracker/qubership-apihub-ui-shared/entities/referer-pages-names'
 import type { Package, PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { GROUP_KIND, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
@@ -36,7 +30,6 @@ import {
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
 import { PackageKindLogo } from '@netcracker/qubership-apihub-ui-shared/components/PackageKindLogo'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
-import { PackageSettingsButton } from '@portal/components/PackageSettingsButton'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import {
@@ -54,6 +47,16 @@ import { useSuperAdminCheck } from '@netcracker/qubership-apihub-ui-shared/hooks
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
+
+import { PackageSettingsButton } from '@portal/components/PackageSettingsButton'
+
+import { useFavorPackage } from './useFavorPackage'
+import { useDisfavorPackage } from './useDisfavorPackage'
+import { useTextSearchParam } from '../useTextSearchParam'
+import { useIsFavoritesMainPage, useIsSharedMainPage, useIsWorkspacesPage } from './useMainPage'
+import { FavoriteIconButton } from './FavoriteIconButton'
+import { useUpdatingPackageKeyWritableContext } from './UpdatingPackageKeyProvider'
+import { usePagedPackages } from '../usePagedPackages'
 import { usePagedLibraries } from '../useLibraries'
 import { usePackage } from '../usePackage'
 import { LibraryRows } from './LibraryRows'
@@ -103,7 +106,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
     hasNextPage: hasNextLibraryPage,
     isFetching: isFetchingLibraries,
     fetchNextPage: fetchNextLibraryPage,
-    refetch: refetchLibraries,
+    retry: retryLibraries,
   } = usePagedLibraries({
     parentPackageId: rootPackageKey,
     includeDescendants: true,
@@ -361,7 +364,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
-              onRetry={isFetchingLibraries ? undefined : hasNextLibraryPage ? fetchNextLibraryPage : refetchLibraries}
+              onRetry={isFetchingLibraries ? undefined : retryLibraries}
               parents={rootPackage ? [rootPackage, ...libraryGroups] : libraryGroups}
             />
             {canLoadMoreLibraries && <RowSkeleton refObject={libraryPageRef}/>}

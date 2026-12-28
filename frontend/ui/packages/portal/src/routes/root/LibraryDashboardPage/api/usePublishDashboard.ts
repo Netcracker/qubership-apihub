@@ -1,23 +1,28 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
 import type { DashboardPublication } from '@portal/entities/libraryDashboards'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
+import { CatalogErrorCodes } from '../../catalog/catalogErrorCodes'
 import { getDashboardApiPath } from '../dashboardPaths'
+import { useInvalidateDashboard } from './useDashboard'
 
 type PublishDashboardResult = {
   publish: (draft: DashboardPublication) => void
+  clearError: () => void
   error: Error | null
   isLoading: boolean
 }
 
 export function usePublishDashboard(
-  id: string,
+  id: Key,
   onStart: (buildId: string) => void,
 ): PublishDashboardResult {
-  const client = useQueryClient()
-  const { mutate, isLoading, error } = useMutation<{ buildId: string }, Error, DashboardPublication>({
+  const invalidateDashboard = useInvalidateDashboard()
+  const { mutate, reset, isLoading, error } = useMutation<{ buildId: string }, Error, DashboardPublication>({
     mutationFn: body =>
       portalRequestJson<{ buildId: string }>(`${getDashboardApiPath(id)}/publish`, {
         method: 'POST',
@@ -26,11 +31,19 @@ export function usePublishDashboard(
       }, { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }),
     onSuccess: result => onStart(result.buildId),
     onError: async failure => {
-      if (failure instanceof HttpError && failure.code === '3412') {
-        await client.invalidateQueries({ queryKey: ['library-dashboard', id] })
+      if (failure instanceof HttpError && failure.code === CatalogErrorCodes.PUBLICATION_CONFLICT) {
+        await invalidateDashboard(id)
       }
     },
     retry: false,
   })
-  return { publish: mutate, isLoading: isLoading, error: error }
+  return {
+    publish: draft => {
+      reset()
+      mutate(draft)
+    },
+    clearError: reset,
+    isLoading: isLoading,
+    error: error,
+  }
 }

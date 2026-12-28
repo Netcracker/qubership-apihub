@@ -5,6 +5,29 @@ import { ErrorPage, NOT_FOUND_TITLE } from '@netcracker/qubership-apihub-ui-shar
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
 import { LoginPage } from '@netcracker/qubership-apihub-ui-shared/pages/login'
 
+import { BasePage } from '@portal/routes/root/BasePage/BasePage'
+import { MainPage } from '@portal/routes/root/MainPage/MainPage'
+import { FavoritePage } from '@portal/routes/root/MainPage/MainPageSubpages/FavoritePage'
+import { SharedPage } from '@portal/routes/root/MainPage/MainPageSubpages/SharedPage'
+import { PrivatePage } from '@portal/routes/root/MainPage/MainPageSubpages/PrivatePage/PrivatePage'
+import { WorkspacesPage } from '@portal/routes/root/MainPage/MainPageSubpages/WorkspacesPage'
+import { WorkspacePage } from '@portal/routes/root/MainPage/MainPageSubpages/WorkspacePage'
+import { GroupPage } from '@portal/routes/root/MainPage/MainPageSubpages/GroupPage'
+import { PackagePage } from '@portal/routes/root/PortalPage/PackagePage/PackagePage'
+import { PackageSettingsPage } from '@portal/routes/root/PortalPage/PackageSettingsPage/PackageSettingsPage'
+import { VersionPage } from '@portal/routes/root/PortalPage/VersionPage/VersionPage'
+import { ContractDetailPage } from '@portal/routes/root/PortalPage/VersionPage/ContractDetailPage'
+import { DocumentPreviewPage } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/DocumentPreviewPage'
+import { ChangesSummaryProvider } from '@portal/routes/root/PortalPage/VersionPage/ChangesSummaryProvider'
+import { VersionComparePage } from '@portal/routes/root/PortalPage/VersionPage/VersionComparePage/VersionComparePage'
+import {
+  OperationsComparisonPage,
+} from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/OperationsComparisonPage'
+import { GroupComparePage } from '@portal/routes/root/PortalPage/VersionPage/GroupComparePage/GroupComparePage'
+import {
+  DifferentOperationGroupsComparisonPage,
+} from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/DifferentOperationGroupsComparisonPage'
+
 import {
   API_CHANGES_PAGE,
   COMPARE_PAGE,
@@ -36,28 +59,6 @@ import {
 import { getOverviewPath, NavigationProvider } from './NavigationProvider'
 import { SettingsPage } from './root/SettingsPage/SettingsPage'
 import { ConfigurePage } from './root/PortalPage/ConfigurePage'
-import { BasePage } from '@portal/routes/root/BasePage/BasePage'
-import { MainPage } from '@portal/routes/root/MainPage/MainPage'
-import { FavoritePage } from '@portal/routes/root/MainPage/MainPageSubpages/FavoritePage'
-import { SharedPage } from '@portal/routes/root/MainPage/MainPageSubpages/SharedPage'
-import { PrivatePage } from '@portal/routes/root/MainPage/MainPageSubpages/PrivatePage/PrivatePage'
-import { WorkspacesPage } from '@portal/routes/root/MainPage/MainPageSubpages/WorkspacesPage'
-import { WorkspacePage } from '@portal/routes/root/MainPage/MainPageSubpages/WorkspacePage'
-import { GroupPage } from '@portal/routes/root/MainPage/MainPageSubpages/GroupPage'
-import { PackagePage } from '@portal/routes/root/PortalPage/PackagePage/PackagePage'
-import { PackageSettingsPage } from '@portal/routes/root/PortalPage/PackageSettingsPage/PackageSettingsPage'
-import { VersionPage } from '@portal/routes/root/PortalPage/VersionPage/VersionPage'
-import { ContractDetailPage } from '@portal/routes/root/PortalPage/VersionPage/ContractDetailPage'
-import { DocumentPreviewPage } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/DocumentPreviewPage'
-import { ChangesSummaryProvider } from '@portal/routes/root/PortalPage/VersionPage/ChangesSummaryProvider'
-import { VersionComparePage } from '@portal/routes/root/PortalPage/VersionPage/VersionComparePage/VersionComparePage'
-import {
-  OperationsComparisonPage,
-} from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/OperationsComparisonPage'
-import { GroupComparePage } from '@portal/routes/root/PortalPage/VersionPage/GroupComparePage/GroupComparePage'
-import {
-  DifferentOperationGroupsComparisonPage,
-} from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/DifferentOperationGroupsComparisonPage'
 import { ProfilePage } from './root/ProfilePage/ProfilePage'
 import { DashboardActivity, LibraryDashboardPage } from './root/LibraryDashboardPage/LibraryDashboardPage'
 import { DashboardMembers, DashboardSettings } from './root/LibraryDashboardPage/DashboardSettings'
@@ -106,10 +107,10 @@ export const router = createBrowserRouter(
           <Route path={LIBRARY_DASHBOARD_CONFIGURE_PATTERN} element={<ConfigureDashboardPage/>}/>
           <Route path={LIBRARY_DASHBOARD_ACTIVITY_PATTERN} element={<DashboardActivity/>}/>
           <Route path={LIBRARY_DASHBOARD_SETTINGS_PATTERN} element={<DashboardSettings/>}>
-            <Route index element={<Navigate replace to="general"/>}/>
             <Route path="general" element={<DashboardGeneralSettings/>}/>
             <Route path="members" element={<DashboardMembers/>}/>
             <Route path={LIBRARY_DASHBOARD_REVISIONS_PATTERN} element={<DashboardRevisionSettings/>}/>
+            <Route path="*" element={null}/>
           </Route>
           <Route path={LIBRARY_DASHBOARD_VERSION_PATTERN}>
             <Route index element={<DashboardOverview/>}/>

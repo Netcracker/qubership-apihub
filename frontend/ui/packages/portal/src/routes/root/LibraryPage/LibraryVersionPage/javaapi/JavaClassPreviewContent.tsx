@@ -28,7 +28,7 @@ type JavaClassPreviewProps =
     className: string | undefined
     javaClass: LibraryClassListItem | undefined
     navigationLinkBuilder: JavaApiNavigationLinkBuilder
-    maxWidthHeaderToolbar: number
+    maxWidthHeaderToolbar?: number
   }>
 
 type JavaClassPreviewBodyProps = Readonly<

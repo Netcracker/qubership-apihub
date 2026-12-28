@@ -8,6 +8,7 @@ import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/compone
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/components/Testable'
 import { AddUserDialog } from '@netcracker/qubership-apihub-ui-shared/components/Users/AddUserDialog'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
   type PackagePermissions,
   USER_ACCESS_MANAGEMENT_PERMISSION,
@@ -18,7 +19,7 @@ import { AddIcon } from '@netcracker/qubership-apihub-ui-shared/icons/AddIcon'
 import type { Role } from '@netcracker/qubership-apihub-ui-shared/types/roles'
 import type { User } from '@netcracker/qubership-apihub-ui-shared/types/user'
 
-import type { CatalogItemKind } from '@portal/entities/libraries'
+import { type CatalogItemKind, CatalogItemKinds } from '@portal/entities/libraries'
 import { useEventBus } from '@portal/routes/EventBusProvider'
 import {
   useShowErrorNotification,
@@ -34,6 +35,7 @@ import {
 import { UserAccessControlTable } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserAccessControlTable'
 import { UserRolesDialog } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserRolesDialog'
 import { useUsers } from '@portal/routes/root/useUsers'
+
 import {
   useAddCatalogMembers,
   useCatalogMembers,
@@ -43,11 +45,11 @@ import {
 import { useCatalogRoles } from './useCatalogRoles'
 
 type Props =
-  & { catalogItemId: string; permissions: PackagePermissions | undefined; kind: CatalogItemKind }
+  & { catalogItemId: Key; permissions: PackagePermissions | undefined; kind: CatalogItemKind }
   & TestableProps
 export const CatalogAccessControl: FC<Props> = memo<Props>(
   ({ catalogItemId, permissions: itemPermissions, kind, 'data-testid': testId }) => {
-    const resourceName = kind === 'dashboard' ? 'Library Dashboard' : 'library'
+    const resourceName = kind === CatalogItemKinds.DASHBOARD ? 'Library Dashboard' : 'library'
     const { showAddUserDialog, showUserRolesDialog } = useEventBus()
 
     const hasUserAccessManagementPermission = !!itemPermissions?.includes(USER_ACCESS_MANAGEMENT_PERMISSION)

@@ -1,6 +1,4 @@
 import { Alert, Box, Grid, styled, Typography } from '@mui/material'
-import { getCatalogError } from '@portal/routes/root/catalog/catalogErrors'
-import { getCatalogRoleLabel } from '@portal/routes/root/catalog/catalogRoleLabel'
 import { type FC, memo, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -14,6 +12,8 @@ import {
 import { PRIVATE_PACKAGE_ROLE, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 
+import { getCatalogError } from '@portal/routes/root/catalog/catalogErrors'
+import { getCatalogRoleLabel } from '@portal/routes/root/catalog/catalogRoleLabel'
 import { TitledValue } from '@portal/components/TitledValue'
 import { getGroupPath, getWorkspacePath } from '@portal/routes/NavigationProvider'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'

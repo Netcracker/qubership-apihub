@@ -6,6 +6,7 @@ import { WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/
 
 import type { MavenLibraryDto } from '@portal/entities/libraries'
 import { getGroupPath, getWorkspacePath } from '@portal/routes/NavigationProvider'
+
 import { usePackage } from '../usePackage'
 
 type LibraryBreadcrumbsProps = {

@@ -64,13 +64,34 @@ type DashboardActivityParams =
     patch_version_meta: LibraryActivityParams['delete_version']
   }
 
+export type DashboardActivityEventType = keyof DashboardActivityParams
+
+const KNOWN_DASHBOARD_ACTIVITY_EVENT_TYPES: Record<DashboardActivityEventType, true> = {
+  'create_dashboard': true,
+  'delete_dashboard': true,
+  'patch_dashboard_meta': true,
+  'publish_dashboard': true,
+  'patch_version_meta': true,
+  'delete_version': true,
+  'grant_role': true,
+  'update_role': true,
+  'delete_role': true,
+}
+
+export const DASHBOARD_ACTIVITY_EVENT_TYPES = Object.keys(
+  KNOWN_DASHBOARD_ACTIVITY_EVENT_TYPES,
+) as ReadonlyArray<DashboardActivityEventType>
+
 export type DashboardActivityItemDto = {
-  [Event in keyof DashboardActivityParams]: LibraryActivityItemBaseDto & {
-    kind: 'dashboard'
-    eventType: Event
-  } & (DashboardActivityParams[Event] extends undefined ? Readonly<{ params?: undefined }>
-    : Readonly<{ params: DashboardActivityParams[Event] }>)
-}[keyof DashboardActivityParams]
+  [Event in DashboardActivityEventType]:
+    & LibraryActivityItemBaseDto
+    & {
+      kind: 'dashboard'
+      eventType: Event
+    }
+    & (DashboardActivityParams[Event] extends undefined ? Readonly<{ params?: undefined }>
+      : Readonly<{ params: DashboardActivityParams[Event] }>)
+}[DashboardActivityEventType]
 
 export type LibraryActivityEventType = keyof LibraryActivityParams
 

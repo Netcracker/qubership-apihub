@@ -5,22 +5,21 @@ import { NavLink, useLocation } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
 
-import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { GENERAL_PAGE } from '@portal/routes'
 import { useSetBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
-
-import { getDashboardPath } from '@portal/routes/root/LibraryDashboardPage/dashboardPaths'
+import { getDashboardSettingsPath } from '@portal/routes/root/LibraryDashboardPage/dashboardPaths'
+import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 
 type LibrarySettingsButtonProps =
   & { visible?: boolean }
-  & ({ libraryId: Key; dashboardId?: never } | { dashboardId: string; libraryId?: never })
+  & ({ libraryId: Key; dashboardId?: never } | { dashboardId: Key; libraryId?: never })
 
 export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryId, dashboardId, visible = false }) => {
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
   const label = dashboardId === undefined ? 'Library' : 'Library Dashboard'
   const settingsPath = dashboardId !== undefined
-    ? `${getDashboardPath(dashboardId)}/settings/general`
+    ? getDashboardSettingsPath(dashboardId, 'general')
     : getLibrarySettingsPath(libraryId, GENERAL_PAGE)
   const rememberLocation = (): void =>
     setBackwardLocation(previous => ({ ...previous, fromLibrarySettings: { pathname, search } }))
@@ -31,7 +30,7 @@ export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryI
         <Button
           component={NavLink}
           to={settingsPath}
-          onClick={dashboardId === undefined ? rememberLocation : undefined}
+          onClick={rememberLocation}
           variant="outlined"
           sx={{ padding: theme => theme.spacing(1, 0.625), minWidth: 10 }}
           aria-label={`${label} settings`}
@@ -47,7 +46,7 @@ export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryI
     <IconButton
       component={NavLink}
       to={settingsPath}
-      onClick={dashboardId === undefined ? rememberLocation : undefined}
+      onClick={rememberLocation}
       className="hoverable"
       sx={{ visibility: 'hidden', ml: 0.625 }}
       size="small"

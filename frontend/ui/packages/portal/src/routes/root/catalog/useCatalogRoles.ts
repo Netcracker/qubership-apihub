@@ -5,14 +5,15 @@ import { toRoles } from '@netcracker/qubership-apihub-ui-shared/hooks/user-roles
 import type { Roles, RolesDto } from '@netcracker/qubership-apihub-ui-shared/types/roles'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
+import { catalogRolesQueryKey } from './catalogQueryKeys'
 
 const EMPTY_ROLES: Roles = []
 
 export function useCatalogRoles(catalogItemId: Key, enabled = true): [Roles, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<RolesDto, Error, Roles>({
-    queryKey: [...libraryQueryKey(catalogItemId), 'roles'],
+    queryKey: catalogRolesQueryKey(catalogItemId),
     queryFn: ({ signal }) => getCatalogRoles(catalogItemId, signal),
     select: toRoles,
     enabled: !!catalogItemId && enabled,

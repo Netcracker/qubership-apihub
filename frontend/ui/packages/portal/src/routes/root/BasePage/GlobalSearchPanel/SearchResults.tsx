@@ -252,9 +252,9 @@ export const SearchResults: FC = memo(() => {
               isLoading={librariesSearch.isLoading}
               error={librariesSearch.error}
               onRetry={() => retryLibrarySearch(librariesSearch, hasLibraries)}
-              workspaceMessage="Select a workspace in Filters to search libraries"
+              workspaceMessage="Select a workspace in Filters to search libraries and dashboards"
               workspaceTestId="SelectWorkspaceForLibrariesPlaceholder"
-              emptyMessage="No libraries to display"
+              emptyMessage="No libraries or dashboards to display"
               emptyTestId="NoLibrariesPlaceholder"
             >
               <LibrarySearchList

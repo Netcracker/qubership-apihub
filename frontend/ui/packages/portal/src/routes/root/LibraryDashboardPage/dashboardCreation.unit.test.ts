@@ -1,5 +1,7 @@
 import { toDashboardCreate } from './dashboardCreation'
 
+beforeEach(() => jest.clearAllMocks())
+
 // The package form supplies parentGroup and visibility but the dashboard service expects a parent ID and default role.
 test('maps the selected group and private visibility without package fields', () => {
   expect(

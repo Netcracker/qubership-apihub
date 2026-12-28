@@ -1,10 +1,14 @@
 import { portalRequestJson } from '@portal/utils/requests'
+
 import { getDashboardVersions } from './api/useDashboardVersions'
-jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
 import { findPublishedRevision, getDashboardPublication } from './dashboardPublication'
 
+jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
+
+beforeEach(() => jest.clearAllMocks())
+
 const reference = { libraryId: 'w.lib', version: '1.0' }
-const draft = { version: 'release+1', status: 'draft', references: [reference], labels: '', jdeps: '  ' } as const
+const draft = { version: 'release+1', status: 'draft', references: [reference], labels: [], jdeps: '  ' } as const
 
 // Optional reports must be omitted because the service rejects blank input.
 test('sends a bare version and only direct references', () => {
@@ -38,10 +42,38 @@ test.each([
 })
 
 // A decoded reference can violate the single-ID TypeScript union.
-test('rejects a reference carrying both IDs', () => {
+test.each(['other', ''])('rejects a reference carrying both IDs when the dashboard ID is %j', dashboardId => {
   const invalid = { ...reference }
-  Object.assign(invalid, { dashboardId: 'other' })
-  expect(() => getDashboardPublication('w.d', { ...draft, references: [invalid] })).toThrow()
+  Object.assign(invalid, { dashboardId: dashboardId })
+  expect(() => getDashboardPublication('w.d', { ...draft, references: [invalid] }))
+    .toThrow('Select one item and version per reference.')
+})
+
+test.each([
+  { references: [reference, { libraryId: ' w.lib ', version: '2.0' }] },
+  { references: [{ dashboardId: ' w.d', version: 'v@1' }] },
+])('checks trimmed IDs for duplicates and self-reference in %j', fields => {
+  expect(() => getDashboardPublication('w.d', { ...draft, ...fields }))
+    .toThrow('Remove duplicate references and references to this dashboard.')
+})
+
+test('trims reference IDs, reference versions, and the previous version', () => {
+  const publication = getDashboardPublication('w.d', {
+    ...draft,
+    previousVersion: ' earlier@1 ',
+    references: [{ libraryId: ' w.lib ', version: ' 1.0 ' }, { dashboardId: ' w.child ', version: ' v@2 ' }],
+  })
+  expect(publication.previousVersion).toBe('earlier@1')
+  expect(publication.references).toEqual([reference, { dashboardId: 'w.child', version: 'v@2' }])
+})
+
+test('omits a whitespace-only previous version', () => {
+  expect(getDashboardPublication('w.d', { ...draft, previousVersion: '   ' })).not.toHaveProperty('previousVersion')
+})
+
+test('keeps commas within a label and drops blank labels', () => {
+  expect(getDashboardPublication('w.d', { ...draft, labels: ['a,b', '  release  ', ''] }).labels)
+    .toEqual(['a,b', 'release'])
 })
 
 // An empty list is valid, whereas a missing list is not.

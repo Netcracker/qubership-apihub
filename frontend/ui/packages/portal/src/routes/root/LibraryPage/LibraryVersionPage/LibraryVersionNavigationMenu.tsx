@@ -10,6 +10,7 @@ import { ServicesIcon } from '@netcracker/qubership-apihub-ui-shared/icons/Servi
 import { API_CHANGES_PAGE, CONTRACTS_PAGE, OVERVIEW_PAGE } from '@portal/routes'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
 import { API_CHANGES_NO_PREVIOUS_VERSION_TOOLTIP } from '@portal/routes/root/PortalPage/VersionPage/VersionTabApiTypes/buildVersionTabsApiTypesState'
+
 import { getPreviousLibraryVersion, setPreviousLibraryVersion } from './javaapi/javaApi'
 import { getLibraryVersionPath } from './libraryVersion'
 

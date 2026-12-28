@@ -12,21 +12,28 @@ import {
   TableRow,
   Tooltip,
 } from '@mui/material'
+import { type FC, Fragment } from 'react'
+import { Link as RouterLink, useOutletContext } from 'react-router'
+
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 import { LayersIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LayersIcon'
+
 import type { DashboardReferenceTree, DashboardVersionDto } from '@portal/entities/libraryDashboards'
-import { type FC, Fragment } from 'react'
-import { Link as RouterLink, useOutletContext } from 'react-router'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getLibraryVersionPath } from '../LibraryPage/LibraryVersionPage/libraryVersion'
+import { useDashboard } from './api/useDashboard'
 import { useDashboardContent } from './api/useDashboardContent'
 import { getDashboardPath } from './dashboardPaths'
 
 export const DashboardReferences: FC = () => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
+  const { data: dashboard } = useDashboard(dashboardId)
+  useDocumentTitle(['References', version, dashboard?.name ?? dashboardId])
   const { data, error, isInitialLoading } = useDashboardContent(dashboardId, version, 'references')
   if (isInitialLoading) {
     return <LoadingIndicator />
@@ -53,7 +60,7 @@ export const DashboardReferenceList: FC<ReferenceListProps> = ({ nodes, onRemove
       <Table stickyHeader>
         <TableHead>
           <TableRow>
-            <TableCell>Name / ID</TableCell>
+            <TableCell>Library or Dashboard ID</TableCell>
             <TableCell>Version</TableCell>
             {onRemove && <TableCell align="right">Actions</TableCell>}
           </TableRow>
@@ -78,7 +85,7 @@ const ReferenceRows: FC<ReferenceListProps & { depth: number }> = ({ nodes, dept
         <Fragment key={JSON.stringify([id, node.version])}>
           <TableRow hover>
             <TableCell>
-              <ReferenceName depth={depth}>
+              <ReferenceName $depth={depth}>
                 {node.dashboardId ? <DashboardIcon /> : <LayersIcon />}
                 <Link component={RouterLink} to={to}>{id}</Link>
               </ReferenceName>
@@ -107,6 +114,6 @@ const ReferenceRows: FC<ReferenceListProps & { depth: number }> = ({ nodes, dept
   </>
 )
 ReferenceRows.displayName = 'ReferenceRows'
-const ReferenceName = styled(Box, { shouldForwardProp: prop => prop !== 'depth' })<{ depth: number }>((
-  { theme, depth },
-) => ({ display: 'flex', alignItems: 'center', gap: theme.spacing(1), paddingLeft: theme.spacing(depth * 3) }))
+const ReferenceName = styled(Box, { shouldForwardProp: prop => prop !== '$depth' })<{ $depth: number }>((
+  { theme, $depth },
+) => ({ display: 'flex', alignItems: 'center', gap: theme.spacing(1), paddingLeft: theme.spacing($depth * 3) }))

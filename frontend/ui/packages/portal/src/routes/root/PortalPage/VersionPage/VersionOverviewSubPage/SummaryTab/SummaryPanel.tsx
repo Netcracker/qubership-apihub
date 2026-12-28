@@ -6,6 +6,8 @@ import type { TestableProps } from '@netcracker/qubership-apihub-ui-shared/compo
 
 import { SUMMARY_METRIC_LABEL_VARIANT_EMPHASIZED, type SummaryMetricLabelVariant } from './entities'
 
+const METRIC_VALUE_VARIANT_MAPPING = { body2: 'div' }
+
 /**
  * Children of {@link ContractsSummary} grid. Column layout:
  * numbers label (1) | numbers value (2) | gap (3) | validations label (4) | validations value (5)
@@ -50,7 +52,7 @@ const NumbersMetricRow: FC<{ metric: SummaryMetric }> = memo(({ metric }) => {
       <NumbersMetricLabel variant="subtitle2" data-testid={testIds.label}>
         {metric.label}
       </NumbersMetricLabel>
-      <NumbersMetricValue variant="body2" variantMapping={{ body2: 'div' }} data-testid={testIds.value}>
+      <NumbersMetricValue variant="body2" variantMapping={METRIC_VALUE_VARIANT_MAPPING} data-testid={testIds.value}>
         {metric.value}
       </NumbersMetricValue>
     </>
@@ -69,7 +71,7 @@ const ValidationsMetricRow: FC<{ metric: SummaryMetric }> = memo(({ metric }) =>
       <Label variant={isEmphasized ? 'body2' : 'subtitle2'} data-testid={testIds.label}>
         {metric.label}
       </Label>
-      <ValidationsMetricValue variant="body2" variantMapping={{ body2: 'div' }} data-testid={testIds.value}>
+      <ValidationsMetricValue variant="body2" variantMapping={METRIC_VALUE_VARIANT_MAPPING} data-testid={testIds.value}>
         {metric.value}
       </ValidationsMetricValue>
     </>

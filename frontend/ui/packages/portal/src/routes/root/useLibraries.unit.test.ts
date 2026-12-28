@@ -1,29 +1,110 @@
-import { type UseInfiniteQueryOptions, useQuery, type UseQueryOptions } from '@tanstack/react-query'
-import { createElement } from 'react'
+import {
+  QueryClient,
+  QueryObserver,
+  type UseInfiniteQueryOptions,
+  useQuery,
+  type UseQueryOptions,
+} from '@tanstack/react-query'
+import { createElement, useRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import type { CatalogItemsDto } from '@portal/entities/libraries'
+
 import { useLibraries, usePagedLibraries } from './useLibraries'
 
 const mockCatalogQuery = jest.fn<object, [UseInfiniteQueryOptions<CatalogItemsDto['items'], Error>]>(() => ({}))
 
 jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
   useQuery: jest.fn(),
   useInfiniteQuery: (options: UseInfiniteQueryOptions<CatalogItemsDto['items'], Error>) => mockCatalogQuery(options),
 }))
 
-beforeEach(() => {
-  mockCatalogQuery.mockClear()
-})
-jest.mock('@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions', () => ({ useLibrariesBackendEnabled: () => true }))
+jest.mock('react', () => ({
+  ...jest.requireActual('react'),
+  useRef: jest.fn(),
+}))
+jest.mock(
+  '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions',
+  () => ({ useLibrariesBackendEnabled: () => true }),
+)
 jest.mock('./usePackages', () => ({ PACKAGES_QUERY_KEY: 'packages' }))
 jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   handleAuthentication: jest.fn(),
   isTokenRefreshed: () => false,
 }))
+
+beforeEach(() => {
+  mockCatalogQuery.mockReset().mockReturnValue({})
+  jest.mocked(useQuery).mockReset().mockReturnValue({} as ReturnType<typeof useQuery>)
+  jest.mocked(useRef).mockReset().mockImplementation(jest.requireActual<{ useRef: typeof useRef }>('react').useRef)
+})
+
+test('retries the failed dashboard first page without advancing libraries', () => {
+  const retryDashboards = jest.fn()
+  const fetchNextLibraries = jest.fn()
+  const refetchLibraries = jest.fn()
+  mockCatalogQuery
+    .mockReturnValueOnce({ error: new Error('Dashboard request failed'), refetch: retryDashboards })
+    .mockReturnValueOnce({ hasNextPage: true, fetchNextPage: fetchNextLibraries, refetch: refetchLibraries })
+
+  renderPagedLibraries().retry()
+
+  expect(retryDashboards).toHaveBeenCalledTimes(1)
+  expect(fetchNextLibraries).not.toHaveBeenCalled()
+  expect(refetchLibraries).not.toHaveBeenCalled()
+})
+
+test('retries only the failed library next page', () => {
+  const fetchNextLibraries = jest.fn().mockResolvedValue(undefined)
+  const fetchNextDashboards = jest.fn().mockResolvedValue(undefined)
+  const refetchLibraries = jest.fn()
+  const refetchDashboards = jest.fn()
+  const dashboards = { hasNextPage: true, fetchNextPage: fetchNextDashboards, refetch: refetchDashboards }
+  const libraries = { hasNextPage: true, fetchNextPage: fetchNextLibraries, refetch: refetchLibraries }
+  const dashboardPaging = { current: false }
+  const libraryPaging = { current: false }
+  const renderQueries = (error?: Error): ReturnType<typeof usePagedLibraries> => {
+    jest.mocked(useRef).mockReturnValueOnce(dashboardPaging).mockReturnValueOnce(libraryPaging)
+    mockCatalogQuery.mockReturnValueOnce(dashboards).mockReturnValueOnce({ ...libraries, error: error })
+    return renderPagedLibraries()
+  }
+
+  renderQueries().fetchNextPage()
+  fetchNextLibraries.mockClear()
+  fetchNextDashboards.mockClear()
+  renderQueries(new Error('Library page request failed')).retry()
+
+  expect(fetchNextLibraries).toHaveBeenCalledTimes(1)
+  expect(fetchNextLibraries).toHaveBeenCalledWith({ cancelRefetch: false })
+  expect(fetchNextDashboards).not.toHaveBeenCalled()
+  expect(refetchLibraries).not.toHaveBeenCalled()
+  expect(refetchDashboards).not.toHaveBeenCalled()
+})
+
+test('disables dashboard requests for library-only consumers', () => {
+  const client = new QueryClient()
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ items: [] }))
+  renderToStaticMarkup(createElement(() => {
+    useLibraries({ parentPackageId: 'w', includeDashboards: false })
+    return null
+  }))
+  const [[options]] = jest.mocked(useQuery).mock.calls
+  const dashboardOptions = options as UseQueryOptions
+  const dashboardQuery = new QueryObserver(client, dashboardOptions)
+  const unsubscribe = dashboardQuery.subscribe(() => undefined)
+  try {
+    expect(dashboardOptions).toMatchObject({ enabled: false })
+    expect(fetchMock).not.toHaveBeenCalled()
+  } finally {
+    unsubscribe()
+    fetchMock.mockRestore()
+    client.clear()
+  }
+})
 
 test('updates groups without changing the libraries query key', () => {
   const originalGroups = [{ key: 'w.group', name: 'Original' }] as Package[]
@@ -77,11 +158,13 @@ test('loads descendant libraries in a single scoped request even when group name
     }))
     const [options] = mockCatalogQuery.mock.calls.at(-1)!
     expect(options.enabled).toBe(true)
-    await expect(options.queryFn?.({
-      queryKey: [],
-      signal: new AbortController().signal,
-      meta: undefined,
-    })).resolves.toEqual(items)
+    await expect(
+      options.queryFn?.({
+        queryKey: [],
+        signal: new AbortController().signal,
+        meta: undefined,
+      }),
+    ).resolves.toEqual(items)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost')
     expect(url.pathname).toBe('/libraries-backend/api/v1/catalog')
@@ -102,7 +185,9 @@ test('continues through 100 full descendant pages and stops at the empty page', 
       return null
     }))
     const [[options]] = mockCatalogQuery.mock.calls
-    const fullPage = Array<CatalogItemsDto['items'][number]>(100).fill({ kind: 'dashboard' } as CatalogItemsDto['items'][number])
+    const fullPage = Array<CatalogItemsDto['items'][number]>(100).fill(
+      { kind: 'dashboard' } as CatalogItemsDto['items'][number],
+    )
     const pages = Array(100).fill(fullPage)
     const nextPage = options.getNextPageParam?.(fullPage, pages)
     expect(nextPage).toBe(100)
@@ -181,3 +266,12 @@ test.each([404, 500])('keeps a libraries %s response inline without dispatching 
     }
   }
 })
+
+function renderPagedLibraries(): ReturnType<typeof usePagedLibraries> {
+  let result!: ReturnType<typeof usePagedLibraries>
+  renderToStaticMarkup(createElement(() => {
+    result = usePagedLibraries({ parentPackageId: 'w' })
+    return null
+  }))
+  return result
+}

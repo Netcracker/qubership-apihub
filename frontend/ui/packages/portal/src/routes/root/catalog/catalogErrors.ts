@@ -1,24 +1,31 @@
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { CatalogErrorCodes } from './catalogErrorCodes'
+
+type CatalogErrorEndpoint = 'metadata' | 'comparison' | 'jdeps' | 'class'
+
 export function getCatalogError(
   error: Error,
-  endpoint: 'metadata' | 'comparison' | 'jdeps' | 'class' = 'metadata',
+  endpoint: CatalogErrorEndpoint = 'metadata',
 ): string {
   if (!(error instanceof HttpError)) {
     return error.message
   }
   switch (error.code) {
-    case '3004':
+    case CatalogErrorCodes.CATALOG_ID_CONFLICT:
       return 'This catalog ID is already in use. Choose another alias.'
-    case '3402':
+    case CatalogErrorCodes.DEPENDENCIES_UNAVAILABLE:
       return 'Some dependencies are unavailable.'
-    case '3410':
+    case CatalogErrorCodes.REVISION_UNAVAILABLE:
       return 'This revision is unavailable. Select another revision.'
-    case '3411':
+    case CatalogErrorCodes.ITEM_REFERENCED:
       return 'This item is referenced by a dashboard or pending publication. Remove the reference before deleting it.'
-    case '3412':
+    case CatalogErrorCodes.PUBLICATION_CONFLICT:
       return 'The dashboard changed during publication. Review the latest revisions and retry.'
-    case '3413':
+    case CatalogErrorCodes.CONTENT_MISSING:
+      if (error.status !== 404) {
+        break
+      }
       if (endpoint === 'comparison') {
         return 'No comparison for this revision.'
       }

@@ -1,67 +1,83 @@
-import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import { portalRequestJson } from '@portal/utils/requests'
-import { getRevisionPatch, writeRevision } from './useDashboardRevisionMutations'
-import { getDashboardVersions } from './useDashboardVersions'
 
-jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
-  ...jest.requireActual('@netcracker/qubership-apihub-ui-shared/utils/security'),
-  handleAuthentication: jest.fn(),
+import {
+  getDashboardVersions,
+  getDashboardVersionsPage,
+  getLatestDashboardVersion,
+  useDashboardVersion,
+  useDashboardVersionPages,
+} from './useDashboardVersions'
+
+type VersionQuery = { queryFn: (context: { signal: AbortSignal }) => Promise<unknown> }
+const mockQuery = jest.fn<object, [VersionQuery]>(() => ({}))
+type VersionPageQuery = {
+  getNextPageParam: (lastPage: readonly unknown[], pages: readonly (readonly unknown[])[]) => number | undefined
+}
+const mockInfiniteQuery = jest.fn<object, [VersionPageQuery]>(() => ({}))
+
+jest.mock('@tanstack/react-query', () => ({
+  useInfiniteQuery: (options: VersionPageQuery) => mockInfiniteQuery(options),
+  useQuery: (options: VersionQuery) => mockQuery(options),
 }))
 
 jest.mock('@portal/utils/requests', () => ({
-  ...jest.requireActual('@portal/utils/requests'),
+  LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
   portalRequestJson: jest.fn(),
 }))
 
 const request = jest.mocked(portalRequestJson)
 
-// Each chip is a single label even when its text contains a comma.
-test('keeps punctuation within a revision label', () => {
-  expect(getRevisionPatch({ status: 'draft' }, 'draft', ['a,b'])).toEqual({ labels: ['a,b'] })
-})
+beforeEach(() => jest.clearAllMocks())
 
-// An explicit empty list clears labels without changing status.
-test('patches only dirty metadata on the selected revision', async () => {
-  const patch = getRevisionPatch({ status: 'draft', labels: ['old'] }, 'draft', [])
-  expect(patch).toEqual({ labels: [] })
-  request.mockResolvedValueOnce({})
-  await writeRevision('d', 'a+b@2', patch)
-  expect(request.mock.calls.at(-1)?.slice(0, 2)).toEqual([
-    '/dashboards/d/versions/a%2Bb%402',
-    expect.objectContaining({ method: 'PATCH', body: '{"labels":[]}' }),
+test('requests a single version page with the status and text filters', async () => {
+  request.mockResolvedValueOnce({ versions: [{ version: 'v@1', labels: null }] })
+    .mockResolvedValueOnce({ versions: null })
+  const filters = { status: 'draft', textFilter: 'a+b' } as const
+  const { signal } = new AbortController()
+
+  await expect(getDashboardVersionsPage('d', filters, 0, signal)).resolves.toEqual([{ version: 'v@1', labels: [] }])
+  await expect(getDashboardVersionsPage('d', filters, 1, signal)).resolves.toEqual([])
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    '/dashboards/d/versions?limit=100&page=0&status=draft&textFilter=a%2Bb',
+    '/dashboards/d/versions?limit=100&page=1&status=draft&textFilter=a%2Bb',
   ])
+  expect(request.mock.calls[1][3]).toBe(signal)
 })
 
-// A failed write must leave the current draft and revision available for retry.
-test('preserves delete and patch conflicts and rejects bare names', async () => {
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-    new Response(JSON.stringify({ code: '3411', message: 'Referenced' }), {
-      status: 409,
-      headers: { 'Content-Type': 'application/json' },
-    }),
+test('continues loading versions after a full page and stops after a short page', () => {
+  renderToStaticMarkup(createElement(() => {
+    useDashboardVersionPages('d')
+    return null
+  }))
+  const [[{ getNextPageParam }]] = mockInfiniteQuery.mock.calls
+  const full = Array(100).fill({ version: 'v@1' })
+
+  expect(getNextPageParam(full, [full])).toBe(1)
+  expect(getNextPageParam(full, [full, full])).toBe(2)
+  expect(getNextPageParam([], [full, []])).toBeUndefined()
+})
+
+test('loads the latest dashboard version with a single request', async () => {
+  request.mockResolvedValueOnce({ versions: [{ version: 'v@2', labels: null }] })
+  const { signal } = new AbortController()
+
+  await expect(getLatestDashboardVersion('d', signal)).resolves.toEqual({ version: 'v@2', labels: [] })
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request).toHaveBeenCalledWith(
+    '/dashboards/d/versions?limit=1&page=0',
+    { method: 'GET' },
+    expect.objectContaining({ suppressGlobalError: true }),
+    signal,
   )
-  const dispatch = jest.fn()
-  const originalDispatch = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent')
-  Object.defineProperty(globalThis, 'dispatchEvent', { configurable: true, value: dispatch })
-  try {
-    await expect(writeRevision('d', 'v@1')).rejects.toMatchObject({ code: '3411', status: 409 })
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/libraries-backend/api/v1/dashboards/d/versions/v%401',
-      expect.objectContaining({ method: 'DELETE' }),
-    )
-    expect(dispatch.mock.calls.filter(([event]) => event.type === FETCH_ERROR_EVENT)).toEqual([])
-  } finally {
-    if (originalDispatch) {
-      Object.defineProperty(globalThis, 'dispatchEvent', originalDispatch)
-    } else {
-      Reflect.deleteProperty(globalThis, 'dispatchEvent')
-    }
-    fetchMock.mockRestore()
-  }
-  request.mockRejectedValueOnce({ code: '3412' })
-  await expect(writeRevision('d', 'v@1', { status: 'draft' })).rejects.toMatchObject({ code: '3412' })
-  await expect(writeRevision('d', 'v')).rejects.toThrow()
+})
+
+test('returns no latest dashboard version when the version list is null', async () => {
+  request.mockResolvedValueOnce({ versions: null })
+
+  await expect(getLatestDashboardVersion('d')).resolves.toBeUndefined()
 })
 
 // A full page requires another request even when all labels are null.
@@ -81,4 +97,25 @@ test('loads revisions and preserves missing revision errors', async () => {
   expect(await getDashboardVersions('d', { name: 'a+b' })).toMatchObject([{ version: 'a+b@2' }])
   expect(request.mock.calls.at(-1)?.[0]).toBe('/dashboards/d/versions/a%2Bb/revisions?limit=100&page=0')
   await expect(getDashboardVersions('d', { name: 'a+b' })).rejects.toMatchObject({ code: '3410' })
+})
+
+test.each(
+  [
+    [{ versions: null }, {}],
+    [{ revisions: null }, { name: 'v' }],
+  ] as const,
+)('treats %j as an empty page', async (response, filters) => {
+  request.mockResolvedValueOnce(response)
+  await expect(getDashboardVersions('d', filters)).resolves.toEqual([])
+})
+
+test('normalizes null labels on a single dashboard version', async () => {
+  request.mockResolvedValueOnce({ version: 'v@1', labels: null })
+  renderToStaticMarkup(createElement(() => {
+    useDashboardVersion('d', 'v@1')
+    return null
+  }))
+  const [[{ queryFn }]] = mockQuery.mock.calls
+
+  await expect(queryFn({ signal: new AbortController().signal })).resolves.toEqual({ version: 'v@1', labels: [] })
 })

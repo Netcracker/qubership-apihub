@@ -180,7 +180,11 @@ describe.each([
     ] as const,
   )('requests workspace selection when the workspace is %s', (_case, value) => {
     mockWorkspace = value
-    expect(renderToStaticMarkup(createElement(SearchResults))).toContain(workspace)
+    const markup = renderToStaticMarkup(createElement(SearchResults))
+    expect(markup).toContain(workspace)
+    if (tab === PACKAGES_TAB) {
+      expect(markup).toContain('Select a workspace in Filters to search libraries and dashboards')
+    }
   })
 
   test('shows request errors before workspace selection', () => {
@@ -255,7 +259,9 @@ describe.each([
     jest.mocked(useGlobalSearchText).mockReturnValue('   ')
     const markup = renderToStaticMarkup(createElement(SearchResults))
     expect(markup).toContain(empty)
-    expect(markup).toContain(tab === PACKAGES_TAB ? 'No libraries to display' : 'No API Reference to display')
+    expect(markup).toContain(
+      tab === PACKAGES_TAB ? 'No libraries or dashboards to display' : 'No API Reference to display',
+    )
   })
 })
 

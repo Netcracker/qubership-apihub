@@ -3,17 +3,19 @@ import { Alert, Box, styled, Typography } from '@mui/material'
 import { type FC, useMemo, useState } from 'react'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import { ActivityListContent } from '@portal/components/ActivityList/ActivityListBody'
 import { ActivityListItemContent } from '@portal/components/ActivityList/ActivityListItemContent'
 import type { CatalogItemKind } from '@portal/entities/libraries'
 import type { CatalogActivityItemDto, LibraryActivityType } from '@portal/entities/libraryActivities'
 import type { ActivityMessage } from '@portal/utils/activities'
+
 import { CatalogActivityFilters } from './CatalogActivityFilters'
 import { useCatalogActivity } from './useCatalogActivity'
 
 export const CatalogActivityList: FC<
-  { catalogItemId: string; kind: CatalogItemKind; getMessage: (item: CatalogActivityItemDto) => ActivityMessage }
+  { catalogItemId: Key; kind: CatalogItemKind; getMessage: (item: CatalogActivityItemDto) => ActivityMessage }
 > = ({ catalogItemId, kind, getMessage }) => {
   const [textFilter, setTextFilter] = useState('')
   const [types, setTypes] = useState<ReadonlyArray<LibraryActivityType>>([])
@@ -35,7 +37,7 @@ export const CatalogActivityList: FC<
         <ActivityHeader>
           <Typography variant="inherit">Activity History</Typography>
           <CatalogActivityFilters
-            dashboard={kind === 'dashboard'}
+            kind={kind}
             textFilter={textFilter}
             types={types}
             onChangeText={setTextFilter}

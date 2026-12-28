@@ -8,8 +8,13 @@ import {
   Grid,
   MenuItem,
   Stack,
+  styled,
   TextField,
+  Typography,
 } from '@mui/material'
+import { type FC, type FormEvent, useState } from 'react'
+import { useNavigate, useOutletContext } from 'react-router'
+
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { ButtonWithHint } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/ButtonWithHint'
 import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'
@@ -17,13 +22,15 @@ import {
   CREATE_AND_UPDATE_PACKAGE_PERMISSION,
   DELETE_PACKAGE_PERMISSION,
 } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
-import { PRIVATE_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { PRIVATE_PACKAGE_ROLE, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
+
 import { TitledValue } from '@portal/components/TitledValue'
 import type { DashboardDto } from '@portal/entities/libraryDashboards'
 import { getGroupPath, getWorkspacePath } from '@portal/routes/NavigationProvider'
-import { type FC, useState } from 'react'
-import { Navigate, useOutletContext } from 'react-router'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getCatalogRoleLabel } from '../catalog/catalogRoleLabel'
 import { useCatalogRoles } from '../catalog/useCatalogRoles'
@@ -33,7 +40,10 @@ import { useDashboardMutations } from './api/useDashboardMutations'
 
 export const DashboardGeneralSettings: FC = () => {
   const dashboard = useOutletContext<DashboardDto>()
-  const { save, remove, deleted, error, isLoading } = useDashboardMutations(dashboard.dashboardId)
+  useDocumentTitle(['General Settings', dashboard.name])
+  const navigate = useNavigate()
+  const showSuccessNotification = useShowSuccessNotification()
+  const { save, remove, clearError, error, isLoading } = useDashboardMutations(dashboard.dashboardId)
   const [editing, setEditing] = useState(false)
   const [parent] = usePackage({ packageKey: dashboard.parentPackageId })
   const [name, setName] = useState(dashboard.name)
@@ -41,7 +51,7 @@ export const DashboardGeneralSettings: FC = () => {
   const [role, setRole] = useState(dashboard.defaultRole)
   const [confirmation, setConfirmation] = useState<string>()
   const canEdit = hasLibraryPermission(dashboard, CREATE_AND_UPDATE_PACKAGE_PERMISSION)
-  const disabled = deleted || isLoading || !canEdit
+  const disabled = isLoading || !canEdit
   const [roles, rolesLoading, rolesError] = useCatalogRoles(dashboard.dashboardId, editing && !disabled)
   const patch = {
     ...(name.trim() !== dashboard.name && { name: name.trim() }),
@@ -50,28 +60,45 @@ export const DashboardGeneralSettings: FC = () => {
   }
 
   const canDelete = hasLibraryPermission(dashboard, DELETE_PACKAGE_PERMISSION)
-  const parentId = dashboard.parentPackageId
-  if (deleted) {
-    return (
-      <Navigate
-        replace
-        to={parentId.includes('.')
-          ? getGroupPath({ groupKey: parentId })
-          : getWorkspacePath({ workspaceKey: parentId })}
-      />
-    )
+  const submitDelete = (event?: FormEvent): void => {
+    event?.preventDefault()
+    if (isLoading || !canDelete || confirmation !== dashboard.name) {
+      return
+    }
+    setConfirmation(undefined)
+    remove(() => {
+      const target = parent
+        ? (parent.kind === WORKSPACE_KIND
+          ? getWorkspacePath({ workspaceKey: parent.key })
+          : getGroupPath({ groupKey: parent.key }))
+        : '/portal'
+      showSuccessNotification({ message: 'Library dashboard has been deleted' })
+      navigate(target, { replace: true })
+    })
   }
   const actions = editing
     ? (
       <Stack direction="row" spacing={2}>
-        <Button variant="outlined" disabled={isLoading} onClick={() => setEditing(false)} data-testid="CancelButton">
+        <Button
+          variant="outlined"
+          disabled={isLoading}
+          onClick={() => {
+            clearError()
+            setEditing(false)
+          }}
+          data-testid="CancelButton"
+        >
           Cancel
         </Button>
         <LoadingButton
           variant="contained"
           loading={isLoading}
           disabled={disabled || !name.trim() || !Object.keys(patch).length}
-          onClick={() => save(patch, () => setEditing(false))}
+          onClick={() =>
+            save(patch, () => {
+              setEditing(false)
+              showSuccessNotification({ message: 'Library dashboard has been updated' })
+            })}
           data-testid="SaveButton"
         >
           Save
@@ -87,6 +114,7 @@ export const DashboardGeneralSettings: FC = () => {
           disableHint={canEdit}
           hint="You do not have permission to edit the dashboard"
           onClick={() => {
+            clearError()
             setName(dashboard.name)
             setDescription(dashboard.description ?? '')
             setRole(dashboard.defaultRole)
@@ -102,7 +130,10 @@ export const DashboardGeneralSettings: FC = () => {
           disabled={!canDelete || isLoading}
           disableHint={canDelete}
           hint="You do not have permission to delete the dashboard"
-          onClick={() => setConfirmation('')}
+          onClick={() => {
+            clearError()
+            setConfirmation('')
+          }}
           data-testid="DeleteButton"
         />
       </Stack>
@@ -181,17 +212,23 @@ export const DashboardGeneralSettings: FC = () => {
                   <TitledValue title="Alias" value={dashboard.alias} />
                 </Grid>
                 <Grid item xs={12} md={6}>
-                  <TitledValue title="Parent Group" value={parent?.name ?? dashboard.parentPackageId} />
-                </Grid>
-                <Grid item xs={12} md={6}>
                   <TitledValue title="Default Role" value={getCatalogRoleLabel(dashboard.defaultRole)} />
                 </Grid>
+                <Grid item xs={12} md={6}>
+                  <TitledValue title="Parent Group" value={parent?.name ?? dashboard.parentPackageId} />
+                </Grid>
                 <Grid item xs={12} md={12}>
-                  <TitledValue title="Description" value={dashboard.description || '—'} />
+                  <Typography variant="subtitle2">Description</Typography>
+                  <Description variant="body2">{dashboard.description || '—'}</Description>
                 </Grid>
               </Grid>
             )}
-          <DialogForm width="440px" open={confirmation !== undefined} onClose={() => setConfirmation(undefined)}>
+          <DialogForm
+            width="440px"
+            open={confirmation !== undefined}
+            onClose={() => setConfirmation(undefined)}
+            onSubmit={submitDelete}
+          >
             <DialogTitle>Delete Library Dashboard</DialogTitle>
             <DialogContent>
               <TextField
@@ -208,11 +245,8 @@ export const DashboardGeneralSettings: FC = () => {
               <Button
                 variant="contained"
                 color="error"
-                disabled={confirmation !== dashboard.name}
-                onClick={() => {
-                  setConfirmation(undefined)
-                  remove()
-                }}
+                disabled={!canDelete || isLoading || confirmation !== dashboard.name}
+                type="submit"
                 data-testid="ConfirmDeleteButton"
               >
                 Delete
@@ -228,3 +262,5 @@ export const DashboardGeneralSettings: FC = () => {
   )
 }
 DashboardGeneralSettings.displayName = 'DashboardGeneralSettings'
+
+const Description = styled(Typography)({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' })

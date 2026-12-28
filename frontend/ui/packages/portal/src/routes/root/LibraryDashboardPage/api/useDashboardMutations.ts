@@ -1,22 +1,40 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+
 import type { DashboardCreateDto, DashboardDto } from '@portal/entities/libraryDashboards'
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+
+import { catalogRolesQueryKey } from '../../catalog/catalogQueryKeys'
+import { invalidateCatalogQueries } from '../../catalog/invalidateCatalogQueries'
+import { useInvalidateCatalogActivity } from '../../catalog/useCatalogActivity'
 import { useInvalidateLibraries } from '../../useLibraries'
 import { getDashboardApiPath } from '../dashboardPaths'
+import { removeDeletedDashboardQueries, useInvalidateDashboard } from './useDashboard'
 
 type UpdateDashboard = Partial<Pick<DashboardDto, 'name' | 'description' | 'defaultRole'>>
 const options = { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }
 
-export function useCreateDashboard(): {
+type CreateDashboardResult = {
   createDashboard: (body: DashboardCreateDto) => void
   dashboard?: DashboardDto
   error: Error | null
   isLoading: boolean
-} {
+  clearError: () => void
+}
+
+type DashboardMutationsResult = {
+  save: (patch: UpdateDashboard, onSuccess: () => void) => void
+  remove: (onSuccess?: () => void) => void
+  clearError: () => void
+  isLoading: boolean
+  deleted: boolean
+  error: Error | null
+}
+
+export function useCreateDashboard(): CreateDashboardResult {
   const invalidate = useInvalidateLibraries()
-  const { mutate, data, error, isLoading } = useMutation<DashboardDto, Error, DashboardCreateDto>({
+  const { mutate, data, error, isLoading, reset } = useMutation<DashboardDto, Error, DashboardCreateDto>({
     mutationFn: body =>
       portalRequestJson<DashboardDto>('/dashboards', {
         method: 'POST',
@@ -25,25 +43,26 @@ export function useCreateDashboard(): {
       }, options),
     onSuccess: invalidate,
   })
-  return { createDashboard: mutate, dashboard: data, error: error, isLoading: isLoading }
-}
-
-type DashboardMutationsResult = {
-  save: (patch: UpdateDashboard, onSuccess: () => void) => void
-  remove: () => void
-  isLoading: boolean
-  deleted: boolean
-  error: Error | null
+  return {
+    createDashboard: body => {
+      reset()
+      mutate(body)
+    },
+    dashboard: data,
+    error: error,
+    isLoading: isLoading,
+    clearError: reset,
+  }
 }
 
 export function useDashboardMutations(
-  id: string,
+  id: Key,
 ): DashboardMutationsResult {
   const client = useQueryClient()
-  const invalidate = useInvalidateLibraries()
+  const invalidateLibraries = useInvalidateLibraries()
+  const invalidateDashboard = useInvalidateDashboard()
+  const invalidateActivity = useInvalidateCatalogActivity()
   const path = getDashboardApiPath(id)
-  const queryKey = ['library-dashboard', id]
-  const catalogKey = libraryQueryKey(id)
   const update = useMutation<DashboardDto, Error, UpdateDashboard>({
     mutationFn: body =>
       portalRequestJson<DashboardDto>(path, {
@@ -53,19 +72,21 @@ export function useDashboardMutations(
       }, options),
     onSuccess: async () => {
       await Promise.all([
-        invalidate(),
-        client.invalidateQueries({ queryKey: queryKey, exact: true }),
-        client.invalidateQueries({ queryKey: [...catalogKey, 'activity'] }),
-        client.invalidateQueries({ queryKey: [...catalogKey, 'roles'] }),
+        invalidateLibraries(),
+        invalidateDashboard(id, { exact: true }),
+        invalidateActivity(id),
+        invalidateCatalogQueries(client, { queryKey: catalogRolesQueryKey(id) }),
       ])
     },
   })
-  const deletion = useMutation<void, Error>({
+  const deletion = useMutation<void, Error, (() => void) | undefined>({
     mutationFn: () => portalRequestVoid(path, { method: 'DELETE' }, options),
-    onSuccess: async () => {
-      await invalidate()
-      for (const key of [queryKey, catalogKey]) {
-        client.removeQueries({ queryKey: key, type: 'inactive' })
+    onSuccess: async (_, onSuccess) => {
+      try {
+        onSuccess?.()
+      } finally {
+        await removeDeletedDashboardQueries(client, id)
+        await invalidateLibraries()
       }
     },
   })
@@ -74,9 +95,13 @@ export function useDashboardMutations(
       deletion.reset()
       update.mutate(patch, { onSuccess: onSuccess })
     },
-    remove: () => {
+    remove: onSuccess => {
       update.reset()
-      deletion.mutate()
+      deletion.mutate(onSuccess)
+    },
+    clearError: () => {
+      update.reset()
+      deletion.reset()
     },
     isLoading: update.isLoading || deletion.isLoading,
     deleted: deletion.isSuccess,

@@ -1,4 +1,7 @@
-import { Box, Button, Divider, Link as MuiLink } from '@mui/material'
+import { Box, Button, Divider, Link as MuiLink, styled } from '@mui/material'
+import type { FC, ReactNode } from 'react'
+import { Link, useMatch, useNavigate } from 'react-router'
+
 import { ButtonWithHint } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/ButtonWithHint'
 import { OutlinedIconButton } from '@netcracker/qubership-apihub-ui-shared/components/OutlinedIconButton'
 import { VersionTitle } from '@netcracker/qubership-apihub-ui-shared/components/Titles/VersionTitle'
@@ -9,10 +12,12 @@ import { PUBLISH_STATUSES } from '@netcracker/qubership-apihub-ui-shared/entitie
 import { AddIcon } from '@netcracker/qubership-apihub-ui-shared/icons/AddIcon'
 import { EditIcon } from '@netcracker/qubership-apihub-ui-shared/icons/EditIcon'
 import { ExitIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ExitIcon'
+
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
 import type { DashboardDto, DashboardVersionDto } from '@portal/entities/libraryDashboards'
-import type { FC, ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { LIBRARY_DASHBOARD_PATH_PATTERN, LIBRARY_DASHBOARD_SETTINGS_PATTERN } from '@portal/routes'
+import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
+
 import { LibraryBreadcrumbs } from '../LibraryPage/LibraryBreadcrumbs'
 import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
 import { getConfigurePath, getDashboardPath } from './dashboardPaths'
@@ -22,7 +27,10 @@ type Props = { dashboard: DashboardDto; version?: DashboardVersionDto; title?: s
 
 export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action }) => {
   const navigate = useNavigate()
+  const { fromLibrarySettings } = useBackwardLocationContext()
+  const isSettings = !!useMatch(`${LIBRARY_DASHBOARD_PATH_PATTERN}/${LIBRARY_DASHBOARD_SETTINGS_PATTERN}/*`)
   const id = dashboard.dashboardId
+  const exitPath = isSettings && fromLibrarySettings ? fromLibrarySettings : getDashboardPath(id, version?.version)
   const canPublish = !!getManageableVersionStatuses(dashboard).length
   const create = (
     <ButtonWithHint
@@ -57,15 +65,14 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
               {title
                 ? <VersionTitle version={version.version} revision={undefined} latestRevision subtitleVariant />
                 : <DashboardVersionSelector id={id} pin={version.version} />}
-              <VersionStatusChip
+              <DashboardStatusChip
                 label={PUBLISH_STATUSES.get(version.status)}
                 status={version.status}
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap', height: 20 }}
                 data-testid="VersionStatusChip"
               />
               {!title && (
                 <>
-                  <Divider orientation="vertical" sx={{ height: 20 }} />
+                  <VersionDivider orientation="vertical" />
                   {create}
                 </>
               )}
@@ -81,7 +88,7 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
                 {action}
                 <Button
                   component={Link}
-                  to={getDashboardPath(id, version?.version)}
+                  to={exitPath}
                   variant="outlined"
                   startIcon={<ExitIcon />}
                   data-testid="ExitButton"
@@ -95,7 +102,7 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
                 {version
                   ? (
                     <OutlinedIconButton
-                      startIcon={<EditIcon />}
+                      startIcon={<EditIcon color="currentColor" />}
                       aria-label="Republish"
                       hint={canPublish ? 'Republish' : 'You do not have permission to create the version'}
                       disabled={!canPublish}
@@ -113,3 +120,13 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
   )
 }
 DashboardToolbar.displayName = 'DashboardToolbar'
+
+const DashboardStatusChip = styled(VersionStatusChip)(({ theme }) => ({
+  flexShrink: 0,
+  whiteSpace: 'nowrap',
+  height: theme.spacing(2.5),
+}))
+
+const VersionDivider = styled(Divider)(({ theme }) => ({
+  height: theme.spacing(2.5),
+}))

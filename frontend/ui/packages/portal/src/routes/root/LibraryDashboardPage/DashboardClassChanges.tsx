@@ -1,9 +1,12 @@
 import { Alert, Stack, Table, TableBody, Typography } from '@mui/material'
-import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
-import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
-import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import type { FC } from 'react'
 import { useOutletContext } from 'react-router'
+
+import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
+import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
+
+import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { JavaChangeDetails } from '../LibraryPage/LibraryVersionPage/javaapi/JavaChangeDetails'
 import { useDashboardChanges } from './api/useDashboardChanges'

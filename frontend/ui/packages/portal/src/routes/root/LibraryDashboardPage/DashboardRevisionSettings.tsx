@@ -12,8 +12,9 @@ import {
   TableHead,
   TableRow,
   Tooltip,
+  Typography,
 } from '@mui/material'
-import { type FC, useState } from 'react'
+import { type FC, useRef, useState } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
@@ -26,29 +27,42 @@ import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/compone
 import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { VersionStatusChip } from '@netcracker/qubership-apihub-ui-shared/components/VersionStatusChip'
 import { PUBLISH_STATUSES } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
+import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 
 import type { DashboardDto, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+
 import { getCatalogError } from '../catalog/catalogErrors'
-import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
+import { getManageableVersionStatuses, NO_VERSION_PERMISSION_HINT } from '../LibraryPage/libraryPermissions'
 import { PackageVersionsSettingsControls } from '../PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/PackageVersionsSettingsControls'
 import {
   ALL_VERSION,
   type VersionStatusFilter,
 } from '../PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/versionStatusFilter'
 import { useDashboardRevisionMutations } from './api/useDashboardRevisionMutations'
-import { useDashboardVersions } from './api/useDashboardVersions'
+import { useDashboardVersionPages, useDashboardVersions } from './api/useDashboardVersions'
 import { getDashboardPath, parseDashboardVersion } from './dashboardPaths'
 import { EditDashboardRevisionDialog } from './EditDashboardRevisionDialog'
 
+type RevisionDialog = 'edit' | 'delete'
+
 export const DashboardRevisionSettings: FC = () => {
-  const { dashboardId } = useOutletContext<DashboardDto>()
+  const { dashboardId, name } = useOutletContext<DashboardDto>()
+  useDocumentTitle(['Versions', name])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<VersionStatusFilter>(ALL_VERSION)
-  const { data, error, isInitialLoading } = useDashboardVersions(dashboardId, {
-    textFilter: search.trim() || undefined,
-    status: status === ALL_VERSION ? undefined : status,
-  })
+  const { data, error, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useDashboardVersionPages(
+    dashboardId,
+    {
+      textFilter: search.trim() || undefined,
+      status: status === ALL_VERSION ? undefined : status,
+    },
+  )
+  const sentinel = useRef<HTMLDivElement>(null)
+  const canLoadMore = !error && hasNextPage
+  useIntersectionObserver(sentinel, isFetchingNextPage, canLoadMore, fetchNextPage)
   return (
     <BodyCard
       header="Versions"
@@ -63,36 +77,48 @@ export const DashboardRevisionSettings: FC = () => {
           onSearchValueChange={setSearch}
         />
       }
-      body={isInitialLoading
+      body={isLoading
         ? <LoadingIndicator />
-        : error
-        ? <Alert severity="error">{getCatalogError(error)}</Alert>
-        : !data?.length
+        : !error && !data?.length
         ? (
           <Placeholder
             area={CONTENT_PLACEHOLDER_AREA}
             invisible={false}
-            message={search || status !== ALL_VERSION ? 'No matching versions.' : 'No versions published yet.'}
+            message={search.trim() || status !== ALL_VERSION ? 'No matching versions.' : 'No versions published yet.'}
           />
         )
         : (
-          <TableContainer>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Version / Revision</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Labels</TableCell>
-                  <TableCell>Publication Date</TableCell>
-                  <TableCell>Published By</TableCell>
-                  <TableCell>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {data.map(item => <RevisionRow key={item.version} item={item} latest />)}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <Box display="flex" flexDirection="column" minHeight={0}>
+            {error && <Alert severity="error">{getCatalogError(error)}</Alert>}
+            {!!data?.length && (
+              <TableContainer>
+                <Table stickyHeader>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Version / Revision</TableCell>
+                      <TableCell>Status</TableCell>
+                      <TableCell>Labels</TableCell>
+                      <TableCell>Publication Date</TableCell>
+                      <TableCell>Published By</TableCell>
+                      <TableCell>Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.map(item => <RevisionRow key={item.version} item={item} latest />)}
+                    {canLoadMore && (
+                      <TableRow>
+                        <TableCell colSpan={6}>
+                          <Box ref={sentinel}>
+                            <LoadingIndicator />
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Box>
         )}
     />
   )
@@ -101,17 +127,25 @@ DashboardRevisionSettings.displayName = 'DashboardRevisionSettings'
 
 const RevisionRow: FC<{ item: DashboardVersionDto; latest?: boolean }> = ({ item, latest }) => {
   const dashboard = useOutletContext<DashboardDto>()
+  const showSuccessNotification = useShowSuccessNotification()
   const [expanded, setExpanded] = useState(false)
-  const [dialog, setDialog] = useState<'edit' | 'delete'>()
+  const [dialog, setDialog] = useState<RevisionDialog>()
   const name = parseDashboardVersion(item.version)?.name
   const history = useDashboardVersions(expanded && name ? item.dashboardId : '', { name: name })
-  const { remove, isLoading, error } = useDashboardRevisionMutations(item.dashboardId, item.version)
-  const failure = error ?? history.error
-  const disabled = isLoading || !getManageableVersionStatuses(dashboard).includes(item.status)
+  const { remove, clearError, isLoading, error } = useDashboardRevisionMutations(item.dashboardId, item.version)
+  const failure = (dialog === 'delete' ? null : error) ?? history.error
+  const canManage = getManageableVersionStatuses(dashboard).includes(item.status)
+  const disabled = isLoading || !canManage
+  // A false loading value tells ConfirmationDialog to call onCancel.
+  const deleteLoading = isLoading || undefined
   const close = (): void => setDialog(undefined)
+  const openDialog = (nextDialog: RevisionDialog): void => {
+    clearError()
+    setDialog(nextDialog)
+  }
   return (
     <>
-      <TableRow hover>
+      <RevisionTableRow hover>
         <TableCell>
           <ExpandableItem
             expanded={expanded}
@@ -135,33 +169,33 @@ const RevisionRow: FC<{ item: DashboardVersionDto; latest?: boolean }> = ({ item
         <TableCell>{item.createdBy}</TableCell>
         <TableCell>
           <Actions className="hoverable">
-            <Tooltip title="Edit">
+            <Tooltip title={canManage ? 'Edit' : NO_VERSION_PERMISSION_HINT}>
               <span>
                 <IconButton
                   size="small"
                   aria-label={`Edit ${item.version}`}
                   disabled={disabled}
-                  onClick={() => setDialog('edit')}
+                  onClick={() => openDialog('edit')}
                 >
                   <EditOutlinedIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="Delete">
+            <Tooltip title={canManage ? 'Delete' : NO_VERSION_PERMISSION_HINT}>
               <span>
                 <IconButton
                   size="small"
                   aria-label={`Delete ${item.version}`}
                   disabled={disabled}
-                  onClick={() => setDialog('delete')}
+                  onClick={() => openDialog('delete')}
                 >
-                  <DeleteIcon />
+                  <DeleteIcon color="currentColor" />
                 </IconButton>
               </span>
             </Tooltip>
           </Actions>
         </TableCell>
-      </TableRow>
+      </RevisionTableRow>
       {(failure || history.isInitialLoading) && (
         <TableRow>
           <TableCell colSpan={6}>
@@ -180,16 +214,32 @@ const RevisionRow: FC<{ item: DashboardVersionDto; latest?: boolean }> = ({ item
         <ConfirmationDialog
           open
           title={`Delete revision ${item.version}?`}
+          loading={deleteLoading}
+          message={
+            <>
+              This dashboard revision will be deleted.
+              {error && (
+                <Typography component="span" display="block" color="error" role="alert">
+                  {getCatalogError(error)}
+                </Typography>
+              )}
+            </>
+          }
           onConfirm={() => {
-            close()
-            remove()
+            if (!disabled) {
+              remove(() => {
+                close()
+                showSuccessNotification({ message: 'Dashboard revision has been deleted' })
+              })
+            }
           }}
-          onCancel={close}
+          onCancel={isLoading ? undefined : close}
         />
       )}
     </>
   )
 }
 RevisionRow.displayName = 'RevisionRow'
+const RevisionTableRow = styled(TableRow)({ '&:focus-within .hoverable': { visibility: 'visible' } })
 const Actions = styled(Box)({ display: 'flex', visibility: 'hidden' })
 const Labels = styled(Box)(({ theme }) => ({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(0.5) }))

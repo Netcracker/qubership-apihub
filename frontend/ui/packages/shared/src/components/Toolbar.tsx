@@ -34,15 +34,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
         }}
         title={breadcrumbs}
         subheader={
-          <Box
-            display="flex"
-            maxWidth={fullWidthHeader ? '100%' : '55vw'}
-            gap={1}
-            alignItems={fullWidthHeader ? 'center' : 'baseline'}
-            height={fullWidthHeader ? 32 : 28}
-          >
-            {header}
-          </Box>
+          <ToolbarHeaderContent fullWidthHeader={fullWidthHeader}>{header}</ToolbarHeaderContent>
         }
         subheaderTypographyProps={{ variant: 'h5', color: '#000000' }}
         action={
@@ -74,3 +66,13 @@ const ToolbarCardHeader = styled(CardHeader)({
   // clip clips like hidden without focus scrolling; minWidth: 0 preserves hidden's shrink behavior.
   '& .MuiCardHeader-content': { overflow: 'clip', minWidth: 0 },
 })
+
+const ToolbarHeaderContent = styled(Box, {
+  shouldForwardProp: prop => prop !== 'fullWidthHeader',
+})<{ fullWidthHeader: boolean }>(({ theme, fullWidthHeader }) => ({
+  display: 'flex',
+  maxWidth: fullWidthHeader ? '100%' : '55vw',
+  gap: theme.spacing(1),
+  alignItems: fullWidthHeader ? 'center' : 'baseline',
+  height: fullWidthHeader ? 32 : 28,
+}))

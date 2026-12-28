@@ -14,6 +14,7 @@ import {
   ALL_VERSION,
   type VersionStatusFilter,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/versionStatusFilter'
+
 import { EditLibraryVersionDialog } from './EditLibraryVersionDialog'
 import { LibraryVersionsTable } from './LibraryVersionsTable'
 
@@ -57,7 +58,7 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
       if (!(error instanceof Error)) {
         return
       }
-      showErrorNotification({ message: error.message })
+      showErrorNotification({ message: getCatalogError(error) })
     }
   }
 

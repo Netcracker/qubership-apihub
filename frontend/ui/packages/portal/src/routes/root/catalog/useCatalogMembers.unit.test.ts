@@ -2,15 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+
+import { libraryQueryKey } from './catalogQueryKeys'
 import {
   useAddCatalogMembers,
   useCatalogMembers,
   useChangeCatalogMemberRole,
   useDeleteCatalogMember,
-} from '@portal/routes/root/catalog/useCatalogMembers'
-import { useCatalogRoles } from '@portal/routes/root/catalog/useCatalogRoles'
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
-import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+} from './useCatalogMembers'
+import { useCatalogRoles } from './useCatalogRoles'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
@@ -24,6 +25,8 @@ jest.mock('@portal/utils/requests', () => ({
   portalRequestJson: jest.fn(),
   portalRequestVoid: jest.fn(),
 }))
+
+beforeEach(() => jest.clearAllMocks())
 
 // Both IDs must stay in their own URL segments even when the user ID contains reserved characters.
 test('encodes catalog and member IDs once for access control requests', async () => {
@@ -53,10 +56,19 @@ test('encodes catalog and member IDs once for access control requests', async ()
 })
 
 test.each(['delete', 'change role', 'add'] as const)('refreshes access control after %s', async action => {
-  const client = new QueryClient()
+  const client = new QueryClient({ defaultOptions: { queries: { queryFn: async () => ({}) } } })
   const invalidateQueries = jest.spyOn(client, 'invalidateQueries')
+  const removeQueries = jest.spyOn(client, 'removeQueries')
   const catalogItemId = 'workspace.library'
   const queryKey = libraryQueryKey(catalogItemId)
+  const dashboardKey = ['library-dashboard', catalogItemId]
+  const rolesKey = [...queryKey, 'roles']
+  const membersKey = [...queryKey, 'members']
+  const activityKey = [...queryKey, 'activity']
+  const revisionKey = [...dashboardKey, 'version', 'v@1']
+  for (const key of [queryKey, dashboardKey, rolesKey, membersKey, activityKey, revisionKey]) {
+    client.setQueryData(key, { stale: true })
+  }
   let mutate!: () => Promise<void>
   renderToStaticMarkup(createElement(
     QueryClientProvider,
@@ -67,7 +79,8 @@ test.each(['delete', 'change role', 'add'] as const)('refreshes access control a
       const [addMembers] = useAddCatalogMembers()
       const mutations = {
         delete: () => deleteMember({ catalogItemId: catalogItemId, userId: 'alice' }),
-        'change role': () => changeRole({ catalogItemId: catalogItemId, userId: 'alice', roleId: 'viewer', action: 'add' }),
+        'change role': () =>
+          changeRole({ catalogItemId: catalogItemId, userId: 'alice', roleId: 'viewer', action: 'add' }),
         add: () => addMembers({ catalogItemId: catalogItemId, emails: ['alice@example.com'], roleIds: ['viewer'] }),
       }
       mutate = mutations[action]
@@ -78,7 +91,15 @@ test.each(['delete', 'change role', 'add'] as const)('refreshes access control a
   await mutate()
 
   expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKey, exact: true })
-  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: [...queryKey, 'members'], refetchType: 'all' })
-  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: [...queryKey, 'roles'], refetchType: 'all' })
-  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: [...queryKey, 'activity'] })
+  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: dashboardKey, exact: true })
+  expect(removeQueries).toHaveBeenCalledWith({ queryKey: queryKey, exact: true, type: 'inactive' })
+  expect(removeQueries).toHaveBeenCalledWith({ queryKey: dashboardKey, exact: true, type: 'inactive' })
+  for (const key of [membersKey, rolesKey, activityKey]) {
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: key })
+  }
+  for (const key of [queryKey, dashboardKey, membersKey, rolesKey, activityKey]) {
+    expect(client.getQueryData(key)).toBeUndefined()
+  }
+  expect(client.getQueryData(revisionKey)).toEqual({ stale: true })
+  client.clear()
 })

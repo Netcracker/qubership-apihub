@@ -1,4 +1,8 @@
+import { EMPTY_ACTIVITY_MESSAGE } from '@portal/utils/activities'
+
 import { getDashboardActivityMessage } from './dashboardActivityMessages'
+
+beforeEach(() => jest.clearAllMocks())
 
 const base = {
   catalogItemId: 'w.d',
@@ -50,4 +54,24 @@ test('skips library events', () => {
   expect(
     getDashboardActivityMessage({ ...base, kind: 'library', eventType: 'grant_role', params: member }).messageTemplate,
   ).toBe('')
+})
+
+test.each([
+  { eventType: 'unknown_dashboard_event' },
+  { eventType: 'publish_dashboard' },
+  { eventType: 'update_role' },
+  { eventType: 'patch_dashboard_meta', params: { dashboardMeta: 'name' } },
+])('skips unknown or incomplete activity %j', activity => {
+  expect(getDashboardActivityMessage({ ...base, ...activity })).toEqual(EMPTY_ACTIVITY_MESSAGE)
+})
+
+test.each(
+  [
+    ['publish_dashboard', 'Published revision {link}'],
+    ['patch_version_meta', 'Changed revision {link}'],
+    ['delete_version', 'Deleted revision v@2'],
+  ] as const,
+)('escapes the status text in %s', (eventType, prefix) => {
+  expect(getDashboardActivityMessage({ ...base, eventType: eventType, params: { version: 'v@2', status: '{link}' } }))
+    .toMatchObject({ messageTemplate: `${prefix} ({\u2060link})` })
 })

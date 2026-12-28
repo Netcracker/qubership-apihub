@@ -4,19 +4,31 @@ import { NavLink } from 'react-router'
 
 import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { LayersIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LayersIcon'
 import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 
-import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
-
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
-import type { CatalogItemDto, LibraryCatalogItem } from '@portal/entities/libraries'
+import {
+  type CatalogItemDto,
+  type CatalogItemKind,
+  CatalogItemKinds,
+  type LibraryCatalogItem,
+} from '@portal/entities/libraries'
 import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { FavoriteIconButton } from '@portal/routes/root/MainPage/FavoriteIconButton'
 import { useDisfavorLibrary, useFavorLibrary } from '@portal/routes/root/useLibrary'
+
 import { getDashboardPath } from '../LibraryDashboardPage/dashboardPaths'
+
+type CatalogTableRow = {
+  kind: CatalogItemKind
+  id: Key
+  item: LibraryCatalogItem | CatalogItemDto
+}
 
 type LibraryRowsProps = {
   dashboards: readonly CatalogItemDto[]
@@ -37,9 +49,17 @@ export const LibraryRows: FC<LibraryRowsProps> = (
   const { disfavorLibrary, isLoading: isDisfavoring, libraryId: disfavoringLibraryId } = useDisfavorLibrary()
   const isUpdatingFavorite = isFavoring || isDisfavoring
 
-  const renderCell = (column: string, library: LibraryCatalogItem | CatalogItemDto): ReactNode => {
-    const dashboard = 'catalogItemId' in library
-    const id = dashboard ? library.catalogItemId : library.libraryId
+  const rows: CatalogTableRow[] = [
+    ...libraries.map(library => ({ kind: CatalogItemKinds.LIBRARY, id: library.libraryId, item: library })),
+    ...dashboards.map(dashboard => ({
+      kind: CatalogItemKinds.DASHBOARD,
+      id: dashboard.catalogItemId,
+      item: dashboard,
+    })),
+  ]
+
+  const renderCell = (column: string, { kind, id, item: library }: CatalogTableRow): ReactNode => {
+    const dashboard = kind === CatalogItemKinds.DASHBOARD
     const label = dashboard ? 'Library Dashboard' : 'library'
     switch (column) {
       case 'favorite':
@@ -134,17 +154,17 @@ export const LibraryRows: FC<LibraryRowsProps> = (
           </TableCell>
         </TableRow>
       )}
-      {[...libraries, ...dashboards].map(library => {
-        const id = 'catalogItemId' in library ? library.catalogItemId : library.libraryId
+      {rows.map(row => {
+        const { id, kind } = row
         return (
           <LibraryRow
             key={id}
             hover
-            data-testid={`${'catalogItemId' in library ? 'LibraryDashboard' : 'Library'}Row-${id}`}
+            data-testid={`${kind === CatalogItemKinds.DASHBOARD ? 'LibraryDashboard' : 'Library'}Row-${id}`}
           >
             {columns.map(column => (
               <TableCell key={column} data-testid={`Cell-${column}`}>
-                {renderCell(column, library)}
+                {renderCell(column, row)}
               </TableCell>
             ))}
           </LibraryRow>

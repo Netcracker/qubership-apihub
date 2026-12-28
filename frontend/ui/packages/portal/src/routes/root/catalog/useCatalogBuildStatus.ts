@@ -1,5 +1,6 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { type QueryKey, useQuery, type UseQueryResult } from '@tanstack/react-query'
 
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { STATUS_REFETCH_INTERVAL } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
 import {
@@ -12,12 +13,12 @@ import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/reques
 type Build = LibraryBuildStatusDto | DashboardBuildStatusDto
 
 export function useCatalogBuildStatus<T extends Build>(
-  id: string,
+  id: Key,
   buildId: string | undefined,
-  key: string | readonly unknown[],
-  select: (build: Build) => T,
+  key: string | QueryKey,
+  parse: (build: Build) => T,
 ): UseQueryResult<T, Error> {
-  const queryKey = typeof key === 'string' ? [key, id, buildId] : [...key, buildId]
+  const queryKey = typeof key === 'string' ? [key, id, buildId] : key
   return useQuery<T, Error>({
     queryKey: queryKey,
     enabled: !!id && !!buildId,
@@ -33,10 +34,10 @@ export function useCatalogBuildStatus<T extends Build>(
       if (build.buildId !== buildId) {
         throw new Error('Unexpected build ID.')
       }
-      return select(build)
+      return parse(build)
     },
     refetchInterval: (data, query) => (
-      query.state.status !== 'error' &&
+      query.state.status === 'success' &&
         (data?.status === LibraryBuildStatuses.NOT_STARTED || data?.status === LibraryBuildStatuses.RUNNING)
         ? STATUS_REFETCH_INTERVAL
         : false

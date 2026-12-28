@@ -3,11 +3,13 @@ import { useCallback } from 'react'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
-import { useCatalogFavorite } from './catalog/useCatalogFavorite'
 import type { MavenLibraryCreateDto, MavenLibraryDto, MavenLibraryUpdateDto } from '@portal/entities/libraries'
-import { COMPARISON_LIBRARIES_QUERY_KEY, libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
-import { useInvalidateCatalogActivity } from '@portal/routes/root/catalog/useCatalogActivity'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+
+import { libraryQueryKey } from './catalog/catalogQueryKeys'
+import { invalidateCatalogQueries } from './catalog/invalidateCatalogQueries'
+import { useInvalidateCatalogActivity } from './catalog/useCatalogActivity'
+import { useCatalogFavorite } from './catalog/useCatalogFavorite'
 import { useInvalidateLibraries } from './useLibraries'
 
 type LibraryResult = {
@@ -117,10 +119,7 @@ export function useDeleteLibrary(libraryId: Key): DeleteLibraryResult {
     mutationFn: () => deleteLibrary(libraryId),
     onSuccess: async () => {
       removeDeletedLibraryQueries(client, libraryId)
-      await Promise.all([
-        invalidateLibraries(),
-        client.invalidateQueries({ queryKey: COMPARISON_LIBRARIES_QUERY_KEY }),
-      ])
+      await invalidateLibraries()
     },
   })
   return { deleteLibrary: mutate, isLoading: isLoading, isSuccess: isSuccess, error: error }
@@ -138,10 +137,10 @@ export function useDisfavorLibrary(): DisfavorLibraryResult {
 
 export function useInvalidateLibrary(): InvalidateLibrary {
   const queryClient = useQueryClient()
-  return useCallback(async libraryId => {
-    await queryClient.invalidateQueries({ queryKey: libraryQueryKey(libraryId), exact: true })
-    queryClient.removeQueries({ queryKey: libraryQueryKey(libraryId), exact: true, type: 'inactive' })
-  }, [queryClient])
+  return useCallback(
+    libraryId => invalidateCatalogQueries(queryClient, { queryKey: libraryQueryKey(libraryId), exact: true }),
+    [queryClient],
+  )
 }
 
 export function removeDeletedLibraryQueries(client: QueryClient, libraryId: Key): void {
@@ -167,6 +166,7 @@ async function updateLibrary(libraryId: Key, value: MavenLibraryUpdateDto): Prom
 async function deleteLibrary(libraryId: Key): Promise<void> {
   return portalRequestVoid(`/libraries/${encodeURIComponent(libraryId)}`, { method: 'DELETE' }, {
     basePath: LIBRARIES_API_BASE_PATH,
+    suppressGlobalError: true,
   })
 }
 

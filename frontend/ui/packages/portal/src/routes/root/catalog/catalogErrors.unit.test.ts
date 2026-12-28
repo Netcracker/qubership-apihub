@@ -1,5 +1,9 @@
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
+
+import { CatalogErrorCodes } from './catalogErrorCodes'
 import { getCatalogError } from './catalogErrors'
+
+beforeEach(() => jest.clearAllMocks())
 
 test.each([new Error('Network failed'), new HttpError('Unknown conflict', '9999', 409)])(
   'preserves the original message for %s',
@@ -7,6 +11,11 @@ test.each([new Error('Network failed'), new HttpError('Unknown conflict', '9999'
     expect(getCatalogError(error)).toBe(error.message)
   },
 )
+
+test('keeps the server error message when missing content is reported with HTTP 500', () => {
+  const error = new HttpError('Comparison unavailable', CatalogErrorCodes.CONTENT_MISSING, 500)
+  expect(getCatalogError(error, 'comparison')).toBe(error.message)
+})
 
 // Missing content has different recovery actions depending on the request.
 test.each(

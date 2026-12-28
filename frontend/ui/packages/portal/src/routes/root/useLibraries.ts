@@ -1,17 +1,19 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useInfiniteQuery, type UseInfiniteQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef } from 'react'
 
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
 import {
   type CatalogItemDto,
+  type CatalogItemKind,
   CatalogItemKinds,
   type LibraryCatalogItem,
   toLibraryCatalogItems,
 } from '@portal/entities/libraries'
 import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
 
+import { invalidateCatalogQueries } from './catalog/invalidateCatalogQueries'
 import { getCatalogItems, getCatalogPage, getDescendantGroups, type LibrariesOptions } from './catalog/useCatalogItems'
 import { PACKAGES_QUERY_KEY } from './usePackages'
 
@@ -28,15 +30,21 @@ type InvalidateLibraries = () => Promise<void>
 
 type UseLibrariesOptions = LibrariesOptions & {
   enabled?: boolean
+  includeDashboards?: boolean
 }
 
-export function useLibraries({ enabled: isEnabledByCaller = true, limit, ...options }: UseLibrariesOptions & { limit?: number }): {
+export function useLibraries(
+  { enabled: isEnabledByCaller = true, includeDashboards = true, limit, ...options }: UseLibrariesOptions & {
+    limit?: number
+  },
+): {
   libraries: LibraryCatalogItem[]
   dashboards: readonly CatalogItemDto[]
   isLoading: boolean
   error: Error | null
 } {
-  const enabled = useLibrariesBackendEnabled() && isEnabledByCaller && (!!options.parentPackageId || !!options.onlyFavorite)
+  const enabled = useLibrariesBackendEnabled() && isEnabledByCaller &&
+    (!!options.parentPackageId || !!options.onlyFavorite)
   const dashboardsQuery = useQuery<CatalogItemDto[], Error>({
     queryKey: [LIBRARIES_QUERY_KEY, 'list', CatalogItemKinds.DASHBOARD, options, limit],
     queryFn: async ({ signal }) => (
@@ -45,7 +53,7 @@ export function useLibraries({ enabled: isEnabledByCaller = true, limit, ...opti
         : (await getCatalogPage(CatalogItemKinds.DASHBOARD, options, 0, limit, signal))
           .filter(item => item.kind === CatalogItemKinds.DASHBOARD)
     ),
-    enabled: enabled,
+    enabled: enabled && includeDashboards,
   })
   const librariesQuery = useQuery<LibrariesResult, Error>({
     queryKey: [LIBRARIES_QUERY_KEY, 'list', CatalogItemKinds.LIBRARY, options, limit],
@@ -59,9 +67,9 @@ export function useLibraries({ enabled: isEnabledByCaller = true, limit, ...opti
   })
   return {
     libraries: librariesQuery.data?.libraries ?? EMPTY_LIBRARIES,
-    dashboards: dashboardsQuery.data ?? EMPTY_DASHBOARDS,
-    isLoading: librariesQuery.isInitialLoading || dashboardsQuery.isInitialLoading,
-    error: librariesQuery.error ?? dashboardsQuery.error,
+    dashboards: includeDashboards ? dashboardsQuery.data ?? EMPTY_DASHBOARDS : EMPTY_DASHBOARDS,
+    isLoading: librariesQuery.isInitialLoading || (includeDashboards && dashboardsQuery.isInitialLoading),
+    error: librariesQuery.error ?? (includeDashboards ? dashboardsQuery.error : null),
   }
 }
 
@@ -75,9 +83,18 @@ type PagedLibrariesResult = LibrariesResult & {
   isFetching: boolean
   fetchNextPage: () => void
   refetch: () => void
+  retry: () => void
 }
 
-export function usePagedLibraries({ enabled: isEnabledByCaller = true, ...options }: UseLibrariesOptions): PagedLibrariesResult {
+type PagedCatalogItems = {
+  query: UseInfiniteQueryResult<CatalogItemDto[], Error>
+  loadNextPage: () => void
+  retry: () => void
+}
+
+export function usePagedLibraries(
+  { enabled: isEnabledByCaller = true, includeDashboards = true, ...options }: UseLibrariesOptions,
+): PagedLibrariesResult {
   const enabled = useLibrariesBackendEnabled() && isEnabledByCaller
   const { parentPackageId, includeDescendants, onlyFavorite } = options
   const withDescendants = !!parentPackageId && includeDescendants
@@ -90,65 +107,97 @@ export function usePagedLibraries({ enabled: isEnabledByCaller = true, ...option
     queryFn: ({ signal }) => getDescendantGroups(parentPackageId!, signal),
     enabled: enabled && !!withDescendants,
   })
-  const dashboardsQuery = useInfiniteQuery<CatalogItemDto[], Error>({
-    queryKey: [LIBRARIES_QUERY_KEY, 'paged', CatalogItemKinds.DASHBOARD, options],
-    queryFn: ({ pageParam = 0, signal }) =>
-      getCatalogPage(CatalogItemKinds.DASHBOARD, options, pageParam, DEFAULT_PAGE_SIZE, signal),
-    getNextPageParam: (lastPage, pages) => (lastPage.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
-    enabled: canLoad,
-  })
-  const librariesQuery = useInfiniteQuery<CatalogItemDto[], Error>({
-    queryKey: [LIBRARIES_QUERY_KEY, 'paged', CatalogItemKinds.LIBRARY, options],
-    queryFn: ({ pageParam = 0, signal }) =>
-      getCatalogPage(CatalogItemKinds.LIBRARY, options, pageParam, DEFAULT_PAGE_SIZE, signal),
-    getNextPageParam: (lastPage, pages) => (lastPage.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
-    enabled: canLoad,
-  })
+  const {
+    query: dashboardsQuery,
+    loadNextPage: loadNextDashboards,
+    retry: retryDashboards,
+  } = usePagedCatalogItems(CatalogItemKinds.DASHBOARD, options, canLoad && includeDashboards)
+  const {
+    query: librariesQuery,
+    loadNextPage: loadNextLibraries,
+    retry: retryLibraries,
+  } = usePagedCatalogItems(CatalogItemKinds.LIBRARY, options, canLoad)
   const libraries = useMemo(
     () => (librariesQuery.data ? toLibraryCatalogItems(librariesQuery.data.pages.flat()) : EMPTY_LIBRARIES),
     [librariesQuery.data],
   )
   const dashboards = useMemo(
-    () => (dashboardsQuery.data
+    () => (includeDashboards && dashboardsQuery.data
       ? dashboardsQuery.data.pages.flat().filter(item => item.kind === CatalogItemKinds.DASHBOARD)
       : EMPTY_DASHBOARDS),
-    [dashboardsQuery.data],
+    [includeDashboards, dashboardsQuery.data],
   )
-  const { fetchNextPage: fetchNextLibraries, refetch: refetchLibraries } = librariesQuery
-  const { fetchNextPage: fetchNextDashboards, refetch: refetchDashboards } = dashboardsQuery
+  const { refetch: refetchLibraries } = librariesQuery
+  const { refetch: refetchDashboards } = dashboardsQuery
   const hasNextLibraries = !!librariesQuery.hasNextPage
-  const hasNextDashboards = !!dashboardsQuery.hasNextPage
+  const hasNextDashboards = includeDashboards && !!dashboardsQuery.hasNextPage
   const loadNextPage = useCallback(() => {
-    if (hasNextLibraries) {
-      void fetchNextLibraries({ cancelRefetch: false })
-    }
-    if (hasNextDashboards) {
-      void fetchNextDashboards({ cancelRefetch: false })
-    }
-  }, [fetchNextLibraries, fetchNextDashboards, hasNextLibraries, hasNextDashboards])
+    loadNextLibraries()
+    loadNextDashboards()
+  }, [loadNextLibraries, loadNextDashboards])
   const refetch = useCallback(() => {
     void refetchLibraries()
-    void refetchDashboards()
-  }, [refetchLibraries, refetchDashboards])
+    if (includeDashboards) {
+      void refetchDashboards()
+    }
+  }, [includeDashboards, refetchLibraries, refetchDashboards])
+  const retry = useCallback(() => {
+    retryLibraries()
+    retryDashboards()
+  }, [retryLibraries, retryDashboards])
 
   return {
     libraries: libraries,
     dashboards: dashboards,
     groups: withDescendants ? groups : EMPTY_GROUPS,
-    isLoading: librariesQuery.isInitialLoading || dashboardsQuery.isInitialLoading,
-    error: librariesQuery.error ?? dashboardsQuery.error,
+    isLoading: librariesQuery.isInitialLoading || (includeDashboards && dashboardsQuery.isInitialLoading),
+    error: librariesQuery.error ?? (includeDashboards ? dashboardsQuery.error : null),
     groupsError: enabled && withDescendants ? groupsError : null,
     hasNextPage: enabled && (hasNextLibraries || hasNextDashboards),
-    isFetching: librariesQuery.isFetching || dashboardsQuery.isFetching,
+    isFetching: librariesQuery.isFetching || (includeDashboards && dashboardsQuery.isFetching),
     fetchNextPage: loadNextPage,
     refetch: refetch,
+    retry: retry,
   }
 }
 
 export function useInvalidateLibraries(): InvalidateLibraries {
   const queryClient = useQueryClient()
-  return useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: [LIBRARIES_QUERY_KEY] })
-    queryClient.removeQueries({ queryKey: [LIBRARIES_QUERY_KEY], type: 'inactive' })
-  }, [queryClient])
+  return useCallback(
+    () => invalidateCatalogQueries(queryClient, { queryKey: [LIBRARIES_QUERY_KEY] }),
+    [queryClient],
+  )
+}
+
+function usePagedCatalogItems(kind: CatalogItemKind, options: LibrariesOptions, enabled: boolean): PagedCatalogItems {
+  const fetchingNextPage = useRef(false)
+  const query = useInfiniteQuery<CatalogItemDto[], Error>({
+    queryKey: [LIBRARIES_QUERY_KEY, 'paged', kind, options],
+    queryFn: ({ pageParam = 0, signal }) => {
+      if (pageParam === 0) {
+        fetchingNextPage.current = false
+      }
+      return getCatalogPage(kind, options, pageParam, DEFAULT_PAGE_SIZE, signal)
+    },
+    getNextPageParam: (lastPage, pages) => (lastPage.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
+    enabled: enabled,
+  })
+  const { error, fetchNextPage, hasNextPage, isFetching, refetch } = query
+  const loadNextPage = useCallback(() => {
+    if (enabled && hasNextPage && !isFetching) {
+      fetchingNextPage.current = true
+      void fetchNextPage({ cancelRefetch: false })
+    }
+  }, [enabled, fetchNextPage, hasNextPage, isFetching])
+  const retry = useCallback(() => {
+    if (!enabled || !error || isFetching) {
+      return
+    }
+    if (fetchingNextPage.current && hasNextPage) {
+      loadNextPage()
+    } else {
+      void refetch({ cancelRefetch: false })
+    }
+  }, [enabled, error, hasNextPage, isFetching, loadNextPage, refetch])
+  return { query, loadNextPage, retry }
 }

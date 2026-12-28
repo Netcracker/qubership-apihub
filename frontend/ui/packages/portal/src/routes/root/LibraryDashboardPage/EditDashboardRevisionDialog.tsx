@@ -1,5 +1,15 @@
 import { LoadingButton } from '@mui/lab'
-import { Alert, Box, Button, DialogActions, DialogContent, DialogTitle, MenuItem, styled, TextField } from '@mui/material'
+import {
+  Alert,
+  Box,
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  styled,
+  TextField,
+} from '@mui/material'
 import { type FC, type FormEvent, useState } from 'react'
 import { useOutletContext } from 'react-router'
 
@@ -9,18 +19,20 @@ import { VersionStatusChip } from '@netcracker/qubership-apihub-ui-shared/compon
 import { PUBLISH_STATUSES } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 
 import type { DashboardDto, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
-import { getRevisionPatch, useDashboardRevisionMutations } from './api/useDashboardRevisionMutations'
+import { useDashboardRevisionMutations } from './api/useDashboardRevisionMutations'
+import { getRevisionPatch } from './dashboardRevision'
 
 export const EditDashboardRevisionDialog: FC<{ item: DashboardVersionDto; onClose: () => void }> = (
   { item, onClose },
 ) => {
   const dashboard = useOutletContext<DashboardDto>()
   const statuses = getManageableVersionStatuses(dashboard)
-  const [labels, setLabels] = useState(item.labels ?? [])
+  const [labels, setLabels] = useState(() => [...item.labels ?? []])
   const [status, setStatus] = useState(item.status)
-  const { save, isLoading, error } = useDashboardRevisionMutations(item.dashboardId, item.version)
+  const { save, clearError, isLoading, error } = useDashboardRevisionMutations(item.dashboardId, item.version)
   const patch = getRevisionPatch(item, status, labels)
   const disabled = isLoading || !statuses.includes(item.status) || !statuses.includes(status) ||
     !Object.keys(patch).length
@@ -39,11 +51,12 @@ export const EditDashboardRevisionDialog: FC<{ item: DashboardVersionDto; onClos
           select
           label="Status"
           disabled={isLoading}
-          value={status}
+          value={statuses.includes(status) ? status : ''}
           onChange={event => {
             const selected = statuses.find(value => value === event.target.value)
             if (selected) {
               setStatus(selected)
+              clearError()
             }
           }}
         >
@@ -60,13 +73,28 @@ export const EditDashboardRevisionDialog: FC<{ item: DashboardVersionDto; onClos
             }
           }}
         >
-          <LabelsAutocomplete value={labels} onChange={(_, values) => setLabels(values)} disabled={isLoading} />
+          <LabelsAutocomplete
+            value={labels}
+            disabled={isLoading}
+            onChange={(_, values) => {
+              setLabels(values)
+              clearError()
+            }}
+          />
         </Box>
         {error && <Alert severity="error">{getCatalogError(error)}</Alert>}
       </EditContent>
       <DialogActions>
-        <LoadingButton type="submit" variant="contained" loading={isLoading} disabled={disabled}>Save</LoadingButton>
-        <Button variant="outlined" onClick={onClose} disabled={isLoading}>Cancel</Button>
+        <LoadingButton
+          type="submit"
+          variant="contained"
+          loading={isLoading}
+          disabled={disabled}
+          data-testid="SaveButton"
+        >
+          Save
+        </LoadingButton>
+        <Button variant="outlined" onClick={onClose} disabled={isLoading} data-testid="CancelButton">Cancel</Button>
       </DialogActions>
     </DialogForm>
   )

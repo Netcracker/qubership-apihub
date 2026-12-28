@@ -1,7 +1,10 @@
 import { portalRequestJson } from '@portal/utils/requests'
+
 import { getCatalogItems } from './useCatalogItems'
 
 jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
+
+beforeEach(() => jest.clearAllMocks())
 
 // Favorites span all parents and dashboards have no language or repository.
 test('pages dashboard favorites before filtering by kind', async () => {

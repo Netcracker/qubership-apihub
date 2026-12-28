@@ -9,9 +9,11 @@ import type {
   CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
+import { catalogActivityQueryKey } from './catalogQueryKeys'
+import { invalidateCatalogQueries } from './invalidateCatalogQueries'
 
 export type CatalogActivityOptions = {
   catalogItemId: Key | undefined
@@ -38,7 +40,7 @@ export function useCatalogActivity(options: CatalogActivityOptions): CatalogActi
     CatalogActivityHistoryDto,
     Error
   >({
-    queryKey: [...libraryQueryKey(catalogItemId), 'activity', textFilter, types.join(','), limit],
+    queryKey: [...catalogActivityQueryKey(catalogItemId ?? ''), textFilter, types.join(','), limit],
     queryFn: ({ pageParam = 0, signal }) =>
       fetchCatalogActivity({ ...options, catalogItemId: catalogItemId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
@@ -60,9 +62,10 @@ export function useCatalogActivity(options: CatalogActivityOptions): CatalogActi
 
 export function useInvalidateCatalogActivity(): InvalidateCatalogActivity {
   const queryClient = useQueryClient()
-  return useCallback(async catalogItemId => {
-    await queryClient.invalidateQueries({ queryKey: [...libraryQueryKey(catalogItemId), 'activity'] })
-  }, [queryClient])
+  return useCallback(
+    catalogItemId => invalidateCatalogQueries(queryClient, { queryKey: catalogActivityQueryKey(catalogItemId) }),
+    [queryClient],
+  )
 }
 
 async function fetchCatalogActivity(

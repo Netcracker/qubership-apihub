@@ -12,6 +12,7 @@ import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/
 
 import type { CatalogItemsDto, JavaClassSearchResultsDto } from '@portal/entities/libraries'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { useJavaClassesGlobalSearch } from './useJavaClassesGlobalSearch'
 import { useLibrariesGlobalSearch } from './useLibrariesGlobalSearch'

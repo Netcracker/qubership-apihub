@@ -1,9 +1,23 @@
 import { LoadingButton } from '@mui/lab'
-import { Alert, Button, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material'
-import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'
-import { PUBLISH_STATUSES, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
-import type { DashboardDto, DashboardReference, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import {
+  Alert,
+  Box,
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+} from '@mui/material'
 import { type FC, type FormEvent, useState } from 'react'
+
+import { DialogForm } from '@netcracker/qubership-apihub-ui-shared/components/DialogForm'
+import { LabelsAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/LabelsAutocomplete'
+import { PUBLISH_STATUSES, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+
+import type { DashboardDto, DashboardReference, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
 import { usePublishDashboard } from './api/usePublishDashboard'
@@ -21,16 +35,25 @@ type Props = {
 export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, references, jdeps, onClose, onStart }) => {
   const id = dashboard.dashboardId
   const statuses = getManageableVersionStatuses(dashboard)
-  const { publish, error, isLoading } = usePublishDashboard(id, onStart)
+  const { publish, clearError, error, isLoading } = usePublishDashboard(id, onStart)
   const [status, setStatus] = useState<VersionStatus>(
     source && statuses.includes(source.status) ? source.status : statuses[0],
   )
   const [version, setVersion] = useState(parseDashboardVersion(source?.version ?? '')?.name ?? '')
   const [previousVersion, setPreviousVersion] = useState(source?.version ?? '')
-  const [labels, setLabels] = useState(source?.labels?.join(', ') ?? '')
+  const [labels, setLabels] = useState(() => [...source?.labels ?? []])
   const [validation, setValidation] = useState('')
+  const canSubmit = !isLoading && !!version.trim() && statuses.includes(status)
 
-  function submit(): void {
+  const clearErrors = (): void => {
+    setValidation('')
+    clearError()
+  }
+  const submit = (event?: FormEvent): void => {
+    event?.preventDefault()
+    if (!canSubmit) {
+      return
+    }
     try {
       setValidation('')
       publish(getDashboardPublication(id, { version, status, previousVersion, labels, jdeps, references }))
@@ -41,10 +64,7 @@ export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, reference
 
   return (
     <DialogForm
-      onSubmit={(event?: FormEvent) => {
-        event?.preventDefault()
-        submit()
-      }}
+      onSubmit={submit}
       open
       width="440px"
       onClose={() => {
@@ -60,16 +80,22 @@ export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, reference
             required
             label="Version"
             value={version}
-            onChange={event => setVersion(event.target.value)}
+            disabled={isLoading}
+            onChange={event => {
+              setVersion(event.target.value)
+              clearErrors()
+            }}
           />
           <TextField
             select
             label="Status"
-            value={status}
+            value={statuses.includes(status) ? status : ''}
+            disabled={isLoading}
             onChange={event => {
               const selected = statuses.find(value => value === event.target.value)
               if (selected) {
                 setStatus(selected)
+                clearErrors()
               }
             }}
           >
@@ -78,13 +104,28 @@ export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, reference
           <TextField
             label="Previous version or revision"
             value={previousVersion}
-            onChange={event => setPreviousVersion(event.target.value)}
+            disabled={isLoading}
+            onChange={event => {
+              setPreviousVersion(event.target.value)
+              clearErrors()
+            }}
           />
-          <TextField
-            label="Labels (comma-separated)"
-            value={labels}
-            onChange={event => setLabels(event.target.value)}
-          />
+          <Box
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+              }
+            }}
+          >
+            <LabelsAutocomplete
+              value={labels}
+              disabled={isLoading}
+              onChange={(_, values) => {
+                setLabels(values)
+                clearErrors()
+              }}
+            />
+          </Box>
 
           {(validation || error) && <Alert severity="error">{validation || (error && getCatalogError(error))}</Alert>}
         </Stack>
@@ -94,7 +135,7 @@ export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, reference
           loading={isLoading}
           data-testid="SubmitPublishButton"
           variant="contained"
-          disabled={!version || !statuses.includes(status) || isLoading}
+          disabled={!canSubmit}
           type="submit"
         >
           Publish

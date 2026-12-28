@@ -8,8 +8,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { CatalogActivityHistoryDto, CatalogActivityItemDto } from '@portal/entities/libraryActivities'
-import { useCatalogActivity } from '@portal/routes/root/catalog/useCatalogActivity'
 import { portalRequestJson } from '@portal/utils/requests'
+
+import { useCatalogActivity } from './useCatalogActivity'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
@@ -44,7 +45,7 @@ const event: CatalogActivityItemDto = {
 }
 
 beforeEach(() => {
-  mockQuery.mockClear()
+  jest.clearAllMocks()
   jest.mocked(portalRequestJson).mockReset()
 })
 

@@ -1,30 +1,63 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+
+import { useInvalidateCatalogActivity } from '../../catalog/useCatalogActivity'
 import { useInvalidateLibraries } from '../../useLibraries'
 import { getDashboardApiPath, parseDashboardVersion } from '../dashboardPaths'
+import type { DashboardRevisionPatch } from '../dashboardRevision'
+import { useInvalidateDashboard } from './useDashboard'
 
-type Patch = { status?: DashboardVersionDto['status']; labels?: string[] }
-
-export function getRevisionPatch(
-  original: Pick<DashboardVersionDto, 'status' | 'labels'>,
-  status: DashboardVersionDto['status'],
-  input: readonly string[],
-): Patch {
-  const labels = input.map(value => value.trim()).filter(Boolean)
-  const patch: Patch = {}
-  if (status !== original.status) {
-    patch.status = status
-  }
-  if (JSON.stringify(labels) !== JSON.stringify(original.labels ?? [])) {
-    patch.labels = labels
-  }
-  return patch
+type DashboardRevisionMutation = {
+  patch?: DashboardRevisionPatch
+  onSuccess?: () => void
 }
 
-export async function writeRevision(id: string, pin: string, patch?: Patch): Promise<void> {
+type DashboardRevisionMutationsResult = {
+  save: (patch: DashboardRevisionPatch, onSuccess: () => void) => void
+  remove: (onSuccess?: () => void) => void
+  clearError: () => void
+  error: Error | null
+  isLoading: boolean
+}
+
+export function useDashboardRevisionMutations(
+  id: Key,
+  pin: string,
+): DashboardRevisionMutationsResult {
+  const invalidateDashboard = useInvalidateDashboard()
+  const invalidateActivity = useInvalidateCatalogActivity()
+  const invalidateLibraries = useInvalidateLibraries()
+  const { mutate, reset, error, isLoading } = useMutation<void, Error, DashboardRevisionMutation>({
+    mutationFn: ({ patch }) => writeRevision(id, pin, patch),
+    onSuccess: (_, { onSuccess }) => onSuccess?.(),
+    onSettled: async () => {
+      await Promise.all([
+        invalidateDashboard(id),
+        invalidateActivity(id),
+        invalidateLibraries(),
+      ])
+    },
+  })
+  return {
+    save: (patch, onSuccess) => {
+      reset()
+      mutate({ patch, onSuccess })
+    },
+    remove: onSuccess => {
+      reset()
+      mutate({ onSuccess })
+    },
+    clearError: reset,
+    error: error,
+    isLoading: isLoading,
+  }
+}
+
+export async function writeRevision(id: Key, pin: string, patch?: DashboardRevisionPatch): Promise<void> {
   if (!parseDashboardVersion(pin)?.revision) {
     throw new Error('Select an exact revision.')
   }
@@ -38,36 +71,5 @@ export async function writeRevision(id: string, pin: string, patch?: Patch): Pro
     }, options)
   } else {
     await portalRequestVoid(path, { method: 'DELETE' }, options)
-  }
-}
-
-type DashboardRevisionMutationsResult = {
-  save: (patch: Patch, onSuccess: () => void) => void
-  remove: () => void
-  error: Error | null
-  isLoading: boolean
-}
-
-export function useDashboardRevisionMutations(
-  id: string,
-  pin: string,
-): DashboardRevisionMutationsResult {
-  const client = useQueryClient()
-  const invalidateLibraries = useInvalidateLibraries()
-  const { mutate, error, isLoading } = useMutation<void, Error, Patch | undefined>({
-    mutationFn: patch => writeRevision(id, pin, patch),
-    onSettled: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['library-dashboard', id] }),
-        client.invalidateQueries({ queryKey: [...libraryQueryKey(id), 'activity'] }),
-        invalidateLibraries(),
-      ])
-    },
-  })
-  return {
-    save: (patch, onSuccess) => mutate(patch, { onSuccess: onSuccess }),
-    remove: () => mutate(undefined),
-    error: error,
-    isLoading: isLoading,
   }
 }

@@ -1,12 +1,16 @@
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
-import { isMissingDashboardContent } from '../dashboardErrors'
+
+import { CatalogErrorCodes } from '../catalog/catalogErrorCodes'
+import { isMissingDashboardContent } from './dashboardErrors'
+
+beforeEach(() => jest.clearAllMocks())
 
 // A missing optional report can start empty. A failed revision read must block republishing.
 test.each(
   [
-    [404, '3413', true],
-    [404, '3410', false],
-    [500, '3413', false],
+    [404, CatalogErrorCodes.CONTENT_MISSING, true],
+    [404, CatalogErrorCodes.REVISION_UNAVAILABLE, false],
+    [500, CatalogErrorCodes.CONTENT_MISSING, false],
   ] as const,
 )('handles report response %i / %s as missing: %s', (status, code, expected) => {
   expect(isMissingDashboardContent(new HttpError('Missing', code, status))).toBe(expected)

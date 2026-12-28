@@ -1,14 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { LIBRARIES_API_BASE_PATH, portalRequestVoid } from '@portal/utils/requests'
-import { useInvalidateLibraries } from '../useLibraries'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
-type FavoriteResult = { setFavorite: (id: string) => void; isLoading: boolean; id?: string }
+import { LIBRARIES_API_BASE_PATH, portalRequestVoid } from '@portal/utils/requests'
+
+import { useInvalidateLibraries } from '../useLibraries'
+import { dashboardQueryKey, libraryQueryKey } from './catalogQueryKeys'
+import { invalidateCatalogQueries } from './invalidateCatalogQueries'
+
+type FavoriteResult = { setFavorite: (id: Key) => void; isLoading: boolean; id?: Key }
 
 export function useCatalogFavorite(favorite: boolean): FavoriteResult {
   const client = useQueryClient()
   const invalidate = useInvalidateLibraries()
-  const { mutate, isLoading, variables } = useMutation<void, Error, string>({
+  const { mutate, isLoading, variables } = useMutation<void, Error, Key>({
     mutationFn: id =>
       portalRequestVoid(`/catalog/favorites/${encodeURIComponent(id)}`, { method: favorite ? 'PUT' : 'DELETE' }, {
         basePath: LIBRARIES_API_BASE_PATH,
@@ -16,8 +21,8 @@ export function useCatalogFavorite(favorite: boolean): FavoriteResult {
     onSuccess: async (_, id) => {
       await Promise.all([
         invalidate(),
-        client.invalidateQueries({ queryKey: ['library', id] }),
-        client.invalidateQueries({ queryKey: ['library-dashboard', id], exact: true }),
+        invalidateCatalogQueries(client, { queryKey: libraryQueryKey(id), exact: true }),
+        invalidateCatalogQueries(client, { queryKey: dashboardQueryKey(id), exact: true }),
       ])
     },
   })

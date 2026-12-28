@@ -2,15 +2,18 @@ import type { FC } from 'react'
 import { memo, useEffect } from 'react'
 import { Box } from '@mui/material'
 import { Outlet } from 'react-router'
+import { useLocation } from 'react-use'
+
 import { DEFAULT_PAPER_SHADOW } from '@netcracker/qubership-apihub-ui-shared/themes/palette'
 import { DEFAULT_PAGE_LAYOUT_GAP } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
-import { MainPageNavigation } from '@portal/routes/root/MainPage/MainPageNavigation/MainPageNavigation'
 import { DASHBOARD_KIND, GROUP_KIND, PACKAGE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+
+import { MainPageNavigation } from '@portal/routes/root/MainPage/MainPageNavigation/MainPageNavigation'
 import { useNavigation } from '@portal/routes/NavigationProvider'
 import { FAVORITE_PAGE_REFERER } from '@portal/entities/referer-pages-names'
 import { usePackages } from '@portal/routes/root/usePackages'
 import { useLibraries } from '@portal/routes/root/useLibraries'
-import { useLocation } from 'react-use'
+
 import { FAVORITE_PAGE } from '../../../routes'
 
 export const MAIN_CARD_STYLES = {

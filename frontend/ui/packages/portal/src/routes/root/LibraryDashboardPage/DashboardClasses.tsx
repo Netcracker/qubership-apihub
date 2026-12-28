@@ -1,13 +1,23 @@
 import { Alert, Box, FormControlLabel, styled, Switch } from '@mui/material'
-import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
-import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
-import { type FC, useMemo } from 'react'
+import type { ResizeCallback } from 're-resizable'
+import { type FC, useCallback, useMemo, useRef, useState } from 'react'
 import { parsePath, useOutletContext, useParams, useSearchParams } from 'react-router'
+
+import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
+import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
+import { NAVIGATION_MAX_WIDTH, NAVIGATION_MIN_WIDTH } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
+
+import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
+
 import { getCatalogError } from '../catalog/catalogErrors'
 import { JavaClassListWithPreview } from '../LibraryPage/LibraryVersionPage/javaapi/JavaClassListWithPreview'
 import { toLibraryClassListItems } from '../LibraryPage/LibraryVersionPage/javaapi/libraryClassDocument'
-import { useDashboardClasses } from './api/useDashboardClasses'
-import { DashboardClassPage } from './DashboardClassPage'
+import type { LibraryClassListItem } from '../LibraryPage/LibraryVersionPage/javaapi/libraryClassListItem'
+import { useDashboard } from './api/useDashboard'
+import { useDashboardClassPages } from './api/useDashboardClasses'
+import { DashboardClassPage, DashboardClassPreview } from './DashboardClassPage'
 import { getDashboardClassPath } from './dashboardPaths'
 import { getClassInventory } from './dashboardSources'
 
@@ -38,7 +48,9 @@ export const DashboardClasses: FC = () => {
           }
         />
       </FilterBar>
-      {classId ? <DashboardClassPage classId={classId} usedOnly={usedOnly} /> : <Inventory usedOnly={usedOnly} />}
+      {classId
+        ? <DashboardClassPage classId={classId} usedOnly={usedOnly} standalone />
+        : <Inventory usedOnly={usedOnly} />}
     </InventoryLayout>
   )
 }
@@ -46,23 +58,54 @@ DashboardClasses.displayName = 'DashboardClasses'
 
 const Inventory: FC<{ usedOnly: boolean }> = ({ usedOnly }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
-  const { data, error, isInitialLoading } = useDashboardClasses(dashboardId, version, usedOnly)
+  const { data: dashboard } = useDashboard(dashboardId)
+  useDocumentTitle(['Classes', version, dashboard?.name ?? dashboardId])
+  const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useDashboardClassPages(
+    dashboardId,
+    version,
+    usedOnly,
+  )
+  const { previewSize, togglePreviewSize } = usePortalPageSettingsContext()
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [bodyWidth, setBodyWidth] = useState<number>()
+  useResizeObserver(bodyRef, setBodyWidth, !isLoading && (!error || !!data?.length))
+  const maxPreviewWidth = bodyWidth === undefined
+    ? NAVIGATION_MAX_WIDTH
+    : Math.max(0, bodyWidth - NAVIGATION_MIN_WIDTH)
+  const handleResize: ResizeCallback = useCallback(
+    (_, __, element) => togglePreviewSize(element.offsetWidth),
+    [togglePreviewSize],
+  )
+  const prepareLinkFn = useCallback(
+    (item: LibraryClassListItem) => parsePath(getDashboardClassPath(dashboardId, version, item.className, usedOnly)),
+    [dashboardId, version, usedOnly],
+  )
+  const renderPreview = useCallback(
+    (name: string) => <DashboardClassPreview classId={name} usedOnly={usedOnly} maxWidthHeaderToolbar={previewSize} />,
+    [usedOnly, previewSize],
+  )
   const classes = useMemo(() => toLibraryClassListItems(getClassInventory(data ?? [])), [data])
-  if (isInitialLoading) {
+  if (isLoading) {
     return <LoadingIndicator />
   }
-  if (error) {
-    return <Alert severity="error">{getCatalogError(error)}</Alert>
-  }
   return (
-    <Box height="100%" minHeight={0}>
-      <JavaClassListWithPreview
-        classes={classes}
-        initialSize={620}
-        maxPreviewWidth={1400}
-        prepareLinkFn={item => parsePath(getDashboardClassPath(dashboardId, version, item.className, usedOnly))}
-        renderPreview={name => <DashboardClassPage classId={name} usedOnly={usedOnly} />}
-      />
+    <Box height="100%" minHeight={0} display="flex" flexDirection="column">
+      {error && <Alert severity="error">{getCatalogError(error, 'class')}</Alert>}
+      {(!error || !!classes.length) && (
+        <Box ref={bodyRef} flex={1} minHeight={0}>
+          <JavaClassListWithPreview
+            classes={classes}
+            initialSize={previewSize}
+            handleResize={handleResize}
+            maxPreviewWidth={maxPreviewWidth}
+            prepareLinkFn={prepareLinkFn}
+            renderPreview={renderPreview}
+            fetchNextPage={fetchNextPage}
+            hasNextPage={!error && hasNextPage}
+            isNextPageFetching={isFetchingNextPage}
+          />
+        </Box>
+      )}
     </Box>
   )
 }

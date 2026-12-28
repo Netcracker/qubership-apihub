@@ -5,6 +5,7 @@ import { NavLink } from 'react-router'
 import type { JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import { getLibraryJavaClassPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+
 import { GLOBAL_SEARCH_PANEL, useSidePanel } from '../PanelManager/SidePanelManager'
 import { JavaClassSearchList } from './JavaClassSearchList'
 import { LibrarySearchList } from './LibrarySearchList'
@@ -27,17 +28,19 @@ jest.mock('react-router', () => ({
   ),
 }))
 
+beforeEach(() => {
+  jest.clearAllMocks()
+  jest.mocked(useSidePanel).mockReturnValue({
+    open: true,
+    openPanel: jest.fn(),
+    closePanel: jest.fn(),
+    togglePanel: jest.fn(),
+  })
+})
+
 test.each(['Java class', 'Library', 'Dashboard'] as const)(
   '%s results link to the matching page and close the search panel',
   result => {
-    jest.clearAllMocks()
-    const closePanel = jest.fn()
-    jest.mocked(useSidePanel).mockReturnValue({
-      open: true,
-      openPanel: jest.fn(),
-      closePanel: closePanel,
-      togglePanel: jest.fn(),
-    })
     const libraryId = 'workspace.library/name'
     const version = '1.0/release'
     const classId = 'org.example.Outer$Inner'
@@ -85,6 +88,7 @@ test.each(['Java class', 'Library', 'Dashboard'] as const)(
       expect(markup).not.toContain('sample-repository')
     }
     expect(useSidePanel).toHaveBeenCalledWith(GLOBAL_SEARCH_PANEL)
+    const { closePanel } = jest.mocked(useSidePanel).mock.results.at(-1)!.value
     expect(closePanel).not.toHaveBeenCalled()
     const link = jest.mocked(NavLink).mock.calls.at(-1)?.[0]
     expect(link?.onClick).toBeDefined()

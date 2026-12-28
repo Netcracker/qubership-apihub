@@ -1,10 +1,14 @@
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+
 import type { DashboardPublication, DashboardReference, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+
 import { parseDashboardVersion } from './dashboardPaths'
 
-type Draft = Omit<DashboardPublication, 'labels'> & { labels: string }
+type DashboardPublicationDraft = Omit<DashboardPublication, 'labels'> & { labels: readonly string[] }
 
-export function getDashboardPublication(id: string, draft: Draft): DashboardPublication {
-  const { version, previousVersion, status, references, jdeps } = draft
+export function getDashboardPublication(id: Key, draft: DashboardPublicationDraft): DashboardPublication {
+  const { version, status, jdeps } = draft
+  const previousVersion = draft.previousVersion?.trim()
   const parsed = parseDashboardVersion(version)
   if (!parsed || parsed.revision) {
     throw new Error('Enter a version without spaces or a revision suffix.')
@@ -13,27 +17,29 @@ export function getDashboardPublication(id: string, draft: Draft): DashboardPubl
     throw new Error('Enter a valid previous version.')
   }
   const seen = new Set([id])
-  for (const ref of references) {
-    const key = ref.libraryId ?? ref.dashboardId
-    if (!key?.trim() || !!ref.libraryId === !!ref.dashboardId || !ref.version.trim()) {
+  const references = draft.references.map((ref): DashboardReference => {
+    const { libraryId, dashboardId } = ref
+    const key = (libraryId ?? dashboardId)?.trim()
+    const refVersion = ref.version.trim()
+    if (!key || (libraryId !== undefined && dashboardId !== undefined) || !refVersion) {
       throw new Error('Select one item and version per reference.')
     }
     if (seen.has(key)) {
       throw new Error('Remove duplicate references and references to this dashboard.')
     }
-    if (ref.dashboardId && !parseDashboardVersion(ref.version)?.revision) {
+    if (dashboardId !== undefined && !parseDashboardVersion(refVersion)?.revision) {
       throw new Error('Choose an exact dashboard revision.')
     }
     seen.add(key)
-  }
-  const labels = draft.labels.split(',').map(label => label.trim()).filter(Boolean)
+    return dashboardId !== undefined
+      ? { dashboardId: key, version: refVersion }
+      : { libraryId: key, version: refVersion }
+  })
+  const labels = draft.labels.map(label => label.trim()).filter(Boolean)
   return {
     version: version,
     status: status,
-    references: references.map((item): DashboardReference => (item.dashboardId !== undefined
-      ? { dashboardId: item.dashboardId, version: item.version }
-      : { libraryId: item.libraryId, version: item.version }),
-    ),
+    references: references,
     ...(labels.length && { labels: labels }),
     ...(previousVersion && { previousVersion: previousVersion }),
     ...(jdeps?.trim() && { jdeps: jdeps }),
