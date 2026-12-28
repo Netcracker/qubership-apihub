@@ -6,7 +6,9 @@ export function createIgnoreSymbolsHook<T extends {} = {}, R extends {} = {}>(
 ): SyncCloneHook<T, R> {
   const ignoreSymbolsHook: SyncCloneHook<T, R> = ({ key, value, state }) => {
     if (typeof key === 'symbol' && ignoreSymbols.has(key)) {
-      state.node[key] = value
+      if (state.node[key] !== value) {
+        state.node[key] = value
+      }
       return { done: true }
     }
   }

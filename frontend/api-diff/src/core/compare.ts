@@ -1,4 +1,4 @@
-import { anyArrayKeys, getNodeRules, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
+import { anyArrayKeys, getNodeRules, JSON_ROOT_KEY, JsonPath, syncCrawl, SyncCrawlHook } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   ChainItem,
@@ -35,7 +35,7 @@ import {
   NodeContext,
   ValueTransformer,
 } from '../types'
-import { getObjectValue, isArray, isDiffAdd, isDiffRemove, isDiffReplace, isNumber, isObject, typeOf } from '../utils'
+import { isArray, isDiffAdd, isDiffRemove, isDiffReplace, isNumber, isObject, typeOf } from '../utils'
 import { ANY_COMBINER_PATH, DiffAction, JSO_ROOT } from './constants'
 import { EMPTY_CUSTOM_SCOPE, resolveCustomScopeProviders } from './customScope'
 import { addDiffObjectToContainer, createDiffEntry, diffFactory, NEVER_KEY } from './diff'
@@ -55,11 +55,15 @@ function createNodeContext(
   key: PropertyKey,
   value: unknown,
   options: InternalCompareOptions,
-  root: unknown) {
+  root: unknown,
+): NodeContext {
+  let cachedPaths: JsonPath[] | undefined
   return {
     parentContext,
     key,
-    declarativePaths: extractDeclarationPaths(jso, options.originsFlag, key),
+    get declarativePaths(): JsonPath[] {
+      return (cachedPaths ??= extractDeclarationPaths(jso, options.originsFlag, key))
+    },
     parent: jso,
     value: value,
     root: root,
@@ -148,6 +152,200 @@ export const createChildContext = (
   }
 }
 
+type OriginPathsKey = number | string
+
+interface CompareCacheEntry {
+  beforePathsKey: OriginPathsKey
+  afterPathsKey: OriginPathsKey
+  scope: CompareScope
+  customScope: CustomScope
+  result: ReusableMergeResult
+}
+
+// Most object pairs are compared once, while repeated primitive leaves (such as
+// `type: "string"`) share one `(beforeValue, afterValue)` slot across the document.
+// Promoting multi-entry slots to a Map keyed by declaration path pair keeps lookups
+// O(1) instead of scanning every leaf linearly.
+type CompareCacheSlot = CompareCacheEntry | Map<string, CompareCacheEntry[]>
+
+const matchesCacheEntry = (
+  entry: CompareCacheEntry,
+  beforePathsKey: OriginPathsKey,
+  afterPathsKey: OriginPathsKey,
+  scope: CompareScope,
+  customScope: CustomScope,
+): boolean =>
+  entry.beforePathsKey === beforePathsKey &&
+  entry.afterPathsKey === afterPathsKey &&
+  entry.scope === scope &&
+  entry.customScope === customScope
+
+const createPathsPairKey = (beforePathsKey: OriginPathsKey, afterPathsKey: OriginPathsKey): string =>
+  `${beforePathsKey}/${afterPathsKey}`
+
+interface CompareRuntimeCache {
+  getOriginPathsKey(nodeCtx: NodeContext, originsFlag: symbol): OriginPathsKey
+  getOrComputeMergeResult(
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    evaluate: () => ReusableMergeResult,
+  ): ReusableMergeResult
+}
+
+const runtimeCachesByComparison = new WeakMap<EvaluationCacheService, CompareRuntimeCache>()
+
+function createCompareRuntimeCache(): CompareRuntimeCache {
+  const chainToId = new WeakMap<ChainItem, number>()
+  const childrenByNodeId: Map<string, number>[] = [new Map()]
+  let nextPathId = 1
+
+  const getChainId = (leaf: ChainItem): number => {
+    const cached = chainToId.get(leaf)
+    if (cached !== undefined) {
+      return cached
+    }
+    const pending: ChainItem[] = []
+    let cur: ChainItem | undefined = leaf
+    let parentId = 0
+    while (cur !== undefined) {
+      const known = chainToId.get(cur)
+      if (known !== undefined) {
+        parentId = known
+        break
+      }
+      pending.push(cur)
+      cur = cur.parent
+    }
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const item = pending[i]
+      if (parentId === 0 && item.parent === undefined && item.value === JSON_ROOT_KEY) {
+        chainToId.set(item, 0)
+        continue
+      }
+      const segment = String(item.value)
+      const children = childrenByNodeId[parentId]
+      let childId = children.get(segment)
+      if (childId === undefined) {
+        childId = nextPathId++
+        children.set(segment, childId)
+        childrenByNodeId.push(new Map())
+      }
+      chainToId.set(item, childId)
+      parentId = childId
+    }
+    return parentId
+  }
+
+  const getOriginPathsKey = (nodeCtx: NodeContext, originsFlag: symbol): OriginPathsKey => {
+    const parent = nodeCtx.parent
+    if (!isObject(parent)) {
+      return 0
+    }
+    const origins = resolveOrigins(parent, nodeCtx.key, originsFlag)
+    if (!origins || origins.length === 0) {
+      return 0
+    }
+    if (origins.length === 1) {
+      return getChainId(origins[0])
+    }
+    const ids = new Array<number>(origins.length)
+    for (let i = 0; i < origins.length; i++) {
+      ids[i] = getChainId(origins[i])
+    }
+    ids.sort((a, b) => a - b)
+    return ids.join(',')
+  }
+
+  const mergeCache = new Map<unknown, Map<unknown, CompareCacheSlot>>()
+
+  const storeMergeResult = (
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    result: ReusableMergeResult,
+  ): void => {
+    const newEntry: CompareCacheEntry = { beforePathsKey, afterPathsKey, scope, customScope, result }
+    let byAfter = mergeCache.get(beforeValue)
+    if (byAfter === undefined) {
+      byAfter = new Map<unknown, CompareCacheSlot>()
+      byAfter.set(afterValue, newEntry)
+      mergeCache.set(beforeValue, byAfter)
+      return
+    }
+    let slot = byAfter.get(afterValue)
+    if (slot === undefined || (!(slot instanceof Map) && matchesCacheEntry(slot, beforePathsKey, afterPathsKey, scope, customScope))) {
+      byAfter.set(afterValue, newEntry)
+      return
+    }
+    if (!(slot instanceof Map)) {
+      slot = new Map<string, CompareCacheEntry[]>([[createPathsPairKey(slot.beforePathsKey, slot.afterPathsKey), [slot]]])
+      byAfter.set(afterValue, slot)
+    }
+    const pathsPairKey = createPathsPairKey(beforePathsKey, afterPathsKey)
+    const entries = slot.get(pathsPairKey)
+    if (entries === undefined) {
+      slot.set(pathsPairKey, [newEntry])
+      return
+    }
+    for (let i = 0; i < entries.length; i++) {
+      if (matchesCacheEntry(entries[i], beforePathsKey, afterPathsKey, scope, customScope)) {
+        entries[i] = newEntry
+        return
+      }
+    }
+    entries.push(newEntry)
+  }
+
+  const getOrComputeMergeResult = (
+    beforeValue: unknown,
+    afterValue: unknown,
+    beforePathsKey: OriginPathsKey,
+    afterPathsKey: OriginPathsKey,
+    scope: CompareScope,
+    customScope: CustomScope,
+    evaluate: () => ReusableMergeResult,
+  ): ReusableMergeResult => {
+    const slot = mergeCache.get(beforeValue)?.get(afterValue)
+    if (slot instanceof Map) {
+      const entries = slot.get(createPathsPairKey(beforePathsKey, afterPathsKey))
+      if (entries !== undefined) {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i]
+          if (matchesCacheEntry(entry, beforePathsKey, afterPathsKey, scope, customScope)) {
+            return entry.result
+          }
+        }
+      }
+    } else if (slot !== undefined && matchesCacheEntry(slot, beforePathsKey, afterPathsKey, scope, customScope)) {
+      return slot.result
+    }
+    const result = evaluate()
+    storeMergeResult(beforeValue, afterValue, beforePathsKey, afterPathsKey, scope, customScope, result)
+    return result
+  }
+
+  return {
+    getOriginPathsKey,
+    getOrComputeMergeResult,
+  }
+}
+
+function resolveCompareRuntimeCache(mergedJsoCache: EvaluationCacheService): CompareRuntimeCache {
+  let runtimeCache = runtimeCachesByComparison.get(mergedJsoCache)
+  if (!runtimeCache) {
+    runtimeCache = createCompareRuntimeCache()
+    runtimeCachesByComparison.set(mergedJsoCache, runtimeCache)
+  }
+  return runtimeCache
+}
+
 const buildPathsIdentifier = (paths: JsonPath[]): string => {
   if (paths.length === 0) {
     return ''
@@ -156,21 +354,6 @@ const buildPathsIdentifier = (paths: JsonPath[]): string => {
     return paths[0].join('|')
   }
   return paths.map(path => path.join('|')).sort().join('\n')
-}
-
-const cleanUpRecursive = (ctx: NodeContext): NodeContext => {
-  if (!isObject(ctx.value)) {
-    return ctx
-  }
-  let lastGoodContext = ctx
-  let currentContext: NodeContext | undefined = ctx
-  while (currentContext) {
-    if (currentContext.value === ctx.value) {
-      lastGoodContext = currentContext
-    }
-    currentContext = currentContext.parentContext
-  }
-  return lastGoodContext
 }
 
 export const getOrCreateChildDiffAdd = (diffUniquenessCache: EvaluationCacheService, childCtx: CompareContext) => {
@@ -246,6 +429,9 @@ const adaptValues = (beforeJso: JsonNode, beforeKey: PropertyKey, afterJso: Json
 const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions): SyncCrawlHook<MergeState, CompareRule> => {
   const { metaKey } = options
   const { patchAt, interner } = resolveCustomScopeProviders(options)
+  const runtimeCache = resolveCompareRuntimeCache(options.mergedJsoCache)
+  const beforeActiveAncestors = new Map<unknown, NodeContext>()
+  const afterActiveAncestors = new Map<unknown, NodeContext>()
   // A nested crawl reports the zero-length path for its own root, where an answer meant for the document
   // would overwrite what the combiner was reached under
   const rootIsNotTheDocument = options.nestedCustomScope !== undefined
@@ -272,7 +458,6 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       beforeJso,
       afterJso,
       mergedJso,
-      mergedJsoCache,
       diffUniquenessCache,
       createdMergedJso,
       compareScope,
@@ -316,6 +501,19 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       afterValueAdapted,
     ] = adaptValues(beforeJso, beforeKey, afterJso, afterKey, adapter, options)
 
+    // Equal primitive leaves without custom comparators or scope providers emit no diffs and have no children.
+    if (
+      !compare &&
+      !patchAt &&
+      (ignoreKeyDifference || beforeKey === afterKey) &&
+      !isObject(beforeValueAdapted) &&
+      !isObject(afterValueAdapted) &&
+      beforeValueAdapted === afterValueAdapted
+    ) {
+      mergedJso[mergeKey] = afterValueAdapted
+      return { done: true }
+    }
+
     const computedCustomScope = interner.mergeOrReuse(
       parentCustomScope,
       rootIsNotTheDocument && crawlContext.path.length === 0
@@ -336,24 +534,26 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
       path: crawlContext.path,
     }, options)
 
-    const beforeDeclarativePathsId = buildPathsIdentifier(cleanUpRecursive(ctx.before).declarativePaths)
-    const afterDeclarativePathsId = buildPathsIdentifier(cleanUpRecursive(ctx.after).declarativePaths)
+    const beforeCanonicalCtx = isObject(ctx.before.value)
+      ? (beforeActiveAncestors.get(ctx.before.value) ?? ctx.before)
+      : ctx.before
+    const afterCanonicalCtx = isObject(ctx.after.value)
+      ? (afterActiveAncestors.get(ctx.after.value) ?? ctx.after)
+      : ctx.after
 
-    const reuseResult: ReusableMergeResult = mergedJsoCache.cacheEvaluationResultByFootprint<[
-      typeof ctx.before.value,
-      typeof ctx.after.value,
-      typeof beforeDeclarativePathsId,
-      typeof afterDeclarativePathsId,
-      CompareScope,
-      CustomScope
-    ], ReusableMergeResult>([
+    const beforeDeclarativePathsKey = runtimeCache.getOriginPathsKey(beforeCanonicalCtx, options.originsFlag)
+    const afterDeclarativePathsKey = runtimeCache.getOriginPathsKey(afterCanonicalCtx, options.originsFlag)
+
+    const reuseResult: ReusableMergeResult = runtimeCache.getOrComputeMergeResult(
       ctx.before.value,
       ctx.after.value,
-      beforeDeclarativePathsId,
-      afterDeclarativePathsId,
+      beforeDeclarativePathsKey,
+      afterDeclarativePathsKey,
       ctx.scope,
       computedCustomScope,
-    ], ([beforeValue, afterValue]) => {
+      () => {
+        const beforeValue = ctx.before.value
+        const afterValue = ctx.after.value
       if (!ignoreKeyDifference && beforeKey !== afterKey) {
         const diffEntry = createDiffEntry(ctx, diffFactory.renamed(ctx))
         addDiff(diffEntry.diff)
@@ -477,6 +677,29 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         return { done: true }
       }
       createdMergedJso.add(mergedValue)
+      const trackBeforeAncestor = isObject(beforeValueAdapted) && !beforeActiveAncestors.has(beforeValueAdapted)
+      const trackAfterAncestor = isObject(afterValueAdapted) && !afterActiveAncestors.has(afterValueAdapted)
+      if (trackBeforeAncestor) {
+        beforeActiveAncestors.set(beforeValueAdapted, ctx.before)
+      }
+      if (trackAfterAncestor) {
+        afterActiveAncestors.set(afterValueAdapted, ctx.after)
+      }
+      const baseExitHook = reuseResult.exitHook
+      const wrappedExitHook = (trackBeforeAncestor || trackAfterAncestor)
+        ? () => {
+          try {
+            baseExitHook()
+          } finally {
+            if (trackBeforeAncestor) {
+              beforeActiveAncestors.delete(beforeValueAdapted)
+            }
+            if (trackAfterAncestor) {
+              afterActiveAncestors.delete(afterValueAdapted)
+            }
+          }
+        }
+        : baseExitHook
       const childState: MergeState = {
         ...crawlContext.state,
         parentContext: ctx,
@@ -487,7 +710,7 @@ const useMergeFactory = (onDiff: DiffCallback, options: InternalCompareOptions):
         compareScope: newCompareScope ?? compareScope,
         customScope: computedCustomScope,
       }
-      return { value: reuseResult.nextValue, state: childState, exitHook: reuseResult.exitHook }
+      return { value: reuseResult.nextValue, state: childState, exitHook: wrappedExitHook }
     } else {
       return { done: true }
     }
@@ -516,92 +739,162 @@ function denormalizeWithDiffsSave(merged: unknown, options: InternalCompareOptio
     }
     while (queue.length) { for (const p of parents.get(queue.pop()) ?? []) { if (!dirty.has(p)) { dirty.add(p); queue.push(p) } } }
   }
-  const jsoWithoutDiff: Set<unknown> = new Set()
-  const jsoWithDiff: Set<unknown> = new Set()
+  const lastPath: PropertyKey[] = []
+  const lastNodes: unknown[] = [merged]
+  const resolveContainer = (path: JsonPath): Record<PropertyKey, unknown> | undefined => {
+    const containerLen = path.length - 1
+    const maxCommon = Math.min(lastPath.length, containerLen)
+    let commonLen = 0
+    while (commonLen < maxCommon && lastPath[commonLen] === path[commonLen]) {
+      commonLen++
+    }
+    let current: unknown = lastNodes[commonLen]
+    for (let i = commonLen; i < containerLen; i++) {
+      const segment = path[i]
+      lastPath[i] = segment
+      if (current !== undefined && isObject(current) && segment in current) {
+        current = current[segment]
+      } else {
+        current = undefined
+      }
+      lastNodes[i + 1] = current
+    }
+    lastPath.length = containerLen
+    lastNodes.length = containerLen + 1
+    return isObject(current) ? current : undefined
+  }
   return denormalize(merged,
     {
       ...options,
       source: merged,
       ...(options.metaKey !== undefined ? {
-        skip: (value: unknown, path: JsonPath) => {
+        skip: (_value: unknown, path: JsonPath) => {
           const metaKey = options.metaKey!
           if (path.length === 0) {
             return false
           }
           const key = path[path.length - 1]
-          const containerJsonPath = path.slice(0, path.length - 1)
-          const jso = getObjectValue(merged, ...containerJsonPath) as Record<PropertyKey, unknown> | undefined
+          const jso = resolveContainer(path)
           if (jso !== undefined) {
             const diffs = jso[metaKey] as Record<PropertyKey, unknown> | undefined
             if (isObject(diffs) && key in diffs) {
-              jsoWithDiff.add(jso)
               return true
             }
           }
-          //inner diffs
-          // deUnify passes the CLONED value, so the lookup goes through the same key of the merged original
+          // Look up the property in the merged graph against the precomputed dirty set.
           const original = jso !== undefined ? (jso as Record<PropertyKey, unknown>)[key] : undefined
-          if (isObject(original)) { return dirty.has(original) }
-          if (isObject(value)) {
-            let found = false
-            const operationObjects: Set<unknown> = new Set()
-            syncCrawl(value, ({ value: innerValue }) => {
-              if (!isObject(innerValue)) {
-                return { done: true }
-              }
-              if (jsoWithoutDiff.has(innerValue)) {
-                return { done: true }
-              }
-              if (jsoWithDiff.has(innerValue)) {
-                found = true
-                return { terminate: true }
-              }
-              if (operationObjects.has(innerValue)) {
-                return { done: true }
-              }
-              operationObjects.add(innerValue)
-              if (metaKey in innerValue) {
-                found = true
-                return { terminate: true }
-              }
-            })
-            if (found) {
-              operationObjects.forEach(v => jsoWithDiff.add(v))
-              return true
-            } else {
-              operationObjects.forEach(v => jsoWithoutDiff.add(v))
-              return false
-            }
-          }
+          return isObject(original) && dirty.has(original)
         },
       } as DenormalizeOptions : {}),
     },
   )
 }
 
-function addNormalizedValuesToDenormalizedDiff(
-  denormalizedDiffs: Diff[],
+interface SavedNormalizedDiffValues {
+  beforeValue?: unknown
+  afterValue?: unknown
+}
+
+function cloneNormalizedValue(root: unknown, cloned: Map<object, unknown>): unknown {
+  if (!isObject(root)) {
+    return root
+  }
+  const existingRoot = cloned.get(root)
+  if (existingRoot !== undefined) {
+    return existingRoot
+  }
+  const rootCopy: Record<PropertyKey, unknown> = Array.isArray(root) ? ([] as unknown as Record<PropertyKey, unknown>) : {}
+  cloned.set(root, rootCopy)
+  const srcStack: Array<Record<PropertyKey, unknown>> = [root as Record<PropertyKey, unknown>]
+  const dstStack: Array<Record<PropertyKey, unknown>> = [rootCopy]
+  while (srcStack.length > 0) {
+    const src = srcStack.pop()!
+    const dst = dstStack.pop()!
+    const keys = Array.isArray(src) ? anyArrayKeys(src) : Reflect.ownKeys(src)
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]
+      const child = src[key]
+      if (!isObject(child)) {
+        dst[key] = child
+        continue
+      }
+      let childCopy = cloned.get(child)
+      if (childCopy === undefined) {
+        childCopy = Array.isArray(child) ? [] : {}
+        cloned.set(child, childCopy)
+        srcStack.push(child as Record<PropertyKey, unknown>)
+        dstStack.push(childCopy as Record<PropertyKey, unknown>)
+      }
+      dst[key] = childCopy
+    }
+  }
+  return rootCopy
+}
+
+function snapshotAndDetachNormalizedDiffValues(
   rawDiffs: Diff[],
   beforeValueNormalizedProperty?: symbol,
   afterValueNormalizedProperty?: symbol,
-) {
-  for (let i = 0; i < denormalizedDiffs.length && i < rawDiffs.length; i++) {
+): SavedNormalizedDiffValues[] | undefined {
+  if ((!beforeValueNormalizedProperty && !afterValueNormalizedProperty) || rawDiffs.length === 0) {
+    return undefined
+  }
+  const cloned = new Map<object, unknown>()
+  const saved: SavedNormalizedDiffValues[] = new Array(rawDiffs.length)
+  for (let i = 0; i < rawDiffs.length; i++) {
+    const diff = rawDiffs[i]
+    const entry: SavedNormalizedDiffValues = {}
+    if (isDiffAdd(diff)) {
+      if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
+        entry.afterValue = cloneNormalizedValue(diff[afterValueNormalizedProperty], cloned)
+        delete diff[afterValueNormalizedProperty]
+      }
+    } else if (isDiffRemove(diff)) {
+      if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
+        entry.beforeValue = cloneNormalizedValue(diff[beforeValueNormalizedProperty], cloned)
+        delete diff[beforeValueNormalizedProperty]
+      }
+    } else if (isDiffReplace(diff)) {
+      if (afterValueNormalizedProperty && diff[afterValueNormalizedProperty] !== undefined) {
+        entry.afterValue = cloneNormalizedValue(diff[afterValueNormalizedProperty], cloned)
+        delete diff[afterValueNormalizedProperty]
+      }
+      if (beforeValueNormalizedProperty && diff[beforeValueNormalizedProperty] !== undefined) {
+        entry.beforeValue = cloneNormalizedValue(diff[beforeValueNormalizedProperty], cloned)
+        delete diff[beforeValueNormalizedProperty]
+      }
+    }
+    saved[i] = entry
+  }
+  return saved
+}
+
+function restoreNormalizedValuesToDenormalizedDiff(
+  denormalizedDiffs: Diff[],
+  savedValues: SavedNormalizedDiffValues[] | undefined,
+  beforeValueNormalizedProperty?: symbol,
+  afterValueNormalizedProperty?: symbol,
+): void {
+  if (!savedValues) {
+    return
+  }
+  for (let i = 0; i < denormalizedDiffs.length && i < savedValues.length; i++) {
     const denormalizedDiff = denormalizedDiffs[i]
-    const normalizedDiff = rawDiffs[i]
-    if (isDiffAdd(normalizedDiff) && isDiffAdd(denormalizedDiff)) {
-      if (afterValueNormalizedProperty && normalizedDiff[afterValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[afterValueNormalizedProperty] = normalizedDiff[afterValueNormalizedProperty]
+    const saved = savedValues[i]
+    if (isDiffAdd(denormalizedDiff)) {
+      if (afterValueNormalizedProperty && saved.afterValue !== undefined) {
+        denormalizedDiff[afterValueNormalizedProperty] = saved.afterValue
       }
-    } else if (isDiffRemove(normalizedDiff) && isDiffRemove(denormalizedDiff)) {
-      if (beforeValueNormalizedProperty && normalizedDiff[beforeValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[beforeValueNormalizedProperty] = normalizedDiff[beforeValueNormalizedProperty]
+    } else if (isDiffRemove(denormalizedDiff)) {
+      if (beforeValueNormalizedProperty && saved.beforeValue !== undefined) {
+        denormalizedDiff[beforeValueNormalizedProperty] = saved.beforeValue
       }
-    } else if (isDiffReplace(normalizedDiff) && isDiffReplace(denormalizedDiff)) {
-      if (afterValueNormalizedProperty && normalizedDiff[afterValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[afterValueNormalizedProperty] = normalizedDiff[afterValueNormalizedProperty]
+    } else if (isDiffReplace(denormalizedDiff)) {
+      if (beforeValueNormalizedProperty && saved.beforeValue !== undefined) {
+        denormalizedDiff[beforeValueNormalizedProperty] = saved.beforeValue
       }
-      if (beforeValueNormalizedProperty && normalizedDiff[beforeValueNormalizedProperty] !== undefined) {
-        denormalizedDiff[beforeValueNormalizedProperty] = normalizedDiff[beforeValueNormalizedProperty]
+      if (afterValueNormalizedProperty && saved.afterValue !== undefined) {
+        denormalizedDiff[afterValueNormalizedProperty] = saved.afterValue
       }
     }
   }
@@ -645,6 +938,12 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
       merged,
     }
   }
+  const savedNormalizedValues = snapshotAndDetachNormalizedDiffValues(
+    rawDiffs,
+    effectiveOptions.beforeValueNormalizedProperty,
+    effectiveOptions.afterValueNormalizedProperty,
+  )
+
   const diffFlags = Symbol('diffs')
   if (isObject(merged)) {
     merged[diffFlags] = rawDiffs
@@ -655,11 +954,26 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
   // The merged tree can contain values originating from both documents.
   // If before/after spec types differ, a single denormalization pass may only correctly interpret one side,
   // so we run it twice forcing each spec type to make diffs readable.
+  // TODO(api-diff): Denormalizing `merged` and `merged[diffFlags]` (`rawDiffs`) with `mutateInPlace: true` shares one
+  // in-place cycle-tracking set across both trees. When `allowNotValidSyntheticChanges` is false (the public `apiDiff`
+  // default), a cyclic native-`any` schema skipped under `merged` can remain uncollapsed inside `diff.afterValue`, so
+  // `JSON.stringify(diffs)` throws `TypeError: Converting circular structure to JSON`.
+  // Reproducer: compare an OpenAPI 3.0 schema where `additionalProperties: false` or
+  // `additionalProperties: { type: 'string' }` is removed from `{ type: 'object' }` using
+  // `{ validate: true, unify: true, liftCombiners: true }`. With `mutateInPlace: false`, `afterValue` collapses to
+  // `{ type: 'array', items: {} }` without cycles.
+  // Product builds in `api-processor` always set `allowNotValidSyntheticChanges: true`, so they are unaffected.
+  // Fix options: denormalize `rawDiffs` with its own visited set, or disable `mutateInPlace` when
+  // `!effectiveOptions.allowNotValidSyntheticChanges`.
+  const denormalizeOptions: InternalCompareOptions & DenormalizeOptions = {
+    ...effectiveOptions,
+    mutateInPlace: true,
+  }
   if (beforeSpecType === afterSpecType) {
-    merged = denormalizeWithDiffsSave(merged, effectiveOptions)
+    merged = denormalizeWithDiffsSave(merged, denormalizeOptions)
   } else {
     for (const forceRulesForSpecVersion of [beforeSpecType, afterSpecType]) {
-      merged = denormalizeWithDiffsSave(merged, { ...effectiveOptions, forceRulesForSpecVersion })
+      merged = denormalizeWithDiffsSave(merged, { ...denormalizeOptions, forceRulesForSpecVersion })
     }
   }
 
@@ -669,11 +983,11 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
     delete merged[diffFlags]
   }
   // validateDiffs(denormalizedDiffs)
-  addNormalizedValuesToDenormalizedDiff(
+  restoreNormalizedValuesToDenormalizedDiff(
     denormalizedDiffs,
-    rawDiffs,
+    savedNormalizedValues,
     effectiveOptions.beforeValueNormalizedProperty,
-    effectiveOptions.afterValueNormalizedProperty
+    effectiveOptions.afterValueNormalizedProperty,
   )
   return {
     diffs: denormalizedDiffs,

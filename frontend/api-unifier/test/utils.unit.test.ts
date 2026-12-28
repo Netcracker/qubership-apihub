@@ -32,6 +32,32 @@ describe('utils unit tests', function () {
       expect(() => parsePointer('/%E0%A4%A')).toThrow(URIError)
       expect(() => parsePointer('/%E0%A4%A')).toThrow(URIError)
     })
+
+    test('caches pointers up to 256 characters and skips caching longer pointers', () => {
+      const atLimit = '/' + 'a'.repeat(255)
+      const overLimit = '/' + 'b'.repeat(256)
+      expect(atLimit).toHaveLength(256)
+      expect(overLimit).toHaveLength(257)
+
+      const decodeSpy = jest.spyOn(globalThis, 'decodeURIComponent')
+      try {
+        expect(parsePointer(atLimit)).toEqual(['a'.repeat(255)])
+        const callsAfterFirstAtLimit = decodeSpy.mock.calls.length
+        expect(callsAfterFirstAtLimit).toBeGreaterThan(0)
+
+        expect(parsePointer(atLimit)).toEqual(['a'.repeat(255)])
+        expect(decodeSpy.mock.calls.length).toBe(callsAfterFirstAtLimit)
+
+        expect(parsePointer(overLimit)).toEqual(['b'.repeat(256)])
+        const callsAfterFirstOverLimit = decodeSpy.mock.calls.length
+        expect(callsAfterFirstOverLimit).toBeGreaterThan(callsAfterFirstAtLimit)
+
+        expect(parsePointer(overLimit)).toEqual(['b'.repeat(256)])
+        expect(decodeSpy.mock.calls.length).toBeGreaterThan(callsAfterFirstOverLimit)
+      } finally {
+        decodeSpy.mockRestore()
+      }
+    })
   })
 
   describe('createEvaluationCacheService', () => {

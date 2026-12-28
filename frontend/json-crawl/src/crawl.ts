@@ -113,7 +113,15 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
   params: CrawlParams<T, R> = {},
   skipRootLevel: boolean = false,
 ): void => {
-  hooks = isArray(hooks) ? hooks : [hooks]
+  const rawHooks = isArray(hooks) ? hooks : [hooks]
+  const activeHooks: SyncCrawlHook<T, R>[] = []
+  for (let i = 0; i < rawHooks.length; i++) {
+    const h = rawHooks[i]
+    if (typeof h === 'function') {
+      activeHooks.push(h)
+    }
+  }
+  const hooksLen = activeHooks.length
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
   let ruleCache: RuleResolutionCache | undefined
 
@@ -132,7 +140,10 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
 
     if (node.keyIndex >= node.keys.length) {
       // execute exitHooks
-      while (node.hooks?.length) { node.hooks.pop()!() }
+      const nodeHooks = node.hooks
+      if (nodeHooks) {
+        while (nodeHooks.length) { nodeHooks.pop()!() }
+      }
 
       // move to parent node
       nodes.pop()
@@ -156,17 +167,20 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
     }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
-    const afterHooksHooks: Runnable[] = []
-    const exitHooks: Runnable[] = []
+    let afterHooksHooks: Runnable[] | undefined
+    let exitHooks: Runnable[] | undefined
 
     // execute hooks
-    for (const hook of hooks) {
-      if (!hook || typeof hook !== 'function') { continue }
-      const response = hook(context)
+    for (let i = 0; i < hooksLen; i++) {
+      const response = activeHooks[i](context)
       if (!response) { continue }
       if (response.terminate) { return }
-      if (response.exitHook) { exitHooks.push(response.exitHook) }
-      if (response.afterHooksHook) { afterHooksHooks.push(response.afterHooksHook) }
+      if (response.exitHook) {
+        if (!exitHooks) { exitHooks = [response.exitHook] } else { exitHooks.push(response.exitHook) }
+      }
+      if (response.afterHooksHook) {
+        if (!afterHooksHooks) { afterHooksHooks = [response.afterHooksHook] } else { afterHooksHooks.push(response.afterHooksHook) }
+      }
       if (response.done) {
         context = null
         break
@@ -184,7 +198,9 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
         }
       }
     }
-    while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
+    if (afterHooksHooks) {
+      while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
+    }
 
     // crawl result value
     if (context && isObject(context.value)) {
@@ -199,7 +215,7 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
         keyIndex: 0,
         rules: context.rules,
       })
-    } else {
+    } else if (exitHooks) {
       // execute exitHooks
       while (exitHooks.length) { exitHooks.pop()!() }
     }

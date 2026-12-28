@@ -17,7 +17,7 @@ import {
 import { deUnify, unify } from '../../src/unify'
 import { merge } from '../../src/merge'
 import { validate } from '../../src/validate'
-import { jsoValueByPath } from '../helpers'
+import { jsoValueByPath, TEST_DEFAULTS_FLAG, TEST_ORIGINS_FLAG } from '../helpers'
 
 describe('deunify', () => {
   it('defaults', () => {
@@ -372,5 +372,43 @@ describe('deunify', () => {
     expect(mergedTraits.channels.second.messages.target).not.toBe(sharedMessage)
     expect(mergedTraits.channels.second.messages.target.summary).toBe('From trait')
     expect(sharedMessage).not.toHaveProperty('summary')
+  })
+
+  it('keeps denormalize non-mutating by default and supports mutateInPlace with identical output', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Item: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+            },
+          },
+        },
+      },
+    }
+    const opts = {
+      validate: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      defaultsFlag: TEST_DEFAULTS_FLAG,
+    }
+    const normalizedForClone = normalize(source, opts) as Record<PropertyKey, any>
+    const normalizedForInPlace = normalize(source, opts) as Record<PropertyKey, any>
+
+    const clonedResult = denormalize(normalizedForClone, opts)
+    expect(clonedResult).not.toBe(normalizedForClone)
+    expect(normalizedForClone.components.schemas.Item).toHaveProperty('nullable', false)
+    expect(normalizedForClone.components.schemas.Item).toHaveProperty([TEST_ORIGINS_FLAG])
+
+    const inPlaceResult = denormalize(normalizedForInPlace, { ...opts, mutateInPlace: true })
+    expect(inPlaceResult).toBe(normalizedForInPlace)
+    expect(inPlaceResult).toEqual(clonedResult)
+    expect(normalizedForInPlace.components.schemas.Item).not.toHaveProperty('nullable')
+    expect(normalizedForInPlace.components.schemas.Item).not.toHaveProperty([TEST_ORIGINS_FLAG])
   })
 })

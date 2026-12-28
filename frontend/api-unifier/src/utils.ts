@@ -102,9 +102,13 @@ export const pathMask = {
 }
 
 const PARSE_POINTER_CACHE_MAX_SIZE = 50000
+const PARSE_POINTER_CACHE_MAX_LENGTH = 256
 const parsePointerCache = new Map<string, readonly string[]>()
 
 export function parsePointer(pointer: string): string[] {
+  if (pointer.length > PARSE_POINTER_CACHE_MAX_LENGTH) {
+    return parsePointerUncached(pointer)
+  }
   let parsed = parsePointerCache.get(pointer)
   if (parsed === undefined) {
     parsed = parsePointerUncached(pointer)
@@ -376,7 +380,16 @@ export function selfMetaResolverFactory<Meta>(metaFlag: symbol | undefined, defa
   } : () => () => defaultMeta
 }
 
-export function createSelfMetaCloneHook<Meta, StateProperty extends PropertyKey, State extends HasSelfMetaResolver<StateProperty, Meta>, Rules extends {}>(stateProperty: PropertyKey, metaFlag: symbol | undefined, defaultMeta: Meta = undefined as Meta): SyncCloneHook<State, Rules> {
+export function createSelfMetaCloneHook<Meta, StateProperty extends PropertyKey, State extends HasSelfMetaResolver<StateProperty, Meta>, Rules extends {}>(stateProperty: StateProperty, metaFlag: symbol | undefined, defaultMeta: Meta = undefined as Meta): SyncCloneHook<State, Rules> {
+  if (!metaFlag) {
+    const constantResolver: SelfMetaResolver<Meta> = () => defaultMeta
+    return ({ value, state }) => {
+      if (!isObject(value) || (state[stateProperty] as unknown) === constantResolver) {
+        return { value }
+      }
+      return { value, state: { ...state, [stateProperty]: constantResolver } }
+    }
+  }
   const factory = selfMetaResolverFactory(metaFlag, defaultMeta)
   const selfOriginsHook: SyncCloneHook<State, Rules> = ({ value, state }) => {
     if (!isObject(value)) {

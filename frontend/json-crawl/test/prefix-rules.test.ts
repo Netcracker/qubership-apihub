@@ -299,4 +299,41 @@ describe('Prefix Rules', () => {
 
     expect(anyArrayKeys(arr)).toEqual([0, 3, -2, 'custom', sym])
   })
+
+  it('reuses cached static resolutions per rule object and key without caching dynamic rule functions', () => {
+    const childRules = {
+      '/exact': ({ value }: { value: unknown }) => ({ rule: `exact-${String(value)}` }),
+      '/^': {
+        'dyn-': ({ value }: { value: unknown }) => ({ rule: `dyn-${String(value)}` }),
+        'stat-': { rule: 'static-prefix' },
+      },
+      '/static': { rule: 'static-exact' },
+    } as CrawlRules<TestRules>
+    const rules = {
+      '/*': childRules,
+    } as CrawlRules<TestRules>
+
+    const seen: Record<string, CrawlRules<TestRules> | undefined> = {}
+    syncCrawl(
+      {
+        first: { static: 1, 'stat-a': 1, missing: 1, exact: 1, 'dyn-k': 1 },
+        second: { static: 2, 'stat-a': 2, missing: 2, exact: 2, 'dyn-k': 2 },
+      },
+      ({ path, rules: nodeRules }) => {
+        if (path.length === 2) {
+          seen[`${String(path[0])}.${String(path[1])}`] = nodeRules
+        }
+      },
+      { rules },
+    )
+
+    expect(seen['first.static']).toBe(seen['second.static'])
+    expect(seen['first.stat-a']).toBe(seen['second.stat-a'])
+    expect(seen['first.missing']).toBeUndefined()
+    expect(seen['second.missing']).toBeUndefined()
+    expect(seen['first.exact']?.rule).toBe('exact-1')
+    expect(seen['second.exact']?.rule).toBe('exact-2')
+    expect(seen['first.dyn-k']?.rule).toBe('dyn-1')
+    expect(seen['second.dyn-k']?.rule).toBe('dyn-2')
+  })
 })

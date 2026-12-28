@@ -26,6 +26,12 @@ import { ErrorMessage } from './errors'
 import { resolveSpec, SPEC_TYPE_GRAPH_API } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
 import { createIgnoreSymbolsHook } from './ignore-symbols'
+import {
+  createInPlaceCycleHooks,
+  MERGE_AND_LIFT_TRIGGER_MASK,
+  MERGE_TRIGGER_MASK,
+  syncTransformInPlace,
+} from './in-place-crawl'
 import { hasAnyObjectKey } from './object-scan'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import { RULES } from './rules'
@@ -53,8 +59,25 @@ const MERGE_AND_LIFT_TRIGGER_KEYS: readonly string[] = [
 ]
 
 export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & LiftCombinersOptions) => {
+  return mergeImpl(value, false, options)
+}
+
+export const mergeInPlace = (
+  value: unknown,
+  options?: MergeOptions & ResolveOptions & LiftCombinersOptions,
+  knownTriggers?: number,
+) => {
+  return mergeImpl(value, true, options, knownTriggers)
+}
+
+function mergeImpl(
+  value: unknown,
+  inPlace: boolean,
+  options?: MergeOptions & ResolveOptions & LiftCombinersOptions,
+  knownTriggers?: number,
+) {
   const spec = resolveSpec(value)
-  if (spec.type === SPEC_TYPE_GRAPH_API){
+  if (spec.type === SPEC_TYPE_GRAPH_API) {
     return value //cause no need
   }
   const liftCombiners = options?.liftCombiners ?? DEFAULT_OPTION_LIFT_COMBINERS
@@ -65,9 +88,18 @@ export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & 
     ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
     ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
   ])
-  const triggerKeys = liftCombiners ? MERGE_AND_LIFT_TRIGGER_KEYS : MERGE_TRIGGER_KEYS
-  if (!hasAnyObjectKey(value, triggerKeys, ignoreSymbols)) {
-    return value
+  if (inPlace) {
+    if (knownTriggers !== undefined) {
+      const triggerMask = liftCombiners ? MERGE_AND_LIFT_TRIGGER_MASK : MERGE_TRIGGER_MASK
+      if ((knownTriggers & triggerMask) === 0) {
+        return value
+      }
+    } else {
+      const triggerKeys = liftCombiners ? MERGE_AND_LIFT_TRIGGER_KEYS : MERGE_TRIGGER_KEYS
+      if (!hasAnyObjectKey(value, triggerKeys, ignoreSymbols)) {
+        return value
+      }
+    }
   }
   const internalMergeOptions = {
     resolveRef: DEFAULT_OPTION_RESOLVE_REF,
@@ -81,20 +113,48 @@ export const merge = (value: unknown, options?: MergeOptions & ResolveOptions & 
     ignoreSymbols,
   } satisfies InternalMergeOptions & LiftCombinersOptions
 
-  const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeAndLiftCombinersState, NormalizationRule>()
   const ignoreSymbolsHook = internalMergeOptions.ignoreSymbols.size > 0
     ? [createIgnoreSymbolsHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.ignoreSymbols)]
     : []
   const liftCombinersHook = createLiftCombinersHook(internalMergeOptions)
-  return syncClone(value,
+  const selfOriginsHook = internalMergeOptions.originsFlag
+    ? [createSelfOriginsCloneHook<MergeAndLiftCombinersState, NormalizationRule>(internalMergeOptions.originsFlag)]
+    : []
+  const crawlParams = {
+    rules: RULES[spec.type] || {},
+    state: { selfOriginResolver: () => [] },
+  }
+
+  if (inPlace) {
+    const { enterHook, postTransformHook, processed } = createInPlaceCycleHooks<MergeAndLiftCombinersState, NormalizationRule>()
+    return syncTransformInPlace(
+      value,
+      [
+        ...ignoreSymbolsHook,
+        enterHook,
+        createAllOfResolverHook(internalMergeOptions),
+        postTransformHook,
+        ...(internalMergeOptions.liftCombiners ? [liftCombinersHook] : []),
+        ...selfOriginsHook,
+      ],
+      crawlParams,
+      processed,
+    )
+  }
+
+  const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeAndLiftCombinersState, NormalizationRule>()
+  return syncClone(
+    value,
     [
       ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
       createAllOfResolverHook(internalMergeOptions),
       cycledJsoHandlerHook,
       ...(internalMergeOptions.liftCombiners ? [liftCombinersHook] : []),
-      createSelfOriginsCloneHook(internalMergeOptions.originsFlag),
-    ], { rules: RULES[spec.type] || {}, state: { ignoreTreeUnderSymbols: false, selfOriginResolver: () => [] } })
+      ...selfOriginsHook,
+    ],
+    crawlParams,
+  )
 }
 
 const isAllOfMergeRule = (rules?: NormalizationRules): rules is {
@@ -107,10 +167,6 @@ const isAllOfMergeRule = (rules?: NormalizationRules): rules is {
 const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCombinersSyncCloneHook => {
   //do not inline cause need to separate hooks in debug
   const allOfResolver: MergeAndLiftCombinersSyncCloneHook = ({ value, key, path, rules, state }) => {
-
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
     const safeKey = key ?? JSON_ROOT_KEY
     const mergeError: MergeError = (valuesWithOrigins, message = ErrorMessage.mergeError()) => options.onMergeError?.(message, path, valuesWithOrigins.map(valueWithOrigins => valueWithOrigins.value))
 
@@ -121,6 +177,11 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
 
     // check if in current node expected allOf merge rule in rules
     if (!isAllOfMergeRule(rules)) {
+      return { value }
+    }
+
+    const hasAllOf = value[JSON_SCHEMA_PROPERTY_ALL_OF] !== undefined
+    if (!hasAllOf && !isRefNode(value as unknown)) {
       return { value }
     }
 

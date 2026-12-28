@@ -63,6 +63,7 @@ export interface UnifyOptions {
 export interface DeUnifyOptions extends UnifyOptions {
   skip?: PropertySkipFunction,                     // predicate to skip rollback unification
   forceRulesForSpecVersion?: SpecType,             // force deunify rules (spec family only: OpenAPI 3.0/3.1, JsonSchemaSpecVersion); cannot override AsyncAPI / GraphAPI
+  mutateInPlace?: boolean,                         // mutate the owned graph during denormalization instead of cloning it
 }
 
 interface HasInternalIgnoreSymbols {
@@ -209,10 +210,10 @@ export type HasSelfDefaultsResolver = HasSelfMetaResolver<'selfDefaultsResolver'
 
 export type OriginsFactory = (ownerOrigins: OriginLeafs | undefined) => OriginLeafs | undefined
 
-export interface MergeAndLiftCombinersState extends HasIgnoreTreeUnderSymbols, HasSelfOriginsResolver {
+export interface MergeAndLiftCombinersState extends HasSelfOriginsResolver {
 }
 
-export interface MergeTraitsState extends HasIgnoreTreeUnderSymbols, HasSelfOriginsResolver {
+export interface MergeTraitsState extends HasSelfOriginsResolver {
 }
 
 export type SelfOriginResolver = (key: PropertyKey) => OriginLeafs | undefined
@@ -233,7 +234,7 @@ export interface DefineOriginsAndResolveRefState extends HasIgnoreTreeUnderSymbo
   inlineRefsChainCapture?: string[]
 }
 
-export interface ValidateState extends HasIgnoreTreeUnderSymbols {
+export interface ValidateState {
   propertiesToCleanup: PropertyKey[]
 }
 
