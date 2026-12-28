@@ -469,3 +469,83 @@ func TestGetSnapshotFailsWhenReferencedVersionNotFound(t *testing.T) {
 		t.Fatalf("snapshot = %+v, want nil", snapshot)
 	}
 }
+
+func TestValidatePreviousVersionReportsAllInvalidPackages(t *testing.T) {
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{
+		versionsByPackageId: map[string]*view.VersionContent{
+			"pkg.release": {Status: string(view.ReleaseStatus)},
+			"pkg.draft":   {Status: string(view.DraftStatus)},
+		},
+	}}
+	services := []view.Service{
+		{Id: "missing", Baseline: &view.Baseline{PackageId: "pkg.missing"}},
+		{Id: "release", Baseline: &view.Baseline{PackageId: "pkg.release"}},
+		{Id: "no-baseline"},
+		{Id: "draft", Baseline: &view.Baseline{PackageId: "pkg.draft"}},
+	}
+
+	err := s.validatePreviousVersion(context.Background(), services, "2024.3")
+
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) {
+		t.Fatalf("error = %v, want *exception.CustomError", err)
+	}
+	if customErr.Status != http.StatusBadRequest || customErr.Code != exception.InvalidPreviousVersion {
+		t.Errorf("status = %d, code = %q", customErr.Status, customErr.Code)
+	}
+	want := "Previous version '2024.3' not found in package 'pkg.missing'\n" +
+		"Previous version '2024.3' in package 'pkg.draft' is not a release version"
+	if customErr.Message != want {
+		t.Errorf("message = %q, want %q", customErr.Message, want)
+	}
+}
+
+func TestValidatePreviousVersionReportsLookupErrorOnlyInDebug(t *testing.T) {
+	const internalErr = "dial tcp 10.0.0.1:8080: connection refused"
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{versionErr: errors.New(internalErr)}}
+	services := []view.Service{
+		{Id: "no-baseline"},
+		{Id: "svc-1", Baseline: &view.Baseline{PackageId: "pkg.one"}},
+		{Id: "svc-2", Baseline: &view.Baseline{PackageId: "pkg.two"}},
+	}
+
+	err := s.validatePreviousVersion(context.Background(), services, "2024.3")
+
+	customErr, ok := err.(*exception.CustomError)
+	if !ok {
+		t.Fatalf("error = %v, want *exception.CustomError", err)
+	}
+	if customErr.Status != http.StatusFailedDependency || customErr.Code != exception.PreviousVersionLookupFailed {
+		t.Errorf("status = %d, code = %q", customErr.Status, customErr.Code)
+	}
+	// Error() substitutes Params into Message, so it covers both client-visible fields.
+	want := "Failed to get previous version '2024.3' of packages: pkg.one, pkg.two"
+	if customErr.Error() != want {
+		t.Errorf("message = %q, want %q", customErr.Error(), want)
+	}
+	if !strings.Contains(customErr.Debug, internalErr) {
+		t.Errorf("debug = %q, want it to contain %q", customErr.Debug, internalErr)
+	}
+}
+
+func TestValidatePreviousVersionKeepsCustomLookupError(t *testing.T) {
+	authErr := &exception.CustomError{Status: http.StatusFailedDependency, Code: exception.NoApihubAccess}
+	s := &snapshotServiceImpl{apihubClient: &getSnapshotApihubClient{versionErr: authErr}}
+	services := []view.Service{{Id: "svc", Baseline: &view.Baseline{PackageId: "pkg"}}}
+
+	// The responder uses a type assertion, so the error must be returned unwrapped.
+	if err := s.validatePreviousVersion(context.Background(), services, "2024.3"); err != authErr {
+		t.Fatalf("error = %v, want the original custom error", err)
+	}
+}
+
+func TestFilterServicePromoteFailsForSelectedServiceWithoutBaseline(t *testing.T) {
+	services := []view.Service{{Id: "svc", Documents: []view.Document{{}}}}
+
+	_, err := filterService(services, []string{"svc"}, true)
+
+	var customErr *exception.CustomError
+	if !errors.As(err, &customErr) || customErr.Code != exception.BaselineNotFound {
+		t.Fatalf("error = %v, want code %q", err, exception.BaselineNotFound)
+	}
+}

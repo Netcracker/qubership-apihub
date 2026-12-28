@@ -5,6 +5,7 @@ import "time"
 type VersionStatus string
 
 const DraftStatus VersionStatus = "draft"
+const ReleaseStatus VersionStatus = "release"
 
 const VersionSortByCreatedAt = "createdAt"
 
