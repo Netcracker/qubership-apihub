@@ -21,9 +21,9 @@ export const SnapshotsSubTable: FC<SnapshotsSubTableProps> = memo<SnapshotsSubTa
     getVisibleCells,
   }, lastColumnId, fitContentColumnIds,
 }) => {
-  const { snapshotPublicationInfo, isLoading: isSnapshotPublicationInfoLoading } = useSnapshotPublicationInfo({
-    snapshotKey: original.snapshot!.versionKey,
-  })
+  const { snapshotPublicationInfo, isLoading: isSnapshotPublicationInfoLoading } = useSnapshotPublicationInfo(
+    original.snapshot!.versionKey,
+  )
 
   if (isSnapshotPublicationInfoLoading) {
     return (

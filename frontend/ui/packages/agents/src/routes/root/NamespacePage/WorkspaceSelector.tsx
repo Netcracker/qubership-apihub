@@ -57,10 +57,10 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
 
       // The wizard keeps its steps on every page of the namespace, so a new workspace starts them over on any page
       startStepsOver()
-      // The services and the view a discovery started from belong to the previous workspace
+      // The view a discovery started from belongs to the previous workspace
+      setDiscoveryStartView(undefined)
       if (activeTab === SERVICES_PAGE) {
         invalidateServices()
-        setDiscoveryStartView(undefined)
       }
     }
   }, [

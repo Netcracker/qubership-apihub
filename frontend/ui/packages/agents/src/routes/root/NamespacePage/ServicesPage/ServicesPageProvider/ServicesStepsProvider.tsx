@@ -7,87 +7,64 @@ import {
   type SetStateAction,
   useCallback,
   useContext,
-  useMemo,
   useState,
 } from 'react'
 
 import { useCreateSnapshotStepStatus } from '../ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
+import {
+  useDiscoverServicesStepStatus,
+} from '../ServicesPageBody/DiscoverServicesStep/useDiscoverServicesStepStatus'
 import { usePromoteVersionStepStatus } from '../ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
 import { useSnapshotPublications } from './ServicesPublicationOptionsProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
   DISCOVER_SERVICES_STEP_KEY,
-  INITIAL_STEPS_STATE,
   PROMOTE_VERSION_STEP_KEY,
   type Step,
   type StepKey,
-  type StepsState,
-  type StepStatus,
   toSteps,
-  withStepOpened,
-  withStepsResetAfter,
-  withStepStatus,
 } from './servicesSteps'
 
 type OpenStep = (key: StepKey) => void
-type SetStepStatus = (key: StepKey, status: StepStatus) => void
 type StartStepsOver = () => void
 
 export const ServicesStepsProvider: FC<PropsWithChildren> = memo(({ children }) => {
-  const [state, setState] = useState<StepsState>(INITIAL_STEPS_STATE)
+  const [activeStepKey, setActiveStepKey] = useState<StepKey>(DISCOVER_SERVICES_STEP_KEY)
 
   return (
-    <StepsStateContext.Provider value={state}>
-      <SetStepsStateContext.Provider value={setState}>
+    <ActiveStepKeyContext.Provider value={activeStepKey}>
+      <SetActiveStepKeyContext.Provider value={setActiveStepKey}>
         {children}
-      </SetStepsStateContext.Provider>
-    </StepsStateContext.Provider>
+      </SetActiveStepKeyContext.Provider>
+    </ActiveStepKeyContext.Provider>
   )
 })
 
-const StepsStateContext = createContext<StepsState>()
-const SetStepsStateContext = createContext<Dispatch<SetStateAction<StepsState>>>()
+const ActiveStepKeyContext = createContext<StepKey>()
+const SetActiveStepKeyContext = createContext<Dispatch<SetStateAction<StepKey>>>()
 
-export function useSteps(): ReadonlyArray<Step> {
-  const state = useContext(StepsStateContext)
-  // The statuses of Create Snapshot and Promote Version come from their queries, so the tabs show them whichever step
-  // is open
-  const createSnapshotStepStatus = useCreateSnapshotStepStatus()
-  const promoteVersionStepStatus = usePromoteVersionStepStatus()
-  return useMemo(
-    () => toSteps(withStepStatus(
-      withStepStatus(state, CREATE_SNAPSHOT_STEP_KEY, createSnapshotStepStatus),
-      PROMOTE_VERSION_STEP_KEY,
-      promoteVersionStepStatus,
-    )),
-    [createSnapshotStepStatus, promoteVersionStepStatus, state],
-  )
+export function useActiveStepKey(): StepKey {
+  return useContext(ActiveStepKeyContext)
 }
 
-export function useActiveStep(): Step {
-  const steps = useSteps()
-  const { activeStepIndex } = useContext(StepsStateContext)
-  return steps[activeStepIndex]
+export function useSteps(): ReadonlyArray<Step> {
+  // The statuses come from the queries and the mutations of the steps, so the tabs show them whichever step is open
+  return toSteps(useActiveStepKey(), {
+    [DISCOVER_SERVICES_STEP_KEY]: useDiscoverServicesStepStatus(),
+    [CREATE_SNAPSHOT_STEP_KEY]: useCreateSnapshotStepStatus(),
+    [PROMOTE_VERSION_STEP_KEY]: usePromoteVersionStepStatus(),
+  })
 }
 
 export function useOpenStep(): OpenStep {
-  const setState = useContext(SetStepsStateContext)
-  return useCallback<OpenStep>(key => setState(state => withStepOpened(state, key)), [setState])
+  return useContext(SetActiveStepKeyContext)
 }
 
 export function useStartStepsOver(): StartStepsOver {
   const { resetSnapshotPublications } = useSnapshotPublications()
-  const setState = useContext(SetStepsStateContext)
+  const openStep = useOpenStep()
   return useCallback<StartStepsOver>(() => {
     resetSnapshotPublications()
-    setState(state => withStepsResetAfter(state, DISCOVER_SERVICES_STEP_KEY))
-  }, [resetSnapshotPublications, setState])
-}
-
-export function useSetStepStatus(): SetStepStatus {
-  const setState = useContext(SetStepsStateContext)
-  return useCallback<SetStepStatus>(
-    (key, status) => setState(state => withStepStatus(state, key, status)),
-    [setState],
-  )
+    openStep(DISCOVER_SERVICES_STEP_KEY)
+  }, [openStep, resetSnapshotPublications])
 }

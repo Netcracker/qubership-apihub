@@ -14,7 +14,7 @@ type ServicesToPromoteState = Readonly<{
 }>
 
 export function useServicesToPromote(): ServicesToPromoteState {
-  const [{ services }, areServicesLoading] = useServices({ onlyWithSpecs: true })
+  const [{ services }, areServicesLoading] = useServices()
   const { snapshotPublications } = useSnapshotPublications()
   const allPublishDetails = useSnapshotPublicationDetails(snapshotPublications)
   const { snapshotPublicationInfos, isInitialLoading } = useSnapshotPublicationInfos(

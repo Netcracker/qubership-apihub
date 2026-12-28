@@ -16,7 +16,7 @@ import { NO_PREVIOUS_VERSION_OPTION } from '@agents/entities/snapshots'
 import { type BaselineOptions, toBaselineOptions } from '../../../baselineOptions'
 import { useServices } from '../../../useServices'
 
-export type SnapshotBaseline = Readonly<{
+type SnapshotBaseline = Readonly<{
   /** The services with API documents. */
   services: ReadonlyArray<Service>
   areServicesLoading: IsLoading
@@ -37,7 +37,7 @@ export function useSnapshotBaseline(baseline: VersionKey): SnapshotBaseline {
   )
   const options = useMemo<BaselineOptions>(() => {
     // Every service counts, since a baseline version with errors blocks the whole snapshot
-    const { versionKeys, flagsByVersionKey } = toBaselineOptions(services, undefined, appApiProcessorVersion)
+    const { versionKeys, flagsByVersionKey } = toBaselineOptions(services, appApiProcessorVersion)
     // The field keeps its version while the services load again, and MUI warns about a value it cannot find
     const isSelectedVersionListed = baseline === '' || baseline === NO_PREVIOUS_VERSION_OPTION ||
       versionKeys.includes(baseline)

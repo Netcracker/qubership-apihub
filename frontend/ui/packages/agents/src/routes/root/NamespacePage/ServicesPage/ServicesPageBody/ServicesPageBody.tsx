@@ -6,7 +6,7 @@ import {
   usePromotedVersions,
   useSnapshotPublications,
 } from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { useActiveStep } from '../ServicesPageProvider/ServicesStepsProvider'
+import { useActiveStepKey } from '../ServicesPageProvider/ServicesStepsProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
   DISCOVER_SERVICES_STEP_KEY,
@@ -25,7 +25,7 @@ const STEP_KEY_TO_CONTENT_MAP: Record<StepKey, ReactNode> = {
 }
 
 export const ServicesPageBody: FC = memo(() => {
-  const { key } = useActiveStep()
+  const activeStepKey = useActiveStepKey()
   const discoveryView = useDiscoveryView()
   const { isSnapshotCreationFailed } = useSnapshotPublications()
   const { isPromotionFailed } = usePromotedVersions()
@@ -37,8 +37,8 @@ export const ServicesPageBody: FC = memo(() => {
 
   return (
     <>
-      <StepContent>{STEP_KEY_TO_CONTENT_MAP[key]}</StepContent>
-      {isFooterShownByStepKey[key] && <ServicesPageFooter/>}
+      <StepContent>{STEP_KEY_TO_CONTENT_MAP[activeStepKey]}</StepContent>
+      {isFooterShownByStepKey[activeStepKey] && <ServicesPageFooter/>}
     </>
   )
 })

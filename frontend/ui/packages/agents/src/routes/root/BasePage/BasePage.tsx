@@ -20,10 +20,11 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/components/Dividers/AppHeaderDivider/AppHeaderDivider'
 import { useAgentEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import { DEFAULT_PAGE_LAYOUT_GAP } from '@netcracker/qubership-apihub-ui-shared/utils/page-layouts'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 // The selectors above a page do not shrink and need 915px. The wider minimum leaves the search field of "Promote
 // Version" about 100px when its counters show three digits
-const PAGE_MIN_WIDTH = 960
+const PAGE_MIN_WIDTH: Pixel = 960
 
 export const BasePage: FC = memo(() => {
   const { notification: systemNotification } = useSystemInfo()

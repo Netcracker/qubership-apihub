@@ -29,11 +29,6 @@ export type Step = Readonly<{
   completed: boolean
 }>
 
-export type StepsState = Readonly<{
-  activeStepIndex: number
-  statuses: ReadonlyArray<StepStatus>
-}>
-
 const STEP_DEFINITIONS: ReadonlyArray<Pick<Step, 'key' | 'name' | 'tooltip'>> = [
   {
     key: DISCOVER_SERVICES_STEP_KEY,
@@ -54,21 +49,23 @@ const STEP_DEFINITIONS: ReadonlyArray<Pick<Step, 'key' | 'name' | 'tooltip'>> = 
   },
 ]
 
-export const INITIAL_STEPS_STATE: StepsState = {
-  activeStepIndex: 0,
-  statuses: STEP_DEFINITIONS.map(() => NONE_STEP_STATUS),
-}
-
-export function toSteps({ activeStepIndex, statuses }: StepsState): ReadonlyArray<Step> {
-  return STEP_DEFINITIONS.map(({ key, name, tooltip }, index) => ({
-    key: key,
-    index: index,
-    name: name,
-    tooltip: tooltip,
-    status: statuses[index],
-    active: index === activeStepIndex,
-    completed: statuses[index] === COMPLETE_STEP_STATUS && index !== activeStepIndex,
-  }))
+export function toSteps(
+  activeStepKey: StepKey,
+  statusByStepKey: Readonly<Record<StepKey, StepStatus>>,
+): ReadonlyArray<Step> {
+  return STEP_DEFINITIONS.map(({ key, name, tooltip }, index) => {
+    const status = statusByStepKey[key]
+    const active = key === activeStepKey
+    return {
+      key: key,
+      index: index,
+      name: name,
+      tooltip: tooltip,
+      status: status,
+      active: active,
+      completed: status === COMPLETE_STEP_STATUS && !active,
+    }
+  })
 }
 
 /**
@@ -86,47 +83,4 @@ export function getOpenableSteps(
     ],
     [],
   )
-}
-
-export function withStepOpened(state: StepsState, key: StepKey): StepsState {
-  const index = getStepIndex(key)
-  // The same state renders nothing when the open step is opened again
-  if (index === state.activeStepIndex) {
-    return state
-  }
-  return {
-    ...state,
-    activeStepIndex: index,
-  }
-}
-
-/**
- * Starts the steps after the given one over: they lose their status, so they cannot open until the steps before them
- * can be left again. If one of them is open, the given step opens in its place.
- */
-export function withStepsResetAfter(state: StepsState, key: StepKey): StepsState {
-  const index = getStepIndex(key)
-  return {
-    activeStepIndex: Math.min(state.activeStepIndex, index),
-    statuses: state.statuses.map((status, stepIndex) => (stepIndex > index ? NONE_STEP_STATUS : status)),
-  }
-}
-
-/**
- * Sets the status of a step. An unchanged status returns the same state, so a step that writes its status from an
- * effect renders nothing new.
- */
-export function withStepStatus(state: StepsState, key: StepKey, status: StepStatus): StepsState {
-  const index = getStepIndex(key)
-  if (state.statuses[index] === status) {
-    return state
-  }
-  return {
-    ...state,
-    statuses: state.statuses.map((stepStatus, stepIndex) => (stepIndex === index ? status : stepStatus)),
-  }
-}
-
-function getStepIndex(key: StepKey): number {
-  return STEP_DEFINITIONS.findIndex(step => step.key === key)
 }

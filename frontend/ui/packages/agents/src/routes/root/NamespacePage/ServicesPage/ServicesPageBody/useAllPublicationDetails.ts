@@ -72,13 +72,9 @@ function useAllPublicationDetailsQuery(
   return data ?? EMPTY_ALL_PUBLISH_DETAILS
 }
 
-export function getPublishIds(config: PublishConfig | undefined): PublishKey[] {
-  if (!config) {
-    return []
-  }
-
-  const publishIds = config.serviceConfigs.map(({ publishId }) => publishId)
-  const snapshotPublishId = config.snapshotConfig?.publishId
+export function getPublishIds({ serviceConfigs, snapshotConfig }: PublishConfig): PublishKey[] {
+  const publishIds = serviceConfigs.map(({ publishId }) => publishId)
+  const snapshotPublishId = snapshotConfig?.publishId
 
   return snapshotPublishId ? [...publishIds, snapshotPublishId] : publishIds
 }

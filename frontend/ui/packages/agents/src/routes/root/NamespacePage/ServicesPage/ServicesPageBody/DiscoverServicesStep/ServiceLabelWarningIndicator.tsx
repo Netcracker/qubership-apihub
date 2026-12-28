@@ -1,7 +1,6 @@
-import { Box, styled, Tooltip } from '@mui/material'
 import { type FC, memo } from 'react'
 
-import { WarningFilledIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningFilledIcon'
+import { WarningIndicator } from '@netcracker/qubership-apihub-ui-shared/components/WarningIndicator'
 
 import type { Service } from '@agents/entities/services'
 import {
@@ -30,19 +29,13 @@ export const ServiceLabelWarningIndicator: FC<ServiceLabelWarningIndicatorProps>
     return null
   }
 
-  // The tooltip sets its text as the aria-label of the box, and the role makes a screen reader read it
   return (
-    <Tooltip title={SERVICE_LABEL_WARNING_TO_TOOLTIP_MAP[warning]}>
-      <WarningIconBox role="img" data-testid="ServiceLabelWarningIndicator">
-        <WarningFilledIcon color="warning" fontSize="extra-small" />
-      </WarningIconBox>
-    </Tooltip>
+    <WarningIndicator
+      tooltip={SERVICE_LABEL_WARNING_TO_TOOLTIP_MAP[warning]}
+      fontSize="extra-small"
+      data-testid="ServiceLabelWarningIndicator"
+    />
   )
 })
 
 ServiceLabelWarningIndicator.displayName = 'ServiceLabelWarningIndicator'
-
-const WarningIconBox = styled(Box)({
-  display: 'flex',
-  flexShrink: 0,
-})

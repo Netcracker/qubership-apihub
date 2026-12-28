@@ -12,7 +12,6 @@ import {
 import type {
   IsInitialLoading,
   IsLoading,
-  IsSuccess,
 } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 import type { SnapshotKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
@@ -26,8 +25,6 @@ const SNAPSHOT_PUBLICATION_INFO_QUERY_KEY = 'snapshot-publish-info-query-key'
 type SnapshotPublicationInfoQueryState = {
   snapshotPublicationInfo: SnapshotPublicationInfo
   isLoading: IsLoading
-  isInitialLoading: IsInitialLoading
-  isSuccess: IsSuccess
 }
 
 type SnapshotPublicationInfoQueryOptions = UseQueryOptions<
@@ -45,24 +42,13 @@ type SnapshotPublicationInfosQueryState = Readonly<{
 
 type ResetSnapshotPublicationInfo = (snapshotKey: SnapshotKey) => void
 
-export function useSnapshotPublicationInfo(options: {
-  snapshotKey: SnapshotKey
-  enabled?: boolean
-}): SnapshotPublicationInfoQueryState {
+export function useSnapshotPublicationInfo(snapshotKey: SnapshotKey): SnapshotPublicationInfoQueryState {
   const getQueryOptions = useSnapshotPublicationInfoQueryOptions()
-  const queryOptions = getQueryOptions(options.snapshotKey)
-  const {
-    data,
-    isLoading,
-    isInitialLoading,
-    isSuccess,
-  } = useQuery({ ...queryOptions, enabled: queryOptions.enabled && (options.enabled ?? true) })
+  const { data, isLoading } = useQuery(getQueryOptions(snapshotKey))
 
   return {
     snapshotPublicationInfo: data ?? EMPTY_SNAPSHOT_PUBLICATION_INFO,
     isLoading: isLoading,
-    isInitialLoading: isInitialLoading,
-    isSuccess: isSuccess,
   }
 }
 

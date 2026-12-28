@@ -52,12 +52,12 @@ export type SnapshotPublication = Readonly<
 >
 
 /** The fields of Create Snapshot that the user has not submitted yet. */
-export type CreateSnapshotFormData = Readonly<
-  & Pick<CreateSnapshotPublicationOptions, 'name' | 'baseline' | 'serviceKeys'>
+type CreateSnapshotFormData = Readonly<
+  & CreateSnapshotPublicationOptions
   & { searchValue: string }
 >
 
-export type PromoteVersionFormData = Readonly<{
+type PromoteVersionFormData = Readonly<{
   status: VersionStatus | undefined
   version: VersionKey
   serviceKeys: ServiceKey[]

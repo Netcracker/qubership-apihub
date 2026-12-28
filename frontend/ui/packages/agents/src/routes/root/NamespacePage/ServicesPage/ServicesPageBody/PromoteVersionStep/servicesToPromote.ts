@@ -1,5 +1,6 @@
 import groupBy from 'lodash-es/groupBy'
 import mapValues from 'lodash-es/mapValues'
+import partition from 'lodash-es/partition'
 
 import {
   BREAKING_CHANGE_SEVERITY,
@@ -249,10 +250,10 @@ export function splitByVersionPattern(
 ): VersionPatternSplit {
   const isMatching = (serviceToPromote: ServiceToPromote): boolean =>
     status !== RELEASE_VERSION_STATUS || matchesVersionPattern(serviceToPromote, version)
-  const matching = servicesToPromote.filter(isMatching)
+  const [matching, notMatching] = partition(servicesToPromote, isMatching)
   return {
     matching: matching,
-    notMatching: servicesToPromote.filter(serviceToPromote => !isMatching(serviceToPromote)),
+    notMatching: notMatching,
     promotableServiceKeys: new Set(
       matching
         .filter(serviceToPromote => isPromotable(serviceToPromote, status))

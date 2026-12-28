@@ -4,23 +4,23 @@ import { Box, Button, styled } from '@mui/material'
 import { type FC, memo } from 'react'
 
 import { COMPLETE_STEP_STATUS } from './ServicesPageProvider/servicesSteps'
-import { useActiveStep, useOpenStep, useStartStepsOver, useSteps } from './ServicesPageProvider/ServicesStepsProvider'
+import { useOpenStep, useStartStepsOver, useSteps } from './ServicesPageProvider/ServicesStepsProvider'
 import { useOpenableSteps } from './useOpenableSteps'
 
 export const ServicesPageFooter: FC = memo(() => {
   const steps = useSteps()
-  const { index, status } = useActiveStep()
   const openStep = useOpenStep()
   const startStepsOver = useStartStepsOver()
   const openableSteps = useOpenableSteps()
 
-  const isFirstStep = index === 0
-  const isLastStep = index === steps.length - 1
+  const activeStepIndex = steps.findIndex(({ active }) => active)
+  const isFirstStep = activeStepIndex === 0
+  const isLastStep = activeStepIndex === steps.length - 1
   // Finish clears the promoted versions, so it waits until no promotion is running
-  const isFinishEnabled = status === COMPLETE_STEP_STATUS
+  const isFinishEnabled = steps[activeStepIndex].status === COMPLETE_STEP_STATUS
 
-  const handleBackClick = (): void => openStep(steps[index - 1].key)
-  const handleNextClick = (): void => openStep(steps[index + 1].key)
+  const handleBackClick = (): void => openStep(steps[activeStepIndex - 1].key)
+  const handleNextClick = (): void => openStep(steps[activeStepIndex + 1].key)
 
   return (
     <Footer>
@@ -40,7 +40,7 @@ export const ServicesPageFooter: FC = memo(() => {
           <NextButton
             data-testid="NextButton"
             variant="contained"
-            disabled={!openableSteps[index + 1]}
+            disabled={!openableSteps[activeStepIndex + 1]}
             onClick={handleNextClick}
           >
             Next

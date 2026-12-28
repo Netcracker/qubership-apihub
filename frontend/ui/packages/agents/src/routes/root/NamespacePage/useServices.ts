@@ -17,17 +17,14 @@ const SERVICES_QUERY_KEY = 'services-query-key'
  * The services of the namespace and the workspace in the URL. `IsError` holds only when the request failed with no
  * result to show: after a failed refetch, the last result stays.
  */
-export function useServices(options?: {
-  onlyWithSpecs: boolean
-}): [Services, IsLoading, IsError] {
+export function useServices(): [Services, IsLoading, IsError] {
   const { agentId, namespaceKey } = useParams()
-  const { onlyWithSpecs } = options ?? {}
   const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
   const prefix = useGetAgentPrefix()
 
   const { data, isLoading, isError } = useQuery<ServicesDto, Error, Services>({
-    queryKey: [SERVICES_QUERY_KEY, agentId, namespaceKey, workspaceKey, onlyWithSpecs],
-    queryFn: () => getServices(agentId!, namespaceKey!, workspaceKey!, onlyWithSpecs, prefix),
+    queryKey: [SERVICES_QUERY_KEY, agentId, namespaceKey, workspaceKey],
+    queryFn: () => getServices(agentId!, namespaceKey!, workspaceKey!, prefix),
     enabled: !!namespaceKey,
     refetchInterval: data => (data?.status === RUNNING_DISCOVERY_STATUS ? STATUS_REFETCH_INTERVAL : false),
     select: toServices,

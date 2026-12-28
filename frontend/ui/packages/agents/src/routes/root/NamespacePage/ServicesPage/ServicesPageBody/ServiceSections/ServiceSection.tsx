@@ -29,7 +29,6 @@ import {
   type ServiceTableRow,
 } from './ServiceTable'
 
-const SECTION_HEADER_CHEVRON_SIZE: Pixel = 16
 // The part of a summary value that stays visible however narrow the header is, so the pointer can reach its tooltip
 const SUMMARY_VALUE_MIN_WIDTH: Pixel = 32
 // With the column gap, a value stands 24 px before the next label, as in the design
@@ -45,26 +44,31 @@ export type ServiceSectionSummaryItem = Readonly<{
   value: string
 }>
 
-export type ServiceSectionModel<TRow extends ServiceTableRow<TRow>> = Readonly<{
-  /** Unique among the sections of a step. */
-  id: string
-  /**
-   * A plain title, or the label and value pairs of a summary, such as the versions of a snapshot, which spread over
-   * the width of the header.
-   */
-  title: string | ReadonlyArray<ServiceSectionSummaryItem>
-  tooltip?: string
-  /**
-   * Shown at the right end of the header, such as the publication status of a snapshot. `null` keeps its place in a
-   * summary empty, so the summary does not move when the status shows.
-   */
-  status?: ReactNode
-  columns: ReadonlyArray<ServiceTableColumn<TRow>>
-  link?: ServiceTableLink<TRow>
-  rows: TRow[]
-  /** Set only on a section where the user picks services; its rows then get checkboxes. */
-  selection?: ServiceSelection
-}>
+type ServiceSectionHeader = Readonly<
+  | { title: string; tooltip: string }
+  | {
+    /** The label and value pairs, such as the versions of a snapshot, which spread over the width of the header. */
+    summary: ReadonlyArray<ServiceSectionSummaryItem>
+    tooltip?: string
+    /**
+     * Shown at the right end of the header, such as the publication status of a snapshot. `null` keeps its place
+     * empty, so the summary does not move when the status shows.
+     */
+    status: ReactNode
+  }
+>
+
+export type ServiceSectionModel<TRow extends ServiceTableRow<TRow>> =
+  & ServiceSectionHeader
+  & Readonly<{
+    /** Unique among the sections of a step. */
+    id: string
+    columns: ReadonlyArray<ServiceTableColumn<TRow>>
+    link: ServiceTableLink<TRow>
+    rows: TRow[]
+    /** Set only on a section where the user picks services; its rows then get checkboxes. */
+    selection?: ServiceSelection
+  }>
 
 type ServiceSectionProps<TRow extends ServiceTableRow<TRow>> = {
   section: ServiceSectionModel<TRow>
@@ -72,19 +76,19 @@ type ServiceSectionProps<TRow extends ServiceTableRow<TRow>> = {
 }
 
 export function ServiceSection<TRow extends ServiceTableRow<TRow>>({
-  section: { id, title, tooltip, status, columns, link, rows, selection },
+  section,
   isLoading,
 }: ServiceSectionProps<TRow>): ReactElement {
+  const { id, tooltip, columns, link, rows, selection } = section
   const [expanded, setExpanded] = useState(true)
   const baseId = useId()
   const hintId = `${baseId}-hint`
   const hint = tooltip && <InfoHint tooltip={tooltip} descriptionId={hintId} data-testid="ServiceSectionInfoHint" />
-  const isSummary = typeof title !== 'string'
 
   return (
     <SectionRoot
       square
-      hasSummary={isSummary}
+      hasSummary={'summary' in section}
       expanded={expanded}
       onChange={(_, isExpanded) => setExpanded(isExpanded)}
       data-testid={`ServiceSection-${id}`}
@@ -96,21 +100,18 @@ export function ServiceSection<TRow extends ServiceTableRow<TRow>>({
         data-testid="ServiceSectionHeader"
       >
         {expanded
-          ? <KeyboardArrowDownIcon sx={{ fontSize: SECTION_HEADER_CHEVRON_SIZE }} />
-          : <KeyboardArrowRightIcon sx={{ fontSize: SECTION_HEADER_CHEVRON_SIZE }} />}
-        {!isSummary
-          ? (
-            <>
-              <SectionTitle>
-                <Typography component="span" variant="subtitle1" noWrap>
-                  {title}
-                </Typography>
-                {hint}
-              </SectionTitle>
-              {status && <SectionStatus data-testid="ServiceSectionStatus">{status}</SectionStatus>}
-            </>
-          )
-          : <SectionSummary items={title} hint={hint} status={status} />}
+          ? <KeyboardArrowDownIcon fontSize="extra-small" />
+          : <KeyboardArrowRightIcon fontSize="extra-small" />}
+        {'summary' in section
+          ? <SectionSummary items={section.summary} hint={hint} status={section.status} />
+          : (
+            <SectionTitle>
+              <Typography component="span" variant="subtitle1" noWrap>
+                {section.title}
+              </Typography>
+              {hint}
+            </SectionTitle>
+          )}
       </SectionHeader>
       <SectionDetails>
         <ServiceTable columns={columns} link={link} rows={rows} selection={selection} isLoading={isLoading} />
@@ -128,7 +129,7 @@ type SectionSummaryProps = {
 }
 
 const SectionSummary: FC<SectionSummaryProps> = ({ items, hint, status }) => (
-  <SectionSummaryRoot templateColumns={getSummaryColumns(items.length, !!hint, status !== undefined)}>
+  <SectionSummaryRoot templateColumns={getSummaryColumns(items.length, !!hint)}>
     {items.map(({ label, value }, index) => (
       <Fragment key={label}>
         <Typography variant="body2" color="text.secondary">{label}</Typography>
@@ -196,12 +197,6 @@ const SectionDetails = styled(AccordionDetails)(({ theme }) => ({
   contain: 'inline-size',
 }))
 
-const SectionStatus = styled(Box)({
-  display: 'flex',
-  alignItems: 'center',
-  marginLeft: 'auto',
-})
-
 // The values keep the black of the design inside the grey header
 const SectionSummaryRoot = styled(Box, { shouldForwardProp: prop => prop !== 'templateColumns' })<{
   templateColumns: string
@@ -231,11 +226,10 @@ const SectionSummaryStatus = styled(Box)({
 
 // Each label keeps its width, and the values and the status share the rest equally, so the items of the sections line
 // up whatever their values are
-function getSummaryColumns(itemCount: number, hasHint: boolean, hasStatus: boolean): string {
+function getSummaryColumns(itemCount: number, hasHint: boolean): string {
   const itemColumns = Array.from({ length: itemCount }, (_, index) => {
     const hintWidth = hasHint && index === itemCount - 1 ? SUMMARY_HINT_WIDTH : 0
     return `max-content minmax(${SUMMARY_GROUP_GAP + SUMMARY_VALUE_MIN_WIDTH + hintWidth}px, 1fr)`
   })
-  const statusColumns = hasStatus ? [`minmax(${SUMMARY_STATUS_MIN_WIDTH}px, 1fr)`] : []
-  return [...itemColumns, ...statusColumns].join(' ')
+  return [...itemColumns, `minmax(${SUMMARY_STATUS_MIN_WIDTH}px, 1fr)`].join(' ')
 }

@@ -91,7 +91,7 @@ export type ServiceSelection = Readonly<{
 
 type ServiceTableProps<TRow extends ServiceTableRow<TRow>> = {
   columns: ReadonlyArray<ServiceTableColumn<TRow>>
-  link?: ServiceTableLink<TRow>
+  link: ServiceTableLink<TRow>
   rows: TRow[]
   selection?: ServiceSelection
   isLoading: boolean
@@ -113,15 +113,14 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
   useResizeObserver(tableContainerRef, setContainerWidth)
 
   const hasSelection = selection !== undefined
-  const hasLink = link !== undefined
 
   // The ids alone decide the sizes, so a step that builds its columns again keeps the widths the user set
   const columnIds = columns.map(({ id }) => id).join(' ')
   const columnModels = useMemo<ColumnModel[]>(() => [
     ...(hasSelection ? [SELECTION_COLUMN_MODEL] : []),
     ...columnIds.split(' ').map(id => ({ name: id })),
-    ...(hasLink ? [LINK_COLUMN_MODEL] : []),
-  ], [columnIds, hasLink, hasSelection])
+    LINK_COLUMN_MODEL,
+  ], [columnIds, hasSelection])
 
   const actualColumnSizing = useColumnsSizing({
     containerWidth: containerWidth,
@@ -137,7 +136,7 @@ function ServiceTableComponent<TRow extends ServiceTableRow<TRow>>({
       header: header,
       cell: ({ row }) => cell(row),
     })),
-    ...(link ? [getLinkColumn(link)] : []),
+    getLinkColumn(link),
   ], [columns, hasSelection, link])
 
   // The step keeps the selected service keys, so every section of the step shows the same selection

@@ -1,5 +1,7 @@
+import { Button } from '@mui/material'
 import { type FC, memo, useMemo, useState } from 'react'
 
+import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 
 import type { Service } from '@agents/entities/services'
@@ -15,6 +17,7 @@ import {
   type ServiceTableColumn,
   type ServiceTableLink,
 } from '../ServiceSections/ServiceTable'
+import { StepToolbar, StepToolbarSearch } from '../StepToolbar'
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
   type DiscoveredServiceGroup,
@@ -23,7 +26,6 @@ import {
   WITHOUT_API_DOCUMENTS_GROUP,
   WITHOUT_BASELINE_PACKAGE_GROUP,
 } from './discoveredServiceGroups'
-import { DiscoverServicesStepToolbar } from './DiscoverServicesStepToolbar'
 import { ServiceLabelWarningIndicator } from './ServiceLabelWarningIndicator'
 
 type DiscoveredServiceRow = Partial<{
@@ -117,11 +119,19 @@ export const DiscoveredServices: FC<DiscoveredServicesProps> = memo<DiscoveredSe
 
   return (
     <>
-      <DiscoverServicesStepToolbar
-        isRestartDiscoveryDisabled={isRestartDiscoveryDisabled}
-        onRestartDiscovery={onRestartDiscovery}
-        onSearch={setSearchValue}
-      />
+      <StepToolbar>
+        <Button
+          data-testid="RestartDiscoveryButton"
+          variant="outlined"
+          disabled={isRestartDiscoveryDisabled}
+          onClick={onRestartDiscovery}
+        >
+          Restart Discovery
+        </Button>
+        <StepToolbarSearch>
+          <SearchBar value={searchValue} onValueChange={setSearchValue} />
+        </StepToolbarSearch>
+      </StepToolbar>
       <ServiceSections sections={sections} searchValue={searchValue} isLoading={false} />
     </>
   )

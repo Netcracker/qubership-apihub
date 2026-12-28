@@ -1,4 +1,4 @@
-import { Box, Button, MenuItem, styled } from '@mui/material'
+import { Button, MenuItem, styled } from '@mui/material'
 import {
   type ChangeEvent,
   type FC,
@@ -25,7 +25,7 @@ import {
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
-import { StepToolbar, StepToolbarFields } from '../StepToolbar'
+import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import { BwcStatusFilter } from './BwcStatusFilter'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
@@ -140,7 +140,7 @@ export const PromoteVersionStep: FC = memo(() => {
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
+    <StepForm onSubmit={handleSubmit}>
       <StepToolbar>
         <StepToolbarFields>
           <OutlinedTextField
@@ -211,22 +211,14 @@ export const PromoteVersionStep: FC = memo(() => {
         bwcStatusFilter={bwcStatusFilter}
         isLoading={areServicesToPromoteLoading}
       />
-    </Form>
+    </StepForm>
   )
 })
 
 PromoteVersionStep.displayName = 'PromoteVersionStep'
 
-const Form = styled('form')({
-  display: 'flex',
-  flexDirection: 'column',
-  flex: 1,
-  minHeight: 0,
-})
-
-const SearchAndFilter = styled(Box)(({ theme }) => ({
+const SearchAndFilter = styled(StepToolbarSearch)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(1),
-  marginLeft: 'auto',
 }))

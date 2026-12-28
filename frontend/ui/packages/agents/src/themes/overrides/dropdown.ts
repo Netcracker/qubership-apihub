@@ -4,14 +4,15 @@ import {
   COLOR_GREY_TRANSPARENT_HOVER,
   DROPDOWN_SHADOW,
 } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 import { getScrollbarStyles, SMALL_SCROLLBAR } from './scrollbar'
 
-export const LIST_ITEM_MIN_HEIGHT = 32
+export const LIST_ITEM_MIN_HEIGHT: Pixel = 32
 export const LIST_ITEM_PADDING = '5px 8px'
 export const LIST_LINE_HEIGHT = '20px'
 
-const DROPDOWN_PADDING = 4
+const DROPDOWN_PADDING: Pixel = 4
 
 // The sizes are strings, since `sx` reads a bare number as theme spacing or as a multiple of the theme radius
 export const DROPDOWN_PAPER_STYLES: CSSObject = {

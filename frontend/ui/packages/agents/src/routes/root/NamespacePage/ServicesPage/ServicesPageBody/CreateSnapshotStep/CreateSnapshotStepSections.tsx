@@ -147,7 +147,7 @@ export const CreateSnapshotStepSections: FC<CreateSnapshotStepSectionsProps> = m
       const snapshotPublishDetails = getSnapshotPublishDetails(snapshotPublication, allPublishDetails)
       return {
         id: `${SNAPSHOT_SECTION_ID_PREFIX}${index + 1}`,
-        title: toSnapshotSummary(snapshotPublication),
+        summary: toSnapshotSummary(snapshotPublication),
         tooltip: SNAPSHOT_SECTION_TOOLTIP,
         status: snapshotPublishDetails.status === RUNNING_PUBLISH_STATUS
           ? null

@@ -1,10 +1,9 @@
-import { Box, styled, Tooltip, Typography } from '@mui/material'
+import { Box, styled, Typography } from '@mui/material'
 import type { Row } from '@tanstack/react-table'
 import { type FC, memo } from 'react'
 
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
-import { WarningFilledIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningFilledIcon'
-import { WarningOutlinedIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningOutlinedIcon'
+import { WarningIndicator } from '@netcracker/qubership-apihub-ui-shared/components/WarningIndicator'
 import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 import type { Service } from '@agents/entities/services'
@@ -30,19 +29,13 @@ export const BaselinePackageTableCell: FC<BaselinePackageTableCellProps> = memo<
   const color = disabled ? 'action.disabled' : 'inherit'
 
   if (!service.baseline) {
-    const warningIcon = disabled
-      ? <WarningOutlinedIcon color="disabled" fontSize="small"/>
-      : <WarningFilledIcon color="warning" fontSize="small"/>
     return (
       <NoBaselinePackage>
-        {noBaselinePackageTooltip
-          ? (
-            // The tooltip sets its text as the aria-label of the box, and the role makes a screen reader read it
-            <Tooltip title={noBaselinePackageTooltip}>
-              <WarningIconBox role="img" data-testid="NoBaselinePackageWarning">{warningIcon}</WarningIconBox>
-            </Tooltip>
-          )
-          : warningIcon}
+        <WarningIndicator
+          tooltip={noBaselinePackageTooltip}
+          disabled={disabled}
+          data-testid="NoBaselinePackageWarning"
+        />
         <Typography noWrap variant="inherit" color={color}>No baseline package</Typography>
       </NoBaselinePackage>
     )
@@ -63,8 +56,3 @@ const NoBaselinePackage = styled(Box)(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(0.5),
 }))
-
-const WarningIconBox = styled(Box)({
-  display: 'flex',
-  flexShrink: 0,
-})

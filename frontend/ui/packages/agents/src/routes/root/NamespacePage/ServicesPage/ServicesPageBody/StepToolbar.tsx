@@ -4,6 +4,13 @@ import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 const STEP_FIELD_WIDTH: Pixel = 187
 
+export const StepForm = styled('form')({
+  display: 'flex',
+  flexDirection: 'column',
+  flex: 1,
+  minHeight: 0,
+})
+
 export const StepToolbar = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
@@ -11,6 +18,10 @@ export const StepToolbar = styled(Box)(({ theme }) => ({
   // A MUI button can shrink below its label, which would then stick out of the button
   '& > .MuiButton-root': { flexShrink: 0 },
 }))
+
+export const StepToolbarSearch = styled(Box)({
+  marginLeft: 'auto',
+})
 
 export const StepToolbarFields = styled(Box)(({ theme }) => ({
   display: 'grid',

@@ -1,8 +1,4 @@
-import {
-  Box,
-  Button,
-  styled,
-} from '@mui/material'
+import { Button } from '@mui/material'
 import {
   type FC,
   type FormEvent,
@@ -36,7 +32,7 @@ import {
 } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
-import { StepToolbar, StepToolbarFields } from '../StepToolbar'
+import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
@@ -148,7 +144,7 @@ export const CreateSnapshotStep: FC = memo(() => {
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
+    <StepForm onSubmit={handleSubmit}>
       <StepToolbar>
         <StepToolbarFields>
           <VersionSelectorAutocomplete
@@ -242,9 +238,9 @@ export const CreateSnapshotStep: FC = memo(() => {
           Create Snapshot
         </Button>
 
-        <Search>
+        <StepToolbarSearch>
           <SearchBar value={searchValue} onValueChange={handleSearchValueChange} />
-        </Search>
+        </StepToolbarSearch>
       </StepToolbar>
 
       <CreateSnapshotStepSections
@@ -258,7 +254,7 @@ export const CreateSnapshotStep: FC = memo(() => {
         onSelect={handleSelect}
         searchValue={searchValue}
       />
-    </Form>
+    </StepForm>
   )
 })
 
@@ -289,14 +285,3 @@ const BaselineFieldIndicator: FC<BaselineFieldIndicatorProps> = memo<BaselineFie
 })
 
 BaselineFieldIndicator.displayName = 'BaselineFieldIndicator'
-
-const Form = styled('form')({
-  display: 'flex',
-  flexDirection: 'column',
-  flex: 1,
-  minHeight: 0,
-})
-
-const Search = styled(Box)({
-  marginLeft: 'auto',
-})

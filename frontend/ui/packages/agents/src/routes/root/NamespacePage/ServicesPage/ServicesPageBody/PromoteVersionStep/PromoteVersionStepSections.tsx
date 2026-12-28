@@ -204,7 +204,7 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
       })
     const promotedVersionSections = promotedVersions.map((promotedVersion, index) => ({
       id: `${PROMOTED_VERSION_SECTION_ID_PREFIX}${index + 1}`,
-      title: toPromotedVersionSummary(promotedVersion, allPublishDetails),
+      summary: toPromotedVersionSummary(promotedVersion, allPublishDetails),
       // No status, as in the design; the empty place keeps the summary where the header of a snapshot has it
       status: null,
       columns: PUBLICATION_COLUMNS,

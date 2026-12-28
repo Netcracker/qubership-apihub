@@ -6,6 +6,7 @@ import { WorkspaceSelector } from './WorkspaceSelector'
 import { AgentsSelector } from './AgentsSelector'
 import { CloudIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CloudIcon'
 import { LARGE_TOOLBAR_SIZE, Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 import {
   useIsCreateSnapshotStepRunning,
 } from './ServicesPage/ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
@@ -13,7 +14,7 @@ import {
   useIsPromoteVersionStepRunning,
 } from './ServicesPage/ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
 
-const FIELD_HEIGHT = 44
+const FIELD_HEIGHT: Pixel = 44
 
 // The large toolbar is 72px high, as in the design, and leaves 14px above and below the 44px fields; the design pads
 // it by 16px on the sides

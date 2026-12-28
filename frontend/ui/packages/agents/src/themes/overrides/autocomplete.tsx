@@ -5,6 +5,7 @@ import { BlockIcon } from '@netcracker/qubership-apihub-ui-shared/icons/BlockIco
 import { CancelCircleIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CancelCircleIcon'
 import { ChevronDownIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ChevronDownIcon'
 import { SearchIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SearchIcon'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 import type { FC } from 'react'
 
 import {
@@ -23,9 +24,9 @@ type StyleOverrideFunction = Extract<StyleOverride, (props: never) => unknown>
 const CHEVRON_CLASS = 'AgentsAutocomplete-chevron'
 const SEARCH_CLASS = 'AgentsAutocomplete-search'
 // The design draws an 18px spinner with a 2px line, and CircularProgress measures its line in a 44px box
-const SPINNER_SIZE = 18
+const SPINNER_SIZE: Pixel = 18
 const SPINNER_THICKNESS = (2 * 44) / SPINNER_SIZE
-const DROPDOWN_GAP = 4
+const DROPDOWN_GAP: Pixel = 4
 // MUI marks an option reached with the keyboard with this class, which `autocompleteClasses` does not list
 const OPTION_FOCUS_VISIBLE_CLASS = 'Mui-focusVisible'
 
@@ -88,8 +89,8 @@ export function createAutocompleteOverrides(base: AutocompleteOverrides = {}): A
           display: 'none',
         },
       }),
-      // MUI pads the list 8px at the top and bottom; in the design only the padding of the paper surrounds the rows
-      // The list scrolls inside the paper
+      // MUI pads the list 8px at the top and bottom; in the design only the padding of the paper surrounds the rows,
+      // and the list scrolls inside it
       listbox: extendStyleOverride(base.styleOverrides?.listbox, {
         padding: 0,
         ...DROPDOWN_SCROLL_STYLES,

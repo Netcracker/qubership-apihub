@@ -4,7 +4,6 @@ import type { AgentKey, NamespaceKey, PackageKey, ServiceKey, VersionKey, Worksp
 import type { VersionStatuses } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { Spec, SpecDto } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { toSpec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
-import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { API_V2, requestJson, requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
 
@@ -111,23 +110,15 @@ export async function getServices(
   agentId: AgentKey,
   namespaceKey: NamespaceKey,
   workspaceKey: WorkspaceKey,
-  onlyWithSpecs: boolean = false,
   prefix: string,
 ): Promise<ServicesDto> {
-  const servicesDto = await requestJson<ServicesDto>(
+  return await requestJson<ServicesDto>(
     `/agents/${agentId}/namespaces/${namespaceKey}/workspaces/${workspaceKey}/services`,
     {
       method: 'get',
     },
     { basePath: `${prefix}${API_V2}` },
   )
-  if (onlyWithSpecs) {
-    return {
-      ...servicesDto,
-      services: servicesDto.services.filter(({ specs }) => isNotEmpty(specs)),
-    }
-  }
-  return servicesDto
 }
 
 export async function runServiceDiscovery(

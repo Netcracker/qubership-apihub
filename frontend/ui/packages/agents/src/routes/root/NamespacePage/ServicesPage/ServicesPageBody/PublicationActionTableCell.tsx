@@ -12,8 +12,7 @@ import { useEventBus } from '../../../../EventBusProvider'
 import { HoverLink } from './HoverLink'
 
 type PublicationActionTableCellProps = TestableProps & {
-  /** Undefined for a service that is not part of the current publication run. */
-  serviceConfig: ServiceConfig | undefined
+  serviceConfig: ServiceConfig
   publishDetails: PublishDetails
   versionLinkLabel: string
 }
@@ -25,10 +24,6 @@ export const PublicationActionTableCell: FC<PublicationActionTableCellProps> = m
   'data-testid': dataTestId,
 }) => {
   const { showPublicationErrorReportDialog } = useEventBus()
-
-  if (!serviceConfig) {
-    return null
-  }
 
   if (status === COMPLETE_PUBLISH_STATUS) {
     return <HoverLink url={serviceConfig.apihubPackageUrl} label={versionLinkLabel} data-testid={dataTestId} />
