@@ -122,3 +122,17 @@ export const resolveCustomScopeProviders = (options: InternalCompareOptions): Re
   providersByComparison.set(options.mergedJsoCache, resolved)
   return resolved
 }
+
+/**
+ * Shares resolved custom scope providers (and their interner) from an active comparison cache
+ * with a short-lived trial cache so custom scope records keep the same object identity.
+ */
+export const shareCustomScopeProviders = (
+  sourceCache: EvaluationCacheService,
+  targetCache: EvaluationCacheService,
+): void => {
+  const known = providersByComparison.get(sourceCache)
+  if (known) {
+    providersByComparison.set(targetCache, known)
+  }
+}

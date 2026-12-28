@@ -6,6 +6,7 @@ import {
   SyncCloneHook,
   syncCrawl,
 } from '@netcracker/qubership-apihub-json-crawl'
+import { isSyntheticEmptySchemaAnyOf, markSyntheticEmptySchemaAnyOf } from './unifies/meta-types'
 
 export const TRIGGER_ALL_OF = 1
 export const TRIGGER_REF = 2
@@ -101,6 +102,9 @@ function createInPlaceCommitHook<T extends {}, R extends {} = {}>(
     const target = processed?.has(value)
       ? (Array.isArray(value) ? [...value] : { ...value })
       : value
+    if (target !== value && Array.isArray(target) && isSyntheticEmptySchemaAnyOf(value)) {
+      markSyntheticEmptySchemaAnyOf(target)
+    }
     if (state.node[safeKey] !== target) {
       state.node[safeKey] = target
     }

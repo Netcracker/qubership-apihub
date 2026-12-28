@@ -411,4 +411,170 @@ describe('deunify', () => {
     expect(normalizedForInPlace.components.schemas.Item).not.toHaveProperty('nullable')
     expect(normalizedForInPlace.components.schemas.Item).not.toHaveProperty([TEST_ORIGINS_FLAG])
   })
+
+  describe('synthetic vs handwritten anyOf preservation', () => {
+    const collectSymbolKeys = (root: unknown): symbol[] => {
+      const found: symbol[] = []
+      const seen = new Set<unknown>()
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object' || seen.has(node)) {
+          return
+        }
+        seen.add(node)
+        for (const sym of Object.getOwnPropertySymbols(node)) {
+          found.push(sym)
+        }
+        for (const key of Object.keys(node)) {
+          walk((node as Record<string, unknown>)[key])
+        }
+      }
+      walk(root)
+      return found
+    }
+
+    it('preserves handwritten flat six-type anyOf in additionalProperties and items in OpenAPI 3.0', () => {
+      const sixTypes = [
+        { type: 'boolean' },
+        { type: 'string' },
+        { type: 'number' },
+        { type: 'integer' },
+        { type: 'object' },
+        { type: 'array' },
+      ]
+      const source = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            MapSchema: {
+              type: 'object',
+              additionalProperties: { anyOf: sixTypes },
+            },
+            ListSchema: {
+              type: 'array',
+              items: { anyOf: sixTypes },
+            },
+          },
+        },
+      }
+      const opts = {
+        validate: true,
+        liftCombiners: true,
+        unify: true,
+        allowNotValidSyntheticChanges: true,
+      }
+
+      const normalized = normalize(source, opts)
+      const restored = denormalize(normalized, opts) as Record<string, any>
+
+      expect(restored.components.schemas.MapSchema.additionalProperties).toEqual({ anyOf: sixTypes })
+      expect(restored.components.schemas.ListSchema.items).toEqual({ anyOf: sixTypes })
+      expect(collectSymbolKeys(restored)).toEqual([])
+    })
+
+    it('preserves handwritten cyclic six-type anyOf without syntheticTitleFlag in OpenAPI 3.0', () => {
+      const source = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            Value: {
+              anyOf: [
+                { type: 'boolean' },
+                { type: 'string' },
+                { type: 'number' },
+                { type: 'integer' },
+                { type: 'object', additionalProperties: { $ref: '#/components/schemas/Value' } },
+                { type: 'array', items: { $ref: '#/components/schemas/Value' } },
+              ],
+            },
+            Holder: {
+              type: 'object',
+              additionalProperties: { $ref: '#/components/schemas/Value' },
+            },
+          },
+        },
+      }
+      const opts = {
+        validate: true,
+        liftCombiners: true,
+        unify: true,
+        allowNotValidSyntheticChanges: true,
+      }
+
+      const normalized = normalize(source, opts)
+      const restored = denormalize(normalized, opts) as Record<string, any>
+
+      const restoredValue = restored.components.schemas.Value
+      expect(restoredValue.anyOf).toHaveLength(6)
+      expect(restoredValue.anyOf[4].additionalProperties).toBe(restoredValue)
+      expect(restoredValue.anyOf[5].items).toBe(restoredValue)
+      expect(restored.components.schemas.Holder.additionalProperties).toBe(restoredValue)
+      expect(collectSymbolKeys(restored)).toEqual([])
+    })
+
+    it('preserves handwritten seven-type anyOf in additionalProperties in OpenAPI 3.1', () => {
+      const sevenTypes = [
+        { type: 'boolean' },
+        { type: 'string' },
+        { type: 'number' },
+        { type: 'integer' },
+        { type: 'object' },
+        { type: 'array' },
+        { type: 'null' },
+      ]
+      const source = {
+        openapi: '3.1.0',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            MapSchema: {
+              type: 'object',
+              additionalProperties: { anyOf: sevenTypes },
+            },
+          },
+        },
+      }
+      const opts = {
+        validate: true,
+        liftCombiners: true,
+        unify: true,
+        allowNotValidSyntheticChanges: true,
+      }
+
+      const normalized = normalize(source, opts)
+      const restored = denormalize(normalized, opts) as Record<string, any>
+
+      expect(restored.components.schemas.MapSchema.additionalProperties).toEqual({ anyOf: sevenTypes })
+      expect(collectSymbolKeys(restored)).toEqual([])
+    })
+
+    it('collapses synthetic expanded anyOf and leaks no internal symbols when kept by skip', () => {
+      const source = {
+        type: 'object',
+        additionalProperties: true,
+      }
+
+      const unified = unify(source, { unify: true, allowNotValidSyntheticChanges: false })
+      const collapsedClone = deUnify(unified, { unify: true })
+      expect(collapsedClone).toEqual({ type: 'object' })
+      expect(collectSymbolKeys(collapsedClone)).toEqual([])
+
+      const unifiedForInPlace = unify(source, { unify: true, allowNotValidSyntheticChanges: false })
+      const collapsedInPlace = deUnify(unifiedForInPlace, { unify: true, mutateInPlace: true })
+      expect(collapsedInPlace).toEqual({ type: 'object' })
+      expect(collectSymbolKeys(collapsedInPlace)).toEqual([])
+
+      const unifiedForSkip = unify(source, { unify: true, allowNotValidSyntheticChanges: false })
+      const keptBySkip = deUnify(unifiedForSkip, {
+        unify: true,
+        skip: (_value, path) => path.includes('anyOf'),
+      }) as Record<string, any>
+      expect(keptBySkip.additionalProperties.anyOf).toHaveLength(7)
+      expect(collectSymbolKeys(keptBySkip)).toEqual([])
+    })
+  })
 })

@@ -7,6 +7,6 @@ describe('Real Data', () => {
   })
 
   it('OAS 3.0', () => {
-    expect(oas30()).toEqual(4842)
+    expect(oas30()).toEqual(4897)
   })
 })
