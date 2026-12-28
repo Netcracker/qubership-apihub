@@ -10,8 +10,6 @@ import { PackageSelector } from '@netcracker/qubership-apihub-ui-shared/componen
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 import { SERVICES_PAGE } from '../../routes'
 import { useInvalidateServices } from './useServices'
-import { useSetDiscoveryStartView } from './ServicesPage/ServicesPageProvider/DiscoveryStartViewProvider'
-import { useStartStepsOver } from './ServicesPage/ServicesPageProvider/ServicesStepsProvider'
 import { useSetSearchParams } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSetSearchParams'
 import { useSystemConfigurationContext } from './SystemConfigurationProvider'
 import { useShowErrorNotification } from '../BasePage/NotificationHandler'
@@ -25,9 +23,6 @@ type WorkspaceSelectorProps = {
 export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelectorProps>(({ disabled }) => {
   const [activeTab] = useActiveTabs()
   const errorNotification = useShowErrorNotification()
-
-  const startStepsOver = useStartStepsOver()
-  const setDiscoveryStartView = useSetDiscoveryStartView()
 
   const invalidateServices = useInvalidateServices()
 
@@ -55,10 +50,6 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
         [WORKSPACE_SEARCH_PARAM]: workspaceId,
       })
 
-      // The wizard keeps its steps on every page of the namespace, so a new workspace starts them over on any page
-      startStepsOver()
-      // The view a discovery started from belongs to the previous workspace
-      setDiscoveryStartView(undefined)
       if (activeTab === SERVICES_PAGE) {
         invalidateServices()
       }
@@ -66,9 +57,7 @@ export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelec
   }, [
     activeTab,
     invalidateServices,
-    setDiscoveryStartView,
     setSearchParams,
-    startStepsOver,
   ])
 
   const onSelectWorkspace = useCallback(

@@ -12,8 +12,8 @@ import { SystemConfigurationProvider } from './root/NamespacePage/SystemConfigur
 import { WelcomePage } from './root/WelcomePage'
 import { AUTHENTICATION_REPORTS_PAGE, SECURITY_REPORTS_PAGE, SERVICES_PAGE } from './routes'
 
-// The toolbar of the welcome page holds the workspace selector, which clears the wizard state of the Services page on
-// a new workspace, so the page without a namespace gets the providers of that state as well
+// The toolbar of the welcome page locks its selectors while Create Snapshot or Promote Version runs, so the page
+// without a namespace gets the providers of the wizard state as well
 const WELCOME_PAGE_ELEMENT = (
   <ServicesPageProvider>
     <WelcomePage />

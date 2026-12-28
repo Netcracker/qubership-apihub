@@ -20,8 +20,7 @@ const FIELD_HEIGHT: Pixel = 44
 // it by 16px on the sides
 export const NamespaceToolbar: FC = memo(() => {
   // Another cloud, namespace, or workspace clears the snapshots and the promotions of the wizard: the outcome of a
-  // running publication would show nowhere, and a request answered later would lose its section or add it to another
-  // workspace
+  // running publication would show nowhere, and a request answered later would lose its section
   const isCreateSnapshotStepRunning = useIsCreateSnapshotStepRunning()
   const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
   const areSelectorsLocked = isCreateSnapshotStepRunning || isPromoteVersionStepRunning

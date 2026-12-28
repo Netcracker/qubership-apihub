@@ -1,20 +1,23 @@
 import type { Dispatch, FC, PropsWithChildren, SetStateAction } from 'react'
-import { createContext, memo, useCallback, useContext, useState } from 'react'
+import { createContext, memo, useCallback, useContext } from 'react'
 import isEqual from 'lodash-es/isEqual'
 import type { ServiceKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PublishConfig } from '@agents/entities/publish-config'
 import type { BwcStatus } from '../ServicesPageBody/PromoteVersionStep/servicesToPromote'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import { useWizardState } from './useWizardState'
 
 export const ServicesPublicationOptionsProvider: FC<PropsWithChildren> = memo(({ children }) => {
-  const [snapshotPublicationsState, setSnapshotPublicationsState] = useState<SnapshotPublicationsState>(
+  const [snapshotPublicationsState, setSnapshotPublicationsState] = useWizardState<SnapshotPublicationsState>(
     EMPTY_SNAPSHOT_PUBLICATIONS_STATE,
   )
-  const [createSnapshotFormData, setCreateSnapshotFormData] = useState<CreateSnapshotFormData>(EMPTY_CREATE_SNAPSHOT_FORM_DATA)
-  const [promotedVersionsState, setPromotedVersionsState] = useState<PromotedVersionsState>(
+  const [createSnapshotFormData, setCreateSnapshotFormData] = useWizardState<CreateSnapshotFormData>(
+    EMPTY_CREATE_SNAPSHOT_FORM_DATA,
+  )
+  const [promotedVersionsState, setPromotedVersionsState] = useWizardState<PromotedVersionsState>(
     EMPTY_PROMOTED_VERSIONS_STATE,
   )
-  const [promoteVersionFormData, setPromoteVersionFormData] = useState<PromoteVersionFormData>(
+  const [promoteVersionFormData, setPromoteVersionFormData] = useWizardState<PromoteVersionFormData>(
     EMPTY_PROMOTE_VERSION_FORM_DATA,
   )
 

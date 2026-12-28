@@ -30,7 +30,7 @@ export const NamespacePage: FC = memo(() => {
 
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
-  // The welcome page holds the workspace selector, which resets the wizard when it sets the default workspace
+  // The welcome page needs the provider too: its toolbar locks the selectors while a snapshot or a version is published
   return (
     <ServicesPageProvider key={namespaceKey}>
       {workspace

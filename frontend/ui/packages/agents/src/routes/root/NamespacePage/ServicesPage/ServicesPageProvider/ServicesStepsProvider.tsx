@@ -7,7 +7,6 @@ import {
   type SetStateAction,
   useCallback,
   useContext,
-  useState,
 } from 'react'
 
 import { useCreateSnapshotStepStatus } from '../ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
@@ -24,12 +23,13 @@ import {
   type StepKey,
   toSteps,
 } from './servicesSteps'
+import { useWizardState } from './useWizardState'
 
 type OpenStep = (key: StepKey) => void
 type StartStepsOver = () => void
 
 export const ServicesStepsProvider: FC<PropsWithChildren> = memo(({ children }) => {
-  const [activeStepKey, setActiveStepKey] = useState<StepKey>(DISCOVER_SERVICES_STEP_KEY)
+  const [activeStepKey, setActiveStepKey] = useWizardState<StepKey>(DISCOVER_SERVICES_STEP_KEY)
 
   return (
     <ActiveStepKeyContext.Provider value={activeStepKey}>
