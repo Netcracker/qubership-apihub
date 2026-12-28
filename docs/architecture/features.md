@@ -109,7 +109,8 @@
 
 ### 3.3 Linting Infrastructure
 
-- **Event-driven**: Automatic linting on version publish via Olric pub-sub
+- **Event-driven**: Automatic linting on version publish via Olric pub-sub. Versions republished by an operations
+  migration are linted too, with a lower priority and without the AI linter
 - **On-demand validation**: Trigger linting manually for specific versions
 - **Bulk validation**: Validate all versions in a package hierarchy
 - **Cached results**: Content-addressable caching (document hash + ruleset → result)

@@ -141,31 +141,24 @@ func (r *versionLintTaskRepositoryImpl) VersionLintFailed(ctx context.Context, t
 			Set("details = ?", details).
 			Set("last_active = ?", time.Now()).
 			Where("id = ?", taskId).
+			Returning("*").
 			Update()
 		if err != nil {
 			return err
 		}
 
-		lintedVersionExists := true
+		// Updates no rows if the version has never been linted.
 		var ver entity.LintedVersion
-		err = tx.Model(&ver).
+		_, err = tx.Model(&ver).
+			Set("lint_status = ?", view.VersionStatusError).
+			Set("lint_details = ?", details).
+			Set("version_lint_task_id = ?", taskId).
 			Where("package_id = ?", taskEnt.PackageId).
 			Where("version = ?", taskEnt.Version).
 			Where("revision = ?", taskEnt.Revision).
-			Select()
+			Update()
 		if err != nil {
-			if errors.Is(err, pg.ErrNoRows) {
-				lintedVersionExists = false
-			}
 			return err
-		}
-		if lintedVersionExists {
-			ver.LintStatus = view.VersionStatusError
-			ver.LintDetails = details
-			_, err = tx.Model(&ver).WherePK().Update()
-			if err != nil {
-				return err
-			}
 		}
 
 		return nil
@@ -217,7 +210,7 @@ func applyRunningTaskFilter(q *orm.Query, packageId, version string, revision in
 
 var queryVersionTask = fmt.Sprintf("select * from version_lint_task b where "+
 	"(b.status='%s' or ((b.status='%s' or b.status='%s') and b.last_active < (now() - interval '%d seconds'))) "+
-	"order by b.created_at ASC limit 1 for no key update skip locked", view.TaskStatusNotStarted, view.TaskStatusProcessing, view.TaskStatusWaitingForDocs, buildKeepaliveTimeoutSec)
+	"order by b.priority DESC, b.created_at ASC limit 1 for no key update skip locked", view.TaskStatusNotStarted, view.TaskStatusProcessing, view.TaskStatusWaitingForDocs, buildKeepaliveTimeoutSec)
 
 func (r *versionLintTaskRepositoryImpl) FindFreeVersionTask(ctx context.Context, executorId string) (*entity.VersionLintTask, error) {
 	var result *entity.VersionLintTask

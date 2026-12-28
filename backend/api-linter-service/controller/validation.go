@@ -64,7 +64,7 @@ func (v *validationControllerImpl) ValidateVersion(w http.ResponseWriter, r *htt
 	}
 
 	recalculate := r.URL.Query().Get("recalculate") == "true"
-	taskId, err := v.validationService.ValidateVersion(ctx, packageId, version, "", recalculate)
+	taskId, err := v.validationService.ValidateVersion(ctx, packageId, version, "", "", recalculate)
 	if err != nil {
 		v.responder.RespondWithError(w, "Failed to start version validation", err)
 		return

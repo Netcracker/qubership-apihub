@@ -108,7 +108,7 @@ func (d docLintTaskRepositoryImpl) FindFreeDocTask(ctx context.Context, executor
 		query += " and b.linter in (?)"
 		queryArgs = append(queryArgs, pg.In(linters))
 	}
-	query += " order by b.created_at ASC limit 1 for no key update skip locked"
+	query += " order by b.priority DESC, b.created_at ASC limit 1 for no key update skip locked"
 
 	for {
 		taskFailed := false

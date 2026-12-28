@@ -58,6 +58,7 @@ func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, docLintTask
 			Set("lint_status = EXCLUDED.lint_status").
 			Set("lint_details = EXCLUDED.lint_details").
 			Set("linted_at = EXCLUDED.linted_at").
+			Set("version_lint_task_id = EXCLUDED.version_lint_task_id").
 			Insert()
 		if err != nil {
 			return fmt.Errorf("failed to insert LintedVersion: %w", err)
@@ -69,6 +70,7 @@ func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, docLintTask
 			Set("data_hash = EXCLUDED.data_hash").
 			Set("lint_status = EXCLUDED.lint_status").
 			Set("lint_details = EXCLUDED.lint_details").
+			Set("version_lint_task_id = EXCLUDED.version_lint_task_id").
 			Insert()
 		if err != nil {
 			return fmt.Errorf("failed to insert LintedDocument: %w", err)

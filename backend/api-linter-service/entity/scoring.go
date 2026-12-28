@@ -22,6 +22,8 @@ type VersionScore struct {
 	BackwardCompatibilityDetails map[view.OpApiType]view.BackwardCompatibilityDetails `pg:"backward_compatibility_details,type:jsonb"`
 	QualityCheckDetails          map[view.OpApiType][]view.QualityCheckDetails        `pg:"quality_check_details,type:jsonb"`
 	PublicationIntegrityDetails  *view.PublicationIntegrityDetails                    `pg:"publication_integrity_details,type:jsonb"`
+
+	VersionLintTaskId string `pg:"version_lint_task_id,type:varchar"`
 }
 
 func MakeVersionScoreView(ent *VersionScore) *view.VersionScore {
@@ -38,7 +40,7 @@ func MakeVersionScoreView(ent *VersionScore) *view.VersionScore {
 	}
 }
 
-func NewVersionScore(packageId, version string, revision int, scoredAt time.Time, score view.VersionScore) VersionScore {
+func NewVersionScore(packageId, version string, revision int, scoredAt time.Time, score view.VersionScore, versionLintTaskId string) VersionScore {
 	return VersionScore{
 		PackageId:                    packageId,
 		Version:                      version,
@@ -50,5 +52,6 @@ func NewVersionScore(packageId, version string, revision int, scoredAt time.Time
 		BackwardCompatibilityDetails: score.BackwardCompatibilityDetails,
 		QualityCheckDetails:          score.QualityCheckDetails,
 		PublicationIntegrityDetails:  score.PublicationIntegrityDetails,
+		VersionLintTaskId:            versionLintTaskId,
 	}
 }

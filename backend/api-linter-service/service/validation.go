@@ -19,8 +19,10 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+const migrationTaskPriority = -100
+
 type ValidationService interface {
-	ValidateVersion(ctx context.Context, packageId string, version string, eventId string, recalculate bool) (string, error)
+	ValidateVersion(ctx context.Context, packageId string, version string, eventId string, migrationId string, recalculate bool) (string, error)
 	GetVersionSummary(ctx context.Context, packageId string, version string) (*view.ValidationSummaryForVersion, error)
 	// GetLintIssuesForPackageVersion returns stored linter issues per document for a linted package version.
 	// Returns (nil, nil) when the version has not been linted and no lint task is in progress (same as summary).
@@ -616,7 +618,7 @@ func (v *validationServiceImpl) getVersionAndRevision(ctx context.Context, packa
 	return ver, rev, nil
 }
 
-func (v *validationServiceImpl) ValidateVersion(ctx context.Context, packageId string, version string, eventId string, recalculate bool) (string, error) {
+func (v *validationServiceImpl) ValidateVersion(ctx context.Context, packageId string, version string, eventId string, migrationId string, recalculate bool) (string, error) {
 	pkg, err := v.apihubClient.GetPackageById(ctx, packageId)
 	if err != nil {
 		return "", err
@@ -654,6 +656,10 @@ func (v *validationServiceImpl) ValidateVersion(ctx context.Context, packageId s
 		RestartCount: 0,
 		Priority:     0,
 		Recalculate:  recalculate,
+	}
+	if migrationId != "" {
+		ent.Metadata = &entity.VersionLintTaskMetadata{MigrationId: migrationId}
+		ent.Priority = migrationTaskPriority
 	}
 	err = v.verTaskRepo.SaveVersionTask(context.Background(), ent)
 	if err != nil {
@@ -852,7 +858,7 @@ func (v *validationServiceImpl) runBulkValidationJob(ctx context.Context, jobId 
 	}
 
 	for _, item := range schedule {
-		taskId, err := v.ValidateVersion(ctx, item.packageId, item.version, "", recalculate)
+		taskId, err := v.ValidateVersion(ctx, item.packageId, item.version, "", "", recalculate)
 
 		job.mu.Lock()
 		entry := view.BulkValidationEntry{
