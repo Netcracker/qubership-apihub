@@ -67,10 +67,15 @@ export const LibraryDashboardPage: FC = () => {
       body = <LoadingIndicator />
       break
     case 'invalid-version':
-      body = <Alert severity="error">Invalid dashboard version.</Alert>
+      body = <DashboardRevisionError dashboardName={dashboard.name} message="Invalid dashboard version." />
       break
     case 'error':
-      body = <Alert severity="error">{failure ? getCatalogError(failure) : 'Dashboard revision unavailable.'}</Alert>
+      body = (
+        <DashboardRevisionError
+          dashboardName={dashboard.name}
+          message={failure ? getCatalogError(failure) : 'Dashboard revision unavailable.'}
+        />
+      )
       break
   }
   return (
@@ -79,6 +84,7 @@ export const LibraryDashboardPage: FC = () => {
         <DashboardToolbar
           dashboard={dashboard}
           version={version.data}
+          pin={version.data?.version ?? (versionId || undefined)}
         />
       }
       body={<DashboardNavigation id={id} version={version.data}>{body}</DashboardNavigation>}
@@ -100,6 +106,12 @@ export const DashboardActivity: FC = () => {
   )
 }
 DashboardActivity.displayName = 'DashboardActivity'
+
+const DashboardRevisionError: FC<{ dashboardName: string; message: string }> = ({ dashboardName, message }) => {
+  useDocumentTitle([dashboardName])
+  return <Alert severity="error">{message}</Alert>
+}
+DashboardRevisionError.displayName = 'DashboardRevisionError'
 
 type DashboardBodyOptions = {
   isActivity: boolean

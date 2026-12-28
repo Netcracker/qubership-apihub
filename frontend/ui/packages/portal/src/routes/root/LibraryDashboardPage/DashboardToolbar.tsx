@@ -23,20 +23,27 @@ import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
 import { getConfigurePath, getDashboardPath } from './dashboardPaths'
 import { DashboardVersionSelector } from './DashboardVersionSelector'
 
-type Props = { dashboard: DashboardDto; version?: DashboardVersionDto; title?: string; action?: ReactNode }
+type Props = {
+  dashboard: DashboardDto
+  version?: DashboardVersionDto
+  pin?: string
+  title?: string
+  action?: ReactNode
+}
 
-export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action }) => {
+export const DashboardToolbar: FC<Props> = ({ dashboard, version, pin, title, action }) => {
   const navigate = useNavigate()
   const { fromLibrarySettings } = useBackwardLocationContext()
   const isSettings = !!useMatch(`${LIBRARY_DASHBOARD_PATH_PATTERN}/${LIBRARY_DASHBOARD_SETTINGS_PATTERN}/*`)
   const id = dashboard.dashboardId
+  const selectedPin = version?.version ?? pin
   const exitPath = isSettings && fromLibrarySettings ? fromLibrarySettings : getDashboardPath(id, version?.version)
   const canPublish = !!getManageableVersionStatuses(dashboard).length
   const create = (
     <ButtonWithHint
-      variant={version ? undefined : 'contained'}
-      title={version ? '' : 'Create Version'}
-      startIcon={version ? <AddIcon color="currentColor" /> : undefined}
+      variant={selectedPin ? undefined : 'contained'}
+      title={selectedPin ? '' : 'Create Version'}
+      startIcon={selectedPin ? <AddIcon color="currentColor" /> : undefined}
       color="primary"
       aria-label="Create Version"
       disabled={!canPublish}
@@ -60,22 +67,21 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
             value={title ?? dashboard.name}
             titleTypographyProps={{ sx: { minWidth: 0, flex: '0 1 auto' } }}
           />
+          {title && version && (
+            <VersionTitle version={version.version} revision={undefined} latestRevision subtitleVariant />
+          )}
+          {!title && selectedPin && <DashboardVersionSelector id={id} pin={selectedPin} />}
           {version && (
+            <DashboardStatusChip
+              label={PUBLISH_STATUSES.get(version.status)}
+              status={version.status}
+              data-testid="VersionStatusChip"
+            />
+          )}
+          {!title && selectedPin && (
             <>
-              {title
-                ? <VersionTitle version={version.version} revision={undefined} latestRevision subtitleVariant />
-                : <DashboardVersionSelector id={id} pin={version.version} />}
-              <DashboardStatusChip
-                label={PUBLISH_STATUSES.get(version.status)}
-                status={version.status}
-                data-testid="VersionStatusChip"
-              />
-              {!title && (
-                <>
-                  <VersionDivider orientation="vertical" />
-                  {create}
-                </>
-              )}
+              <VersionDivider orientation="vertical" />
+              {create}
             </>
           )}
         </>
@@ -110,7 +116,7 @@ export const DashboardToolbar: FC<Props> = ({ dashboard, version, title, action 
                       data-testid="EditButton"
                     />
                   )
-                  : create}
+                  : !selectedPin && create}
                 <LibrarySettingsButton dashboardId={id} visible />
               </>
             )}

@@ -29,15 +29,17 @@ export const DashboardVersionSelector: FC<{ id: string; pin: string }> = ({ id, 
       >
         <VersionTitle version={parsed?.name ?? pin} revision={undefined} latestRevision />
       </SelectorButton>
-      <SelectorButton
-        aria-label="Select dashboard revision"
-        aria-haspopup="menu"
-        aria-expanded={history}
-        endIcon={<KeyboardArrowDownOutlinedIcon />}
-        onClick={event => setAnchor({ element: event.currentTarget, history: true })}
-      >
-        Revision {parsed?.revision}
-      </SelectorButton>
+      {parsed?.revision !== undefined && (
+        <SelectorButton
+          aria-label="Select dashboard revision"
+          aria-haspopup="menu"
+          aria-expanded={history}
+          endIcon={<KeyboardArrowDownOutlinedIcon />}
+          onClick={event => setAnchor({ element: event.currentTarget, history: true })}
+        >
+          Revision {parsed.revision}
+        </SelectorButton>
+      )}
       <Menu anchorEl={anchor?.element} open={!!anchor} onClose={() => setAnchor(undefined)}>
         {error && <MenuItem disabled>{getCatalogError(error)}</MenuItem>}
         {!error && !data?.length && <MenuItem disabled>{isInitialLoading ? 'Loading…' : 'No versions'}</MenuItem>}
