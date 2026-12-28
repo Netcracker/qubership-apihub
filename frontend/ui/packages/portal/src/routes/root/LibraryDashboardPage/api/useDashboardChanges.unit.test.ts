@@ -1,11 +1,10 @@
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { portalRequestJson } from '@portal/utils/requests'
 import { groupSourceChanges } from '../dashboardSources'
 import { getDashboardChanges, getDashboardSummary } from './useDashboardChanges'
 
-jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
-jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1' }))
-const request = jest.mocked(requestJsonWithError)
+jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
+const request = jest.mocked(portalRequestJson)
 
 // Only missing content means there is no comparison.
 test('keeps a missing comparison separate from an unavailable revision', async () => {

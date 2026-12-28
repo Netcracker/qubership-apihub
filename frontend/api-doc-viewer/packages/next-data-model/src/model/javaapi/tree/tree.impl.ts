@@ -8,7 +8,4 @@ export class JavaApiTree extends Tree<
   JavaApiTreeNodeKind,
   JavaApiTreeNodeMeta
 > {
-  constructor() {
-    super()
-  }
 }

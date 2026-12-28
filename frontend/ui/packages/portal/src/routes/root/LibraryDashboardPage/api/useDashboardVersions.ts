@@ -1,7 +1,6 @@
 import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import { fetchAllPages } from '@portal/utils/pagination'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { getDashboardApiPath } from '../dashboardPaths'
 
@@ -21,9 +20,9 @@ export function getDashboardVersions(
     if (textFilter) {
       query.set('textFilter', textFilter)
     }
-    const response = await requestJsonWithError<
+    const response = await portalRequestJson<
       { versions: DashboardVersionDto[] } | { revisions: DashboardVersionDto[] }
-    >(`${path}?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH }, signal)
+    >(`${path}?${query}`, { method: 'GET' }, { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }, signal)
     return ('versions' in response ? response.versions : response.revisions).map(item => ({
       ...item,
       labels: item.labels ?? [],
@@ -44,8 +43,9 @@ export function useDashboardVersion(id: string, version: string): UseQueryResult
   return useQuery<DashboardVersionDto, Error>({
     queryKey: ['library-dashboard', id, 'version', version],
     queryFn: ({ signal }) =>
-      requestJsonWithError<DashboardVersionDto>(getDashboardApiPath(id, version), { method: 'GET' }, {
+      portalRequestJson<DashboardVersionDto>(getDashboardApiPath(id, version), { method: 'GET' }, {
         basePath: LIBRARIES_API_BASE_PATH,
+        suppressGlobalError: true,
       }, signal),
     enabled: !!id && !!version,
     retry: false,

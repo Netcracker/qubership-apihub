@@ -16,7 +16,7 @@ import {
 import { DdlApiForeignKeyTarget } from "../tree/node-value"
 import { DdlApiTreeNodeWithDiffs } from "../types/aliases"
 import { DdlApiTreeNodeKinds } from "../types/node-kind"
-import { resolveListSideItems, isDiffSideContentVisible, isDiffSideHeaderVisible, takeAddRemoveDiffIfPresent } from "../../abstract/tree-with-diffs/list-side-display"
+import { resolveListSideItems, isDiffSideHeaderVisible, takeAddRemoveDiffIfPresent } from "../../abstract/tree-with-diffs/list-side-display"
 import {
   DDL_COLUMN_FLAG_DIFF_KEYS,
   DDL_INDEX_FLAG_DIFF_KEYS,
@@ -157,13 +157,6 @@ class PropertyRow {
     layoutSide: LayoutSide,
   ): boolean {
     return isDiffSideHeaderVisible(nodeLevelDiff, layoutSide)
-  }
-
-  public static isContentVisible(
-    nodeLevelDiff: ChangedPropertyMetaData | undefined,
-    layoutSide: LayoutSide,
-  ): boolean {
-    return isDiffSideContentVisible(nodeLevelDiff, layoutSide)
   }
 
   public static isListSectionUniformWholeNodeChange(

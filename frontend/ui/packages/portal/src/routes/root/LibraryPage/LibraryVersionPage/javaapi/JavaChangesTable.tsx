@@ -23,11 +23,6 @@ import {
 import { type FC, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Path } from 'react-router'
 
-import {
-  type JavaApiChangeAction,
-  JavaApiChangeActions,
-  type JavaApiClassListItem,
-} from '@netcracker/qubership-apihub-api-doc-viewer'
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
 import { ColumnDelimiter } from '@netcracker/qubership-apihub-ui-shared/components/ColumnDelimiter'
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
@@ -50,10 +45,13 @@ import {
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
 
+import { LibraryChangeStatuses } from '@portal/entities/libraries'
+
 import { useLibraryClassChanges } from '../useLibraryJavaClass'
 import { formatMemberCounts, type PreviousLibraryVersion, toChangesSummary } from './javaApi'
 import { JavaChangeDetails } from './JavaChangeDetails'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
+import type { LibraryChangeAction, LibraryClassListItem } from './libraryClassListItem'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
 const MEMBERS_COLUMN_ID = 'members'
@@ -67,18 +65,18 @@ const COLUMN_MODELS: ColumnModel[] = [
   { name: CHANGES_COLUMN_ID, percentage: COLUMN_PERCENTAGE, minWidth: CHANGES_COLUMN_MIN_WIDTH },
 ]
 
-const CHANGE_ACTION_TYPES: Record<JavaApiChangeAction, ActionType> = {
-  [JavaApiChangeActions.ADDED]: ADD_ACTION_TYPE,
-  [JavaApiChangeActions.REMOVED]: REMOVE_ACTION_TYPE,
-  [JavaApiChangeActions.CHANGED]: REPLACE_ACTION_TYPE,
+const CHANGE_ACTION_TYPES: Record<LibraryChangeAction, ActionType> = {
+  [LibraryChangeStatuses.ADDED]: ADD_ACTION_TYPE,
+  [LibraryChangeStatuses.REMOVED]: REMOVE_ACTION_TYPE,
+  [LibraryChangeStatuses.CHANGED]: REPLACE_ACTION_TYPE,
 }
 
 type JavaChangesTableProps = Readonly<{
   libraryId: Key
   version: string
   previous?: PreviousLibraryVersion
-  classes: ReadonlyArray<JavaApiClassListItem>
-  prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+  classes: ReadonlyArray<LibraryClassListItem>
+  prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
   onLinkClick: () => void
   fetchNextPage?: () => void
   hasNextPage?: boolean
@@ -110,7 +108,7 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
     columnSizingInfo: columnSizingInfo,
     defaultMinColumnSize: 60,
   })
-  const columns: ColumnDef<JavaApiClassListItem>[] = useMemo(() => [
+  const columns: ColumnDef<LibraryClassListItem>[] = useMemo(() => [
     {
       id: JAVA_TYPES_COLUMN_ID,
       header: () => <CustomTableHeadCell title="Java types" />,

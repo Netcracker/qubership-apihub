@@ -5,15 +5,14 @@ import { toRoles } from '@netcracker/qubership-apihub-ui-shared/hooks/user-roles
 import type { Roles, RolesDto } from '@netcracker/qubership-apihub-ui-shared/types/roles'
 import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
 
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
-
-export const CATALOG_ROLES_QUERY_KEY = 'available-roles-for-library-query-key'
 
 const EMPTY_ROLES: Roles = []
 
 export function useCatalogRoles(catalogItemId: Key, enabled = true): [Roles, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<RolesDto, Error, Roles>({
-    queryKey: [CATALOG_ROLES_QUERY_KEY, catalogItemId],
+    queryKey: [...libraryQueryKey(catalogItemId), 'roles'],
     queryFn: ({ signal }) => getCatalogRoles(catalogItemId, signal),
     select: toRoles,
     enabled: !!catalogItemId && enabled,
@@ -30,7 +29,7 @@ async function getCatalogRoles(catalogItemId: Key, signal?: AbortSignal): Promis
   return portalRequestJson<RolesDto>(
     `/catalog/${encodeURIComponent(catalogItemId)}/availableRoles`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }

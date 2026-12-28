@@ -5,8 +5,10 @@ import {
   JavaApiTreeNodeKindsList,
 } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
 
+const JAVA_API_NODE_KINDS: ReadonlySet<string> = new Set(JavaApiTreeNodeKindsList)
+
 export function isJavaApiTreeNode(node: ITreeNode): node is JavaApiTreeNode {
-  return (JavaApiTreeNodeKindsList as readonly string[]).includes(node.kind)
+  return JAVA_API_NODE_KINDS.has(node.kind)
 }
 
 export function getJavaApiChildNodes(

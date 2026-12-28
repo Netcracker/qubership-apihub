@@ -92,7 +92,7 @@ export const DashboardClassPage: FC<{ classId: string; usedOnly: boolean }> = ({
           error={null}
           isLoading={false}
           className={classId}
-          javaClass={data?.javaClass}
+          javaClass={undefined}
           maxWidthHeaderToolbar={620}
           navigationLinkBuilder={(name: string) => getDashboardClassPath(dashboardId, version, name, usedOnly)}
         />

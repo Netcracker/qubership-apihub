@@ -1,7 +1,9 @@
 import type { FC } from 'react'
 import { useParams } from 'react-router'
+
+import { CatalogActivityList } from '@portal/routes/root/catalog/CatalogActivityList'
+
 import { getLibraryActivityMessage } from './libraryActivityMessages'
-import { CatalogActivityList } from '../../catalog/CatalogActivityList'
 
 export const LibraryActivityTab: FC = () => {
   const { libraryId = '' } = useParams()

@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-export function loadJavaApiSample(name: 'api-report' | 'api-diff'): unknown {
+export function loadJavaApiSample(name: 'api-report' | 'api-diff' | 'api-report-enriched' | 'api-diff-enriched'): unknown {
   return JSON.parse(fs.readFileSync(path.join(__dirname, '../../../samples/javaapi', `${name}.json`), 'utf8'))
 }
 

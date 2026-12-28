@@ -22,6 +22,7 @@ export type RequestJsonExtraOptions = {
   customErrorHandler?: CustomErrorHandler
   customRedirectHandler?: CustomRedirectHandler
   ignoreNotFound?: boolean
+  suppressGlobalError?: boolean
 }
 
 export async function requestJson<T extends object | null>(
@@ -30,7 +31,7 @@ export async function requestJson<T extends object | null>(
   options: RequestJsonExtraOptions = {},
   signal?: AbortSignal,
 ): Promise<T> {
-  const { basePath = '', customErrorHandler, customRedirectHandler, ignoreNotFound = false } = options
+  const { basePath = '', customErrorHandler, customRedirectHandler, ignoreNotFound = false, suppressGlobalError = false } = options
 
   const response = await fetch(`${basePath}${input}`, {
     ...init,
@@ -44,11 +45,11 @@ export async function requestJson<T extends object | null>(
       return requestJson(input, init, options, signal)
     }
 
-    await handleFetchError(response, { 401: true, 404: ignoreNotFound }, customErrorHandler)
+    await handleFetchError(response, { 401: true, 404: ignoreNotFound }, customErrorHandler, suppressGlobalError)
     return null as T
   }
 
-  await handleFetchRedirect(response, customRedirectHandler)
+  await handleFetchRedirect(response, customRedirectHandler, suppressGlobalError)
 
   return await response.json() as T
 }
@@ -185,6 +186,7 @@ export type RequestVoidExtraOptions = {
   ignoreNotFound?: boolean
   customErrorHandler?: CustomErrorHandler
   customRedirectHandler?: CustomRedirectHandler
+  suppressGlobalError?: boolean
 }
 
 export async function requestVoid(
@@ -192,7 +194,7 @@ export async function requestVoid(
   init?: RequestInit,
   options: RequestVoidExtraOptions = {},
 ): Promise<void> {
-  const { basePath = '', ignoreNotFound = false, customErrorHandler, customRedirectHandler } = options
+  const { basePath = '', ignoreNotFound = false, customErrorHandler, customRedirectHandler, suppressGlobalError = false } = options
 
   const response = await fetch(`${basePath}${input}`, {
     ...init,
@@ -205,10 +207,10 @@ export async function requestVoid(
       return requestVoid(input, init, options)
     }
 
-    await handleFetchError(response, { 401: true, 404: ignoreNotFound }, customErrorHandler)
+    await handleFetchError(response, { 401: true, 404: ignoreNotFound }, customErrorHandler, suppressGlobalError)
   }
 
-  await handleFetchRedirect(response, customRedirectHandler)
+  await handleFetchRedirect(response, customRedirectHandler, suppressGlobalError)
   return
 }
 
@@ -216,6 +218,7 @@ async function handleFetchError(
   response: Response,
   ignoredStatuses: Record<number, boolean>,
   customErrorHandler?: CustomErrorHandler,
+  suppressGlobalError = false,
 ): Promise<void> {
   if (ignoredStatuses[response.status]) {
     return Promise.reject()
@@ -224,23 +227,30 @@ async function handleFetchError(
   if (customErrorHandler) {
     customErrorHandler(response)
   } else {
-    await handleCustomError(response)
+    await handleCustomError(response, suppressGlobalError)
   }
 }
 
-async function handleFetchRedirect(response: Response, customRedirectHandler?: CustomRedirectHandler): Promise<void> {
+async function handleFetchRedirect(
+  response: Response,
+  customRedirectHandler?: CustomRedirectHandler,
+  suppressGlobalError = false,
+): Promise<void> {
   if (response.redirected && customRedirectHandler) {
     const redirectDetails = customRedirectHandler(response)
     if (redirectDetails) {
       await handleCustomRedirect(redirectDetails)
     } else {
-      await handleCustomError(response)
+      await handleCustomError(response, suppressGlobalError)
     }
   }
 }
 
-async function handleCustomError(response: Response): Promise<void> {
+async function handleCustomError(response: Response, suppressGlobalError = false): Promise<void> {
   const [message, code, status, params] = await getResponseError(response)
+  if (suppressGlobalError) {
+    throw new HttpError(message, code, response.status, params)
+  }
   const detail = { title: `Error ${response.status}`, message: message, code: code, status: status }
   dispatchEvent(new CustomEvent<FetchErrorDetails>(FETCH_ERROR_EVENT, {
     detail: detail,
@@ -274,8 +284,8 @@ export type ResponseError = Readonly<{
 export async function getResponseError(
   response: Response,
 ): Promise<[ErrorMessage, ErrorCode, ErrorStatus, ResponseError['params']]> {
-  const errorObject = await response.json() as ResponseError | null
-  const errorMessage = errorObject?.message ?? 'Something went wrong'
+  const errorObject = await response.json().catch(() => null) as ResponseError | null
+  const errorMessage = errorObject?.message ?? (response.statusText || 'Something went wrong')
   const errorCode = errorObject?.code ?? ''
   const errorStatus = errorObject?.status ?? null
   if (!errorObject?.params) {

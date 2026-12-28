@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
-import { JavaApiClassListBuilder, type JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import type {
   LibraryChangeDto,
   LibraryChangesDto,
@@ -13,15 +14,12 @@ import type {
   LibraryNestedClassChangeDto,
 } from '@portal/entities/libraries'
 import { useAutoFetchInfinitePages } from '@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
 import type { JavaApiDocumentKind, PreviousLibraryVersion } from './javaapi/javaApi'
 import { toClassReportRows, toClassTypeRefs, toDiffRows, toJavaApiDocument } from './javaapi/libraryClassDocument'
-import { LIBRARY_CLASS_CHANGES_QUERY_KEY } from './libraryChangesQueryKeys'
 import { getLibraryClassChanges } from './useLibraryChanges'
 
-export const LIBRARY_CLASS_QUERY_KEY = 'library-class'
-const PAGE_SIZE = 100
 
 type LibraryClassDetailsResult = {
   data: LibraryClassDetailsDto | null | undefined
@@ -44,7 +42,7 @@ type LibraryJavaClassRaw = {
 
 type LibraryJavaClassData = {
   document: LibraryJavaApiDocumentDto
-  javaClass: JavaApiClassListItem | undefined
+  hasClass: boolean
   raw: LibraryJavaClassRaw
 }
 
@@ -60,7 +58,7 @@ export function useLibraryClassDetails(
   classId: string | undefined,
 ): LibraryClassDetailsResult {
   const { data, isInitialLoading, error } = useQuery<LibraryClassDetailsDto | null, Error>({
-    queryKey: [LIBRARY_CLASS_QUERY_KEY, libraryId, version, classId],
+    queryKey: [...libraryQueryKey(libraryId), 'class', version, classId],
     queryFn: ({ signal }) => getLibraryClassDetails(libraryId!, version!, classId!, signal),
     enabled: !!libraryId && !!version && !!classId,
     staleTime: Infinity,
@@ -78,9 +76,7 @@ export function useLibraryClassChanges(
     LibraryChangesDto | null,
     Error
   >({
-    queryKey: [
-      LIBRARY_CLASS_CHANGES_QUERY_KEY,
-      libraryId,
+    queryKey: [...libraryQueryKey(libraryId), 'class-changes',
       version,
       previous?.previousLibraryId,
       previous?.previousVersion,
@@ -90,7 +86,7 @@ export function useLibraryClassChanges(
       getLibraryClassChanges(libraryId!, version!, classId!, previous, signal, pageParam),
     enabled: !!libraryId && !!version && !!classId,
     staleTime: Infinity,
-    getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === PAGE_SIZE ? allPages.length : undefined),
+    getNextPageParam: (lastPage, allPages) => (lastPage?.changes.length === DEFAULT_PAGE_SIZE ? allPages.length : undefined),
   })
   useAutoFetchInfinitePages({
     isLoading: isInitialLoading,
@@ -106,9 +102,17 @@ export function useLibraryClassChanges(
     if (data.pages.some(page => page === null)) {
       return null
     }
+    const nestedChanges = new Map<string, LibraryNestedClassChangeDto>()
+    data.pages.forEach(page => {
+      page?.nestedChanges?.forEach(change => {
+        if (!nestedChanges.has(change.classId)) {
+          nestedChanges.set(change.classId, change)
+        }
+      })
+    })
     return {
       changes: data.pages.flatMap(page => page?.changes ?? []),
-      nestedChanges: data.pages[0]?.nestedChanges ?? [],
+      nestedChanges: [...nestedChanges.values()],
     }
   }, [data])
   const hasPendingPages = !!hasNextPage && !error
@@ -156,12 +160,12 @@ async function getLibraryClassDetails(
   signal?: AbortSignal,
 ): Promise<LibraryClassDetailsDto | null> {
   try {
-    return await requestJsonWithError<LibraryClassDetailsDto>(
+    return await portalRequestJson<LibraryClassDetailsDto>(
       `/libraries/${encodeURIComponent(libraryId)}/versions/${encodeURIComponent(version)}/classes/${
         encodeURIComponent(classId)
       }`,
       { method: 'GET' },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       signal,
     )
   } catch (error) {
@@ -182,12 +186,10 @@ export function buildLibraryJavaClassData(
     return undefined
   }
   if (kind === 'report') {
-    const document = toJavaApiDocument(toClassReportRows(details), toClassTypeRefs(details))
+    const rows = toClassReportRows(details)
     return {
-      document: document,
-      javaClass: new JavaApiClassListBuilder({ source: document })
-        .build()
-        .find((item: JavaApiClassListItem) => item.className === className),
+      document: toJavaApiDocument(rows, toClassTypeRefs(details)),
+      hasClass: rows.some(row => row.className === className),
       raw: { class: details },
     }
   }
@@ -201,12 +203,10 @@ export function buildLibraryJavaClassData(
   if (!details && !changes.length && !nestedChanges.length) {
     return null
   }
-  const document = toJavaApiDocument(toDiffRows(details ?? undefined, changes, nestedChanges), toClassTypeRefs(details))
+  const rows = toDiffRows(details ?? undefined, changes, nestedChanges)
   return {
-    document: document,
-    javaClass: new JavaApiClassListBuilder({ source: document })
-      .build()
-      .find((item: JavaApiClassListItem) => item.className === className),
+    document: toJavaApiDocument(rows, toClassTypeRefs(details)),
+    hasClass: rows.some(row => row.className === className),
     raw: { class: details, changes: changes, nestedChanges: nestedChanges },
   }
 }

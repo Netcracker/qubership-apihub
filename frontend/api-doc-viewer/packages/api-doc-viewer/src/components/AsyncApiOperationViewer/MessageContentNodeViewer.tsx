@@ -4,6 +4,8 @@ import { useDiffMetaKeys } from '@apihub/contexts/DiffMetaKeysContext'
 import { useDiffTypes } from '@apihub/contexts/DiffTypesContext'
 import { useDisplayMode } from '@apihub/contexts/DisplayModeContext'
 import { useLayoutMode } from '@apihub/contexts/LayoutModeContext'
+import { DiffMetaKeys } from '@apihub/types/DiffMetaKeys'
+import { DOCUMENT_LAYOUT_MODE, SIDE_BY_SIDE_DIFFS_LAYOUT_MODE } from '@apihub/types/LayoutMode'
 import {
   isBindingsNode,
   isExtensionsNode,
@@ -27,7 +29,6 @@ import {
   AsyncApiTreeNodeValueTypeMessagePayload,
 } from '@netcracker/qubership-apihub-next-data-model/model/async-api/types/node-value'
 import { FC, useCallback, useMemo } from 'react'
-import { DiffMetaKeys, DOCUMENT_LAYOUT_MODE, SIDE_BY_SIDE_DIFFS_LAYOUT_MODE } from '../..'
 import { JsonSchemaDiffsViewer } from '../JsonSchemaViewer/JsonSchemaDiffsViewer'
 import { JsonSchemaViewer } from '../JsonSchemaViewer/JsonSchemaViewer'
 import { buildRowDiffProps, toNodeDiffState } from '../shared-components/diffs/node-diff-props'

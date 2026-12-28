@@ -1,4 +1,3 @@
-import type { JavaApiChangeRow } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type {
   ANNOTATION_CHANGE_SEVERITY,
   BREAKING_CHANGE_SEVERITY,
@@ -36,7 +35,7 @@ export const LIBRARY_ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
 export type MavenLibraryCreateDto = Readonly<{
   alias: string
   name: string
-  language: 'java'
+  language: typeof LibraryLanguages.JAVA
   repository: string
   coordinates: Readonly<{
     groupId: string
@@ -61,7 +60,9 @@ export type MavenLibraryDto =
 
 export type MavenLibraryUpdateDto = Partial<Pick<MavenLibraryCreateDto, 'name' | 'description' | 'defaultRole'>>
 
-type LibraryLanguage = 'java' | 'go' | 'js'
+export const LibraryLanguages = { JAVA: 'java', GO: 'go', JS: 'js' } as const
+
+type LibraryLanguage = typeof LibraryLanguages[keyof typeof LibraryLanguages]
 
 export const CatalogItemKinds = {
   LIBRARY: 'library',
@@ -186,6 +187,12 @@ export type LibraryVersionDto =
 
 export type LibraryVersion = Omit<LibraryVersionDto, 'labels'> & Readonly<{ labels: string[] }>
 
+export const LibraryVersionSortBy = { VERSION: 'version', CREATED_AT: 'createdAt' } as const
+export type LibraryVersionSortBy = typeof LibraryVersionSortBy[keyof typeof LibraryVersionSortBy]
+
+export const LibraryVersionSortOrder = { ASC: 'asc', DESC: 'desc' } as const
+export type LibraryVersionSortOrder = typeof LibraryVersionSortOrder[keyof typeof LibraryVersionSortOrder]
+
 export type LibraryVersions = Readonly<{ versions: LibraryVersion[] }>
 
 export type LibraryVersionsDto = Readonly<{
@@ -304,7 +311,35 @@ export type LibraryChangeSeverity =
   | typeof NON_BREAKING_CHANGE_SEVERITY
   | typeof ANNOTATION_CHANGE_SEVERITY
 
-export type LibraryChangeDto = JavaApiChangeRow
+export type LibraryChangeDetailsDto = Readonly<{
+  elementType: string
+  member?: string
+  name?: string
+  type?: string
+  enumConstant?: boolean
+  modifiers?: readonly JavaModifier[]
+  deprecated?: boolean
+  superclass?: string
+  interfaces?: readonly string[]
+  changeTypes?: readonly string[]
+  status?: string
+  binaryCompatible?: boolean
+  sourceCompatible?: boolean
+  breaking?: boolean
+  semver?: string
+  details?: string
+}>
+
+export type LibraryChangeDto = Readonly<{
+  changeId: string
+  classId: string
+  kind?: string
+  methodId?: string
+  changeType: LibraryChangeType
+  severity?: string
+  description?: string
+  details: LibraryChangeDetailsDto
+}>
 
 export type LibraryNestedClassChangeDto = Readonly<{
   classId: string

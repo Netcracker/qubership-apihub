@@ -1,5 +1,4 @@
 import type { BuildingServiceLogger } from '../../../loggers'
-import type { JavaApiChangeDescription, JavaApiClassListItem } from '../../../model/javaapi/class-list/class-list-item'
 import {
   JavaApiChangeSeverities,
   type JavaApiChangeSeverity,
@@ -9,25 +8,38 @@ import {
   type JavaApiMemberNodeValue,
   type JavaApiSection,
   JavaApiSections,
+  type JavaApiTypeKind,
   JavaApiTypeKinds,
 } from '../../../model/javaapi/tree/node-value'
-import { isJavaApiChangeSeverity, isJavaApiTypeKind, isJdiffStatus } from '../../../shared/javaapi/guards'
-import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../../shared/javaapi/member-signatures'
-import { toJavaDisplayName, toJavaEnclosingClassName, toJavaPackageName } from '../../../shared/javaapi/type-names'
+import {
+  isJavaApiChangeSeverity,
+  isJavaApiModifier,
+  isJavaApiTypeKind,
+  isJdiffStatus,
+} from '../../../shared/javaapi/guards/jdiff'
+import { JdiffChanges } from '../../../shared/javaapi/jdiff-changes'
+import { JavaMemberSignatures } from '../../../shared/javaapi/member-signatures'
+import { JavaTypeNames } from '../../../shared/javaapi/type-names'
 import type { ClassKey } from '../../../shared/javaapi/types/class-key'
 import { JdiffMemberElementTypes } from '../../../shared/javaapi/types/jdiff-member-element-type'
-import type { JdiffStatus } from '../../../shared/javaapi/types/jdiff-status'
+import { type JdiffStatus, JdiffStatuses } from '../../../shared/javaapi/types/jdiff-status'
+import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { isArray, isObject, isString } from '../../../utilities'
-import { JdiffElementHelper } from './jdiff-element-helper'
+
+type JdiffRawElement = Record<PropertyKey, unknown> & {
+  className: string
+  elementType: string
+  status: JdiffStatus
+}
 
 /* One element row of a jdiff document */
 type JdiffElement = {
   className: string
   elementType: string
   member?: string
-  name?: unknown
-  type?: unknown
-  enumConstant?: unknown
+  name?: string
+  type?: string
+  enumConstant?: boolean
   status: JdiffStatus
   changeTypes: string[]
   details?: string
@@ -37,10 +49,10 @@ type JdiffElement = {
   sourceCompatible?: boolean
   breaking: boolean
   semver?: string
-  modifiers?: unknown
-  superclass?: unknown
-  interfaces?: unknown
-  deprecated?: boolean
+  modifiers: readonly JavaApiModifier[]
+  superclass?: string
+  interfaces: readonly string[]
+  deprecated: boolean
 }
 
 /* A single class cut out of a jdiff document, members grouped by Javadoc section */
@@ -74,74 +86,19 @@ export class JavaApiSpecTransformer {
     return this.buildClassSpec(classKey.className, context)
   }
 
-  // classes ordered by package and then by name, with their own raw rows
-  public transformSourceToClassList(source: unknown): JavaApiClassListItem[] {
-    const context = this.createContext(source)
-    if (!context) {
-      return []
-    }
-    return [...context.elementsByClass.entries()]
-      .map(([className, elements]): JavaApiClassListItem => {
-        const typeRow = context.typeRows.get(className)
-        const memberKindCounts = JdiffElementHelper.countMemberKinds(elements)
-        return {
-          className,
-          displayName: toJavaDisplayName(className),
-          packageName: toJavaPackageName(className),
-          typeKind: JdiffElementHelper.toJavaApiTypeKind(typeRow?.elementType),
-          modifiers: JdiffElementHelper.normalizeModifiers(typeRow?.modifiers),
-          deprecated: typeRow?.deprecated === true,
-          memberCount: Object.values(memberKindCounts).reduce((sum, count) => sum + count, 0),
-          memberKindCounts,
-          changeCounts: this.countChanges(elements),
-          compatibility: this.toClassCompatibility(typeRow),
-          changeAction: JdiffElementHelper.toJavaApiChangeAction(typeRow, elements),
-          changes: this.describeChanges(className, typeRow, elements),
-          elements,
-        }
-      })
-      .sort(JdiffElementHelper.compareClassListItems)
-  }
-
-  private describeChanges(
-    className: string,
-    typeRow: JdiffElement | undefined,
-    elements: readonly JdiffElement[],
-  ): JavaApiChangeDescription[] {
-    const ordered = JdiffElementHelper.orderTypeRowFirst(typeRow, elements)
-    return ordered.flatMap(element => {
-      const severity = this.toSeverity(element)
-      if (!severity) {
-        return []
-      }
-      return JdiffElementHelper.describeChanges(className, element, severity, element === typeRow)
-    })
-  }
-
-  private toClassCompatibility(typeRow: JdiffElement | undefined): JavaApiCompatibility | undefined {
-    return typeRow ? this.toCompatibility(typeRow) : undefined
-  }
-
-  // Count jdiff rows by severity so the counters agree with the highlighted rows.
-  private countChanges(elements: readonly JdiffElement[]): Record<JavaApiChangeSeverity, number> {
-    const counts = JdiffElementHelper.createChangeCounts()
-    elements.forEach(element => {
-      const severity = this.toSeverity(element)
-      severity && counts[severity]++
-    })
-    return counts
-  }
-
   private createContext(source: unknown): JdiffContext | null {
-    const elements = this.collectElements(source)
-    if (elements.length === 0) {
-      this.logger.warn(`${JAVA_API_LOG_PREFIX} The source has no jdiff elements`)
-      return null
-    }
     const elementsByClass = new Map<string, JdiffElement[]>()
     const typeRows = new Map<string, JdiffElement>()
     const nestedByEnclosing = new Map<string, Set<string>>()
-    elements.forEach(element => {
+    for (const { element: raw, index } of JdiffChanges.read(source)) {
+      if (!JavaApiSpecTransformer.isJdiffElement(raw)) {
+        this.logger.warn(
+          `${JAVA_API_LOG_PREFIX} Dropped invalid jdiff element at changes[${index}]: `
+          + 'className must be non-empty, elementType must be a string, and status must be recognized',
+        )
+        continue
+      }
+      const element = JavaApiSpecTransformer.normalizeJdiffElement(raw)
       const { className } = element
       const classElements = elementsByClass.get(className)
       if (classElements) {
@@ -149,37 +106,39 @@ export class JavaApiSpecTransformer {
       } else {
         elementsByClass.set(className, [element])
       }
-      isJavaApiTypeKind(element.elementType) && typeRows.set(className, element)
-      const enclosingClassName = toJavaEnclosingClassName(className)
+      if (!element.member && isJavaApiTypeKind(element.elementType)) {
+        typeRows.set(className, element)
+      }
+      const enclosingClassName = JavaTypeNames.toJavaEnclosingClassName(className)
       if (enclosingClassName) {
         nestedByEnclosing.set(
           enclosingClassName,
           (nestedByEnclosing.get(enclosingClassName) ?? new Set()).add(className),
         )
       }
-    })
+    }
+    if (elementsByClass.size === 0) {
+      this.logger.warn(`${JAVA_API_LOG_PREFIX} The source has no jdiff elements`)
+      return null
+    }
     return { elementsByClass, typeRows, nestedByEnclosing }
   }
 
   private buildClassSpec(className: string, context: JdiffContext): JavaApiClassOrientedSpec {
     const { elementsByClass, typeRows, nestedByEnclosing } = context
     const typeRow = typeRows.get(className)
-    const typeKind = JdiffElementHelper.toJavaApiTypeKind(typeRow?.elementType)
-    const superclass = typeRow?.superclass
-    const interfaces = typeRow?.interfaces
+    const typeKind = JavaApiSpecTransformer.toJavaApiTypeKind(typeRow?.elementType)
     const classValue: JavaApiClassNodeValue = {
       className,
-      packageName: toJavaPackageName(className),
-      displayName: toJavaDisplayName(className),
+      packageName: JavaTypeNames.toJavaPackageName(className),
+      displayName: JavaTypeNames.toJavaDisplayName(className),
       typeKind,
-      enclosingClassName: toJavaEnclosingClassName(className),
-      modifiers: JdiffElementHelper.normalizeModifiers(typeRow?.modifiers),
-      superclass: isString(superclass) && superclass.trim().length > 0 ? superclass : undefined,
-      interfaces: isArray(interfaces)
-        ? [...new Set(interfaces.filter((item): item is string => isString(item) && item.trim().length > 0))]
-        : [],
-      deprecated: typeRow?.deprecated === true,
-      compatibility: typeRow ? this.toCompatibility(typeRow) : undefined,
+      enclosingClassName: JavaTypeNames.toJavaEnclosingClassName(className),
+      modifiers: typeRow?.modifiers ?? [],
+      superclass: typeRow?.superclass,
+      interfaces: typeRow?.interfaces ?? [],
+      deprecated: typeRow?.deprecated ?? false,
+      compatibility: typeRow ? JavaApiSpecTransformer.toCompatibility(typeRow) : undefined,
     }
 
     const sections = new Map<JavaApiSection, JavaApiMemberNodeValue[]>()
@@ -197,25 +156,24 @@ export class JavaApiSpecTransformer {
       add(JavaApiSections.NESTED_CLASSES, {
         memberKind: JavaApiMemberKinds.NESTED_CLASS,
         signature: nestedClassName,
-        name: toJavaDisplayName(nestedClassName),
+        name: JavaTypeNames.toJavaDisplayName(nestedClassName),
         className: nestedClassName,
-        typeKind: JdiffElementHelper.toJavaApiTypeKind(nestedTypeRow?.elementType),
-        modifiers: JdiffElementHelper.normalizeModifiers(nestedTypeRow?.modifiers),
-        deprecated: nestedTypeRow?.deprecated === true,
-        compatibility: nestedTypeRow ? this.toCompatibility(nestedTypeRow) : undefined,
+        typeKind: JavaApiSpecTransformer.toJavaApiTypeKind(nestedTypeRow?.elementType),
+        modifiers: nestedTypeRow?.modifiers ?? [],
+        deprecated: nestedTypeRow?.deprecated ?? false,
+        compatibility: nestedTypeRow ? JavaApiSpecTransformer.toCompatibility(nestedTypeRow, true) : undefined,
       })
     })
 
     elementsByClass.get(className)?.forEach(element => {
-      if (!element.member) {
+      const { member } = element
+      if (!member) {
         return
       }
       switch (element.elementType) {
         case JdiffMemberElementTypes.FIELD: {
-          const field = this.parseField(element)
-          const isEnumConstant = typeof element.enumConstant === 'boolean'
-            ? element.enumConstant
-            : typeKind === JavaApiTypeKinds.ENUM && field.type === className
+          const field = JavaApiSpecTransformer.parseField(element, member)
+          const isEnumConstant = element.enumConstant ?? (typeKind === JavaApiTypeKinds.ENUM && field.type === className)
           add(
             isEnumConstant ? JavaApiSections.ENUM_CONSTANTS : JavaApiSections.FIELDS,
             isEnumConstant ? { ...field, memberKind: JavaApiMemberKinds.ENUM_CONSTANT, type: undefined } : field,
@@ -223,41 +181,24 @@ export class JavaApiSpecTransformer {
           break
         }
         case JdiffMemberElementTypes.CONSTRUCTOR:
-          add(JavaApiSections.CONSTRUCTORS, this.parseExecutable(element))
+          add(JavaApiSections.CONSTRUCTORS, JavaApiSpecTransformer.parseExecutable(element, member))
           break
         case JdiffMemberElementTypes.METHOD:
-          add(JavaApiSections.METHODS, this.parseExecutable(element))
+          add(JavaApiSections.METHODS, JavaApiSpecTransformer.parseExecutable(element, member))
           break
       }
     })
 
-    sections.forEach(members => members.sort(compareMembers))
+    sections.forEach(members => members.sort(JavaApiSpecTransformer.compareMembers))
 
     return { classValue, sections }
   }
 
-  private collectElements(source: unknown): JdiffElement[] {
-    if (!isObject(source) || !isArray(source.artifacts)) {
-      return []
-    }
-    return source.artifacts.flatMap((artifact: unknown) => {
-      if (!isObject(artifact) || !isArray(artifact.changes)) {
-        return []
-      }
-      return artifact.changes.flatMap((element: unknown, index) => {
-        if (!isJdiffElement(element)) {
-          this.logger.warn(
-            `${JAVA_API_LOG_PREFIX} Dropped invalid jdiff element at changes[${index}]: `
-            + 'className must be non-empty, elementType must be a string, and status must be recognized',
-          )
-          return []
-        }
-        return [normalizeJdiffElement(element)]
-      })
-    })
+  private static toJavaApiTypeKind(elementType: string | undefined): JavaApiTypeKind {
+    return isJavaApiTypeKind(elementType) ? elementType : JavaApiTypeKinds.CLASS
   }
 
-  private toCompatibility(element: JdiffElement): JavaApiCompatibility {
+  private static toCompatibility(element: JdiffElement, nestedSummary = false): JavaApiCompatibility {
     return {
       status: element.status,
       binaryCompatible: element.binaryCompatible,
@@ -266,48 +207,46 @@ export class JavaApiSpecTransformer {
       semver: element.semver,
       changeTypes: element.changeTypes,
       details: element.details,
-      severity: this.toSeverity(element),
+      severity: JavaApiSpecTransformer.toSeverity(element, nestedSummary),
     }
   }
 
-  // Same rule as libraries-backend severityOf (service/report_ingest.go), so the class view agrees with /changes
-  private toSeverity(element: JdiffElement): JavaApiChangeSeverity | undefined {
-    if (element.severity !== undefined) {
-      return element.severity
-    }
-    if (
-      !JdiffElementHelper.isJdiffChangeReportable(element.status, element.changeTypes)
-      || JdiffElementHelper.isInheritedTypeChange(element)
-    ) {
+  private static toSeverity(element: JdiffElement, nestedSummary: boolean): JavaApiChangeSeverity | undefined {
+    const { status, member, changeTypes, details, severity } = element
+    if (status === JdiffStatuses.UNCHANGED && changeTypes.length === 0) {
       return undefined
+    }
+    // The enclosing class can show a nested summary even when the nested type has no direct changes of its own.
+    if (status === JdiffStatuses.MODIFIED && !member && changeTypes.length === 0 && !details) {
+      return nestedSummary ? severity : undefined
+    }
+    if (severity !== undefined) {
+      return severity
     }
     if (element.breaking) {
       return JavaApiChangeSeverities.BREAKING
     }
-    const { changeTypes } = element
     if (changeTypes.length > 0 && changeTypes.every(code => code.startsWith(ANNOTATION_CHANGE_TYPE_PREFIX))) {
       return JavaApiChangeSeverities.ANNOTATION
     }
     return JavaApiChangeSeverities.NON_BREAKING
   }
 
-  private parseField(element: JdiffElement): JavaApiMemberNodeValue {
-    const member = element.member!
-    const { name, type } = parseJavaFieldSignature(member)
+  private static parseField(element: JdiffElement, member: string): JavaApiMemberNodeValue {
+    const { name, type } = JavaMemberSignatures.parseJavaFieldSignature(member)
     return {
       memberKind: JavaApiMemberKinds.FIELD,
       signature: member,
-      name: JdiffElementHelper.resolveFieldName(element, name),
-      type: isString(element.type) && element.type.trim().length > 0 ? element.type : type,
-      modifiers: JdiffElementHelper.normalizeModifiers(element.modifiers),
-      deprecated: element.deprecated === true,
-      compatibility: this.toCompatibility(element),
+      name: element.name ?? name,
+      type: element.type ?? type,
+      modifiers: element.modifiers,
+      deprecated: element.deprecated,
+      compatibility: JavaApiSpecTransformer.toCompatibility(element),
     }
   }
 
-  private parseExecutable(element: JdiffElement): JavaApiMemberNodeValue {
-    const member = element.member!
-    const { returnType, name, parameterTypes } = parseJavaExecutableSignature(member)
+  private static parseExecutable(element: JdiffElement, member: string): JavaApiMemberNodeValue {
+    const { returnType, name, parameterTypes } = JavaMemberSignatures.parseJavaExecutableSignature(member)
     const isConstructor = element.elementType === JdiffMemberElementTypes.CONSTRUCTOR
     return {
       memberKind: isConstructor ? JavaApiMemberKinds.CONSTRUCTOR : JavaApiMemberKinds.METHOD,
@@ -315,43 +254,55 @@ export class JavaApiSpecTransformer {
       name,
       type: returnType,
       parameterTypes,
-      modifiers: JdiffElementHelper.normalizeModifiers(element.modifiers),
-      deprecated: element.deprecated === true,
-      compatibility: this.toCompatibility(element),
+      modifiers: element.modifiers,
+      deprecated: element.deprecated,
+      compatibility: JavaApiSpecTransformer.toCompatibility(element),
     }
   }
-}
 
-type JdiffRawElement = Record<PropertyKey, unknown> & {
-  className: string
-  elementType: string
-  status: JdiffStatus
-}
-
-function isJdiffElement(value: unknown): value is JdiffRawElement {
-  return isObject(value)
-    && isString(value.className)
-    && value.className.trim().length > 0
-    && isString(value.elementType)
-    && isJdiffStatus(value.status)
-}
-
-function normalizeJdiffElement(element: JdiffRawElement): JdiffElement {
-  return {
-    ...element,
-    changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
-    member: isString(element.member) ? element.member : undefined,
-    severity: isJavaApiChangeSeverity(element.severity) ? element.severity : undefined,
-    breaking: element.breaking === true,
-    binaryCompatible: typeof element.binaryCompatible === 'boolean' ? element.binaryCompatible : undefined,
-    sourceCompatible: typeof element.sourceCompatible === 'boolean' ? element.sourceCompatible : undefined,
-    details: isString(element.details) ? element.details : undefined,
-    semver: isString(element.semver) ? element.semver : undefined,
-    deprecated: element.deprecated === true,
+  private static isJdiffElement(value: unknown): value is JdiffRawElement {
+    return isObject(value)
+      && isString(value.className)
+      && value.className.trim().length > 0
+      && isString(value.elementType)
+      && isJdiffStatus(value.status)
   }
-}
 
-function compareMembers(a: JavaApiMemberNodeValue, b: JavaApiMemberNodeValue): number {
-  return a.name.localeCompare(b.name)
-    || (a.parameterTypes ?? []).join().localeCompare((b.parameterTypes ?? []).join())
+  private static normalizeJdiffElement(element: JdiffRawElement): JdiffElement {
+    return {
+      className: element.className,
+      elementType: element.elementType,
+      status: element.status,
+      changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
+      member: isString(element.member) && element.member.trim() ? element.member : undefined,
+      name: JavaApiSpecTransformer.trimNonBlankString(element.name),
+      type: JavaApiSpecTransformer.trimNonBlankString(element.type),
+      enumConstant: typeof element.enumConstant === 'boolean' ? element.enumConstant : undefined,
+      modifiers: isArray(element.modifiers)
+        ? [...new Set(element.modifiers.map(JavaApiSpecTransformer.trimNonBlankString).filter(isJavaApiModifier))]
+        : [],
+      superclass: JavaApiSpecTransformer.trimNonBlankString(element.superclass),
+      interfaces: isArray(element.interfaces)
+        ? [...new Set(element.interfaces.map(JavaApiSpecTransformer.trimNonBlankString).filter(isString))]
+        : [],
+      severity: isJavaApiChangeSeverity(element.severity) ? element.severity : undefined,
+      breaking: element.breaking === true,
+      binaryCompatible: typeof element.binaryCompatible === 'boolean' ? element.binaryCompatible : undefined,
+      sourceCompatible: typeof element.sourceCompatible === 'boolean' ? element.sourceCompatible : undefined,
+      details: isString(element.details) && element.details.trim() ? element.details : undefined,
+      semver: isString(element.semver) ? element.semver : undefined,
+      deprecated: element.deprecated === true,
+    }
+  }
+
+  private static trimNonBlankString(value: unknown): string | undefined {
+    return typeof value === 'string' ? value.trim() || undefined : undefined
+  }
+
+  private static compareMembers(a: JavaApiMemberNodeValue, b: JavaApiMemberNodeValue): number {
+    return a.name.localeCompare(b.name, 'en')
+      || (a.parameterTypes ?? []).join().localeCompare((b.parameterTypes ?? []).join(), 'en')
+      || a.signature.localeCompare(b.signature, 'en')
+  }
+
 }

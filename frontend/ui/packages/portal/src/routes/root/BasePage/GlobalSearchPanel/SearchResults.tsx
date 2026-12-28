@@ -1,5 +1,5 @@
 import { type FC, type ReactNode, memo, useState } from 'react'
-import { Alert, Box, Button, Tab } from '@mui/material'
+import { Box, styled, Tab } from '@mui/material'
 import { useEvent } from 'react-use'
 import { TabContext, TabList, TabPanel } from '@mui/lab'
 
@@ -11,15 +11,17 @@ import {
   NO_SEARCH_RESULTS,
   Placeholder,
 } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 import { type GlobalSearchPanelDetails, APPLY_GLOBAL_SEARCH_FILTERS } from '@portal/routes/EventBusProvider'
-import { type Level, type SearchCriteria, DOCUMENT_LEVEL, OPERATION_LEVEL, PACKAGE_LEVEL } from '@portal/entities/global-search'
-import { useLibrariesEnabled } from '@portal/routes/root/useLibrariesEnabled'
+import { isJavaApiContract, type SearchCriteria } from '@portal/entities/global-search'
+import { normalizeTopLevelWorkspace } from '@portal/routes/root/BasePage/GlobalSearchPanel/api/libraryGlobalSearch'
+import { useJavaClassesGlobalSearch } from '@portal/routes/root/BasePage/GlobalSearchPanel/api/useJavaClassesGlobalSearch'
+import { useLibrariesGlobalSearch } from '@portal/routes/root/BasePage/GlobalSearchPanel/api/useLibrariesGlobalSearch'
+
 import {
-  type SearchResultTab,
   DOCUMENTS_TAB,
-  LIBRARIES_TAB,
-  JAVA_API_TAB,
   OPERATIONS_TAB,
   PACKAGES_TAB,
   useGlobalSearchActiveTab,
@@ -27,9 +29,6 @@ import {
   useSetGlobalSearchActiveTab,
   useSetGlobalSearchText,
 } from './GlobalSearchTextProvider'
-import { useLibrariesGlobalSearch } from './api/useLibrariesGlobalSearch'
-import { useJavaClassesGlobalSearch } from './api/useJavaClassesGlobalSearch'
-import { normalizeTopLevelWorkspace } from './api/libraryGlobalSearch'
 import { LibrarySearchList } from './LibrarySearchList'
 import { JavaClassSearchList } from './JavaClassSearchList'
 import { SearchResultTabLabel } from './SearchResultTabLabel'
@@ -41,15 +40,26 @@ import { DocumentSearchList } from './DocumentSearchList'
 import { PackageSearchList } from './PackageSearchList'
 import { SearchResultSkeleton } from './SearchResultSkeleton'
 
+type LibrarySearchTabContentProps = {
+  hasWorkspace: boolean
+  hasSearchText: boolean
+  hasResults: boolean
+  isLoading: boolean
+  error: Error | null
+  onRetry: () => void
+  workspaceMessage: string
+  workspaceTestId: string
+  emptyMessage: string
+  emptyTestId: string
+  children: ReactNode
+}
+
 export const SearchResults: FC = memo(() => {
   const searchText = useGlobalSearchText()
   const setSearchText = useSetGlobalSearchText()
 
   const activeTab = useGlobalSearchActiveTab()
-  const librariesEnabled = useLibrariesEnabled()
-  const effectiveActiveTab = !librariesEnabled && (activeTab === LIBRARIES_TAB || activeTab === JAVA_API_TAB)
-    ? OPERATIONS_TAB
-    : activeTab
+  const librariesEnabled = useLibrariesBackendEnabled()
   const setActiveTab = useSetGlobalSearchActiveTab()
 
   const [filters, setFilters] = useState<Omit<SearchCriteria, 'searchString'>>()
@@ -61,34 +71,35 @@ export const SearchResults: FC = memo(() => {
     filters && setFilters(getOptionalBody(filters))
   })
 
-  const currentLevel = SEARCH_LEVEL_MAP[effectiveActiveTab]
+  const hasJavaApiContract = isJavaApiContract(filters?.apiContract)
+  const isJavaApiSearch = librariesEnabled && hasJavaApiContract
+  // When the extension is disabled, wait for the filters to reset to REST.
+  const isPortalSearch = !hasJavaApiContract
+  const criteria = { ...filters, searchString: searchText }
+
   const librariesSearch = useLibrariesGlobalSearch({
     workspace: filters?.workspace,
     textFilter: searchText,
-    enabled: effectiveActiveTab === LIBRARIES_TAB,
+    enabled: isJavaApiSearch && activeTab === PACKAGES_TAB,
   })
   const javaClassesSearch = useJavaClassesGlobalSearch({
     workspace: filters?.workspace,
+    libraryId: filters?.packageIds?.[0],
+    version: filters?.versions?.[0],
     textFilter: searchText,
-    enabled: effectiveActiveTab === JAVA_API_TAB,
+    enabled: isJavaApiSearch && activeTab === OPERATIONS_TAB,
   })
 
   const [{ contractElements }, isInitialOperationsLoading, fetchNextOperationsPage, isNextOperationsPageFetching, hasNextOperationsPage] = useOperationsGlobalSearch(
-    filters
-      ? { criteria: { ...filters, searchString: searchText }, enabled: currentLevel === OPERATION_LEVEL }
-      : { criteria: { searchString: searchText }, enabled: currentLevel === OPERATION_LEVEL },
+    { criteria: criteria, enabled: isPortalSearch && activeTab === OPERATIONS_TAB },
   )
 
   const [{ documents }, isInitialDocumentsLoading, fetchNextDocumentsPage, isNextDocumentsPageFetching, hasNextDocumentsPage] = useDocumentsGlobalSearch(
-    filters
-      ? { criteria: { ...filters, searchString: searchText }, enabled: currentLevel === DOCUMENT_LEVEL }
-      : { criteria: { searchString: searchText }, enabled: currentLevel === DOCUMENT_LEVEL },
+    { criteria: criteria, enabled: isPortalSearch && activeTab === DOCUMENTS_TAB },
   )
 
   const [{ packages }, isInitialPackagesLoading, fetchNextPackagesPage, isNextPackagesPageFetching, hasNextPackagesPage] = usePackagesGlobalSearch(
-    filters
-      ? { criteria: { ...filters, searchString: searchText }, enabled: currentLevel === PACKAGE_LEVEL }
-      : { criteria: { searchString: searchText }, enabled: currentLevel === PACKAGE_LEVEL },
+    { criteria: criteria, enabled: isPortalSearch && activeTab === PACKAGES_TAB },
   )
 
   const hasTopLevelWorkspace = !!normalizeTopLevelWorkspace(filters?.workspace)
@@ -121,7 +132,7 @@ export const SearchResults: FC = memo(() => {
         />
       </Box>
 
-      <TabContext value={effectiveActiveTab}>
+      <TabContext value={activeTab}>
         <TabList
           variant="scrollable"
           scrollButtons="auto"
@@ -131,10 +142,9 @@ export const SearchResults: FC = memo(() => {
           <Tab
             label={
               <SearchResultTabLabel
-                key={OPERATION_LEVEL}
                 label="Contract Elements"
-                count={contractElements.length}
-                isLoading={isInitialOperationsLoading}
+                count={isJavaApiSearch ? javaClassesSearch.classes.length : contractElements.length}
+                isLoading={isJavaApiSearch ? javaClassesSearch.isLoading : isInitialOperationsLoading}
               />
             }
             value={OPERATIONS_TAB}
@@ -143,10 +153,9 @@ export const SearchResults: FC = memo(() => {
           <Tab
             label={
               <SearchResultTabLabel
-                key={DOCUMENT_LEVEL}
                 label="Documents"
-                count={documents.length}
-                isLoading={isInitialDocumentsLoading}
+                count={isJavaApiSearch ? 0 : documents.length}
+                isLoading={!isJavaApiSearch && isInitialDocumentsLoading}
               />
             }
             value={DOCUMENTS_TAB}
@@ -155,47 +164,40 @@ export const SearchResults: FC = memo(() => {
           <Tab
             label={
               <SearchResultTabLabel
-                key={PACKAGE_LEVEL}
                 label="Packages"
-                count={packages.length}
-                isLoading={isInitialPackagesLoading}
+                count={isJavaApiSearch ? librariesSearch.libraries.length : packages.length}
+                isLoading={isJavaApiSearch ? librariesSearch.isLoading : isInitialPackagesLoading}
               />
             }
             value={PACKAGES_TAB}
             data-testid="PackagesTabButton"
           />
-          {librariesEnabled && (
-            <Tab
-              label={
-                <SearchResultTabLabel
-                  label="Libraries"
-                  count={librariesSearch.libraries.length}
-                  isLoading={librariesSearch.isLoading}
-                />
-              }
-              value={LIBRARIES_TAB}
-              data-testid="LibrariesTabButton"
-            />
-          )}
-          {librariesEnabled && (
-            <Tab
-              label={
-                <SearchResultTabLabel
-                  label="Java API"
-                  count={javaClassesSearch.classes.length}
-                  isLoading={javaClassesSearch.isLoading}
-                />
-              }
-              value={JAVA_API_TAB}
-              data-testid="JavaApiTabButton"
-            />
-          )}
         </TabList>
 
-
-        <TabPanel sx={tabPanelStyle} value={OPERATIONS_TAB}>
-          {
-            isInitialOperationsLoading
+        <SearchTabPanel value={OPERATIONS_TAB}>
+          {isJavaApiSearch
+            ? <LibrarySearchTabContent
+              hasWorkspace={hasTopLevelWorkspace}
+              hasSearchText={hasSearchText}
+              hasResults={hasJavaClasses}
+              isLoading={javaClassesSearch.isLoading}
+              error={javaClassesSearch.error}
+              onRetry={() => retryLibrarySearch(javaClassesSearch, hasJavaClasses)}
+              workspaceMessage="Select a workspace in Filters to search Java API"
+              workspaceTestId="SelectWorkspaceForJavaApiPlaceholder"
+              emptyMessage="No API Reference to display"
+              emptyTestId="NoJavaApiPlaceholder"
+            >
+              <JavaClassSearchList
+                value={javaClassesSearch.classes}
+                searchText={searchText}
+                workspaceName={filters?.workspaceName}
+                fetchNextPage={javaClassesSearch.fetchNextPage}
+                isNextPageFetching={javaClassesSearch.isFetchingNextPage}
+                hasNextPage={javaClassesSearch.hasNextPage && !javaClassesSearch.error}
+              />
+            </LibrarySearchTabContent>
+            : isInitialOperationsLoading
               ? <SearchResultSkeleton/>
               : isNotEmpty(contractElements)
                 ? <ContractElementSearchList
@@ -212,12 +214,17 @@ export const SearchResults: FC = memo(() => {
                   data-testid="NoOperationsPlaceholder"
                 />
           }
-        </TabPanel>
+        </SearchTabPanel>
 
-
-        <TabPanel sx={tabPanelStyle} value={DOCUMENTS_TAB}>
-          {
-            isInitialDocumentsLoading
+        <SearchTabPanel value={DOCUMENTS_TAB}>
+          {isJavaApiSearch
+            ? <Placeholder
+              invisible={false}
+              area={CONTENT_PLACEHOLDER_AREA}
+              message="No documents to display"
+              data-testid="NoDocumentsPlaceholder"
+            />
+            : isInitialDocumentsLoading
               ? <SearchResultSkeleton/>
               : isNotEmpty(documents)
                 ? <DocumentSearchList
@@ -234,12 +241,31 @@ export const SearchResults: FC = memo(() => {
                   data-testid="NoDocumentsPlaceholder"
                 />
           }
-        </TabPanel>
+        </SearchTabPanel>
 
-
-        <TabPanel sx={tabPanelStyle} value={PACKAGES_TAB}>
-          {
-            isInitialPackagesLoading
+        <SearchTabPanel value={PACKAGES_TAB}>
+          {isJavaApiSearch
+            ? <LibrarySearchTabContent
+              hasWorkspace={hasTopLevelWorkspace}
+              hasSearchText={hasSearchText}
+              hasResults={hasLibraries}
+              isLoading={librariesSearch.isLoading}
+              error={librariesSearch.error}
+              onRetry={() => retryLibrarySearch(librariesSearch, hasLibraries)}
+              workspaceMessage="Select a workspace in Filters to search libraries"
+              workspaceTestId="SelectWorkspaceForLibrariesPlaceholder"
+              emptyMessage="No libraries to display"
+              emptyTestId="NoLibrariesPlaceholder"
+            >
+              <LibrarySearchList
+                value={librariesSearch.libraries}
+                searchText={searchText}
+                fetchNextPage={librariesSearch.fetchNextPage}
+                isNextPageFetching={librariesSearch.isFetchingNextPage}
+                hasNextPage={librariesSearch.hasNextPage && !librariesSearch.error}
+              />
+            </LibrarySearchTabContent>
+            : isInitialPackagesLoading
               ? <SearchResultSkeleton/>
               : isNotEmpty(packages)
                 ? <PackageSearchList
@@ -256,88 +282,13 @@ export const SearchResults: FC = memo(() => {
                   data-testid="NoPackagesPlaceholder"
                 />
           }
-        </TabPanel>
-
-        {librariesEnabled && (
-          <TabPanel sx={tabPanelStyle} value={LIBRARIES_TAB}>
-            <LibrarySearchTabContent
-              hasWorkspace={hasTopLevelWorkspace}
-              hasSearchText={hasSearchText}
-              hasResults={hasLibraries}
-              isLoading={librariesSearch.isLoading}
-              error={librariesSearch.error}
-              onRetry={() => {
-                if (hasLibraries && librariesSearch.isFetchNextPageError) {
-                  void librariesSearch.fetchNextPage()
-                } else {
-                  void librariesSearch.refetch()
-                }
-              }}
-              workspaceMessage="Select a workspace in Filters to search libraries"
-              workspaceTestId="SelectWorkspaceForLibrariesPlaceholder"
-              emptyMessage="No libraries to display"
-              emptyTestId="NoLibrariesPlaceholder"
-            >
-              <LibrarySearchList
-                value={librariesSearch.libraries}
-                searchText={searchText}
-                fetchNextPage={librariesSearch.fetchNextPage}
-                isNextPageFetching={librariesSearch.isFetchingNextPage}
-                hasNextPage={librariesSearch.hasNextPage && !librariesSearch.error}
-              />
-            </LibrarySearchTabContent>
-          </TabPanel>
-        )}
-        {librariesEnabled && (
-          <TabPanel sx={tabPanelStyle} value={JAVA_API_TAB}>
-            <LibrarySearchTabContent
-              hasWorkspace={hasTopLevelWorkspace}
-              hasSearchText={hasSearchText}
-              hasResults={hasJavaClasses}
-              isLoading={javaClassesSearch.isLoading}
-              error={javaClassesSearch.error}
-              onRetry={() => {
-                if (hasJavaClasses && javaClassesSearch.isFetchNextPageError) {
-                  void javaClassesSearch.fetchNextPage()
-                } else {
-                  void javaClassesSearch.refetch()
-                }
-              }}
-              workspaceMessage="Select a workspace in Filters to search Java API"
-              workspaceTestId="SelectWorkspaceForJavaApiPlaceholder"
-              emptyMessage="No Java API items to display"
-              emptyTestId="NoJavaApiPlaceholder"
-            >
-              <JavaClassSearchList
-                value={javaClassesSearch.classes}
-                searchText={searchText}
-                fetchNextPage={javaClassesSearch.fetchNextPage}
-                isNextPageFetching={javaClassesSearch.isFetchingNextPage}
-                hasNextPage={javaClassesSearch.hasNextPage && !javaClassesSearch.error}
-              />
-            </LibrarySearchTabContent>
-          </TabPanel>
-        )}
+        </SearchTabPanel>
       </TabContext>
     </Box>
   )
 })
 
 SearchResults.displayName = 'SearchResults'
-
-type LibrarySearchTabContentProps = {
-  hasWorkspace: boolean
-  hasSearchText: boolean
-  hasResults: boolean
-  isLoading: boolean
-  error: Error | null
-  onRetry: () => void
-  workspaceMessage: string
-  workspaceTestId: string
-  emptyMessage: string
-  emptyTestId: string
-  children: ReactNode
-}
 
 const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
   hasWorkspace,
@@ -352,15 +303,9 @@ const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
   emptyTestId,
   children,
 }) => {
+  const errorAlert = error && <LibraryErrorAlert message={error.message} onRetry={onRetry} />
   if (error && !hasResults) {
-    return (
-      <Alert
-        severity="error"
-        action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
-      >
-        {error.message}
-      </Alert>
-    )
+    return errorAlert
   }
   if (!hasWorkspace) {
     return (
@@ -379,14 +324,7 @@ const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
     return (
       <>
         {children}
-        {error && (
-          <Alert
-            severity="error"
-            action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
-          >
-            {error.message}
-          </Alert>
-        )}
+        {errorAlert}
       </>
     )
   }
@@ -402,10 +340,21 @@ const LibrarySearchTabContent: FC<LibrarySearchTabContentProps> = ({
 
 LibrarySearchTabContent.displayName = 'LibrarySearchTabContent'
 
-const tabPanelStyle = { height: '100%', width: '100%', overflow: 'scroll', pr: 1, gridArea: 'content' }
+const SearchTabPanel = styled(TabPanel)(({ theme }) => ({
+  height: '100%',
+  width: '100%',
+  overflow: 'scroll',
+  paddingRight: theme.spacing(1),
+  gridArea: 'content',
+}))
 
-const SEARCH_LEVEL_MAP: Partial<Record<SearchResultTab, Level>> = {
-  [PACKAGES_TAB]: PACKAGE_LEVEL,
-  [OPERATIONS_TAB]: OPERATION_LEVEL,
-  [DOCUMENTS_TAB]: DOCUMENT_LEVEL,
+function retryLibrarySearch(
+  search: { isFetchNextPageError: boolean; fetchNextPage: () => unknown; refetch: () => unknown },
+  hasResults: boolean,
+): void {
+  if (hasResults && search.isFetchNextPageError) {
+    void search.fetchNextPage()
+  } else {
+    void search.refetch()
+  }
 }

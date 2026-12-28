@@ -1,4 +1,4 @@
-import type { Activity } from '@portal/entities/activities'
+import type { Activity, PatchVersionMetaActivityDetails } from '@portal/entities/activities'
 import { EventType } from '@portal/entities/activity-enums'
 import { getActivityMessageServiceInstance, LINK_PLACEHOLDER } from '@portal/utils/activities'
 
@@ -20,7 +20,7 @@ const groupDetails = { version: version, groupName: name, apiType: 'rest' } as c
 
 describe('package activity messages', () => {
   // Each formatter preserves user-entered placeholders while keeping generated placeholders aligned with links.
-  it.each<Activity>([
+  test.each<Activity>([
     { ...baseActivity, activityType: EventType.GRANT_ROLE_EVENT, details: roleDetails },
     { ...baseActivity, activityType: EventType.DELETE_ROLE_EVENT, details: roleDetails },
     { ...baseActivity, activityType: EventType.UPDATE_ROLE_EVENT, details: roleDetails },
@@ -39,8 +39,7 @@ describe('package activity messages', () => {
     {
       ...baseActivity,
       activityType: EventType.PATCH_VERSION_META_EVENT,
-      // The backend renders user-entered labels into versionMeta, whatever its declared element type.
-      details: { version: version, versionMeta: [name] as unknown as Array<'label'> },
+      details: { version: version, versionMeta: [`versionLabels from [] to [${name}]`] },
     },
     { ...baseActivity, activityType: EventType.CREATE_MANUAL_GROUP_EVENT, details: groupDetails },
     { ...baseActivity, activityType: EventType.DELETE_MANUAL_GROUP_EVENT, details: groupDetails },
@@ -60,4 +59,32 @@ describe('package activity messages', () => {
     expect(message.messageTemplate.split(LINK_PLACEHOLDER).length - 1).toBe(message.links?.length ?? 0)
     expect(message.messageTemplate.replaceAll('\u2060', '')).toContain(name)
   })
+
+  test('formats the version label field without changing label values or status text', () => {
+    expect(getVersionMetaMessageTemplate(['status from \'draft\' to \'release\'', 'versionLabels from [] to [versionLabels sample]']))
+      .toBe('Changed status from \'draft\' to \'release\', version labels from [] to [versionLabels sample] for {link} version of Test Package package')
+  })
+
+  test('formats the version label field when the stored event has no old or new values', () => {
+    expect(getVersionMetaMessageTemplate(['versionLabels']))
+      .toBe('Changed version labels for {link} version of Test Package package')
+  })
 })
+
+function getVersionMetaMessageTemplate(versionMeta: PatchVersionMetaActivityDetails['versionMeta']): string {
+  const activity: Activity = {
+    activityType: EventType.PATCH_VERSION_META_EVENT,
+    date: '2026-12-21T09:19:31Z',
+    principal: { type: 'user', id: 'tester' },
+    userId: 'tester',
+    packageId: 'TEST.PKG',
+    packageName: 'Test Package',
+    kind: 'package',
+    details: {
+      version: '1.0@1',
+      versionMeta: versionMeta,
+    },
+  }
+
+  return getActivityMessageServiceInstance(activity).mapActivityToMessage().messageTemplate
+}

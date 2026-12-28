@@ -2,38 +2,31 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import {
-  useShowErrorNotification,
-  useShowInfoNotification,
-  useShowSuccessNotification,
-} from '@portal/routes/root/BasePage/Notification'
-import {
-  ADD_CHANGE_ROLE_ACTION,
   type AddPackageMemberPropsDto,
   type ChangePackageMemberDto,
   type ChangeRoleAction,
   type PackageMembers,
   type PackageMembersDto,
-  REMOVE_CHANGE_ROLE_ACTION,
   toPackageMembers,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
+import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
-import { useInvalidateCatalogActivity } from './useCatalogActivity'
 
-export const CATALOG_MEMBERS_QUERY_KEY = 'library-members-query-key'
+import { useInvalidateCatalogActivity } from './useCatalogActivity'
 
 const EMPTY_MEMBERS: PackageMembers = []
 
-type DeleteCatalogMember = (data: DeleteCatalogMemberData) => void
-type ChangeCatalogMemberRole = (data: ChangeCatalogMemberRoleData) => void
-type AddCatalogMembers = (data: AddCatalogMembersData) => void
+type DeleteCatalogMember = (data: DeleteCatalogMemberData) => Promise<void>
+type ChangeCatalogMemberRole = (data: ChangeCatalogMemberRoleData) => Promise<void>
+type AddCatalogMembers = (data: AddCatalogMembersData) => Promise<void>
+type InvalidateCatalogAccessControl = (catalogItemId: Key) => Promise<void>
 
 type DeleteCatalogMemberData = {
   catalogItemId: Key
   userId: Key
-  userName: string
 }
 
 type ChangeCatalogMemberRoleData = {
@@ -52,7 +45,7 @@ export function useCatalogMembers(
   enabled = true,
 ): [PackageMembers, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<PackageMembersDto, Error, PackageMembers>({
-    queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
+    queryKey: [...libraryQueryKey(catalogItemId), 'members'],
     queryFn: ({ signal }) => getCatalogMembers(catalogItemId, signal),
     enabled: !!catalogItemId && enabled,
     select: value =>
@@ -82,36 +75,20 @@ async function getCatalogMembers(
     },
     {
       basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
     signal,
   )
 }
 
 export function useDeleteCatalogMember(): [DeleteCatalogMember, IsLoading] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateCatalogActivity()
-  const showNotification = useShowSuccessNotification()
-  const showErrorNotification = useShowErrorNotification()
+  const invalidateCatalogAccessControl = useInvalidateCatalogAccessControl()
 
-  const { mutate, isLoading } = useMutation<void, Error, DeleteCatalogMemberData>({
+  const { mutateAsync, isLoading } = useMutation<void, Error, DeleteCatalogMemberData>({
     mutationFn: ({ catalogItemId, userId }) => deleteCatalogMember(catalogItemId, userId),
-    onSuccess: (_, { catalogItemId, userName }) => {
-      showNotification({ message: `Member ${userName} has been deleted` })
-      return Promise.all([
-        client.invalidateQueries({
-          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(catalogItemId),
-      ])
-    },
-    onError: (error) => {
-      if (!(error instanceof HttpError)) {
-        showErrorNotification({ message: error?.message })
-      }
-    },
+    onSuccess: (_, { catalogItemId }) => invalidateCatalogAccessControl(catalogItemId),
   })
-  return [mutate, isLoading]
+  return [mutateAsync, isLoading]
 }
 
 async function deleteCatalogMember(
@@ -125,67 +102,24 @@ async function deleteCatalogMember(
     },
     {
       basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
   )
 }
 
 export function useChangeCatalogMemberRole(): [ChangeCatalogMemberRole, IsLoading, IsSuccess] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateCatalogActivity()
-  const showInfoNotification = useShowInfoNotification()
-  const showErrorNotification = useShowErrorNotification()
+  const invalidateCatalogAccessControl = useInvalidateCatalogAccessControl()
 
-  const { mutate, isLoading, isSuccess } = useMutation<void, Error, ChangeCatalogMemberRoleData>({
+  const { mutateAsync, isLoading, isSuccess } = useMutation<void, Error, ChangeCatalogMemberRoleData>({
     mutationFn: ({ catalogItemId, userId, roleId, action }) =>
       changeCatalogMemberRole(catalogItemId, userId, {
         roleId: roleId,
         action: action,
       }),
-    onSuccess: async (_, { catalogItemId, userId, roleId, action }) => {
-      const oppositeAction = action === ADD_CHANGE_ROLE_ACTION ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION
-      showInfoNotification({
-        message: 'The change has been saved',
-        button: {
-          title: 'Undo',
-          onClick: async () => {
-            try {
-              await changeCatalogMemberRole(catalogItemId, userId, {
-                roleId: roleId,
-                action: oppositeAction,
-              })
-              await Promise.all([
-                client.invalidateQueries({
-                  queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
-                  refetchType: 'all',
-                }),
-                invalidateActivityHistory(catalogItemId),
-              ])
-            } catch (error) {
-              if (!(error instanceof HttpError)) {
-                showErrorNotification({
-                  message: error instanceof Error ? error.message : 'Unable to undo the role change',
-                })
-              }
-            }
-          },
-        },
-      })
-      return Promise.all([
-        client.invalidateQueries({
-          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(catalogItemId),
-      ])
-    },
-    onError: (error) => {
-      if (!(error instanceof HttpError)) {
-        showErrorNotification({ message: error?.message })
-      }
-    },
+    onSuccess: (_, { catalogItemId }) => invalidateCatalogAccessControl(catalogItemId),
   })
 
-  return [mutate, isLoading, isSuccess]
+  return [mutateAsync, isLoading, isSuccess]
 }
 
 async function changeCatalogMemberRole(
@@ -202,17 +136,15 @@ async function changeCatalogMemberRole(
     },
     {
       basePath: LIBRARIES_API_BASE_PATH,
+      suppressGlobalError: true,
     },
   )
 }
 
 export function useAddCatalogMembers(): [AddCatalogMembers, IsLoading, IsSuccess, IsError] {
-  const client = useQueryClient()
-  const invalidateActivityHistory = useInvalidateCatalogActivity()
-  const showNotification = useShowSuccessNotification()
-  const showErrorNotification = useShowErrorNotification()
+  const invalidateCatalogAccessControl = useInvalidateCatalogAccessControl()
 
-  const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, AddCatalogMembersData>({
+  const { mutateAsync, isLoading, isSuccess, isError } = useMutation<void, Error, AddCatalogMembersData>({
     mutationFn: ({ catalogItemId, emails, roleIds }) =>
       portalRequestVoid(
         catalogMembersPath(catalogItemId),
@@ -221,32 +153,33 @@ export function useAddCatalogMembers(): [AddCatalogMembers, IsLoading, IsSuccess
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ emails, roleIds }),
         },
-        { basePath: LIBRARIES_API_BASE_PATH },
+        { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
       ),
-    onSuccess: () => {
-      showNotification({ message: 'Members have been added' })
-    },
-    onError: error => {
-      if (!(error instanceof HttpError)) {
-        showErrorNotification({ message: error?.message })
-      }
-    },
-    onSettled: (_, __, { catalogItemId }) =>
-      Promise.all([
-        client.invalidateQueries({
-          queryKey: [CATALOG_MEMBERS_QUERY_KEY, catalogItemId],
-          refetchType: 'all',
-        }),
-        invalidateActivityHistory(catalogItemId),
-      ]),
+    onSettled: (_, __, { catalogItemId }) => invalidateCatalogAccessControl(catalogItemId),
   })
 
   return [
-    mutate,
+    mutateAsync,
     isLoading,
     isSuccess,
     isError,
   ]
+}
+
+function useInvalidateCatalogAccessControl(): InvalidateCatalogAccessControl {
+  const client = useQueryClient()
+  const invalidateLibrary = useInvalidateLibrary()
+  const invalidateActivityHistory = useInvalidateCatalogActivity()
+
+  return async catalogItemId => {
+    const queryKey = libraryQueryKey(catalogItemId)
+    await Promise.all([
+      invalidateLibrary(catalogItemId),
+      client.invalidateQueries({ queryKey: [...queryKey, 'members'], refetchType: 'all' }),
+      client.invalidateQueries({ queryKey: [...queryKey, 'roles'], refetchType: 'all' }),
+      invalidateActivityHistory(catalogItemId),
+    ])
+  }
 }
 
 function catalogMembersPath(catalogItemId: Key, userId?: Key): string {

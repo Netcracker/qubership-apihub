@@ -8,7 +8,7 @@ import type {
 import type { ReactElement } from "react"
 import { TextValueVariant } from "../TextValue/types"
 import { WithFramePositionProps } from "../Frame/types"
-import { WithDdlListLastRowProps, WithPrecededByProps } from "../WithPrecededByProps"
+import { WithListLastRowProps, WithPrecededByProps } from "../WithPrecededByProps"
 
 export enum TitleRowUsage {
   Default = 'default',
@@ -21,7 +21,7 @@ export enum TitleRowUsage {
   CollapsibleSection = 'collapsible-section',
 }
 
-export type TitleRowProps = WithPrecededByProps & WithDdlListLastRowProps & WithFramePositionProps & {
+export type TitleRowProps = WithPrecededByProps & WithListLastRowProps & WithFramePositionProps & {
   value?: string // Document Mode
   titleContent?: ReactElement | ((layoutSide: LayoutSide) => ReactElement | null)
   expandable: boolean

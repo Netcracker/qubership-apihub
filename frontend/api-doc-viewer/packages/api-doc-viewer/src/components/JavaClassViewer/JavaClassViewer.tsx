@@ -1,25 +1,27 @@
+import { type FC, memo, useMemo } from 'react'
+
+import { createBuildingServiceLogger, JavaApiTreeBuilder } from '@netcracker/qubership-apihub-next-data-model'
+import { JAVA_API_LOG_PREFIX } from '@netcracker/qubership-apihub-next-data-model/building-service/javaapi/shared/javaapi-spec-transformer'
+import { JavaTypeReferences } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-references'
+import type { ClassKey } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/class-key'
+import type { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/navigation-link-builder'
+
 import { cn } from '@apihub/utils/common/cn'
 import { LayoutModeContext } from '@apihub/contexts/LayoutModeContext'
 import { LevelContext } from '@apihub/contexts/LevelContext'
 import { DOCUMENT_LAYOUT_MODE } from '@apihub/types/LayoutMode'
 import { isJavaApiClassNode } from '@apihub/utils/javaapi/node-type-checkers'
-import { createBuildingServiceLogger, JavaApiTreeBuilder } from '@netcracker/qubership-apihub-next-data-model'
-import { collectJavaApiTypeReferences } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-references'
-import { ClassKey } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/class-key'
-import { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/types/navigation-link-builder'
-import { FC, memo, useMemo } from 'react'
 import '../../index.css'
-import '../shared-styles/diffs/index.css'
-import '../shared-styles/property-table-subheader.css'
-import '../shared-styles/property-table.css'
-import '../shared-components/SubheaderValue/SubheaderValue.css'
-import '../shared-styles/preceded-by.css'
 import { ErrorBoundary } from '../services/ErrorBoundary'
 import { ErrorBoundaryFallback } from '../services/ErrorBoundaryFallback'
 import {
   DefaultNavigationLink,
   type NavigationLinkComponent,
 } from '../shared-components/DefaultNavigationLink/DefaultNavigationLink'
+import '../shared-styles/diffs/index.css'
+import '../shared-styles/property-table-subheader.css'
+import '../shared-styles/property-table.css'
+import '../shared-styles/preceded-by.css'
 import { ClassNodeViewer } from './ClassNodeViewer'
 import { JavaClassViewerContext } from './JavaClassViewerContext'
 import './styles/index.css'
@@ -63,15 +65,15 @@ const JavaClassViewerInner: FC<JavaClassViewerProps> = memo<JavaClassViewerProps
     () => new JavaApiTreeBuilder({ source, classKey, logger }).build(),
     [source, classKey, logger],
   )
-  const typeReferences = useMemo(() => collectJavaApiTypeReferences(source), [source])
+  const typeReferences = useMemo(() => JavaTypeReferences.collectJavaApiTypeReferences(source), [source])
 
   const viewerContext = useMemo(
     () => ({ navigationLinkBuilder, navigationLinkComponent, typeReferences }),
     [navigationLinkBuilder, navigationLinkComponent, typeReferences],
   )
 
-  logger.debug('[Java API] Class Key:', classKey)
-  logger.debug('[Java API] Tree:', tree)
+  logger.debug(`${JAVA_API_LOG_PREFIX} Class Key:`, classKey)
+  logger.debug(`${JAVA_API_LOG_PREFIX} Tree:`, tree)
 
   const classNode = tree.root
   if (!classNode || !isJavaApiClassNode(classNode)) {

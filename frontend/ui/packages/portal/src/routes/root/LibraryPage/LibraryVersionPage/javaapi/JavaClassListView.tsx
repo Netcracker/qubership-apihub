@@ -2,7 +2,6 @@ import type { Path } from 'react-router'
 import type { ColumnDef } from '@tanstack/table-core'
 import { type FC, memo, useCallback, useMemo } from 'react'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { CustomTableHeadCell } from '@netcracker/qubership-apihub-ui-shared/components/CustomTableHeadCell'
 import type { FetchNextMetaList } from '@netcracker/qubership-apihub-ui-shared/components/MetaClickableListWithPreview'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
@@ -12,18 +11,19 @@ import { ContractsEntityListTable } from '@portal/routes/root/PortalPage/Version
 import { formatMemberCounts, JAVA_CLASSES_EMPTY_MESSAGE } from './javaApi'
 import { RowTitleBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
 const MEMBERS_COLUMN_ID = 'members'
 const COLUMN_MODELS: ColumnModel[] = [{ name: JAVA_TYPES_COLUMN_ID }, { name: MEMBERS_COLUMN_ID }]
 
 type JavaClassListViewRow = {
-  javaClass: JavaApiClassListItem
+  javaClass: LibraryClassListItem
 }
 
 type JavaClassListViewProps = Readonly<{
-  classes: ReadonlyArray<JavaApiClassListItem>
-  prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+  classes: ReadonlyArray<LibraryClassListItem>
+  prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
   isLoading?: boolean
   fetchNextPage: FetchNextMetaList
   hasNextPage: boolean | undefined

@@ -606,6 +606,8 @@ flowchart LR
   N --> SUM["job summary"]
   N --> POST{"AGENT_REPORT_ISSUE set<br/>and AGENT_DRY_RUN = false?"}
   POST -- yes --> C["a new comment on that issue"]
+  N --> MAIL{"AGENT_REPORT_EMAIL_TO set<br/>and schedule or send_email?"}
+  MAIL -- yes --> E["HTML email digest via SMTP"]
 ```
 
 ## Where a person steps in

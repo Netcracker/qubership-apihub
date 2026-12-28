@@ -1,13 +1,14 @@
 import { type FC, useEffect, useState } from 'react'
-import { generatePath, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { GROUP_KIND, type Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 
+import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { LibraryDialogForm } from '@portal/components/LibraryDialogForm'
-import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
 import { useCreateLibrary } from '@portal/routes/root/useLibrary'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { usePackages } from '@portal/routes/root/usePackages'
+
 import { useSelectedWorkspaceContexts } from './MainPageProvider'
 
 type CreateLibraryDialogProps = {
@@ -32,7 +33,7 @@ export const CreateLibraryDialog: FC<CreateLibraryDialogProps> = ({ parentPackag
     if (library) {
       showSuccessNotification({ message: 'Library has been created' })
       onClose()
-      navigate(generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: library.libraryId }))
+      navigate(getLibraryPath(library.libraryId))
     }
   }, [library, navigate, onClose, showSuccessNotification])
 

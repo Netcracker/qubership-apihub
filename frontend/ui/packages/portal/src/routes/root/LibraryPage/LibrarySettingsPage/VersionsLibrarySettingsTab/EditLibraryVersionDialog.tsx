@@ -28,7 +28,7 @@ import type { LibraryVersion, LibraryVersionUpdateDto, MavenLibraryDto } from '@
 import { FrontTruncatedText } from '@netcracker/qubership-apihub-ui-shared/components/FrontTruncatedText'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
 import { getManageableVersionStatuses } from '@portal/routes/root/LibraryPage/libraryPermissions'
-import { useLibraryVersions, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
+import { useLibraryVersion, useUpdateLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 
 type EditLibraryVersionDialogProps = Readonly<
   { version: LibraryVersion; library: MavenLibraryDto; onClose: () => void }
@@ -42,10 +42,11 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
       defaultValues: { status: version.status, labels: version.labels },
     })
     const { updateVersion, isLoading, isSuccess, error } = useUpdateLibraryVersion(version.libraryId, version.version)
-    const { versions, isLoading: areVersionsLoading, error: versionsError } = useLibraryVersions(version.libraryId)
-    const isPreviousVersionUnavailable = !!version.previousVersion && (areVersionsLoading || !!versionsError)
+    const { version: previousVersion, isLoading: isPreviousVersionLoading, error: previousVersionError } =
+      useLibraryVersion(version.libraryId, version.previousVersion ?? '')
+    const isPreviousVersionUnavailable = !!version.previousVersion && (isPreviousVersionLoading || !!previousVersionError)
     const status = useWatch({ control: control, name: 'status' })
-    const previousStatus = versions.find(previous => previous.version === version.previousVersion)?.status
+    const previousStatus = previousVersion?.status
     const hasInvalidPreviousVersionStatus = previousStatus
       ? !isPreviousVersionStatusAllowed(status, previousStatus)
       : false
@@ -117,7 +118,7 @@ export const EditLibraryVersionDialog: FC<EditLibraryVersionDialogProps> = memo<
               />
             )}
           />
-          {(error || versionsError) && <Alert severity="error">{(error || versionsError)?.message}</Alert>}
+          {(error || previousVersionError) && <Alert severity="error">{(error || previousVersionError)?.message}</Alert>}
         </EditContent>
         <DialogActions>
           <LoadingButton

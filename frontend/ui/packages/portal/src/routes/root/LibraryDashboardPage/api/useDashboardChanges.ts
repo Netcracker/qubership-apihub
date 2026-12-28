@@ -5,14 +5,13 @@ import type {
   DashboardComparisonReference,
 } from '@portal/entities/libraryDashboards'
 import { fetchAllPages } from '@portal/utils/pagination'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { isMissingDashboardContent } from '../dashboardErrors'
 import { getDashboardApiPath } from '../dashboardPaths'
 
 type Rows = { references: DashboardComparisonReference; classes: DashboardChangedClass; changes: DashboardChange }
-const options = { basePath: LIBRARIES_API_BASE_PATH }
+const options = { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }
 
 export async function getDashboardSummary(
   id: string,
@@ -20,7 +19,7 @@ export async function getDashboardSummary(
   signal?: AbortSignal,
 ): Promise<DashboardComparison | null> {
   try {
-    return await requestJsonWithError<DashboardComparison>(
+    return await portalRequestJson<DashboardComparison>(
       `${getDashboardApiPath(id, pin)}/changes/summary`,
       { method: 'GET' },
       options,
@@ -63,7 +62,7 @@ export async function getDashboardChanges<K extends keyof Rows>(
   const path = `${getDashboardApiPath(id, pin)}/${sections[key]}`
   try {
     return await fetchAllPages<Rows[K]>(async (page, limit) => {
-      const response = await requestJsonWithError<{ comparison: DashboardComparison } & Record<K, Rows[K][]>>(
+      const response = await portalRequestJson<{ comparison: DashboardComparison } & Record<K, Rows[K][]>>(
         `${path}?limit=${limit}&page=${page}`,
         { method: 'GET' },
         options,

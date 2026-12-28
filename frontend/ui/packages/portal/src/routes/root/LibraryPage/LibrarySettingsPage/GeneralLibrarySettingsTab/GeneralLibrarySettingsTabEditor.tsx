@@ -34,10 +34,6 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
       }
     }, [isSuccess, onCancel, showSuccessNotification])
 
-    useEffect(() => {
-      reset(toLibraryFormValues(library))
-    }, [library, reset])
-
     return (
       <BodyCard
         header="General"

@@ -1,6 +1,6 @@
 {
   "name": "@netcracker/qubership-apihub-api-unifier",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Netcracker/qubership-apihub.git",
@@ -50,7 +50,7 @@
     "@netcracker/qubership-apihub-ddlapi": "workspace:^",
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^",
-    "fast-equals": "^6.4.3",
+    "fast-equals": "^6.4.4",
     "flatted": "^3.6.1",
     "object-hash": "3.0.0"
   },

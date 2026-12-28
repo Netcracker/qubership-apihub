@@ -1,6 +1,6 @@
-import { Alert, Box, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
-import type { FC, ReactNode } from 'react'
-import { generatePath, NavLink } from 'react-router'
+import { Alert, Box, Button, IconButton, Link, styled, TableCell, TableRow, Tooltip, Typography } from '@mui/material'
+import { type FC, type ReactNode, useMemo } from 'react'
+import { NavLink } from 'react-router'
 
 import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
@@ -10,9 +10,10 @@ import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 
 import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
+
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
 import type { CatalogItemDto, LibraryCatalogItem } from '@portal/entities/libraries'
-import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
+import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { FavoriteIconButton } from '@portal/routes/root/MainPage/FavoriteIconButton'
 import { useDisfavorLibrary, useFavorLibrary } from '@portal/routes/root/useLibrary'
 import { getDashboardPath } from '../LibraryDashboardPage/dashboardPaths'
@@ -22,14 +23,16 @@ type LibraryRowsProps = {
   libraries: readonly LibraryCatalogItem[]
   columns: readonly string[]
   error: Error | null
+  onRetry?: () => void
   level?: number
   tree?: boolean
   parents?: readonly Package[]
 }
 
 export const LibraryRows: FC<LibraryRowsProps> = (
-  { libraries, dashboards, columns, error, level = 0, tree = false, parents = [] },
+  { libraries, dashboards, columns, error, onRetry, level = 0, tree = false, parents = [] },
 ) => {
+  const parentsById = useMemo(() => new Map(parents.map(parent => [parent.key, parent])), [parents])
   const { favorLibrary, isLoading: isFavoring, libraryId: favoringLibraryId } = useFavorLibrary()
   const { disfavorLibrary, isLoading: isDisfavoring, libraryId: disfavoringLibraryId } = useDisfavorLibrary()
   const isUpdatingFavorite = isFavoring || isDisfavoring
@@ -70,7 +73,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
             <TextWithOverflowTooltip tooltipText={library.name}>
               <Link
                 component={NavLink}
-                to={dashboard ? getDashboardPath(id) : generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: id })}
+                to={dashboard ? getDashboardPath(id) : getLibraryPath(id)}
               >
                 {library.name}
               </Link>
@@ -106,7 +109,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
           <TextWithOverflowTooltip tooltipText={library.description}>{library.description}</TextWithOverflowTooltip>
         )
       case 'group': {
-        const parent = parents.find(item => item.key === library.parentPackageId)
+        const parent = library.parentPackageId ? parentsById.get(library.parentPackageId) : undefined
         const path = parent
           ? [...(parent.parents ?? []), parent].map(item => item.name).join(' / ')
           : library.parentPackageId
@@ -122,7 +125,12 @@ export const LibraryRows: FC<LibraryRowsProps> = (
       {error && (
         <TableRow>
           <TableCell colSpan={columns.length}>
-            <Alert severity="error">Catalog items could not be loaded. {error.message}</Alert>
+            <Alert
+              severity="error"
+              action={onRetry && <Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
+            >
+              Catalog items could not be loaded. {error.message}
+            </Alert>
           </TableCell>
         </TableRow>
       )}

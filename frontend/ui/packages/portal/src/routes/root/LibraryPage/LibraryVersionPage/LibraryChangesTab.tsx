@@ -2,7 +2,6 @@ import { Alert, Link } from '@mui/material'
 import { type FC, memo, useCallback, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { ChangeSeverityFilters } from '@netcracker/qubership-apihub-ui-shared/components/ChangeSeverityFilters'
 import { CATEGORY_OPERATION } from '@netcracker/qubership-apihub-ui-shared/components/ChangesTooltip'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -25,6 +24,7 @@ import {
 } from './javaapi/javaApi'
 import { JavaChangesTable } from './javaapi/JavaChangesTable'
 import { JavaTypeFilter, useJavaTypeFilter } from './javaapi/JavaTypeFilter'
+import type { LibraryClassListItem } from './javaapi/libraryClassListItem'
 import { getLibraryVersionPath } from './libraryVersion'
 import { useLibraryChanges, useLibraryChangesSummary } from './useLibraryChanges'
 
@@ -43,7 +43,7 @@ type LibraryChangesBodyProps = Readonly<
     previous: ReturnType<typeof getPreviousLibraryVersion>
     summaryError: Error | null
     filtersActive: boolean
-    prepareLinkFn: (javaClass: JavaApiClassListItem) => { pathname: string; search: string }
+    prepareLinkFn: (javaClass: LibraryClassListItem) => { pathname: string; search: string }
     onLinkClick: () => void
   }
 >
@@ -78,7 +78,7 @@ export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) 
   const previousLibraryId = previous.previousLibraryId ?? version.libraryId
   const previousVersion = previous.previousVersion ?? version.previousVersion
   const prepareLinkFn = useCallback(
-    (javaClass: JavaApiClassListItem) =>
+    (javaClass: LibraryClassListItem) =>
       getJavaClassPageLink(version.libraryId, version.version, javaClass.className, 'diff', {
         previousLibraryId: previous.previousLibraryId,
         previousVersion: previous.previousVersion,

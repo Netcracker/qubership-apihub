@@ -5,23 +5,25 @@ import { getOptionalBody } from '@netcracker/qubership-apihub-ui-shared/utils/re
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { API_V4, requestJson } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
-import type {
-  DdlContractSearchResult,
-  DdlContractSearchResultDto,
-  DocumentSearchResult,
-  DocumentSearchResultDto,
-  Level,
-  McpContractSearchResult,
-  McpContractSearchResultDto,
-  OperationSearchResult,
-  OperationSearchResultDto,
-  PackageSearchResult,
-  PackageSearchResultDto,
-  SearchCriteria,
-  SearchResults,
-  SearchResultsDto,
-} from '../../../../entities/global-search'
-import { DDL_LEVEL, MCP_LEVEL, toApiTypeFilter } from '../../../../entities/global-search'
+import {
+  DDL_LEVEL,
+  MCP_LEVEL,
+  type DdlContractSearchResult,
+  type DdlContractSearchResultDto,
+  type DocumentSearchResult,
+  type DocumentSearchResultDto,
+  type Level,
+  type McpContractSearchResult,
+  type McpContractSearchResultDto,
+  type OperationSearchResult,
+  type OperationSearchResultDto,
+  type PackageSearchResult,
+  type PackageSearchResultDto,
+  type SearchCriteria,
+  type SearchResults,
+  type SearchResultsDto,
+  toApiTypeFilter,
+} from '@portal/entities/global-search'
 
 export type FetchNextSearchResultList = (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<SearchResults, Error>>
 
@@ -51,7 +53,7 @@ function buildSearchRequestBody(
   criteria: SearchCriteria,
   level: Level,
 ): object {
-  const common = omit(criteria, ['apiContract'])
+  const common = omit(criteria, ['apiContract', 'workspaceName'])
 
   // For mcp and ddl the level already *is* the contract type: those endpoints build a
   // GlobalContractSearchQuery, which has no api_type field.

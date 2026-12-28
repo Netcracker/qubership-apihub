@@ -1,4 +1,5 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test'
+import { DEFAULT_RELEASE_VERSION_PATTERN } from './rest.consts'
 import type { RestPackageApiKey, RestPackageCreate, RestPackageUpdate } from './rest.types'
 
 export async function rCreatePackage(rc: APIRequestContext, params: RestPackageCreate): Promise<APIResponse> {
@@ -10,7 +11,7 @@ export async function rCreatePackage(rc: APIRequestContext, params: RestPackageC
       kind: params.kind,
       description: params.description || '',
       serviceName: params.serviceName || '',
-      releaseVersionPattern: params.releaseVersionPattern || '',
+      releaseVersionPattern: params.releaseVersionPattern || DEFAULT_RELEASE_VERSION_PATTERN,
       restGroupingPrefix: params.restGroupingPrefix || '',
       defaultRole: params.defaultRole || '',
     },
@@ -27,7 +28,7 @@ export async function rUpdatePackage(rc: APIRequestContext, params: RestPackageU
       defaultRole: params.defaultRole,
       defaultReleaseVersion: params.defaultReleaseVersion,
       releaseVersionPattern: params.releaseVersionPattern,
-      excludeFromSearch: params.releaseVersionPattern,
+      excludeFromSearch: params.excludeFromSearch,
       restGroupingPrefix: params.restGroupingPrefix,
     },
   })

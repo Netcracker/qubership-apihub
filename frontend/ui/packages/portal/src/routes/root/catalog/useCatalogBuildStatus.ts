@@ -7,27 +7,27 @@ import {
   type LibraryBuildStatusDto,
   LibraryBuildStatuses,
 } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
 type Build = LibraryBuildStatusDto | DashboardBuildStatusDto
 
 export function useCatalogBuildStatus<T extends Build>(
   id: string,
   buildId: string | undefined,
-  key: string,
+  key: string | readonly unknown[],
   select: (build: Build) => T,
 ): UseQueryResult<T, Error> {
+  const queryKey = typeof key === 'string' ? [key, id, buildId] : [...key, buildId]
   return useQuery<T, Error>({
-    queryKey: [key, id, buildId],
+    queryKey: queryKey,
     enabled: !!id && !!buildId,
     cacheTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const build = await requestJsonWithError<Build>(
+      const build = await portalRequestJson<Build>(
         `/builds/${encodeURIComponent(buildId!)}/status`,
         { method: 'GET' },
-        { basePath: LIBRARIES_API_BASE_PATH },
+        { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
         signal,
       )
       if (build.buildId !== buildId) {

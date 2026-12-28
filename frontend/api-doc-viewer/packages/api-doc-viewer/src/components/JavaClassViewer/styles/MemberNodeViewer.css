@@ -4,11 +4,6 @@
 
 .java-member-title {
   min-width: 0;
-  font-family: "Inter Variable", sans-serif;
-  font-size: 12px;
-  line-height: 20px;
-  color: #000;
-  overflow-wrap: anywhere;
 }
 
 .java-member-signature {

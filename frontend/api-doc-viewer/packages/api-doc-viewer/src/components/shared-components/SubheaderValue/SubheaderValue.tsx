@@ -1,5 +1,5 @@
 import { cn } from "@apihub/utils/common/cn"
-import { FC, memo } from "react"
+import { type FC, memo, type ReactElement } from "react"
 import { SubheaderValueBase } from "./SubheaderValueBase"
 import './SubheaderValue.css'
 import { SubheaderValueAppearance } from "./types"
@@ -7,7 +7,7 @@ import { useSubheaderValueStyles } from "./useSubheaderValueStyles"
 
 export type SubheaderValueProps = {
   isVisible: boolean
-  value: unknown
+  value: string | ReactElement
   appearance?: SubheaderValueAppearance
 }
 

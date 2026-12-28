@@ -50,6 +50,10 @@
     "qualifiedName" : "com.example.catalog.model.OrderSummary",
     "className" : "com.example.catalog.model.OrderSummary",
     "typeKind" : "RECORD"
+  }, {
+    "qualifiedName" : "com.example.catalog.service.OrderSummaryFacade",
+    "className" : "com.example.catalog.service.OrderSummaryFacade",
+    "typeKind" : "CLASS"
   } ],
   "artifacts" : [ {
     "groupId" : "com.example",
@@ -416,6 +420,27 @@
       "member" : "boolean required()",
       "modifiers" : [ "public", "abstract" ],
       "deprecated" : false,
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.OrderSummaryFacade",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public", "final" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.OrderSummaryFacade",
+      "elementType" : "METHOD",
+      "member" : "com.example.catalog.model.OrderSummary summarize(com.example.catalog.model.OrderSummary)",
+      "modifiers" : [ "public" ],
       "status" : "UNCHANGED",
       "changeTypes" : [ ],
       "binaryCompatible" : true,

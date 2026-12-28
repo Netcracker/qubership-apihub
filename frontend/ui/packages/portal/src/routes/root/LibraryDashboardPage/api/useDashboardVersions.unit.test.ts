@@ -1,6 +1,6 @@
 import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
 
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { portalRequestJson } from '@portal/utils/requests'
 import { getRevisionPatch, writeRevision } from './useDashboardRevisionMutations'
 import { getDashboardVersions } from './useDashboardVersions'
 
@@ -9,12 +9,12 @@ jest.mock('@netcracker/qubership-apihub-ui-shared/utils/security', () => ({
   handleAuthentication: jest.fn(),
 }))
 
-jest.mock('@portal/utils/requestJsonWithError', () => ({
-  ...jest.requireActual('@portal/utils/requestJsonWithError'),
-  requestJsonWithError: jest.fn(),
+jest.mock('@portal/utils/requests', () => ({
+  ...jest.requireActual('@portal/utils/requests'),
+  portalRequestJson: jest.fn(),
 }))
 
-const request = jest.mocked(requestJsonWithError)
+const request = jest.mocked(portalRequestJson)
 
 // Each chip is a single label even when its text contains a comma.
 test('keeps punctuation within a revision label', () => {

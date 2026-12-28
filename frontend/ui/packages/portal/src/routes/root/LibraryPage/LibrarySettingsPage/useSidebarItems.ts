@@ -1,5 +1,3 @@
-import { generatePath } from 'react-router'
-
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
   type PackagePermissions,
@@ -9,10 +7,11 @@ import {
 import type { MavenLibraryDto } from '@portal/entities/libraries'
 import {
   GENERAL_PAGE,
-  LIBRARY_SETTINGS_PAGE_PATH_PATTERN,
   USER_ACCESS_CONTROLS_PAGE,
   VERSIONS_PAGE,
-} from '../../../../routes'
+} from '@portal/routes'
+
+import { getLibrarySettingsPath } from '../LibraryVersionPage/libraryVersion'
 import type { LibrarySettingsNavItemProps } from './library-settings'
 
 export function useSidebarItems(library: MavenLibraryDto): LibrarySettingsNavItemProps[] {
@@ -30,7 +29,7 @@ export function useSidebarItems(library: MavenLibraryDto): LibrarySettingsNavIte
 }
 
 const SETTINGS_SIDEBAR_ITEM = (libraryId: Key): LibrarySettingsNavItemProps[] => {
-  const settingsPath = generatePath(LIBRARY_SETTINGS_PAGE_PATH_PATTERN, { libraryId: libraryId })
+  const settingsPath = getLibrarySettingsPath(libraryId)
   return [
     {
       label: 'General',

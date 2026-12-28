@@ -12,8 +12,8 @@ library's. Source code keeps human-friendly class names.
 2. In the rendered DOM and in `dist/style.css` every one of these classes carries the prefix
    **`api-doc-viewer-`** (`api-doc-viewer-flex`). The prefix is fixed — stable across releases, readable
    in DevTools.
-3. No rule of `dist/style.css` matches an element outside a viewer: Tailwind's preflight reset and the
-   library's element rules (`ul`, `a`, `button`, `h1`, `:root` …) are scoped to the viewer root.
+3. Tailwind's preflight reset and global element rules (`ul`, `a`, `button`, `h1`, and `:root`) are
+   scoped to the viewer root. Class-qualified rules use the library prefix.
 4. Rendering inside a viewer does not change: specificity and cascade order of every rule are kept.
 5. The library's `@font-face` families and `@keyframes` names do not merge with the host's.
 
@@ -42,6 +42,14 @@ dependent selector are renamed.
 Every public viewer (and its error fallback) renders its outermost element with `cn('root')` →
 **`api-doc-viewer-root`**. Global rules are scoped to it. Nested viewers (JSON Schema inside OpenAPI,
 JSO inside AsyncAPI) render nested roots; the scoping is idempotent for them.
+
+### Standalone Java element icon
+
+`JavaElementIcon` renders a span with `cn()`-prefixed classes that work outside `.api-doc-viewer-root`.
+The component imports `styles/JavaElementIcon.css` directly. The shared `colors/index.css` imports
+`colors/javaapi.css` directly. Both stylesheets reach the published `dist/style.css`.
+The base `.java-element-icon` rule declares `box-sizing: border-box` so the standalone icon has the same
+sizing without the viewer's preflight reset.
 
 ## Global rule scoping
 
@@ -73,8 +81,8 @@ element rules by specificity as before.
 - `@font-face` families declared by the library — `Inter`, `Inter Medium`, `Inter Semi Bold`,
   `Inter Variable`, `Fire Code` (listed in `postcss.config.js`) — are renamed to
   `api-doc-viewer <family>` in `@font-face` and in every `font-family` declaration of the processed
-  CSS (the `font` shorthand is not rewritten; the stylesheets do not use it with a family). `src: local('Inter')` keeps the
-  system-installed font name. Inline styles use the constants in `src/consts/fonts.ts`.
+  CSS. The stylesheets use `font-family` for those names. `src: local('Inter')` keeps the system-installed
+  font name. Inline styles use the constants in `src/consts/fonts.ts`.
 - `@keyframes` names are prefixed, and so are references to them in `animation` / `animation-name`
   of the same style sheet.
 
@@ -93,8 +101,8 @@ element rules by specificity as before.
 
 ## Host contract
 
-- Hosts must not rely on the library's styles outside a viewer (there are none) or on unprefixed
-  class names. Styling a viewer from the host uses `api-doc-viewer-*` classes and is not a stable API.
+- Import the published stylesheet for standalone `JavaElementIcon` styling. Other class names are
+  implementation details. Styling a viewer from the host uses the prefixed selectors.
 - Storybook stands in for a host and needs no page-level replacement for the formerly global
   preflight: its preview already sets `body { margin: 0 }`, so screenshots are unchanged.
 

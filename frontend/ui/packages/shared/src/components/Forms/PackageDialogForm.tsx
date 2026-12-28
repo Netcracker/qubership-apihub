@@ -1,13 +1,13 @@
-import type { FC } from 'react'
+import { type FC, useEffect } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 
 import { EMPTY_PACKAGE, type Package, type PackageKind, WORKSPACE_KIND } from '../../entities/packages'
-import { BaseDialogForm, type BaseDialogFormProps, type BaseDialogFormValues } from './BaseDialogForm'
+import { CatalogItemDialogForm, type CatalogItemDialogFormProps, type CatalogItemDialogFormValues } from './CatalogItemDialogForm'
 
-type PackageDialogFormValues = Omit<Package, 'packageVisibility'> & BaseDialogFormValues
+type PackageDialogFormValues = Omit<Package, 'packageVisibility'> & CatalogItemDialogFormValues
 
 export type PackageDialogFormProps = Omit<
-  BaseDialogFormProps,
+  CatalogItemDialogFormProps,
   'onSubmit' | 'showParent' | 'children' | 'formError' | 'submitDisabled'
 > & {
   kind: PackageKind
@@ -24,9 +24,18 @@ export const PackageDialogForm: FC<PackageDialogFormProps> = ({ kind, parentPack
     },
   })
 
+  const { resetField } = form
+  const parentKey = parentPackage?.key
+  const { dirtyFields } = form.formState
+  useEffect(() => {
+    if (props.open && kind !== WORKSPACE_KIND && parentKey && !dirtyFields.parentGroup) {
+      resetField('parentGroup', { defaultValue: parentKey })
+    }
+  }, [props.open, kind, parentKey, dirtyFields.parentGroup, resetField])
+
   return (
     <FormProvider {...form}>
-      <BaseDialogForm
+      <CatalogItemDialogForm
         {...props}
         parentPackage={parentPackage}
         showParent={kind !== WORKSPACE_KIND}

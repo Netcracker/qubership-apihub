@@ -1,15 +1,16 @@
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
-
 import {
   filterJavaClasses,
   formatMemberCounts,
   getJavaReferenceLink,
+  getJavaClassPageLink,
+  getPreviousLibraryVersion,
   isJavaReferenceTargetHidden,
   parseJavaTypeFilter,
   toLibraryClassKinds,
 } from './javaApi'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
-const CLASSES: JavaApiClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(typeKind => ({
+const CLASSES: LibraryClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(typeKind => ({
   className: `example.${typeKind}`,
   displayName: typeKind,
   packageName: 'example',
@@ -18,7 +19,6 @@ const CLASSES: JavaApiClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(ty
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
   changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
   changes: [],
-  elements: [],
 }))
 
 describe('Java type filters', () => {
@@ -57,21 +57,21 @@ describe('library class kind filters', () => {
 describe('Java class filtering', () => {
   // Records and ordinary classes remain separate when applying a type filter.
   test.each(['RECORD', 'CLASS'] as const)('keeps only %s types when filtering classes and records', javaType => {
-    const record: JavaApiClassListItem = { ...CLASSES[0], className: 'example.UserId', typeKind: 'RECORD' }
+    const record: LibraryClassListItem = { ...CLASSES[0], className: 'example.UserId', typeKind: 'RECORD' }
     expect(filterJavaClasses([...CLASSES, record], '', javaType)).toEqual(
       javaType === 'RECORD' ? [record] : [CLASSES[0]],
     )
   })
 
   test('keeps only annotation types when filtering by ANNOTATION', () => {
-    const annotation: JavaApiClassListItem = { ...CLASSES[0], className: 'example.Audited', typeKind: 'ANNOTATION' }
-    const enumClass: JavaApiClassListItem = { ...CLASSES[0], typeKind: 'ENUM' }
+    const annotation: LibraryClassListItem = { ...CLASSES[0], className: 'example.Audited', typeKind: 'ANNOTATION' }
+    const enumClass: LibraryClassListItem = { ...CLASSES[0], typeKind: 'ENUM' }
     expect(filterJavaClasses([...CLASSES, enumClass, annotation], '', 'ANNOTATION')).toEqual([annotation])
   })
 
   // Inner classes match both binary names with a dollar sign and display names with a dot.
   test.each(['Outer$In', 'Outer.In'])('finds an inner class with search %s', search => {
-    const innerClass: JavaApiClassListItem = { ...CLASSES[0], className: 'org.example.Outer$Inner' }
+    const innerClass: LibraryClassListItem = { ...CLASSES[0], className: 'org.example.Outer$Inner' }
     expect(filterJavaClasses([innerClass], search, undefined)).toEqual([innerClass])
   })
 })
@@ -115,6 +115,17 @@ describe('Java reference selection', () => {
   )('links a type with filter %s and target kind %s', (javaType, targetTypeKind, search) => {
     expect(getJavaReferenceLink('w.LIB', '1.0', 'a.B$C', javaType, targetTypeKind).search).toBe(search)
   })
+
+  test('carries the comparison pair from the current query into a reference link', () => {
+    const query = new URLSearchParams('previousLibraryId=other%2Flibrary&previousVersion=1.0&document=diff&search=Order')
+    const link = getJavaReferenceLink('w.LIB', '2.0', 'a.B$C', 'CLASS', 'CLASS', getPreviousLibraryVersion(query))
+    expect(Object.fromEntries(new URLSearchParams(link.search))).toEqual({
+      javaClass: 'a.B$C',
+      javaType: 'CLASS',
+      previousLibraryId: 'other/library',
+      previousVersion: '1.0',
+    })
+  })
 })
 
 describe('member count formatting', () => {
@@ -127,4 +138,9 @@ describe('member count formatting', () => {
   ])('formats %s with the expected separator and text', (_case, counts, separator, expected) => {
     expect(formatMemberCounts(counts, separator)).toBe(expected)
   })
+})
+
+test('encodes library, version, and class route segments', () => {
+  expect(getJavaClassPageLink('w/lib', '1/next', 'org.example.$Type', 'diff').pathname)
+    .toBe('/portal/libraries/w%2Flib/versions/1%2Fnext/classes/org.example.%24Type')
 })

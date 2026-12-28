@@ -3,8 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
 import type { DashboardPublication } from '@portal/entities/libraryDashboards'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 import { getDashboardApiPath } from '../dashboardPaths'
 
 type PublishDashboardResult = {
@@ -20,11 +19,11 @@ export function usePublishDashboard(
   const client = useQueryClient()
   const { mutate, isLoading, error } = useMutation<{ buildId: string }, Error, DashboardPublication>({
     mutationFn: body =>
-      requestJsonWithError<{ buildId: string }>(`${getDashboardApiPath(id)}/publish`, {
+      portalRequestJson<{ buildId: string }>(`${getDashboardApiPath(id)}/publish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      }, { basePath: LIBRARIES_API_BASE_PATH }),
+      }, { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }),
     onSuccess: result => onStart(result.buildId),
     onError: async failure => {
       if (failure instanceof HttpError && failure.code === '3412') {

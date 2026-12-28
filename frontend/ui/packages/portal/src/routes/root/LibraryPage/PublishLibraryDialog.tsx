@@ -22,7 +22,6 @@ import { LabelsAutocomplete } from '@netcracker/qubership-apihub-ui-shared/compo
 import { VersionStatusChip } from '@netcracker/qubership-apihub-ui-shared/components/VersionStatusChip'
 import {
   getPreviousVersionStatuses,
-  isPreviousVersionStatusAllowed,
   PUBLISH_STATUSES,
   RELEASE_PREVIOUS_VERSION_REQUIRED_MESSAGE,
   RELEASE_VERSION_STATUS,
@@ -31,10 +30,8 @@ import { DEFAULT_DEBOUNCE } from '@netcracker/qubership-apihub-ui-shared/utils/c
 import { disableAutocompleteSearch } from '@netcracker/qubership-apihub-ui-shared/utils/mui'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import { EMPTY_VERSION_KEY } from '@portal/entities/keys'
 import {
   LIBRARY_ERROR_MESSAGES,
-  LibraryErrorCodes,
   type LibraryVersionImportDto,
   type MavenLibraryDto,
 } from '@portal/entities/libraries'
@@ -44,14 +41,13 @@ import { usePublishLibraryVersion } from '@portal/routes/root/LibraryPage/api/us
 import { useLibraryVersionPublicationStatus } from '@portal/routes/root/LibraryPage/useLibraryVersionPublicationStatus'
 import { getManageableVersionStatuses } from './libraryPermissions'
 
-// TODO(libraries-backend): The UI alone prevents a Release from using a Draft predecessor; enforce this in the service.
-const NO_PREVIOUS_VERSION = 'No previous version'
-
-const LIBRARY_VERSION_ERROR_FIELDS: ReadonlyMap<string, 'version' | 'previousVersion'> = new Map([
-  [LibraryErrorCodes.VERSION_ALREADY_EXISTS, 'version'],
-  [LibraryErrorCodes.VERSION_NOT_FOUND_IN_REGISTRY, 'version'],
-  [LibraryErrorCodes.PREVIOUS_VERSION_NOT_FOUND, 'previousVersion'],
-])
+import {
+  findExactRegistryVersion,
+  getPublishErrorField,
+  isInvalidPublishPredecessor,
+  NO_PREVIOUS_VERSION,
+  toPublishLibraryVersionRequest,
+} from './libraryPublicationForm'
 
 type PublishLibraryDialogProps = Readonly<{
   library: MavenLibraryDto
@@ -93,14 +89,12 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
     const selectedVersion = useWatch({ control: control, name: 'version' })
     const status = useWatch({ control: control, name: 'status' })
     const previousVersion = useWatch({ control: control, name: 'previousVersion' })
-    const errorField = error instanceof HttpError ? LIBRARY_VERSION_ERROR_FIELDS.get(error.code) : undefined
+    const errorField = getPublishErrorField(error)
     const publishError = (errorField ? undefined : error) ?? publicationError
-    const previousVersionStatuses = getPreviousVersionStatuses(status)
+    const previousVersionStatuses = status ? getPreviousVersionStatuses(status) : []
     const allowedPreviousVersions = versions.filter(version => previousVersionStatuses.includes(version.status))
     const previousVersionStatus = versions.find(version => version.version === previousVersion)?.status
-    const hasInvalidPreviousVersionStatus = previousVersionStatus && previousVersion !== NO_PREVIOUS_VERSION
-      ? !isPreviousVersionStatusAllowed(status, previousVersionStatus)
-      : false
+    const hasInvalidPreviousVersionStatus = isInvalidPublishPredecessor(status, previousVersion, previousVersionStatus)
 
     useEffect(() => () => debouncedSetRegistryTextFilter.clear(), [debouncedSetRegistryTextFilter])
 
@@ -119,8 +113,8 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
     useEffect(() => {
       if (!areVersionsLoading && !versionsError && !previousVersionInitialized.current) {
         previousVersionInitialized.current = true
-        const allowedStatuses = getPreviousVersionStatuses(status)
-        const defaultPreviousVersion = versions.find(version => allowedStatuses.includes(version.status))?.version
+        const defaultPreviousVersion = versions.find(version =>
+          status && getPreviousVersionStatuses(status).includes(version.status))?.version
         setValue(
           'previousVersion',
           defaultPreviousVersion ?? NO_PREVIOUS_VERSION,
@@ -144,15 +138,10 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
     }
 
     const onSubmit = (value: LibraryVersionImportDto): void => {
-      if (isPublishInProgress || hasInvalidPreviousVersionStatus) {
+      if (isPublishInProgress || !value.status || hasInvalidPreviousVersionStatus) {
         return
       }
-      publishVersion({
-        version: value.version,
-        status: value.status,
-        previousVersion: value.previousVersion === NO_PREVIOUS_VERSION ? EMPTY_VERSION_KEY : value.previousVersion,
-        labels: value.labels,
-      })
+      publishVersion(toPublishLibraryVersionRequest(value))
     }
     const hasVersionsError = !!versionsError || !!availableVersionsError
     const isPublishDisabled = areVersionsLoading || hasVersionsError || (!selectedVersion && areAvailableVersionsLoading)
@@ -174,7 +163,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
             render={({ field, fieldState }) => (
               <VersionSelectorAutocomplete
                 disableClearable
-                inputIndicator={isVersionFocused && <SearchOutlinedIcon fontSize="small" sx={{ order: -1 }} />}
+                inputIndicator={isVersionFocused && <VersionSearchIcon fontSize="small" />}
                 value={field.value || null}
                 inputValue={inputValue}
                 options={availableVersions}
@@ -220,7 +209,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                       setVersionFocused(false)
                       if (field.value === '') {
                         debouncedSetRegistryTextFilter.clear()
-                        const exactMatch = availableVersions.find(version => version === inputValue.trim())
+                        const exactMatch = findExactRegistryVersion(availableVersions, inputValue)
                         if (exactMatch !== undefined) {
                           field.onChange(exactMatch)
                           setInputValue(exactMatch)
@@ -261,7 +250,7 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
                     {option}
                   </PreviousVersionOption>
                 )}
-                inputIndicator={isPreviousVersionFocused && <SearchOutlinedIcon fontSize="small" sx={{ order: -1 }} />}
+                inputIndicator={isPreviousVersionFocused && <VersionSearchIcon fontSize="small" />}
                 disabled={areVersionsLoading || isPublishInProgress}
                 loading={areVersionsLoading}
                 noOptionsText="No versions found"
@@ -355,6 +344,8 @@ export const PublishLibraryDialog: FC<PublishLibraryDialogProps> = memo<PublishL
   },
 )
 PublishLibraryDialog.displayName = 'PublishLibraryDialog'
+
+const VersionSearchIcon = styled(SearchOutlinedIcon)({ order: -1 })
 
 const PreviousVersionOption = styled(ListItem, {
   shouldForwardProp: prop => prop !== '$hidden',

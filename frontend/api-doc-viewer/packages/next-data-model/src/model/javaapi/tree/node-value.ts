@@ -1,3 +1,4 @@
+import type { JdiffStatus } from '../../../shared/javaapi/types/jdiff-status'
 import type { JavaApiModifier } from '../../../shared/javaapi/types/modifier'
 import { JavaApiTreeNodeKind, JavaApiTreeNodeKinds } from '../types/node-kind'
 
@@ -75,7 +76,7 @@ export type JavaApiChangeSeverity = typeof JavaApiChangeSeverities[keyof typeof 
 
 /* Compatibility flags jdiff stamps on every element; trivially "compatible" in an api-report */
 export type JavaApiCompatibility = {
-  readonly status: string
+  readonly status: JdiffStatus
   // Compatibility values are absent for a summary row (a changed nested class from the service's summary).
   readonly binaryCompatible?: boolean
   readonly sourceCompatible?: boolean

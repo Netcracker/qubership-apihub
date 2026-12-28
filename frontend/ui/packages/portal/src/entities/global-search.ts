@@ -1,21 +1,24 @@
-import type { Labels } from './documents'
+import type { ApiAudience } from '@netcracker/qubership-apihub-api-processor'
+import { type ApiType, isApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
+import {
+  CONTRACT_TYPE_DDL,
+  CONTRACT_TYPE_MCP,
+  type ContractType,
+  getRouteApiTypeTitle,
+} from '@netcracker/qubership-apihub-ui-shared/entities/contract-types'
+import type { DdlEntityKind } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-ddl'
+import type { McpKind } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-mcp'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { MethodType } from '@netcracker/qubership-apihub-ui-shared/entities/method-types'
 import type { SpecType } from '@netcracker/qubership-apihub-ui-shared/utils/specs'
-import type { ApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
-import { isApiType } from '@netcracker/qubership-apihub-ui-shared/entities/api-types'
-import type { ContractType } from '@netcracker/qubership-apihub-ui-shared/entities/contract-types'
-import {
-  CONTRACT_TYPE_DDL,
-  CONTRACT_TYPE_MCP,
-} from '@netcracker/qubership-apihub-ui-shared/entities/contract-types'
-import type { DdlEntityKind } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-ddl'
-import type { McpKind } from '@netcracker/qubership-apihub-ui-shared/entities/contracts-mcp'
 import type { ApiKind, Operation } from '@netcracker/qubership-apihub-ui-shared/entities/operations'
-import type { ApiAudience } from '@netcracker/qubership-apihub-api-processor'
 
-export type ApiContract = ApiType | ContractType
+import type { Labels } from '@portal/entities/documents'
+
+export const JAVA_API_CONTRACT = 'javaapi'
+
+export type ApiContract = ApiType | ContractType | typeof JAVA_API_CONTRACT
 
 export type SearchResults = Readonly<{
   packages: PackageSearchResult[]
@@ -196,6 +199,7 @@ export type GraphQlOperationTypes =
 export type SearchCriteria = {
   searchString: string
   workspace?: Key
+  workspaceName?: string
   packageIds?: Key[]
   versions?: Key[]
   status?: VersionStatus
@@ -204,6 +208,14 @@ export type SearchCriteria = {
     endDate: string
   }
   apiContract?: ApiContract
+}
+
+export function isJavaApiContract(value?: ApiContract): value is typeof JAVA_API_CONTRACT {
+  return value === JAVA_API_CONTRACT
+}
+
+export function getGlobalSearchApiContractTitle(value: ApiContract): string {
+  return isJavaApiContract(value) ? 'JavaAPI' : getRouteApiTypeTitle(value)
 }
 
 export function toApiTypeFilter(criteria: SearchCriteria): ApiType | undefined {

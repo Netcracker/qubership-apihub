@@ -1,16 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import type { DashboardCreateDto, DashboardDto } from '@portal/entities/libraryDashboards'
-import { requestJsonWithError, requestVoidWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-import { CATALOG_ACTIVITY_QUERY_KEY } from '../../catalog/useCatalogActivity'
-import { CATALOG_MEMBERS_QUERY_KEY } from '../../catalog/useCatalogMembers'
-import { CATALOG_ROLES_QUERY_KEY } from '../../catalog/useCatalogRoles'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 import { useInvalidateLibraries } from '../../useLibraries'
 import { getDashboardApiPath } from '../dashboardPaths'
 
 type UpdateDashboard = Partial<Pick<DashboardDto, 'name' | 'description' | 'defaultRole'>>
-const options = { basePath: LIBRARIES_API_BASE_PATH }
+const options = { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }
 
 export function useCreateDashboard(): {
   createDashboard: (body: DashboardCreateDto) => void
@@ -21,7 +18,7 @@ export function useCreateDashboard(): {
   const invalidate = useInvalidateLibraries()
   const { mutate, data, error, isLoading } = useMutation<DashboardDto, Error, DashboardCreateDto>({
     mutationFn: body =>
-      requestJsonWithError<DashboardDto>('/dashboards', {
+      portalRequestJson<DashboardDto>('/dashboards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -46,9 +43,10 @@ export function useDashboardMutations(
   const invalidate = useInvalidateLibraries()
   const path = getDashboardApiPath(id)
   const queryKey = ['library-dashboard', id]
+  const catalogKey = libraryQueryKey(id)
   const update = useMutation<DashboardDto, Error, UpdateDashboard>({
     mutationFn: body =>
-      requestJsonWithError<DashboardDto>(path, {
+      portalRequestJson<DashboardDto>(path, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -57,21 +55,16 @@ export function useDashboardMutations(
       await Promise.all([
         invalidate(),
         client.invalidateQueries({ queryKey: queryKey, exact: true }),
-        client.invalidateQueries({ queryKey: [CATALOG_ACTIVITY_QUERY_KEY, id] }),
-        client.invalidateQueries({ queryKey: [CATALOG_ROLES_QUERY_KEY, id] }),
+        client.invalidateQueries({ queryKey: [...catalogKey, 'activity'] }),
+        client.invalidateQueries({ queryKey: [...catalogKey, 'roles'] }),
       ])
     },
   })
   const deletion = useMutation<void, Error>({
-    mutationFn: () => requestVoidWithError(path, { method: 'DELETE' }, options),
+    mutationFn: () => portalRequestVoid(path, { method: 'DELETE' }, options),
     onSuccess: async () => {
       await invalidate()
-      for (
-        const key of [queryKey, [CATALOG_MEMBERS_QUERY_KEY, id], [CATALOG_ROLES_QUERY_KEY, id], [
-          CATALOG_ACTIVITY_QUERY_KEY,
-          id,
-        ]]
-      ) {
+      for (const key of [queryKey, catalogKey]) {
         client.removeQueries({ queryKey: key, type: 'inactive' })
       }
     },

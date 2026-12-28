@@ -20,9 +20,16 @@ import type { User } from '@netcracker/qubership-apihub-ui-shared/types/user'
 
 import type { CatalogItemKind } from '@portal/entities/libraries'
 import { useEventBus } from '@portal/routes/EventBusProvider'
-import type {
-  ChangeRoleAction,
-  PackageMember,
+import {
+  useShowErrorNotification,
+  useShowInfoNotification,
+  useShowSuccessNotification,
+} from '@portal/routes/root/BasePage/Notification'
+import {
+  ADD_CHANGE_ROLE_ACTION,
+  type ChangeRoleAction,
+  type PackageMember,
+  REMOVE_CHANGE_ROLE_ACTION,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/package-settings'
 import { UserAccessControlTable } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserAccessControlTable'
 import { UserRolesDialog } from '@portal/routes/root/PortalPage/PackageSettingsPage/UserPackageAccessControlSettingsTab/UserRolesDialog'
@@ -70,32 +77,65 @@ export const CatalogAccessControl: FC<Props> = memo<Props>(
     const [addCatalogMembers] = useAddCatalogMembers()
     const [deleteCatalogMember, isDeletingCatalogMember] = useDeleteCatalogMember()
     const [changeCatalogMemberRole] = useChangeCatalogMemberRole()
-    const handleDeleteMember = useCallback((member: PackageMember) => {
-      deleteCatalogMember({
-        catalogItemId: catalogItemId,
-        userId: member.user.id,
-        userName: member.user.name ?? '',
+    const showSuccess = useShowSuccessNotification()
+    const showInfo = useShowInfoNotification()
+    const showError = useShowErrorNotification()
+    const handleDeleteMember = useCallback(async (member: PackageMember) => {
+      try {
+        await deleteCatalogMember({ catalogItemId: catalogItemId, userId: member.user.id })
+        showSuccess({ message: `Member ${member.user.name ?? ''} has been deleted` })
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to delete the member' })
+      }
+    }, [deleteCatalogMember, catalogItemId, showError, showSuccess])
+    const handleChangeRole = useCallback(async (member: PackageMember, role: Role, action: ChangeRoleAction) => {
+      const change = { catalogItemId: catalogItemId, userId: member.user.id, roleId: role.key, action: action }
+      try {
+        await changeCatalogMemberRole(change)
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to change the member role' })
+        return
+      }
+
+      let undoStarted = false
+      showInfo({
+        message: 'The change has been saved',
+        button: {
+          title: 'Undo',
+          onClick: async () => {
+            if (undoStarted) {
+              return
+            }
+            undoStarted = true
+            try {
+              await changeCatalogMemberRole({
+                ...change,
+                action: action === ADD_CHANGE_ROLE_ACTION ? REMOVE_CHANGE_ROLE_ACTION : ADD_CHANGE_ROLE_ACTION,
+              })
+            } catch (error) {
+              undoStarted = false
+              showError({ message: error instanceof Error ? error.message : 'Unable to undo the role change' })
+            }
+          },
+        },
       })
-    }, [deleteCatalogMember, catalogItemId])
-    const handleChangeRole = useCallback((member: PackageMember, role: Role, action: ChangeRoleAction) => {
-      changeCatalogMemberRole({
-        catalogItemId: catalogItemId,
-        userId: member.user.id,
-        roleId: role.key,
-        action: action,
-      })
-    }, [changeCatalogMemberRole, catalogItemId])
-    const handleAddCatalogMembers = useCallback((users: User[], roles: Role[]) => {
+    }, [changeCatalogMemberRole, catalogItemId, showError, showInfo])
+    const handleAddCatalogMembers = useCallback(async (users: User[], roles: Role[]) => {
       const emails = users.map(user => user.email?.trim()).filter((email): email is string => Boolean(email))
       if (!emails.length || !roles.length) {
         return
       }
-      addCatalogMembers({
-        catalogItemId: catalogItemId,
-        emails: emails,
-        roleIds: roles.map(role => role.key),
-      })
-    }, [addCatalogMembers, catalogItemId])
+      try {
+        await addCatalogMembers({
+          catalogItemId: catalogItemId,
+          emails: emails,
+          roleIds: roles.map(role => role.key),
+        })
+        showSuccess({ message: 'Members have been added' })
+      } catch (error) {
+        showError({ message: error instanceof Error ? error.message : 'Unable to add members' })
+      }
+    }, [addCatalogMembers, catalogItemId, showError, showSuccess])
 
     const canAddMember = hasUserAccessManagementPermission &&
       availableRoles.length > 0

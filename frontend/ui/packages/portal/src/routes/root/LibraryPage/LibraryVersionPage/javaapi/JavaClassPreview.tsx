@@ -1,16 +1,17 @@
 import type { FC } from 'react'
 
-import type { JavaApiClassListItem, JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiNavigationLinkBuilder } from '@netcracker/qubership-apihub-api-doc-viewer'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import { useLibraryJavaClass } from '../useLibraryJavaClass'
 import { JavaClassPreviewContent } from './JavaClassPreviewContent'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 type JavaClassPreviewProps = Readonly<{
   libraryId: Key
   version: string
   className: string | undefined
-  javaClass: JavaApiClassListItem | undefined
+  javaClass: LibraryClassListItem | undefined
   navigationLinkBuilder: JavaApiNavigationLinkBuilder
   maxWidthHeaderToolbar: number
 }>

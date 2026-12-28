@@ -1,14 +1,14 @@
 import { Stack } from '@mui/material'
 import { type FC, useRef } from 'react'
-import { generatePath } from 'react-router'
 
 import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 
-import { getDashboardPath } from '../../LibraryDashboardPage/dashboardPaths'
 import type { LibrarySearchResultDto } from '@portal/entities/libraries'
-import { LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
+import { getDashboardPath } from '@portal/routes/root/LibraryDashboardPage/dashboardPaths'
+import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+
 import { ResultCommonHeader } from './ResultCommonHeader'
 import {
   SearchResultListRoot,
@@ -40,9 +40,7 @@ export const LibrarySearchList: FC<LibrarySearchListProps> = ({
       {value.map(({ kind, libraryId, name, coordinatesKey, repository, language }) => (
         <SearchResultRowRoot key={libraryId} data-testid="SearchResultRow">
           <ResultCommonHeader
-            url={kind === 'dashboard'
-              ? getDashboardPath(libraryId)
-              : generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId: libraryId })}
+            url={kind === 'dashboard' ? getDashboardPath(libraryId) : getLibraryPath(libraryId)}
             title={name}
             parents={[]}
             searchText={searchText}

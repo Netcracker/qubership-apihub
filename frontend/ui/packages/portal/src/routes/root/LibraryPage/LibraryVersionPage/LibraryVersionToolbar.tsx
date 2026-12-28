@@ -52,7 +52,7 @@ export const LibraryVersionToolbar: FC<LibraryVersionPageProps> = memo<LibraryVe
                 sx={{ height: 20 }}
                 data-testid="VersionStatusChip"
               />
-              <Divider orientation="vertical" sx={{ height: '20px', mt: '6px' }} />
+              <Divider orientation="vertical" sx={{ height: 20, mt: 0.75 }} />
               <ButtonWithHint
                 title=""
                 color="primary"

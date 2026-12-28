@@ -2,7 +2,6 @@ import type { ResizeCallback } from 're-resizable'
 import { type FC, memo, type ReactNode, useCallback } from 'react'
 import type { Path } from 'react-router'
 
-import type { JavaApiClassListItem } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { MetaClickableListWithPreview } from '@netcracker/qubership-apihub-ui-shared/components/MetaClickableListWithPreview'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -12,14 +11,15 @@ import { RowTitleBox } from './JavaClassStyled'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
 import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkBuilder'
 import { useSelectedJavaClass } from './useSelectedJavaClass'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 type JavaClassListWithPreviewProps =
   & Readonly<{
-    classes: ReadonlyArray<JavaApiClassListItem>
+    classes: ReadonlyArray<LibraryClassListItem>
     fetchNextPage?: () => void
     hasNextPage?: boolean | undefined
     isNextPageFetching?: boolean
-    prepareLinkFn: (javaClass: JavaApiClassListItem) => Partial<Path>
+    prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
     initialSize: number
     handleResize?: ResizeCallback
     maxPreviewWidth: number
@@ -47,7 +47,7 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
   const selectedClass = classes.find(({ className }) => className === selectedClassName)
   const navigationLinkBuilder = useJavaClassNavigationLinkBuilder()
   const renderTitle = useCallback(
-    (javaClass: JavaApiClassListItem, link?: Partial<Path>) => (
+    (javaClass: LibraryClassListItem, link?: Partial<Path>) => (
       <RowTitleBox>
         <JavaClassTitleWithMeta javaClass={javaClass} link={link} />
       </RowTitleBox>
@@ -55,7 +55,7 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
     [],
   )
   return (
-    <MetaClickableListWithPreview<JavaApiClassListItem>
+    <MetaClickableListWithPreview<LibraryClassListItem>
       clampListToNavigationWidth
       items={classes}
       fetchNextPage={fetchNextPage}
@@ -85,6 +85,6 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
 })
 JavaClassListWithPreview.displayName = 'JavaClassListWithPreview'
 
-function getClassKey(javaClass: JavaApiClassListItem): string {
+function getClassKey(javaClass: LibraryClassListItem): string {
   return javaClass.className
 }

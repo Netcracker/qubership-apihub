@@ -2,20 +2,17 @@ import type { UseInfiniteQueryResult, UseQueryResult } from '@tanstack/react-que
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { LibraryChangeDto, LibraryChangesDto, LibraryClassDetailsDto } from '@portal/entities/libraries'
+import type {
+  LibraryChangeDto,
+  LibraryChangesDto,
+  LibraryClassDetailsDto,
+  LibraryNestedClassChangeDto,
+} from '@portal/entities/libraries'
 import { useLibraryJavaClass } from './useLibraryJavaClass'
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: () => mockDetails,
   useInfiniteQuery: () => mockChanges,
-}))
-// Keep the real hook and document adapters; the viewer package is ESM-only in this suite.
-jest.mock('@netcracker/qubership-apihub-api-doc-viewer', () => ({
-  JavaApiClassListBuilder: class {
-    build(): [] {
-      return []
-    }
-  },
 }))
 jest.mock('@portal/routes/root/PortalPage/VersionPage/useAutoFetchInfinitePages', () => ({
   useAutoFetchInfinitePages: jest.fn(),
@@ -41,7 +38,7 @@ const change: LibraryChangeDto = {
   classId: details.classId,
   changeType: 'changed',
   severity: 'breaking',
-  details: { elementType: 'CLASS', status: 'MODIFIED' },
+  details: { elementType: 'CLASS', status: 'MODIFIED', changeTypes: ['CLASS_NOW_ABSTRACT'] },
 }
 const page: LibraryChangesDto = {
   comparison: {
@@ -60,7 +57,7 @@ let mockDetails: Pick<UseQueryResult<LibraryClassDetailsDto | null, Error>, 'dat
 let mockChanges:
   & Pick<
     UseInfiniteQueryResult<LibraryChangesDto | null, Error>,
-    'data' | 'isLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'error'
+    'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'error'
   >
   & { fetchNextPage: () => void }
 
@@ -68,7 +65,7 @@ beforeEach(() => {
   mockDetails = { data: details, isInitialLoading: false, error: null }
   mockChanges = {
     data: { pages: [page], pageParams: [0] },
-    isLoading: false,
+    isInitialLoading: false,
     isFetchingNextPage: false,
     hasNextPage: false,
     error: null,
@@ -78,11 +75,11 @@ beforeEach(() => {
 
 // Report mode uses current class details even when comparison data is unavailable or failed.
 test('builds a report from details independently of comparison loading or errors', () => {
-  mockChanges = { ...mockChanges, data: undefined, isLoading: true, error: new Error('Comparison failed') }
+  mockChanges = { ...mockChanges, data: undefined, isInitialLoading: true, error: new Error('Comparison failed') }
 
   const result = renderClass('report')
 
-  expect(result).toMatchObject({ isLoading: false, error: null, data: { raw: { class: details } } })
+  expect(result).toMatchObject({ isLoading: false, error: null, data: { hasClass: true, raw: { class: details } } })
   expect(result.data?.raw).not.toHaveProperty('changes')
   expect(result.data?.document).toEqual({
     artifacts: [{
@@ -121,6 +118,7 @@ test('keeps a removed class diff when current class details are null', () => {
 
   const result = renderClass('diff')
 
+  expect(result.data?.hasClass).toBe(true)
   expect(result.data?.raw).toEqual({ class: null, changes: [removed], nestedChanges: [] })
   expect(result.data?.document).toEqual({
     artifacts: [{
@@ -150,11 +148,25 @@ test.each([
     changeId: 'method',
     details: { elementType: 'METHOD', member: 'void read()', status: 'REMOVED' },
   }
+  const lastNestedChange: LibraryNestedClassChangeDto = {
+    classId: 'example.Reader$Sibling',
+    kind: 'interface',
+    status: 'added',
+    severity: 'non-breaking',
+  }
+  const firstNestedChanges = page.nestedChanges ?? []
   mockChanges = {
     ...mockChanges,
     hasNextPage: false,
     isFetchingNextPage: false,
-    data: { pages: [page, { ...page, changes: [lastChange] }], pageParams: [0, 1] },
+    data: {
+      pages: [page, {
+        ...page,
+        changes: [lastChange],
+        nestedChanges: [...firstNestedChanges.map(nestedChange => ({ ...nestedChange })), lastNestedChange],
+      }],
+      pageParams: [0, 1],
+    },
   }
   const result = renderClass('diff')
 
@@ -162,7 +174,14 @@ test.each([
   expect(result.data?.raw).toEqual({
     class: details,
     changes: [change, lastChange],
-    nestedChanges: page.nestedChanges,
+    nestedChanges: [...firstNestedChanges, lastNestedChange],
+  })
+  expect(result.data?.document).toMatchObject({
+    artifacts: [{
+      changes: expect.arrayContaining([
+        expect.objectContaining({ className: lastNestedChange.classId, elementType: 'INTERFACE', status: 'NEW' }),
+      ]),
+    }],
   })
 })
 

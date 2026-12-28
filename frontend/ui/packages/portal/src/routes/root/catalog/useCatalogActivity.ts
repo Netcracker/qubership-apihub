@@ -9,10 +9,9 @@ import type {
   CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-
-export const CATALOG_ACTIVITY_QUERY_KEY = 'library-activity-history-query-key'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
 export type CatalogActivityOptions = {
   catalogItemId: Key | undefined
@@ -34,12 +33,12 @@ type CatalogActivityResult = {
 type InvalidateCatalogActivity = (catalogItemId: Key) => Promise<void>
 
 export function useCatalogActivity(options: CatalogActivityOptions): CatalogActivityResult {
-  const { catalogItemId, textFilter = '', types = [], limit = 100, enabled } = options
+  const { catalogItemId, textFilter = '', types = [], limit = DEFAULT_PAGE_SIZE, enabled } = options
   const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
     CatalogActivityHistoryDto,
     Error
   >({
-    queryKey: [CATALOG_ACTIVITY_QUERY_KEY, catalogItemId, textFilter, types.join(','), limit],
+    queryKey: [...libraryQueryKey(catalogItemId), 'activity', textFilter, types.join(','), limit],
     queryFn: ({ pageParam = 0, signal }) =>
       fetchCatalogActivity({ ...options, catalogItemId: catalogItemId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
@@ -62,7 +61,7 @@ export function useCatalogActivity(options: CatalogActivityOptions): CatalogActi
 export function useInvalidateCatalogActivity(): InvalidateCatalogActivity {
   const queryClient = useQueryClient()
   return useCallback(async catalogItemId => {
-    await queryClient.invalidateQueries({ queryKey: [CATALOG_ACTIVITY_QUERY_KEY, catalogItemId] })
+    await queryClient.invalidateQueries({ queryKey: [...libraryQueryKey(catalogItemId), 'activity'] })
   }, [queryClient])
 }
 
@@ -76,10 +75,10 @@ async function fetchCatalogActivity(
     limit: { value: options.limit },
     page: { value: options.page },
   })
-  return requestJsonWithError<CatalogActivityHistoryDto>(
+  return portalRequestJson<CatalogActivityHistoryDto>(
     `/catalog/${encodeURIComponent(options.catalogItemId)}/activity?${searchParams}`,
     { method: 'GET' },
-    { basePath: LIBRARIES_API_BASE_PATH },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,
   )
 }

@@ -1,4 +1,4 @@
-import type { JavaApiClassListItem, JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
+import type { JavaApiTypeKind } from '@netcracker/qubership-apihub-api-doc-viewer'
 import {
   ANNOTATION_CHANGE_SEVERITY,
   BREAKING_CHANGE_SEVERITY,
@@ -7,19 +7,22 @@ import {
   NON_BREAKING_CHANGE_SEVERITY,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 
-import { type LibraryChangesSummaryDto, type LibraryClassKind, LibraryClassKinds } from '@portal/entities/libraries'
+import { type LibraryChangesSummaryDto, type LibraryClassKind } from '@portal/entities/libraries'
 import { CONTRACTS_PAGE } from '@portal/routes'
 import {
   getLibraryJavaClassPath,
   getLibraryVersionPath,
 } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+
+import { LIBRARY_CLASS_TYPE_KINDS } from './libraryClassPresentation'
 import { JAVA_CLASS_SEARCH_PARAM } from './useSelectedJavaClass'
+import type { LibraryClassListItem } from './libraryClassListItem'
 
 export const JAVA_TYPE_FILTER_SEARCH_PARAM = 'javaType'
 export const JAVA_DOCUMENT_SEARCH_PARAM = 'document'
 export const JAVA_CLASSES_EMPTY_MESSAGE = 'No Java types'
-export const PREVIOUS_LIBRARY_ID_SEARCH_PARAM = 'previousLibraryId'
-export const PREVIOUS_VERSION_SEARCH_PARAM = 'previousVersion'
+const PREVIOUS_LIBRARY_ID_SEARCH_PARAM = 'previousLibraryId'
+const PREVIOUS_VERSION_SEARCH_PARAM = 'previousVersion'
 
 export const JAVA_CHANGE_SEVERITIES: ReadonlySet<ChangeSeverity> = new Set([
   BREAKING_CHANGE_SEVERITY,
@@ -51,14 +54,6 @@ export const JAVA_TYPE_FILTER_OPTIONS: readonly JavaTypeFilterValue[] = [
   'RECORD',
 ]
 
-const JAVA_TYPE_TO_LIBRARY_CLASS_KIND: Record<JavaTypeFilterValue, LibraryClassKind> = {
-  CLASS: LibraryClassKinds.CLASS,
-  INTERFACE: LibraryClassKinds.INTERFACE,
-  ENUM: LibraryClassKinds.ENUM,
-  ANNOTATION: LibraryClassKinds.ANNOTATION,
-  RECORD: LibraryClassKinds.RECORD,
-}
-
 export const NO_JAVA_CHANGES: JavaChangesSummary = {
   [BREAKING_CHANGE_SEVERITY]: 0,
   [NON_BREAKING_CHANGE_SEVERITY]: 0,
@@ -75,7 +70,7 @@ export function parseJavaTypeFilter(raw: string | null): JavaTypeFilterValue | u
   return JAVA_TYPE_FILTER_OPTIONS.find(option => option === raw)
 }
 
-export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCounts'], separator: string): string {
+export function formatMemberCounts(counts: LibraryClassListItem['memberKindCounts'], separator: string): string {
   const parts = MEMBER_KIND_TITLES
     .filter(([kind]) => counts[kind] > 0)
     .map(([kind, one, many]) => `${counts[kind]} ${counts[kind] === 1 ? one : many}`)
@@ -83,14 +78,16 @@ export function formatMemberCounts(counts: JavaApiClassListItem['memberKindCount
 }
 
 export function toLibraryClassKinds(javaType: JavaTypeFilterValue | undefined): LibraryClassKind[] | undefined {
-  return javaType ? [JAVA_TYPE_TO_LIBRARY_CLASS_KIND[javaType]] : undefined
+  const kind = (Object.keys(LIBRARY_CLASS_TYPE_KINDS) as LibraryClassKind[])
+    .find(kind => LIBRARY_CLASS_TYPE_KINDS[kind] === javaType)
+  return kind ? [kind] : undefined
 }
 
 export function filterJavaClasses(
-  classes: ReadonlyArray<JavaApiClassListItem>,
+  classes: ReadonlyArray<LibraryClassListItem>,
   searchValue: string,
   javaType: JavaTypeFilterValue | undefined,
-): JavaApiClassListItem[] {
+): LibraryClassListItem[] {
   const phrase = searchValue.trim().toLowerCase().replaceAll('$', '.')
   // people type `Outer.Inner`, the binary name is `org.example.Outer$Inner`; normalize both sides
   return classes.filter(({ className, typeKind }) =>
@@ -100,7 +97,7 @@ export function filterJavaClasses(
 }
 
 export function isJavaReferenceTargetHidden(
-  target: JavaApiClassListItem | undefined,
+  target: LibraryClassListItem | undefined,
   searchValue: string,
   javaType: JavaTypeFilterValue | undefined,
 ): boolean {
@@ -113,6 +110,7 @@ export function getJavaReferenceLink(
   className: string,
   javaType?: JavaTypeFilterValue,
   targetTypeKind?: JavaApiTypeKind,
+  previous?: PreviousLibraryVersion,
 ): { pathname: string; search: string } {
   const query = new URLSearchParams({ [JAVA_CLASS_SEARCH_PARAM]: className })
   // Keep the type filter only when it matches the target or when target kind is unknown.
@@ -120,6 +118,7 @@ export function getJavaReferenceLink(
   if (javaType && (!targetTypeKind || targetTypeKind === javaType)) {
     query.set(JAVA_TYPE_FILTER_SEARCH_PARAM, javaType)
   }
+  setPreviousLibraryVersion(query, previous)
   return {
     pathname: getLibraryVersionPath(libraryId, versionId, CONTRACTS_PAGE),
     search: `?${query}`,

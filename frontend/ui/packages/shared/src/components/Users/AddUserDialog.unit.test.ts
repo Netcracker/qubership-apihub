@@ -1,3 +1,4 @@
+import { Button } from '@mui/material'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -5,6 +6,11 @@ import { DialogForm, type DialogFormProps } from '../DialogForm'
 import { AddUserPopup } from './AddUserDialog'
 import type { Role } from '../../types/roles'
 import { EMPTY_USER, type User } from '../../types/user'
+
+jest.mock('@mui/material', () => ({
+  ...jest.requireActual('@mui/material'),
+  Button: jest.fn(() => null),
+}))
 
 jest.mock('react-hook-form', () => ({
   Controller: () => null,
@@ -26,6 +32,8 @@ const user: User = { ...EMPTY_USER, key: 'user', name: 'Reader' }
 const role: Role = { key: 'viewer', role: 'Viewer', permissions: [] }
 let mockSelection: { users: User[]; roles: Role[] }
 
+beforeEach(() => jest.clearAllMocks())
+
 // Submission requires at least one user and one role; only a valid selection confirms and closes the dialog.
 test.each([
   { name: 'blocks submission without users', users: [], roles: [role], valid: false },
@@ -36,7 +44,7 @@ test.each([
   mockSelection = { users: users, roles: roles }
   const onConfirm = jest.fn()
   const setOpen = jest.fn()
-  const markup = renderToStaticMarkup(createElement(AddUserPopup, {
+  renderToStaticMarkup(createElement(AddUserPopup, {
     open: true,
     setOpen: setOpen,
     users: [user],
@@ -56,5 +64,7 @@ test.each([
     expect(onConfirm).not.toHaveBeenCalled()
     expect(setOpen).not.toHaveBeenCalled()
   }
-  expect(/<button[^>]*disabled=""[^>]*data-testid="AddButton"/.test(markup)).toBe(!valid)
+  const addButton = jest.mocked(Button).mock.calls.map(([props]) => props).find(props =>
+    Reflect.get(props, 'data-testid') === 'AddButton')
+  expect(addButton).toMatchObject({ disabled: !valid })
 })

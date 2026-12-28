@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Link,
   Skeleton,
@@ -53,7 +54,7 @@ import { useSuperAdminCheck } from '@netcracker/qubership-apihub-ui-shared/hooks
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
-import { useLibraries } from '../useLibraries'
+import { usePagedLibraries } from '../useLibraries'
 import { usePackage } from '../usePackage'
 import { LibraryRows } from './LibraryRows'
 
@@ -92,7 +93,18 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, dashboards, groups: libraryGroups, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const {
+    libraries,
+    dashboards,
+    groups: libraryGroups,
+    isLoading: isLibrariesLoading,
+    error: librariesError,
+    groupsError,
+    hasNextPage: hasNextLibraryPage,
+    isFetching: isFetchingLibraries,
+    fetchNextPage: fetchNextLibraryPage,
+    refetch: refetchLibraries,
+  } = usePagedLibraries({
     parentPackageId: rootPackageKey,
     includeDescendants: true,
     textFilter: textFilter,
@@ -113,6 +125,9 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
 
   const ref = useRef<HTMLTableRowElement>(null)
   useIntersectionObserver(ref, fetchingNextPage, hasNextPage, fetchNextPage)
+  const libraryPageRef = useRef<HTMLTableRowElement>(null)
+  const canLoadMoreLibraries = hasNextLibraryPage && !librariesError
+  useIntersectionObserver(libraryPageRef, isFetchingLibraries, canLoadMoreLibraries, fetchNextLibraryPage)
 
   const [containerWidth, setContainerWidth] = useState(DEFAULT_CONTAINER_WIDTH)
   const [columnSizingInfo, setColumnSizingInfo] = useState<ColumnSizingInfoState>()
@@ -291,7 +306,7 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
 
   return (
     <Placeholder
-      invisible={isLoading || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards) || !!librariesError}
+      invisible={isLoading || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards) || !!librariesError || !!groupsError}
       area={CONTENT_PLACEHOLDER_AREA}
       message={textFilter ? NO_SEARCH_RESULTS : 'No packages'}
     >
@@ -322,6 +337,13 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
             ))}
           </TableHead>
           <TableBody>
+            {groupsError && (
+              <TableRow>
+                <TableCell colSpan={getHeaderGroups()[0].headers.length}>
+                  <Alert severity="warning">Group names could not be loaded. {groupsError.message}</Alert>
+                </TableCell>
+              </TableRow>
+            )}
             {getRowModel().rows.map(row => (
               <TableRow key={row.id}>
                 {row.getVisibleCells().map((cell) => (
@@ -339,8 +361,10 @@ export const PackagesTable: FC<PackagesTableProps> = memo(({ rootPackageKey, pac
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
+              onRetry={isFetchingLibraries ? undefined : hasNextLibraryPage ? fetchNextLibraryPage : refetchLibraries}
               parents={rootPackage ? [rootPackage, ...libraryGroups] : libraryGroups}
             />
+            {canLoadMoreLibraries && <RowSkeleton refObject={libraryPageRef}/>}
             {hasNextPage && <RowSkeleton refObject={ref}/>}
             {isLoading && <TableSkeleton/>}
           </TableBody>

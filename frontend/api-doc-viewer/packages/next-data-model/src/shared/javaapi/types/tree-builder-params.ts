@@ -7,9 +7,3 @@ export type JavaApiTreeBuilderParams = {
   classKey: ClassKey
   logger?: BuildingServiceLogger
 }
-
-export type JavaApiClassListBuilderParams = {
-  // jdiff document (`api-report` or `api-diff` mode)
-  source: unknown
-  logger?: BuildingServiceLogger
-}

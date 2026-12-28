@@ -8,6 +8,7 @@ import { OpenApiOverview } from './OpenApiOverview'
 import {
   useSelectedSubPage,
 } from '@portal/routes/root/PortalPage/VersionPage/VersionDocumentsSubPage/SelectedSubPageProvider'
+import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'
 
 export type OpenApiViewerProps = {
   value: Document
@@ -24,6 +25,7 @@ export const OpenApiViewer: FC<OpenApiViewerProps> = memo<OpenApiViewerProps>(({
   },
 }) => {
   const selectedSubPage = useSelectedSubPage()
+  const [packageKey, versionKey] = usePackageParamsWithRef()
 
   return (
     <Box
@@ -42,6 +44,9 @@ export const OpenApiViewer: FC<OpenApiViewerProps> = memo<OpenApiViewerProps>(({
       )}
       {selectedSubPage === OPERATIONS_SUB_PAGE && (
         <OpenApiTableTree
+          // Documents from different packages in a dashboard can share a slug.
+          // Serialize the tuple so delimiters within a field cannot make distinct documents share a key.
+          key={JSON.stringify([packageKey, versionKey, slug])}
           documentSlug={slug}
           operations={operations}
         />

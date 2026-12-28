@@ -1,9 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
-import { requestJsonWithError, requestVoidWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-import { CATALOG_ACTIVITY_QUERY_KEY } from '../../catalog/useCatalogActivity'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 import { useInvalidateLibraries } from '../../useLibraries'
 import { getDashboardApiPath, parseDashboardVersion } from '../dashboardPaths'
 
@@ -30,15 +29,15 @@ export async function writeRevision(id: string, pin: string, patch?: Patch): Pro
     throw new Error('Select an exact revision.')
   }
   const path = getDashboardApiPath(id, pin)
-  const options = { basePath: LIBRARIES_API_BASE_PATH }
+  const options = { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }
   if (patch) {
-    await requestJsonWithError<DashboardVersionDto>(path, {
+    await portalRequestJson<DashboardVersionDto>(path, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     }, options)
   } else {
-    await requestVoidWithError(path, { method: 'DELETE' }, options)
+    await portalRequestVoid(path, { method: 'DELETE' }, options)
   }
 }
 
@@ -60,7 +59,7 @@ export function useDashboardRevisionMutations(
     onSettled: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['library-dashboard', id] }),
-        client.invalidateQueries({ queryKey: [CATALOG_ACTIVITY_QUERY_KEY, id] }),
+        client.invalidateQueries({ queryKey: [...libraryQueryKey(id), 'activity'] }),
         invalidateLibraries(),
       ])
     },

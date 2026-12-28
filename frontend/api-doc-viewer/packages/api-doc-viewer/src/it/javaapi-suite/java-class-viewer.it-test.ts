@@ -28,6 +28,12 @@ const STORY_IDS: string[] = [
   'diff-annotation-change',
   'record-with-components',
   'annotation-with-elements',
+  'class-referencing-record',
+  'diff-added-class',
+  'diff-enum-and-field-changes',
+  'diff-interface-with-nested-change',
+  'diff-nested-class-root',
+  'diff-class-with-metadata-no-heading',
 ]
 
 beforeEach(async () => {

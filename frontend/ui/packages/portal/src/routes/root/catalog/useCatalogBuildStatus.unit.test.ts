@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { portalRequestJson } from '@portal/utils/requests'
 import { useCatalogBuildStatus } from './useCatalogBuildStatus'
 
 const mockQuery = jest.fn<object, [BuildQuery]>(() => ({}))
@@ -13,7 +13,10 @@ type BuildQuery = {
 }
 
 jest.mock('@tanstack/react-query', () => ({ useQuery: (query: BuildQuery) => mockQuery(query) }))
-jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
+jest.mock('@portal/utils/requests', () => ({
+  ...jest.requireActual('@portal/utils/requests'),
+  portalRequestJson: jest.fn(),
+}))
 
 function getBuildQuery(id: string, buildId?: string): BuildQuery {
   renderToStaticMarkup(createElement(() => {
@@ -31,7 +34,7 @@ test.each([['', 'b', false], ['d', undefined, false], ['d', 'b', true]] as const
 )
 
 test('rejects status data for a different build', async () => {
-  jest.mocked(requestJsonWithError).mockResolvedValueOnce({ buildId: 'other' })
+  jest.mocked(portalRequestJson).mockResolvedValueOnce({ buildId: 'other' })
   const { queryFn } = getBuildQuery('d', 'b')
   await expect(queryFn({ signal: new AbortController().signal })).rejects.toThrow('Unexpected build ID.')
 })

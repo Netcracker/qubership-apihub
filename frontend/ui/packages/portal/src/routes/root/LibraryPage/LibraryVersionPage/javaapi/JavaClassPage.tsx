@@ -1,9 +1,10 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { Alert, Box, IconButton, Link, Skeleton, styled, Typography } from '@mui/material'
 import { type FC, useCallback, useMemo } from 'react'
-import { createPath, generatePath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
+import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
+import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
+import { type ClassKey, type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -17,14 +18,15 @@ import {
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
-import { API_CHANGES_PAGE, LIBRARY_PAGE_PATH_PATTERN } from '@portal/routes'
+import { API_CHANGES_PAGE } from '@portal/routes'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
 import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
-import { getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+import { getLibraryPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
 import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { useSpecViewMode } from '@portal/routes/root/PortalPage/VersionPage/DocumentPreviewPage/useSpecViewMode'
 import { useLibrary } from '@portal/routes/root/useLibrary'
+
 import {
   getJavaClassPageLink,
   getJavaReferenceLink,
@@ -38,7 +40,7 @@ import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkB
 
 type JavaClassCompareBodyProps = ReturnType<typeof useLibraryJavaClass> & {
   viewMode: SpecViewMode
-  classKey: { className: string }
+  classKey: ClassKey
   navigationLinkBuilder: ReturnType<typeof useJavaClassNavigationLinkBuilder>
 }
 
@@ -46,7 +48,8 @@ export const JavaClassPage: FC = () => {
   const { libraryId = '', versionId = '', className = '' } = useParams()
   const [query] = useSearchParams()
   if (query.get(JAVA_DOCUMENT_SEARCH_PARAM) !== 'diff') {
-    return <Navigate replace to={getJavaReferenceLink(libraryId, versionId, className)} />
+    const previous = getPreviousLibraryVersion(query)
+    return <Navigate replace to={getJavaReferenceLink(libraryId, versionId, className, undefined, undefined, previous)} />
   }
   return <JavaClassComparePage />
 }
@@ -57,12 +60,12 @@ const JavaClassComparePage: FC = () => {
   const [query] = useSearchParams()
   const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(query)
   const { library, isLoading: isLibraryLoading, error: libraryError } = useLibrary(libraryId)
+  useDocumentTitle([className, library?.name, versionId])
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
   const { data, isLoading, error } = useLibraryJavaClass(libraryId, versionId, className, 'diff', {
     previousLibraryId,
     previousVersion,
   })
-  const javaClass = data?.javaClass
   const classKey = useMemo(() => ({ className }), [className])
   const rawData = data?.raw
   const [viewMode, setViewMode] = useSpecViewMode(DOC_SPEC_VIEW_MODE)
@@ -110,7 +113,7 @@ const JavaClassComparePage: FC = () => {
         <Toolbar
           breadcrumbs={
             <LibraryBreadcrumbs library={library}>
-              <Link component={NavLink} to={generatePath(LIBRARY_PAGE_PATH_PATTERN, { libraryId })}>
+              <Link component={NavLink} to={getLibraryPath(libraryId)}>
                 {library.name}
               </Link>
               <Link component={NavLink} to={getLibraryVersionPath(libraryId, versionId)}>{versionId}</Link>
@@ -130,7 +133,7 @@ const JavaClassComparePage: FC = () => {
               />
             </ToolbarHeaderRow>
           }
-          action={!isLoading && !error && !!javaClass && (
+          action={!isLoading && !error && data && (
             <JavaClassViewModeToggler mode={viewMode} onChange={setViewMode} />
           )}
         />
@@ -169,11 +172,17 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
   if (!data) {
     return <Alert severity="info">Class details are not available for this version yet</Alert>
   }
-  if (!data.javaClass) {
-    return <Alert severity="info">Java type not found.</Alert>
-  }
   if (viewMode === RAW_SPEC_VIEW_MODE) {
     return <JsonRawSpecView data={data.raw} />
+  }
+  if (!data.hasClass) {
+    const { class: details, changes, nestedChanges } = data.raw
+    const nestedOnly = details === null && !changes?.length && !!nestedChanges?.length
+    return (
+      <Alert severity="info">
+        {nestedOnly ? 'Only nested-class changes are available for this type.' : 'Java type not found.'}
+      </Alert>
+    )
   }
   return (
     <ViewerBox>

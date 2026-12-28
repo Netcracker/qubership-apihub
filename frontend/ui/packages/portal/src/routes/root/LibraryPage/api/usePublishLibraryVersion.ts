@@ -3,17 +3,15 @@ import { useMutation, type UseQueryResult } from '@tanstack/react-query'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
-import { useCatalogBuildStatus } from '../../catalog/useCatalogBuildStatus'
 import {
   type LibraryBuildStatusDto,
   LibraryErrorCodes,
   type LibraryVersionImportDto,
   type LibraryVersionImportResponseDto,
 } from '@portal/entities/libraries'
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
-import { LIBRARIES_API_BASE_PATH } from '@portal/utils/requests'
-
-export const LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY = 'library-version-publication-status'
+import { useCatalogBuildStatus } from '@portal/routes/root/catalog/useCatalogBuildStatus'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
 type PublishLibraryVersion = (value: LibraryVersionImportDto) => void
 
@@ -26,7 +24,7 @@ type PublishLibraryVersionResult = {
 }
 
 export function usePublishLibraryVersion(libraryId: Key): PublishLibraryVersionResult {
-  const { mutate, data, isLoading, isSuccess, error } = useMutation<
+  const { mutate, reset, data, isLoading, isSuccess, error } = useMutation<
     LibraryVersionImportResponseDto,
     Error,
     LibraryVersionImportDto
@@ -35,7 +33,10 @@ export function usePublishLibraryVersion(libraryId: Key): PublishLibraryVersionR
   })
 
   return {
-    publishVersion: mutate,
+    publishVersion: value => {
+      reset()
+      mutate(value)
+    },
     buildId: data?.buildId,
     isPublishStarting: isLoading,
     isPublishStartedSuccessfully: isSuccess,
@@ -47,7 +48,7 @@ export function useLibraryBuildStatus(
   libraryId: Key,
   buildId: string | undefined,
 ): UseQueryResult<LibraryBuildStatusDto, Error> {
-  return useCatalogBuildStatus(libraryId, buildId, LIBRARY_VERSION_PUBLICATION_STATUS_QUERY_KEY, build => {
+  return useCatalogBuildStatus(libraryId, buildId, [...libraryQueryKey(libraryId), 'publication'], build => {
     if (build.buildType === 'publish-dashboard' || build.libraryId !== libraryId) {
       throw new Error('Unexpected library build.')
     }
@@ -62,14 +63,14 @@ async function publishLibraryVersion(
   value: LibraryVersionImportDto,
 ): Promise<LibraryVersionImportResponseDto> {
   try {
-    return await requestJsonWithError<LibraryVersionImportResponseDto>(
+    return await portalRequestJson<LibraryVersionImportResponseDto>(
       `/libraries/${encodeURIComponent(libraryId)}/versions`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(value),
       },
-      { basePath: LIBRARIES_API_BASE_PATH },
+      { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     )
   } catch (error) {
     if (

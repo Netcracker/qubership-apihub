@@ -52,9 +52,9 @@ export const CatalogActivityList: FC<
             hasFilters={!!textFilter || types.length > 0}
             isLoading={isLoading}
           >
-            {knownActivities.map((activity, index) => (
+            {knownActivities.map(activity => (
               <ActivityListItemContent
-                key={`${activity.date}-${activity.eventType}-${index}`}
+                key={JSON.stringify([activity.date, activity.eventType, activity.principal.id, activity.params])}
                 date={activity.date}
                 principal={{ ...activity.principal, name: activity.principal.name ?? activity.principal.id }}
                 message={activity.message}

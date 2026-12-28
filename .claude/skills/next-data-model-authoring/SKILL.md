@@ -101,6 +101,26 @@ or crawl wiring.
 Do not reshape JSO builders to this inheritance model unless the task explicitly
 requires that change.
 
+### Java API direct tree
+
+`building-service/javaapi/tree/builder.ts` defines `JavaApiTreeBuilder` for jdiff reports and diffs.
+It creates class, section, and member nodes directly without json-crawl or a `WithDiffs` subclass.
+`building-service/javaapi/shared/javaapi-spec-transformer.ts` defines `JavaApiSpecTransformer`.
+It validates and normalizes each wire row during one indexing pass, then prepares the selected class.
+`model/javaapi/tree/property-row-diffs.ts` defines `JavaApiRowDiffs` to read color, severity, and
+change-information visibility from normalized compatibility.
+
+An `UNCHANGED` row with no change codes has no severity. A `MODIFIED` type row with no member, change codes,
+or details has no severity at the root, while a nested summary can retain its explicit severity. Other
+reportable rows honor explicit severity. The fallback checks the breaking flag, then annotation-only codes,
+then assigns non-breaking severity.
+
+`shared/javaapi/guards/jdiff.ts` contains type guards for status, severity, type kind, and modifiers.
+`JdiffChanges` reads the wire rows. `JavaTypeNames` interprets binary and display names.
+`JavaMemberSignatures` parses field and executable signatures, and `JavaTypeReferences` builds the
+binary-name and alias lookup from rows and explicit references. These helpers live in `shared/javaapi/`.
+See `docs/design/javaapi/architecture/data-model.md`.
+
 ### Preferred inheritance (non-JSO)
 
 | Role | Class | Extends |
@@ -549,7 +569,7 @@ resolving **constraint rows** (`validationRowDiffs`, `validationRowValueDiffs`,
 `validationRowColorizingDiffs`) — especially **value range** with OAS 3.0/3.1 bound dialects —
 also read the implementation reference:
 
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md`
+`json-schema/json-schema-validation-rows.md` in the `next-data-model-authoring` skill
 
 Fix diff metadata in `kind-property.ts` and `value-range-diff-side-display.ts`; do not patch viewer
 components to compensate.
@@ -575,12 +595,12 @@ components to compensate.
   type-group order after combining — concatenation alone flips group order between a type change
   and its reverse (`string→number` vs `number→string`).
 
-Full detail: `agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md`.
+Full detail: `json-schema/json-schema-validation-rows.md` in the `next-data-model-authoring` skill.
 
 **Meta flags and parent `required`** (design: `docs/design/json-schema/features/meta-flags-and-required.md`):
 `resolveRequiredMetaDiff` in `kind-property.ts` reads parent crawl fragments — not picked
 `parent.value().required`. See
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md`.
+`json-schema/json-schema-meta-flags-and-required.md` in the `next-data-model-authoring` skill.
 Unit tests: `json-schema-meta-flag-diffs.test.ts` (include OAS-normalized merge cases for Storybook parity).
 
 **Nesting-indicator row diffs** (design: `docs/design/json-schema/features/nesting-indicator-row-diffs.md`,
@@ -589,7 +609,7 @@ shared rule: `docs/design/shared/features/section-header-colorizing.md`):
 (`aggregateByDescendantDiffs` override) covers whole-node add/remove (including inherited
 parent/container) and uniform-children add/remove for the row `SchemaNodeViewer` renders above a
 node's children list. See
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md`.
+`json-schema/json-schema-nesting-indicator-row-diffs.md` in the `next-data-model-authoring` skill.
 
 **Node key rename** (design: `docs/design/json-schema/features/node-key-rename.md`):
 a `rename` diff on a property (parent's `properties` diff record, keyed by the after key,
@@ -600,7 +620,7 @@ The title shows `JsonSchemaRowDiffs.PropertyName.resolveSideText` per side; the 
 still aggregated. The rename sits under `NODE_LEVEL_DIFF_KEY` but is **not** a whole-node change:
 "whole node changed" consumers (description row, severities, `required` tag) must use
 `JsonSchemaRowDiffs.NodeLevel.takeWholeNodeDiff`, never the raw key. See
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-node-key-rename.md`.
+`json-schema/json-schema-node-key-rename.md` in the `next-data-model-authoring` skill.
 Unit tests: `json-schema-property-rename-diffs.test.ts`.
 
 ## Security card content changes (hiding unchanged nodes)
@@ -698,7 +718,8 @@ Design: `docs/design/openapi/features/diffs.md`, `entities/security.md`. Accesso
   Separator rows, card frame rows, block-edge tones and the planner (`LayoutPlanner`, `BlockEdges`,
   `LayoutSpacingConfig<TLevel>` / `DEFAULT_LAYOUT_SPACING_CONFIG`; per API type its levels, config
   extension and `<Spec>BlockEdges extends BlockEdges`, e.g. `OpenApiBlockEdges`, `SecurityBlockEdges`
-  in `model/security/block-edges.ts`) are pure model code over the built tree and the view state passed in (selected nodes, `expanded`). Tones come from
+  in `model/security/block-edges.ts`) are pure model code over the built tree and the view state passed in
+  (selected nodes, `expanded`). Tones come from
   the same `OpenApiRowDiffs` accessors that paint the rows; next to a nested JSON Schema / JSO viewer
   only the owning block's whole add / remove counts. Design: `docs/design/openapi/features/block-separators.md`.
 - **Integer-like object keys enumerate first.** JS lists `200`, `500` before `2XX`, `default` no matter

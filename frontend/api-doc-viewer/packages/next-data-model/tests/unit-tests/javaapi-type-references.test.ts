@@ -1,9 +1,18 @@
 import { JavaApiTreeBuilder } from '../../src/building-service/javaapi/tree/builder'
-import { collectJavaApiClassNames } from '../../src/shared/javaapi/class-names'
-import { collectJavaApiTypeReferences } from '../../src/shared/javaapi/type-references'
+import { JavaTypeReferences } from '../../src/shared/javaapi/type-references'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API type references', () => {
+  it('ignores empty and whitespace-only class names when collecting class names', () => {
+    const source = javaApiDocument(
+      javaApiElement(''),
+      javaApiElement(' \t '),
+      javaApiElement('example.Valid'),
+    )
+
+    expect(JavaTypeReferences.collectJavaApiClassNames(source)).toEqual(new Set(['example.Valid']))
+  })
+
   // Invalid documents and malformed collections yield an empty type registry.
   it.each([
     ['a missing document', undefined],
@@ -15,7 +24,7 @@ describe('Java API type references', () => {
     ['malformed collections', { artifacts: {}, typeRefs: {} }],
   ])(
     'returns an empty registry for %s', (_label, source) => {
-      expect(collectJavaApiTypeReferences(source)).toEqual(new Map())
+      expect(JavaTypeReferences.collectJavaApiTypeReferences(source)).toEqual(new Map())
     },
   )
 
@@ -30,7 +39,7 @@ describe('Java API type references', () => {
       }, { changes: [javaApiElement('example.Other', { elementType: 'ENUM' })] }],
     }
 
-    expect([...collectJavaApiTypeReferences(source)]).toEqual([
+    expect([...JavaTypeReferences.collectJavaApiTypeReferences(source)]).toEqual([
       ['example.Type', { qualifiedName: 'example.Type', className: 'example.Type', typeKind: 'INTERFACE' }],
       ['example.Members', { qualifiedName: 'example.Members', className: 'example.Members' }],
       ['example.Other', { qualifiedName: 'example.Other', className: 'example.Other', typeKind: 'ENUM' }],
@@ -42,7 +51,7 @@ describe('Java API type references', () => {
     'indexes a local %s reference by both binary and canonical names', typeKind => {
       const reference = { qualifiedName: 'example.Outer.Inner', className: 'example.Outer$Inner', typeKind }
 
-      expect([...collectJavaApiTypeReferences({ typeRefs: [reference] })]).toEqual([
+      expect([...JavaTypeReferences.collectJavaApiTypeReferences({ typeRefs: [reference] })]).toEqual([
         [reference.className, reference],
         [reference.qualifiedName, reference],
       ])
@@ -51,7 +60,7 @@ describe('Java API type references', () => {
 
   // Invalid optional metadata is discarded without removing an otherwise valid reference.
   it('keeps local and external references without inventing optional metadata', () => {
-    expect([...collectJavaApiTypeReferences({ typeRefs: [
+    expect([...JavaTypeReferences.collectJavaApiTypeReferences({ typeRefs: [
       { qualifiedName: 'example.Local', className: 'example.Local' },
       { qualifiedName: 'java.lang.String', typeKind: 'CLASS' },
       { qualifiedName: 'java.lang.Number', className: ' ', typeKind: 'invalid' },
@@ -78,7 +87,7 @@ describe('Java API type references', () => {
       ],
     }
 
-    expect([...collectJavaApiTypeReferences(source).values()]).toEqual([
+    expect([...JavaTypeReferences.collectJavaApiTypeReferences(source).values()]).toEqual([
       { qualifiedName: 'example.Type', className: 'example.Type', typeKind: 'ENUM' },
       { qualifiedName: 'example.Members', className: 'example.Members', typeKind: 'INTERFACE' },
     ])
@@ -92,7 +101,7 @@ describe('Java API type references', () => {
       { qualifiedName: 'example.Local', typeKind: 'CLASS' },
     ] }
 
-    expect([...collectJavaApiTypeReferences(source).values()]).toEqual([
+    expect([...JavaTypeReferences.collectJavaApiTypeReferences(source).values()]).toEqual([
       { qualifiedName: 'example.Local', className: 'example.Local', typeKind: 'ANNOTATION' },
     ])
   })
@@ -107,7 +116,7 @@ describe('Java API type references', () => {
         { qualifiedName: 'example.Outer.Inner', className: 'example.Outer$Inner' },
       ],
     }
-    const references = collectJavaApiTypeReferences(source)
+    const references = JavaTypeReferences.collectJavaApiTypeReferences(source)
 
     expect(references.get('example.Local')).toEqual({
       qualifiedName: 'example.Local', className: 'example.Local', typeKind: 'INTERFACE',
@@ -119,7 +128,7 @@ describe('Java API type references', () => {
 
   // Linking a canonical reference to a binary name applies the real row kind to both aliases.
   it('uses the type row kind when linking a canonical reference to its binary name', () => {
-    const references = collectJavaApiTypeReferences({
+    const references = JavaTypeReferences.collectJavaApiTypeReferences({
       ...javaApiDocument(javaApiElement('a.Outer$Inner', { elementType: 'ENUM' })),
       typeRefs: [
         { qualifiedName: 'a.Outer.Inner', typeKind: 'INTERFACE' },
@@ -136,7 +145,7 @@ describe('Java API type references', () => {
   // Updating either alias updates the shared entry while preserving its canonical qualified name.
   it.each(['a.Outer.Inner', 'a.Outer$Inner'])(
     'upgrades both aliases and retains the canonical name when a later reference uses %s', qualifiedName => {
-      const references = collectJavaApiTypeReferences({ typeRefs: [
+      const references = JavaTypeReferences.collectJavaApiTypeReferences({ typeRefs: [
         { qualifiedName: 'a.Outer.Inner', className: 'a.Outer$Inner' },
         {
           qualifiedName,
@@ -159,7 +168,7 @@ describe('Java API type references', () => {
       typeRefs: [{ qualifiedName: 'example.Outer$Helper', className: 'example.Outer$Helper', typeKind: 'CLASS' }],
     }
 
-    expect(collectJavaApiClassNames(source)).toEqual(new Set(['example.Outer']))
+    expect(JavaTypeReferences.collectJavaApiClassNames(source)).toEqual(new Set(['example.Outer']))
     const root = new JavaApiTreeBuilder({ source, classKey: { className: 'example.Outer' } }).build().root
     expect(root).not.toBeNull()
     expect(root?.childrenNodes().map(node => node.value().section)).not.toContain('nested-classes')

@@ -1,17 +1,22 @@
-import { cn } from '@apihub/utils/common/cn'
-import { buildJavaApiRowDiff, javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
+import { type FC, Fragment, memo, useCallback, useMemo } from 'react'
+
+import { JavaApiRowDiffs } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/tree/property-row-diffs'
 import {
   JavaApiMemberKinds,
   JavaApiTypeKinds,
 } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/tree/node-value'
-import { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
-import { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
-import { FC, Fragment, useCallback, useMemo } from 'react'
+import type { JavaApiTreeNode } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/aliases'
+import type { JavaApiTreeNodeKinds } from '@netcracker/qubership-apihub-next-data-model/model/javaapi/types/node-kind'
+import { JavaTypeNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-names'
+
+import { cn } from '@apihub/utils/common/cn'
+import { javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
 import { DiffFloatingBadgeWrapper } from '../shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper'
+import { SubheaderValue } from '../shared-components/SubheaderValue/SubheaderValue'
 import { TextValueVariant } from '../shared-components/TextValue/types'
 import { TitleRow } from '../shared-components/TitleRow/TitleRow'
 import { type TitleRowProps, TitleRowUsage } from '../shared-components/TitleRow/types'
-import { ATTRIBUTE_PRECEDED_BY, WithPrecededByProps } from '../shared-components/WithPrecededByProps'
+import { ATTRIBUTE_PRECEDED_BY, type WithPrecededByProps } from '../shared-components/WithPrecededByProps'
 import { ChangeInfoRows } from './ChangeInfoRows'
 import { JavaElementIcon } from './JavaElementIcon'
 import { JavaElementMetadata } from './JavaElementMetadata'
@@ -21,7 +26,7 @@ type MemberNodeViewerProps = WithPrecededByProps & {
   node: JavaApiTreeNode<typeof JavaApiTreeNodeKinds.MEMBER>
 }
 
-export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
+export const MemberNodeViewer: FC<MemberNodeViewerProps> = memo((props) => {
   const {
     node,
     [ATTRIBUTE_PRECEDED_BY]: precededBy,
@@ -44,7 +49,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
       ? typeKind ?? JavaApiTypeKinds.CLASS
       : memberKind
     return (
-      <div className={cn('java-member-title flex flex-row items-center')} title={signature.replaceAll('$', '.')}>
+      <div className={cn('java-member-title flex flex-row items-center')} title={JavaTypeNames.toJavaCanonicalTypeName(signature)}>
         <JavaElementIcon kind={iconKind} />
         <span className={cn('java-member-signature')}>
           {className
@@ -70,9 +75,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
             <>
               <span className={cn('mr-2')} />
               <wbr />
-              <span className={cn('title-row-subheader-value subheader text')}>
-                <TypeReference type={type} />
-              </span>
+              <SubheaderValue isVisible value={<TypeReference type={type} />} />
             </>
           )}
         </span>
@@ -81,7 +84,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
   }, [value])
 
   // a changed element is highlighted like a DDL column: background by action, left line by severity
-  const rowDiff = useMemo(() => buildJavaApiRowDiff(node), [node])
+  const rowDiff = useMemo(() => JavaApiRowDiffs.takeRowDiff(node), [node])
 
   if (!value) {
     return null
@@ -91,7 +94,7 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
     <DiffFloatingBadgeWrapper diffType={rowDiff?.diffType} diffTypeCause={undefined}>
       <div
         data-testid="java-member-node-viewer"
-        className={cn(`java-member-node-viewer flex flex-col property-table-entry w-full ${backgroundClass}`.trim())}
+        className={cn('java-member-node-viewer flex flex-col property-table-entry w-full', backgroundClass)}
       >
         <TitleRow
           data-precededby={precededBy}
@@ -106,4 +109,4 @@ export const MemberNodeViewer: FC<MemberNodeViewerProps> = (props) => {
       </div>
     </DiffFloatingBadgeWrapper>
   )
-}
+})

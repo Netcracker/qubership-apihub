@@ -1,8 +1,8 @@
-import { parseJavaExecutableSignature, parseJavaFieldSignature } from '../../src/shared/javaapi/member-signatures'
+import { JavaMemberSignatures } from '../../src/shared/javaapi/member-signatures'
 
 describe('Java field signatures', () => {
   it('separates the field type and name', () => {
-    expect(parseJavaFieldSignature('int count')).toEqual({ type: 'int', name: 'count' })
+    expect(JavaMemberSignatures.parseJavaFieldSignature('int count')).toEqual({ type: 'int', name: 'count' })
   })
 })
 
@@ -15,12 +15,12 @@ describe('Java executable signatures', () => {
     ['void clear(', 'void', 'clear', []],
     ['void clear)(int', 'void', 'clear)', ['int']],
   ])('parses an incomplete declaration %s without truncating it', (signature, returnType, name, parameterTypes) => {
-    expect(parseJavaExecutableSignature(signature)).toEqual({ returnType, name, parameterTypes })
+    expect(JavaMemberSignatures.parseJavaExecutableSignature(signature)).toEqual({ returnType, name, parameterTypes })
   })
 
   // Erased signatures preserve array suffixes and binary names for nested classes.
   it('preserves array and nested class types in a method with two parameters', () => {
-    expect(parseJavaExecutableSignature('example.Mode$Entry[] entries(java.lang.String[], int)')).toEqual({
+    expect(JavaMemberSignatures.parseJavaExecutableSignature('example.Mode$Entry[] entries(java.lang.String[], int)')).toEqual({
       returnType: 'example.Mode$Entry[]',
       name: 'entries',
       parameterTypes: ['java.lang.String[]', 'int'],
@@ -28,15 +28,23 @@ describe('Java executable signatures', () => {
   })
 
   it('returns an empty parameter list for a method without parameters', () => {
-    expect(parseJavaExecutableSignature('void clear()')).toEqual({
+    expect(JavaMemberSignatures.parseJavaExecutableSignature('void clear()')).toEqual({
       returnType: 'void',
       name: 'clear',
       parameterTypes: [],
     })
   })
 
+  it('keeps commas within nested generic parameters', () => {
+    expect(JavaMemberSignatures.parseJavaExecutableSignature('void put(Map<String, List<Map<Long, Integer>>>, boolean)')).toEqual({
+      returnType: 'void',
+      name: 'put',
+      parameterTypes: ['Map<String, List<Map<Long, Integer>>>', 'boolean'],
+    })
+  })
+
   it('parses a constructor without a return type', () => {
-    expect(parseJavaExecutableSignature('Mode(java.lang.String, int[])')).toEqual({
+    expect(JavaMemberSignatures.parseJavaExecutableSignature('Mode(java.lang.String, int[])')).toEqual({
       returnType: undefined,
       name: 'Mode',
       parameterTypes: ['java.lang.String', 'int[]'],

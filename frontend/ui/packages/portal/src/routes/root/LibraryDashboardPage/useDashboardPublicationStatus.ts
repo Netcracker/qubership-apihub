@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
 import { getCatalogError } from '../catalog/catalogErrors'
-import { CATALOG_ACTIVITY_QUERY_KEY } from '../catalog/useCatalogActivity'
 import { useCatalogBuildStatus } from '../catalog/useCatalogBuildStatus'
 import { useInvalidateLibraries } from '../useLibraries'
 import { getDashboardVersions } from './api/useDashboardVersions'
@@ -25,7 +25,7 @@ export function useDashboardPublicationStatus(id: string, buildId?: string): { p
       const pin = findPublishedRevision(buildId!, revisions)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['library-dashboard', id] }),
-        client.invalidateQueries({ queryKey: [CATALOG_ACTIVITY_QUERY_KEY, id] }),
+        client.invalidateQueries({ queryKey: [...libraryQueryKey(id), 'activity'] }),
         invalidateLibraries(),
       ])
       return pin

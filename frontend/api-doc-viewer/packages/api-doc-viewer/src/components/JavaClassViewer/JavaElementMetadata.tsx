@@ -1,7 +1,8 @@
-import { cn } from '@apihub/utils/common/cn'
-import type { JavaApiModifier } from '@netcracker/qubership-apihub-next-data-model'
 import { type FC, memo } from 'react'
 
+import type { JavaApiModifier } from '@netcracker/qubership-apihub-next-data-model'
+
+import { cn } from '@apihub/utils/common/cn'
 import { AMBER_TAG_COLOR_SCHEMA, DEPRECATED_TAG } from '../../consts/tags'
 import { UxBadge } from '../kit/ux/UxBadge/UxBadge'
 

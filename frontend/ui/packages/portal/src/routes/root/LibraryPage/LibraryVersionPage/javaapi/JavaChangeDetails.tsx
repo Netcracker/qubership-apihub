@@ -1,27 +1,19 @@
 import { type FC, useMemo } from 'react'
 
-import {
-  type JavaApiChangeDescription,
-  JavaApiChangesClassListBuilder,
-  type JavaApiClassListItem,
-} from '@netcracker/qubership-apihub-api-doc-viewer'
 import { REPLACE_ACTION_TYPE } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { OperationChanges } from '@netcracker/qubership-apihub-ui-shared/entities/operation-changelog'
-import { sortChanges } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
+import { severityOrder } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
 import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
 
 import type { LibraryChangeDto } from '@portal/entities/libraries'
 
+import { toLibraryChangeDescriptions } from './libraryChangeDescriptions'
+
 type Props = { className: string; rows?: readonly LibraryChangeDto[]; isLoading: boolean; columnCount: number }
 
 export const JavaChangeDetails: FC<Props> = ({ className, rows, isLoading, columnCount }) => {
-  const changes = useMemo<readonly JavaApiChangeDescription[]>(
-    () =>
-      new JavaApiChangesClassListBuilder({ changes: rows ?? [] })
-        .build().find((item: JavaApiClassListItem) => item.className === className)?.changes ?? [],
-    [rows, className],
-  )
   const changeLines: OperationChanges = useMemo(() => {
+    const changes = toLibraryChangeDescriptions(className, rows ?? [])
     const lines = changes.map(({ severity, description, typeChange }, index) => ({
       description: description,
       severity: severity,
@@ -31,9 +23,9 @@ export const JavaChangeDetails: FC<Props> = ({ className, rows, isLoading, colum
     } as const))
     return [
       ...lines.filter(line => line.typeChange),
-      ...sortChanges(lines.filter(line => !line.typeChange)),
+      ...lines.filter(line => !line.typeChange).sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]),
     ]
-  }, [changes])
+  }, [rows, className])
 
   return <ChangesSubTable changes={changeLines} isLoading={isLoading} columnCount={columnCount} />
 }

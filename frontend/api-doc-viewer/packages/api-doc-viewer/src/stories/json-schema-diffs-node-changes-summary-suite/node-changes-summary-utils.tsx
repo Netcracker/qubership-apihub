@@ -7,9 +7,15 @@
  * the variant (e.g. "Expanded root"), instead of repeating the case identity in every story name.
  */
 import {
-  createJsonSchemaDiffsViewerArgs,
+  createCircularJsonSchemaDiffsViewerArgs,
+  isCircularSampleAfter,
+  isCircularSampleBefore,
+} from '../json-schema-diffs-suite/circular-utils'
+import {
+  createJsonSchemaDiffsViewerArgsFromSchemas,
   jsonSchemaDiffSampleReadonlyArgTypes,
 } from '../json-schema-diffs-suite/json-schema-diffs-utils'
+import { parseYamlSource } from '../utils/parse-yaml-source'
 import { JsonSchemaDiffsViewer } from '@apihub/components/JsonSchemaViewer/JsonSchemaDiffsViewer'
 import { AUTO_SWITCH_ARG_TYPES, type AutoSwitchArgs, playAutoSwitch } from '../shared/auto-switch'
 
@@ -47,9 +53,18 @@ type NodeChangesSummaryStoryArgs = AutoSwitchArgs & {
   afterYaml: string;
 };
 
+const createNodeChangesSummaryViewerArgs = (beforeYaml: string, afterYaml: string) => {
+  const beforeParsed = parseYamlSource(beforeYaml)
+  const afterParsed = parseYamlSource(afterYaml)
+  if (isCircularSampleBefore(beforeParsed) && isCircularSampleAfter(afterParsed)) {
+    return createCircularJsonSchemaDiffsViewerArgs(beforeYaml, afterYaml)
+  }
+  return createJsonSchemaDiffsViewerArgsFromSchemas(beforeParsed, afterParsed)
+}
+
 /** `meta.component` for the per-case files; every story overrides `render` with its own depth. */
 export const NodeChangesSummarySampleStory = ({ beforeYaml, afterYaml }: NodeChangesSummaryStoryArgs) => (
-  <JsonSchemaDiffsViewer {...createJsonSchemaDiffsViewerArgs(beforeYaml, afterYaml)} hideUnchangedNodes={false} />
+  <JsonSchemaDiffsViewer {...createNodeChangesSummaryViewerArgs(beforeYaml, afterYaml)} hideUnchangedNodes={false} />
 )
 
 const NODE_CHANGES_SUMMARY_ARG_TYPES = {
@@ -87,7 +102,7 @@ export const createNodeChangesSummaryCaseStory = (
     args: { beforeYaml, afterYaml, autoSwitch },
     argTypes: NODE_CHANGES_SUMMARY_ARG_TYPES,
     render: (args) => {
-      const viewerArgs = createJsonSchemaDiffsViewerArgs(args.beforeYaml, args.afterYaml)
+      const viewerArgs = createNodeChangesSummaryViewerArgs(args.beforeYaml, args.afterYaml)
       return <JsonSchemaDiffsViewer {...viewerArgs} expandedDepth={expandedDepth} hideUnchangedNodes={false}/>
     },
     play: playAutoSwitch,

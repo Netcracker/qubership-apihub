@@ -4,6 +4,21 @@ import { JavaApiRowDiffs } from '../../src/model/javaapi/tree/property-row-diffs
 import { javaApiDocument, javaApiElement, loadJavaApiSample } from '../helpers/javaapi-fixtures'
 
 describe('Java API class trees', () => {
+  test('orders equal member names by signature', () => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className),
+        javaApiElement(className, { elementType: 'FIELD', member: 'long value' }),
+        javaApiElement(className, { elementType: 'FIELD', member: 'int value' }),
+      ),
+    }).build().root
+
+    const fields = root?.childrenNodes().find(section => section.key === 'fields')
+    expect(fields?.childrenNodes().map(node => node.value().signature)).toEqual(['int value', 'long value'])
+  })
+
   // Invalid members are excluded; valid members retain only supported compatibility codes.
   it('ignores non-string members and normalizes compatibility before building nodes', () => {
     const className = 'example.Type'
@@ -195,7 +210,7 @@ describe('Java API class trees', () => {
     ['a string', 'public', []],
     ['null', null, []],
     ['an object', { public: true }, []],
-    ['mixed valid and invalid modifiers', ['static', 'unknown', 'public', 'static', 'PUBLIC', 1, null, {}, 'final'], ['static', 'public', 'final']],
+    ['mixed valid and invalid modifiers', ['static', 'unknown', ' public ', 'static', 'PUBLIC', 1, null, {}, 'final'], ['static', 'public', 'final']],
   ])('normalizes class and member modifiers from %s', (_label, modifiers, expected) => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
@@ -214,15 +229,14 @@ describe('Java API class trees', () => {
     }
   })
 
-  // Only type rows supply hierarchy metadata; interface deduplication preserves the original strings and order.
-  it('preserves hierarchy names and deduplicates interfaces in source order', () => {
+  it('trims hierarchy names and deduplicates interfaces in source order', () => {
     const className = 'example.Type'
     const root = new JavaApiTreeBuilder({
       classKey: { className },
       source: javaApiDocument(
         javaApiElement(className, {
           superclass: ' example.Base$Nested ',
-          interfaces: ['example.Second', ' example.First ', 'example.Second', ' example.First '],
+          interfaces: ['example.Second', ' example.First ', ' example.Second ', 'example.First'],
         }),
         javaApiElement(className, {
           elementType: 'METHOD',
@@ -234,8 +248,8 @@ describe('Java API class trees', () => {
     }).build().root
 
     expect(root?.value()).toMatchObject({
-      superclass: ' example.Base$Nested ',
-      interfaces: ['example.Second', ' example.First '],
+      superclass: 'example.Base$Nested',
+      interfaces: ['example.Second', 'example.First'],
     })
   })
 
@@ -385,6 +399,7 @@ describe('Java API class trees', () => {
   // Structured field names and types override the signature independently when each is a nonblank string.
   it.each([
     ['a structured name and type', 'explicitName', 'java.lang.String', 'explicitName', 'java.lang.String'],
+    ['padded name and type', ' explicitName ', ' java.lang.String ', 'explicitName', 'java.lang.String'],
     ['an empty structured type', 'explicitName', '', 'explicitName', 'int'],
     ['a blank structured type', 'explicitName', '   ', 'explicitName', 'int'],
     ['an empty structured name', '', 'java.lang.String', 'parsedName', 'java.lang.String'],
@@ -452,19 +467,180 @@ describe('Java API class trees', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('example.Unknown'))
   })
 
-  // Explicit severity remains available on a modified summary row without its own change codes.
-  it.each(['non-breaking', 'breaking'] as const)(
-    'keeps explicit severity %s for a modified summary type row',
-    severity => {
-      const className = 'example.Type$Nested'
-      const node = new JavaApiTreeBuilder({
-        classKey: { className },
-        source: javaApiDocument({ ...javaApiElement(className, { status: 'MODIFIED' }), severity }),
-      }).build().root
+  it.each([
+    ['UNCHANGED', 'non-breaking'],
+    ['MODIFIED', 'breaking'],
+  ] as const)('hides the severity of a %s root without its own changes', (status, severity) => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument({ ...javaApiElement(className, { status }), severity }),
+    }).build().root
 
-      expect(node?.value().compatibility?.severity).toBe(severity)
+    expect(root?.value().compatibility).toMatchObject({ status, severity: undefined })
+  })
+
+  it.each(['non-breaking', 'breaking'] as const)(
+    'keeps explicit severity %s only when a modified summary row renders as a nested entry',
+    severity => {
+      const className = 'example.Type'
+      const nestedClassName = className + '$Nested'
+      const source = javaApiDocument(
+        javaApiElement(className),
+        { ...javaApiElement(nestedClassName, { status: 'MODIFIED' }), severity },
+      )
+      const root = new JavaApiTreeBuilder({ classKey: { className }, source }).build().root
+      const nested = root?.childrenNodes().find(section => section.key === 'nested-classes')?.childrenNodes()[0]
+      const nestedRoot = new JavaApiTreeBuilder({ classKey: { className: nestedClassName }, source }).build().root
+
+      expect(nested?.value().compatibility?.severity).toBe(severity)
+      expect(nestedRoot?.value().compatibility).toMatchObject({ status: 'MODIFIED', severity: undefined })
     },
   )
+
+  it('uses explicit severity on a reportable removed type', () => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument({
+        ...javaApiElement(className, { status: 'REMOVED', breaking: false }),
+        severity: 'breaking',
+      }),
+    }).build().root
+
+    expect(root?.value().compatibility).toMatchObject({ status: 'REMOVED', breaking: false, severity: 'breaking' })
+  })
+
+  it('does not use a row with a member signature as the root type row', () => {
+    const className = 'example.Type'
+    const root = new JavaApiTreeBuilder({
+      classKey: { className },
+      source: javaApiDocument(
+        javaApiElement(className, { elementType: 'INTERFACE' }),
+        javaApiElement(className, { elementType: 'ENUM', member: 'void obsolete()' }),
+      ),
+    }).build().root
+
+    expect(root?.value().typeKind).toBe('INTERFACE')
+  })
+
+  it('loads hierarchy, nested types, and field metadata from the enriched report', () => {
+    const source = loadJavaApiSample('api-report-enriched')
+    const className = 'com.example.catalog.service.LegacyOrderService'
+    const root = new JavaApiTreeBuilder({ source, classKey: { className } }).build().root
+
+    expect(root?.value()).toMatchObject({
+      deprecated: true,
+      superclass: 'com.example.catalog.service.AbstractOrderService',
+      interfaces: ['com.example.catalog.repository.OrderRepository', 'com.example.catalog.audit.Auditable', 'java.io.Serializable'],
+    })
+    const nested = root?.childrenNodes().find(section => section.key === 'nested-classes')
+    expect(nested?.childrenNodes().map(node => node.value())).toMatchObject([
+      { className: className + '$Config', modifiers: ['public', 'static', 'final'] },
+    ])
+    const fields = root?.childrenNodes().find(section => section.key === 'fields')
+    expect(fields?.childrenNodes().map(node => node.value())).toContainEqual(expect.objectContaining({
+      name: 'lastOrder',
+      type: 'com.example.catalog.model.Order',
+      deprecated: true,
+    }))
+  })
+
+  it('loads modified hierarchy and an annotation-only unchanged row from the enriched diff', () => {
+    const source = loadJavaApiSample('api-diff-enriched')
+    const className = 'com.example.catalog.service.OrderServiceImpl'
+    const root = new JavaApiTreeBuilder({ source, classKey: { className } }).build().root
+    expect(root?.value()).toMatchObject({
+      superclass: 'com.example.catalog.service.BaseService',
+      interfaces: ['com.example.catalog.repository.OrderRepository', 'com.example.catalog.audit.Auditable'],
+      compatibility: { status: 'MODIFIED', breaking: true, severity: 'breaking' },
+    })
+
+    const marker = new JavaApiTreeBuilder({
+      source,
+      classKey: { className: 'com.example.catalog.audit.DeprecatedAuditMarker' },
+    }).build().root
+    expect(marker?.value()).toMatchObject({
+      deprecated: true,
+      compatibility: { status: 'UNCHANGED', changeTypes: ['ANNOTATION_DEPRECATED_ADDED'], severity: 'annotation' },
+    })
+  })
+
+  it.each([
+    {
+      sample: 'api-report-enriched',
+      className: 'com.example.catalog.service.OrderSummaryFacade',
+      rootValue: { typeKind: 'CLASS', compatibility: { status: 'UNCHANGED', severity: undefined } },
+      sections: {
+        methods: [{
+          name: 'summarize',
+          type: 'com.example.catalog.model.OrderSummary',
+          parameterTypes: ['com.example.catalog.model.OrderSummary'],
+          compatibility: { severity: undefined },
+        }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.service.NewCatalogClient',
+      rootValue: { typeKind: 'CLASS', compatibility: { status: 'NEW', severity: 'non-breaking' } },
+      sections: {
+        methods: [{ name: 'getCatalogName', compatibility: { status: 'NEW', severity: 'non-breaking' } }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.model.OrderPriorityDiff',
+      rootValue: { typeKind: 'ENUM', compatibility: { status: 'MODIFIED', severity: 'non-breaking' } },
+      sections: {
+        'enum-constants': [{
+          name: 'URGENT',
+          memberKind: 'ENUM_CONSTANT',
+          compatibility: { status: 'NEW', severity: 'non-breaking' },
+        }],
+        fields: [{
+          name: 'DEFAULT_WEIGHT',
+          memberKind: 'FIELD',
+          compatibility: { status: 'MODIFIED', severity: 'breaking' },
+        }],
+        methods: [{
+          name: 'legacyRank',
+          compatibility: { status: 'UNCHANGED', severity: 'annotation' },
+        }, {
+          name: 'rank',
+          compatibility: { status: 'MODIFIED', severity: 'breaking' },
+        }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.repository.CatalogRepository',
+      rootValue: { typeKind: 'INTERFACE', compatibility: { status: 'MODIFIED', severity: undefined } },
+      sections: {
+        'nested-classes': [{
+          className: 'com.example.catalog.repository.CatalogRepository$Cursor',
+          memberKind: 'NESTED_CLASS',
+          compatibility: { status: 'MODIFIED', changeTypes: [], severity: 'non-breaking' },
+        }],
+      },
+    },
+  ] as const)('builds enriched fixture class $className with its section and row changes', ({
+    sample,
+    className,
+    rootValue,
+    sections,
+  }) => {
+    const source = loadJavaApiSample(sample)
+    const { root } = new JavaApiTreeBuilder({ source, classKey: { className } }).build()
+
+    expect(root?.value()).toMatchObject({ className, ...rootValue })
+    const sectionNodes = root?.childrenNodes() ?? []
+    expect(sectionNodes.map(section => section.key)).toEqual(Object.keys(sections))
+    const sectionValues = Object.fromEntries(
+      sectionNodes.map(section => [section.key, section.childrenNodes().map(member => member.value())]),
+    )
+    expect(sectionValues).toMatchObject(sections)
+  })
 
   // Status and change codes determine row color and severity; inherited-only changes produce no row diff.
   it.each(

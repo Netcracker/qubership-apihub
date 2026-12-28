@@ -1,7 +1,6 @@
-import { requestJsonWithError } from '@portal/utils/requestJsonWithError'
+import { portalRequestJson } from '@portal/utils/requests'
 import { getDashboardVersions } from './api/useDashboardVersions'
-jest.mock('@portal/utils/requestJsonWithError', () => ({ requestJsonWithError: jest.fn() }))
-jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1' }))
+jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
 import { findPublishedRevision, getDashboardPublication } from './dashboardPublication'
 
 const reference = { libraryId: 'w.lib', version: '1.0' }
@@ -57,7 +56,7 @@ test('rejects when no published revision matches the build', () => {
 
 // Completion can race a newer revision of the same version.
 test('matches the completed build even on a later page', async () => {
-  jest.mocked(requestJsonWithError).mockResolvedValueOnce({
+  jest.mocked(portalRequestJson).mockResolvedValueOnce({
     revisions: Array(100).fill({ buildId: 'other', version: 'v@2' }),
   }).mockResolvedValueOnce({ revisions: [{ buildId: 'mine', version: 'v@1' }] })
   expect(findPublishedRevision('mine', await getDashboardVersions('d', { name: 'v' }))).toBe('v@1')
