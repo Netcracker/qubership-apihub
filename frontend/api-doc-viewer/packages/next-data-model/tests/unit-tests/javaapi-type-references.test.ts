@@ -3,6 +3,16 @@ import { JavaTypeReferences } from '../../src/shared/javaapi/type-references'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API type references', () => {
+  it('ignores empty and whitespace-only class names when collecting class names', () => {
+    const source = javaApiDocument(
+      javaApiElement(''),
+      javaApiElement(' \t '),
+      javaApiElement('example.Valid'),
+    )
+
+    expect(JavaTypeReferences.collectJavaApiClassNames(source)).toEqual(new Set(['example.Valid']))
+  })
+
   // Invalid documents and malformed collections yield an empty type registry.
   it.each([
     ['a missing document', undefined],

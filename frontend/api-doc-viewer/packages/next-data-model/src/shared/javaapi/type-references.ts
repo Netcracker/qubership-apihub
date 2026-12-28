@@ -7,7 +7,7 @@ export class JavaTypeReferences {
   public static collectJavaApiClassNames(source: unknown): ReadonlySet<string> {
     const names = new Set<string>()
     for (const { element } of JdiffChanges.read(source)) {
-      if (isObject(element) && isString(element.className)) {
+      if (isObject(element) && isString(element.className) && element.className.trim()) {
         names.add(element.className)
       }
     }

@@ -10,7 +10,7 @@ Paths in this section start at `packages/next-data-model/src/`.
 
 | Area | Files and responsibilities |
 | --- | --- |
-| Entry point | `index.ts` exports `JavaApiTreeBuilder`, `JavaApiTreeBuilderParams`, `JavaApiTypeKind`, and `JavaApiMemberKind`. |
+| Entry point | `index.ts` exports `JavaApiTreeBuilder`, `JavaApiTreeBuilderParams`, `JavaApiTypeKind`, `JavaApiMemberKind`, `JavaApiModifier`, and `JavaApiNavigationLinkBuilder`. |
 | Tree construction | `building-service/javaapi/tree/builder.ts` creates a class root and its section and member nodes directly. |
 | Normalization | `building-service/javaapi/shared/javaapi-spec-transformer.ts` validates rows, indexes class names and nesting, and resolves the selected class. |
 | Row compatibility | `model/javaapi/tree/node-value.ts` holds node values. `model/javaapi/tree/property-row-diffs.ts` supplies `JavaApiRowDiffs`. |

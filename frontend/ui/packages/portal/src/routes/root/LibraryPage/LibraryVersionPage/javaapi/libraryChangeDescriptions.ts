@@ -5,6 +5,7 @@ import type { LibraryChangeDescription, LibraryClassListItem } from './libraryCl
 import { LIBRARY_CLASS_TYPE_KINDS, splitLibraryClassName } from './libraryClassPresentation'
 
 const ANNOTATION_DEPRECATED_ADDED = 'ANNOTATION_DEPRECATED_ADDED'
+const QUALIFIED_JAVA_NAME = /[$_\p{ID_Start}][$_\p{ID_Continue}]*(?:\.[$_\p{ID_Start}][$_\p{ID_Continue}]*)*/gu
 
 // Human-readable lines for the changes of one jdiff element, e.g. `[Removed] method 'getIds()'`.
 // japicmp change codes read as `<SUBJECT>_<ACTION>[_<QUALIFIER>]`, e.g. `METHOD_RETURN_TYPE_CHANGED`
@@ -171,11 +172,32 @@ function describeSubject(
   }
   const { name, parameters } = parseJdiffExecutableSignature(member)
   const kind = elementType === 'CONSTRUCTOR' ? 'constructor' : 'method'
-  const parameterNames = parameters ? parameters.split(',').map(type => toSimpleTypeName(type.trim())) : []
+  const parameterNames = splitParameterTypes(parameters).map(toSimpleTypeName)
   return [`${kind} '${toSimpleTypeName(name)}(${parameterNames.join(', ')})'`, elementType]
 }
 
 function toSimpleTypeName(type: string): string {
-  const base = type.replace(/(\[\]|\.\.\.)+$/, '')
-  return splitLibraryClassName(base).displayName + type.slice(base.length)
+  return type.replace(QUALIFIED_JAVA_NAME, name => splitLibraryClassName(name).displayName)
+}
+
+function splitParameterTypes(parameters: string): string[] {
+  if (!parameters) {
+    return []
+  }
+  const types: string[] = []
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < parameters.length; index++) {
+    const character = parameters[index]
+    if (character === '<') {
+      depth++
+    } else if (character === '>' && depth > 0) {
+      depth--
+    } else if (character === ',' && depth === 0) {
+      types.push(parameters.slice(start, index).trim())
+      start = index + 1
+    }
+  }
+  types.push(parameters.slice(start).trim())
+  return types
 }

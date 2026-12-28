@@ -331,7 +331,8 @@ function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
   const superclass = incoming.superclass?.trim() ? incoming.superclass : existing.superclass
   const interfaces = incoming.interfaces ?? existing.interfaces
   const name = incoming.name?.trim() ? incoming.name : existing.name
-  const type = incoming.type?.trim() ? incoming.type : (incoming.member === existing.member ? existing.type : undefined)
+  const member = incoming.member?.trim() ? incoming.member : existing.member
+  const type = incoming.type?.trim() ? incoming.type : (member === existing.member ? existing.type : undefined)
   const enumConstant = incoming.enumConstant ?? existing.enumConstant
   return {
     className: incoming.className,
@@ -339,7 +340,7 @@ function mergeDiffRow(existing: JdiffRow, incoming: JdiffRow): JdiffRow {
     status: incoming.status,
     changeTypes: incoming.changeTypes,
     breaking: incoming.breaking,
-    ...(incoming.member !== undefined ? { member: incoming.member } : {}),
+    ...(member !== undefined ? { member: member } : {}),
     ...(incoming.details !== undefined ? { details: incoming.details } : {}),
     ...(incoming.severity !== undefined ? { severity: incoming.severity } : {}),
     ...(incoming.binaryCompatible !== undefined ? { binaryCompatible: incoming.binaryCompatible } : {}),

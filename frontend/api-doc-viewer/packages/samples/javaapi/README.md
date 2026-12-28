@@ -78,7 +78,7 @@ An `api-report` compares a version with itself, so every element is `UNCHANGED`,
 
 ## Accepted jdiff input
 
-The Java builders accept an object with `artifacts`, an array of objects whose `changes` arrays contain flat element
+The Java builder accepts an object with `artifacts`, an array of objects whose `changes` arrays contain flat element
 rows. Rows from all artifacts are combined and grouped by `className`; use one artifact's document when binary names
 overlap. The transformer reads these fields:
 
@@ -124,9 +124,10 @@ is `org.example.Outer`. Nested types also appear in the enclosing class's nested
 `enumConstant` boolean determines the field's section. When it is absent, legacy enum fields whose type exactly
 equals the enum's binary name become enum constants; other fields remain ordinary fields.
 
-Signatures use erased types with fully qualified reference names. Generic type arguments and parameter names are
-not supported: parameters are split on commas, and the last space in an executable's head separates return type
-from method name. Arrays remain part of the type string, including nested-class array return types.
+Fixtures normally use erased types with fully qualified reference names. The builder also accepts generic arguments
+and splits parameters at commas outside `<...>`. It splits the return type and method name at the last space in
+the executable's head. The viewer shortens Java names within generic arguments while preserving array and varargs
+suffixes. Parameters contain types only.
 
 ```text
 java.lang.String NAME
@@ -174,13 +175,14 @@ The eight legacy stories remain unchanged:
 
 Seven stories use `api-report-enriched.json`:
 
-1. `ClassWithMetadataHierarchyAndTypeRefs`: `LegacyOrderService` with metadata, hierarchy, and all local type kinds.
+1. `ClassWithMetadataHierarchyAndTypeRefs` shows `LegacyOrderService` metadata, hierarchy, and references to four
+   local type kinds (`CLASS`, `INTERFACE`, `ENUM`, and `ANNOTATION`).
 2. `ClassWithMetadataNoHeading`: the same class with `noHeading: true`, retaining member and hierarchy coverage.
 3. `EnumWithAliasField`: `Priority`, including deprecated `LOW` and the `DEFAULT` alias in Fields.
 4. `NarrowInterfaceWithSuperinterfaces`: `TransitiveOrderRepository` at 320px with six wrapping superinterfaces.
 5. `RecordWithComponents`: `OrderSummary` record declaration with fields, canonical constructor, and accessors.
 6. `AnnotationWithElements`: `Audited` annotation declaration with `value()` and `required()` elements.
-7. `ClassReferencingRecord`: `OrderSummaryFacade` with compact record icons on the parameter and return type links.
+7. `ClassReferencingRecord` adds `RECORD` coverage with compact icons on the parameter and return type links.
 
 Seven stories use `api-diff-enriched.json`:
 

@@ -100,6 +100,35 @@ test('labels an annotation declaration as an annotation type', () => {
   ])
 })
 
+test.each([
+  {
+    elementType: 'METHOD',
+    member: 'void apply(java.util.List<java.lang.String>)',
+    description: '[Added] method \'apply(List<String>)\'',
+  },
+  {
+    elementType: 'METHOD',
+    member: 'void put(java.util.Map<java.lang.String, java.lang.Integer>, boolean)',
+    description: '[Added] method \'put(Map<String, Integer>, boolean)\'',
+  },
+  {
+    elementType: 'CONSTRUCTOR',
+    member: 'example.Outer$Order(java.util.Map<java.lang.String,java.util.List<example.Outer$Inner[]>>, example.$Generated$Member...)',
+    description: '[Added] constructor \'Outer.Order(Map<String,List<Outer.Inner[]>>, $Generated.Member...)\'',
+  },
+])('formats a generic $elementType signature: $member', ({ elementType, member, description }) => {
+  const change: LibraryChangeDto = {
+    classId: 'example.Outer$Order',
+    changeId: 'added-member',
+    changeType: 'added',
+    details: { elementType: elementType, member: member },
+  }
+
+  expect(toLibraryChangeDescriptions(change.classId, [change])).toEqual([
+    { severity: 'non-breaking', description: description },
+  ])
+})
+
 test('formats only distinct reportable changes for the requested type', () => {
   const className = 'example.Outer$Order'
   const inherited: LibraryChangeDto = {

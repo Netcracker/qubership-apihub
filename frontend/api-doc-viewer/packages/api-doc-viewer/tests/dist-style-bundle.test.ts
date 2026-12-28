@@ -4,7 +4,7 @@ import postcss, { type Rule } from 'postcss'
 
 it('keeps parent-relative imports out of component stylesheets', () => {
   const componentsPath = resolve(__dirname, '../src/components')
-  const files = globSync('*/styles/*.css', { cwd: componentsPath, exclude: ['shared-styles/**'] })
+  const files = globSync('**/*.css', { cwd: componentsPath, exclude: ['shared-styles/**'] })
   const parentImports: string[] = []
 
   for (const file of files) {

@@ -424,6 +424,21 @@ describe('library class document', () => {
     ])
   })
 
+  test.each([
+    ['missing', { elementType: 'METHOD' }],
+    ['whitespace-only', { elementType: 'METHOD', member: ' \t ' }],
+  ])('keeps the inventory signature when a method ID matches and the member is %s', (_label, details) => {
+    const change: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      details: { ...details, changeTypes: ['METHOD_RETURN_TYPE_CHANGED'] },
+    }
+
+    expect(toDiffRows(CURRENT, [change])).toEqual([
+      toJdiffTypeRow(CURRENT),
+      { ...toJdiffMemberRow(GET_NAME, 'METHOD'), ...toJdiffChangeRow(change), member: GET_NAME.signature },
+    ])
+  })
+
   test('keeps the first occurrence of a change ID', () => {
     const replay = { ...RETURN_TYPE_CHANGE, details: { elementType: 'METHOD', member: 'void other()' } }
     expect(toDiffRows(CURRENT, [RETURN_TYPE_CHANGE, replay])).toEqual(toDiffRows(CURRENT, [RETURN_TYPE_CHANGE]))

@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-28T07:58:20.269417+00:00'
+generated_at: '2026-12-28T10:34:34.190061+00:00'
 apm_version: 1.0.0
 manifest_targets:
 - agent-skills
@@ -508,7 +508,7 @@ dependencies:
     .agents/skills/api-doc-viewer-reviewing/SKILL.md: sha256:8f2b16cce4ac3be9a20f577da49599f9fe640bf3b0f5ab4cc3b23776fa6fac80
     .agents/skills/api-doc-viewer-reviewing/review/async-api.md: sha256:17bb070138bd3f5078407a49e0352c9d994db1dddfffcdf73d13b987017fc51a
     .agents/skills/api-doc-viewer-reviewing/review/ddlapi.md: sha256:22b705e446bd1e67aeb6880461b10f791a3129b91534ccd8763705410ffbf360
-    .agents/skills/api-doc-viewer-reviewing/review/javaapi.md: sha256:d7e78eba527463ee8af341d49d1283e86c8c7e153fc05d8ff557d3883e00a57e
+    .agents/skills/api-doc-viewer-reviewing/review/javaapi.md: sha256:02d25197aa466b0cb950905ac6f38410b76b3b4bd2b1c4469312a06c2164a229
     .agents/skills/api-doc-viewer-reviewing/review/jso.md: sha256:f9663238234661343d0024f713d1592cb9d94ff4968a21184900bea7794e87a1
     .agents/skills/api-doc-viewer-reviewing/review/json-schema.md: sha256:8f1c11d311ef9f0023358b1bd407c50acaf9997b6ca12cea65f0cfb7d4e9ec79
     .agents/skills/api-doc-viewer-reviewing/review/openapi.md: sha256:106e9f2144765fc15aad8a7478c4399923933e3b0038c0c9783ece7f224b55a0
@@ -516,14 +516,14 @@ dependencies:
     .claude/skills/api-doc-viewer-reviewing/SKILL.md: sha256:8f2b16cce4ac3be9a20f577da49599f9fe640bf3b0f5ab4cc3b23776fa6fac80
     .claude/skills/api-doc-viewer-reviewing/review/async-api.md: sha256:17bb070138bd3f5078407a49e0352c9d994db1dddfffcdf73d13b987017fc51a
     .claude/skills/api-doc-viewer-reviewing/review/ddlapi.md: sha256:22b705e446bd1e67aeb6880461b10f791a3129b91534ccd8763705410ffbf360
-    .claude/skills/api-doc-viewer-reviewing/review/javaapi.md: sha256:d7e78eba527463ee8af341d49d1283e86c8c7e153fc05d8ff557d3883e00a57e
+    .claude/skills/api-doc-viewer-reviewing/review/javaapi.md: sha256:02d25197aa466b0cb950905ac6f38410b76b3b4bd2b1c4469312a06c2164a229
     .claude/skills/api-doc-viewer-reviewing/review/jso.md: sha256:f9663238234661343d0024f713d1592cb9d94ff4968a21184900bea7794e87a1
     .claude/skills/api-doc-viewer-reviewing/review/json-schema.md: sha256:8f1c11d311ef9f0023358b1bd407c50acaf9997b6ca12cea65f0cfb7d4e9ec79
     .claude/skills/api-doc-viewer-reviewing/review/openapi.md: sha256:106e9f2144765fc15aad8a7478c4399923933e3b0038c0c9783ece7f224b55a0
     .cursor/rules/api-doc-viewer-reviewing.mdc: sha256:0e72ea3ab3a42e5aaa347e26b7572851b5c5278e442e9fdcd36eb2982194ed89
   source: local
   local_path: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:51cf8df0bc1cb4bad69c884c6598c453b15815940efbdbf2587556d7dd3a6f51
+  content_hash: sha256:e47ac4de3d7e8d29659755fe0010d87ce0986bbf490c85870bb492d0ccbfc499
 - repo_url: _local/api-doc-viewer-testing
   name: api-doc-viewer-testing
   version: 1.0.0
@@ -2563,7 +2563,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:d7e78eba527463ee8af341d49d1283e86c8c7e153fc05d8ff557d3883e00a57e
+  content_hash: sha256:02d25197aa466b0cb950905ac6f38410b76b3b4bd2b1c4469312a06c2164a229
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/api-doc-viewer-reviewing/review/jso.md
@@ -5245,7 +5245,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-reviewing
-  content_hash: sha256:d7e78eba527463ee8af341d49d1283e86c8c7e153fc05d8ff557d3883e00a57e
+  content_hash: sha256:02d25197aa466b0cb950905ac6f38410b76b3b4bd2b1c4469312a06c2164a229
 - kind: project-relative
   target: claude
   value: .claude/skills/api-doc-viewer-reviewing/review/jso.md
