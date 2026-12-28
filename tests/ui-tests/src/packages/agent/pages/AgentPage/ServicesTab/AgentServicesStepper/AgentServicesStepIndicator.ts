@@ -1,12 +1,12 @@
 import type { Locator } from '@playwright/test'
-import { Content, Icon, Progressbar } from '@shared/components/base'
+import { Content, Progressbar, Tab } from '@shared/components/base'
 
-export class AgentServiceTabStepIndicator {
+export class AgentServiceTabStepIndicator extends Tab {
 
-  readonly icon = new Icon(this.rootLocator.locator('.MuiStepLabel-iconContainer'), `${this.stepName} step`)
-  readonly status = new Content(this.rootLocator.getByTestId('StepStatus'), `${this.stepName} step`, 'status')
-  readonly progressBar = new Progressbar(this.rootLocator.getByRole('progressbar'), `${this.stepName} step`)
+  readonly status = new Content(this.rootLocator.getByTestId('StepStatus'), this.componentName, 'step status')
+  readonly progressBar = new Progressbar(this.rootLocator.getByRole('progressbar'), this.componentName, 'step progressbar')
 
-  constructor(private readonly rootLocator: Locator, private readonly stepName: string) {
+  constructor(rootLocator: Locator, componentName?: string, componentType?: string) {
+    super(rootLocator, componentName, componentType || 'step tab')
   }
 }

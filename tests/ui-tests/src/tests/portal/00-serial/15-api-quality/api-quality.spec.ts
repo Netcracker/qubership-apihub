@@ -1539,12 +1539,9 @@ test.describe('API Quality Validation', () => {
         })
       })
 
-      test.skip('P-AQ-TAB-CONTENT-3-YAML Verify Validation Issues Sorting in YAML', {
+      test('P-AQ-TAB-CONTENT-3-YAML Verify Validation Issues Sorting in YAML', {
         tag: '@smoke',
-        annotation: {
-          type: 'Issue',
-          description: 'https://github.com/Netcracker/qubership-apihub/issues/445',
-        },
+        annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/445' },
       }, async ({ sysadminPage: page }) => {
         const portalPage = new PortalPage(page)
 
@@ -1554,12 +1551,9 @@ test.describe('API Quality Validation', () => {
         await verifyValidationIssuesSorting(portalPage)
       })
 
-      test.skip('P-AQ-TAB-CONTENT-3-JSON Verify Validation Issues Sorting in JSON', {
+      test('P-AQ-TAB-CONTENT-3-JSON Verify Validation Issues Sorting in JSON', {
         tag: '@smoke',
-        annotation: {
-          type: 'Issue',
-          description: 'https://github.com/Netcracker/qubership-apihub/issues/445',
-        },
+        annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/445' },
       }, async ({ sysadminPage: page }) => {
         const portalPage = new PortalPage(page)
 

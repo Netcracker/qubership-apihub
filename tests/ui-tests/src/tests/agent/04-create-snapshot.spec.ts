@@ -16,7 +16,6 @@ import {
   TEST_SERVICE2,
   TEST_SERVICE_1_IMM,
   TEST_SERVICE_2_IMM,
-  TEST_SERVICE_LABEL,
 } from '@test-data/agent'
 import { isLocalHost } from '@services/utils'
 
@@ -25,7 +24,7 @@ test.describe('03. Create Snapshot', () => {
   const testService1 = TEST_SERVICE_1_IMM
   const testService2 = TEST_SERVICE_2_IMM
 
-  test('[E2E-A-SNP-1-N] Snapshot Name = none. Baseline = no-changes. All services.',
+  test('[E2E-A-SNP-1-N] Snapshot Name = none. Baseline = no-changes.',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3652` },
     },
@@ -40,44 +39,20 @@ test.describe('03. Create Snapshot', () => {
 
       await test.step(`Select "${snapshot.baseline}" Baseline`, async () => {
         await servicesTab.baselineAc.set(snapshot.baseline)
+
+        await expect(servicesTab.baselineAc).toHaveValue(snapshot.baseline)
       })
 
-      await test.step('Select All services', async () => {
+      await test.step('Verify that no service can be selected', async () => {
         await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
-
-        await servicesTab.allServicesCbx.click()
-
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect.soft(servicesTab.allServicesCbx).toBeHidden()
         await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
         await expect.soft(stepper.nextBtn).toBeDisabled()
       })
     })
 
-  test('[E2E-A-SNP-2-N] Snapshot Name = none. Baseline = no-changes. One service.',
-    {
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3655` },
-    },
-    async ({ sysadminPage: page }) => {
-
-      const agentPage = new AgentPage(page)
-      const { servicesTab } = agentPage
-      const { stepper } = servicesTab
-      const snapshot = SNAPSHOT_NO_CHANGES
-
-      await servicesTab.gotoSnapshotStep(config)
-
-      await test.step(`Select "${snapshot.baseline}" Baseline`, async () => {
-        await servicesTab.baselineAc.set(snapshot.baseline)
-      })
-
-      await test.step(`Select "${TEST_SERVICE}" service`, async () => {
-        await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
-
-        await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect.soft(stepper.nextBtn).toBeDisabled()
-      })
-    })
-
-  test('[E2E-A-SNP-3-N] Snapshot Name = any_name. Baseline = none. All services.',
+  test('[E2E-A-SNP-3-N] Snapshot Name = any_name. Baseline = none.',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3658` },
     },
@@ -93,39 +68,14 @@ test.describe('03. Create Snapshot', () => {
       await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
         await servicesTab.snapshotNameAc.fill(snapshot.name)
         await servicesTab.baselineAc.focus()
+
+        await expect(servicesTab.snapshotNameAc).toHaveValue(snapshot.name)
       })
 
-      await test.step('Select All services', async () => {
+      await test.step('Verify that no service can be selected', async () => {
         await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
-
-        await servicesTab.allServicesCbx.click()
-
-        await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect.soft(stepper.nextBtn).toBeDisabled()
-      })
-    })
-
-  test('[E2E-A-SNP-4-N] Snapshot Name = any_name. Baseline = none. One service.',
-    {
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3614` },
-    },
-    async ({ sysadminPage: page }) => {
-
-      const agentPage = new AgentPage(page)
-      const { servicesTab } = agentPage
-      const { stepper } = servicesTab
-      const snapshot = SNAPSHOT_NO_CHANGES
-
-      await servicesTab.gotoSnapshotStep(config)
-
-      await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
-        await servicesTab.snapshotNameAc.fill(snapshot.name)
-        await servicesTab.baselineAc.focus()
-      })
-
-      await test.step(`Select "${TEST_SERVICE}" service`, async () => {
-        await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
-
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect.soft(servicesTab.allServicesCbx).toBeHidden()
         await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
         await expect.soft(stepper.nextBtn).toBeDisabled()
       })
@@ -168,20 +118,11 @@ test.describe('03. Create Snapshot', () => {
         await servicesTab.resetBtn.click()
 
         await expect(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect(servicesTab.allServicesCbx).not.toBeChecked()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).not.toBeChecked()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).not.toBeChecked()
-      })
-
-      await test.step('Select All services', async () => {
         await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
-
-        await servicesTab.allServicesCbx.click()
-
-        await expect(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect(servicesTab.allServicesCbx).toBeChecked()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect(servicesTab.allServicesCbx).toBeHidden()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).toBeHidden()
       })
 
       await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
@@ -190,6 +131,20 @@ test.describe('03. Create Snapshot', () => {
 
       await test.step(`Select "${snapshot.baseline}" Baseline`, async () => {
         await servicesTab.baselineAc.set(snapshot.baseline)
+      })
+
+      await test.step('Select All services', async () => {
+        await expect(servicesTab.allServicesCbx).not.toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).not.toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).not.toBeChecked()
+        await expect(servicesTab.createSnapshotBtn).toBeDisabled()
+
+        await servicesTab.allServicesCbx.click()
+
+        await expect(servicesTab.createSnapshotBtn).toBeEnabled()
+        await expect(servicesTab.allServicesCbx).toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).toBeChecked()
       })
 
       await test.step(`Create "${snapshot.name}" snapshot`, async () => {
@@ -238,14 +193,8 @@ test.describe('03. Create Snapshot', () => {
         await servicesTab.resetBtn.click()
 
         await expect(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).not.toBeChecked()
-      })
-
-      await test.step(`Select "${TEST_SERVICE}" service`, async () => {
-        await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
-
-        await expect(servicesTab.createSnapshotBtn).toBeDisabled()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).toBeHidden()
       })
 
       await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
@@ -254,6 +203,16 @@ test.describe('03. Create Snapshot', () => {
 
       await test.step(`Select "${snapshot.baseline}" Baseline`, async () => {
         await servicesTab.baselineAc.set(snapshot.baseline)
+      })
+
+      await test.step(`Select "${TEST_SERVICE}" service`, async () => {
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2).checkbox).not.toBeChecked()
+        await expect(servicesTab.createSnapshotBtn).toBeDisabled()
+
+        await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
+
+        await expect(servicesTab.createSnapshotBtn).toBeEnabled()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
       })
 
       await test.step(`Create "${snapshot.name}" snapshot`, async () => {
@@ -303,10 +262,14 @@ test.describe('03. Create Snapshot', () => {
         await expect.soft(servicesTab.resetBtn).toBeEnabled()
         await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
         await expect.soft(stepper.nextBtn).toBeEnabled()
-        await expect(servicesTab.snapshotNameAc).toBeDisabled()
-        await expect(servicesTab.baselineAc).toBeDisabled()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeDisabled()
-        await expect(servicesTab.allServicesCbx).toBeDisabled()
+        await expect(servicesTab.snapshotNameAc).toBeEmpty()
+        await expect(servicesTab.snapshotNameAc).toBeEnabled()
+        await expect(servicesTab.baselineAc).toBeEmpty()
+        await expect(servicesTab.baselineAc).toBeEnabled()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect(servicesTab.allServicesCbx).toBeHidden()
       })
 
       await test.step('Reset snapshot creation', async () => {
@@ -318,10 +281,10 @@ test.describe('03. Create Snapshot', () => {
         await expect(servicesTab.snapshotNameAc).toBeEnabled()
         await expect(servicesTab.baselineAc).toBeEmpty()
         await expect(servicesTab.baselineAc).toBeEnabled()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).not.toBeChecked()
-        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeEnabled()
-        await expect(servicesTab.allServicesCbx).not.toBeChecked()
-        await expect(servicesTab.allServicesCbx).toBeEnabled()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toBeHidden()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect(servicesTab.allServicesCbx).toBeHidden()
       })
 
       await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
@@ -333,6 +296,11 @@ test.describe('03. Create Snapshot', () => {
       })
 
       await test.step(`Select "${TEST_SERVICE}" service`, async () => {
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeEnabled()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE).checkbox).not.toBeChecked()
+        await expect(servicesTab.allServicesCbx).toBeEnabled()
+        await expect(servicesTab.allServicesCbx).not.toBeChecked()
+
         await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
       })
 
@@ -361,23 +329,19 @@ test.describe('03. Create Snapshot', () => {
       await servicesTab.gotoSnapshotStep(config)
 
       await expect(servicesTab.createSnapshotBtn).toBeVisible()
-      await expect.soft(stepper.discoverIndicator.icon).toBeVisible()
-      await expect.soft(stepper.discoverIndicator.icon).toHaveClass(/Mui-completed/)
-      await expect.soft(stepper.snapshotIndicator.icon).toBeVisible()
-      await expect.soft(stepper.snapshotIndicator.icon).toHaveClass(/Mui-active/)
-      await expect.soft(stepper.validationIndicator.icon).toBeVisible()
-      await expect.soft(stepper.validationIndicator.icon).toHaveClass(/Mui-disabled/)
-      await expect.soft(stepper.promoteIndicator.icon).toBeVisible()
-      await expect.soft(stepper.promoteIndicator.icon).toHaveClass(/Mui-disabled/)
+      await expect.soft(stepper.discoverIndicator).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      await expect.soft(stepper.snapshotIndicator).toHaveAttribute('aria-current', 'step')
+      await expect.soft(stepper.promoteIndicator).toHaveAttribute('aria-disabled', 'true')
       await expect.soft(stepper.backBtn).toBeEnabled()
       await expect.soft(stepper.nextBtn).toBeDisabled()
       await expect.soft(servicesTab.snapshotNameAc).toBeVisible()
       await expect.soft(servicesTab.baselineAc).toBeVisible()
-      await expect.soft(servicesTab.resetBtn).toBeEnabled()
+      await expect.soft(servicesTab.resetBtn).toBeDisabled()
       await expect.soft(servicesTab.createSnapshotBtn).toBeDisabled()
       await expect.soft(servicesTab.searchBar).toBeVisible()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).labelsCell).toContainText(TEST_SERVICE_LABEL)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+      await expect.soft(servicesTab.allServicesCbx).toBeHidden()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).baselinePackageCell).toHaveText(testService1.baselinePackage!)
 
       await servicesTab.getServiceRow(TEST_SERVICE).expandBtn.click()
@@ -449,6 +413,7 @@ test.describe('03. Create Snapshot', () => {
       })
 
       await test.step('Select service during search', async () => { //Cover TestCase-B-492
+        await servicesTab.fillSnapshotProps({ ...SNAPSHOT_NO_BASELINE, services: [] })
         await servicesTab.searchBar.clear()
         await servicesTab.searchBar.fill(TEST_SERVICE)
         await servicesTab.getServiceRow(TEST_SERVICE).checkbox.click()
