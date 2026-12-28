@@ -95,6 +95,7 @@ test.describe('05. Promote Version', () => {
         await expect.soft(servicesTab.versionAc).toBeEnabled()
         await expect.soft(servicesTab.versionAc).toBeEmpty()
         await expect.soft(servicesTab.statusSlt).toBeEnabled()
+        // An empty select holds a zero-width space, which toBeEmpty() counts as text
         await expect.soft(servicesTab.statusSlt).toHaveText('')
         await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('2')
         await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('0')
@@ -172,6 +173,7 @@ test.describe('05. Promote Version', () => {
         await expect.soft(servicesTab.versionAc).toBeEnabled()
         await expect.soft(servicesTab.versionAc).toBeEmpty()
         await expect.soft(servicesTab.statusSlt).toBeEnabled()
+        // An empty select holds a zero-width space, which toBeEmpty() counts as text
         await expect.soft(servicesTab.statusSlt).toHaveText('')
         await expect.soft(servicesTab.allServicesCbx).toBeHidden()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
