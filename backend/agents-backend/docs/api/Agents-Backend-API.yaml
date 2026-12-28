@@ -716,7 +716,8 @@ paths:
         asynchronously; poll `POST /api/v2/packages/{packageId}/publish/statuses` on the APIHUB
         portal backend for each package to learn when each build completes and whether the version
         has errors. When `promote=true`, discovered specifications are published to the baseline
-        package. When `clientBuild=true`, a `builderId` must be supplied in the request body to bind
+        package; the request fails with 400 if a service listed in `services` has no baseline package.
+        When `clientBuild=true`, a `builderId` must be supplied in the request body to bind
         the build to a browser-based executor.
       operationId: createSnapshot
       security:
@@ -762,7 +763,9 @@ paths:
                   type: string
                   description: |
                     Previous baseline version to compare against. Omit when creating the first
-                    snapshot for the workspace.
+                    snapshot for the workspace. Must be an existing release version of the baseline
+                    package of each selected service that has a baseline; otherwise the request fails
+                    with 400.
                   example: "2024.3"
                 services:
                   type: array
