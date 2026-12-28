@@ -30,7 +30,7 @@ the class, section, and member nodes directly. The same tree carries compatibili
 
 | Display | Tag | Behavior |
 | --- | --- | --- |
-| Type heading | `shared` | Simple type name, icon, and kind label for `CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD` |
+| Type heading | `shared` | Simple type name and kind icon. The kind name appears only in the icon tooltip. |
 | Class context | `optional` | Package, enclosing type, superclass under Extends, and interfaces under Interfaces or Superinterfaces |
 | Metadata | `optional` | Supported modifier badges in input order and a Deprecated badge for types and members |
 | Member sections | `shared` | Nonempty sections in Javadoc order: Nested classes, Enum constants, Fields, Constructors, and Methods |
@@ -39,6 +39,7 @@ the class, section, and member nodes directly. The same tree carries compatibili
 | Heading suppression | `optional` | `noHeading` hides the title row. Package, enclosing type, modifiers, hierarchy, change information, and member sections remain eligible to render |
 | Standalone icon | `shared` | `JavaElementIcon` renders a kind in default or compact size with the published stylesheet |
 
+The heading supports `CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, and `RECORD`.
 The transformer recognizes `public`, `protected`, `abstract`, `static`, `final`, `default`, `synchronized`,
 `transient`, and `volatile`. A nested summary uses the nested type's kind icon. For enum fields, an explicit
 `enumConstant` flag takes precedence over same-type inference, so a same-type alias can still appear in Fields.

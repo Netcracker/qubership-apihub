@@ -9,7 +9,6 @@ import { X_AXIS_PADDING_ROWS } from '@apihub/components/shared-styles/tailwind-c
 import { javaApiRowBackgroundClass } from '@apihub/utils/javaapi/node-level-diff'
 import { getJavaApiChildNodes, isJavaApiSectionNode } from '@apihub/utils/javaapi/node-type-checkers'
 import { DiffFloatingBadgeWrapper } from '../shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper'
-import { SubheaderValue } from '../shared-components/SubheaderValue/SubheaderValue'
 import { TextValueVariant } from '../shared-components/TextValue/types'
 import { TitleRow } from '../shared-components/TitleRow/TitleRow'
 import {
@@ -20,7 +19,6 @@ import {
 } from '../shared-components/WithPrecededByProps'
 import { ChangeInfoRows } from './ChangeInfoRows'
 import { ClassHierarchy } from './ClassHierarchy'
-import { JAVA_API_TYPE_KIND_TITLES } from './consts'
 import { JavaElementIcon } from './JavaElementIcon'
 import { JavaElementMetadata } from './JavaElementMetadata'
 import { SectionNodeViewer } from './SectionNodeViewer'
@@ -43,12 +41,10 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
     </div>
   ), [value])
 
-  const subheader = useCallback(() => (
-    <div className={cn('flex flex-wrap items-center gap-2')}>
-      {value && <SubheaderValue isVisible value={JAVA_API_TYPE_KIND_TITLES[value.typeKind]} />}
-      {value?.deprecated && <JavaElementMetadata deprecated={value.deprecated} testId="java-class-deprecated" />}
-    </div>
-  ), [value])
+  const deprecated = value?.deprecated
+  const deprecatedSubheader = useCallback(() => (
+    <JavaElementMetadata deprecated={deprecated} testId="java-class-deprecated" />
+  ), [deprecated])
 
   // the class row is highlighted the same way as its members
   const rowDiff = useMemo(() => JavaApiRowDiffs.takeRowDiff(node), [node])
@@ -72,7 +68,7 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
               <TitleRow
                 data-precededby={precededBy}
                 titleContent={titleContent}
-                subheader={subheader}
+                subheader={deprecated ? deprecatedSubheader : undefined}
                 expandable={false}
                 expanded={true}
                 variant={TextValueVariant.h1}

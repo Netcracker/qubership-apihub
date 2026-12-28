@@ -6,6 +6,17 @@ const classKey = { className: 'example.Widget' }
 const classRow = { className: classKey.className, elementType: 'CLASS', status: 'UNCHANGED' }
 
 describe('JavaClassViewer static rendering', () => {
+  it.each([false, true])('renders the kind only in the heading icon tooltip (deprecated: %s)', deprecated => {
+    const source = { artifacts: [{ changes: [{ ...classRow, deprecated }] }] }
+    const markup = renderToStaticMarkup(<JavaClassViewer source={source} classKey={classKey} />)
+
+    const icon = markup.match(/<span\b[^>]*data-testid="java-element-icon"[^>]*>/)?.[0]
+    expect(icon).toContain('title="Class"')
+    expect(markup).toContain('>Widget</span>')
+    expect(markup).not.toContain('>Class<')
+    expect(markup.includes('data-testid="java-class-deprecated"')).toBe(deprecated)
+  })
+
   it.each([
     { status: 'NEW', color: 'green', changeTypes: [] },
     { status: 'REMOVED', color: 'red', changeTypes: [] },
