@@ -566,6 +566,82 @@ describe('Java API class trees', () => {
     })
   })
 
+  it.each([
+    {
+      sample: 'api-report-enriched',
+      className: 'com.example.catalog.service.OrderSummaryFacade',
+      rootValue: { typeKind: 'CLASS', compatibility: { status: 'UNCHANGED', severity: undefined } },
+      sections: {
+        methods: [{
+          name: 'summarize',
+          type: 'com.example.catalog.model.OrderSummary',
+          parameterTypes: ['com.example.catalog.model.OrderSummary'],
+          compatibility: { severity: undefined },
+        }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.service.NewCatalogClient',
+      rootValue: { typeKind: 'CLASS', compatibility: { status: 'NEW', severity: 'non-breaking' } },
+      sections: {
+        methods: [{ name: 'getCatalogName', compatibility: { status: 'NEW', severity: 'non-breaking' } }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.model.OrderPriorityDiff',
+      rootValue: { typeKind: 'ENUM', compatibility: { status: 'MODIFIED', severity: 'non-breaking' } },
+      sections: {
+        'enum-constants': [{
+          name: 'URGENT',
+          memberKind: 'ENUM_CONSTANT',
+          compatibility: { status: 'NEW', severity: 'non-breaking' },
+        }],
+        fields: [{
+          name: 'DEFAULT_WEIGHT',
+          memberKind: 'FIELD',
+          compatibility: { status: 'MODIFIED', severity: 'breaking' },
+        }],
+        methods: [{
+          name: 'legacyRank',
+          compatibility: { status: 'UNCHANGED', severity: 'annotation' },
+        }, {
+          name: 'rank',
+          compatibility: { status: 'MODIFIED', severity: 'breaking' },
+        }],
+      },
+    },
+    {
+      sample: 'api-diff-enriched',
+      className: 'com.example.catalog.repository.CatalogRepository',
+      rootValue: { typeKind: 'INTERFACE', compatibility: { status: 'MODIFIED', severity: undefined } },
+      sections: {
+        'nested-classes': [{
+          className: 'com.example.catalog.repository.CatalogRepository$Cursor',
+          memberKind: 'NESTED_CLASS',
+          compatibility: { status: 'MODIFIED', changeTypes: [], severity: 'non-breaking' },
+        }],
+      },
+    },
+  ] as const)('builds enriched fixture class $className with its section and row changes', ({
+    sample,
+    className,
+    rootValue,
+    sections,
+  }) => {
+    const source = loadJavaApiSample(sample)
+    const { root } = new JavaApiTreeBuilder({ source, classKey: { className } }).build()
+
+    expect(root?.value()).toMatchObject({ className, ...rootValue })
+    const sectionNodes = root?.childrenNodes() ?? []
+    expect(sectionNodes.map(section => section.key)).toEqual(Object.keys(sections))
+    const sectionValues = Object.fromEntries(
+      sectionNodes.map(section => [section.key, section.childrenNodes().map(member => member.value())]),
+    )
+    expect(sectionValues).toMatchObject(sections)
+  })
+
   // Status and change codes determine row color and severity; inherited-only changes produce no row diff.
   it.each(
     [

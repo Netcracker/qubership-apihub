@@ -9,8 +9,8 @@ All four documents describe `com.example:example-catalog-library`; they are not 
 | --- | --- | --- |
 | `api-report.json` | `api-report` | Version `1.1.0`, 7 types, 39 rows |
 | `api-diff.json` | `api-diff` | `1.0.0` → `1.1.0`, 4 types, 13 rows |
-| `api-report-enriched.json` | `api-report` | Version `2.0.0`, 6 types, 29 rows, 11 local type references |
-| `api-diff-enriched.json` | `api-diff` | `2.0.0` → `2.1.0`, 3 types, 4 rows, 4 local type references |
+| `api-report-enriched.json` | `api-report` | Version `2.0.0`, 7 types, 31 rows, 12 local type references |
+| `api-diff-enriched.json` | `api-diff` | `2.0.0` → `2.1.0`, 7 types, 13 rows, 8 local type references |
 
 ### Legacy fixtures
 
@@ -40,7 +40,7 @@ These are the shared samples for data-layer tests, viewer stories, and local moc
 - `service.LegacyOrderService`: deprecated abstract class with a local superclass, two local interfaces, and external
   `Serializable`. Its three fields cover local enum and class types, `static final`, and deprecated
   `protected transient volatile` metadata. Its deprecated protected constructor accepts the nested `Config` class.
-  Five methods cover `synchronized`, `abstract`, `final`, deprecation, all four local type kinds in parameters and
+  Five methods cover `synchronized`, `abstract`, `final`, deprecation, local references in parameters and
   return types, a `Priority[]` return type, and external `String` and `Optional` types (10 rows).
 - `service.LegacyOrderService$Config`: public static final nested class (1 row).
 - `model.Priority`: public final enum implementing local `Ranked` and external `Comparable`. `HIGH` and deprecated
@@ -52,6 +52,7 @@ These are the shared samples for data-layer tests, viewer stories, and local moc
 - `model.OrderSummary`: public final `RECORD` implementing `Serializable` with two component fields, canonical
   constructor, and two accessor methods (6 rows).
 - `audit.Audited`: public abstract `ANNOTATION` declaration with `value()` and `required()` elements (3 rows).
+- `service.OrderSummaryFacade`: class with a method accepting and returning the local `OrderSummary` record (2 rows).
 
 ### Enriched diff
 
@@ -62,10 +63,16 @@ These are the shared samples for data-layer tests, viewer stories, and local moc
   `details`, plus one unchanged method (2 rows).
 - `service.RemovedLegacyClient`: removed class (`CLASS_REMOVED`, breaking) (1 row).
 - `audit.DeprecatedAuditMarker`: unchanged class with `ANNOTATION_DEPRECATED_ADDED` (`annotation` severity) (1 row).
+- `service.NewCatalogClient`: added class (`CLASS_ADDED`, non-breaking) and an added method (2 rows).
+- `model.OrderPriorityDiff`: modified enum with an added constant, a breaking field type change, a breaking method
+  return type change, and an annotation-only deprecation on an unchanged method (5 rows).
+- `repository.CatalogRepository`: interface whose `MODIFIED` status reflects its nested class change (1 row).
+- `repository.CatalogRepository$Cursor`: nested class with explicit non-breaking severity on its summary row (1 row).
 
-The top-level `typeRefs` array supplies all four `typeKind` values: `CLASS`, `INTERFACE`, `ENUM`, and `ANNOTATION`.
-Six references have no rows: `AbstractOrderService`, `Order`, `OrderRepository`, `Auditable`, `Ranked`, and `Audited`.
-They still receive local links and kind icons without stub class rows. External types remain plain, unlinked text.
+Across the enriched fixtures, the top-level `typeRefs` arrays supply all five `typeKind` values
+(`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, and `RECORD`). References such as `AbstractOrderService` in the report
+and `BaseService` in the diff receive local links and kind icons without stub class rows.
+External types remain plain, unlinked text.
 
 An `api-report` compares a version with itself, so every element is `UNCHANGED`, compatible, and `semver: NONE`.
 
@@ -130,21 +137,13 @@ org.example.Outer$Inner[] entries(java.lang.String[], int)
 
 ### Changes and validation
 
-Rows are reportable when their status is not `UNCHANGED` or they have change codes, including `UNCHANGED` rows.
-A type row with `status: MODIFIED`, no `member`, `changeTypes: []`, and no `details` only reflects changes in its
-members, so it has no severity and contributes no change count. Other reportable rows are breaking when `breaking`
-is true. Otherwise, rows with a nonempty list of only `ANNOTATION_` codes have `annotation` severity; all other
-reportable rows are non-breaking.
-Counts measure rows with severity, while descriptions can contain several lines for one row's `changeTypes`.
-The diff fixture therefore produces four breaking and two non-breaking counted rows after three inherited type
-rows are excluded.
-
-Type status `NEW` or `REMOVED` sets the class action to added or removed. Otherwise, any row with a status other than
-`UNCHANGED` or with change codes sets the action to changed, including an inherited `MODIFIED` type row.
-An unchanged report without change codes has no action.
+An `UNCHANGED` row with no change codes has no severity. A `MODIFIED` type row with no member, change codes,
+or details has no severity as a root. When shown as a nested class summary, such a row can retain explicit
+severity. Other reportable rows honor explicit severity when supplied. Otherwise, `breaking: true` takes
+precedence, rows with only `ANNOTATION_` change codes have `annotation` severity, and the rest are non-breaking.
 
 Rows without string `className`, `elementType`, and `status` fields are skipped. Missing `artifacts` or a document
-with no accepted rows produces an empty class list and a warning through the supplied logger. The default logger
+with no accepted rows produces no class-tree root and a warning through the supplied logger. The default logger
 is silent. An unknown class key produces no class-tree root and a warning. Validation does not check every field.
 Missing `changeTypes` defaults to `[]`; accepted rows must still supply the compatibility fields and well-formed
 member signatures.
@@ -158,7 +157,7 @@ Stories:
 - [Java API Class Browser](../../api-doc-viewer/src/stories/javaapi-suite/java-class-browser-debug.stories.tsx): a Debug
   story with `report`, `diff`, `enriched`, and `diff-enriched` sample options; no screenshot test.
 
-Screenshot ITs pair all 17 Java Class Viewer stories in one suite:
+Screenshot ITs pair all 23 Java Class Viewer stories in one suite:
 
 - [Java Class Viewer ITs](../../api-doc-viewer/src/it/javaapi-suite/java-class-viewer.it-test.ts)
 
@@ -173,7 +172,7 @@ The eight legacy stories remain unchanged:
 7. `NarrowClassWithWrappedSignatures`: legacy report at 320px.
 8. `NarrowDiffWithWrappedSignatures`: legacy diff at 320px.
 
-The four enriched stories use `api-report-enriched.json`:
+Seven stories use `api-report-enriched.json`:
 
 1. `ClassWithMetadataHierarchyAndTypeRefs`: `LegacyOrderService` with metadata, hierarchy, and all local type kinds.
 2. `ClassWithMetadataNoHeading`: the same class with `noHeading: true`, retaining member and hierarchy coverage.
@@ -181,12 +180,19 @@ The four enriched stories use `api-report-enriched.json`:
 4. `NarrowInterfaceWithSuperinterfaces`: `TransitiveOrderRepository` at 320px with six wrapping superinterfaces.
 5. `RecordWithComponents`: `OrderSummary` record declaration with fields, canonical constructor, and accessors.
 6. `AnnotationWithElements`: `Audited` annotation declaration with `value()` and `required()` elements.
+7. `ClassReferencingRecord`: `OrderSummaryFacade` with compact record icons on the parameter and return type links.
 
-The three enriched diff stories use `api-diff-enriched.json`:
+Seven stories use `api-diff-enriched.json`:
 
 1. `DiffClassHierarchyAndModifiers`: `OrderServiceImpl` with superclass/interface/modifier changes in the class header.
 2. `DiffRemovedClass`: `RemovedLegacyClient` whole-class removal (`CLASS_REMOVED`).
 3. `DiffAnnotationChange`: `DeprecatedAuditMarker` with `ANNOTATION_DEPRECATED_ADDED` (`annotation` severity).
+4. `DiffAddedClass`: `NewCatalogClient` with an added class and method.
+5. `DiffEnumAndFieldChanges`: `OrderPriorityDiff` with enum constant, field, breaking method, and deprecation changes.
+6. `DiffInterfaceWithNestedChange`: `CatalogRepository` with a highlighted nested `Cursor` summary.
+7. `DiffClassWithMetadataNoHeading`: `OrderServiceImpl` hierarchy and change details with the heading hidden.
+
+`DiffNestedClassRoot` uses the legacy diff to show changes on the `Order.OrderBuilder` class page.
 
 `NarrowClassWithWrappedSignatures` and `NarrowDiffWithWrappedSignatures` show `BulkImportClient` in a 320px
 decorator. The width targets a wrapped `importAll` signature and a single-line `summarize(String)` whose linked
@@ -207,10 +213,10 @@ pnpm run screenshot-test-single-suite javaapi-suite
 
 ## Regenerate
 
-Edit only the enriched report for metadata coverage. Keep the legacy report and diff intact, including their
+Extend the enriched fixtures for new coverage. Keep the legacy report and diff intact, including their
 signatures and row order. Preserve the document envelope, one artifact per file, and Jackson pretty-print layout
 (`"key" : value` and `[ {` array openers).
 
-Validate all three JSON files and run the Java data-layer tests. Keep story exports paired with the screenshot IT
+Validate all four JSON files and run the Java data-layer tests. Keep story exports paired with the screenshot IT
 story IDs. Generate enriched screenshot baselines separately in an environment with a container engine, checking
-metadata, hierarchy, all four local type-kind icons, the enum alias's Fields section, and narrow wrapping.
+metadata, hierarchy, all five local type-kind icons, the enum alias's Fields section, and narrow wrapping.

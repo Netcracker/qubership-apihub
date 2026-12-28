@@ -162,3 +162,46 @@ export const AnnotationWithElements: Story = {
     classKey: javaClassKey(`${PACKAGE}.audit.Audited`),
   },
 }
+
+export const ClassReferencingRecord: Story = {
+  args: {
+    source: API_REPORT_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.service.OrderSummaryFacade`),
+  },
+}
+
+export const DiffAddedClass: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.service.NewCatalogClient`),
+  },
+}
+
+export const DiffEnumAndFieldChanges: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.model.OrderPriorityDiff`),
+  },
+}
+
+export const DiffInterfaceWithNestedChange: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.repository.CatalogRepository`),
+  },
+}
+
+export const DiffNestedClassRoot: Story = {
+  args: {
+    source: API_DIFF,
+    classKey: javaClassKey(`${PACKAGE}.model.Order$OrderBuilder`),
+  },
+}
+
+export const DiffClassWithMetadataNoHeading: Story = {
+  args: {
+    source: API_DIFF_ENRICHED,
+    classKey: javaClassKey(`${PACKAGE}.service.OrderServiceImpl`),
+    noHeading: true,
+  },
+}

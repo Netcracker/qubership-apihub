@@ -24,6 +24,22 @@
     "qualifiedName" : "com.example.catalog.model.Order",
     "className" : "com.example.catalog.model.Order",
     "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.service.NewCatalogClient",
+    "className" : "com.example.catalog.service.NewCatalogClient",
+    "typeKind" : "CLASS"
+  }, {
+    "qualifiedName" : "com.example.catalog.model.OrderPriorityDiff",
+    "className" : "com.example.catalog.model.OrderPriorityDiff",
+    "typeKind" : "ENUM"
+  }, {
+    "qualifiedName" : "com.example.catalog.repository.CatalogRepository",
+    "className" : "com.example.catalog.repository.CatalogRepository",
+    "typeKind" : "INTERFACE"
+  }, {
+    "qualifiedName" : "com.example.catalog.repository.CatalogRepository.Cursor",
+    "className" : "com.example.catalog.repository.CatalogRepository$Cursor",
+    "typeKind" : "CLASS"
   } ],
   "artifacts" : [ {
     "groupId" : "com.example",
@@ -79,6 +95,106 @@
       "sourceCompatible" : true,
       "breaking" : false,
       "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.service.NewCatalogClient",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public" ],
+      "status" : "NEW",
+      "changeTypes" : [ "CLASS_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "MINOR"
+    }, {
+      "className" : "com.example.catalog.service.NewCatalogClient",
+      "elementType" : "METHOD",
+      "member" : "java.lang.String getCatalogName()",
+      "modifiers" : [ "public" ],
+      "status" : "NEW",
+      "changeTypes" : [ "METHOD_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "MINOR"
+    }, {
+      "className" : "com.example.catalog.model.OrderPriorityDiff",
+      "elementType" : "ENUM",
+      "interfaces" : [ "com.example.catalog.audit.Auditable" ],
+      "modifiers" : [ "public", "final" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ "INTERFACE_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "MINOR"
+    }, {
+      "className" : "com.example.catalog.model.OrderPriorityDiff",
+      "elementType" : "FIELD",
+      "member" : "com.example.catalog.model.OrderPriorityDiff URGENT",
+      "enumConstant" : true,
+      "modifiers" : [ "public", "static", "final" ],
+      "status" : "NEW",
+      "changeTypes" : [ "FIELD_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "MINOR"
+    }, {
+      "className" : "com.example.catalog.model.OrderPriorityDiff",
+      "elementType" : "FIELD",
+      "member" : "long DEFAULT_WEIGHT",
+      "enumConstant" : false,
+      "modifiers" : [ "public", "static", "final" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ "FIELD_TYPE_CHANGED" ],
+      "binaryCompatible" : false,
+      "sourceCompatible" : false,
+      "breaking" : true,
+      "semver" : "MAJOR"
+    }, {
+      "className" : "com.example.catalog.model.OrderPriorityDiff",
+      "elementType" : "METHOD",
+      "member" : "long rank()",
+      "modifiers" : [ "public" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ "METHOD_RETURN_TYPE_CHANGED" ],
+      "binaryCompatible" : false,
+      "sourceCompatible" : false,
+      "breaking" : true,
+      "semver" : "MAJOR"
+    }, {
+      "className" : "com.example.catalog.model.OrderPriorityDiff",
+      "elementType" : "METHOD",
+      "member" : "int legacyRank()",
+      "deprecated" : true,
+      "modifiers" : [ "public" ],
+      "status" : "UNCHANGED",
+      "changeTypes" : [ "ANNOTATION_DEPRECATED_ADDED" ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.repository.CatalogRepository",
+      "elementType" : "INTERFACE",
+      "modifiers" : [ "public", "abstract" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "NONE"
+    }, {
+      "className" : "com.example.catalog.repository.CatalogRepository$Cursor",
+      "elementType" : "CLASS",
+      "modifiers" : [ "public", "static", "final" ],
+      "status" : "MODIFIED",
+      "changeTypes" : [ ],
+      "binaryCompatible" : true,
+      "sourceCompatible" : true,
+      "breaking" : false,
+      "semver" : "MINOR",
+      "severity" : "non-breaking"
     } ]
   } ]
 }
