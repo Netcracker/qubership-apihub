@@ -1,6 +1,6 @@
 ---
 name: api-doc-viewer-using
-description: Integrate api-doc-viewer React components in a host application — imports, styles, merged documents, and diff configuration. Use when importing @netcracker/qubership-apihub-api-doc-viewer in a React app such as frontend/ui.
+description: Integrate api-doc-viewer React components in a host application. Covers imports, styles, source documents, and diff configuration.
 ---
 
 # Using api-doc-viewer
@@ -30,6 +30,8 @@ import {
   AsyncApiOperationDiffsViewer,
   DdlTableViewer,
   DdlTableDiffsViewer,
+  JavaClassViewer,
+  JavaElementIcon,
   DOCUMENT_LAYOUT_MODE,
   SIDE_BY_SIDE_DIFFS_LAYOUT_MODE,
   INLINE_DIFFS_LAYOUT_MODE,
@@ -41,6 +43,11 @@ import {
   type OpenApiOperationKeys,
   type AsyncApiOperationKeys,
   type TableKey,
+  type ClassKey,
+  type JavaClassViewerProps,
+  type JavaElementIconKind,
+  type JavaApiTypeKind,
+  type JavaApiMemberKind,
   type NavigationLinkBuilder,
   type NavigationLinkProps,
   type NavigationLinkComponent,
@@ -74,9 +81,8 @@ exported, and hosts omit the prop.
 
 ## Plain vs diffs viewers
 
-Each spec family has a plain viewer (single document) and a diffs viewer
-(comparison mode). Pass the **merged document** from your document
-build/normalisation pipeline — do not hand-merge before/after specs in UI code.
+For viewers that take a merged document, pass the result of your document build or normalization pipeline.
+Java API takes a jdiff document in either mode through the same viewer.
 
 | API type | Plain | Diffs | Document prop |
 | --- | --- | --- | --- |
@@ -85,8 +91,9 @@ build/normalisation pipeline — do not hand-merge before/after specs in UI code
 | OpenAPI operation | `OpenApiOperationViewer` | `OpenApiOperationDiffsViewer` | `source` / `mergedSource` |
 | AsyncAPI operation | `AsyncApiOperationViewer` | `AsyncApiOperationDiffsViewer` | `source` / `mergedSource` |
 | DDL table | `DdlTableViewer` | `DdlTableDiffsViewer` | `source` / `mergedSource` |
+| Java class | `JavaClassViewer` | `JavaClassViewer` | `source` |
 
-Shared optional props: `displayMode` (`'simple' | 'detailed'`, default
+Common optional props on non-Java viewers include `displayMode` (`'simple' | 'detailed'`, default
 `'detailed'`); `expandedDepth` on JSON Schema, OpenAPI, and GraphQL viewers
 (default `2`); `noHeading` and `devMode` on OpenAPI, AsyncAPI, and DDL viewers.
 
@@ -96,6 +103,25 @@ side and accept `diffTypes` (placeholder — accepted, not applied yet).
 
 Every viewer renders nothing for a `null` document and catches its own render
 errors with an inline fallback message.
+
+## Java class wiring
+
+Pass the jdiff `api-report` or `api-diff` as `JavaClassViewerProps.source`. Set `classKey` to a `ClassKey`
+with the binary class name, for example `{ className: 'example.Outer$Inner' }`. Java diff metadata comes
+from the jdiff rows. The viewer has no `diffMetaKeys`, `layoutMode`, or `displayMode` prop.
+
+`navigationLinkBuilder` receives the target binary class name and optional `JavaApiTypeKind` and returns a URL.
+Omit it to render references as plain text. Pass `navigationLinkComponent` to render links with a custom
+component that accepts `href`, `title`, `className`, and `children`. The default renders an anchor.
+`noHeading` hides the title row and keeps the remaining header content and members visible as applicable.
+
+`JavaElementIcon` can render anywhere with the published stylesheet. Its internal `JavaElementIconProps` type
+has `kind: JavaElementIconKind` and optional `size: 'default' | 'compact'`. Use
+`React.ComponentProps<typeof JavaElementIcon>` to derive the props type in consuming code.
+`JavaElementIconKind` combines the exported `JavaApiTypeKind` and `JavaApiMemberKind` unions.
+
+The package ships a self-contained `dist/index.d.ts` declaration bundle. It includes viewer and model types
+and imports React types. Source aliases and JavaScript build-time dependencies are absent from the bundle.
 
 ## Diff meta keys
 

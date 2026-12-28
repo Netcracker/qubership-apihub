@@ -11,20 +11,21 @@ consumed by integrators:
 
 | Package | Path | Role |
 | --- | --- | --- |
-| **api-doc-viewer** | `packages/api-doc-viewer/` | React viewers (JSON Schema, OpenAPI, AsyncAPI, JSO, DDL, GraphQL) |
-| **next-data-model** | `packages/next-data-model/` | Tree builders, crawl rules, diff aggregators for viewer data |
+| **api-doc-viewer** | `packages/api-doc-viewer/` | React viewers (JSON Schema, OpenAPI, AsyncAPI, JSO, DDL API, Java API, GraphQL) |
+| **next-data-model** | `packages/next-data-model/` | Tree builders, including the Java API builder, crawl rules, and diff aggregators |
 
 **View / data split:** React components render precomputed tree nodes. Diff aggregation,
 transformers, and crawl logic belong in **next-data-model** — not in the view layer.
 
 GraphQL viewers are **legacy** (`packages/api-data-model` and `packages/api-state-model`). JSON Schema,
-OpenAPI, AsyncAPI, DDL API, and JSO are the active API types.
+OpenAPI, AsyncAPI, DDL API, Java API, and JSO are the active API types. Java API uses one direct tree builder and one
+`JavaClassViewer` for reports and diffs. This stack has no json-crawl stage or separate with-diffs viewer.
 
 ## Source of truth and workflow
 
 - **Design is the source of truth:** `docs/design/` (index and conventions:
-  `docs/design/README.md`). Per API type: `display-coverage.md`, `architecture/` (four
-  diagrams), `entities/`, `features/`, `notes/`; cross-API contracts in `docs/design/shared/`.
+  `docs/design/README.md`). Per API type: `display-coverage.md`, `architecture/`,
+  `entities/`, `features/`, and `notes/`. Cross-API contracts live in `docs/design/shared/`.
 - Skills derive from the design: `api-doc-viewer-testing`, `next-data-model-authoring`, and
   `api-doc-viewer-authoring` from the design; `api-doc-viewer-using` from those skills. Report
   every disagreement between code, skills, and design; update the design first when the
@@ -287,12 +288,12 @@ Catalogue: `packages/samples/json-schema-diffs/README.md` → Value range.
 
 Design: `docs/design/json-schema/features/validation-rows.md` (row catalogue, order, OAS 3.0/3.1
 dialects, with-diffs rules). Implementation traps and session lessons:
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md`.
+`json-schema/json-schema-validation-rows.md` in the `next-data-model-authoring` skill.
 
 ### Meta flags and `required` (type-flags diffs)
 
 Design: `docs/design/json-schema/features/meta-flags-and-required.md`. See
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md`
+`json-schema/json-schema-meta-flags-and-required.md` in the `next-data-model-authoring` skill
 for parent-scoped `required` propagation, legacy index-keyed diff records, crawl-fragment lookup traps,
 title asterisk vs subheader badge layout, and type-flags sample case conventions (`001`–`013`).
 
@@ -302,7 +303,7 @@ The "Properties"/"Items" header row above a node's children list highlights when
 (or an inherited parent/container) was wholly added/removed, or when every visible child was
 uniformly added/removed. Design: `docs/design/json-schema/features/nesting-indicator-row-diffs.md`
 and `docs/design/shared/features/section-header-colorizing.md`. See
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md`
+`json-schema/json-schema-nesting-indicator-row-diffs.md` in the `next-data-model-authoring` skill
 for why the row can't reuse `NODE_LEVEL_DIFF_KEY`, the `nodeDescendantDiffs` pollution trap, and the
 row-colorizing-vs-severity pairing rule. Apply when changing `SchemaNodeViewer`'s nesting-indicator
 wiring or the shared `NestingIndicatorTitleRow` components.
@@ -371,7 +372,7 @@ zero-padded renames that treat `08`/`09` as octal in shell arithmetic.
   entities, features, and review notes per API type.
 - Fixture catalogues: `packages/samples/README.md` and the `README.md` next to each fixture folder.
 - JSON Schema reference docs (validation rows, meta flags / `required`, nesting-indicator row
-  diffs): `agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/`.
+  diffs): `json-schema/` in the `next-data-model-authoring` skill.
 - Refactoring candidates (viewer CSS, hiding-unchanged toggle):
   `agent-packages/api-doc-viewer-authoring/.apm/skills/api-doc-viewer-authoring/refactoring-notes.md`.
 - This file is **hand-written and committed**. Never run `apm compile` in the repository: it overwrites

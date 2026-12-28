@@ -42,6 +42,20 @@ From `packages/api-doc-viewer/`:
 
 From the repository root use `pnpm exec nx run api-doc-viewer:screenshot-test`.
 
+### Java API coverage
+
+The `javaapi-suite` has 23 hand-written stories in `src/stories/javaapi-suite/java-class-viewer.stories.tsx`.
+Keep them paired with the 23 cases in `src/it/javaapi-suite/java-class-viewer.it-test.ts` and the PNGs in
+that suite's `__image_snapshots__/` directory. The jdiff fixtures and catalog live in
+`packages/samples/javaapi/`. The suite covers reports and diffs on the same viewer. Call
+`waitForJavaClassViewer(page)` from `src/it/service/viewer-waits.ts` before capturing the viewer.
+Use the single-suite runner with `javaapi-suite` for verification or regeneration.
+
+`tests/java-class-viewer-render.test.tsx` uses `renderToStaticMarkup` in the Node Jest environment.
+Use this pattern alongside screenshots to assert the prefixed pale green, red, and yellow
+`api-doc-viewer-diffs-background_*` classes on class and member rows. The tests also check plain
+and linked type references and the empty-class case.
+
 **`generate-stories` / `generate-tests` (mandatory):** in `packages/api-doc-viewer/package.json`
 these package scripts must call **only** `generate-compatibility-suite-stories.mjs` and
 `generate-compatibility-suite-tests.mjs`. Never add other `bin/generate-*.mjs` there. All
@@ -108,7 +122,8 @@ build-showcase → start-static-server → jest pipeline for one suite, so you d
 hand-build a `--testPathPatterns`/file-path Jest target. Prefer it over constructing the
 `pnpm exec jest … src/it/…` invocation by hand for a single suite; drop to raw Jest only when you
 need flags it doesn't expose (e.g. `--maxWorkers 1 --verbose` against a suite already running).
-The `ddlapi-compatibility-suite` test run (`regenerate ddlapi-compatibility-suite [column|column-type|constraints|table]`)
+The `ddlapi-compatibility-suite` test run
+(`regenerate ddlapi-compatibility-suite [column|column-type|constraints|table]`)
 targets the gitignored `src/it/compatibility-suite/ddlapi-compatibility-suite-*.generated.it-test.ts`;
 the runner calls `pnpm run generate-tests` before Jest for it in both modes (and generates the
 files up front when they are missing). The OpenAPI compatibility suite has one test run per OAS
@@ -117,7 +132,8 @@ e.g. `regenerate openapi-compatibility-suite-30-31 request-body`); `graphql-comp
 listed too. The shared output folder `src/it/compatibility-suite/` is **not** a test run of its own:
 folder auto-discovery skips it (`COMPATIBILITY_SUITE_DIR`), otherwise it would surface as an
 unprefixed `compatibility-suite` entry that runs every spec type's generated ITs at once and
-bypasses `ensureCompatibilityTests()`. Run compatibility ITs through the spec-type test runs only. **Menu order** comes from `bin/screenshot-test-run-order.json` (compatibility test runs
+bypasses `ensureCompatibilityTests()`. Run compatibility ITs through the spec-type test runs only.
+**Menu order** comes from `bin/screenshot-test-run-order.json` (compatibility test runs
 carry `"compatibility": true` — that replaced the hard-coded `COMPATIBILITY_TEST_RUN_IDS`), which
 follows `.storybook/preview.ts`; `tests/storybook-order.test.ts` fails when a new hand-written test
 run is missing from the JSON or the JSON leaves the preview order. Adding a suite = a `preview.ts`
@@ -337,8 +353,8 @@ See `frontend/api-doc-viewer/AGENTS.md` — **Generated filenames**.
 Local fixture suites (JSO, AsyncAPI, DDL, JSON Schema diffs under `packages/samples/`)
 use plain `*.it-test.ts` / `*.stories.tsx` / `*.ts` even when a bin script regenerates them.
 
-A fixture must be a document APIHUB can publish, not only one the viewer renders: QA publishes the fixtures to test
-the portal. For AsyncAPI 3.0, an operation's `messages` refer to messages of its channel
+Use fixtures that pass publication validation and render in the viewer. For AsyncAPI 3.0, an operation's
+`messages` refer to messages of its channel
 (`#/channels/<channel>/messages/<key>`), and the channel's `messages` refer to `#/components/messages/...`; a direct
 component reference under an operation fails api-processor's `@asyncapi/parser` validation ("Operation message does
 not belong to the specified channel") while every story still renders.
@@ -657,7 +673,7 @@ it captured is visibly broken.** This is not a staleness or environment issue �
 it is a property of `pixelmatch`'s perceptual color-distance threshold versus
 this module's diff row-background colors, which are deliberately very pale:
 
-```
+```css
 --diffs-background-yellow: rgb(254, 252, 232)
 --diffs-background-red:    rgb(254, 242, 242)
 --diffs-background-green:  rgb(240, 253, 244)

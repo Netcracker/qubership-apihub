@@ -1,6 +1,6 @@
 ---
 name: api-doc-viewer-reviewing
-description: Architecture review and refactoring of one api-doc-viewer API type stack (JSON Schema, AsyncAPI, DDL API, JSO, OpenAPI) — shared rules, report format, and per-API-type briefs.
+description: Review and refactor api-doc-viewer stacks for JSON Schema, AsyncAPI, DDL API, JSO, OpenAPI, and Java API. Defines shared rules and per-type briefs.
 ---
 
 # Reviewing an API type stack
@@ -16,6 +16,7 @@ apply to every API type; scope and specifics live in the brief for that type:
 | DDL API | [review/ddlapi.md](review/ddlapi.md) |
 | JSO | [review/jso.md](review/jso.md) |
 | OpenAPI | [review/openapi.md](review/openapi.md) |
+| Java API | [review/javaapi.md](review/javaapi.md) |
 
 GraphQL is legacy and is not reviewed.
 
@@ -59,7 +60,7 @@ GraphQL is legacy and is not reviewed.
 - **Strategy and Abstract Factory by `type` and `kind`.** Split generic logic from kind-specific
   logic; avoid catch-all handlers.
 - **Clean, reusable CSS.** Styles shared by two or more API types (JSO, JSON Schema, AsyncAPI,
-  DDL API) are generalized; specific styles stay local. Prefer BEM naming. Never look at GraphQL
+  DDL API, Java API) are generalized; specific styles stay local. Prefer BEM naming. Never look at GraphQL
   for CSS patterns.
 - **Minimal blind spots.** Keep agent docs consistent with the approved implementation: compact,
   complete, and free of accidental or contradictory behaviour.
