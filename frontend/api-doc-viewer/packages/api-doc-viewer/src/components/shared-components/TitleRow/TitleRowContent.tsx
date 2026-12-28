@@ -1,5 +1,5 @@
 import { cn } from "@apihub/utils/common/cn"
-import { X_AXIS_PADDING_ROWS, X_AXIS_PADDING_ROWS_DDL_API, X_AXIS_PADDING_ROWS_DDL_API_PROPERTIES, X_AXIS_PADDING_ROWS_JSO } from "@apihub/components/shared-styles/tailwind-classnames"
+import { X_AXIS_PADDING_ROWS, X_AXIS_PADDING_ROWS_JSO, X_AXIS_PADDING_ROWS_PROPERTY_TABLE_ENTRY } from "@apihub/components/shared-styles/tailwind-classnames"
 import { useAsyncLevelContext } from "@apihub/contexts/AsyncLevelContext/AsyncLevelContext"
 import { useLevelContext } from "@apihub/contexts/LevelContext"
 import { CHANGED_LAYOUT_SIDE, ORIGIN_LAYOUT_SIDE } from "@apihub/types/internal/LayoutSide"
@@ -17,8 +17,8 @@ import { TitleRowContentProps, TitleRowUsage } from "./types"
 
 const TITLE_ROW_X_AXIS_PADDING_BY_USAGE: Partial<Record<TitleRowUsage, string>> = {
   [TitleRowUsage.JsoProperty]: X_AXIS_PADDING_ROWS_JSO,
-  [TitleRowUsage.PropertyTableSection]: X_AXIS_PADDING_ROWS_DDL_API,
-  [TitleRowUsage.PropertyTableEntry]: X_AXIS_PADDING_ROWS_DDL_API_PROPERTIES,
+  [TitleRowUsage.PropertyTableSection]: X_AXIS_PADDING_ROWS,
+  [TitleRowUsage.PropertyTableEntry]: X_AXIS_PADDING_ROWS_PROPERTY_TABLE_ENTRY,
   [TitleRowUsage.JsonSchemaProperty]: X_AXIS_PADDING_ROWS_JSO,
 }
 

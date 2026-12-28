@@ -1,5 +1,5 @@
 import { cn } from "@apihub/utils/common/cn"
-import { X_AXIS_PADDING_ROWS, X_AXIS_PADDING_ROWS_DDL_API_PROPERTIES, X_AXIS_PADDING_ROWS_JSO } from "@apihub/components/shared-styles/tailwind-classnames"
+import { X_AXIS_PADDING_ROWS, X_AXIS_PADDING_ROWS_JSO, X_AXIS_PADDING_ROWS_PROPERTY_TABLE_ENTRY } from "@apihub/components/shared-styles/tailwind-classnames"
 import { useEffectiveLevel } from "@apihub/contexts/AsyncLevelContext/useEffectiveLevel"
 import { CHANGED_LAYOUT_SIDE, ORIGIN_LAYOUT_SIDE } from "@apihub/types/internal/LayoutSide"
 import { DiffsClassesBuilder } from "@netcracker/qubership-apihub-next-data-model/building-service/abstract/tree-with-diffs/node-diffs-data/utilities"
@@ -15,7 +15,7 @@ import { MarkdownTextValue } from "../TextValue/MarkdownTextValue"
 import type { MarkdownTextRowContentProps } from "./types"
 
 const MARKDOWN_TEXT_ROW_X_AXIS_PADDING_BY_USAGE: Partial<Record<TextRowUsage, string>> = {
-  [TextRowUsage.PropertyTableEntry]: X_AXIS_PADDING_ROWS_DDL_API_PROPERTIES,
+  [TextRowUsage.PropertyTableEntry]: X_AXIS_PADDING_ROWS_PROPERTY_TABLE_ENTRY,
   [TextRowUsage.JsonSchemaDescription]: X_AXIS_PADDING_ROWS_JSO,
 }
 

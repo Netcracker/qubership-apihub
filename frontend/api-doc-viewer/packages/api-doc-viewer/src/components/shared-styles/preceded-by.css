@@ -78,7 +78,7 @@
   padding-top: 8px;
 }
 
-/* DDL API */
+/* Property tables */
 
 .title-row-content[data-precededby="property-table-header-row"] {
   padding-top: 8px;
@@ -146,7 +146,7 @@
   margin-bottom: 0;
 }
 
-/* DDL API End */
+/* Property tables End */
 
 /* JSON Schema — vertical band on row body only (LevelIndicator stays full-height) */
 
@@ -284,7 +284,7 @@
   padding-top: 8px;
 }
 
-/* DDL API */
+/* Property tables */
 
 .text-row-content[data-precededby="property-table-header-row"],
 .property-table-subheader-row[data-precededby="property-table-header-row"] {
@@ -323,7 +323,7 @@
   margin-bottom: 0;
 }
 
-/* DDL API End */
+/* Property tables End */
 
 /* ─── MessageSectionsSelector ───────────────────────────────────────────────── */
 

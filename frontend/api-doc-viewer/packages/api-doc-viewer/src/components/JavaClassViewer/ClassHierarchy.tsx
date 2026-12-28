@@ -7,6 +7,7 @@ import {
 
 import { X_AXIS_PADDING_ROWS } from '@apihub/components/shared-styles/tailwind-classnames'
 import { cn } from '@apihub/utils/common/cn'
+import '../shared-components/AdditionalInfoRow/AdditionalInfoRow.css'
 import {
   JAVA_API_HIERARCHY_LABEL_EXTENDS,
   JAVA_API_HIERARCHY_LABEL_INTERFACES,

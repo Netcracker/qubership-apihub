@@ -6,6 +6,7 @@ import {
   NODE_LEVEL_DIFF_KEY,
 } from '../../src/model/abstract/tree-with-diffs/tree-node.interface'
 import { CHANGED_LAYOUT_SIDE, ORIGIN_LAYOUT_SIDE } from '../../src/model/abstract/layout-side'
+import { isDiffSideContentVisible } from '../../src/model/abstract/tree-with-diffs/list-side-display'
 import {
   DDL_PROPERTY_TITLE_ROW_DIFF_KEY,
   DdlApiRowDiffs,
@@ -180,8 +181,8 @@ describe('DDL property-list section pseudo-diffs', () => {
       expect(column?.diffs[DDL_PROPERTY_TITLE_ROW_DIFF_KEY]).toBe(nodeLevelDiff)
       expect(DdlApiRowDiffs.PropertyRow.isSubheaderVisible(nodeLevelDiff, ORIGIN_LAYOUT_SIDE)).toBe(false)
       expect(DdlApiRowDiffs.PropertyRow.isSubheaderVisible(nodeLevelDiff, CHANGED_LAYOUT_SIDE)).toBe(true)
-      expect(DdlApiRowDiffs.PropertyRow.isContentVisible(nodeLevelDiff, ORIGIN_LAYOUT_SIDE)).toBe(false)
-      expect(DdlApiRowDiffs.PropertyRow.isContentVisible(nodeLevelDiff, CHANGED_LAYOUT_SIDE)).toBe(true)
+      expect(isDiffSideContentVisible(nodeLevelDiff, ORIGIN_LAYOUT_SIDE)).toBe(false)
+      expect(isDiffSideContentVisible(nodeLevelDiff, CHANGED_LAYOUT_SIDE)).toBe(true)
     }
   })
 
