@@ -9,7 +9,7 @@ diff aggregators, crawl rules, or tree node types, apply the
 
 When the task adds or changes **node visibility** (`node-visibility-data`,
 `*NodeViewer` pair refactor Phase 1, list-last-row / row visibility rules), read
-[node-visibility/authoring.md](../../apm_modules/_local/next-data-model-authoring/.apm/skills/next-data-model-authoring/node-visibility/authoring.md)
+[node-visibility/authoring.md](../../.agents/skills/next-data-model-authoring/node-visibility/authoring.md)
 in that skill package first.
 
 Default for non-JSO API types: `<Spec>TreeWithDiffsBuilder` extends

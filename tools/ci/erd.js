@@ -51,8 +51,8 @@ const path = require('path')
 const ROOT = path.join(__dirname, '..', '..')
 const SCHEMASPY_VERSION = '7.0.2'
 const SCHEMASPY_IMAGE = `docker.io/schemaspy/schemaspy:${SCHEMASPY_VERSION}`
-// erd.yml's `postgres:16` service must match; render checks the server it is given.
-const POSTGRES_MAJOR = 16
+// erd.yml's `postgres:18` service must match; render checks the server it is given.
+const POSTGRES_MAJOR = 18
 const DEFAULT_REGISTRY = 'ghcr.io/netcracker'
 const TARBALL = 'erd.tar.gz'
 const TAG = /^mig-[0-9a-f]{16}$/
@@ -120,7 +120,7 @@ function generatorFiles(listing) {
 // The store key: everything that decides what a render produces, all of it read at the ref. The
 // migrations tree hash changes with any migration; the generator's blobs with any change to how it
 // renders. The SchemaSpy version and the PostgreSQL major are not inputs of their own: they are
-// constants in the erd.js blob (and `postgres:16` in the erd.yml blob), so a bump changes a blob.
+// constants in the erd.js blob (and `postgres:18` in the erd.yml blob), so a bump changes a blob.
 // Nothing comes from the running script, which pages.yml takes from the default branch even for
 // main's commit. First 16 hex characters of a sha256.
 function computeKey({ migrationsTree, generator }) {

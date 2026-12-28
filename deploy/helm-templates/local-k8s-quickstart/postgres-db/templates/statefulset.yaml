@@ -26,6 +26,10 @@ spec:
           value: {{ .Values.postgresql.username }}
         - name: POSTGRES_PASSWORD
           value: {{ .Values.postgresql.password }}
+        # PostgreSQL 18 defaults to /var/lib/postgresql/18/docker and refuses a mount at
+        # /var/lib/postgresql/data unless PGDATA points at that mount.
+        - name: PGDATA
+          value: /var/lib/postgresql/data
         ports:
         - containerPort: 5432
         volumeMounts:

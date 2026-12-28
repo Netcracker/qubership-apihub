@@ -2,10 +2,11 @@
 # of the agent, attempts, and the cost of the AI calls. It uses no model. Design:
 # docs/internal/autonomous-agent/design.md.
 #
-# Repository variables: AGENT_ENABLED (`true` to act), AGENT_DRY_RUN (`false` to post the report to an issue; otherwise
-# the report goes to the job summary only), AGENT_REPORT_ISSUE (the issue that gets the report as a comment; optional),
-# AGENT_REPORT_DAYS (the length of the period in days; 7 when empty). The `days` input of a manual run overrides the
-# variable.
+# Repository variables: AGENT_ENABLED (`true` to act), AGENT_DRY_RUN (`false` to post the report to an issue and send
+# email; otherwise the report goes to the job summary only), AGENT_REPORT_ISSUE (the issue that gets the report as a
+# comment; optional), AGENT_REPORT_DAYS (the length of the period in days; 7 when empty), EMAIL_SMTP_HOST,
+# EMAIL_SMTP_PORT, EMAIL_FROM. Repository/org secrets: AGENT_REPORT_EMAIL_TO (comma-separated recipients; optional),
+# EMAIL_PASSWORD. The `days` and `send_email` inputs of a manual run override the defaults.
 name: 'AI Autonomous: Weekly report'
 
 on:
@@ -18,6 +19,11 @@ on:
         description: 'Length of the period in days (empty means AGENT_REPORT_DAYS, then 7)'
         required: false
         type: string
+      send_email:
+        description: 'Send the HTML report by email (scheduled runs send automatically when recipients are set)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -53,6 +59,36 @@ jobs:
           node-version: '24'
 
       - name: Build the report
+        id: report
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          AGENT_REPORT_MD_FILE: ${{ runner.temp }}/agent-weekly-report.md
+          AGENT_REPORT_HTML_FILE: ${{ runner.temp }}/agent-weekly-report.html
+          AGENT_REPORT_SUMMARY_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node tools/agent/report.js
+
+      - name: Read the email recipients
+        id: recipients
+        if: >-
+          vars.AGENT_DRY_RUN == 'false' &&
+          ((github.event_name == 'schedule' && github.run_attempt == 1) ||
+          (github.event_name == 'workflow_dispatch' && inputs.send_email))
+        env:
+          AGENT_REPORT_EMAIL_TO: ${{ secrets.AGENT_REPORT_EMAIL_TO }}
+        run: node tools/agent/email-recipients.js
+
+      - name: Email the weekly report
+        if: steps.recipients.outputs.to != ''
+        uses: netcracker/qubership-workflow-hub/actions/email-action@e6afd0a6bcc4f24d73e3e4d5fb9a31ada009e3f1 # v2.8.2
+        env:
+          EMAIL_SMTP_HOST: ${{ vars.EMAIL_SMTP_HOST }}
+          EMAIL_SMTP_PORT: ${{ vars.EMAIL_SMTP_PORT }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          EMAIL_USERNAME: ${{ vars.EMAIL_FROM }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+        with:
+          to: ${{ steps.recipients.outputs.to }}
+          subject: ${{ steps.report.outputs.subject }}
+          body: file://${{ runner.temp }}/agent-weekly-report.md
+          html-body: file://${{ runner.temp }}/agent-weekly-report.html
+          convert-markdown: ''

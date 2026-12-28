@@ -197,3 +197,30 @@ test('main lets a failed search stop the run without a post', async () => {
   await assert.rejects(run({ AGENT_REPORT_ISSUE: '9' }, gh), /search failed/)
   assert.deepEqual(writes(gh), [])
 })
+
+test('main writes Markdown, HTML, and subject output files when configured', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'report-files-'))
+  const mdFile = path.join(dir, 'report.md')
+  const htmlFile = path.join(dir, 'report.html')
+  const outFile = path.join(dir, 'github-output')
+  try {
+    await run({
+      AGENT_REPORT_MD_FILE: mdFile,
+      AGENT_REPORT_HTML_FILE: htmlFile,
+      AGENT_REPORT_SUMMARY_URL: 'https://github.com/o/r/actions/runs/99',
+      GITHUB_OUTPUT: outFile,
+    })
+    const md = fs.readFileSync(mdFile, 'utf8')
+    const html = fs.readFileSync(htmlFile, 'utf8')
+    const out = fs.readFileSync(outFile, 'utf8')
+    assert.ok(md.startsWith(REPORT_MARKER))
+    assert.ok(html.startsWith('<!doctype html>'))
+    assert.ok(html.includes('https://github.com/o/r/actions/runs/99'))
+    assert.ok(html.includes('openai/model-a:high'))
+    assert.ok(html.includes('openai/model-b'))
+    assert.ok(html.includes('$3.75'))
+    assert.equal(out, 'subject=[r] AI Autonomous weekly report (2026-10-17 to 2026-10-24 UTC)\n')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

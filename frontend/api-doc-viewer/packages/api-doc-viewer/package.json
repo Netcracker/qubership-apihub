@@ -1,6 +1,6 @@
 {
   "name": "@netcracker/qubership-apihub-api-doc-viewer",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Netcracker/qubership-apihub.git",
@@ -54,7 +54,7 @@
     "@netcracker/qubership-apihub-graphapi": "workspace:^",
     "@netcracker/qubership-apihub-json-crawl": "workspace:^",
     "lodash-es": "^4.18.1",
-    "postcss": "8.5.34",
+    "postcss": "8.5.35",
     "react-markdown": "8.0.7",
     "react-use": "^17.6.1",
     "remark-gfm": "3.0.1",
@@ -88,8 +88,8 @@
     "jest-image-snapshot": "6.5.2",
     "jest-puppeteer": "11.0.0",
     "jest-snapshot": "30.4.1",
-    "local-web-server": "5.3.0",
-    "postcss-selector-parser": "6.1.5",
+    "local-web-server": "5.4.2",
+    "postcss-selector-parser": "7.1.8",
     "puppeteer": "24.42.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

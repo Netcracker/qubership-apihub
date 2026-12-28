@@ -222,3 +222,65 @@ export const buildCase7Schema = (): SchemaPair => {
     },
   };
 };
+
+/**
+ * Case 8: multi-hop circular combiner variant (`Offering` -> `children` -> `items` -> `oneOf`,
+ * where option 0 is `Holder` -> `box` -> `offering: Offering` and option 1 changes `id` from
+ * `string` to `integer`). Keeps components in `beforeAdditionalComponents` /
+ * `afterAdditionalComponents` so `$ref` targets resolve inside the OAS wrapper.
+ */
+export const buildCase8Schema = (): SchemaPair => {
+  const offeringReference = { $ref: "#/components/schemas/Offering" };
+  const holderReference = { $ref: "#/components/schemas/Holder" };
+  const holderSchema = {
+    type: "object",
+    properties: {
+      box: {
+        type: "object",
+        properties: {
+          offering: offeringReference,
+        },
+      },
+    },
+  };
+  const createOffering = (idType: string) => ({
+    type: "object",
+    properties: {
+      children: {
+        type: "array",
+        items: {
+          oneOf: [
+            holderReference,
+            {
+              type: "object",
+              properties: {
+                id: { type: idType },
+              },
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  return {
+    before: {
+      beforeSchema: offeringReference,
+      beforeAdditionalComponents: {
+        schemas: {
+          Offering: createOffering("string"),
+          Holder: holderSchema,
+        },
+      },
+    },
+    after: {
+      afterSchema: offeringReference,
+      afterAdditionalComponents: {
+        schemas: {
+          Offering: createOffering("integer"),
+          Holder: holderSchema,
+        },
+      },
+    },
+  };
+};
