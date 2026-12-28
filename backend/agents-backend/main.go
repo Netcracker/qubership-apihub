@@ -151,6 +151,11 @@ func main() {
 	healthController := controller.NewHealthController(readyChan)
 	versionController := controller.NewVersionController(service.BackendVersionFromEnv(), resp)
 
+	mcpService := service.NewMCPService(agentService, agentClient, discoveryService)
+	mcpController := controller.NewMCPController(mcpService)
+	mcpHandler := mcpController.MakeMCPServer()
+	registerMCPRoutes(r, authenticator.SecureMCP(mcpHandler))
+
 	//TODO: it is necessary to add a new permission for the entire agent’s functionality after adding the ability to extend permissions in qubership-apihub-backend
 	r.HandleFunc("/api/v2/agents", authenticator.Secure(agentController.ListAgents)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/agents", authenticator.Secure(agentController.ProcessAgentSignal)).Methods(http.MethodPost)
@@ -277,8 +282,19 @@ func makeServer(systemInfoService service.SystemInfoService, r *mux.Router) *htt
 	//   - http.ResponseController.SetWriteDeadline per-request (see middleware/write_deadline_middleware.go) to set
 	//     a deadline only on the response writing phase, independent of processing time.
 	//   - Context with deadline for processing time control (planned, not yet implemented).
+	corsHandler := handlers.CORS(corsOptions...)(r)
+	compressedHandler := handlers.CompressHandler(corsHandler)
+	// CompressHandler buffers output in a gzip writer, which breaks MCP streaming responses.
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if midldleware.IsMCPPath(r.URL.Path) {
+			corsHandler.ServeHTTP(w, r)
+			return
+		}
+		compressedHandler.ServeHTTP(w, r)
+	})
+
 	return &http.Server{
-		Handler:     handlers.CompressHandler(handlers.CORS(corsOptions...)(r)),
+		Handler:     handler,
 		Addr:        listenAddr,
 		ReadTimeout: 60 * time.Second,
 	}
@@ -290,4 +306,10 @@ func setLogLevel(logLevelStr string) {
 		logLevel = log.InfoLevel
 	}
 	log.SetLevel(logLevel)
+}
+
+func registerMCPRoutes(r *mux.Router, handler http.Handler) {
+	// Some MCP clients strip the trailing slash before sending requests, so both forms are registered.
+	r.Handle("/api/v1/mcp", handler)
+	r.Handle("/api/v1/mcp/", handler)
 }

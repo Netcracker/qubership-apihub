@@ -12,7 +12,8 @@ Follow the [test stack ADR](../../docs/internal/adr/0011-pr-board-test-stack.md)
   Browser specs use kebab-case in `e2e/`, Chromium, and a separate mock server.
 - Browser and screenshot tests are local tools; run them before a pull request that changes the UI.
 - Run `screenshot-test` or `regenerate-screenshots` in the pinned Linux container; inspect changed Linux baselines.
-- Set `DOCKER_BINARY` to override the container engine (Podman on Windows, Docker elsewhere).
+- Set `DOCKER_BINARY` to `docker`, `podman`, or `wslc` to override the container engine (Podman on Windows, Docker
+  elsewhere).
 - Keep official repository presets in `src/defaults.ts` and detection defaults in `src/model/areas.ts`.
 - `src/buildDefaults.ts` validates optional team overrides. Keep build variables in the Nx build inputs.
 - Put pure classification, parsing, and URL logic in `src/model/` or `src/board/`, with matching unit tests.
