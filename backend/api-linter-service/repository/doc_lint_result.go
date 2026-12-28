@@ -14,7 +14,7 @@ import (
 
 type DocResultRepository interface {
 	LintResultExists(ctx context.Context, dataHash string) (bool, error)
-	SaveLintResult(ctx context.Context, versionLintTaskId string, docLintTaskId string, status view.LintedDocumentStatus, details string, lintTimeMs int64, document entity.LintedDocument, result *entity.LintFileResult, executorId string) (saved bool, err error)
+	SaveLintResult(ctx context.Context, versionLintTaskId string, docLintTaskId string, status view.LintedDocumentStatus, details string, errorKind view.ErrorKind, lintTimeMs int64, document entity.LintedDocument, result *entity.LintFileResult, executorId string) (saved bool, err error)
 }
 
 func NewDocResultRepository(cp db.ConnectionProvider) DocResultRepository {
@@ -32,7 +32,7 @@ func (d docResultRepositoryImpl) LintResultExists(ctx context.Context, dataHash 
 
 // The shared lock on the lint task keeps it from completing while a result is written, and lets the other document
 // tasks of the lint write at the same time. A document task of a finished lint task is closed without a result.
-func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, versionLintTaskId string, docLintTaskId string, status view.LintedDocumentStatus, details string, lintTimeMs int64,
+func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, versionLintTaskId string, docLintTaskId string, status view.LintedDocumentStatus, details string, errorKind view.ErrorKind, lintTimeMs int64,
 	document entity.LintedDocument, result *entity.LintFileResult, executorId string) (bool, error) {
 	saved := false
 	err := d.cp.GetConnection().RunInTransaction(ctx, func(tx *pg.Tx) error {
@@ -48,9 +48,9 @@ func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, versionLint
 
 		if verTask.Status != view.TaskStatusWaitingForDocs {
 			res, err := tx.Exec(`update document_lint_task
-				set status = ?, details = ?, last_active = now(), lint_time_ms = ?
+				set status = ?, details = ?, error_kind = ?, last_active = now(), lint_time_ms = ?
 				where id = ? and executor_id = ? and status = ?`,
-				view.TaskStatusError, "lint task is already finished", lintTimeMs, docLintTaskId, executorId, view.TaskStatusProcessing)
+				view.TaskStatusError, "lint task is already finished", view.ErrorKindNotRetriable, lintTimeMs, docLintTaskId, executorId, view.TaskStatusProcessing)
 			if err != nil {
 				return fmt.Errorf("failed to update DocumentLintTask: %w", err)
 			}
@@ -61,9 +61,9 @@ func (d docResultRepositoryImpl) SaveLintResult(ctx context.Context, versionLint
 		}
 
 		res, err := tx.Exec(`update document_lint_task
-			set status = ?, details = ?, last_active = now(), lint_time_ms = ?
+			set status = ?, details = ?, error_kind = nullif(?, ''), last_active = now(), lint_time_ms = ?
 			where id = ? and executor_id = ? and status = ?`,
-			status, details, lintTimeMs, docLintTaskId, executorId, view.TaskStatusProcessing)
+			status, details, errorKind, lintTimeMs, docLintTaskId, executorId, view.TaskStatusProcessing)
 		if err != nil {
 			return fmt.Errorf("failed to update DocumentLintTask: %w", err)
 		}

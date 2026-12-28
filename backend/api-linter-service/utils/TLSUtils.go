@@ -3,6 +3,7 @@ package utils
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"sync"
 )
@@ -60,4 +61,19 @@ func buildRootCertPool(customPEM []byte) (*x509.CertPool, error) {
 		}
 	}
 	return pool, nil
+}
+
+func IsTLSError(err error) bool {
+	var unknownAuth x509.UnknownAuthorityError
+	var hostnameErr x509.HostnameError
+	var certInvalid x509.CertificateInvalidError
+	var sysRoots x509.SystemRootsError
+	var certVerify *tls.CertificateVerificationError
+	var recHeader tls.RecordHeaderError
+	return errors.As(err, &unknownAuth) ||
+		errors.As(err, &hostnameErr) ||
+		errors.As(err, &certInvalid) ||
+		errors.As(err, &sysRoots) ||
+		errors.As(err, &certVerify) ||
+		errors.As(err, &recHeader)
 }

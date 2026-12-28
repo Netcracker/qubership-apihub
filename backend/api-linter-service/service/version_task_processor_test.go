@@ -30,12 +30,12 @@ func (r *versionTaskRepoStub) CompleteOwnedLint(_ context.Context, _ string, _ s
 	return false, r.completeErr
 }
 
-func (r *versionTaskRepoStub) IncOwnedRestartCount(_ context.Context, _ string, _ string) (bool, error) {
+func (r *versionTaskRepoStub) RestartOwnedLint(_ context.Context, _ string, _ string, _ string, _ view.ErrorKind) (bool, error) {
 	r.restartIncrements++
 	return true, nil
 }
 
-func (r *versionTaskRepoStub) FailOwnedLint(_ context.Context, _ string, _ string, _ string) (bool, error) {
+func (r *versionTaskRepoStub) FailOwnedLint(_ context.Context, _ string, _ string, _ string, _ string, _ view.ErrorKind) (bool, error) {
 	r.failures++
 	return true, nil
 }

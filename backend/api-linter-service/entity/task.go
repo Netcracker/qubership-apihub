@@ -24,6 +24,7 @@ type VersionLintTask struct {
 	Priority            int             `pg:"priority, type:integer, use_zero"`
 	Recalculate         bool            `pg:"recalculate,type:boolean,notnull,use_zero"`
 	ValidationProcessId string          `pg:"validation_process_id,type:varchar"`
+	ErrorKind           view.ErrorKind  `pg:"error_kind,type:varchar"`
 }
 
 type DocumentLintTask struct {
@@ -48,6 +49,7 @@ type DocumentLintTask struct {
 	Priority          int             `pg:"priority, type:integer use_zero"`
 	LintTimeMs        int64           `pg:"lint_time_ms,type:integer,notnull,use_zero"`
 	Recalculate       bool            `pg:"recalculate,type:boolean,notnull,use_zero"`
+	ErrorKind         view.ErrorKind  `pg:"error_kind,type:varchar"`
 }
 
 type ScoringAttemptErrors struct {
@@ -74,4 +76,5 @@ type VersionScoringTask struct {
 	Priority            int                   `pg:"priority,type:integer,notnull,use_zero"`
 	HandledDocTaskIds   []string              `pg:"handled_doc_task_ids,type:character varying ARRAY,array"`
 	LastAttemptErrors   *ScoringAttemptErrors `pg:"last_attempt_errors,type:jsonb"`
+	ErrorKind           view.ErrorKind        `pg:"error_kind,type:varchar"`
 }

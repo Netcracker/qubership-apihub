@@ -34,11 +34,12 @@ func (resp Responder) RespondWithError(w http.ResponseWriter, msg string, err er
 		return
 	}
 
-	log.Errorf("%s: %s", msg, err.Error())
+	detailed := exception.FormatErrorWithDebug(err)
+	log.Errorf("%s: %s", msg, detailed)
 	resp.RespondWithCustomError(w, &exception.CustomError{
 		Status:  http.StatusInternalServerError,
 		Message: msg,
-		Debug:   err.Error(),
+		Debug:   detailed,
 	})
 }
 
@@ -50,9 +51,10 @@ func (resp Responder) RespondWithJson(w http.ResponseWriter, code int, payload i
 }
 
 func logCustomError(msg string, customError *exception.CustomError, err error) {
+	detailed := exception.FormatErrorWithDebug(err)
 	if customError.Status == http.StatusNotFound {
-		log.Infof("%s: %s", msg, err.Error())
+		log.Infof("%s: %s", msg, detailed)
 		return
 	}
-	log.Errorf("%s: %s", msg, err.Error())
+	log.Errorf("%s: %s", msg, detailed)
 }

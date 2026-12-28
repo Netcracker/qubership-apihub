@@ -1,11 +1,20 @@
 package config
 
+import "time"
+
 type Config struct {
 	Database            DatabaseConfig
 	TechnicalParameters TechnicalParameters
 	Security            SecurityConfig
 	Olric               OlricConfig
 	Linters             LintersConfig
+	ValidationRetry     ValidationRetryConfig
+}
+
+type ValidationRetryConfig struct {
+	Enabled     bool
+	MaxAttempts int           `validate:"gte=1"`
+	RetryDelay  time.Duration `validate:"min=1s"`
 }
 
 type DatabaseConfig struct {

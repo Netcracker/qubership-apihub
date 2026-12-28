@@ -24,7 +24,7 @@ func (l linterSelectorServiceImpl) SelectLintersAndRuleset(ctx context.Context, 
 		return []view.LinterAndRuleset{{
 			Linter:    view.UnknownLinter,
 			RulesetId: "",
-			Err:       err,
+			Err:       wrapDBError(err),
 		}}
 	}
 
