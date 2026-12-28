@@ -2,7 +2,6 @@ import type { SxProps, Theme } from '@mui/material'
 import type { FC } from 'react'
 import { memo } from 'react'
 import { ServicesPageHeader } from './ServicesPageHeader'
-import { ChangeViewDialog } from '../../../../widgets/ChangeViewDialog/ChangeViewDialog'
 import { AgentSpecificationDialog } from './AgentSpecificationDialog/AgentSpecificationDialog'
 import { AgentPublicationErrorReportDialog } from './AgentPublicationErrorReportDialog'
 import { AgentDocumentNotificationsDialog } from './AgentDocumentNotificationsDialog'
@@ -28,7 +27,6 @@ export const ServicesPage: FC = memo(() => {
         overrideBodySx={SERVICES_PAGE_BODY_SX}
       />
       <AgentSpecificationDialog/>
-      <ChangeViewDialog/>
       <AgentPublicationErrorReportDialog/>
       <AgentDocumentNotificationsDialog/>
     </>

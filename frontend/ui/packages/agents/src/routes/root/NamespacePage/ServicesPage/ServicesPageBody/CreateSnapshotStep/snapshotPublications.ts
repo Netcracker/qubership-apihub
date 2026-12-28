@@ -29,19 +29,13 @@ type CreateSnapshotStepState = Readonly<{
   isCreationFailed: boolean
 }>
 
-export function getSnapshotServiceConfigs(
-  snapshotPublications: ReadonlyArray<SnapshotPublication>,
-): ReadonlyArray<ServiceConfig> {
-  return snapshotPublications.flatMap(({ config }) => config.serviceConfigs)
-}
-
 /** Returns the services that went into no snapshot; a service whose publication failed stays in its snapshot. */
 export function getServicesOutsideSnapshots(
   services: ReadonlyArray<Service>,
   snapshotPublications: ReadonlyArray<SnapshotPublication>,
 ): ReadonlyArray<Service> {
   const snapshotServiceKeys = new Set(
-    getSnapshotServiceConfigs(snapshotPublications).map(({ serviceId }) => serviceId),
+    snapshotPublications.flatMap(({ config }) => config.serviceConfigs.map(({ serviceId }) => serviceId)),
   )
   return services.filter(({ key }) => !snapshotServiceKeys.has(key))
 }

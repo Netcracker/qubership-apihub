@@ -6,8 +6,6 @@ import type {
 } from '@netcracker/qubership-apihub-ui-shared/components/DocumentNotificationsDialog/DocumentSelector'
 import type { NotificationDetail } from '@netcracker/qubership-apihub-ui-shared/components/ExceptionSituationHandler'
 import type { Key, PackageKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { ChangeViewDialogDetail } from '../widgets/ChangeViewDialog/ChangeViewDialog'
-import { SHOW_CHANGE_VIEW_DIALOG } from '../widgets/ChangeViewDialog/ChangeViewDialog'
 import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import type { Service } from '@agents/entities/services'
 
@@ -37,7 +35,6 @@ type EventBus = {
   showErrorNotification: (detail: NotificationDetail) => void
   showWarningNotification: (detail: NotificationDetail) => void
   showSpecificationDialog: (detail: AgentSpecificationDialogDetail) => void
-  showChangeViewDialog: (detail: ChangeViewDialogDetail) => void
   showRunRoutingReportDialog: () => void
   showPublicationErrorReportDialog: (detail: ShowPublicationErrorReportDetail) => void
   showDocumentNotificationsDialog: (detail: ShowDocumentNotificationsDetail) => void
@@ -50,7 +47,6 @@ function eventBusProvider(): EventBus {
       showErrorNotification: slot<NotificationDetail>(),
       showWarningNotification: slot<NotificationDetail>(),
       showSpecificationDialog: slot<AgentSpecificationDialogDetail>(),
-      showChangeViewDialog: slot<ChangeViewDialogDetail>(),
       showRunRoutingReportDialog: slot(),
       showPublicationErrorReportDialog: slot<ShowPublicationErrorReportDetail>(),
       showDocumentNotificationsDialog: slot<ShowDocumentNotificationsDetail>(),
@@ -71,10 +67,6 @@ function eventBusProvider(): EventBus {
 
   eventBus.showSpecificationDialog.on((detail: AgentSpecificationDialogDetail) => {
     dispatchEvent(new CustomEvent(SHOW_SPECIFICATION_DIALOG, { detail }))
-  })
-
-  eventBus.showChangeViewDialog.on((detail: ChangeViewDialogDetail) => {
-    dispatchEvent(new CustomEvent(SHOW_CHANGE_VIEW_DIALOG, { detail }))
   })
 
   eventBus.showRunRoutingReportDialog.on(() => {
