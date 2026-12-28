@@ -37,8 +37,8 @@ export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersio
 
   const { mutate } = useMutation({
     ...getPromoteVersionMutationOptions(target, prefix),
-    // The mutation runs the callbacks also after the step unmounts, so a promotion answered after "Back" still gets
-    // its section or its failure page
+    // The mutation runs the callbacks also after the step unmounts, so a promotion answered while another step or page
+    // of the same workspace is open still gets its section or its failure page
     onSuccess: actions.onPromoted,
     onError: actions.onFailed,
   })

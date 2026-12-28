@@ -4,15 +4,18 @@ import { useParams } from 'react-router'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
+import type { Key } from '@agents/entities/keys'
+
 type WizardState<T> = Readonly<{
-  wizardKey: string
+  wizardKey: Key
   state: T
 }>
 
 /**
  * A state of the wizard that belongs to the cloud, the namespace, and the workspace of the URL, and returns to
- * `initialState` when the URL names others. The setter changes only the state of the wizard it was returned for, so a
- * request answered after such a change does not reach the wizard that is open by then.
+ * `initialState` when the URL names others. The setter works only while the URL names the cloud, the namespace, and
+ * the workspace it was returned for, so a late answer to a request of one workspace does not change the wizard of
+ * another.
  */
 export function useWizardState<T>(initialState: T): [T, Dispatch<SetStateAction<T>>] {
   const wizardKey = useWizardKey()
@@ -35,7 +38,7 @@ export function useWizardState<T>(initialState: T): [T, Dispatch<SetStateAction<
   return [wizardState.state, setState]
 }
 
-function useWizardKey(): string {
+function useWizardKey(): Key {
   const { agentId = '', namespaceKey = '' } = useParams()
   const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM) ?? ''
   return [agentId, namespaceKey, workspaceKey].join('/')

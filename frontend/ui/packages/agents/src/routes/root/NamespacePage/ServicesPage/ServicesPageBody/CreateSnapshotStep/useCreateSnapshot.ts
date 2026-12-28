@@ -54,8 +54,8 @@ export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapsho
 
   const { mutate } = useMutation({
     ...options,
-    // The mutation runs these callbacks also after the step unmounts, so a create request answered after "Back" still
-    // gets its section or its failure page
+    // The mutation runs these callbacks also after the step unmounts, so a create request answered while another step
+    // or page of the same workspace is open still gets its section or its failure page
     onSuccess: (snapshotPublication, variables, context) => {
       options.onSuccess?.(snapshotPublication, variables, context)
       actions.onCreated(snapshotPublication)

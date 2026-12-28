@@ -7,6 +7,7 @@ import { VersionPackagePage } from '@portal/pages/PortalPage/VersionPage/Version
 import { LONG_EXPECT, SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import {
   A_WS_N,
+  A_WS_R,
   SEARCH_SERVICE_LABEL,
   SNAPSHOT_NO_BASELINE,
   SNAPSHOT_NO_CHANGES,
@@ -478,6 +479,56 @@ test.describe('03. Create Snapshot', () => {
           await expect(packagePage.toolbar.versionSlt).toHaveText(snapshot.name)
         })
       }
+    })
+
+  test('A-SNP-8-BUG-806 Start the wizard over after a return to another workspace in the browser history',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/806' },
+    },
+    async ({ sysadminPage: page }) => {
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const { stepper } = servicesTab
+      const snapshot = SNAPSHOT_NO_BASELINE
+
+      await agentPage.gotoServicesTab({ ...config, workspaceId: A_WS_N.packageId })
+
+      await test.step(`Select "${A_WS_R.name}" workspace`, async () => {
+        await agentPage.workspaceAc.set(`${A_WS_R.name} ${A_WS_R.packageId}`, { clearBefore: true })
+
+        await expect(agentPage.workspaceAc).toHaveValue(A_WS_R.name)
+      })
+
+      await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
+        await servicesTab.discoverIfNot()
+        await stepper.nextBtn.click()
+        await servicesTab.snapshotNameAc.fill(snapshot.name)
+        await servicesTab.baselineAc.focus()
+
+        await expect(servicesTab.snapshotNameAc).toHaveValue(snapshot.name)
+      })
+
+      await test.step('Return to the first workspace', async () => {
+        await agentPage.goBack()
+
+        await expect(agentPage.workspaceAc).toHaveValue(A_WS_N.name)
+        await expect(stepper.discoverIndicator).toHaveAttribute('aria-current', 'step')
+      })
+
+      await test.step('Return to the second workspace', async () => {
+        await agentPage.goForward()
+
+        await expect(agentPage.workspaceAc).toHaveValue(A_WS_R.name)
+        await expect(stepper.discoverIndicator).toHaveAttribute('aria-current', 'step')
+      })
+
+      await test.step('Verify that the fields of the Create Snapshot step are empty', async () => {
+        await stepper.nextBtn.click()
+
+        await expect(servicesTab.createSnapshotBtn).toBeVisible()
+        await expect(servicesTab.snapshotNameAc).toBeEmpty()
+      })
     })
 
   test('[A-SNP-4] The OpenAPI document opening at the Create Snapshot step',

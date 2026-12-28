@@ -30,7 +30,8 @@ export const NamespacePage: FC = memo(() => {
 
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
-  // The welcome page needs the provider too: its toolbar locks the selectors while a snapshot or a version is published
+  // The welcome page needs the provider too: its toolbar locks the selectors while Create Snapshot or Promote Version
+  // runs
   return (
     <ServicesPageProvider key={namespaceKey}>
       {workspace
