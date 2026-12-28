@@ -126,3 +126,23 @@ export function syncTransformInPlace<T extends {} = {}, R extends {} = {}>(
 
   return root[JSON_ROOT_KEY]
 }
+
+export function shrinkTrailingArrayHoles(array: unknown[]): void {
+  while (array.length > 0 && !Object.prototype.hasOwnProperty.call(array, array.length - 1)) {
+    array.length--
+  }
+}
+
+export function deleteInPlaceProperty(
+  node: Record<PropertyKey, unknown>,
+  key: PropertyKey,
+): void {
+  if (key === JSON_ROOT_KEY) {
+    node[key] = undefined
+    return
+  }
+  delete node[key]
+  if (Array.isArray(node)) {
+    shrinkTrailingArrayHoles(node)
+  }
+}

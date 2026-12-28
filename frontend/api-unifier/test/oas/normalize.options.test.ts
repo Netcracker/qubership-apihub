@@ -630,4 +630,121 @@ describe('normalize options', () => {
       expect(typeof hashed[hashFlag]).toBe('function')
     }
   })
+
+  it('shrinks trailing sparse holes in arrays rejected by validateInPlace to match cloning validate', () => {
+    // Intentionally invalid trailing array entries to verify validateInPlace matches cloning validate
+    const trailingInvalidDoc = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      tags: [{ name: 'ok' }, 'invalid'],
+      servers: ['bad'],
+      security: [1],
+      paths: {
+        '/items': {
+          get: {
+            tags: [1],
+            security: [{}, 'bad'],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    }
+
+    const inPlaceResult = normalize(trailingInvalidDoc, {
+      validate: true,
+    }) as Record<string, any>
+    const inPlaceWithOrigins = normalize(trailingInvalidDoc, {
+      validate: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+    }) as Record<string, any>
+    const cloningResult = normalize(trailingInvalidDoc, {
+      resolveRef: false,
+      validate: true,
+    }) as Record<string, any>
+
+    expect(inPlaceResult.tags).toHaveLength(1)
+    expect(JSON.stringify(inPlaceResult.tags)).toBe('[{"name":"ok"}]')
+    expect(inPlaceResult.tags).toEqual(cloningResult.tags)
+
+    expect(inPlaceResult.servers).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.servers)).toBe('[]')
+    expect(inPlaceResult.servers).toEqual(cloningResult.servers)
+
+    expect(inPlaceResult.security).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.security)).toBe('[]')
+    expect(inPlaceResult.security).toEqual(cloningResult.security)
+
+    expect(inPlaceResult.paths['/items'].get.tags).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.paths['/items'].get.tags)).toBe('[]')
+
+    expect(inPlaceResult.paths['/items'].get.security).toHaveLength(1)
+    expect(JSON.stringify(inPlaceResult.paths['/items'].get.security)).toBe('[{}]')
+    expect(inPlaceResult.paths['/items'].get.security).toEqual(cloningResult.paths['/items'].get.security)
+
+    commonOriginsCheck(inPlaceWithOrigins, { source: trailingInvalidDoc })
+
+    // Leading invalid item followed by a valid item keeps the valid item at index 1, matching cloning validate
+    const leadingInvalidDoc = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      tags: ['bad', { name: 'ok' }],
+      paths: {},
+    }
+
+    const inPlaceLeading = normalize(leadingInvalidDoc, {
+      validate: true,
+    }) as Record<string, any>
+    const inPlaceLeadingWithOrigins = normalize(leadingInvalidDoc, {
+      validate: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+    }) as Record<string, any>
+    const cloningLeading = normalize(leadingInvalidDoc, {
+      resolveRef: false,
+      validate: true,
+    }) as Record<string, any>
+
+    expect(inPlaceLeading.tags).toHaveLength(2)
+    expect(0 in inPlaceLeading.tags).toBe(false)
+    expect(inPlaceLeading.tags[1]).toEqual({ name: 'ok' })
+    expect(inPlaceLeading.tags).toEqual(cloningLeading.tags)
+    commonOriginsCheck(inPlaceLeadingWithOrigins, { source: leadingInvalidDoc })
+  })
+
+  it('shrinks trailing array holes when unifyInPlace catches an error on an array element', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Union: {
+            oneOf: [
+              { type: 'string' },
+              { type: 'number' },
+            ],
+          },
+        },
+      },
+    }
+
+    const unifyErrors: string[] = []
+    const result = normalize(source, {
+      validate: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      onUnifyError: (msg) => unifyErrors.push(msg),
+      createOriginsForDefaults: (origins) => {
+        if (origins?.some(origin => origin.value === 1)) {
+          throw new Error('forced unify failure on trailing array item')
+        }
+        return TEST_ORIGINS_FOR_DEFAULTS
+      },
+    }) as Record<string, any>
+
+    expect(unifyErrors).toHaveLength(1)
+    expect(result.components.schemas.Union.oneOf).toHaveLength(1)
+    expect(result.components.schemas.Union.oneOf[0]).toMatchObject({ type: 'string' })
+    expect(JSON.parse(JSON.stringify(result.components.schemas.Union.oneOf))).toHaveLength(1)
+  })
 })

@@ -24,7 +24,7 @@ import { isArray, isObject, JSON_ROOT_KEY, syncClone } from '@netcracker/qubersh
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3, SPEC_TYPE_GRAPH_API, SpecType } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
 import { createIgnoreSymbolsHook } from './ignore-symbols'
-import { createInPlaceCycleHooks, syncTransformInPlace } from './in-place-crawl'
+import { createInPlaceCycleHooks, deleteInPlaceProperty, syncTransformInPlace } from './in-place-crawl'
 import { RULES } from './rules'
 import { createEvaluationCacheService, createPropertySpreadWithCacheService } from './cache'
 import {
@@ -108,11 +108,7 @@ const createUnifyHook = (options: InternalUnifyOptions, mandatoryOnly: boolean, 
       } catch (e) {
         options.onUnifyError?.(`Value under '${safeKey}' fail to unify`, path, value, e)
         if (inPlace) {
-          if (safeKey === JSON_ROOT_KEY) {
-            state.node[safeKey] = undefined
-          } else {
-            delete state.node[safeKey]
-          }
+          deleteInPlaceProperty(state.node, safeKey)
         }
         return { done: true }
       }
@@ -131,11 +127,7 @@ const createUnifyHook = (options: InternalUnifyOptions, mandatoryOnly: boolean, 
     } catch (e) {
       options.onUnifyError?.(`Value under '${safeKey}' fail to unify`, path, value, e)
       if (inPlace) {
-        if (safeKey === JSON_ROOT_KEY) {
-          state.node[safeKey] = undefined
-        } else {
-          delete state.node[safeKey]
-        }
+        deleteInPlaceProperty(state.node, safeKey)
       }
       return { done: true }
     }

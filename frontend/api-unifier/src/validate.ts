@@ -12,6 +12,7 @@ import { resolveSpec, SPEC_TYPE_OPEN_API_30 } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
 import { createIgnoreSymbolsHook } from './ignore-symbols'
 import {
+  shrinkTrailingArrayHoles,
   TRIGGER_ALL_OF,
   TRIGGER_ANY_OF,
   TRIGGER_ONE_OF,
@@ -225,6 +226,9 @@ export function validateInPlace(
         exitHook: () => {
           if (nestedPropertiesToCleanup.length > 0) {
             cleanSeveralOrigins(nodeValue, nestedPropertiesToCleanup, options?.originsFlag)
+            if (isArray(nodeValue)) {
+              shrinkTrailingArrayHoles(nodeValue)
+            }
           }
         },
       }

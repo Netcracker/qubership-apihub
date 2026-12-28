@@ -319,4 +319,56 @@ describe('denormalization with diffs', () => {
       expect(removeDiff[BEFORE_NORM]).toHaveProperty('nullable', false)
     }
   })
+
+  it('does not emit phantom diffs or trailing nulls when validateInPlace rejects trailing array elements', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      servers: [],
+      tags: [{ name: 'ok' }],
+      paths: {
+        '/items': {
+          get: {
+            tags: ['ok'],
+            security: [],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    }
+    // Intentionally invalid trailing array items to verify validateInPlace trims sparse holes before diffing
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      servers: [1],
+      tags: [{ name: 'ok' }, 'invalid'],
+      paths: {
+        '/items': {
+          get: {
+            tags: ['ok', 123],
+            security: [1],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    }
+
+    const { merged, diffs } = apiDiff(before, after, {
+      ...COMPARE_OPTIONS,
+      originsFlag: TEST_ORIGINS_FLAG,
+      defaultsFlag: TEST_DEFAULTS_FLAG,
+    })
+
+    const mergedDoc = merged as {
+      servers: unknown[]
+      tags: unknown[]
+      paths: { '/items': { get: { tags: unknown[]; security: unknown[] } } }
+    }
+
+    expect(diffs).toHaveLength(0) // trailing rejected elements leave identical validated arrays
+    expect(mergedDoc.servers).toEqual([])
+    expect(mergedDoc.tags).toEqual([{ name: 'ok' }])
+    expect(mergedDoc.paths['/items'].get.tags).toEqual(['ok'])
+    expect(mergedDoc.paths['/items'].get.security).toEqual([])
+  })
 })
