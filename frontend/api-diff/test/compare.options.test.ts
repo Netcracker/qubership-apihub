@@ -283,21 +283,28 @@ describe('Openapi3 compare options', () => {
     ])
   })
 
-  it('produces JSON-serializable diffs when allowNotValidSyntheticChanges is false', () => {
-    const before = {
-      openapi: '3.0.3',
-      info: { title: 'Test API', version: '1.0.0' },
-      paths: {
-        '/items': {
-          get: {
-            responses: {
-              '200': {
-                description: 'OK',
-                content: {
-                  'application/json': {
-                    schema: {
-                      type: 'object',
-                      additionalProperties: { type: 'string' },
+  it.each([
+    ['object schema', { type: 'object' }, 5, { type: 'array' }],
+    ['string schema', { type: 'string' }, 5, { type: 'array', items: {} }],
+    ['false schema', false, 7, { type: 'array', items: {} }],
+  ])(
+    'produces JSON-serializable diffs when removing %s additionalProperties with allowNotValidSyntheticChanges false',
+    (_label, beforeAdditionalProperties, expectedDiffCount, expectedArrayAfterValue) => {
+      const before = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        additionalProperties: beforeAdditionalProperties,
+                      },
                     },
                   },
                 },
@@ -305,21 +312,21 @@ describe('Openapi3 compare options', () => {
             },
           },
         },
-      },
-    }
-    const after = {
-      openapi: '3.0.3',
-      info: { title: 'Test API', version: '1.0.0' },
-      paths: {
-        '/items': {
-          get: {
-            responses: {
-              '200': {
-                description: 'OK',
-                content: {
-                  'application/json': {
-                    schema: {
-                      type: 'object',
+      }
+      const after = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                      },
                     },
                   },
                 },
@@ -327,25 +334,22 @@ describe('Openapi3 compare options', () => {
             },
           },
         },
-      },
-    }
+      }
 
-    const { diffs } = apiDiff(before, after, {
-      validate: true,
-      unify: true,
-      liftCombiners: true,
-    })
+      const { diffs } = apiDiff(before, after, {
+        validate: true,
+        unify: true,
+        liftCombiners: true,
+      })
 
-    expect(() => JSON.stringify(diffs)).not.toThrow()
-    expect(diffs).toHaveLength(5) // boolean, number, integer, object, and array branches of native any
-    expect(diffs).toContainEqual(
-      expect.objectContaining({
-        action: 'add',
-        afterValue: {
-          type: 'array',
-          items: {},
-        },
-      }),
-    )
-  })
+      expect(() => JSON.stringify(diffs)).not.toThrow()
+      expect(diffs).toHaveLength(expectedDiffCount)
+      expect(diffs).toContainEqual(
+        expect.objectContaining({
+          action: 'add',
+          afterValue: expectedArrayAfterValue,
+        }),
+      )
+    },
+  )
 })

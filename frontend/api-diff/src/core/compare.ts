@@ -954,11 +954,9 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
   // The merged tree can contain values originating from both documents.
   // If before/after spec types differ, a single denormalization pass may only correctly interpret one side,
   // so we run it twice forcing each spec type to make diffs readable.
-  // When allowNotValidSyntheticChanges is false, in-place denormalization shares one visited set
-  // across merged and merged[diffFlags], which can leave a cyclic native-any schema in diff values.
   const denormalizeOptions: InternalCompareOptions & DenormalizeOptions = {
     ...effectiveOptions,
-    mutateInPlace: Boolean(effectiveOptions.allowNotValidSyntheticChanges),
+    mutateInPlace: true,
   }
   if (beforeSpecType === afterSpecType) {
     merged = denormalizeWithDiffsSave(merged, denormalizeOptions)

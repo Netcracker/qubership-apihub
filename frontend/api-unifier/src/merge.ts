@@ -123,6 +123,27 @@ export const merge = (
   )
 }
 
+const deduplicateAllOfItems = (
+  items: ValueWithOrigins<JsonSchema>[],
+): ValueWithOrigins<JsonSchema>[] => {
+  if (items.length < 2) {
+    return items
+  }
+  const seen = new Set<JsonSchema>()
+  const uniqueReversed: ValueWithOrigins<JsonSchema>[] = []
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (!seen.has(item.value)) {
+      seen.add(item.value)
+      uniqueReversed.push(item)
+    }
+  }
+  if (uniqueReversed.length === items.length) {
+    return items
+  }
+  return uniqueReversed.reverse()
+}
+
 const isAllOfMergeRule = (rules?: NormalizationRules): rules is {
   '/allOf': { merge: MergeResolver<unknown> },
   [key: string]: NormalizationRules
@@ -173,15 +194,16 @@ const createAllOfResolverHook = (options: InternalMergeOptions): MergeAndLiftCom
       return { value }
     }
 
-    const plainAllOfItemsWithOriginsAsKey = plainAllOfItemsWithOrigins.map(pair => pair.value/*origins should be in a key cause same value instance can have different origins*/)
+    const uniqueAllOfItemsWithOrigins = deduplicateAllOfItems(plainAllOfItemsWithOrigins)
+    const plainAllOfItemsWithOriginsAsKey = uniqueAllOfItemsWithOrigins.map(pair => pair.value/*origins should be in a key cause same value instance can have different origins*/)
     const resultValue = options.evaluationCacheService.cacheEvaluationResultByFootprint(plainAllOfItemsWithOriginsAsKey, () => {
       let result: JsonSchema | undefined
-      if (plainAllOfItemsWithOrigins.length < 2) {
-        result = plainAllOfItemsWithOrigins.length ? plainAllOfItemsWithOrigins[0].value : {}
+      if (uniqueAllOfItemsWithOrigins.length < 2) {
+        result = uniqueAllOfItemsWithOrigins.length ? uniqueAllOfItemsWithOrigins[0].value : {}
       } else {
-        const complexResult = jsonSchemaMergeResolver(plainAllOfItemsWithOrigins, {
+        const complexResult = jsonSchemaMergeResolver(uniqueAllOfItemsWithOrigins, {
           options,
-          allMergeItemsWithOrigins: plainAllOfItemsWithOrigins,
+          allMergeItemsWithOrigins: uniqueAllOfItemsWithOrigins,
           mergeRules: rules,
           mergeError,
         })

@@ -130,6 +130,11 @@ export const createNativeMetaDefinitions: (specType: SpecType, originsFlag: symb
         return undefined
       }
       for (const prp in extraItemProperties) {
+        // Ignore default self-cycles (e.g. object.additionalProperties or array.items pointing back
+        // to the native-any schema being collapsed) so they are not copied onto jso itself.
+        if (extraItemProperties[prp] === jso) {
+          continue
+        }
         if (prp in overallPropertiesToPull && extraItemProperties[prp] !== overallPropertiesToPull[prp]/*deep?*/) {
           return undefined
         } else {

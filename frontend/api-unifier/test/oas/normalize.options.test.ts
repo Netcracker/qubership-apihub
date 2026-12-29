@@ -749,58 +749,65 @@ describe('normalize options', () => {
     expect(JSON.parse(JSON.stringify(result.components.schemas.Union.oneOf))).toHaveLength(1)
   })
 
-  it('merges allOf with recursive items and additionalProperties schemas', () => {
-    const source = {
-      openapi: '3.0.3',
-      info: { title: 'Test API', version: '1.0.0' },
-      paths: {
-        '/special': {
-          get: {
-            responses: {
-              '200': {
-                description: 'OK',
-                content: {
-                  'application/json': {
-                    schema: { $ref: '#/components/schemas/SpecialProduct' },
-                  },
+  const createRecursiveAllOfSpec = (pathsFirst: boolean) => {
+    const paths = {
+      '/special': {
+        get: {
+          responses: {
+            '200': {
+              description: 'OK',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/SpecialProduct' },
                 },
               },
             },
-          },
-        },
-      },
-      components: {
-        schemas: {
-          NestedList: {
-            type: 'array',
-            items: { $ref: '#/components/schemas/NestedList' },
-          },
-          TreeMap: {
-            type: 'object',
-            additionalProperties: { $ref: '#/components/schemas/TreeMap' },
-          },
-          Product: {
-            type: 'object',
-            properties: {
-              categories: { $ref: '#/components/schemas/NestedList' },
-              tree: { $ref: '#/components/schemas/TreeMap' },
-            },
-          },
-          SpecialProduct: {
-            allOf: [
-              { $ref: '#/components/schemas/Product' },
-              {
-                type: 'object',
-                properties: {
-                  categories: { $ref: '#/components/schemas/NestedList' },
-                  tree: { $ref: '#/components/schemas/TreeMap' },
-                },
-              },
-            ],
           },
         },
       },
     }
+    const components = {
+      schemas: {
+        NestedList: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/NestedList' },
+        },
+        TreeMap: {
+          type: 'object',
+          additionalProperties: { $ref: '#/components/schemas/TreeMap' },
+        },
+        Product: {
+          type: 'object',
+          properties: {
+            categories: { $ref: '#/components/schemas/NestedList' },
+            tree: { $ref: '#/components/schemas/TreeMap' },
+          },
+        },
+        SpecialProduct: {
+          allOf: [
+            { $ref: '#/components/schemas/Product' },
+            {
+              type: 'object',
+              properties: {
+                categories: { $ref: '#/components/schemas/NestedList' },
+                tree: { $ref: '#/components/schemas/TreeMap' },
+              },
+            },
+          ],
+        },
+      },
+    }
+    const base = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+    }
+    return pathsFirst
+      ? { ...base, paths, components }
+      : { ...base, components, paths }
+  }
+
+  it('merges allOf with recursive items and additionalProperties schemas', () => {
+    const source = createRecursiveAllOfSpec(true)
     const snapshot = structuredClone(source)
 
     const result = normalize(source, {
@@ -822,6 +829,26 @@ describe('normalize options', () => {
     expect(special.properties.tree.type).toBe('object')
     expect(special.properties.tree.additionalProperties).toBe(special.properties.tree)
     commonOriginsCheck(result, { source })
+  })
+
+  it.each([
+    ['paths before components', true],
+    ['components before paths', false],
+  ])('merges allOf with recursive items and additionalProperties schemas without syntheticTitleFlag (%s)', (_label, pathsFirst) => {
+    const source = createRecursiveAllOfSpec(pathsFirst)
+    const snapshot = structuredClone(source)
+
+    const result = normalize(source) as Record<string, any>
+
+    expect(source).toEqual(snapshot)
+    const special = result.components.schemas.SpecialProduct
+    const responseSchema = result.paths['/special'].get.responses['200'].content['application/json'].schema
+    expect(special.properties.categories.type).toBe('array')
+    expect(special.properties.categories.items).toBe(special.properties.categories)
+    expect(special.properties.tree.type).toBe('object')
+    expect(special.properties.tree.additionalProperties).toBe(special.properties.tree)
+    expect(responseSchema.properties.categories.items).toBe(responseSchema.properties.categories)
+    expect(responseSchema.properties.tree.additionalProperties).toBe(responseSchema.properties.tree)
   })
 
   it('merges allOf with mutually recursive object schemas without syntheticTitleFlag', () => {
