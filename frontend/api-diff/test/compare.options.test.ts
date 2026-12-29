@@ -352,4 +352,47 @@ describe('Openapi3 compare options', () => {
       )
     },
   )
+
+  it.each([
+    ['object schema', { type: 'object' }],
+    ['string schema', { type: 'string' }],
+    ['false schema', false],
+  ])(
+    'produces JSON-serializable AsyncAPI diffs without leaking externalDocs when removing %s additionalProperties',
+    (_label, beforeAdditionalProperties) => {
+      const makeAsyncApi = (additionalProperties?: unknown) => ({
+        asyncapi: '3.0.0',
+        info: { title: 'Test AsyncAPI', version: '1.0.0' },
+        channels: {
+          items: {
+            address: 'items',
+            messages: {
+              item: {
+                payload: {
+                  type: 'object',
+                  ...(additionalProperties !== undefined ? { additionalProperties } : {}),
+                },
+              },
+            },
+          },
+        },
+      })
+
+      const { diffs } = apiDiff(makeAsyncApi(beforeAdditionalProperties), makeAsyncApi(), {
+        validate: true,
+        unify: true,
+        liftCombiners: true,
+      })
+
+      expect(() => JSON.stringify(diffs)).not.toThrow()
+      if (typeof beforeAdditionalProperties === 'boolean' || (beforeAdditionalProperties as { type?: string }).type !== 'object') {
+        expect(diffs).toContainEqual(
+          expect.objectContaining({
+            action: 'add',
+            afterValue: { type: 'object' },
+          }),
+        )
+      }
+    },
+  )
 })

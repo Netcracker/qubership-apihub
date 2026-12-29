@@ -851,6 +851,93 @@ describe('normalize options', () => {
     expect(responseSchema.properties.tree.additionalProperties).toBe(responseSchema.properties.tree)
   })
 
+  it('preserves property order when multiple allOf branches share a base schema and merges distinct wrappers of recursive items', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/wrapped': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/BoundedNestedList' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Base: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+            },
+          },
+          Cat: {
+            allOf: [
+              { $ref: '#/components/schemas/Base' },
+              {
+                type: 'object',
+                properties: {
+                  claws: { type: 'boolean' },
+                },
+              },
+            ],
+          },
+          Dog: {
+            allOf: [
+              { $ref: '#/components/schemas/Base' },
+              {
+                type: 'object',
+                properties: {
+                  tail: { type: 'boolean' },
+                },
+              },
+            ],
+          },
+          CatDog: {
+            allOf: [
+              { $ref: '#/components/schemas/Cat' },
+              { $ref: '#/components/schemas/Dog' },
+            ],
+          },
+          NestedList: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/NestedList' },
+          },
+          BoundedNestedList: {
+            allOf: [
+              {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NestedList' },
+              },
+              {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NestedList' },
+                maxItems: 3,
+              },
+            ],
+          },
+        },
+      },
+    }
+
+    const result = normalize(source) as Record<string, any>
+    expect(Object.keys(result.components.schemas.CatDog.properties)).toEqual(['id', 'name', 'claws', 'tail'])
+
+    const bounded = result.components.schemas.BoundedNestedList
+    expect(bounded.maxItems).toBe(3)
+    expect(bounded.items.type).toBe('array')
+    expect(bounded.items.items).toBe(bounded.items)
+  })
+
   it('merges allOf with mutually recursive object schemas without syntheticTitleFlag', () => {
     const source = {
       openapi: '3.0.3',
