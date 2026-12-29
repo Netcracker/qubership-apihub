@@ -13,11 +13,10 @@ import {
   TYPE_STRING,
 } from '../validate/checker'
 import { DefaultValueMapping, valueDefaults } from '../unifies/defaults'
-import { concatArrays, insertIntoArrayByInstruction, replaceValue } from '../utils'
+import { afterValue, concatArrays, insertIntoArrayByInstruction, replaceValue } from '../utils'
 import {
   JSON_SCHEMA_DEFAULTS,
   JSON_SCHEMA_DEFAULTS_UNIFY_FUNCTION,
-  JSON_SCHEMA_REPLACES,
   JSON_SCHEMA_REPLACES_UNIFY_FUNCTION,
   jsonSchemaRules,
 } from './jsonschema'
@@ -43,15 +42,16 @@ const MULTI_FORMAT_SCHEMA_DEFAULTS: DefaultValueMapping = {
   [ASYNCAPI_PROPERTY_SCHEMA_FORMAT]: ASYNCAPI_SCHEMA_FORMAT_DEFAULT,
 }
 
-// AsyncAPI schema defaults and replaces extending JSON Schema Draft 07
+// AsyncAPI schema defaults extending JSON Schema Draft 07
 const ASYNCAPI_JSON_SCHEMA_DEFAULTS: DefaultValueMapping = {
   ...JSON_SCHEMA_DEFAULTS[SPEC_TYPE_JSON_SCHEMA_07],
   [JSON_SCHEMA_PROPERTY_DEPRECATED]: false,
   [ASYNCAPI_PROPERTY_EXTERNAL_DOCS]: EMPTY_MARKER,
 }
 
+// Keep AsyncAPI replaces separate from JSON_SCHEMA_REPLACES so externalDocs is not
+// treated as an ignored key when core additionalProperties checks for empty schemas.
 const ASYNCAPI_JSON_SCHEMA_REPLACES: Record<string, ReplaceMapping> = {
-  ...JSON_SCHEMA_REPLACES[SPEC_TYPE_JSON_SCHEMA_07],
   [ASYNCAPI_PROPERTY_EXTERNAL_DOCS]: TO_EMPTY_OBJECT_MAPPING,
 }
 
@@ -98,7 +98,7 @@ function asyncApiSchemaRulesFactory(): NormalizationRules {
     unify: insertIntoArrayByInstruction(
       concatArrays<UnifyFunction>(core.unify, extensions.unify),
       replaceValue(JSON_SCHEMA_DEFAULTS_UNIFY_FUNCTION[baseJsonSchemaVersion], valueDefaults(ASYNCAPI_JSON_SCHEMA_DEFAULTS)),
-      replaceValue(JSON_SCHEMA_REPLACES_UNIFY_FUNCTION[baseJsonSchemaVersion], valueReplaces(ASYNCAPI_JSON_SCHEMA_REPLACES)),
+      afterValue(JSON_SCHEMA_REPLACES_UNIFY_FUNCTION[baseJsonSchemaVersion], valueReplaces(ASYNCAPI_JSON_SCHEMA_REPLACES)),
     ),
   }
 }

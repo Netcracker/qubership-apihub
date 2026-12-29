@@ -1,4 +1,5 @@
-import { normalize } from '../../src/normalize'
+import { denormalize, normalize } from '../../src'
+import { TEST_HASH_FLAG, TEST_ORIGINS_FLAG, TEST_SYNTHETIC_TITLE_FLAG } from '../helpers'
 import { parseAsyncApiAndAssertValid } from '../helpers/asyncapi'
 
 describe('Schema and Multi Format Schema rules', () => {
@@ -114,6 +115,57 @@ describe('Schema and Multi Format Schema rules', () => {
 
       // Verify discriminator is not present
       expect(schema).not.toHaveProperty('discriminator')
+    })
+
+    it('preserves additionalProperties externalDocs across normalize and denormalize', async () => {
+      const payload = {
+        type: 'object',
+        additionalProperties: {
+          externalDocs: {
+            url: 'https://example.com',
+          },
+        },
+      }
+      const source = createAsyncAPIWithSchema(payload)
+
+      await parseAsyncApiAndAssertValid(source)
+
+      const productOptions = {
+        validate: true,
+        liftCombiners: true,
+        unify: true,
+        allowNotValidSyntheticChanges: false,
+        syntheticTitleFlag: TEST_SYNTHETIC_TITLE_FLAG,
+        originsFlag: TEST_ORIGINS_FLAG,
+        hashFlag: TEST_HASH_FLAG,
+      }
+
+      for (const options of [NORMALIZATION_OPTIONS, productOptions]) {
+        const normalized = normalize(source, options)
+        const denormalized = denormalize(normalized, options)
+
+        expect(denormalized).toHaveProperty(['components', 'schemas', 'TestSchema'], payload)
+      }
+    })
+
+    it('preserves externalDocs on inverted additionalProperties schema across normalize and denormalize', async () => {
+      const payload = {
+        type: 'object',
+        additionalProperties: {
+          not: {},
+          externalDocs: {
+            url: 'https://example.com',
+          },
+        },
+      }
+      const source = createAsyncAPIWithSchema(payload)
+
+      await parseAsyncApiAndAssertValid(source)
+
+      const normalized = normalize(source, NORMALIZATION_OPTIONS)
+      const denormalized = denormalize(normalized, NORMALIZATION_OPTIONS)
+
+      expect(denormalized).toHaveProperty(['components', 'schemas', 'TestSchema'], payload)
     })
 
     it('applies default value for schemaFormat in Multi Format Schema', async () => {
