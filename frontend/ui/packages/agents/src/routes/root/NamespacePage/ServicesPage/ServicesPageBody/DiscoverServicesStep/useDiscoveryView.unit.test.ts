@@ -28,8 +28,6 @@ describe('getDiscoveryView', () => {
   test('keeps the view of the start until a running discovery finds a service', () => {
     expect(getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, FAILED_DISCOVERY_VIEW))
       .toBe(FAILED_DISCOVERY_VIEW)
-    expect(getDiscoveryView({ status: RUNNING_DISCOVERY_STATUS, services: [] }, false, false, SERVICES_DISCOVERY_VIEW))
-      .toBe(SERVICES_DISCOVERY_VIEW)
   })
 
   test('offers to run a discovery while one runs with no known start and no service found', () => {

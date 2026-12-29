@@ -163,7 +163,6 @@ const StepBadge: FC<StepBadgeProps> = ({ step: { index, status, completed }, loo
 
 StepBadge.displayName = 'StepBadge'
 
-// The tabs form an ordered list, the usual markup of a stepper
 const WizardTabs = styled('ol')(({ theme }) => ({
   display: 'grid',
   gridAutoFlow: 'column',
@@ -194,7 +193,6 @@ const WizardTab = styled(ButtonBase, { shouldForwardProp: prop => prop !== 'look
   }),
 )
 
-// A tab is a button, so its parts are spans
 const StepText = styled('span')({
   display: 'flex',
   flexDirection: 'column',

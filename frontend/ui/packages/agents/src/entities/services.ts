@@ -78,7 +78,6 @@ export const SERVICE_COMPONENT_LABEL_KEY = 'app.kubernetes.io/component'
 
 const DEFAULT_RELEASE_VERSION_PATTERN = '.*'
 
-/** Formats a label of a service as `key: value`, the form the table shows and the search matches. */
 export function getFormattedLabel(key: string, value: string): string {
   return `${key}: ${value}`
 }

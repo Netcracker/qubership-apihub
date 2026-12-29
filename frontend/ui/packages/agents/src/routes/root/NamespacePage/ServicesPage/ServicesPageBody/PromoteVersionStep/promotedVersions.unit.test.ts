@@ -11,7 +11,7 @@ import {
 
 import type { ServiceConfig } from '@agents/entities/publish-config'
 import type { PromotedVersion } from '../../ServicesPageProvider/PromoteVersionStateProvider'
-import { ERROR_STEP_STATUS } from '../../ServicesPageProvider/servicesSteps'
+import { ERROR_STEP_STATUS, RUNNING_STEP_STATUS } from '../../ServicesPageProvider/servicesSteps'
 import {
   getLatestServiceConfigs,
   getPromoteVersionStepStatus,
@@ -117,6 +117,15 @@ describe('promotedVersions', () => {
     const error = new Error('Request failed')
 
     expect(() => toPromotedVersion(promotion, [{ status: 'rejected', reason: error }])).toThrow(error)
+  })
+
+  test('runs the step while the promote requests run, also after a failed one', () => {
+    expect(getPromoteVersionStepStatus({
+      promotedVersions: [],
+      allPublishDetails: [],
+      isPromoting: true,
+      isPromotionFailed: true,
+    })).toBe(RUNNING_STEP_STATUS)
   })
 
   test('fails the step after a click whose every promote request failed', () => {

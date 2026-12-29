@@ -18,10 +18,6 @@ type UseSnapshotDocumentsOptions = {
   versionKey: VersionKey
 }
 
-/**
- * Returns the published documents of a service version of a snapshot. All callers for one package version share one
- * query and its cached response.
- */
 export function useSnapshotDocuments({ packageKey, versionKey }: UseSnapshotDocumentsOptions): SnapshotDocuments {
   const { data } = useQuery<DocumentsDto, Error, SnapshotDocuments>({
     queryKey: [SNAPSHOT_DOCUMENTS_QUERY_KEY, versionKey, packageKey],

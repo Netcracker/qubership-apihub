@@ -10,7 +10,6 @@ export type ToolbarProps = {
   header?: ReactNode
   action?: ReactNode
   size?: ToolbarSize
-  /** The height of the header row, 28px by default; a row of form fields needs more. */
   headerHeight?: number
   maxWidthHeaderToolbar?: number
 } & TestableProps

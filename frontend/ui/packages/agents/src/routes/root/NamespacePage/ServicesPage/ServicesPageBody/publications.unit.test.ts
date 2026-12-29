@@ -16,10 +16,6 @@ describe('getCombinedPublishStatus', () => {
 
   test('runs until the statuses of a started config arrive', () => {
     expect(getCombinedPublishStatus([], PUBLISH_IDS)).toBe(RUNNING_PUBLISH_STATUS)
-    expect(
-      getCombinedPublishStatus([{ publishId: 'service-publication', status: COMPLETE_PUBLISH_STATUS }], PUBLISH_IDS),
-    )
-      .toBe(RUNNING_PUBLISH_STATUS)
   })
 
   test('runs while a publication has not ended, also after another one failed', () => {

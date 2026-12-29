@@ -25,12 +25,10 @@ type SnapshotBaseline = Readonly<{
   problem: VersionProblemDetails
 }>
 
-/** The baseline versions of Create Snapshot, with `baseline` as the selected one. */
 export function useSnapshotBaseline(baseline: VersionKey): SnapshotBaseline {
   const [{ services: discoveredServices }, areServicesLoading] = useServices()
   const appApiProcessorVersion = useAppApiProcessorVersion(agent)
 
-  // Create Snapshot lists only the services with API documents
   const services = useMemo(
     () => discoveredServices.filter(({ specs }) => isNotEmpty(specs)),
     [discoveredServices],

@@ -12,12 +12,6 @@ import {
   toSteps,
 } from './servicesSteps'
 
-const NOT_RUN: Record<StepKey, StepStatus> = {
-  [DISCOVER_SERVICES_STEP_KEY]: NONE_STEP_STATUS,
-  [CREATE_SNAPSHOT_STEP_KEY]: NONE_STEP_STATUS,
-  [PROMOTE_VERSION_STEP_KEY]: NONE_STEP_STATUS,
-}
-
 const SUCCEEDED: Record<StepKey, StepStatus> = {
   [DISCOVER_SERVICES_STEP_KEY]: COMPLETE_STEP_STATUS,
   [CREATE_SNAPSHOT_STEP_KEY]: COMPLETE_STEP_STATUS,
@@ -27,8 +21,13 @@ const SUCCEEDED: Record<StepKey, StepStatus> = {
 const isSucceeded = ({ status }: Step): boolean => status === COMPLETE_STEP_STATUS
 
 describe('servicesSteps', () => {
-  test('opens only the first step at the start', () => {
-    expect(getOpenableSteps(toSteps(DISCOVER_SERVICES_STEP_KEY, NOT_RUN), isSucceeded)).toEqual([true, false, false])
+  test('opens only the first step while it runs, also when the later steps succeeded before', () => {
+    const steps = toSteps(DISCOVER_SERVICES_STEP_KEY, {
+      ...SUCCEEDED,
+      [DISCOVER_SERVICES_STEP_KEY]: RUNNING_STEP_STATUS,
+    })
+
+    expect(getOpenableSteps(steps, isSucceeded)).toEqual([true, false, false])
   })
 
   test('keeps the later steps openable when an earlier step opens', () => {

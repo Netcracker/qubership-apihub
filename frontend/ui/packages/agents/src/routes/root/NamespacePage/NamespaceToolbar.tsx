@@ -16,8 +16,7 @@ import {
 
 const FIELD_HEIGHT: Pixel = 44
 
-// The large toolbar is 72px high, as in the design, and leaves 14px above and below the 44px fields; the design pads
-// it by 16px on the sides
+// The large toolbar is 72px high, as in the design, and leaves 14px above and below the 44px fields
 export const NamespaceToolbar: FC = memo(() => {
   // Another cloud, namespace, or workspace clears the snapshots and the promotions of the wizard: the outcome of a
   // running publication would show nowhere, and a request answered later would lose its section

@@ -66,9 +66,7 @@ const PublicationStatus: FC<PublicationStatusProps> = ({ icon, text }) => (
 
 PublicationStatus.displayName = 'PublicationStatus'
 
-// The text keeps the black of body2 inside a section header, whose color is the secondary grey, and stands 4 px after
-// the icon, as in the design. StatusContent keeps 8 px, as the other statuses of its table columns do. The text is cut
-// in a narrow column, such as the status column of a section header.
+// The text stands 4 px after the icon, as in the design; StatusContent keeps 8 px for the other statuses
 const PublicationStatusRoot = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',

@@ -24,7 +24,6 @@ export type DiscoveryView =
   | typeof NO_SERVICES_DISCOVERY_VIEW
   | typeof SERVICES_DISCOVERY_VIEW
 
-/** Returns the view of Discover Services for the services query of the page, by {@link getDiscoveryView}. */
 export function useDiscoveryView(): DiscoveryView {
   const [discovery, isLoading, isError] = useServices()
   const startView = useDiscoveryStartView()

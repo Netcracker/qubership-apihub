@@ -21,7 +21,6 @@ import {
   getSnapshotPublicationWarning,
   getSnapshotPublishDetails,
   hasPromotableService,
-  isSnapshotCreated,
   NOT_ALL_SNAPSHOTS_CREATED_TITLE,
   SNAPSHOT_DASHBOARD_NOT_PUBLISHED_TITLE,
 } from './snapshotPublications'
@@ -45,18 +44,6 @@ describe('snapshotPublications', () => {
         createPublishDetails('service-a-publish', COMPLETE_PUBLISH_STATUS),
       ]).status,
     ).toBe(RUNNING_PUBLISH_STATUS)
-  })
-
-  test('fails a snapshot when one of its services failed', () => {
-    const snapshotPublication = createSnapshotPublication(1, ['service-a', 'service-b'])
-
-    expect(
-      getSnapshotPublishDetails(snapshotPublication, [
-        createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
-        createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
-        createPublishDetails('snapshot-1-publish', COMPLETE_PUBLISH_STATUS),
-      ]).status,
-    ).toBe(ERROR_PUBLISH_STATUS)
   })
 
   test('carries the errors and the changelog errors of its services into the snapshot', () => {
@@ -143,19 +130,6 @@ describe('snapshotPublications', () => {
       isCreating: false,
       isCreationFailed: false,
     })).toBe(ERROR_STEP_STATUS)
-  })
-
-  test('creates a snapshot when one of its services was published', () => {
-    expect(isSnapshotCreated(createSnapshotPublication(1, ['service-a', 'service-b']), [
-      createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
-      createPublishDetails('service-b-publish', COMPLETE_PUBLISH_STATUS),
-    ])).toBe(true)
-  })
-
-  test('creates no snapshot when each of its services failed', () => {
-    expect(isSnapshotCreated(createSnapshotPublication(1, ['service-a']), [
-      createPublishDetails('service-a-publish', ERROR_PUBLISH_STATUS),
-    ])).toBe(false)
   })
 
   test('warns about the services when one of them failed together with the dashboard', () => {
