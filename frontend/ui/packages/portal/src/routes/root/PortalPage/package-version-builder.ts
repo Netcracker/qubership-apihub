@@ -1,7 +1,7 @@
-import { wrap, type Remote } from 'comlink'
+import { proxy, wrap, type Remote } from 'comlink'
 import Worker from './package-version-builder-worker?worker'
 import type { PackageVersionBuilderWorker } from './package-version-builder-worker'
-import { SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID } from '@netcracker/qubership-apihub-ui-shared/utils/constants'
+import { handleAuthentication } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 export type BuilderOptions = {
@@ -14,17 +14,16 @@ export type BuilderOptions = {
 }
 
 let builder: Remote<PackageVersionBuilderWorker> | null = null
-let ready: Promise<void> | null = null
 
 // Lazily creates the build worker on first use (publish / changelog / export). The
 // worker chunk — and the ddlapi parser + libpg-query WASM it loads on first DDL
-// parse — is fetched only when actually needed, not on app load. `init` is awaited so
-// the worker has its system configuration before the first heavy call runs.
+// parse — is fetched only when actually needed, not on app load.
 export async function getPackageVersionBuilder(): Promise<Remote<PackageVersionBuilderWorker>> {
   if (!builder) {
     builder = wrap<PackageVersionBuilderWorker>(new Worker())
-    ready = builder.init(localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID))
+    // Only the page can renew an expired session. The worker handles its calls in order, so it has the function before
+    // the first build starts.
+    builder.init(proxy(handleAuthentication))
   }
-  await ready
   return builder
 }

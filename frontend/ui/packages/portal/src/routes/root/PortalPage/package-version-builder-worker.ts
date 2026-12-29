@@ -28,7 +28,6 @@ import { expose, transferHandlers } from 'comlink'
 import { v4 as uuidv4 } from 'uuid'
 import type { BuilderOptions } from './package-version-builder'
 import type { PublishOptions } from './usePublishPackageVersion'
-import { systemConfiguration } from '@netcracker/qubership-apihub-ui-shared/hooks/authorization/useSystemConfiguration'
 import { getSystemInfo } from '@netcracker/qubership-apihub-ui-shared/utils/system-info'
 
 /*
@@ -50,7 +49,7 @@ export type PackageVersionBuilderWorker = {
   buildChangelogPackage: (options: BuilderOptions) => Promise<[VersionsComparison[], Blob]>
   buildGroupChangelogPackage: (options: BuilderOptions) => Promise<[VersionsComparison[], Blob]>
   publishPackage: (options: PublishOptions) => Promise<PublishDetails>
-  init: (lastIdentityProviderId: string | null) => Promise<void>
+  init: typeof initWorkerAuthentication
 }
 
 async function getValidationLevel(): Promise<VersionValidationLevel> {
@@ -74,9 +73,7 @@ async function createCommonResolvers(): Promise<BuilderResolvers> {
 }
 
 const worker: PackageVersionBuilderWorker = {
-  init: async (lastIdentityProviderId) => {
-    initWorkerAuthentication(await systemConfiguration(), lastIdentityProviderId)
-  },
+  init: initWorkerAuthentication,
   buildChangelogPackage: async ({ packageKey, versionKey, previousPackageKey, previousVersionKey }) => {
     const builder = new PackageVersionBuilder(
       {

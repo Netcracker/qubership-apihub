@@ -126,7 +126,8 @@ export function usePublishPackageVersion(): [PublishPackageVersion, IsLoading, I
     onError: async (error, variables, context) => {
       const tokenRefreshResult = await onMutationUnauthorized<PublishDetails, Error, Options>(mutate)(error, variables, context)
       if (!isTokenRefreshed(tokenRefreshResult)) {
-        showErrorNotification({ title: PUBLICATION_ERROR_TITLE, message: error.message })
+        // A request that stays unauthorized rejects with no error
+        showErrorNotification({ title: PUBLICATION_ERROR_TITLE, message: error?.message })
       }
     },
   })
