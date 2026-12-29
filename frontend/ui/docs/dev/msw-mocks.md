@@ -89,10 +89,11 @@ In the name of an Agent snapshot or promoted version, the first five markers add
 `changelogHasErrors` to every publication of the run that completes, and the flags that the backend sent stay.
 `errors-comparison` also sets `changelogHasErrors` on every service of the snapshot details of the Snapshots page.
 
-A version whose marker sets errors also gets one notification without a document, under **Empty** in the Document
-Notifications dialog; a current backend returns none there. The dialog opens only from a document with errors, so
-publish documents that have errors. Documents with errors, API types with errors, and the notifications of documents
-need no mock: a published version with broken documents gives them.
+In the Portal, a version whose marker sets errors also gets one notification without a document, under **Empty** in the
+Document Notifications dialog; a current backend returns none there. The Agent UI has the same dialog, but no mock for
+this notification. The dialog opens only from a document with errors, so publish documents that have errors. Documents
+with errors, API types with errors, and the notifications of documents need no mock: a published version with broken
+documents gives them.
 
 ## Discovery states of the Agent
 
