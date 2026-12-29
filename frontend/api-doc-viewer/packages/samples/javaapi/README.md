@@ -106,6 +106,7 @@ The enriched report also covers these optional fields:
 | `name` | Explicit field name; overrides the name parsed from `member` |
 | `type` | Explicit field type; overrides the type parsed from `member` |
 | `enumConstant` | Boolean on fields; `true` selects Enum constants, `false` selects Fields |
+| `severity` | `breaking`, `non-breaking`, or `annotation`. Overrides derived severity on reportable rows and can be preserved on nested-class summary rows. |
 | `superclass` | Qualified superclass name on a type row |
 | `interfaces` | Qualified interface names on a type row, including transitive interfaces |
 | `typeRefs` | Top-level local type references, independent of rows in `artifacts[].changes` |
@@ -143,11 +144,13 @@ or details has no severity as a root. When shown as a nested class summary, such
 severity. Other reportable rows honor explicit severity when supplied. Otherwise, `breaking: true` takes
 precedence, rows with only `ANNOTATION_` change codes have `annotation` severity, and the rest are non-breaking.
 
-Rows without string `className`, `elementType`, and `status` fields are skipped. Missing `artifacts` or a document
-with no accepted rows produces no class-tree root and a warning through the supplied logger. The default logger
-is silent. An unknown class key produces no class-tree root and a warning. Validation does not check every field.
-Missing `changeTypes` defaults to `[]`; accepted rows must still supply the compatibility fields and well-formed
-member signatures.
+Rows require a non-blank string `className`, a string `elementType`, and a recognized `JdiffStatus`
+(`UNCHANGED`, `NEW`, `REMOVED`, or `MODIFIED`). The builder skips rows that fail these checks. Compatibility
+fields (`binaryCompatible`, `sourceCompatible`, and `semver`) are optional metadata. Missing `breaking` defaults
+to `false`, and missing `changeTypes` defaults to `[]`.
+
+A document with missing `artifacts` or no accepted rows produces no class-tree root and a warning through the supplied
+logger. An unknown class key also produces no root and a warning. The default logger is silent.
 
 ## Storybook and screenshot tests
 

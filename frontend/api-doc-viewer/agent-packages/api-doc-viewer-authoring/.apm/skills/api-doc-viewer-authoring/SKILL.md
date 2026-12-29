@@ -50,7 +50,7 @@ JSON Schema, AsyncAPI, JSO, and DDL viewers for new work.
 Design: `docs/design/shared/features/css-isolation.md`. The library's classes are unique in the
 host: `cn()` (`src/utils/common/cn.ts`) prefixes every class token with `api-doc-viewer-` at
 runtime, and the PostCSS plugin `postcss/css-isolation.cjs` (after `tailwindcss` and
-`autoprefixer` in `postcss.config.js`) applies the same prefix to the stylesheets of `src/`.
+`autoprefixer` in `postcss.config.js`) applies the same prefix to the style sheets of `src/`.
 
 - **Every `className` is `cn(...)`** — literal (`cn('flex px-4')`), template, constant, prop
   (`className={cn(className)}` — idempotent), and a `className` key of a props object spread onto
@@ -87,6 +87,8 @@ runtime, and the PostCSS plugin `postcss/css-isolation.cjs` (after `tailwindcss`
   (`docs/design/ddlapi/features/doc-view.md`).
 - `detailed` (default) — annotations shown.
 
+`JavaClassViewer` renders a single document view and omits the `displayMode` prop.
+
 A new element hidden in `simple` gets one case in `bin/display-mode-simple-case-definitions.mjs`
 (the `* [Diffs ]Suite (Display Mode = simple)` suites, `api-doc-viewer-testing` → Display mode
 suites); other suites never branch by display mode.
@@ -121,7 +123,7 @@ dispatches sections to `SectionNodeViewer` and members to `MemberNodeViewer`. Cl
 `JavaApiRowDiffs` for the background and severity, and `ChangeInfoRows` for compatibility details.
 `noHeading` suppresses the title row. See `docs/design/javaapi/display-coverage.md` for the display contract.
 
-`JavaElementIcon` works as a standalone primitive with the published stylesheet. Its span uses `cn()` for the
+`JavaElementIcon` works as a standalone primitive with the published style sheet. Its span uses `cn()` for the
 base and kind classes. It imports `styles/JavaElementIcon.css` directly and declares `box-sizing: border-box`
 on the base class. The CSS-free `src/utils/javaapi/element-icon-config.ts` maps type and member kinds to labels
 and classes. Icon backgrounds and reference link colors live in `shared-styles/colors/javaapi.css`, which
@@ -210,7 +212,7 @@ Diff-suite stories typically:
 
 **Storybook order** (`.storybook/preview.ts` `storySort.order`, design `docs/design/README.md` →
 Storybook and runner order): `Debug` first, then API type blocks from the core to the overall
-specifications — JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API, GraphQL. A new suite root needs an
+specifications — JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API, GraphQL, Java API. A new suite root needs an
 entry in its block and in `bin/screenshot-test-run-order.json` (runner menus;
 `tests/storybook-order.test.ts`). `storySort` is parsed statically: keep the order literal in
 `preview.ts`, no imports. A new viewer gets a `Debug/<Viewer>` story (YAML / JSON text controls plus
@@ -972,7 +974,7 @@ actually matches the column's width — do not rely on a screenshot looking
 visually plausible for near-white diff-background colors (see the testing
 skill section referenced above).
 
-**CSS counts too (session 2026-10, OpenAPI security cards).** A stylesheet rule that resets the
+**CSS counts too (session 2026-10, OpenAPI security cards).** A style sheet rule that resets the
 width of a row's per-side element (e.g. `div[data-frame-position] { width: auto }` to add margins)
 breaks the same contract: each row shrank to its own content and the "card" got ragged edges. Keep
 the element a full-width flex item (`flex: 1 1 0%; min-width: 0`) and inset the *content* instead.

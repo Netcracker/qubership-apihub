@@ -11,7 +11,7 @@ flowchart TB
     Rows["TitleRow · TextRow · AdditionalInfoRow · SubheaderValue"]
     Badge["DiffFloatingBadgeWrapper"]
   end
-  Props["source · ClassKey · navigation options · noHeading"]
+  Props["source · ClassKey · navigation options · devMode · noHeading"]
   Viewer["JavaClassViewer"]
   Builder["JavaApiTreeBuilder"]
   References["JavaTypeReferences"]
@@ -47,5 +47,5 @@ presentation. `TypeReference` resolves link targets through the Java viewer cont
 navigation component when the link builder returns a URL. The default navigation component renders an anchor.
 
 `JavaElementIcon` also works outside the viewer tree. Its class selectors and local box sizing work with the
-published stylesheet, and the icon requires no viewer context. See
+published style sheet, and the icon requires no viewer context. See
 [CSS isolation](../../shared/features/css-isolation.md) and [display coverage](../display-coverage.md).

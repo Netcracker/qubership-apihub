@@ -46,8 +46,12 @@ import {
   type ClassKey,
   type JavaClassViewerProps,
   type JavaElementIconKind,
+  type JavaElementIconProps,
+  type JavaElementIconSize,
   type JavaApiTypeKind,
   type JavaApiMemberKind,
+  type JavaApiModifier,
+  type JavaApiNavigationLinkBuilder,
   type NavigationLinkBuilder,
   type NavigationLinkProps,
   type NavigationLinkComponent,
@@ -60,7 +64,7 @@ import '@netcracker/qubership-apihub-api-doc-viewer/dist/style.css'
 Styles are **not** bundled into components — import the CSS once at the
 application entry (root layout or app shell).
 
-**CSS isolation:** every class the viewers render is prefixed `api-doc-viewer-`, and the stylesheet's
+**CSS isolation:** every class the viewers render is prefixed `api-doc-viewer-`, and the style sheet's
 reset and element rules (`ul`, `a`, `button`, `:root` variables) apply only inside a viewer root
 (`.api-doc-viewer-root`) — the host page is not restyled, and host classes with common names do not
 reach the viewers. Bundled fonts are registered as `"api-doc-viewer Inter"` etc. Host overrides
@@ -74,7 +78,7 @@ them; the bundle keeps them external.
 **Key and option types** are exported from the package root — type props with
 them instead of re-declaring shapes: `OpenApiOperationKeys` (`{ path, method }`),
 `AsyncApiOperationKeys` (`{ operationKey, messageKey }`; named `OperationKeys` inside
-next-data-model), `TableKey` (`{ schemaName, name }`), `CustomizationOptions`, and
+next-data-model), `TableKey` (`{ schemaName, name }`), `ClassKey` (`{ className }`), `CustomizationOptions`, and
 `TopLevelPropsMediaTypesMap`. `firstRowPrecededBy` (JSON Schema viewers) is an internal
 spacing hook for viewers that embed other viewers; its `PrecededBy` enum is not
 exported, and hosts omit the prop.
@@ -93,9 +97,9 @@ Java API takes a jdiff document in either mode through the same viewer.
 | DDL table | `DdlTableViewer` | `DdlTableDiffsViewer` | `source` / `mergedSource` |
 | Java class | `JavaClassViewer` | `JavaClassViewer` | `source` |
 
-Common optional props on non-Java viewers include `displayMode` (`'simple' | 'detailed'`, default
-`'detailed'`); `expandedDepth` on JSON Schema, OpenAPI, and GraphQL viewers
-(default `2`); `noHeading` and `devMode` on OpenAPI, AsyncAPI, and DDL viewers.
+Common optional props include `displayMode` (`'simple' | 'detailed'`, default `'detailed'`) on non-Java viewers,
+`expandedDepth` on JSON Schema, OpenAPI, and GraphQL viewers (default `2`), and `noHeading` and `devMode`
+on OpenAPI, AsyncAPI, and DDL viewers and on `JavaClassViewer`.
 
 Layout: the legacy `GraphQLOperationDiffViewer` accepts `layoutMode` and severity
 `filters`; JSON Schema, OpenAPI, AsyncAPI, and DDL diffs viewers always render side by
@@ -110,14 +114,16 @@ Pass the jdiff `api-report` or `api-diff` as `JavaClassViewerProps.source`. Set 
 with the binary class name, for example `{ className: 'example.Outer$Inner' }`. Java diff metadata comes
 from the jdiff rows. The viewer has no `diffMetaKeys`, `layoutMode`, or `displayMode` prop.
 
-`navigationLinkBuilder` receives the target binary class name and optional `JavaApiTypeKind` and returns a URL.
+`navigationLinkBuilder` is a `JavaApiNavigationLinkBuilder`. It receives the target binary class name and optional
+`JavaApiTypeKind` and returns a URL.
 Omit it to render references as plain text. Pass `navigationLinkComponent` to render links with a custom
 component that accepts `href`, `title`, `className`, and `children`. The default renders an anchor.
 `noHeading` hides the title row and keeps the remaining header content and members visible as applicable.
+Set `devMode` to `true` to enable tree builder diagnostics in the console. It defaults to `false`.
 
-`JavaElementIcon` can render anywhere with the published stylesheet. Its internal `JavaElementIconProps` type
-has `kind: JavaElementIconKind` and optional `size: 'default' | 'compact'`. Use
-`React.ComponentProps<typeof JavaElementIcon>` to derive the props type in consuming code.
+`JavaElementIcon` can render anywhere with the published style sheet. Import `JavaElementIconProps` and
+`JavaElementIconSize` from the package root. The props take a `kind: JavaElementIconKind` and an optional
+`size: JavaElementIconSize` (`'default'` or `'compact'`).
 `JavaElementIconKind` combines the exported `JavaApiTypeKind` and `JavaApiMemberKind` unions.
 
 The package ships a self-contained `dist/index.d.ts` declaration bundle. It includes viewer and model types
@@ -288,9 +294,9 @@ Exported constants: `DOCUMENT_LAYOUT_MODE`, `SIDE_BY_SIDE_DIFFS_LAYOUT_MODE`,
 
 ## Document preparation
 
-Viewers expect documents already normalised/merged before they reach the UI:
+Prepare the input document for each viewer as follows.
 
-- **Plain AsyncAPI** — normalised AsyncAPI object (often passed as
+- **Plain AsyncAPI** — normalized AsyncAPI object (often passed as
   `mergedDocument` even when not comparing versions).
 - **AsyncAPI diffs** — output of `apiDiff(before, after, { metaKey, firstReferenceKeyProperty, unify, … }).merged`.
 - **Plain OpenAPI** — `denormalize(normalize(document, options), options)`, `components` kept.
@@ -301,6 +307,8 @@ Viewers expect documents already normalised/merged before they reach the UI:
 - **DDL diffs** — merged ddlapi `Realm` produced by the ddlapi diff pipeline.
 - **GraphQL diffs** — merged document from the builder pipeline with diff meta
   properties attached.
+- **Java API** — pass a jdiff `api-report` or `api-diff` document directly to `JavaClassViewer` without an
+  `apiDiff` merge.
 
 Replicate Storybook helpers (`prepareAsyncApiDocument`,
 `prepareAsyncApiDiffsDocument` in the library's `stories/preprocess.ts`) only

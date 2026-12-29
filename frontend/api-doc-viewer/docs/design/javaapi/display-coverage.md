@@ -35,9 +35,9 @@ the class, section, and member nodes directly. The same tree carries compatibili
 | Metadata | `optional` | Supported modifier badges in input order and a Deprecated badge for types and members |
 | Member sections | `shared` | Nonempty sections in Javadoc order: Nested classes, Enum constants, Fields, Constructors, and Methods |
 | Member kinds | `shared` | `NESTED_CLASS`, `ENUM_CONSTANT`, `FIELD`, `CONSTRUCTOR`, and `METHOD`, with a kind icon and the applicable name, parameters, and type |
-| Type references | `optional` | Simple labels and qualified tooltips. With a navigation builder, references with a resolved binary class name can link. Known kinds can add a compact icon |
-| Heading suppression | `optional` | `noHeading` hides the title row. Package, enclosing type, modifiers, hierarchy, change information, and member sections remain eligible to render |
-| Standalone icon | `shared` | `JavaElementIcon` renders a kind in default or compact size with the published stylesheet |
+| Type references | `optional` | Simple labels and qualified tooltips. With a navigation builder, local references with a resolved binary class name can link. Compact icons appear only on linked local references with a known kind |
+| Heading suppression | `optional` | `noHeading` hides the title row, including the class-level `Deprecated` badge. Package, enclosing type, modifiers, hierarchy, change information, and member sections remain eligible to render |
+| Standalone icon | `shared` | `JavaElementIcon` renders a kind in default or compact size with the published style sheet |
 
 The heading supports `CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, and `RECORD`.
 The transformer recognizes `public`, `protected`, `abstract`, `static`, `final`, `default`, `synchronized`,

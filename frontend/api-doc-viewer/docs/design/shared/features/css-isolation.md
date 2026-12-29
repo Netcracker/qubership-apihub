@@ -47,7 +47,7 @@ JSO inside AsyncAPI) render nested roots; the scoping is idempotent for them.
 
 `JavaElementIcon` renders a span with `cn()`-prefixed classes that work outside `.api-doc-viewer-root`.
 The component imports `styles/JavaElementIcon.css` directly. The shared `colors/index.css` imports
-`colors/javaapi.css` directly. Both stylesheets reach the published `dist/style.css`.
+`colors/javaapi.css` directly. Both style sheets reach the published `dist/style.css`.
 The base `.java-element-icon` rule declares `box-sizing: border-box` so the standalone icon has the same
 sizing without the viewer's preflight reset.
 
@@ -81,7 +81,7 @@ element rules by specificity as before.
 - `@font-face` families declared by the library — `Inter`, `Inter Medium`, `Inter Semi Bold`,
   `Inter Variable`, `Fire Code` (listed in `postcss.config.js`) — are renamed to
   `api-doc-viewer <family>` in `@font-face` and in every `font-family` declaration of the processed
-  CSS. The stylesheets use `font-family` for those names. `src: local('Inter')` keeps the system-installed
+  CSS. The style sheets use `font-family` for those names. `src: local('Inter')` keeps the system-installed
   font name. Inline styles use the constants in `src/consts/fonts.ts`.
 - `@keyframes` names are prefixed, and so are references to them in `animation` / `animation-name`
   of the same style sheet.
@@ -101,7 +101,7 @@ element rules by specificity as before.
 
 ## Host contract
 
-- Import the published stylesheet for standalone `JavaElementIcon` styling. Other class names are
+- Import the published style sheet for standalone `JavaElementIcon` styling. Other class names are
   implementation details. Styling a viewer from the host uses the prefixed selectors.
 - Storybook stands in for a host and needs no page-level replacement for the formerly global
   preflight: its preview already sets `body { margin: 0 }`, so screenshots are unchanged.
