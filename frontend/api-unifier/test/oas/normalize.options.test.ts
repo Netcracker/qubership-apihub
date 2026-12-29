@@ -1,7 +1,10 @@
 import { convertOriginToHumanReadable, denormalize, normalize, NormalizeOptions, OriginLeafs } from '../../src'
 import {
+  commonOriginsCheck,
   createSimpleOriginsMetaRecord,
+  TEST_DEFAULTS_FLAG,
   TEST_ORIGINS_FLAG,
+  TEST_ORIGINS_FOR_DEFAULTS,
   TEST_SYNTHETIC_ALL_OF_FLAG,
   TEST_SYNTHETIC_TITLE_FLAG,
 } from '../helpers/index'
@@ -430,5 +433,318 @@ describe('normalize options', () => {
     expect(resultWithHmr).not.toHaveProperty(['components', 'schemas', TEST_ORIGINS_FLAG])
     expect(resultWithHmr).not.toHaveProperty(['components', TEST_ORIGINS_FLAG])
     expect(resultWithHmr).not.toHaveProperty([TEST_ORIGINS_FLAG])
+  })
+
+  it('does not mutate caller input across in-place normalize stages including disallowed $ref and resolveRef: false', () => {
+    const withDisallowedRef = {
+      openapi: '3.0.3',
+      info: {
+        title: 'Test API',
+        version: '1.0.0',
+        $ref: '#/components/schemas/NotAllowedHere',
+        unexpectedField: 'drop-me',
+      },
+      paths: {
+        '/items': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/Item' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Item: {
+            allOf: [
+              { type: 'object', properties: { id: { type: 'string' }, empty: {} } },
+              { properties: { extra: { type: 'integer' } } },
+            ],
+            invalidProp: 123,
+          },
+        },
+      },
+    }
+    const snapshot = structuredClone(withDisallowedRef)
+    const refErrors: string[] = []
+    const validateErrors: string[] = []
+
+    const normalized = normalize(withDisallowedRef, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      defaultsFlag: TEST_DEFAULTS_FLAG,
+      syntheticTitleFlag: TEST_SYNTHETIC_TITLE_FLAG,
+      onRefResolveError: (msg) => refErrors.push(msg),
+      onValidateError: (msg) => validateErrors.push(msg),
+    }) as Record<string, any>
+
+    expect(withDisallowedRef).toEqual(snapshot)
+    expect(refErrors).toHaveLength(1)
+    expect(validateErrors.length).toBeGreaterThan(0)
+    expect(normalized.components.schemas.Item).not.toHaveProperty('invalidProp')
+    expect(normalized.components.schemas.Item.properties.id.nullable).toBe(false)
+
+    // When resolveRef is false and origins are not computed, the first running stage must still clone
+    const noResolveInput = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Simple: { type: 'string', unknownKey: true },
+        },
+      },
+    }
+    const noResolveSnapshot = structuredClone(noResolveInput)
+    const noResolveResult = normalize(noResolveInput, {
+      resolveRef: false,
+      validate: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+    }) as Record<string, any>
+
+    expect(noResolveInput).toEqual(noResolveSnapshot)
+    expect(noResolveResult.components.schemas.Simple).not.toHaveProperty('unknownKey')
+    expect(noResolveResult.components.schemas.Simple.nullable).toBe(false)
+  })
+
+  it('preserves shared references, cyclic type:any, and origins through in-place normalize', () => {
+    const data = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/a': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: { 'application/json': { schema: { $ref: '#/components/schemas/Shared' } } },
+              },
+            },
+          },
+        },
+        '/b': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: { 'application/json': { schema: { $ref: '#/components/schemas/Shared' } } },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Shared: {
+            type: 'object',
+            properties: {
+              self: { $ref: '#/components/schemas/Shared' },
+              anyField: {},
+            },
+          },
+        },
+      },
+    }
+
+    const result = normalize(data, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      defaultsFlag: TEST_DEFAULTS_FLAG,
+      createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
+    }) as Record<string, any>
+
+    const schemaA = result.paths['/a'].get.responses['200'].content['application/json'].schema
+    const schemaB = result.paths['/b'].get.responses['200'].content['application/json'].schema
+    const componentSchema = result.components.schemas.Shared
+
+    expect(schemaA).toBe(schemaB)
+    expect(schemaA).toBe(componentSchema)
+    expect(schemaA.properties.self).toBe(schemaA)
+    expect(schemaA.properties.anyField.type).toBe('any')
+    commonOriginsCheck(result, { source: data })
+  })
+
+  it('does not mutate caller input when resolveRef is false and validate is disabled', () => {
+    const createOasWithPathDefaults = () => ({
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items/{id}': {
+          summary: 'Path summary',
+          servers: [{ url: 'https://example.com' }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          get: {
+            parameters: [
+              { name: 'q', in: 'query', schema: { type: 'string' } },
+              { name: 'q', in: 'query', schema: { type: 'integer' } },
+            ],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    })
+
+    for (const mergeAllOf of [true, false]) {
+      const oasInput = createOasWithPathDefaults()
+      const oasSnapshot = structuredClone(oasInput)
+      const normalized = normalize(oasInput, {
+        resolveRef: false,
+        mergeAllOf,
+        unify: true,
+      }) as Record<string, any>
+
+      expect(oasInput).toEqual(oasSnapshot)
+      expect(normalized.paths['/items/{id}'].get.summary).toBe('Path summary')
+      expect(normalized.paths['/items/{id}'].get.parameters).toHaveLength(2)
+    }
+
+    const hashFlag = Symbol('test-hash')
+    for (const mergeAllOf of [true, false]) {
+      const schemaInput = { type: 'object', properties: { a: { type: 'string' } } }
+      const schemaSnapshot = structuredClone(schemaInput)
+      const hashed = normalize(schemaInput, {
+        resolveRef: false,
+        mergeAllOf,
+        allowNotValidSyntheticChanges: true,
+        hashFlag,
+      }) as Record<PropertyKey, any>
+
+      expect(schemaInput).toEqual(schemaSnapshot)
+      expect(hashFlag in schemaInput).toBe(false)
+      expect(typeof hashed[hashFlag]).toBe('function')
+    }
+  })
+
+  it('shrinks trailing sparse holes in arrays rejected by validateInPlace to match cloning validate', () => {
+    // Intentionally invalid trailing array entries to verify validateInPlace matches cloning validate
+    const trailingInvalidDoc = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      tags: [{ name: 'ok' }, 'invalid'],
+      servers: ['bad'],
+      security: [1],
+      paths: {
+        '/items': {
+          get: {
+            tags: [1],
+            security: [{}, 'bad'],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    }
+
+    const inPlaceResult = normalize(trailingInvalidDoc, {
+      validate: true,
+    }) as Record<string, any>
+    const inPlaceWithOrigins = normalize(trailingInvalidDoc, {
+      validate: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+    }) as Record<string, any>
+    const cloningResult = normalize(trailingInvalidDoc, {
+      resolveRef: false,
+      validate: true,
+    }) as Record<string, any>
+
+    expect(inPlaceResult.tags).toHaveLength(1)
+    expect(JSON.stringify(inPlaceResult.tags)).toBe('[{"name":"ok"}]')
+    expect(inPlaceResult.tags).toEqual(cloningResult.tags)
+
+    expect(inPlaceResult.servers).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.servers)).toBe('[]')
+    expect(inPlaceResult.servers).toEqual(cloningResult.servers)
+
+    expect(inPlaceResult.security).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.security)).toBe('[]')
+    expect(inPlaceResult.security).toEqual(cloningResult.security)
+
+    expect(inPlaceResult.paths['/items'].get.tags).toHaveLength(0)
+    expect(JSON.stringify(inPlaceResult.paths['/items'].get.tags)).toBe('[]')
+
+    expect(inPlaceResult.paths['/items'].get.security).toHaveLength(1)
+    expect(JSON.stringify(inPlaceResult.paths['/items'].get.security)).toBe('[{}]')
+    expect(inPlaceResult.paths['/items'].get.security).toEqual(cloningResult.paths['/items'].get.security)
+
+    commonOriginsCheck(inPlaceWithOrigins, { source: trailingInvalidDoc })
+
+    // Leading invalid item followed by a valid item keeps the valid item at index 1, matching cloning validate
+    const leadingInvalidDoc = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      tags: ['bad', { name: 'ok' }],
+      paths: {},
+    }
+
+    const inPlaceLeading = normalize(leadingInvalidDoc, {
+      validate: true,
+    }) as Record<string, any>
+    const inPlaceLeadingWithOrigins = normalize(leadingInvalidDoc, {
+      validate: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+    }) as Record<string, any>
+    const cloningLeading = normalize(leadingInvalidDoc, {
+      resolveRef: false,
+      validate: true,
+    }) as Record<string, any>
+
+    expect(inPlaceLeading.tags).toHaveLength(2)
+    expect(0 in inPlaceLeading.tags).toBe(false)
+    expect(inPlaceLeading.tags[1]).toEqual({ name: 'ok' })
+    expect(inPlaceLeading.tags).toEqual(cloningLeading.tags)
+    commonOriginsCheck(inPlaceLeadingWithOrigins, { source: leadingInvalidDoc })
+  })
+
+  it('shrinks trailing array holes when unifyInPlace catches an error on an array element', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Union: {
+            oneOf: [
+              { type: 'string' },
+              { type: 'number' },
+            ],
+          },
+        },
+      },
+    }
+
+    const unifyErrors: string[] = []
+    const result = normalize(source, {
+      validate: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      onUnifyError: (msg) => unifyErrors.push(msg),
+      createOriginsForDefaults: (origins) => {
+        if (origins?.some(origin => origin.value === 1)) {
+          throw new Error('forced unify failure on trailing array item')
+        }
+        return TEST_ORIGINS_FOR_DEFAULTS
+      },
+    }) as Record<string, any>
+
+    expect(unifyErrors).toHaveLength(1)
+    expect(result.components.schemas.Union.oneOf).toHaveLength(1)
+    expect(result.components.schemas.Union.oneOf[0]).toMatchObject({ type: 'string' })
+    expect(JSON.parse(JSON.stringify(result.components.schemas.Union.oneOf))).toHaveLength(1)
   })
 })

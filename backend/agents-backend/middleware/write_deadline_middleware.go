@@ -2,6 +2,7 @@ package midldleware
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	log "github.com/sirupsen/logrus"
@@ -17,7 +18,15 @@ import (
 // When the deadline expires, the blocked write unblocks and returns an i/o timeout error.
 // The client receives whatever bytes were already transmitted, then sees a connection reset.
 // The server goroutine is freed when the handler returns.
-const responseWriteDeadline = 5 * time.Minute
+const (
+	responseWriteDeadline = 5 * time.Minute
+	mcpPath               = "/api/v1/mcp"
+	mcpPathPrefix         = mcpPath + "/"
+)
+
+func IsMCPPath(path string) bool {
+	return path == mcpPath || strings.HasPrefix(path, mcpPathPrefix)
+}
 
 type deadlineResponseWriter struct {
 	http.ResponseWriter
@@ -57,6 +66,12 @@ func (w *deadlineResponseWriter) Flush() {
 
 func WriteDeadlineMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// MCP uses long-lived streaming responses, so a fixed write deadline
+		// would terminate healthy streams and force clients to reconnect.
+		if IsMCPPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		next.ServeHTTP(&deadlineResponseWriter{ResponseWriter: w}, r)
 	})
 }
