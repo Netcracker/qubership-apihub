@@ -1,5 +1,4 @@
 import type { SystemConfigurationDto } from '../types/system-configuration'
-import type * as security from './security'
 
 const ORIGIN = 'http://localhost'
 const START_ENDPOINT = '/api/v1/login/sso/sso'
@@ -42,7 +41,6 @@ describe('handleAuthentication on a page', () => {
     setGlobals({
       window: window,
       self: window,
-      WorkerGlobalScope: undefined,
       location: { origin: ORIGIN, href: `${ORIGIN}/`, pathname: '/', search: '', replace: replaceLocation },
       sessionStorage: { getItem: () => JSON.stringify(SYSTEM_CONFIGURATION) },
       localStorage: { getItem: () => 'sso' },
@@ -50,7 +48,7 @@ describe('handleAuthentication on a page', () => {
   })
 
   test('shares one renewal between parallel requests', async () => {
-    const { handleAuthentication } = await importSecurity()
+    const { handleAuthentication } = await import('./security')
     fetchMock.mockResolvedValue(RENEWED_SESSION)
 
     const results = await Promise.all([handleAuthentication(401), handleAuthentication(401)])
@@ -60,35 +58,32 @@ describe('handleAuthentication on a page', () => {
     expect(fetchMock.mock.calls[0][0]).toContain(START_ENDPOINT)
   })
 
-  test('renews again after the renewal has ended', async () => {
-    const { handleAuthentication } = await importSecurity()
-    fetchMock.mockResolvedValue(RENEWED_SESSION)
-    await Promise.all([handleAuthentication(401), handleAuthentication(401)])
+  test('renews again after a failed renewal', async () => {
+    const { handleAuthentication } = await import('./security')
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(RENEWED_SESSION)
+    await expect(handleAuthentication(401)).rejects.toThrow('Failed to fetch')
 
-    await handleAuthentication(401)
-
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await handleAuthentication(401)).toBe('token-refreshed')
   })
 
   test('starts no second sign-in while the page is leaving', async () => {
-    const { handleAuthentication } = await importSecurity()
+    const { handleAuthentication } = await import('./security')
     jest.useFakeTimers()
     fetchMock.mockResolvedValue(SIGN_IN_REDIRECT)
-    const results: (security.TokenRefreshResult | undefined)[] = []
-    const collectResult = (result: security.TokenRefreshResult | undefined): number => results.push(result)
+    const onSettled = jest.fn()
 
-    handleAuthentication(401).then(collectResult)
+    handleAuthentication(401).then(onSettled)
     await jest.advanceTimersByTimeAsync(REDIRECT_TIMEOUT / 2)
-    handleAuthentication(401).then(collectResult)
+    handleAuthentication(401).then(onSettled)
     await jest.advanceTimersByTimeAsync(REDIRECT_TIMEOUT / 2 - 1)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(replaceLocation).toHaveBeenCalledTimes(1)
-    expect(results).toStrictEqual([])
+    expect(onSettled).not.toHaveBeenCalled()
   })
 
   test('starts a new sign-in when the page did not leave', async () => {
-    const { handleAuthentication } = await importSecurity()
+    const { handleAuthentication } = await import('./security')
     jest.useFakeTimers()
     fetchMock.mockResolvedValue(SIGN_IN_REDIRECT)
     const waitingRequests = [handleAuthentication(401), handleAuthentication(401)]
@@ -105,7 +100,7 @@ describe('handleAuthentication in a worker', () => {
   test('passes a 401 to the page', async () => {
     class WorkerScope {}
     setGlobals({ WorkerGlobalScope: WorkerScope, self: new WorkerScope() })
-    const { handleAuthentication, initWorkerAuthentication } = await importSecurity()
+    const { handleAuthentication, initWorkerAuthentication } = await import('./security')
     const handlePageAuthentication = jest.fn().mockResolvedValue('token-refreshed')
     initWorkerAuthentication(handlePageAuthentication)
 
@@ -116,10 +111,6 @@ describe('handleAuthentication in a worker', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
-
-function importSecurity(): Promise<typeof security> {
-  return import('./security')
-}
 
 // The tests run in Node, which lacks the globals of a page and of a worker
 function setGlobals(globals: Record<string, unknown>): void {

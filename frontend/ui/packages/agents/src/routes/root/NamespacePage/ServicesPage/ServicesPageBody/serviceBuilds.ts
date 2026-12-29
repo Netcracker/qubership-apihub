@@ -36,8 +36,7 @@ export function startServiceBuilds(
 function getServiceBuilderWorker(): Remote<PackageVersionBuilderWorker> {
   if (!builderWorker) {
     builderWorker = wrap<PackageVersionBuilderWorker>(new Worker())
-    // Only the page can renew an expired session. The worker handles its calls in order, so it has the function before
-    // the builds start.
+    // The worker handles its calls in order, so it has the function before the builds start.
     builderWorker.init(proxy(handleAuthentication))
   }
   return builderWorker

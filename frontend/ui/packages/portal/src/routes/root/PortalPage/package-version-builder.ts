@@ -21,8 +21,7 @@ let builder: Remote<PackageVersionBuilderWorker> | null = null
 export async function getPackageVersionBuilder(): Promise<Remote<PackageVersionBuilderWorker>> {
   if (!builder) {
     builder = wrap<PackageVersionBuilderWorker>(new Worker())
-    // Only the page can renew an expired session. The worker handles its calls in order, so it has the function before
-    // the first build starts.
+    // The worker handles its calls in order, so it has the function before the first build starts.
     builder.init(proxy(handleAuthentication))
   }
   return builder

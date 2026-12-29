@@ -14,10 +14,10 @@ import { pauseThread } from './threads'
 // Get rid of copy-pasting these constants
 const API_V3 = '/api/v3'
 
-const REDIRECT_TIMEOUT = 30 * 1000 // thirty seconds
+const REDIRECT_TIMEOUT = 30 * 1000
 
-// The attempt under way, which all requests of the page and of its workers share. A second sign-in would replace the
-// state cookie of the first one, and the backend would then refuse the callback of the first one.
+// All requests of the page and of its workers share one attempt. A second OpenID Connect sign-in replaces the state
+// cookie of the first one, and the backend then refuses the callback of the first one.
 let authenticationAttempt: Promise<TokenRefreshResult> | null = null
 
 export const TokenRefreshResults = {
@@ -89,10 +89,8 @@ async function renewSession(): Promise<TokenRefreshResult> {
 
   let identityProvider: IdentityProviderDto | undefined
   if (authConfig.autoLogin) {
-    // trying to refresh token by auto-login provider
     [identityProvider] = authConfig.identityProviders
   } else {
-    // trying to refresh token by last used provider
     const lastProviderId = localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID)
     identityProvider = authConfig.identityProviders.find(idp => idp.id === lastProviderId)
   }
