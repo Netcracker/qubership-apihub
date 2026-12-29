@@ -1,12 +1,13 @@
 import type { FC } from 'react'
 import { memo } from 'react'
+import { COLOR_GREY_PIGEON, COLOR_RED_AMARANT, COLOR_YELLOW_DIAMOND } from '../themes/colors'
 
 export type WarningIconProps = {
   color?: string
   fill: boolean
 }
 
-const WarningIcon: FC<WarningIconProps> = memo(({ color = '#626D82', fill = false }) => {
+const WarningIcon: FC<WarningIconProps> = memo(({ color = COLOR_GREY_PIGEON, fill = false }) => {
   return (
     <div style={{ display: 'flex' }}>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -39,12 +40,12 @@ export const DefaultWarningIcon: FC = memo(() => {
 
 export const YellowWarningIcon: FC = memo(() => {
   return (
-    <WarningIcon color="#FFB02E" fill={true}/>
+    <WarningIcon color={COLOR_YELLOW_DIAMOND} fill={true}/>
   )
 })
 
 export const RedWarningIcon: FC = memo(() => {
   return (
-    <WarningIcon color="#FF5260" fill={true}/>
+    <WarningIcon color={COLOR_RED_AMARANT} fill={true}/>
   )
 })

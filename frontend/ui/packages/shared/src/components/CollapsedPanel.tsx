@@ -26,6 +26,7 @@ export const CollapsedPanel: FC<CollapsedPanelProps> = memo(props => {
             onClick={onExpand}
             sx={{
               height: '100%',
+              alignItems: 'center',
               justifyContent: 'center',
             }}
             data-testid="ExpandPanelButton"

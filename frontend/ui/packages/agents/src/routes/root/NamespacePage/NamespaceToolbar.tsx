@@ -29,7 +29,6 @@ export const NamespaceToolbar: FC = memo(() => {
     <Toolbar
       size={LARGE_TOOLBAR_SIZE}
       headerHeight={FIELD_HEIGHT}
-      paddingX={2}
       header={
         <Box
           gap={2}

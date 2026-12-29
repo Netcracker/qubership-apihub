@@ -12,8 +12,6 @@ export type ToolbarProps = {
   size?: ToolbarSize
   /** The height of the header row, 28px by default; a row of form fields needs more. */
   headerHeight?: number
-  /** The side padding in theme spacing units, 4 (32px) by default. */
-  paddingX?: number
   maxWidthHeaderToolbar?: number
 } & TestableProps
 
@@ -23,14 +21,19 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   action,
   size = SMALL_TOOLBAR_SIZE,
   headerHeight = DEFAULT_HEADER_HEIGHT,
-  paddingX = DEFAULT_PADDING_X,
   maxWidthHeaderToolbar,
   'data-testid': dataTestId,
 }) => {
+  const toolbarSize = breadcrumbs ? LARGE_TOOLBAR_SIZE : size
+
   return (
     <Card>
       <CardHeader
-        sx={{ height: TOOLBAR_HEIGHT[breadcrumbs ? LARGE_TOOLBAR_SIZE : size], px: paddingX, maxWidth: maxWidthHeaderToolbar }}
+        sx={{
+          ...(toolbarSize === LARGE_TOOLBAR_SIZE ? PAGE_TOOLBAR_STYLE : PANEL_TOOLBAR_STYLE),
+          height: TOOLBAR_HEIGHT[toolbarSize],
+          maxWidth: maxWidthHeaderToolbar,
+        }}
         title={breadcrumbs}
         subheader={
           <Box
@@ -56,7 +59,6 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
 })
 
 const DEFAULT_HEADER_HEIGHT = 28
-const DEFAULT_PADDING_X = 4
 
 export const SMALL_TOOLBAR_SIZE = 'small'
 export const MEDIUM_TOOLBAR_SIZE = 'medium'
@@ -70,4 +72,16 @@ const TOOLBAR_HEIGHT: Record<ToolbarSize, string> = {
   [SMALL_TOOLBAR_SIZE]: '36px',
   [MEDIUM_TOOLBAR_SIZE]: '64px',
   [LARGE_TOOLBAR_SIZE]: '72px',
+}
+
+// A page toolbar lines up with the icons of the left menu
+const PAGE_TOOLBAR_STYLE = {
+  px: 2,
+  // MUI moves the action 8px into the side padding
+  '& .MuiCardHeader-action': { mr: 0 },
+}
+
+// A toolbar inside a panel lines up with the content of the panel
+const PANEL_TOOLBAR_STYLE = {
+  px: 4,
 }
