@@ -3,6 +3,7 @@ import {
   commonOriginsCheck,
   createSimpleOriginsMetaRecord,
   TEST_DEFAULTS_FLAG,
+  TEST_HASH_FLAG,
   TEST_ORIGINS_FLAG,
   TEST_ORIGINS_FOR_DEFAULTS,
   TEST_SYNTHETIC_ALL_OF_FLAG,
@@ -801,7 +802,6 @@ describe('normalize options', () => {
       },
     }
     const snapshot = structuredClone(source)
-    const hashFlag = Symbol('test-hash')
 
     const result = normalize(source, {
       validate: true,
@@ -811,7 +811,7 @@ describe('normalize options', () => {
       allowNotValidSyntheticChanges: true,
       syntheticTitleFlag: TEST_SYNTHETIC_TITLE_FLAG,
       originsFlag: TEST_ORIGINS_FLAG,
-      hashFlag,
+      hashFlag: TEST_HASH_FLAG,
       createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
     }) as Record<string, any>
 
