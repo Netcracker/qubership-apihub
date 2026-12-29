@@ -2667,8 +2667,8 @@ importers:
   sites/docs:
     dependencies:
       '@astrojs/starlight':
-        specifier: 0.43.3
-        version: 0.43.3(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)
+        specifier: 0.43.4
+        version: 0.43.4(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)
       astro:
         specifier: 7.5.3
         version: 7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0)
@@ -2683,7 +2683,7 @@ importers:
         version: 11.17.2
       starlight-links-validator:
         specifier: 0.27.2
-        version: 0.27.2(@astrojs/starlight@0.43.3(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)
+        version: 0.27.2(@astrojs/starlight@0.43.4(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)
 
   sites/landing:
     dependencies:
@@ -3056,8 +3056,8 @@ packages:
   '@astrojs/sitemap@3.7.4':
     resolution: {integrity: sha512-LbKNC24bdUWcQf/pThB6qLlSqHojxGjZDURIzFocY8rlWnAn2t74nnhnK6S5x0NHriHoAduLEpVjRykmeGiVvA==}
 
-  '@astrojs/starlight@0.43.3':
-    resolution: {integrity: sha512-/VsF4gyWoJeoVvjWe40xHrL6b7SOWX72UPbvaVb8jeMso9GVWn9zY2OxjLWZLHr899D2fy+l9szFGsti3mfFvA==}
+  '@astrojs/starlight@0.43.4':
+    resolution: {integrity: sha512-rykVQSfSuXYknY2rMJlNvFBtNEFDU8WJV1eZJC67k7MF3WmyfPc5CIj7GjW6+1J5CKQ3w+vLyStVJgWfor/ECQ==}
     peerDependencies:
       '@astrojs/markdown-remark': ^7.3.0
       astro: ^7.2.10
@@ -20671,7 +20671,7 @@ snapshots:
       sitemap: 9.0.1
       zod: 4.6.7
 
-  '@astrojs/starlight@0.43.3(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)':
+  '@astrojs/starlight@0.43.4(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
       '@astrojs/mdx': 8.1.0(@astrojs/markdown-satteri@0.4.10)(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))
@@ -43883,10 +43883,10 @@ snapshots:
       stack-generator: 2.0.10
       stacktrace-gps: 3.1.2
 
-  starlight-links-validator@0.27.2(@astrojs/starlight@0.43.3(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2):
+  starlight-links-validator@0.27.2(@astrojs/starlight@0.43.4(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2):
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
-      '@astrojs/starlight': 0.43.3(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(astro@7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0))(supports-color@10.2.2)(typescript@6.0.3)
       astro: 7.5.3(@types/node@24.19.5)(@typescript-eslint/types@8.69.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.8.1)(yaml@2.9.0)
       github-slugger: 2.0.0
       hast-util-from-html: 2.0.3
