@@ -20,7 +20,6 @@ export const TRAITS_TRIGGER_MASK = TRIGGER_TRAITS
 export interface InPlaceCycleHooks<T extends {} = {}, R extends {} = {}> {
   readonly enterHook: SyncCloneHook<T, R>
   readonly postTransformHook: SyncCloneHook<T, R>
-  readonly processed: Map<unknown, unknown>
 }
 
 export function createInPlaceCycleHooks<T extends {} = {}, R extends {} = {}>(): InPlaceCycleHooks<T, R> {
@@ -81,12 +80,10 @@ export function createInPlaceCycleHooks<T extends {} = {}, R extends {} = {}>():
     }
   }
 
-  return { enterHook, postTransformHook, processed }
+  return { enterHook, postTransformHook }
 }
 
-function createInPlaceCommitHook<T extends {}, R extends {} = {}>(
-  processed?: Map<unknown, unknown>,
-): SyncCloneHook<T, R> {
+function createInPlaceCommitHook<T extends {}, R extends {} = {}>(): SyncCloneHook<T, R> {
   const inPlaceCommitHook: SyncCloneHook<T, R> = ({ value, path, key, state }) => {
     const safeKey = path.length ? key : JSON_ROOT_KEY
     if (!isObject(value)) {
@@ -95,16 +92,10 @@ function createInPlaceCommitHook<T extends {}, R extends {} = {}>(
       }
       return { value }
     }
-    // A hook running after postTransformHook (such as liftCombiners) can return a cached
-    // object that is already live in the output graph. Shallow-copy it so its children still
-    // bind through the cycle hook instead of collapsing the wrapper node into a direct self-edge.
-    const target = processed?.has(value)
-      ? (Array.isArray(value) ? [...value] : { ...value })
-      : value
-    if (state.node[safeKey] !== target) {
-      state.node[safeKey] = target
+    if (state.node[safeKey] !== value) {
+      state.node[safeKey] = value
     }
-    return { value: target, state: { ...state, node: target } }
+    return { value, state: { ...state, node: value } }
   }
   return inPlaceCommitHook
 }
@@ -113,7 +104,6 @@ export function syncTransformInPlace<T extends {} = {}, R extends {} = {}>(
   data: unknown,
   hooks: SyncCloneHook<T, R> | SyncCloneHook<T, R>[] = [],
   params: CrawlParams<T, R> = {},
-  processed?: Map<unknown, unknown>,
 ): unknown {
   const hookList = Array.isArray(hooks) ? hooks : [hooks]
   const root: { [JSON_ROOT_KEY]: unknown } = { [JSON_ROOT_KEY]: data }
@@ -122,7 +112,7 @@ export function syncTransformInPlace<T extends {} = {}, R extends {} = {}>(
     ...(params.rules ? { rules: params.rules } : {}),
   }
 
-  syncCrawl<CloneState<T>, R>(data, [...hookList, createInPlaceCommitHook<T, R>(processed)], crawlParams)
+  syncCrawl<CloneState<T>, R>(data, [...hookList, createInPlaceCommitHook<T, R>()], crawlParams)
 
   return root[JSON_ROOT_KEY]
 }

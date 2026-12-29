@@ -834,7 +834,7 @@ describe('normalize options', () => {
           Company: {
             type: 'object',
             properties: {
-              ceo: { $ref: '#/components/schemas/Person' },
+              ceo: { $ref: '#/components/schemas/Manager' },
             },
           },
           Person: {
@@ -850,6 +850,7 @@ describe('normalize options', () => {
                 type: 'object',
                 properties: {
                   level: { type: 'integer' },
+                  employer: { $ref: '#/components/schemas/Company' },
                 },
               },
             ],
@@ -872,7 +873,7 @@ describe('normalize options', () => {
     const person = result.components.schemas.Person
     const manager = result.components.schemas.Manager
 
-    expect(company.properties.ceo).toBe(person)
+    expect(company.properties.ceo).toBe(manager)
     expect(person.properties.employer).toBe(company)
     expect(manager.properties.employer).toBe(company)
     expect(manager.properties.level.type).toBe('integer')
