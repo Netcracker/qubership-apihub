@@ -27,22 +27,22 @@ const SUCCEEDED: Record<StepKey, StepStatus> = {
 const isSucceeded = ({ status }: Step): boolean => status === COMPLETE_STEP_STATUS
 
 describe('servicesSteps', () => {
-  it('opens only the first step at the start', () => {
+  test('opens only the first step at the start', () => {
     expect(getOpenableSteps(toSteps(DISCOVER_SERVICES_STEP_KEY, NOT_RUN), isSucceeded)).toEqual([true, false, false])
   })
 
-  it('keeps the later steps openable when an earlier step opens', () => {
+  test('keeps the later steps openable when an earlier step opens', () => {
     expect(getOpenableSteps(toSteps(DISCOVER_SERVICES_STEP_KEY, SUCCEEDED), isSucceeded)).toEqual([true, true, true])
   })
 
-  it('opens no step after a step that cannot be left', () => {
+  test('opens no step after a step that cannot be left', () => {
     const steps = toSteps(CREATE_SNAPSHOT_STEP_KEY, SUCCEEDED)
     const isLeavable = (step: Step): boolean => isSucceeded(step) && step.key !== CREATE_SNAPSHOT_STEP_KEY
 
     expect(getOpenableSteps(steps, isLeavable)).toEqual([true, true, false])
   })
 
-  it('keeps the open step openable when a step before it cannot be left', () => {
+  test('keeps the open step openable when a step before it cannot be left', () => {
     const steps = toSteps(PROMOTE_VERSION_STEP_KEY, {
       ...SUCCEEDED,
       [DISCOVER_SERVICES_STEP_KEY]: RUNNING_STEP_STATUS,
@@ -51,7 +51,7 @@ describe('servicesSteps', () => {
     expect(getOpenableSteps(steps, isSucceeded)).toEqual([true, false, true])
   })
 
-  it('shows a check mark on a succeeded step that is not open, and the number on the open step', () => {
+  test('shows a check mark on a succeeded step that is not open, and the number on the open step', () => {
     expect(toSteps(CREATE_SNAPSHOT_STEP_KEY, { ...SUCCEEDED, [PROMOTE_VERSION_STEP_KEY]: NONE_STEP_STATUS })
       .map(({ completed }) => completed)).toEqual([true, false, false])
     expect(toSteps(DISCOVER_SERVICES_STEP_KEY, SUCCEEDED).map(({ completed }) => completed)).toEqual([false, true, true])
