@@ -11,8 +11,11 @@
   color: #fff;
   font-family: "Inter Variable", sans-serif;
   font-size: 10px;
+  font-style: normal;
   font-weight: 600;
   line-height: 1;
+  text-transform: none;
+  user-select: none;
 }
 
 .java-element-icon-compact {

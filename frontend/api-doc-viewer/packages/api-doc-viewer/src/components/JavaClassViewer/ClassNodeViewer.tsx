@@ -35,10 +35,10 @@ export const ClassNodeViewer: FC<ClassNodeViewerProps> = memo((props) => {
   const sectionNodes = getJavaApiChildNodes(node).filter(isJavaApiSectionNode)
 
   const titleContent = useCallback(() => (
-    <div className={cn('java-class-title flex flex-row items-center')}>
+    <h1 className={cn('java-class-title flex flex-row items-center')}>
       {value && <JavaElementIcon kind={value.typeKind} />}
       <span className={cn('min-w-0')}>{value?.displayName}</span>
-    </div>
+    </h1>
   ), [value])
 
   const deprecated = value?.deprecated
