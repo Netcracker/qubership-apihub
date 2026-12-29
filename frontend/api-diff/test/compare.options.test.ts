@@ -282,4 +282,70 @@ describe('Openapi3 compare options', () => {
       }),
     ])
   })
+
+  it('produces JSON-serializable diffs when allowNotValidSyntheticChanges is false', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      additionalProperties: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+
+    const { diffs } = apiDiff(before, after, {
+      validate: true,
+      unify: true,
+      liftCombiners: true,
+    })
+
+    expect(() => JSON.stringify(diffs)).not.toThrow()
+    expect(diffs).toHaveLength(5) // boolean, number, integer, object, and array branches of native any
+    expect(diffs).toContainEqual(
+      expect.objectContaining({
+        action: 'add',
+        afterValue: {
+          type: 'array',
+          items: {},
+        },
+      }),
+    )
+  })
 })

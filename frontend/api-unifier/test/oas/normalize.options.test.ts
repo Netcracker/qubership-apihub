@@ -747,4 +747,135 @@ describe('normalize options', () => {
     expect(result.components.schemas.Union.oneOf[0]).toMatchObject({ type: 'string' })
     expect(JSON.parse(JSON.stringify(result.components.schemas.Union.oneOf))).toHaveLength(1)
   })
+
+  it('merges allOf with recursive items and additionalProperties schemas', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/special': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/SpecialProduct' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          NestedList: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/NestedList' },
+          },
+          TreeMap: {
+            type: 'object',
+            additionalProperties: { $ref: '#/components/schemas/TreeMap' },
+          },
+          Product: {
+            type: 'object',
+            properties: {
+              categories: { $ref: '#/components/schemas/NestedList' },
+              tree: { $ref: '#/components/schemas/TreeMap' },
+            },
+          },
+          SpecialProduct: {
+            allOf: [
+              { $ref: '#/components/schemas/Product' },
+              {
+                type: 'object',
+                properties: {
+                  categories: { $ref: '#/components/schemas/NestedList' },
+                  tree: { $ref: '#/components/schemas/TreeMap' },
+                },
+              },
+            ],
+          },
+        },
+      },
+    }
+    const snapshot = structuredClone(source)
+    const hashFlag = Symbol('test-hash')
+
+    const result = normalize(source, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      syntheticTitleFlag: TEST_SYNTHETIC_TITLE_FLAG,
+      originsFlag: TEST_ORIGINS_FLAG,
+      hashFlag,
+      createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
+    }) as Record<string, any>
+
+    expect(source).toEqual(snapshot)
+    const special = result.components.schemas.SpecialProduct
+    expect(special.properties.categories.type).toBe('array')
+    expect(special.properties.categories.items).toBe(special.properties.categories)
+    expect(special.properties.tree.type).toBe('object')
+    expect(special.properties.tree.additionalProperties).toBe(special.properties.tree)
+    commonOriginsCheck(result, { source })
+  })
+
+  it('merges allOf with mutually recursive object schemas without syntheticTitleFlag', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Company: {
+            type: 'object',
+            properties: {
+              ceo: { $ref: '#/components/schemas/Person' },
+            },
+          },
+          Person: {
+            type: 'object',
+            properties: {
+              employer: { $ref: '#/components/schemas/Company' },
+            },
+          },
+          Manager: {
+            allOf: [
+              { $ref: '#/components/schemas/Person' },
+              {
+                type: 'object',
+                properties: {
+                  level: { type: 'integer' },
+                },
+              },
+            ],
+          },
+        },
+      },
+    }
+
+    const result = normalize(source, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
+    }) as Record<string, any>
+
+    const company = result.components.schemas.Company
+    const person = result.components.schemas.Person
+    const manager = result.components.schemas.Manager
+
+    expect(company.properties.ceo).toBe(person)
+    expect(person.properties.employer).toBe(company)
+    expect(manager.properties.employer).toBe(company)
+    expect(manager.properties.level.type).toBe('integer')
+    commonOriginsCheck(result, { source })
+  })
 })
