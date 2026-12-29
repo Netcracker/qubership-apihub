@@ -25,7 +25,8 @@ export class JavaTypeReferences {
         continue
       }
       const className = element.className
-      if (isJavaApiTypeKind(element.elementType)) {
+      const hasMember = isString(element.member) && element.member.trim().length > 0
+      if (!hasMember && isJavaApiTypeKind(element.elementType)) {
         references.set(className, { qualifiedName: className, className, typeKind: element.elementType })
       } else if (!references.has(className)) {
         references.set(className, { qualifiedName: className, className })

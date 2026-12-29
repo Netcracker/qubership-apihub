@@ -4,6 +4,18 @@ describe('Java field signatures', () => {
   it('separates the field type and name', () => {
     expect(JavaMemberSignatures.parseJavaFieldSignature('int count')).toEqual({ type: 'int', name: 'count' })
   })
+
+  it('trims surrounding and extra inner whitespace in field and executable signatures', () => {
+    expect(JavaMemberSignatures.parseJavaFieldSignature('  java.lang.String   API_PATH  ')).toEqual({
+      type: 'java.lang.String',
+      name: 'API_PATH',
+    })
+    expect(JavaMemberSignatures.parseJavaExecutableSignature('  java.lang.String   getName ( int )  ')).toEqual({
+      returnType: 'java.lang.String',
+      name: 'getName',
+      parameterTypes: ['int'],
+    })
+  })
 })
 
 describe('Java executable signatures', () => {

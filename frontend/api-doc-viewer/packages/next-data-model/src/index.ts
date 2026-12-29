@@ -33,6 +33,7 @@ export type {
   DdlApiTreeWithDiffsBuilderParams,
 } from "./shared/ddlapi/types/tree-builder-params"
 export type { JavaApiTreeBuilderParams } from "./shared/javaapi/types/tree-builder-params"
+export type { ClassKey } from "./shared/javaapi/types/class-key"
 export type { JavaApiModifier } from "./shared/javaapi/types/modifier"
 export type { JavaApiNavigationLinkBuilder } from "./shared/javaapi/types/navigation-link-builder"
 export type {

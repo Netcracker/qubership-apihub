@@ -3,6 +3,17 @@ import { JavaTypeReferences } from '../../src/shared/javaapi/type-references'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API type references', () => {
+  it('does not record typeKind from rows that carry a member signature', () => {
+    const source = javaApiDocument(
+      javaApiElement('example.BadMember', { elementType: 'CLASS', member: 'void run()' }),
+    )
+
+    expect(JavaTypeReferences.collectJavaApiTypeReferences(source).get('example.BadMember')).toEqual({
+      qualifiedName: 'example.BadMember',
+      className: 'example.BadMember',
+    })
+  })
+
   it('ignores empty and whitespace-only class names when collecting class names', () => {
     const source = javaApiDocument(
       javaApiElement(''),
