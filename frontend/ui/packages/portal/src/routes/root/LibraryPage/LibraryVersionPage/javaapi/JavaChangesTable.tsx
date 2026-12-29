@@ -149,8 +149,8 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
     columns: columns,
     state: { expanded },
     getRowId: javaClass => javaClass.className,
-    getRowCanExpand: ({ original: { changeCounts, changes } }) =>
-      changeCounts.breaking + changeCounts['non-breaking'] + changeCounts.annotation > 0 || changes.length > 0,
+    getRowCanExpand: ({ original: { changeCounts } }) =>
+      changeCounts.breaking + changeCounts['non-breaking'] + changeCounts.annotation > 0,
     onExpandedChange: setExpanded,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
@@ -240,9 +240,11 @@ const JavaChangesSubTable: FC<
       action: REPLACE_ACTION_TYPE,
       scope: `${index}`,
     } as const))
+    const bySeverity = (a: (typeof lines)[number], b: (typeof lines)[number]): number =>
+      severityOrder[a.severity] - severityOrder[b.severity]
     return [
-      ...lines.filter(line => line.typeChange),
-      ...lines.filter(line => !line.typeChange).sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]),
+      ...lines.filter(line => line.typeChange).sort(bySeverity),
+      ...lines.filter(line => !line.typeChange).sort(bySeverity),
     ]
   }, [className, data])
   if (error || data === null) {

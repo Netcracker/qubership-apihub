@@ -15,7 +15,6 @@ const CLASSES: LibraryClassListItem[] = ['Hidden', 'First', 'Second'].map(classN
   memberCount: 0,
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
   changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-  changes: [],
 }))
 
 beforeEach(() => jest.clearAllMocks())

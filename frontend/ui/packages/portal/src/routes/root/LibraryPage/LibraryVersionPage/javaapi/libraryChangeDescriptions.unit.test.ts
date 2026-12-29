@@ -129,6 +129,27 @@ test.each([
   ])
 })
 
+test('describes member changes without details.member using methodId or field name instead of typeChange', () => {
+  const methodChange: LibraryChangeDto = {
+    classId: 'example.Order',
+    changeId: 'method-no-member',
+    changeType: 'changed',
+    methodId: 'save(java.lang.String)',
+    details: { elementType: 'METHOD' },
+  }
+  const fieldChange: LibraryChangeDto = {
+    classId: 'example.Order',
+    changeId: 'field-no-member',
+    changeType: 'changed',
+    details: { elementType: 'FIELD', name: 'total', changeTypes: ['FIELD_TYPE_CHANGED'] },
+  }
+
+  expect(toLibraryChangeDescriptions('example.Order', [methodChange, fieldChange])).toEqual([
+    { severity: 'non-breaking', description: '[Changed] method \'save(String)\'', typeChange: undefined },
+    { severity: 'non-breaking', description: '[Changed] type of field \'total\'', typeChange: undefined },
+  ])
+})
+
 test('formats only distinct reportable changes for the requested type', () => {
   const className = 'example.Outer$Order'
   const inherited: LibraryChangeDto = {

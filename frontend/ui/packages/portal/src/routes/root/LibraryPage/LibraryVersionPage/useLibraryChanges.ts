@@ -169,7 +169,6 @@ export function toChangedClassListItem(value: LibraryChangedClassDto): LibraryCl
     changeCounts: value.changeCounts,
     memberCount: methods + constructors + fields,
     memberKindCounts: { METHOD: methods, CONSTRUCTOR: constructors, FIELD: fields },
-    changes: [],
   }
 }
 

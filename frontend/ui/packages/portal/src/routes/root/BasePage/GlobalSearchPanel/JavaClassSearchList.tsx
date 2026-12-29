@@ -61,7 +61,9 @@ export const JavaClassSearchList: FC<JavaClassSearchListProps> = ({
           >
             <SearchResultBreadcrumbs breadcrumbs={breadcrumbs} />
             <JavaClassTitleRow>
-              <JavaElementIcon kind={kind ? LIBRARY_CLASS_TYPE_KINDS[kind] : 'CLASS'} />
+              <JavaElementIcon
+                kind={kind && Object.hasOwn(LIBRARY_CLASS_TYPE_KINDS, kind) ? LIBRARY_CLASS_TYPE_KINDS[kind] : 'CLASS'}
+              />
               <JavaClassTitleMarker mark={searchText}>
                 <SearchResultPrimaryTitle
                   url={getLibraryJavaClassPath(libraryId, version, classId)}

@@ -948,6 +948,75 @@ describe('library class document', () => {
     expect(toJdiffChangeRow(change)).toMatchObject({ severity: expected, breaking: expected === 'breaking' })
   })
 
+  test('keeps distinct omitted-member methods separate, preserves overload keys, and falls back to methodId when unmatched', () => {
+    const firstRemoved: LibraryChangeDto = {
+      classId: CURRENT.classId,
+      changeId: 'removed-a',
+      changeType: 'removed',
+      methodId: 'alpha()',
+      details: { elementType: 'METHOD', changeTypes: ['METHOD_REMOVED'] },
+    }
+    const secondRemoved: LibraryChangeDto = {
+      classId: CURRENT.classId,
+      changeId: 'removed-b',
+      changeType: 'removed',
+      methodId: 'beta(int)',
+      details: { elementType: 'METHOD', changeTypes: ['METHOD_REMOVED'] },
+    }
+    const modifiedNoMember: LibraryChangeDto = {
+      classId: CURRENT.classId,
+      changeId: 'modified-no-member',
+      changeType: 'changed',
+      methodId: 'gamma()',
+      details: { elementType: 'METHOD', status: 'MODIFIED' },
+    }
+
+    const rows = toDiffRows(CURRENT, [firstRemoved, secondRemoved, modifiedNoMember])
+
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ elementType: 'METHOD', member: 'alpha()', status: 'REMOVED' }),
+      expect.objectContaining({ elementType: 'METHOD', member: 'beta(int)', status: 'REMOVED' }),
+      expect.objectContaining({ elementType: 'METHOD', member: 'gamma()', status: 'MODIFIED' }),
+    ]))
+  })
+
+  test('does not overwrite an existing overload index when a methodId-matched change updates its signature', () => {
+    const otherMethod = {
+      ...GET_NAME,
+      methodId: 'getName(java.lang.String)',
+      signature: 'java.lang.String getName(java.lang.String)',
+    }
+    const detailsWithOverload = { ...CURRENT, methods: [GET_NAME, otherMethod] }
+    const renamedByMethodId: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      changeId: 'first',
+      details: { elementType: 'METHOD', member: 'int getName(java.lang.String)', changeTypes: ['METHOD_RETURN_TYPE_CHANGED'] },
+    }
+    const secondOverloadChange: LibraryChangeDto = {
+      classId: CURRENT.classId,
+      changeId: 'second',
+      changeType: 'changed',
+      details: { elementType: 'METHOD', member: 'java.lang.String getName(java.lang.String)', changeTypes: ['METHOD_NOW_FINAL'] },
+    }
+
+    const rows = toDiffRows(detailsWithOverload, [renamedByMethodId, secondOverloadChange])
+    const methodRows = rows.filter(row => row.elementType === 'METHOD')
+
+    expect(methodRows).toHaveLength(2)
+    expect(methodRows[0].changeTypes).toEqual(['METHOD_RETURN_TYPE_CHANGED'])
+    expect(methodRows[1].changeTypes).toEqual(['METHOD_NOW_FINAL'])
+  })
+
+  test('falls back to changeType status when details.status is unrecognized', () => {
+    const invalidStatusChange: LibraryChangeDto = {
+      ...RETURN_TYPE_CHANGE,
+      changeType: 'changed',
+      details: { ...RETURN_TYPE_CHANGE.details, status: 'BOGUS' },
+    }
+
+    expect(toJdiffChangeRow(invalidStatusChange).status).toBe('MODIFIED')
+  })
+
   test('excludes inherited type changes and unchanged rows without codes', () => {
     const inherited: LibraryChangeDto = {
       ...RETURN_TYPE_CHANGE,
