@@ -155,18 +155,13 @@ export const PromoteVersionStepSections: FC<PromoteVersionStepSectionsProps> = m
     const latestServiceConfigs = getLatestServiceConfigs(promotedVersions)
     // Below the promoted sections, only a service whose publication failed has a config
     const toRows = (shownServicesToPromote: ReadonlyArray<ServiceToPromote>): PromotionServiceRow[] =>
-      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(serviceToPromote => {
-        const { service } = serviceToPromote
-        const serviceConfig = latestServiceConfigs.get(service.key)
-        const serviceRow = serviceConfig
-          ? toServiceRowWithPublication(
-            service,
-            serviceConfig,
-            getServicePublishDetails(allPublishDetails, serviceConfig),
-          )
-          : toServiceRowWithDocuments(service)
-        return { ...serviceToPromote, ...serviceRow }
-      })
+      filterByBwcStatus(shownServicesToPromote, bwcStatusFilter).map(serviceToPromote =>
+        toPromotionServiceRow(
+          serviceToPromote,
+          latestServiceConfigs.get(serviceToPromote.service.key),
+          allPublishDetails,
+        ),
+      )
     const promotedVersionSections = promotedVersions.map((promotedVersion, index) => ({
       id: `${PROMOTED_VERSION_SECTION_ID_PREFIX}${index + 1}`,
       summary: toPromotedVersionSummary(promotedVersion, allPublishDetails),
@@ -268,15 +263,20 @@ function getPromotedVersionSectionRows(
   const serviceConfigs = getPromotedVersionServiceConfigs(promotedVersion, allPublishDetails)
   return shownServicesToPromote.flatMap(serviceToPromote => {
     const serviceConfig = getServiceConfig(serviceConfigs, serviceToPromote)
-    if (!serviceConfig) {
-      return []
-    }
-    const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
-    return [{
-      ...serviceToPromote,
-      ...toServiceRowWithPublication(serviceToPromote.service, serviceConfig, publishDetails),
-    }]
+    return serviceConfig ? [toPromotionServiceRow(serviceToPromote, serviceConfig, allPublishDetails)] : []
   })
+}
+
+function toPromotionServiceRow(
+  serviceToPromote: ServiceToPromote,
+  serviceConfig: ServiceConfig | undefined,
+  allPublishDetails: ReadonlyArray<PublishDetails>,
+): PromotionServiceRow {
+  const { service } = serviceToPromote
+  const serviceRow = serviceConfig
+    ? toServiceRowWithPublication(service, serviceConfig, getServicePublishDetails(allPublishDetails, serviceConfig))
+    : toServiceRowWithDocuments(service)
+  return { ...serviceToPromote, ...serviceRow }
 }
 
 function getServiceConfig(

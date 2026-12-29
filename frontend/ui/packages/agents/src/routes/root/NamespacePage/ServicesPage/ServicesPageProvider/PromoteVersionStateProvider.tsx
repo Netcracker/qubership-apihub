@@ -124,7 +124,7 @@ export function usePromotedVersions(): PromotedVersionsContext {
   }
 }
 
-/** Reads only the contexts of the setters, so its callers do not render again on each change of Promote Version. */
+/** Reads only setters, so a component that needs only the reset does not render on each change of Promote Version. */
 export function useResetPromotedVersions(): ResetPromotedVersions {
   const setPromotedVersionsState = useContext(SetPromotedVersionsStateContext)
   const setFormData = useContext(SetPromoteVersionFormDataContext)

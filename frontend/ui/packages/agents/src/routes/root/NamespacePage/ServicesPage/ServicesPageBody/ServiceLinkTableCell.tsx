@@ -13,10 +13,6 @@ type ServiceLinkTableCellProps = TestableProps & {
   versionLinkLabel: string
 }
 
-/**
- * The link at the end of a row: a document links to its notifications, a service with a publication to the published
- * version or to the text of its failure, and any other service to its baseline package.
- */
 export const ServiceLinkTableCell: FC<ServiceLinkTableCellProps> = ({
   value,
   versionLinkLabel,

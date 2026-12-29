@@ -10,7 +10,6 @@ import type { VersionKey } from '@agents/entities/keys'
 import type { ServiceConfig } from '@agents/entities/publish-config'
 import { getFormattedLabel, type Service, type ServiceLabels } from '@agents/entities/services'
 
-/** A row of a service, with the fields of its publication once it has one, or a row of one of its API documents. */
 export type ServiceRow = Partial<{
   service: Service
   spec: Spec
@@ -50,7 +49,7 @@ type SelectAllState = Readonly<{
 export function toServiceRowWithDocuments(service: Service): ServiceRow {
   return {
     service: service,
-    // The agent can leave out `specs`, although the type requires it
+    // `toServices` leaves `specs` undefined when the response has none, although the type requires it
     children: service.specs?.map(spec => ({ spec })),
   }
 }

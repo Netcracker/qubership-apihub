@@ -1,6 +1,14 @@
 import isEqual from 'lodash-es/isEqual'
-import type { Dispatch, FC, PropsWithChildren, SetStateAction } from 'react'
-import { createContext, memo, useCallback, useContext } from 'react'
+import {
+  createContext,
+  type Dispatch,
+  type FC,
+  memo,
+  type PropsWithChildren,
+  type SetStateAction,
+  useCallback,
+  useContext,
+} from 'react'
 
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 

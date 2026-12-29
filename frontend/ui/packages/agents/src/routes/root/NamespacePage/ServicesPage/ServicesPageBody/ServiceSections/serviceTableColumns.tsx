@@ -23,7 +23,6 @@ export const BASELINE_PACKAGE_COLUMN: ServiceTableColumn<ServiceRow> = {
 export const PUBLISH_STATUS_COLUMN: ServiceTableColumn<ServiceRow> = {
   id: PUBLISH_STATUS_COLUMN_ID,
   header: 'Publication Status',
-  // A document row has no publication of its own
   cell: ({ original: { publishDetails } }) =>
     publishDetails && <PublicationStatusIndicator publishDetails={publishDetails} />,
 }

@@ -148,7 +148,7 @@ function createServiceConfig(serviceKey: string): ServiceConfig {
 function createPublishDetails(
   publishId: string,
   status: PublishStatus,
-  flags?: Pick<PublishDetails, 'hasErrors' | 'changelogHasErrors'>,
+  flags?: Pick<PublishDetails, 'hasErrors'>,
 ): PublishDetails {
   return { publishId: publishId, status: status, ...flags }
 }
