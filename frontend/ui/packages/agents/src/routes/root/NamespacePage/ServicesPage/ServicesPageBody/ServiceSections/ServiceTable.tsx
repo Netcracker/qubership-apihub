@@ -44,9 +44,7 @@ import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 import type { Service } from '@agents/entities/services'
 import { getSelectAllState } from './serviceRows'
 
-export const SERVICE_OR_DOCUMENTATION_COLUMN_ID = 'service-or-documentation'
 export const SERVICE_LABELS_COLUMN_ID = 'service-labels'
-export const BASELINE_PACKAGE_COLUMN_ID = 'baseline-package'
 export const CHANGES_COLUMN_ID = 'changes'
 
 const SELECTION_COLUMN_ID = 'selection'

@@ -10,10 +10,10 @@ import {
 import type { VersionKey } from '@agents/entities/keys'
 import { toPublishConfig } from '@agents/entities/publish-config'
 import { publishSnapshot } from '@agents/entities/snapshots'
-import type { PromotedVersion } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { type SnapshotRequestTarget, useSnapshotRequestTarget } from '../CreateSnapshotStep/useCreateSnapshot'
+import type { PromotedVersion } from '../../ServicesPageProvider/PromoteVersionStateProvider'
+import { useWizardTarget, type WizardTarget } from '../../ServicesPageProvider/useWizardTarget'
 import { startServiceBuilds } from '../serviceBuilds'
-import { toPromotedVersion } from './servicesToPromote'
+import { toPromotedVersion } from './promotedVersions'
 
 const PROMOTE_VERSION_MUTATION_KEY = 'promote-version-mutation-key'
 
@@ -32,7 +32,7 @@ type PromoteVersionActions = Readonly<{
 }>
 
 export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersion {
-  const target = useSnapshotRequestTarget()
+  const target = useWizardTarget()
   const prefix = useGetAgentPrefix()
 
   const { mutate } = useMutation({
@@ -48,11 +48,11 @@ export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersio
 
 /** Whether a promotion of the open namespace and workspace sends its requests, whichever step is open. */
 export function useIsPromotingVersion(): boolean {
-  return useIsMutating({ mutationKey: getPromoteVersionMutationKey(useSnapshotRequestTarget()) }) > 0
+  return useIsMutating({ mutationKey: getPromoteVersionMutationKey(useWizardTarget()) }) > 0
 }
 
 function getPromoteVersionMutationOptions(
-  target: SnapshotRequestTarget,
+  target: WizardTarget,
   prefix: string,
 ): UseMutationOptions<PromotedVersion, Error, PromoteVersionOptions> {
   const { agentId, namespaceKey, workspaceKey } = target
@@ -88,6 +88,6 @@ function getPromoteVersionMutationOptions(
   }
 }
 
-function getPromoteVersionMutationKey({ agentId, namespaceKey, workspaceKey }: SnapshotRequestTarget): MutationKey {
+function getPromoteVersionMutationKey({ agentId, namespaceKey, workspaceKey }: WizardTarget): MutationKey {
   return [PROMOTE_VERSION_MUTATION_KEY, agentId, namespaceKey, workspaceKey]
 }

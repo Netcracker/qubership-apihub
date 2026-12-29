@@ -1,39 +1,34 @@
 import { type FC, memo, useCallback, useMemo } from 'react'
 
-import type { PackageKey, ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
+import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import {
   COMPLETE_PUBLISH_STATUS,
-  ERROR_PUBLISH_STATUS,
   type PublishDetails,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
 import type { VersionKey } from '@agents/entities/keys'
-import type { ServiceConfig } from '@agents/entities/publish-config'
-import { EMPTY_PUBLISH_DETAILS } from '@agents/entities/publish-details'
 import type { Service } from '@agents/entities/services'
 import {
   type SnapshotPublication,
   useSnapshotPublications,
-} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+} from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { BaselinePackageTableCell } from '../BaselinePackageTableCell'
-import { PublicationActionTableCell } from '../PublicationActionTableCell'
+import { getServicePublishDetails } from '../publications'
 import { PublicationStatusIndicator } from '../PublicationStatusIndicator'
-import { ServiceOrDocumentationTableCell } from '../ServiceOrDocumentationTableCell'
+import { ServiceLinkTableCell } from '../ServiceLinkTableCell'
+import { type ServiceRow, toServiceRowWithDocuments, toServiceRowWithPublication } from '../ServiceSections/serviceRows'
 import type { ServiceSectionModel, ServiceSectionSummaryItem } from '../ServiceSections/ServiceSection'
 import { ServiceSections } from '../ServiceSections/ServiceSections'
+import type { ServiceTableColumn, ServiceTableLink } from '../ServiceSections/ServiceTable'
 import {
-  BASELINE_PACKAGE_COLUMN_ID,
-  SERVICE_OR_DOCUMENTATION_COLUMN_ID,
-  type ServiceTableColumn,
-  type ServiceTableLink,
-} from '../ServiceSections/ServiceTable'
+  BASELINE_PACKAGE_COLUMN,
+  PUBLISH_STATUS_COLUMN,
+  SERVICE_OR_DOCUMENTATION_COLUMN,
+} from '../ServiceSections/serviceTableColumns'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
-import { ViewDocumentDetailsTableCell } from '../ViewDocumentDetailsTableCell'
-import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import type { BaselineVersionSplit } from './snapshotForm'
-import { getServicePublishDetails, getSnapshotPublishDetails } from './snapshotPublications'
+import { getSnapshotPublishDetails } from './snapshotPublications'
 
 const SERVICES_FROM_DISCOVERY_SECTION_ID = 'services-from-discovery'
 const MATCHING_BASELINE_VERSION_SECTION_ID = 'matching-baseline-version'
@@ -47,71 +42,23 @@ const NOT_MATCHING_BASELINE_VERSION_TOOLTIP =
 const SNAPSHOT_SECTION_ID_PREFIX = 'snapshot-'
 const SNAPSHOT_SECTION_TOOLTIP =
   'Services already published to the workspace as part of a snapshot created in this workflow.'
-const PUBLISH_STATUS_COLUMN_ID = 'publish-status'
 const SNAPSHOT_SUMMARY_VERSION_LABEL = 'Snapshot:'
 const SNAPSHOT_SUMMARY_BASELINE_LABEL = 'Baseline Version:'
 const SNAPSHOT_SUMMARY_SERVICES_LABEL = 'Services:'
 
-type SnapshotServiceRow = Partial<{
-  service: Service
-  spec: Spec
-  children: SnapshotServiceRow[]
-  serviceConfig: ServiceConfig
-  publishDetails: PublishDetails
-  snapshotHasErrors: boolean
-  snapshotChangelogHasErrors: boolean
-  publicationFailed: boolean
-  snapshotPackageKey: PackageKey
-  snapshotVersionKey: VersionKey
-}>
-
-const SERVICE_OR_DOCUMENTATION_COLUMN: ServiceTableColumn<SnapshotServiceRow> = {
-  id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
-  header: 'Service / Documentation',
-  cell: row => <ServiceOrDocumentationTableCell value={row} />,
-}
-
-const BASELINE_PACKAGE_COLUMN: ServiceTableColumn<SnapshotServiceRow> = {
-  id: BASELINE_PACKAGE_COLUMN_ID,
-  header: 'Baseline Package',
-  cell: row => <BaselinePackageTableCell value={row} />,
-}
-
-const SNAPSHOT_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<SnapshotServiceRow>> = [
+const SNAPSHOT_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<ServiceRow>> = [
   SERVICE_OR_DOCUMENTATION_COLUMN,
   BASELINE_PACKAGE_COLUMN,
 ]
 
-const SNAPSHOT_SERVICE_COLUMNS_WITH_PUBLICATION_STATUS: ReadonlyArray<ServiceTableColumn<SnapshotServiceRow>> = [
+const SNAPSHOT_SERVICE_COLUMNS_WITH_PUBLICATION_STATUS: ReadonlyArray<ServiceTableColumn<ServiceRow>> = [
   ...SNAPSHOT_SERVICE_COLUMNS,
-  {
-    id: PUBLISH_STATUS_COLUMN_ID,
-    header: 'Publication Status',
-    // A document row has no publication of its own
-    cell: ({ original: { publishDetails } }) =>
-      publishDetails && <PublicationStatusIndicator publishDetails={publishDetails} />,
-  },
+  PUBLISH_STATUS_COLUMN,
 ]
 
-// A document links to its notifications, a service of a snapshot to the snapshot or to the text of its failure, and
-// any other service to its baseline package
-const serviceLink: ServiceTableLink<SnapshotServiceRow> = row => {
-  const { spec, serviceConfig, publishDetails } = row.original
-  if (spec) {
-    return <ViewDocumentDetailsTableCell value={row} />
-  }
-  if (serviceConfig) {
-    return (
-      <PublicationActionTableCell
-        serviceConfig={serviceConfig}
-        publishDetails={publishDetails ?? EMPTY_PUBLISH_DETAILS}
-        versionLinkLabel="View Snapshot"
-        data-testid="ViewSnapshotButton"
-      />
-    )
-  }
-  return <ViewPackageTableCell value={row} />
-}
+const serviceLink: ServiceTableLink<ServiceRow> = row => (
+  <ServiceLinkTableCell value={row} versionLinkLabel="View Snapshot" data-testid="ViewSnapshotButton" />
+)
 
 type CreateSnapshotStepSectionsProps = {
   services: ReadonlyArray<Service>
@@ -142,7 +89,7 @@ export const CreateSnapshotStepSections: FC<CreateSnapshotStepSectionsProps> = m
 
   const isSelectable = useCallback(() => selectable, [selectable])
 
-  const sections = useMemo<ReadonlyArray<ServiceSectionModel<SnapshotServiceRow>>>(() => {
+  const sections = useMemo<ReadonlyArray<ServiceSectionModel<ServiceRow>>>(() => {
     const snapshotSections = snapshotPublications.map((snapshotPublication, index) => {
       const snapshotPublishDetails = getSnapshotPublishDetails(snapshotPublication, allPublishDetails)
       return {
@@ -208,7 +155,7 @@ export const CreateSnapshotStepSections: FC<CreateSnapshotStepSectionsProps> = m
 CreateSnapshotStepSections.displayName = 'CreateSnapshotStepSections'
 
 // The warning of a service without a baseline package names the version that the service cannot be compared with
-function getNotMatchingColumns(baselineVersion: VersionKey): ReadonlyArray<ServiceTableColumn<SnapshotServiceRow>> {
+function getNotMatchingColumns(baselineVersion: VersionKey): ReadonlyArray<ServiceTableColumn<ServiceRow>> {
   const noBaselinePackageTooltip =
     `No baseline package matches this service for baseline version ${baselineVersion}. This service cannot be selected for this snapshot. To link a package, set the service name in the baseline package settings.`
   return [
@@ -228,18 +175,11 @@ function toSnapshotSummary({ name, baseline, config }: SnapshotPublication): Rea
   ]
 }
 
-function toServiceRowWithDocuments(service: Service): SnapshotServiceRow {
-  return {
-    service: service,
-    children: service.specs?.map(spec => ({ spec })),
-  }
-}
-
 function getSnapshotSectionRows(
   { name, config }: SnapshotPublication,
   services: ReadonlyArray<Service>,
   allPublishDetails: ReadonlyArray<PublishDetails>,
-): SnapshotServiceRow[] {
+): ServiceRow[] {
   return config.serviceConfigs.flatMap(serviceConfig => {
     const service = services.find(({ key }) => key === serviceConfig.serviceId)
     // The services of the step hold every service of a snapshot, since "Restart Discovery" clears the snapshots; the
@@ -250,12 +190,9 @@ function getSnapshotSectionRows(
     const publishDetails = getServicePublishDetails(allPublishDetails, serviceConfig)
     const isPublished = publishDetails.status === COMPLETE_PUBLISH_STATUS
     return [{
-      ...toServiceRowWithDocuments(service),
-      serviceConfig: serviceConfig,
-      publishDetails: publishDetails,
+      ...toServiceRowWithPublication(service, serviceConfig, publishDetails),
       snapshotHasErrors: isPublished && (publishDetails.hasErrors ?? false),
       snapshotChangelogHasErrors: isPublished && (publishDetails.changelogHasErrors ?? false),
-      publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
       snapshotPackageKey: serviceConfig.packageId,
       snapshotVersionKey: name,
     }]

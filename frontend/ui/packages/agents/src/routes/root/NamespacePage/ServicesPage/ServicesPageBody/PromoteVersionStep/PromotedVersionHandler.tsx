@@ -3,9 +3,9 @@ import { type FC, memo } from 'react'
 import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
 import { useShowWarningNotification } from '../../../../BasePage/NotificationHandler'
-import { usePromotedVersions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { usePromotedVersions } from '../../ServicesPageProvider/PromoteVersionStateProvider'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
-import { isPartlyPublished } from './servicesToPromote'
+import { isPartlyPublished } from './promotedVersions'
 
 const NOT_ALL_SERVICES_PROMOTED_TITLE = 'Not all services have been successfully promoted'
 

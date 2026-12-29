@@ -4,7 +4,7 @@ import type { IsLoading } from '@netcracker/qubership-apihub-ui-shared/utils/ali
 
 import { useServices } from '../../../useServices'
 import { useSnapshotPublicationInfos } from '../../../useSnapshotPublicationInfo'
-import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
 import { getServicesToPromote, getSnapshotsWithDetails, type ServiceToPromote } from './servicesToPromote'
 

@@ -4,7 +4,7 @@ import { Box, IconButton, Link, Tooltip, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined'
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined'
-import type { Service } from '@agents/entities/services'
+import { hasPromotionGrant, type Service } from '@agents/entities/services'
 import { useEventBus } from '../../../../EventBusProvider'
 import { useParams } from 'react-router'
 import { RELEASE_VERSION_STATUS, type VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
@@ -19,7 +19,6 @@ import { PUBLICATION_ERROR_MESSAGES } from '@netcracker/qubership-apihub-ui-shar
 import type { PackageKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionKey } from '@agents/entities/keys'
 import { SnapshotDocumentErrorIndicator } from './SnapshotDocumentErrorIndicator'
-import { hasPromotionGrant } from './PromoteVersionStep/servicesToPromote'
 
 const PUBLICATION_FAILED_TOOLTIP = 'Publication failed. Click View Details to see details.'
 const RELEASE_REFUSED_DOCUMENT_ERRORS_TOOLTIP =

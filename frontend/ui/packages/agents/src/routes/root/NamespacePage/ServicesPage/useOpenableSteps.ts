@@ -1,7 +1,7 @@
 import { useHasPromotableServices } from './ServicesPageBody/CreateSnapshotStep/useHasPromotableServices'
 import { useSnapshotBaseline } from './ServicesPageBody/CreateSnapshotStep/useSnapshotBaseline'
 import { SERVICES_DISCOVERY_VIEW, useDiscoveryView } from './ServicesPageBody/DiscoverServicesStep/useDiscoveryView'
-import { useCreateSnapshotFormData } from './ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useCreateSnapshotFormData } from './ServicesPageProvider/CreateSnapshotStateProvider'
 import {
   COMPLETE_STEP_STATUS,
   CREATE_SNAPSHOT_STEP_KEY,

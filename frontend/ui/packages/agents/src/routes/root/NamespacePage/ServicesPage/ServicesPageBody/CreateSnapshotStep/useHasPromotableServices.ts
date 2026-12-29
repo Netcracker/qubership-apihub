@@ -1,5 +1,5 @@
 import { useServices } from '../../../useServices'
-import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
 import { hasPromotableService } from './snapshotPublications'
 

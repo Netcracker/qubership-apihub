@@ -6,7 +6,6 @@ import {
   type UseMutationOptions,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useParams } from 'react-router'
 import { v4 as uuidv4 } from 'uuid'
 
 import {
@@ -15,18 +14,16 @@ import {
 import {
   removeVersionNotifications,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/notifications/useInfiniteVersionNotifications'
-import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import type { InvalidateQuery } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
-import type { AgentKey, NamespaceKey, WorkspaceKey } from '@agents/entities/keys'
 import { toPublishConfig } from '@agents/entities/publish-config'
 import { publishSnapshot } from '@agents/entities/snapshots'
 import { useInvalidateSnapshots } from '../../../useSnapshots'
 import type {
   CreateSnapshotPublicationOptions,
   SnapshotPublication,
-} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+} from '../../ServicesPageProvider/CreateSnapshotStateProvider'
+import { useWizardTarget, type WizardTarget } from '../../ServicesPageProvider/useWizardTarget'
 import { startServiceBuilds } from '../serviceBuilds'
 import { removeSnapshotDocuments } from '../useSnapshotDocuments'
 
@@ -39,14 +36,8 @@ type CreateSnapshotActions = Readonly<{
   onFailed: () => void
 }>
 
-export type SnapshotRequestTarget = Readonly<{
-  agentId: AgentKey | undefined
-  namespaceKey: NamespaceKey | undefined
-  workspaceKey: WorkspaceKey | undefined
-}>
-
 export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapshot {
-  const target = useSnapshotRequestTarget()
+  const target = useWizardTarget()
   const prefix = useGetAgentPrefix()
   const client = useQueryClient()
   const invalidateSnapshots = useInvalidateSnapshots()
@@ -68,17 +59,11 @@ export function useCreateSnapshot(actions: CreateSnapshotActions): CreateSnapsho
 
 /** Whether a create request of the open namespace and workspace runs, whichever step sent it. */
 export function useIsCreatingSnapshot(): boolean {
-  return useIsMutating({ mutationKey: getCreateSnapshotMutationKey(useSnapshotRequestTarget()) }) > 0
-}
-
-export function useSnapshotRequestTarget(): SnapshotRequestTarget {
-  const { agentId, namespaceKey } = useParams()
-  const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
-  return { agentId: agentId, namespaceKey: namespaceKey, workspaceKey: workspaceKey }
+  return useIsMutating({ mutationKey: getCreateSnapshotMutationKey(useWizardTarget()) }) > 0
 }
 
 function getCreateSnapshotMutationOptions(
-  target: SnapshotRequestTarget,
+  target: WizardTarget,
   prefix: string,
   client: QueryClient,
   invalidateSnapshots: InvalidateQuery<void>,
@@ -112,6 +97,6 @@ function getCreateSnapshotMutationOptions(
   }
 }
 
-function getCreateSnapshotMutationKey({ agentId, namespaceKey, workspaceKey }: SnapshotRequestTarget): MutationKey {
+function getCreateSnapshotMutationKey({ agentId, namespaceKey, workspaceKey }: WizardTarget): MutationKey {
   return [CREATE_SNAPSHOT_MUTATION_KEY, agentId, namespaceKey, workspaceKey]
 }

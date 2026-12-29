@@ -2,21 +2,19 @@ import { Button } from '@mui/material'
 import { type FC, memo, useMemo, useState } from 'react'
 
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
-import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 
 import type { Service } from '@agents/entities/services'
-import { BaselinePackageTableCell } from '../BaselinePackageTableCell'
 import { ServiceLabelsTableCell } from '../ServiceLabelsTableCell'
 import { ServiceOrDocumentationTableCell } from '../ServiceOrDocumentationTableCell'
+import { type ServiceRow, toServiceRowWithDocuments } from '../ServiceSections/serviceRows'
 import type { ServiceSectionModel } from '../ServiceSections/ServiceSection'
 import { ServiceSections } from '../ServiceSections/ServiceSections'
 import {
-  BASELINE_PACKAGE_COLUMN_ID,
   SERVICE_LABELS_COLUMN_ID,
-  SERVICE_OR_DOCUMENTATION_COLUMN_ID,
   type ServiceTableColumn,
   type ServiceTableLink,
 } from '../ServiceSections/ServiceTable'
+import { BASELINE_PACKAGE_COLUMN, SERVICE_OR_DOCUMENTATION_COLUMN } from '../ServiceSections/serviceTableColumns'
 import { StepToolbar, StepToolbarSearch } from '../StepToolbar'
 import { ViewPackageTableCell } from '../ViewPackageTableCell'
 import {
@@ -27,12 +25,6 @@ import {
   WITHOUT_BASELINE_PACKAGE_GROUP,
 } from './discoveredServiceGroups'
 import { ServiceLabelWarningIndicator } from './ServiceLabelWarningIndicator'
-
-type DiscoveredServiceRow = Partial<{
-  service: Service
-  spec: Spec
-  children: DiscoveredServiceRow[]
-}>
 
 type DiscoveredServiceSectionHeader = Readonly<{
   group: DiscoveredServiceGroup
@@ -67,10 +59,9 @@ const DISCOVERED_SERVICE_SECTION_HEADERS: ReadonlyArray<DiscoveredServiceSection
   },
 ]
 
-const DISCOVERED_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<DiscoveredServiceRow>> = [
+const DISCOVERED_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<ServiceRow>> = [
   {
-    id: SERVICE_OR_DOCUMENTATION_COLUMN_ID,
-    header: 'Service / Documentation',
+    ...SERVICE_OR_DOCUMENTATION_COLUMN,
     cell: row => (
       <ServiceOrDocumentationTableCell
         value={row}
@@ -83,14 +74,10 @@ const DISCOVERED_SERVICE_COLUMNS: ReadonlyArray<ServiceTableColumn<DiscoveredSer
     header: 'Labels',
     cell: row => <ServiceLabelsTableCell value={row} />,
   },
-  {
-    id: BASELINE_PACKAGE_COLUMN_ID,
-    header: 'Baseline Package',
-    cell: row => <BaselinePackageTableCell value={row} />,
-  },
+  BASELINE_PACKAGE_COLUMN,
 ]
 
-const viewPackageLink: ServiceTableLink<DiscoveredServiceRow> = row => <ViewPackageTableCell value={row} />
+const viewPackageLink: ServiceTableLink<ServiceRow> = row => <ViewPackageTableCell value={row} />
 
 export const DiscoveredServices: FC<DiscoveredServicesProps> = memo<DiscoveredServicesProps>(({
   services,
@@ -99,7 +86,7 @@ export const DiscoveredServices: FC<DiscoveredServicesProps> = memo<DiscoveredSe
 }) => {
   const [searchValue, setSearchValue] = useState('')
 
-  const sections = useMemo<ReadonlyArray<ServiceSectionModel<DiscoveredServiceRow>>>(
+  const sections = useMemo<ReadonlyArray<ServiceSectionModel<ServiceRow>>>(
     () =>
       DISCOVERED_SERVICE_SECTION_HEADERS.map(({ group, title, tooltip }) => ({
         id: group,
@@ -109,10 +96,7 @@ export const DiscoveredServices: FC<DiscoveredServicesProps> = memo<DiscoveredSe
         link: viewPackageLink,
         rows: services
           .filter(service => getDiscoveredServiceGroup(service) === group)
-          .map(service => ({
-            service: service,
-            children: service.specs?.map(spec => ({ spec })),
-          })),
+          .map(toServiceRowWithDocuments),
       })),
     [services],
   )

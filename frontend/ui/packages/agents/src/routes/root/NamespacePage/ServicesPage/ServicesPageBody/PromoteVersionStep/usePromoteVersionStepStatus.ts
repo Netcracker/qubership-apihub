@@ -1,7 +1,7 @@
-import { usePromotedVersions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { usePromotedVersions } from '../../ServicesPageProvider/PromoteVersionStateProvider'
 import { RUNNING_STEP_STATUS, type StepStatus } from '../../ServicesPageProvider/servicesSteps'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
-import { getPromoteVersionStepStatus } from './servicesToPromote'
+import { getPromoteVersionStepStatus } from './promotedVersions'
 import { useIsPromotingVersion } from './usePromoteVersion'
 
 export function usePromoteVersionStepStatus(): StepStatus {

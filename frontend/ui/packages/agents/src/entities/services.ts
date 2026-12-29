@@ -1,7 +1,7 @@
 import type { DiscoveryStatus } from './statuses'
 import { NONE_DISCOVERY_STATUS } from './statuses'
 import type { AgentKey, NamespaceKey, PackageKey, ServiceKey, VersionKey, WorkspaceKey } from './keys'
-import type { VersionStatuses } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
+import type { VersionStatus, VersionStatuses } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import type { Spec, SpecDto } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { toSpec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { API_V2, requestJson, requestVoid } from '@netcracker/qubership-apihub-ui-shared/utils/requests'
@@ -85,6 +85,10 @@ export function getFormattedLabel(key: string, value: string): string {
 
 export function isService(value: Record<string, unknown>): value is Service {
   return value.specs instanceof Array
+}
+
+export function hasPromotionGrant(service: Service, status: VersionStatus): boolean {
+  return service.availablePromoteStatuses?.includes(status) ?? false
 }
 
 export function toServices(value: ServicesDto): Services {

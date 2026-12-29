@@ -14,7 +14,7 @@ import {
   useDiscoverServicesStepStatus,
 } from '../ServicesPageBody/DiscoverServicesStep/useDiscoverServicesStepStatus'
 import { usePromoteVersionStepStatus } from '../ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
-import { useSnapshotPublications } from './ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from './CreateSnapshotStateProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,
   DISCOVER_SERVICES_STEP_KEY,

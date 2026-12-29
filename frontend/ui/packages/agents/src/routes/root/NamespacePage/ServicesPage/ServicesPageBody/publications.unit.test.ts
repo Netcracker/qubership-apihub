@@ -5,7 +5,7 @@ import {
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import { getCombinedPublishStatus } from './useAllPublicationDetails'
+import { getCombinedPublishStatus } from './publications'
 
 const PUBLISH_IDS = ['service-publication', 'snapshot-publication']
 

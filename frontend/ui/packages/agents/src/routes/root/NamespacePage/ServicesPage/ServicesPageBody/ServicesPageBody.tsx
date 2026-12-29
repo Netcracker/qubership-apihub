@@ -2,10 +2,8 @@ import { Box, styled } from '@mui/material'
 import { type FC, memo, type ReactNode } from 'react'
 
 import { ServicesPageFooter } from '../ServicesPageFooter'
-import {
-  usePromotedVersions,
-  useSnapshotPublications,
-} from '../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from '../ServicesPageProvider/CreateSnapshotStateProvider'
+import { usePromotedVersions } from '../ServicesPageProvider/PromoteVersionStateProvider'
 import { useActiveStepKey } from '../ServicesPageProvider/ServicesStepsProvider'
 import {
   CREATE_SNAPSHOT_STEP_KEY,

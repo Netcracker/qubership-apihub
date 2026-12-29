@@ -1,7 +1,28 @@
 import type { PackageKey, ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+import type { Spec } from '@netcracker/qubership-apihub-ui-shared/entities/specs'
 import { isEmpty, isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
+import {
+  ERROR_PUBLISH_STATUS,
+  type PublishDetails,
+} from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
 
-import { getFormattedLabel, type ServiceLabels } from '@agents/entities/services'
+import type { VersionKey } from '@agents/entities/keys'
+import type { ServiceConfig } from '@agents/entities/publish-config'
+import { getFormattedLabel, type Service, type ServiceLabels } from '@agents/entities/services'
+
+/** A row of a service, with the fields of its publication once it has one, or a row of one of its API documents. */
+export type ServiceRow = Partial<{
+  service: Service
+  spec: Spec
+  children: ServiceRow[]
+  serviceConfig: ServiceConfig
+  publishDetails: PublishDetails
+  publicationFailed: boolean
+  snapshotHasErrors: boolean
+  snapshotChangelogHasErrors: boolean
+  snapshotPackageKey: PackageKey
+  snapshotVersionKey: VersionKey
+}>
 
 type SearchableService = Readonly<{
   key: ServiceKey
@@ -25,6 +46,27 @@ type SelectAllState = Readonly<{
   indeterminate: boolean
   disabled: boolean
 }>
+
+export function toServiceRowWithDocuments(service: Service): ServiceRow {
+  return {
+    service: service,
+    // The agent can leave out `specs`, although the type requires it
+    children: service.specs?.map(spec => ({ spec })),
+  }
+}
+
+export function toServiceRowWithPublication(
+  service: Service,
+  serviceConfig: ServiceConfig,
+  publishDetails: PublishDetails,
+): ServiceRow {
+  return {
+    ...toServiceRowWithDocuments(service),
+    serviceConfig: serviceConfig,
+    publishDetails: publishDetails,
+    publicationFailed: publishDetails.status === ERROR_PUBLISH_STATUS,
+  }
+}
 
 /**
  * Returns the rows that match the search value in any letter case. A row matches when the value is part of its service

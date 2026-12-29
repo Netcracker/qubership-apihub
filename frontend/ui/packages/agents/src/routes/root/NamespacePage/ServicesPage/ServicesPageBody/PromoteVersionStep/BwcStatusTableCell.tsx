@@ -1,10 +1,9 @@
-import { type FC, memo } from 'react'
 import type { Row } from '@tanstack/react-table'
+import { type FC, memo } from 'react'
 
+import { StatusContent } from '../StatusContent'
+import { BWC_STATUS_MESSAGES, type BwcStatus } from './bwcStatuses'
 import { BWC_STATUS_ICONS } from './bwcStatusIcons'
-import type { BwcStatus } from './PromoteVersionStep/servicesToPromote'
-import { StatusContent } from './StatusContent'
-import { BWC_STATUS_MESSAGES } from './messages'
 
 type BwcStatusTableCellProps = {
   value: Row<CellData>

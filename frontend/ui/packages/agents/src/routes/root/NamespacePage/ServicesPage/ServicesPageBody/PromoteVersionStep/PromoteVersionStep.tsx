@@ -23,21 +23,16 @@ import type { VersionKey } from '@agents/entities/keys'
 import {
   usePromotedVersions,
   usePromoteVersionFormData,
-} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+} from '../../ServicesPageProvider/PromoteVersionStateProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
+import type { BwcStatus } from './bwcStatuses'
 import { BwcStatusFilter } from './BwcStatusFilter'
+import { getServicesOutsidePromotedVersions } from './promotedVersions'
 import { PromoteVersionStepSections } from './PromoteVersionStepSections'
-import {
-  type BwcStatus,
-  getBwcStatusCounts,
-  getPromotionVersionError,
-  getServiceKeysByBaselineVersion,
-  getServicesOutsidePromotedVersions,
-  type ServiceToPromote,
-  splitByVersionPattern,
-} from './servicesToPromote'
+import { getPromotionVersionError, getServiceKeysByBaselineVersion, splitByVersionPattern } from './promotionForm'
+import { getBwcStatusCounts, type ServiceToPromote } from './servicesToPromote'
 import { usePromoteVersion } from './usePromoteVersion'
 import { useIsPromoteVersionStepRunning } from './usePromoteVersionStepStatus'
 import { useServicesToPromote } from './useServicesToPromote'

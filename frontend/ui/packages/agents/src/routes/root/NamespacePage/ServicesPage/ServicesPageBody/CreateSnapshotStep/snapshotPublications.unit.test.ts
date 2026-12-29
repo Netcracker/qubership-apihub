@@ -8,7 +8,7 @@ import {
 
 import type { ServiceConfig } from '@agents/entities/publish-config'
 import type { Service } from '@agents/entities/services'
-import type { SnapshotPublication } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import type { SnapshotPublication } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import {
   COMPLETE_STEP_STATUS,
   ERROR_STEP_STATUS,

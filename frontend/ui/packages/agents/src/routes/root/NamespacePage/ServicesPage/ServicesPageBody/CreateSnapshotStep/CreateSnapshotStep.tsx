@@ -29,7 +29,7 @@ import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
 import {
   useCreateSnapshotFormData,
   useSnapshotPublications,
-} from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+} from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
 import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'

@@ -1,0 +1,18 @@
+import { BACKWARD_COMPATIBLE_MESSAGE, BACKWARD_INCOMPATIBLE_MESSAGE } from '../messages'
+
+export const BACKWARD_COMPATIBLE_BWC_STATUS = 'backward-compatible'
+export const BACKWARD_INCOMPATIBLE_BWC_STATUS = 'backward-incompatible'
+
+export type BwcStatus = typeof BACKWARD_COMPATIBLE_BWC_STATUS | typeof BACKWARD_INCOMPATIBLE_BWC_STATUS
+
+export const BWC_STATUSES: ReadonlyArray<BwcStatus> = [
+  BACKWARD_INCOMPATIBLE_BWC_STATUS,
+  BACKWARD_COMPATIBLE_BWC_STATUS,
+]
+
+export type BwcStatusCounts = Readonly<Record<BwcStatus, number>>
+
+export const BWC_STATUS_MESSAGES: Readonly<Record<BwcStatus, string>> = {
+  [BACKWARD_COMPATIBLE_BWC_STATUS]: BACKWARD_COMPATIBLE_MESSAGE,
+  [BACKWARD_INCOMPATIBLE_BWC_STATUS]: BACKWARD_INCOMPATIBLE_MESSAGE,
+}

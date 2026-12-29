@@ -1,10 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
-import { useParams } from 'react-router'
-
-import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
-import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
 import type { Key } from '@agents/entities/keys'
+import { useWizardTarget } from './useWizardTarget'
 
 type WizardState<T> = Readonly<{
   wizardKey: Key
@@ -39,7 +36,6 @@ export function useWizardState<T>(initialState: T): [T, Dispatch<SetStateAction<
 }
 
 function useWizardKey(): Key {
-  const { agentId = '', namespaceKey = '' } = useParams()
-  const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM) ?? ''
+  const { agentId, namespaceKey, workspaceKey } = useWizardTarget()
   return [agentId, namespaceKey, workspaceKey].join('/')
 }

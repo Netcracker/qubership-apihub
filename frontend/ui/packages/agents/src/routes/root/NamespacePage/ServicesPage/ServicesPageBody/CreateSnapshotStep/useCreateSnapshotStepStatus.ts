@@ -1,4 +1,4 @@
-import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { RUNNING_STEP_STATUS, type StepStatus } from '../../ServicesPageProvider/servicesSteps'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
 import { getCreateSnapshotStepStatus } from './snapshotPublications'

@@ -5,7 +5,7 @@ import type { PublishDetails } from '@netcracker/qubership-apihub-ui-shared/util
 import { useShowWarningNotification } from '../../../../BasePage/NotificationHandler'
 import { useResetSnapshotPublicationInfo } from '../../../useSnapshotPublicationInfo'
 import { useInvalidateSnapshots } from '../../../useSnapshots'
-import { useSnapshotPublications } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { useSnapshotPublications } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { useSnapshotPublicationDetails } from '../useAllPublicationDetails'
 import { getSnapshotPublicationWarning } from './snapshotPublications'
 
