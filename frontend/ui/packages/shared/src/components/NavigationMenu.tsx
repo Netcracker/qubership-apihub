@@ -9,12 +9,12 @@ import ListItemButton from '@mui/material/ListItemButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import type { CSSObject, Theme } from '@mui/material/styles'
 import { styled } from '@mui/material/styles'
-import type { TypographyProps } from '@mui/material/Typography'
-import Typography from '@mui/material/Typography'
+import Typography, { type TypographyProps } from '@mui/material/Typography'
 import MuiDrawer from '@mui/material/Drawer'
 import { KeyboardDoubleArrowLeftIcon } from '../icons/KeyboardDoubleArrowLeftIcon'
 import { KeyboardDoubleArrowRightIcon } from '../icons/KeyboardDoubleArrowRightIcon'
 import type { SxProps } from '@mui/system'
+import type { Pixel } from '../utils/types'
 
 // Expand/Collapse Sidebar Button
 export const TOGGLE_SIDEBAR_BUTTON = 'toggle-sidebar'
@@ -106,7 +106,7 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
                     <ListItemIcon sx={LIST_ITEM_ICON_STYLE}>
                       {icon}
                     </ListItemIcon>
-                    {open && <Typography component="span" variant={LIST_ITEM_TEXT_VARIANT(id)} color="inherit" noWrap>{title}</Typography>}
+                    {open && <Typography component="span" variant={getListItemTextVariant(id)} color="inherit" noWrap>{title}</Typography>}
                   </ListItemButton>
                 </ListItem>
               </Tooltip>
@@ -128,7 +128,7 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
                     <ListItemIcon sx={LIST_ITEM_ICON_STYLE}>
                       {icon}
                     </ListItemIcon>
-                    {open && <Typography component="span" variant={LIST_ITEM_TEXT_VARIANT(id)} color="inherit" noWrap>{title}</Typography>}
+                    {open && <Typography component="span" variant={getListItemTextVariant(id)} color="inherit" noWrap>{title}</Typography>}
                   </ListItemButton>
                 </ListItem>
               </Tooltip>
@@ -140,10 +140,10 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
   )
 })
 
-const DRAWER_WIDTH = 178
-const COLLAPSED_DRAWER_WIDTH = 50
+const DRAWER_WIDTH: Pixel = 178
+const COLLAPSED_DRAWER_WIDTH: Pixel = 50
 
-const TOGGLE_ICON_SIZE = 12
+const TOGGLE_ICON_SIZE: Pixel = 12
 
 const openedMixin = (theme: Theme): CSSObject => ({
   width: DRAWER_WIDTH,
@@ -196,13 +196,13 @@ const LIST_ITEM_BUTTON_STYLE = (activeItem: string, id: string): SxProps => ({
   backgroundColor: activeItem === id ? '#FFFFFF' : 'transparent',
 })
 
-const LIST_ITEM_TEXT_VARIANT = (id: string): TypographyProps['variant'] => (
-  id === TOGGLE_SIDEBAR_BUTTON ? 'subtitle4' : 'subtitle2'
-)
-
 const LIST_ITEM_ICON_STYLE = {
   width: 20,
   minWidth: 0,
   mt: 0,
   justifyContent: 'center',
+}
+
+function getListItemTextVariant(id: string): TypographyProps['variant'] {
+  return id === TOGGLE_SIDEBAR_BUTTON ? 'subtitle4' : 'subtitle2'
 }

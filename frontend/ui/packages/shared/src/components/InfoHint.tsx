@@ -1,6 +1,5 @@
 import type { PopperProps } from '@mui/material/Popper'
-import type { CSSObject } from '@mui/material/styles'
-import { styled } from '@mui/material/styles'
+import { type CSSObject, styled } from '@mui/material/styles'
 import type { SvgIconProps } from '@mui/material/SvgIcon'
 import Tooltip from '@mui/material/Tooltip'
 import { type FC, memo, type SyntheticEvent } from 'react'

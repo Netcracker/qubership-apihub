@@ -1,10 +1,11 @@
 import type { CSSObject } from '@mui/material/styles'
 import { COLOR_GREY_LONDON_FOG } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
 
 type ScrollbarSize = Readonly<{
-  thumbWidth: number
+  thumbWidth: Pixel
   /** The space between the thumb and the edge of the element that scrolls, in px. */
-  gap: number
+  gap: Pixel
 }>
 
 /** The Medium scrollbar of the design library, which every element of the Agents app scrolls with by default. */

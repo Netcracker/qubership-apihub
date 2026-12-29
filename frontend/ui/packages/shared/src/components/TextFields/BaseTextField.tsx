@@ -11,6 +11,7 @@ import { forwardRef } from 'react'
 
 import { RequiredMarkIcon } from '../../icons/RequiredMarkIcon'
 import { COLOR_GREY_SOLID_IDLE } from '../../themes/colors'
+import type { Pixel } from '../../utils/types'
 
 export type BaseTextFieldProps = Omit<FilledTextFieldProps, 'variant'>
 
@@ -23,32 +24,32 @@ type AppearanceProps = {
   appearance: TextFieldAppearance
 }
 
-const MEDIUM_FIELD_HEIGHT = 44
-const SMALL_FIELD_HEIGHT = 32
-const LINE_HEIGHT = 20
+const MEDIUM_FIELD_HEIGHT: Pixel = 44
+const SMALL_FIELD_HEIGHT: Pixel = 32
+const LINE_HEIGHT: Pixel = 20
 // With the 1px border, this offset places the text and the icons 12px from the outer edge, as in the design
-const CONTENT_OFFSET = 11
-const ICON_SIZE = 20
-const ICON_GAP = 8
+const CONTENT_OFFSET: Pixel = 11
+const ICON_SIZE: Pixel = 20
+const ICON_GAP: Pixel = 8
 // The design draws the value of a medium field with a label 19px under its top edge, and centers it otherwise
-const MEDIUM_LABELED_PADDING_TOP = 18
-const MEDIUM_LABELED_PADDING_BOTTOM = 4
-const MEDIUM_PADDING_Y = 11
-const SMALL_PADDING_Y = 5
-const LABEL_X = 12
-const MEDIUM_LABEL_Y = 12
-const SMALL_LABEL_Y = 6
+const MEDIUM_LABELED_PADDING_TOP: Pixel = 18
+const MEDIUM_LABELED_PADDING_BOTTOM: Pixel = 4
+const MEDIUM_PADDING_Y: Pixel = 11
+const SMALL_PADDING_Y: Pixel = 5
+const LABEL_X: Pixel = 12
+const MEDIUM_LABEL_Y: Pixel = 12
+const SMALL_LABEL_Y: Pixel = 6
 // The theme's size of an input label, and the design's size of the label above a value
-const LABEL_FONT_SIZE = 13
-const SHRUNK_LABEL_FONT_SIZE = 11
+const LABEL_FONT_SIZE: Pixel = 13
+const SHRUNK_LABEL_FONT_SIZE: Pixel = 11
 const SHRUNK_LABEL_SCALE = SHRUNK_LABEL_FONT_SIZE / LABEL_FONT_SIZE
 // Centers the scaled 20px line of the label 12px under the top edge, where the design draws the 14px line
-const SHRUNK_LABEL_Y = 3.5
+const SHRUNK_LABEL_Y: Pixel = 3.5
 // 0.33px at 11px, as in the design
 const SMALL_TEXT_LETTER_SPACING = '0.03em'
 // The mark of the design is 4.3 x 4.5px, smaller than any font size of the theme and not square
-const REQUIRED_MARK_WIDTH = 4.28125
-const REQUIRED_MARK_HEIGHT = 4.5
+const REQUIRED_MARK_WIDTH: Pixel = 4.28125
+const REQUIRED_MARK_HEIGHT: Pixel = 4.5
 const REQUIRED_MARK_CLASS = 'BaseTextField-requiredMark'
 
 /**

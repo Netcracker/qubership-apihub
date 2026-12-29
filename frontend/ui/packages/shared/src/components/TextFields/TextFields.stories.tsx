@@ -7,6 +7,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { type FC, Fragment } from 'react'
 
 import { ChevronDownIcon } from '../../icons/ChevronDownIcon'
+import type { Pixel } from '../../utils/types'
 import { DefaultTextField } from './DefaultTextField'
 import { OutlinedTextField } from './OutlinedTextField'
 
@@ -19,7 +20,7 @@ type FieldState = {
   disabled?: boolean
 }
 
-const FIELD_WIDTH = 200
+const FIELD_WIDTH: Pixel = 200
 const SIZES = ['medium', 'small'] as const
 const OPTIONS = ['Text', 'Another text']
 const [VALUE] = OPTIONS

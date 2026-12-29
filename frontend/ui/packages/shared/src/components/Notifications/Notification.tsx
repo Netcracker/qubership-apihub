@@ -6,7 +6,6 @@ import { typographyClasses } from '@mui/material/Typography'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import InfoIcon from '@mui/icons-material/Info'
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
-import { DEFAULT_TEXT_COLOR } from '../../themes/colors'
 import {
   ERROR_NOTIFICATION_TYPE,
   INFO_NOTIFICATION_TYPE,
@@ -119,5 +118,5 @@ const NotificationCloseButton = styled(IconButton)(({ theme }) => ({
   position: 'absolute',
   top: theme.spacing(1),
   right: theme.spacing(1.5),
-  color: DEFAULT_TEXT_COLOR,
+  color: theme.palette.text.primary,
 }))

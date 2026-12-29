@@ -3,6 +3,7 @@ import { memo } from 'react'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
+import type { Pixel } from '../utils/types'
 import type { TestableProps } from './Testable'
 
 export type ToolbarProps = {
@@ -10,7 +11,7 @@ export type ToolbarProps = {
   header?: ReactNode
   action?: ReactNode
   size?: ToolbarSize
-  headerHeight?: number
+  headerHeight?: Pixel
   maxWidthHeaderToolbar?: number
 } & TestableProps
 
@@ -57,7 +58,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   )
 })
 
-const DEFAULT_HEADER_HEIGHT = 28
+const DEFAULT_HEADER_HEIGHT: Pixel = 28
 
 export const SMALL_TOOLBAR_SIZE = 'small'
 export const MEDIUM_TOOLBAR_SIZE = 'medium'

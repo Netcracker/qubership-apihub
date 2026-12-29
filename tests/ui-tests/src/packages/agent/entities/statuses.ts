@@ -5,10 +5,7 @@ import type {
   RELEASE_VERSION_STATUS_TITLE,
 } from '@shared/entities'
 
-export const INITIAL_STEP_STATUS = 'Initial'
-export const RUNNING_STEP_STATUS = 'Running'
 export const SUCCESS_STEP_STATUS = 'Success'
-export const ERROR_STEP_STATUS = 'Error'
 
 export type AgentVersionStatuses =
   | typeof DRAFT_VERSION_STATUS
