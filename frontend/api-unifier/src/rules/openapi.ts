@@ -385,10 +385,13 @@ const openApiParametersRules = (version: OpenApiSpecVersion): NormalizationRules
     '/content': openApiMediaTypesRules(version),
     ...openApiExampleRules,
     ...openApiExamplesRules(version),
-    '/schema': () => ({
-      ...openApiJsonSchemaRules(version),
-      newDataLayer: true,
-    }),
+    '/schema': (() => {
+      let schemaRule: NormalizationRules | undefined
+      return () => (schemaRule ??= {
+        ...openApiJsonSchemaRules(version),
+        newDataLayer: true,
+      })
+    })(),
     ...openApiSpecificationExtensionRules,
     referenceHandler: referenceObjectRuleFunction({ version, allowedOverrides: [OPEN_API_PROPERTY_DESCRIPTION] }),
     validate: checkType(TYPE_OBJECT),

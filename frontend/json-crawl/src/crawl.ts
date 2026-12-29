@@ -1,5 +1,6 @@
 import type { CrawlContext, CrawlHook, CrawlParams, CrawlRules, JsonPath, Runnable, SyncCrawlHook } from './types'
-import { getNodeRules, mergeRules } from './rules'
+import { mergeRules } from './rules'
+import { createRuleResolutionCache, resolveNodeRules, type RuleResolutionCache } from './rule-resolution'
 import { anyArrayKeys, isArray, isObject } from './utils'
 
 interface CrawlNode<T extends {}, R extends {}> {
@@ -25,6 +26,7 @@ interface CrawlNode<T extends {}, R extends {}> {
 export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: CrawlHook<T, R> | CrawlHook<T, R>[] | SyncCrawlHook<T, R> | SyncCrawlHook<T, R>[], params: CrawlParams<T, R> = {}): Promise<void> => {
   hooks = isArray(hooks) ? hooks : [hooks]
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
+  let ruleCache: RuleResolutionCache | undefined
 
   const nodes: CrawlNode<T, R>[] = [{ data, state: params.state!, path: [], keys: [], keyIndex: -1, rules: _rules! }]
   while (nodes.length > 0) {
@@ -41,9 +43,19 @@ export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: C
 
     const key = node.keys[node.keyIndex++]
 
-    const [value, path, rules] = nodes.length > 1
-      ? [node.data[key], [...node.path, key], getNodeRules(node.rules, key, [...node.path, key], node.data[key])]
-      : [node.data, node.path, _rules] // root node
+    let value: unknown = node.data
+    let path: JsonPath = node.path
+    let rules: CrawlRules<R> | undefined = _rules // root node
+    if (nodes.length > 1) {
+      value = node.data[key]
+      path = [...node.path, key]
+      if (node.rules) {
+        ruleCache ??= createRuleResolutionCache()
+        rules = resolveNodeRules(node.rules, key, path, value, ruleCache)
+      } else {
+        rules = undefined
+      }
+    }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
     const afterHooksHooks: Runnable[] = []
@@ -52,20 +64,26 @@ export const crawl = async <T extends {}, R extends {} = {}>(data: any, hooks: C
     // execute hooks
     for (const hook of hooks) {
       if (!hook || typeof hook !== 'function') { continue }
-      const {
-        terminate,
-        done,
-        exitHook,
-        afterHooksHook,
-        ...rest
-      } = await hook(context) ?? {}
-      if (terminate) { return }
-      exitHook && exitHooks.push(exitHook)
-      afterHooksHook && afterHooksHooks.push(afterHooksHook)
-      context = { ...context, ...rest }
-      if (done) {
+      const response = await hook(context)
+      if (!response) { continue }
+      if (response.terminate) { return }
+      if (response.exitHook) { exitHooks.push(response.exitHook) }
+      if (response.afterHooksHook) { afterHooksHooks.push(response.afterHooksHook) }
+      if (response.done) {
         context = null
         break
+      }
+      const hasValue: boolean = 'value' in response && response.value !== context.value
+      const hasState: boolean = 'state' in response && response.state !== context.state
+      const hasRules: boolean = 'rules' in response && response.rules !== context.rules
+      if (hasValue || hasState || hasRules) {
+        context = {
+          value: hasValue ? response.value : context.value,
+          path: path,
+          key: key,
+          state: hasState ? (response.state as T) : context.state,
+          rules: hasRules ? response.rules : context.rules,
+        }
       }
     }
     while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
@@ -95,8 +113,17 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
   params: CrawlParams<T, R> = {},
   skipRootLevel: boolean = false,
 ): void => {
-  hooks = isArray(hooks) ? hooks : [hooks]
+  const rawHooks = isArray(hooks) ? hooks : [hooks]
+  const activeHooks: SyncCrawlHook<T, R>[] = []
+  for (let i = 0; i < rawHooks.length; i++) {
+    const h = rawHooks[i]
+    if (typeof h === 'function') {
+      activeHooks.push(h)
+    }
+  }
+  const hooksLen = activeHooks.length
   const _rules = isArray(params.rules) ? mergeRules(params.rules) : params.rules
+  let ruleCache: RuleResolutionCache | undefined
 
   const nodes: CrawlNode<T, R>[] = []
   // default mode (no skip root level) OR data is not an object
@@ -113,7 +140,10 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
 
     if (node.keyIndex >= node.keys.length) {
       // execute exitHooks
-      while (node.hooks?.length) { node.hooks.pop()!() }
+      const nodeHooks = node.hooks
+      if (nodeHooks) {
+        while (nodeHooks.length) { nodeHooks.pop()!() }
+      }
 
       // move to parent node
       nodes.pop()
@@ -122,34 +152,55 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
 
     const key = node.keys[node.keyIndex++]
 
-    const [value, path, rules] = key !== undefined
-      ? [node.data[key], [...node.path, key], getNodeRules(node.rules, key, [...node.path, key], node.data[key])]
-      : [node.data, node.path, _rules] // root node
+    let value: unknown = node.data
+    let path: JsonPath = node.path
+    let rules: CrawlRules<R> | undefined = _rules // root node
+    if (key !== undefined) {
+      value = node.data[key]
+      path = [...node.path, key]
+      if (node.rules) {
+        ruleCache ??= createRuleResolutionCache()
+        rules = resolveNodeRules(node.rules, key, path, value, ruleCache)
+      } else {
+        rules = undefined
+      }
+    }
 
     let context: CrawlContext<T, R> | null = { value, path, key, state: node.state, rules }
-    const afterHooksHooks: Runnable[] = []
-    const exitHooks: Runnable[] = []
+    let afterHooksHooks: Runnable[] | undefined
+    let exitHooks: Runnable[] | undefined
 
     // execute hooks
-    for (const hook of hooks) {
-      if (!hook || typeof hook !== 'function') { continue }
-      const {
-        terminate,
-        done,
-        exitHook,
-        afterHooksHook,
-        ...rest
-      } = hook(context) ?? {}
-      if (terminate) { return }
-      exitHook && exitHooks.push(exitHook)
-      afterHooksHook && afterHooksHooks.push(afterHooksHook)
-      context = { ...context, ...rest }
-      if (done) {
+    for (let i = 0; i < hooksLen; i++) {
+      const response = activeHooks[i](context)
+      if (!response) { continue }
+      if (response.terminate) { return }
+      if (response.exitHook) {
+        if (!exitHooks) { exitHooks = [response.exitHook] } else { exitHooks.push(response.exitHook) }
+      }
+      if (response.afterHooksHook) {
+        if (!afterHooksHooks) { afterHooksHooks = [response.afterHooksHook] } else { afterHooksHooks.push(response.afterHooksHook) }
+      }
+      if (response.done) {
         context = null
         break
       }
+      const hasValue: boolean = 'value' in response && response.value !== context.value
+      const hasState: boolean = 'state' in response && response.state !== context.state
+      const hasRules: boolean = 'rules' in response && response.rules !== context.rules
+      if (hasValue || hasState || hasRules) {
+        context = {
+          value: hasValue ? response.value : context.value,
+          path: path,
+          key: key,
+          state: hasState ? (response.state as T) : context.state,
+          rules: hasRules ? response.rules : context.rules,
+        }
+      }
     }
-    while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
+    if (afterHooksHooks) {
+      while (afterHooksHooks.length) { afterHooksHooks.pop()!() }
+    }
 
     // crawl result value
     if (context && isObject(context.value)) {
@@ -164,7 +215,7 @@ export const syncCrawl = <T extends {}, R extends {} = {}>(
         keyIndex: 0,
         rules: context.rules,
       })
-    } else {
+    } else if (exitHooks) {
       // execute exitHooks
       while (exitHooks.length) { exitHooks.pop()!() }
     }

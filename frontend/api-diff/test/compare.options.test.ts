@@ -122,4 +122,164 @@ describe('Openapi3 compare options', () => {
     expect(diffs).toHaveProperty([1, 'beforeValue', 'nullable'], false)/*i hope index not change*/
     expect(merged).toHaveProperty(['components', 'schemas', 'Simple', 'anyOf'])
   })
+
+  it('computes lazy declaration paths for multi-origin allOf properties and renames while skipping equal primitives', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/users/{userId}': {
+          get: {
+            parameters: [
+              { name: 'userId', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      allOf: [
+                        { type: 'object', properties: { id: { type: 'string', description: 'same' } } },
+                        { type: 'object', properties: { id: { type: 'string', minLength: 1 } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/users/{accountId}': {
+          get: {
+            parameters: [
+              { name: 'accountId', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      allOf: [
+                        { type: 'object', properties: { id: { type: 'integer', description: 'same' } } },
+                        { type: 'object', properties: { id: { type: 'integer', minLength: 1 } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+
+    const { diffs } = apiDiff(before, after, {
+      validate: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      beforeSource: before,
+      afterSource: after,
+    })
+
+    const typeDiff = diffs.find(d => d.action === 'replace' && d.beforeValue === 'string' && d.afterValue === 'integer')
+    expect(typeDiff).toBeDefined()
+    expect(typeDiff?.action === 'replace' && typeDiff.beforeDeclarationPaths).toHaveLength(2)
+    expect(typeDiff?.action === 'replace' && typeDiff.afterDeclarationPaths).toHaveLength(2)
+
+    const renameDiff = diffs.find(d => d.action === 'rename')
+    expect(renameDiff).toBeDefined()
+    expect(renameDiff?.action === 'rename' && renameDiff.beforeKey).toBe('/users/{userId}')
+    expect(renameDiff?.action === 'rename' && renameDiff.afterKey).toBe('/users/{accountId}')
+  })
+
+  it('does not mutate caller documents when resolveRef is false and originsAlreadyDefined is true', () => {
+    const createSpec = () => ({
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items/{id}': {
+          summary: 'Path summary',
+          servers: [{ url: 'https://example.com' }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          get: {
+            parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    })
+
+    const before = createSpec()
+    const after = createSpec()
+    const beforeSnapshot = structuredClone(before)
+    const afterSnapshot = structuredClone(after)
+
+    apiDiff(before, after, {
+      resolveRef: false,
+      originsAlreadyDefined: true,
+      unify: true,
+      metaKey: DIFF_META_KEY,
+    })
+
+    expect(before).toEqual(beforeSnapshot)
+    expect(after).toEqual(afterSnapshot)
+  })
+
+  it('keeps cached OpenAPI rules isolated across openApiPathItemPerOperationDiffs settings', () => {
+    const before = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/items': {
+          get: { responses: { '200': { description: 'OK' } } },
+          post: { responses: { '201': { description: 'Created' } } },
+        },
+      },
+    }
+    const after = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+    }
+
+    const pathLevelFirst = apiDiff(before, after, { openApiPathItemPerOperationDiffs: false })
+    expect(pathLevelFirst.diffs).toHaveLength(1) // whole path item removed
+    expect(pathLevelFirst.diffs).toEqual([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items']],
+      }),
+    ])
+
+    const perOperation = apiDiff(before, after, { openApiPathItemPerOperationDiffs: true })
+    expect(perOperation.diffs).toHaveLength(2) // per-method synthetic diffs for get and post
+    expect(perOperation.diffs).toIncludeSameMembers([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items', 'get']],
+      }),
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items', 'post']],
+      }),
+    ])
+
+    const pathLevelSecond = apiDiff(before, after, { openApiPathItemPerOperationDiffs: false })
+    expect(pathLevelSecond.diffs).toHaveLength(1) // cached false entry remains isolated
+    expect(pathLevelSecond.diffs).toEqual([
+      expect.objectContaining({
+        action: 'remove',
+        beforeDeclarationPaths: [['paths', '/items']],
+      }),
+    ])
+  })
 })
