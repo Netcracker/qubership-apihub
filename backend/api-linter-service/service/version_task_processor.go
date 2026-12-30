@@ -109,12 +109,17 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 		}
 	}
 
+	isMigrationTask := task.Metadata != nil && task.Metadata.MigrationId != ""
 	var docTasks []entity.DocumentLintTask
 
 	for _, doc := range docs.Documents {
 		linters := typeToLinters[doc.Type]
 
 		for _, lr := range linters {
+			if isMigrationTask && lr.Linter == view.AiLinter {
+				continue
+			}
+
 			status := view.TaskStatusNotStarted
 			details := ""
 			executorId := ""
@@ -157,7 +162,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 				ExecutorId:        executorId,
 				LastActive:        nil,
 				RestartCount:      0,
-				Priority:          0,
+				Priority:          task.Priority,
 				LintTimeMs:        0,
 				Recalculate:       task.Recalculate,
 			}
@@ -168,12 +173,13 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 
 	if len(docTasks) == 0 {
 		lintedVerEnt := entity.LintedVersion{
-			PackageId:   task.PackageId,
-			Version:     task.Version,
-			Revision:    task.Revision,
-			LintStatus:  view.VersionStatusSuccess,
-			LintDetails: "No linted documents",
-			LintedAt:    time.Now(),
+			PackageId:         task.PackageId,
+			Version:           task.Version,
+			Revision:          task.Revision,
+			LintStatus:        view.VersionStatusSuccess,
+			LintDetails:       "No linted documents",
+			LintedAt:          time.Now(),
+			VersionLintTaskId: task.Id,
 		}
 
 		score, err := v.scoringService.CalculateScore(ctx, task.PackageId, task.Version, task.Revision)
@@ -190,6 +196,7 @@ func (v versionTaskProcessorImpl) processVersionLintTask(taskId string) {
 			task.Revision,
 			time.Now(),
 			score,
+			task.Id,
 		)
 
 		err = v.verRepo.VersionLintCompleted(ctx, task.Id, &lintedVerEnt, &scoreEnt)
@@ -362,6 +369,7 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 				log.Infof("Version scoring status=%s. (task = %s)", score.Status, verLintTask.Id)
 
 				lintedVerEnt.LintedAt = time.Now()
+				lintedVerEnt.VersionLintTaskId = verLintTask.Id
 
 				scoreEnt := entity.NewVersionScore(
 					lintedVerEnt.PackageId,
@@ -369,6 +377,7 @@ func (v versionTaskProcessorImpl) checkDocReady() {
 					lintedVerEnt.Revision,
 					time.Now(),
 					score,
+					verLintTask.Id,
 				)
 
 				err = v.verRepo.VersionLintCompleted(ctx, verLintTask.Id, lintedVerEnt, &scoreEnt)

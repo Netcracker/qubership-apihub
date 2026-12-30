@@ -99,7 +99,7 @@ type stubValidationService struct {
 	resultErr error
 }
 
-func (s stubValidationService) ValidateVersion(context.Context, string, string, string, bool) (string, error) {
+func (s stubValidationService) ValidateVersion(context.Context, string, string, string, string, bool) (string, error) {
 	return "", nil
 }
 func (s stubValidationService) GetVersionSummary(context.Context, string, string) (*view.ValidationSummaryForVersion, error) {

@@ -146,15 +146,17 @@ func (d docTaskProcessorImpl) handleError(ctx context.Context, task entity.Docum
 		DataHash:          "", // set to empty string because in some error cases it is not available
 		LintStatus:        view.StatusError,
 		LintDetails:       err.Error(),
+		VersionLintTaskId: task.VersionLintTaskId,
 	}
 
 	verEnt := entity.LintedVersion{
-		PackageId:   task.PackageId,
-		Version:     task.Version,
-		Revision:    task.Revision,
-		LintStatus:  view.VersionStatusInProgress,
-		LintDetails: "",
-		LintedAt:    time.Now(),
+		PackageId:         task.PackageId,
+		Version:           task.Version,
+		Revision:          task.Revision,
+		LintStatus:        view.VersionStatusInProgress,
+		LintDetails:       "",
+		LintedAt:          time.Now(),
+		VersionLintTaskId: task.VersionLintTaskId,
 	}
 
 	err = d.docResultRepository.SaveLintResult(ctx, task.Id, view.StatusError, err.Error(),
@@ -408,15 +410,17 @@ func (d docTaskProcessorImpl) processDocTask(ctx context.Context, task entity.Do
 			DataHash:          docHash,
 			LintStatus:        status,
 			LintDetails:       details,
+			VersionLintTaskId: task.VersionLintTaskId,
 		}
 
 		verEnt := entity.LintedVersion{
-			PackageId:   task.PackageId,
-			Version:     task.Version,
-			Revision:    task.Revision,
-			LintStatus:  view.VersionStatusInProgress,
-			LintDetails: "",
-			LintedAt:    time.Now(),
+			PackageId:         task.PackageId,
+			Version:           task.Version,
+			Revision:          task.Revision,
+			LintStatus:        view.VersionStatusInProgress,
+			LintDetails:       "",
+			LintedAt:          time.Now(),
+			VersionLintTaskId: task.VersionLintTaskId,
 		}
 
 		var lintFileResult *entity.LintFileResult
@@ -574,15 +578,17 @@ func (d docTaskProcessorImpl) saveLintResultFromCache(ctx context.Context, task 
 		DataHash:          docHash,
 		LintStatus:        view.StatusSuccess,
 		LintDetails:       "",
+		VersionLintTaskId: task.VersionLintTaskId,
 	}
 
 	verEnt := entity.LintedVersion{
-		PackageId:   task.PackageId,
-		Version:     task.Version,
-		Revision:    task.Revision,
-		LintStatus:  view.VersionStatusInProgress,
-		LintDetails: "",
-		LintedAt:    time.Now(),
+		PackageId:         task.PackageId,
+		Version:           task.Version,
+		Revision:          task.Revision,
+		LintStatus:        view.VersionStatusInProgress,
+		LintDetails:       "",
+		LintedAt:          time.Now(),
+		VersionLintTaskId: task.VersionLintTaskId,
 	}
 
 	lintFileResult := &entity.LintFileResult{

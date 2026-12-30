@@ -15,6 +15,7 @@ type LintedDocument struct {
 	DataHash          string                    `pg:"data_hash,type:varchar"`
 	LintStatus        view.LintedDocumentStatus `pg:"lint_status,type:varchar,notnull"`
 	LintDetails       string                    `pg:"lint_details,type:varchar"`
+	VersionLintTaskId string                    `pg:"version_lint_task_id,type:varchar"`
 }
 
 func MakeValidatedDocumentView(ent LintedDocument) view.ValidatedDocument {

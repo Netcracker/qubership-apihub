@@ -22,6 +22,12 @@ type VersionLintTask struct {
 	RestartCount int             `pg:"restart_count,type:integer,notnull,use_zero"`
 	Priority     int             `pg:"priority, type:integer, use_zero"`
 	Recalculate  bool            `pg:"recalculate,type:boolean,notnull,use_zero"`
+
+	Metadata *VersionLintTaskMetadata `pg:"metadata,type:jsonb"`
+}
+
+type VersionLintTaskMetadata struct {
+	MigrationId string `json:"migration_id"`
 }
 
 type DocumentLintTask struct {
