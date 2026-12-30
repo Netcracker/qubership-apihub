@@ -212,7 +212,7 @@ diagramSlide('APIHUB Agent — components', 'Deployed in the target cluster; plu
   'Runners: REST (swagger/openapi URLs), GraphQL (introspection), AsyncAPI, Markdown, JSON Schema, unknown/generic fallback.',
   'Controllers expose v1–v3 discovery endpoints (workspace-aware), spec download and a ServiceProxy; security validates JWT with the Backend public key, api-key and PAT.']);
 diagramSlide('Java Task Consumer — components (new)', 'Plain-JVM worker mirroring the build-task-consumer pattern; backend java-builders queue is a contract only', 'L3_java_task_consumer', [
-  'TaskPoller polls POST /api/v2/java-builders/{builderId}/tasks (204 or task ZIP with config.json).',
+  'TaskPoller polls POST /api/v1/java-builders/{builderId}/tasks (204 or task ZIP with config.json).',
   'BuildOrchestrator sends running heartbeats, dispatches to BuildExecutor and packages report.json into the result ZIP.',
   'jdiff-engine pipelines: ApiReportPipeline (java-api-report), ApiDiffPipeline (java-api-diff), UpgradeImpactPipeline (java-upgrade-impact).',
   'JarSourceResolver resolves GAV coordinates through Maven or extracts /app/*.jar from OCI images without a container runtime.',

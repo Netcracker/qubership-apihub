@@ -28,6 +28,7 @@ type RoleService interface {
 	FilterVersionsByPublisherReadAccess(ctx context.Context, publisherId string, keys []entity.PublishedVersionKeyEntity) (accessible []entity.PublishedVersionKeyEntity, hiddenCount int, err error)
 	GetPermissionsForReadScope(ctx context.Context, scope view.PackageReadScope) ([]string, error)
 	GetWorkspacePackageVisibilityRoots(ctx context.Context, workspaceId string) ([]string, error)
+	GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error)
 	GetUserPackagePromoteStatuses(ctx context.Context, packageIds []string, userId string) (*view.AvailablePackagePromoteStatuses, error)
 	GetAvailableVersionPublishStatuses(ctx context.Context, packageId string) ([]string, error)
 	HasRequiredPermissions(ctx context.Context, packageId string, requiredPermissions ...view.RolePermission) (bool, error)
@@ -766,6 +767,33 @@ func (r roleServiceImpl) GetWorkspacePackageVisibilityRoots(ctx context.Context,
 		}
 	}
 	return utils.CompressVisibleRoots(readableIds), nil
+}
+
+func (r roleServiceImpl) GetCallerPackageVisibilityRoots(ctx context.Context) (view.CallerPackageVisibility, error) {
+	if secctx.IsSysadm(ctx) {
+		return view.CallerPackageVisibility{Unrestricted: true, Roots: []string{}}, nil
+	}
+	if apikeyPackageId := secctx.GetApiKeyPackageId(ctx); apikeyPackageId != "" {
+		permissions, err := r.roleRepository.GetPermissionsForRoles(ctx, secctx.GetApiKeyRoles(ctx))
+		if err != nil {
+			return view.CallerPackageVisibility{}, err
+		}
+		if !utils.SliceContains(permissions, string(view.ReadPermission)) {
+			return view.CallerPackageVisibility{Roots: []string{}}, nil
+		}
+		if apikeyPackageId == view.AllPackagesApikeyScope {
+			return view.CallerPackageVisibility{Unrestricted: true, Roots: []string{}}, nil
+		}
+		return view.CallerPackageVisibility{Roots: []string{apikeyPackageId}}, nil
+	}
+	if secctx.GetUserId(ctx) == "" {
+		return view.CallerPackageVisibility{Roots: []string{}}, nil
+	}
+	ids, err := r.roleRepository.GetReadablePackageIds(ctx, secctx.GetUserId(ctx))
+	if err != nil {
+		return view.CallerPackageVisibility{}, err
+	}
+	return view.CallerPackageVisibility{Roots: utils.CompressVisibleRoots(ids)}, nil
 }
 
 func (r roleServiceImpl) resolveVisibilityPrincipal(ctx context.Context, workspaceId string) (entity.VisibilityPrincipal, error) {

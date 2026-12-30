@@ -30,6 +30,10 @@ type Users struct {
 	Users []User `json:"users"`
 }
 
+type ResolveUsersByEmailsReq struct {
+	Emails []string `json:"emails"`
+}
+
 type LdapUsers struct {
 	Users []LdapUser
 }

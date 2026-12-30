@@ -16,7 +16,8 @@ public final class WorkerMain {
 
     public static void main(String[] args) throws Exception {
         WorkerConfig config = WorkerConfig.fromEnvironment();
-        log.info("Starting java-task-consumer builderId={} backend={}", config.builderId(), config.backendAddress());
+        log.info("Starting java-task-consumer builderId={} version={} backend={}",
+                config.builderId(), config.workerVersion(), config.backendAddress());
 
         HealthServer healthServer = new HealthServer(config.healthPort());
         healthServer.start();

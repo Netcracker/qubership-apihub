@@ -1,0 +1,3723 @@
+{
+  "info": {
+    "name": "Libraries and dashboards in the catalog",
+    "description": "Run against a test installation with Portal, libraries-backend, the Java worker, and Maven Central. Use a fresh database or ensure commons-lang:commons-lang is free. The final folder deletes the test data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{at-api-key}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code === 202) {",
+          "    pm.test('The build is queued', function () {",
+          "        const {buildId} = pm.response.json();",
+          "        pm.expect(buildId).to.be.a('string').and.not.empty;",
+          "        pm.environment.set('catalogBuild', buildId);",
+          "        pm.environment.set('catalogDeadline', Date.now() + 180000);",
+          "    });",
+          "}",
+          "if (pm.request.url.getPath().endsWith('/status') && pm.response.code === 200) {",
+          "    pm.test('The worker reports the expected build status', function () {",
+          "        const result = pm.response.json();",
+          "        pm.expect(result.buildId).to.equal(pm.environment.get('catalogBuild'));",
+          "        if (['none', 'running'].includes(result.status)) {",
+          "            pm.expect(Date.now(), 'Build timed out').to.be.below(Number(pm.environment.get('catalogDeadline')));",
+          "            pm.execution.setNextRequest(pm.info.requestId);",
+          "            setTimeout(function () {}, 500);",
+          "            return;",
+          "        }",
+          "        const expected = pm.info.requestName === 'Wait for malformed jdeps' ? 'error' : 'complete';",
+          "        pm.expect(result.status, result.message).to.equal(expected);",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Create a workspace and catalog items",
+      "item": [
+        {
+          "name": "Create a test workspace",
+          "request": {
+            "method": "POST",
+            "url": "{{SERVER_HOST}}/api/v2/packages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"workspace\",\n  \"alias\": \"{{catalogWorkspace}}\",\n  \"name\": \"Catalog {{catalogWorkspace}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('catalogWorkspace', 'c' + pm.variables.replaceIn('{{$guid}}').slice(0, 8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create a test workspace\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.packageId).to.equal(pm.environment.get('catalogWorkspace'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Track Commons Lang",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"commons\",\n  \"name\": \"Apache Commons Lang\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"language\": \"java\",\n  \"repository\": \"{{LIBRARIES_REPOSITORY}}\",\n  \"coordinates\": {\n    \"groupId\": \"commons-lang\",\n    \"artifactId\": \"commons-lang\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Track Commons Lang\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.libraryId).to.equal(pm.environment.get('catalogWorkspace') + '.commons');",
+                  "    pm.environment.set('catalogLibrary', data.libraryId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Orders Service",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"orders\",\n  \"name\": \"Orders Service\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Orders Service\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.orders');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogOrders', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a dashboard with an existing library ID",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"commons\",\n  \"name\": \"Duplicate\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a dashboard with an existing library ID\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide the dashboard from library operations",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Hide the dashboard from library operations\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide the library from dashboard operations",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Hide the library from dashboard operations\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an unknown item kind",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?kind=package"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject an unknown item kind\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Return both item kinds",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?parentPackageId={{catalogWorkspace}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Return both item kinds\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items).to.have.length(2);",
+                  "    const library = data.items.find(x => x.kind === 'library');",
+                  "    pm.expect(library.catalogItemId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "    pm.expect(library.coordinates.artifactId).to.equal('commons-lang');",
+                  "    const dashboard = data.items.find(x => x.kind === 'dashboard');",
+                  "    pm.expect(dashboard.catalogItemId).to.equal(pm.environment.get('catalogOrders'));",
+                  "    pm.expect(dashboard).not.to.have.property('coordinates');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exclude dashboards from library filters",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?parentPackageId={{catalogWorkspace}}&language=java&repository={{LIBRARIES_REPOSITORY}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Exclude dashboards from library filters\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items.map(x => x.catalogItemId)).to.deep.equal([pm.environment.get('catalogLibrary')]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paginate after filtering",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?parentPackageId={{catalogWorkspace}}&limit=1&page=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Paginate after filtering\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items).to.have.length(1);",
+                  "    pm.expect(data.items[0].parentPackageId).to.equal(pm.environment.get('catalogWorkspace'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search for a dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/search?workspace={{catalogWorkspace}}&textFilter=orders&kind=dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search for a dashboard\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items.map(x => x.catalogItemId)).to.deep.equal([pm.environment.get('catalogOrders')]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search for a library",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/search?workspace={{catalogWorkspace}}&textFilter=commons-lang&kind=library"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search for a library\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items.map(x => x.catalogItemId)).to.deep.equal([pm.environment.get('catalogLibrary')]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Shared favorites, roles, membership, and activity",
+      "item": [
+        {
+          "name": "Favorite the library",
+          "request": {
+            "method": "PUT",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/favorites/{{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Favorite the library\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List roles for the library",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/availableRoles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List roles for the library\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.roles.map(x => x.roleId)).to.include('viewer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a viewer to the library",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/members",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emails\": [\n    \"{{User_email}}\"\n  ],\n  \"roleIds\": [\n    \"viewer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Add a viewer to the library\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    const member = data.members.find(x => x.user.email.toLowerCase() === pm.environment.get('User_email').toLowerCase());",
+                  "    pm.expect(member.roles.map(x => x.roleId)).to.include('viewer');",
+                  "    pm.environment.set('catalogMember', encodeURIComponent(member.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grant editor on the library",
+          "request": {
+            "method": "PATCH",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/members/{{catalogMember}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": \"editor\",\n  \"action\": \"add\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Grant editor on the library\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List members of the library",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/members"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List members of the library\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const userId = decodeURIComponent(pm.environment.get('catalogMember'));",
+                  "    const member = data.members.find(x => x.user.id === userId);",
+                  "    pm.expect(member.roles.map(x => x.roleId)).to.include.members(['viewer', 'editor']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the direct member from the library",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/members/{{catalogMember}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Remove the direct member from the library\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read activity for the library",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogLibrary}}/activity"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read activity for the library\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.events.map(x => x.eventType)).to.include('create_library');",
+                  "    pm.expect(data.events.every(x => x.catalogItemId === pm.environment.get('catalogLibrary') && x.kind === 'library')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Favorite the dashboard",
+          "request": {
+            "method": "PUT",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/favorites/{{catalogOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Favorite the dashboard\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List roles for the dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/availableRoles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List roles for the dashboard\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.roles.map(x => x.roleId)).to.include('viewer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a viewer to the dashboard",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/members",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emails\": [\n    \"{{User_email}}\"\n  ],\n  \"roleIds\": [\n    \"viewer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Add a viewer to the dashboard\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    const member = data.members.find(x => x.user.email.toLowerCase() === pm.environment.get('User_email').toLowerCase());",
+                  "    pm.expect(member.roles.map(x => x.roleId)).to.include('viewer');",
+                  "    pm.environment.set('catalogMember', encodeURIComponent(member.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grant editor on the dashboard",
+          "request": {
+            "method": "PATCH",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/members/{{catalogMember}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": \"editor\",\n  \"action\": \"add\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Grant editor on the dashboard\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List members of the dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/members"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List members of the dashboard\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const userId = decodeURIComponent(pm.environment.get('catalogMember'));",
+                  "    const member = data.members.find(x => x.user.id === userId);",
+                  "    pm.expect(member.roles.map(x => x.roleId)).to.include.members(['viewer', 'editor']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the direct member from the dashboard",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/members/{{catalogMember}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Remove the direct member from the dashboard\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read activity for the dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/{{catalogOrders}}/activity"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read activity for the dashboard\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.events.map(x => x.eventType)).to.include('create_dashboard');",
+                  "    pm.expect(data.events.every(x => x.catalogItemId === pm.environment.get('catalogOrders') && x.kind === 'dashboard')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List only favorite dashboards",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/favorites?kind=dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List only favorite dashboards\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items.map(x => x.catalogItemId)).to.include(pm.environment.get('catalogOrders'));",
+                  "    pm.expect(data.items.every(x => x.kind === 'dashboard' && x.isFavorite)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter favorites of both kinds",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?parentPackageId={{catalogWorkspace}}&onlyFavorite=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Filter favorites of both kinds\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.items.map(x => x.kind)).to.have.members(['library', 'dashboard']);",
+                  "    pm.expect(data.items.every(x => x.isFavorite)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read global activity for favorites",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/activity?onlyFavorite=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read global activity for favorites\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.events.map(x => x.catalogItemId)).to.include.members([pm.environment.get('catalogOrders'), pm.environment.get('catalogLibrary')]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Import library versions",
+      "item": [
+        {
+          "name": "Import Commons Lang 2.4",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.4\",\n  \"status\": \"release\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Import Commons Lang 2.4\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for import Commons Lang 2.4",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for import Commons Lang 2.4\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('import');",
+                  "    pm.expect(data.libraryId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Import Commons Lang 2.5",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.5\",\n  \"status\": \"release\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Import Commons Lang 2.5\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for import Commons Lang 2.5",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for import Commons Lang 2.5\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('import');",
+                  "    pm.expect(data.libraryId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Import Commons Lang 2.6",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.6\",\n  \"status\": \"release\",\n  \"previousVersion\": \"2.5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Import Commons Lang 2.6\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for import Commons Lang 2.6",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for import Commons Lang 2.6\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('import');",
+                  "    pm.expect(data.libraryId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search imported classes",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/search/classes?workspace={{catalogWorkspace}}&textFilter=StringUtils&version=2.6&libraryId={{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search imported classes\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes.map(x => x.classId)).to.include('org.apache.commons.lang.StringUtils');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the configured full comparison",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions/2.6/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read the configured full comparison\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.previousVersion).to.equal('2.5');",
+                  "    pm.environment.set('catalogOriginalComparison', data.comparisonId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check the missing comparison before publication",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions/2.6/changes/summary?previousVersion=2.4"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check the missing comparison before publication\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Publish and compare dashboard revisions",
+      "item": [
+        {
+          "name": "Publish the source",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ],\n  \"jdeps\": \"   com.example.OrderService -> org.apache.commons.lang.StringUtils commons-lang-2.4.jar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Publish the source\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for publish the source",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for publish the source\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogOrders'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No comparison without a predecessor",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/1.0/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No comparison without a predecessor\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the original jdeps report",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/1.0@1/jdeps"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Get the original jdeps report\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.jdeps).to.equal('   com.example.OrderService -> org.apache.commons.lang.StringUtils commons-lang-2.4.jar');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Return only the used class by default",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/1.0/classes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Return only the used class by default\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes).to.have.length(1);",
+                  "    pm.expect(data.classes[0].classId).to.equal('org.apache.commons.lang.StringUtils');",
+                  "    pm.expect(data.classes[0].usedBy).to.deep.equal(['com.example.OrderService']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the complete linked inventory",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/1.0/classes?usedOnly=false"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List the complete linked inventory\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes.length).to.be.above(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get linked class details",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/1.0/classes/org.apache.commons.lang.StringUtils"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Get linked class details\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes[0].methods).to.be.a('array').and.not.empty;",
+                  "    pm.expect(data.classes[0].libraryId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish the target",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ],\n  \"previousVersion\": \"1.0\",\n  \"jdeps\": \"   com.example.OrderService -> java.util.List java.base\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Publish the target\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for publish the target",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for publish the target\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogOrders'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve the predecessor to an exact revision",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Resolve the predecessor to an exact revision\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.version).to.equal('2.0@1');",
+                  "    pm.expect(data.previousVersion).to.equal('1.0@1');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An unrelated report selects no classes",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0/classes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"An unrelated report selects no classes\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes).to.deep.equal([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Use source usage for upgrades",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0/changes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Use source usage for upgrades\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes.map(x => x.classId)).to.deep.equal(['org.apache.commons.lang.StringUtils']);",
+                  "    pm.expect(data.classes[0].usedBy).to.include('com.example.OrderService');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Count the filtered comparison",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Count the filtered comparison\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const count = Object.values(data.changeCounts).reduce((a, b) => a + b, 0);",
+                  "    pm.expect(count).to.be.above(0);",
+                  "    pm.environment.set('catalogFilteredCount', count);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read detailed class changes",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0/classes/org.apache.commons.lang.StringUtils/changes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read detailed class changes\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.changes.length).to.be.above(0);",
+                  "    pm.expect(data.changes.every(x => x.usedBy.includes('com.example.OrderService'))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cache the full library comparison",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions/2.6/changes/summary?previousVersion=2.4"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cache the full library comparison\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const count = Object.values(data.changeCounts).reduce((a, b) => a + b, 0);",
+                  "    pm.expect(data.previousVersion).to.equal('2.4');",
+                  "    pm.expect(count).to.be.above(Number(pm.environment.get('catalogFilteredCount')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preserve the configured library predecessor",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}/versions/2.6/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Preserve the configured library predecessor\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.previousVersion).to.equal('2.5');",
+                  "    pm.expect(data.comparisonId).to.equal(pm.environment.get('catalogOriginalComparison'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Verify nested references and pinning",
+      "item": [
+        {
+          "name": "Create Application",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"application\",\n  \"name\": \"Application\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Application\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.application');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogApp', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pin the source service",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogOrders}}\",\n      \"version\": \"1.0\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pin the source service\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for pin the source service",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for pin the source service\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogApp'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pin a service and a direct library",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogOrders}}\",\n      \"version\": \"2.0\"\n    },\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ],\n  \"previousVersion\": \"1.0\",\n  \"jdeps\": \"   com.example.OrderService -> java.util.List java.base\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pin a service and a direct library\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for pin a service and a direct library",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for pin a service and a direct library\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogApp'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Republish the target",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ],\n  \"previousVersion\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Republish the target\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for republish the target",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for republish the target\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogOrders'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve the latest revision",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Resolve the latest revision\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.version).to.equal('2.0@2');",
+                  "    pm.expect(data.revision).to.equal(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the latest revision per version",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions?status=release"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List the latest revision per version\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.versions.map(v => v.version)).to.have.members(['2.0@2', '1.0@1']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the revision history",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0/revisions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List the revision history\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.revisions.map(v => v.version)).to.deep.equal(['2.0@2', '2.0@1']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keep the original pinned child",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}/versions/2.0/references"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Keep the original pinned child\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const child = data.references.find(r => r.dashboardId === pm.environment.get('catalogOrders'));",
+                  "    pm.expect(child.version).to.equal('2.0@1');",
+                  "    pm.expect(child.references[0].version).to.equal('2.6');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Do not apply parent usage to a child",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}/versions/2.0/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Do not apply parent usage to a child\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const count = Object.values(data.changeCounts).reduce((a, b) => a + b, 0);",
+                  "    pm.expect(count).to.equal(Number(pm.environment.get('catalogFilteredCount')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Break down changes by service",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}/versions/2.0/changes/references"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Break down changes by service\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const child = data.references.find(r => r.dashboardId === pm.environment.get('catalogOrders'));",
+                  "    pm.expect(child.dashboardVersion).to.equal('2.0@1');",
+                  "    pm.expect(child.previousDashboardVersion).to.equal('1.0@1');",
+                  "    pm.expect(child.paths).to.have.length(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Include exact versions in last release details",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog?parentPackageId={{catalogWorkspace}}&lastReleaseVersionDetails=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Include exact versions in last release details\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const version = alias => data.items.find(x => x.alias === alias).lastReleaseVersionDetails.version;",
+                  "    pm.expect(version('orders')).to.equal('2.0@2');",
+                  "    pm.expect(version('commons')).to.equal('2.6');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Check access across workspaces",
+      "item": [
+        {
+          "name": "Create a separate workspace",
+          "request": {
+            "method": "POST",
+            "url": "{{SERVER_HOST}}/api/v2/packages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"workspace\",\n  \"alias\": \"{{catalogWorkspace}}t\",\n  \"name\": \"Team {{catalogWorkspace}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create a separate workspace\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.environment.set('catalogTeamWorkspace', data.packageId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Team",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"team\",\n  \"name\": \"Team\",\n  \"parentPackageId\": \"{{catalogTeamWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Team\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogTeamWorkspace') + '.team');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogTeam', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reference a service in another workspace",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogTeam}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogOrders}}\",\n      \"version\": \"1.0\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reference a service in another workspace\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for reference a service in another workspace",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for reference a service in another workspace\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogTeam'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a viewer key for the second workspace",
+          "request": {
+            "method": "POST",
+            "url": "{{SERVER_HOST}}/api/v4/packages/{{catalogTeamWorkspace}}/apiKeys",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"viewer-{{catalogWorkspace}}\",\n  \"roles\": [\n    \"viewer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create a viewer key for the second workspace\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.roles).to.deep.equal(['viewer']);",
+                  "    pm.environment.set('catalogViewerId', data.id);",
+                  "    pm.environment.set('catalogViewer', data.apiKey);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read dashboard metadata with a scoped key",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogTeam}}",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{catalogViewer}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read dashboard metadata with a scoped key\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.permissions).to.include('read');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide dependencies outside the key scope",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogTeam}}/versions/1.0/classes",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{catalogViewer}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Hide dependencies outside the key scope\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject publication by a viewer",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogTeam}}/publish",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{catalogViewer}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject publication by a viewer\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke the viewer key",
+          "request": {
+            "method": "DELETE",
+            "url": "{{SERVER_HOST}}/api/v2/packages/{{catalogTeamWorkspace}}/apiKeys/{{catalogViewerId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Revoke the viewer key\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "    pm.environment.unset('catalogViewer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Reject invalid publications and deletions",
+      "item": [
+        {
+          "name": "Reject duplicate direct references",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    },\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject duplicate direct references\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a cycle through another dashboard",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogApp}}\",\n      \"version\": \"1.0\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a cycle through another dashboard\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protect a referenced library",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Protect a referenced library\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protect a referenced dashboard",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Protect a referenced dashboard\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protect a referenced revision",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/2.0@1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Protect a referenced revision\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed jdeps",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ],\n  \"jdeps\": \"malformed report\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Malformed jdeps\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for malformed jdeps",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for malformed jdeps\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogOrders'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Do not publish partial data after a worker failure",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Do not publish partial data after a worker failure\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a missing library version",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"9.9\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a missing library version\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a missing dashboard revision",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogApp}}\",\n      \"version\": \"1.0@99\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a missing dashboard revision\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a library ID used as a dashboard ID",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a library ID used as a dashboard ID\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a dashboard ID used as a library ID",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogApp}}\",\n      \"version\": \"1.0\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a dashboard ID used as a library ID\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a reference with both kinds of ID",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\",\n      \"dashboardId\": \"{{catalogApp}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a reference with both kinds of ID\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a version without a reference ID",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"version\": \"2.4\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a version without a reference ID\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a missing predecessor",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"invalid\",\n  \"previousVersion\": \"9.9\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject a missing predecessor\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid references create no revision",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}/versions/invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid references create no revision\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Compare a shared service through two reference paths",
+      "item": [
+        {
+          "name": "Create Billing",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"billing\",\n  \"name\": \"Billing\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Billing\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.billing');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogBilling', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Cart",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"cart\",\n  \"name\": \"Cart\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Cart\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.cart');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogCart', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"checkout\",\n  \"name\": \"Checkout\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Checkout\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.checkout');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogCheckout', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Shop",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alias\": \"shop\",\n  \"name\": \"Shop\",\n  \"parentPackageId\": \"{{catalogWorkspace}}\",\n  \"defaultRole\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create Shop\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogWorkspace') + '.shop');",
+                  "    pm.expect(data.isFavorite).to.be.false;",
+                  "    pm.environment.set('catalogShop', data.dashboardId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish Billing with a used class",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ],\n  \"jdeps\": \"   com.example.BillingService -> org.apache.commons.lang.StringUtils commons-lang-2.4.jar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Publish Billing with a used class\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for publish Billing with a used class",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for publish Billing with a used class\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogBilling'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish a different Billing baseline",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.5\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.5\"\n    }\n  ],\n  \"jdeps\": \"   com.example.OrderService -> java.util.List java.base\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Publish a different Billing baseline\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for publish a different Billing baseline",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for publish a different Billing baseline\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogBilling'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare Billing against its own baseline",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ],\n  \"previousVersion\": \"1.5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compare Billing against its own baseline\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for compare Billing against its own baseline",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for compare Billing against its own baseline\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogBilling'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Billing baseline has no matching usage",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}/versions/2.0@1/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The Billing baseline has no matching usage\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.previousVersion).to.equal('1.5@1');",
+                  "    pm.expect(Object.values(data.changeCounts).every(n => n === 0)).to.be.true;",
+                  "    pm.environment.set('catalogBillingComparison', data.comparisonId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Link Cart to Billing and Commons Lang",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCart}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogBilling}}\",\n      \"version\": \"1.0@1\"\n    },\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.4\"\n    }\n  ],\n  \"jdeps\": \"   com.example.CartService -> org.apache.commons.lang.StringUtils commons-lang-2.4.jar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Link Cart to Billing and Commons Lang\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for link Cart to Billing and Commons Lang",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for link Cart to Billing and Commons Lang\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogCart'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upgrade both Cart dependencies",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCart}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogBilling}}\",\n      \"version\": \"2.0@1\"\n    },\n    {\n      \"libraryId\": \"{{catalogLibrary}}\",\n      \"version\": \"2.6\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Upgrade both Cart dependencies\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for upgrade both Cart dependencies",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for upgrade both Cart dependencies\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogCart'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Link Checkout to Billing",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCheckout}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogBilling}}\",\n      \"version\": \"1.0@1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Link Checkout to Billing\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for link Checkout to Billing",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for link Checkout to Billing\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogCheckout'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upgrade Checkout to the same Billing revision",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCheckout}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogBilling}}\",\n      \"version\": \"2.0@1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Upgrade Checkout to the same Billing revision\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for upgrade Checkout to the same Billing revision",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for upgrade Checkout to the same Billing revision\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogCheckout'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Link Shop to Cart and Checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogShop}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogCart}}\",\n      \"version\": \"1.0@1\"\n    },\n    {\n      \"dashboardId\": \"{{catalogCheckout}}\",\n      \"version\": \"1.0@1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Link Shop to Cart and Checkout\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for link Shop to Cart and Checkout",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for link Shop to Cart and Checkout\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogShop'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare Shop using the pinned Billing pair",
+          "request": {
+            "method": "POST",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogShop}}/publish",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"2.0\",\n  \"status\": \"release\",\n  \"references\": [\n    {\n      \"dashboardId\": \"{{catalogCart}}\",\n      \"version\": \"2.0@1\"\n    },\n    {\n      \"dashboardId\": \"{{catalogCheckout}}\",\n      \"version\": \"2.0@1\"\n    }\n  ],\n  \"previousVersion\": \"1.0@1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compare Shop using the pinned Billing pair\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for compare Shop using the pinned Billing pair",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/builds/{{catalogBuild}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wait for compare Shop using the pinned Billing pair\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.buildType).to.equal('publish-dashboard');",
+                  "    pm.expect(data.dashboardId).to.equal(pm.environment.get('catalogShop'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Count the same upgrade once for each affected service",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogShop}}/versions/2.0@1/changes/references"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Count the same upgrade once for each affected service\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    const billing = pm.environment.get('catalogBilling');",
+                  "    const cart = pm.environment.get('catalogCart');",
+                  "    const checkout = pm.environment.get('catalogCheckout');",
+                  "    const shop = pm.environment.get('catalogShop');",
+                  "    pm.expect(data.references.map(x => x.dashboardId)).to.have.members([cart, billing]);",
+                  "    const shared = data.references.find(x => x.dashboardId === billing);",
+                  "    const direct = data.references.find(x => x.dashboardId === cart);",
+                  "    pm.expect(shared.paths).to.have.deep.members([[shop, cart, billing], [shop, checkout, billing]]);",
+                  "    pm.expect(direct.paths).to.deep.equal([[shop, cart]]);",
+                  "    for (const ref of data.references) {",
+                  "        pm.expect(ref.libraryId).to.equal(pm.environment.get('catalogLibrary'));",
+                  "        pm.expect(ref.previousDashboardVersion).to.equal('1.0@1');",
+                  "        pm.expect(ref.dashboardVersion).to.equal('2.0@1');",
+                  "        pm.expect(ref.previousVersion).to.equal('2.4');",
+                  "        pm.expect(ref.version).to.equal('2.6');",
+                  "    }",
+                  "    pm.expect(shared.changeCounts).to.deep.equal(direct.changeCounts);",
+                  "    pm.expect(shared.changeTypeCounts).to.deep.equal(direct.changeTypeCounts);",
+                  "    pm.expect(Object.values(shared.changeCounts).some(n => n > 0)).to.be.true;",
+                  "    for (const field of ['changeCounts', 'changeTypeCounts']) {",
+                  "        for (const [key, count] of Object.entries(shared[field])) {",
+                  "            pm.expect(data.comparison[field][key]).to.equal(count * 2);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Keep each consumer and both paths to the shared class",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogShop}}/versions/2.0@1/changes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Keep each consumer and both paths to the shared class\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.classes).to.have.length(2);",
+                  "    pm.expect(data.classes.every(x => x.classId === 'org.apache.commons.lang.StringUtils')).to.be.true;",
+                  "    const billing = data.classes.find(x => x.dashboardId === pm.environment.get('catalogBilling'));",
+                  "    const cart = data.classes.find(x => x.dashboardId === pm.environment.get('catalogCart'));",
+                  "    pm.expect(billing.usedBy).to.deep.equal(['com.example.BillingService']);",
+                  "    pm.expect(cart.usedBy).to.deep.equal(['com.example.CartService']);",
+                  "    pm.expect(billing.paths).to.have.length(2);",
+                  "    pm.expect(cart.paths).to.have.length(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preserve the original Billing comparison",
+          "request": {
+            "method": "GET",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}/versions/2.0@1/changes/summary"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Preserve the original Billing comparison\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.previousVersion).to.equal('1.5@1');",
+                  "    pm.expect(data.comparisonId).to.equal(pm.environment.get('catalogBillingComparison'));",
+                  "    pm.expect(Object.values(data.changeCounts).every(n => n === 0)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Shop",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogShop}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Shop\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Cart",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCart}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Cart\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Checkout",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogCheckout}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Checkout\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Billing",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogBilling}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Billing\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Clean up the test data",
+      "item": [
+        {
+          "name": "Unfavorite the library",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/favorites/{{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unfavorite the library\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unfavorite the dashboard",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/catalog/favorites/{{catalogOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unfavorite the dashboard\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Team",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogTeam}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Team\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Application",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogApp}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Application\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Orders",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/dashboards/{{catalogOrders}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Orders\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Commons Lang",
+          "request": {
+            "method": "DELETE",
+            "url": "{{LIBRARIES_HOST}}/api/v1/libraries/{{catalogLibrary}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete Commons Lang\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the team workspace",
+          "request": {
+            "method": "DELETE",
+            "url": "{{SERVER_HOST}}/api/v2/packages/{{catalogTeamWorkspace}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete the team workspace\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the test workspace",
+          "request": {
+            "method": "DELETE",
+            "url": "{{SERVER_HOST}}/api/v2/packages/{{catalogWorkspace}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete the test workspace\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

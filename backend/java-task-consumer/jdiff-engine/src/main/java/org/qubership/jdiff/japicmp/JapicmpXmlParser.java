@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -30,12 +31,20 @@ public final class JapicmpXmlParser {
     /**
      * Parses the japicmp XML report at {@code xmlFile}.
      *
-     * @param xmlFile         path to the japicmp XML report
+     * @param xmlFile          path to the japicmp XML report
      * @param includeUnchanged whether to emit entries for elements whose {@code changeStatus} is
      *                         {@code UNCHANGED} and that carry no compatibility changes of their own
      * @return the parsed result
      */
     public static JapicmpResult parse(Path xmlFile, boolean includeUnchanged) {
+        return parse(xmlFile, includeUnchanged, null);
+    }
+
+    /**
+     * Parses the japicmp XML report and, when {@code newJar} is set, fills {@code enumConstant} from
+     * {@code ACC_ENUM} in that jar's class files.
+     */
+    public static JapicmpResult parse(Path xmlFile, boolean includeUnchanged, Path newJar) {
         Document document = loadDocument(xmlFile);
         Element root = document.getDocumentElement();
 
@@ -44,13 +53,40 @@ public final class JapicmpXmlParser {
         String semverVerdict = mapSemver(attr(root, "semanticVersioning"));
 
         List<ApiChange> changes = new ArrayList<>();
+        java.util.Set<String> nonApiClasses = new java.util.HashSet<>();
+        if (newJar != null) {
+            nonApiClasses.addAll(NonApiClassIndex.fromJar(newJar));
+        }
         Element classesEl = firstChild(root, "classes");
         if (classesEl != null) {
             for (Element classEl : childElements(classesEl, "class")) {
                 processClass(classEl, includeUnchanged, changes);
             }
         }
+        if (newJar != null) {
+            EnumConstantIndex enumConstants = EnumConstantIndex.fromJar(newJar);
+            for (int i = 0; i < changes.size(); i++) {
+                ApiChange change = changes.get(i);
+                if (!"FIELD".equals(change.elementType()) || change.name() == null) {
+                    continue;
+                }
+                changes.set(i, change.withEnumConstant(enumConstants.isEnumConstant(change.className(), change.name())));
+            }
+        }
+        changes.removeIf(change -> nonApiClasses.contains(change.className()));
         return new JapicmpResult(oldVersion, newVersion, semverVerdict, changes);
+    }
+
+    /** Parses a comparison report and filters local/anonymous classes found in either jar. */
+    public static JapicmpResult parse(Path xmlFile, boolean includeUnchanged, Path oldJar, Path newJar) {
+        JapicmpResult result = parse(xmlFile, includeUnchanged, newJar);
+        if (oldJar == null) {
+            return result;
+        }
+        java.util.Set<String> nonApiClasses = new java.util.HashSet<>(NonApiClassIndex.fromJar(oldJar));
+        nonApiClasses.addAll(NonApiClassIndex.fromJar(newJar));
+        return new JapicmpResult(result.oldVersion(), result.newVersion(), result.semverVerdict(),
+                result.changes().stream().filter(change -> !nonApiClasses.contains(change.className())).toList());
     }
 
     private static void processClass(Element classEl, boolean includeUnchanged, List<ApiChange> changes) {
@@ -58,13 +94,18 @@ public final class JapicmpXmlParser {
         String status = attr(classEl, "changeStatus");
         Boolean binaryCompatible = parseBool(attr(classEl, "binaryCompatible"));
         Boolean sourceCompatible = parseBool(attr(classEl, "sourceCompatible"));
-        String elementType = classElementType(classEl);
+        String classKind = classElementType(classEl);
         List<String> changeTypes = readCompatibilityChanges(classEl);
 
         if (shouldEmit(status, changeTypes, includeUnchanged)) {
             String details = JapicmpDetailsExtractor.extractClassDetails(classEl);
-            changes.add(buildChange(className, elementType, null, status, changeTypes, details, binaryCompatible,
-                    sourceCompatible));
+            List<String> modifiers = readModifiers(classEl, classKind, true);
+            Boolean deprecated = hasDeprecatedAnnotation(classEl);
+            String superclass = readSuperclass(classEl, classKind);
+            List<String> interfaces = readInterfaces(classEl);
+            changes.add(buildChange(className, classKind, classKind, null, status, changeTypes, details,
+                    binaryCompatible, sourceCompatible, modifiers, deprecated, superclass, interfaces, null, null,
+                    null));
         }
 
         for (Node child = classEl.getFirstChild(); child != null; child = child.getNextSibling()) {
@@ -72,10 +113,12 @@ public final class JapicmpXmlParser {
                 continue;
             }
             switch (childEl.getTagName()) {
-                case "constructors" ->
-                        processMembers(childEl, "constructor", className, "CONSTRUCTOR", includeUnchanged, changes);
-                case "fields" -> processMembers(childEl, "field", className, "FIELD", includeUnchanged, changes);
-                case "methods" -> processMembers(childEl, "method", className, "METHOD", includeUnchanged, changes);
+                case "constructors" -> processMembers(childEl, "constructor", className, classKind, "CONSTRUCTOR",
+                        includeUnchanged, changes);
+                case "fields" -> processMembers(childEl, "field", className, classKind, "FIELD", includeUnchanged,
+                        changes);
+                case "methods" -> processMembers(childEl, "method", className, classKind, "METHOD", includeUnchanged,
+                        changes);
                 default -> {
                     // other class children (annotations, attributes, classType, ...) are not member containers
                 }
@@ -83,8 +126,8 @@ public final class JapicmpXmlParser {
         }
     }
 
-    private static void processMembers(Element containerEl, String tag, String className, String elementType,
-            boolean includeUnchanged, List<ApiChange> changes) {
+    private static void processMembers(Element containerEl, String tag, String className, String classKind,
+            String elementType, boolean includeUnchanged, List<ApiChange> changes) {
         for (Element memberEl : childElements(containerEl, tag)) {
             String status = attr(memberEl, "changeStatus");
             List<String> changeTypes = readCompatibilityChanges(memberEl);
@@ -95,8 +138,13 @@ public final class JapicmpXmlParser {
             Boolean sourceCompatible = parseBool(attr(memberEl, "sourceCompatible"));
             String member = buildMemberSignature(memberEl, tag);
             String details = JapicmpDetailsExtractor.extractMemberDetails(memberEl, tag);
-            changes.add(buildChange(className, elementType, member, status, changeTypes, details, binaryCompatible,
-                    sourceCompatible));
+            String name = attr(memberEl, "name");
+            String type = "field".equals(tag) ? newOrOld(firstChild(memberEl, "type")) : null;
+            List<String> modifiers = readModifiers(memberEl, classKind, false);
+            Boolean deprecated = hasDeprecatedAnnotation(memberEl);
+            Boolean enumConstant = "field".equals(tag) ? Boolean.FALSE : null;
+            changes.add(buildChange(className, elementType, classKind, member, status, changeTypes, details,
+                    binaryCompatible, sourceCompatible, modifiers, deprecated, null, null, name, type, enumConstant));
         }
     }
 
@@ -104,8 +152,10 @@ public final class JapicmpXmlParser {
         return !"UNCHANGED".equals(status) || !changeTypes.isEmpty() || includeUnchanged;
     }
 
-    private static ApiChange buildChange(String className, String elementType, String member, String status,
-            List<String> changeTypes, String details, Boolean binaryCompatible, Boolean sourceCompatible) {
+    private static ApiChange buildChange(String className, String elementType, String classKind, String member,
+            String status, List<String> changeTypes, String details, Boolean binaryCompatible,
+            Boolean sourceCompatible, List<String> modifiers, Boolean deprecated, String superclass,
+            List<String> interfaces, String name, String type, Boolean enumConstant) {
         boolean breaking = !(Boolean.TRUE.equals(binaryCompatible) && Boolean.TRUE.equals(sourceCompatible));
         String semver;
         if (breaking) {
@@ -117,8 +167,134 @@ public final class JapicmpXmlParser {
         } else {
             semver = "PATCH";
         }
-        return new ApiChange(className, elementType, member, status, changeTypes, details, binaryCompatible,
-                sourceCompatible, breaking, semver, null);
+        return new ApiChange(className, elementType, classKind, member, status, changeTypes, details,
+                binaryCompatible, sourceCompatible, breaking, semver, null, modifiers, deprecated, superclass,
+                interfaces, name, type, enumConstant);
+    }
+
+    private static List<String> readModifiers(Element el, String classKind, boolean classLevel) {
+        Element modifiersEl = firstChild(el, "modifiers");
+        if (modifiersEl == null) {
+            return List.of();
+        }
+        boolean isPublic = false;
+        boolean isProtected = false;
+        boolean isAbstract = false;
+        boolean isStatic = false;
+        boolean isFinal = false;
+        boolean isSynchronized = false;
+        boolean isTransient = false;
+        boolean isVolatile = false;
+        for (Element modifier : childElements(modifiersEl, "modifier")) {
+            String value = newOrOldModifier(modifier);
+            if (value == null) {
+                continue;
+            }
+            switch (value) {
+                case "PUBLIC" -> isPublic = true;
+                case "PROTECTED" -> isProtected = true;
+                case "ABSTRACT" -> isAbstract = true;
+                case "STATIC" -> isStatic = true;
+                case "FINAL" -> isFinal = true;
+                case "SYNCHRONIZED" -> isSynchronized = true;
+                case "TRANSIENT" -> isTransient = true;
+                case "VOLATILE" -> isVolatile = true;
+                default -> {
+                    // NON_* and other japicmp flags are not part of the public API surface
+                }
+            }
+        }
+        List<String> modifiers = new ArrayList<>();
+        if (isPublic) {
+            modifiers.add("public");
+        } else if (isProtected) {
+            modifiers.add("protected");
+        }
+        if (isAbstract) {
+            modifiers.add("abstract");
+        }
+        if (isStatic) {
+            modifiers.add("static");
+        }
+        if (isFinal) {
+            modifiers.add("final");
+        }
+        if (!classLevel && "INTERFACE".equals(classKind) && !isAbstract && !isStatic) {
+            modifiers.add("default");
+        }
+        if (isSynchronized) {
+            modifiers.add("synchronized");
+        }
+        if (isTransient) {
+            modifiers.add("transient");
+        }
+        if (isVolatile) {
+            modifiers.add("volatile");
+        }
+        return List.copyOf(modifiers);
+    }
+
+    private static String newOrOldModifier(Element modifier) {
+        String newValue = attr(modifier, "newValue");
+        if (isPresent(newValue)) {
+            return newValue.toUpperCase(Locale.ROOT);
+        }
+        String oldValue = attr(modifier, "oldValue");
+        return isPresent(oldValue) ? oldValue.toUpperCase(Locale.ROOT) : null;
+    }
+
+    private static Boolean hasDeprecatedAnnotation(Element el) {
+        Element annotations = firstChild(el, "annotations");
+        if (annotations == null) {
+            return false;
+        }
+        for (Element annotation : childElements(annotations, "annotation")) {
+            String fqn = attr(annotation, "fullyQualifiedName");
+            if (!"java.lang.Deprecated".equals(fqn)) {
+                continue;
+            }
+            String status = attr(annotation, "changeStatus");
+            if (!"REMOVED".equals(status)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String readSuperclass(Element classEl, String classKind) {
+        if ("INTERFACE".equals(classKind) || "ANNOTATION".equals(classKind)) {
+            return null;
+        }
+        Element superclass = firstChild(classEl, "superclass");
+        if (superclass == null) {
+            return null;
+        }
+        String name = attr(superclass, "superclassNew");
+        if (!isPresent(name)) {
+            name = attr(superclass, "superclassOld");
+        }
+        if (!isPresent(name) || "java.lang.Object".equals(name)) {
+            return null;
+        }
+        return name;
+    }
+
+    private static List<String> readInterfaces(Element classEl) {
+        Element interfacesEl = firstChild(classEl, "interfaces");
+        if (interfacesEl == null) {
+            return List.of();
+        }
+        List<String> interfaces = new ArrayList<>();
+        for (Element iface : childElements(interfacesEl, "interface")) {
+            if ("REMOVED".equals(attr(iface, "changeStatus"))) {
+                continue;
+            }
+            String name = attr(iface, "fullyQualifiedName");
+            if (isPresent(name)) {
+                interfaces.add(name);
+            }
+        }
+        return List.copyOf(interfaces);
     }
 
     private static String classElementType(Element classEl) {

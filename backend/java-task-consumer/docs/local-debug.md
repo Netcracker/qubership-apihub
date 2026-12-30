@@ -50,7 +50,7 @@ The launch config forwards `${env:GHCR_TOKEN}` into the debug process.
 
 ## Outputs and tools
 
-- Reports: `java-task-consumer/target/jtc-debug/inbox/<publishId>/report.json`
+- Reports: `java-task-consumer/target/jtc-debug/inbox/<buildId>/report.json`
 - japicmp: `JDIFF_JAPICMP_JAR`, or `japicmp/japicmp-0.26.1-jar-with-dependencies.jar` (downloaded on
   first run)
 - Queue: `127.0.0.1:18080` (`DEBUG_QUEUE_PORT`)

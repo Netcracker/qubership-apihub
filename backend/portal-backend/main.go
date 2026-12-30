@@ -489,6 +489,7 @@ func main() {
 
 	r.HandleFunc("/api/v2/users/{userId}/profile/avatar", authenticator.NoSecure(userController.GetUserAvatar)).Methods(http.MethodGet) // Should not be secured! FE renders avatar as <img src='avatarUrl' and it couldn't include auth header
 	r.HandleFunc("/api/v2/users", authenticator.Secure(userController.GetUsers)).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/users/resolveByEmail", authenticator.Secure(userController.ResolveUsersByEmails)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/users/{userId}", authenticator.Secure(userController.GetUserById)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/users/{userId}/space", authenticator.Secure(userController.CreatePrivatePackageForUser)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/space", authenticator.SecureUser(userController.CreatePrivateUserPackage)).Methods(http.MethodPost)
@@ -561,6 +562,8 @@ func main() {
 	r.HandleFunc("/api/v2/permissions", authenticator.Secure(roleController.GetExistingPermissions)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/roles", authenticator.Secure(roleController.CreateRole)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/roles", authenticator.Secure(roleController.GetExistingRoles)).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/packages/visibilityRoots", authenticator.Secure(roleController.GetCallerPackageVisibilityRoots)).Methods(http.MethodGet)
+	r.HandleFunc("/api/internal/packages/{workspaceId}/visibilityRoots", authenticator.Secure(roleController.GetWorkspacePackageVisibilityRoots)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/roles/{roleId}", authenticator.Secure(roleController.UpdateRole)).Methods(http.MethodPatch)
 	r.HandleFunc("/api/v2/roles/{roleId}", authenticator.Secure(roleController.DeleteRole)).Methods(http.MethodDelete)
 	r.HandleFunc("/api/v2/roles/changeOrder", authenticator.Secure(roleController.SetRoleOrder)).Methods(http.MethodPost)

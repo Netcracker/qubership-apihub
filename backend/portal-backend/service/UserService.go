@@ -27,6 +27,7 @@ type UserService interface {
 	GetUsers(ctx context.Context, usersListReq view.UsersListReq) (*view.Users, error)
 	GetUsersIdMap(ctx context.Context, userIds []string) (map[string]view.User, error)
 	GetUsersEmailMap(ctx context.Context, emails []string) (map[string]view.User, error)
+	ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error)
 	GetUserFromDB(ctx context.Context, userId string) (*view.User, error)
 	GetUserByEmail(ctx context.Context, email string) (*view.User, error)
 	GetOrCreateUserForIntegration(ctx context.Context, user view.User, integration view.ExternalIntegration, providerId string) (*view.User, error)
@@ -303,6 +304,68 @@ func (u usersServiceImpl) GetUsersEmailMap(ctx context.Context, emails []string)
 		result[userEntity.Email] = *entity.MakeUserView(&userEntity)
 	}
 	return result, nil
+}
+
+func (u usersServiceImpl) ResolveUsersByEmails(ctx context.Context, emails []string) (*view.Users, error) {
+	normalizedEmails := make([]string, 0, len(emails))
+	seenEmails := make(map[string]struct{}, len(emails))
+	for _, email := range emails {
+		email = strings.ToLower(strings.TrimSpace(email))
+		if email == "" {
+			return nil, &exception.CustomError{
+				Status:  http.StatusBadRequest,
+				Code:    exception.EmptyParameter,
+				Message: exception.EmptyParameterMsg,
+				Params:  map[string]interface{}{"param": "email"},
+			}
+		}
+		if _, exists := seenEmails[email]; exists {
+			continue
+		}
+		seenEmails[email] = struct{}{}
+		normalizedEmails = append(normalizedEmails, email)
+	}
+
+	emailToUser, err := u.GetUsersEmailMap(ctx, append([]string(nil), normalizedEmails...))
+	if err != nil {
+		return nil, err
+	}
+	users := make([]view.User, 0, len(normalizedEmails))
+	for _, email := range normalizedEmails {
+		if user, exists := emailToUser[email]; exists {
+			users = append(users, user)
+			continue
+		}
+		ldapUsers, err := u.SearchUsersInLdap(ctx,
+			view.LdapSearchFilterReq{FilterToValue: map[string]string{view.Mail: email}, Limit: 1}, true)
+		if err != nil {
+			return nil, err
+		}
+		if ldapUsers == nil || len(ldapUsers.Users) == 0 {
+			return nil, &exception.CustomError{
+				Status:  http.StatusNotFound,
+				Code:    exception.UserByEmailNotFound,
+				Message: exception.UserByEmailNotFoundMsg,
+				Params:  map[string]interface{}{"email": email},
+			}
+		}
+		ldapUser := ldapUsers.Users[0]
+		if err := u.StoreUserAvatar(ctx, ldapUser.Id, ldapUser.Avatar); err != nil {
+			return nil, err
+		}
+		externalUser := view.User{
+			Id:        ldapUser.Id,
+			Name:      ldapUser.Name,
+			Email:     ldapUser.Email,
+			AvatarUrl: fmt.Sprintf("/api/v2/users/%s/profile/avatar", ldapUser.Id),
+		}
+		user, err := u.GetOrCreateUserForIntegration(ctx, externalUser, view.ExternalLdapIntegration, "")
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, *user)
+	}
+	return &view.Users{Users: users}, nil
 }
 
 func (u usersServiceImpl) GetUserFromDB(ctx context.Context, userId string) (*view.User, error) {

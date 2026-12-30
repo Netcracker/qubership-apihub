@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<japicmp oldVersion="1.0.0" newVersion="2.0.0" semanticVersioning="1.0.0">
+    <classes>
+        <class binaryCompatible="true" changeStatus="UNCHANGED" fullyQualifiedName="com.example.Color" sourceCompatible="true">
+            <annotations/>
+            <classType changeStatus="UNCHANGED" newType="CLASS" oldType="CLASS"/>
+            <compatibilityChanges/>
+            <constructors/>
+            <fields/>
+            <interfaces/>
+            <methods/>
+            <modifiers>
+                <modifier changeStatus="UNCHANGED" newValue="PUBLIC" oldValue="PUBLIC"/>
+                <modifier changeStatus="UNCHANGED" newValue="FINAL" oldValue="FINAL"/>
+            </modifiers>
+            <superclass binaryCompatible="true" changeStatus="UNCHANGED" sourceCompatible="true"
+                        superclassNew="java.lang.Enum" superclassOld="java.lang.Enum"/>
+        </class>
+        <class binaryCompatible="true" changeStatus="UNCHANGED" fullyQualifiedName="com.example.Repository" sourceCompatible="true">
+            <annotations>
+                <annotation binaryCompatible="true" changeStatus="UNCHANGED" fullyQualifiedName="java.lang.Deprecated" sourceCompatible="true"/>
+            </annotations>
+            <classType changeStatus="UNCHANGED" newType="INTERFACE" oldType="INTERFACE"/>
+            <compatibilityChanges/>
+            <constructors/>
+            <fields>
+                <field binaryCompatible="true" changeStatus="UNCHANGED" name="NAME" sourceCompatible="true">
+                    <annotations/>
+                    <compatibilityChanges/>
+                    <modifiers>
+                        <modifier changeStatus="UNCHANGED" newValue="PUBLIC" oldValue="PUBLIC"/>
+                        <modifier changeStatus="UNCHANGED" newValue="STATIC" oldValue="STATIC"/>
+                        <modifier changeStatus="UNCHANGED" newValue="FINAL" oldValue="FINAL"/>
+                    </modifiers>
+                    <type changeStatus="UNCHANGED" newValue="java.lang.String" oldValue="java.lang.String"/>
+                </field>
+            </fields>
+            <interfaces>
+                <interface changeStatus="UNCHANGED" fullyQualifiedName="java.io.Serializable"/>
+                <interface changeStatus="UNCHANGED" fullyQualifiedName="java.lang.AutoCloseable"/>
+            </interfaces>
+            <methods>
+                <method binaryCompatible="true" changeStatus="UNCHANGED" name="find" sourceCompatible="true">
+                    <annotations/>
+                    <compatibilityChanges/>
+                    <modifiers>
+                        <modifier changeStatus="UNCHANGED" newValue="PUBLIC" oldValue="PUBLIC"/>
+                    </modifiers>
+                    <parameters/>
+                    <returnType binaryCompatible="true" changeStatus="UNCHANGED" newValue="java.lang.Object"
+                                oldValue="java.lang.Object" sourceCompatible="true"/>
+                </method>
+            </methods>
+            <modifiers>
+                <modifier changeStatus="UNCHANGED" newValue="PUBLIC" oldValue="PUBLIC"/>
+            </modifiers>
+        </class>
+    </classes>
+</japicmp>

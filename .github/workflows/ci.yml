@@ -100,7 +100,7 @@ jobs:
           # Images are not selected by `affected`: whether a branch tag points at the right image is a
           # question about the registry. The images job retags when the content already exists. The diff
           # below only feeds the summary.
-          images='["ui-portal","build-task-consumer","agent","test-service","agents-backend","api-linter-service","portal-backend","java-task-consumer"]'
+          images='["ui-portal","build-task-consumer","agent","test-service","agents-backend","api-linter-service","libraries-backend","portal-backend","java-task-consumer"]'
           image_inputs="$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- \
             .dockerignore tools/ci .github/workflows/ci.yml .github/actions || true)"
 
@@ -538,6 +538,10 @@ jobs:
           "dockerfile":"backend/api-linter-service/Dockerfile",
           "build_projects":"api-linter-service,commons-go","deploy":"","context":"backend",
           "dockerignore":".dockerignore backend/.dockerignore","workspace_build":"false","outputs":""},
+         {"project":"libraries-backend","image":"qubership-apihub-libraries-backend",
+          "dockerfile":"backend/libraries-backend/Dockerfile",
+          "build_projects":"libraries-backend,commons-go","deploy":"","context":"backend",
+          "dockerignore":".dockerignore backend/.dockerignore","workspace_build":"false","outputs":""},
          {"project":"portal-backend","image":"qubership-apihub-backend",
           "dockerfile":"backend/portal-backend/Dockerfile",
           "build_projects":"portal-backend,commons-go","deploy":"","context":"backend",
@@ -569,10 +573,9 @@ jobs:
   # E2E on Kind from the Helm charts, with this run's images, at the branch tag. e2e-tests-compose.yml
   # takes the same inputs (plus the compose folder), so switching to compose means changing the `uses:`
   # line. The repository's E2E secrets are passed on; a run without them (a pull request from a fork)
-  # generates its own credentials. The Java image is not part of the product chart, so E2E does not
-  # wait for it.
+  # generates its own credentials.
   e2e:
-    needs: [plan, js-images, go-images]
+    needs: [plan, js-images, go-images, java-images]
     # `always()` because go-images has its own always() condition and a skipped need would skip this
     # job too; the results are read explicitly.
     if: >-
@@ -581,6 +584,7 @@ jobs:
       && needs.plan.outputs.can_publish == 'true'
       && needs.js-images.result == 'success'
       && needs.go-images.result == 'success'
+      && needs.java-images.result == 'success'
     permissions:
       contents: read
       packages: read

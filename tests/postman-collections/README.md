@@ -12,7 +12,7 @@ The suite tests the product from outside, through the backend API; see the
 | Path | Content |
 |------|---------|
 | `e2e/` | The regression collections, numbered by purpose (`1_1_Smoke_Portal`, `1_2_Smoke_Agent`, ..., `6_MCP`) |
-| `use_cases/` | Scenario collections, such as `shareability` |
+| `use_cases/` | Scenario collections for `shareability` and `libraries-catalog` |
 | `Syntetic_test_data.postman_collection.json` | Fast creation of sample data |
 | `environment/` | `local`, `local_k8s`, and `Env1` Postman environments |
 | `working-directory/` | Fixture files that the requests upload |
@@ -106,12 +106,54 @@ Select `6_MCP` in the manual workflow to run it alone.
 the variables `Username`, `User_email`, `Password`, and `at-api-key`. `local_k8s.postman_environment.json` is the
 variant for the Kind cluster.
 
+## Catalog scenario
+
+[Libraries and dashboards](use_cases/libraries-catalog.postman_collection.json) runs separately from the default
+CI suite. It needs Portal, libraries-backend, a Java worker that supports `publish-dashboard`, and a configured
+Maven repository. Run it on a test stack where no active library tracks `commons-lang:commons-lang` in that repository.
+
+The collection creates two workspaces and imports Commons Lang 2.4, 2.5, and 2.6. It checks catalog discovery,
+favorites, membership, activity, and the library comparison before publishing dashboard revisions. It verifies
+jdeps filtering, pinned nested references, access with a scoped viewer key, and rollback after a failed build.
+The Shop dashboard reaches Billing through both Cart and Checkout. The comparison keeps both paths, counts
+Billing once, and counts Cart's own use of the same library separately. The collection revokes the viewer key
+and deletes the test data during the run.
+
+Set `at-api-key` to a system administrator key and `User_email` to an existing Portal user's email. Set
+`LIBRARIES_REPOSITORY` to the configured repository ID, such as `maven2`. For Compose, set `SERVER_HOST` to
+`localhost:8081` and `LIBRARIES_HOST` to `localhost:8093`. For Kind, use `localhost:18081` and `localhost:8093`
+and forward both services in separate terminals.
+
+```bash
+kubectl port-forward -n qubership-apihub svc/qubership-apihub-libraries-backend 8093:8080
+```
+
+```bash
+kubectl port-forward -n qubership-apihub svc/qubership-apihub-backend 18081:8080
+```
+
+From the repository root, copy the environment and fill in the values above in the ignored copy.
+
+```bash
+cd tests/postman-collections
+cp environment/Env1.postman_environment.json environment/local_kind_libraries.postman_environment.json
+```
+
+Run the entire collection so the cleanup requests run after the assertions.
+
+```bash
+newman run use_cases/libraries-catalog.postman_collection.json \
+  -e environment/local_kind_libraries.postman_environment.json
+```
+
 ## API specifications
 
 The collections test the OpenAPI specifications in
-[`backend/portal-backend/docs/api/`](../../backend/portal-backend/docs/api/)
-and [`backend/agent/docs/api/`](../../backend/agent/docs/api/). Update the collections in the same pull request as a
-change to the REST contract; the `postman-e2e-followup` and `postman-e2e-authoring` skills list the steps.
+[`backend/portal-backend/docs/api/`](../../backend/portal-backend/docs/api/),
+[`backend/agent/docs/api/`](../../backend/agent/docs/api/), and
+[`backend/libraries-backend/docs/api/`](../../backend/libraries-backend/docs/api/).
+Update the collections in the same pull request as a change to the REST contract; the `postman-e2e-followup` and
+`postman-e2e-authoring` skills list the steps.
 
 ## Further reading
 
