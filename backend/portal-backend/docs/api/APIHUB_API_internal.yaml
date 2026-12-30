@@ -575,7 +575,7 @@ paths:
       description: |
         Streams an event each time another user publishes a version or a revision in the package or dashboard.
 
-        The stream has a limited lifetime. After reconnecting, the client receives only new events.
+        The stream is exempt from the request processing deadline and has its own limited lifetime. After reconnecting, the client receives only new events.
       operationId: streamPackageEvents
       security:
         - BearerAuth: []
@@ -583,15 +583,12 @@ paths:
       responses:
         "200":
           description: |
-            A stream of Server-Sent Events. The schema describes the `data` field of each event.
-
-            Event types:
-              * `new-version`: the first revision of a version is published;
-              * `new-revision`: a later revision of a version is published.
+            A stream of Server-Sent Events. The schema describes a single event: its properties are the fields of the event.
+            The value of the `data` field is serialized as JSON.
           content:
             text/event-stream:
               schema:
-                $ref: "#/components/schemas/PackageVersionPublishedEvent"
+                $ref: "#/components/schemas/PackageEvent"
               examples:
                 PackageNewVersionEvent:
                   $ref: "#/components/examples/PackageNewVersionEvent"
@@ -1230,6 +1227,24 @@ components:
           description: URL of the user avatar image.
           type: string
           format: URL
+    PackageEvent:
+      description: An event of the package events stream.
+      type: object
+      properties:
+        event:
+          description: |
+            Event type:
+              * `new-version`: the first revision of a version is published;
+              * `new-revision`: a later revision of a version is published.
+          type: string
+          enum:
+            - new-version
+            - new-revision
+        data:
+          $ref: "#/components/schemas/PackageVersionPublishedEvent"
+      required:
+        - event
+        - data
     PackageVersionPublishedEvent:
       description: A published revision of a package version.
       type: object
@@ -3378,17 +3393,21 @@ components:
         code: "APIHUB-3020"
         message: "package with packageId = $packageId not found"
     PackageNewVersionEvent:
-      summary: Data of a `new-version` event
+      summary: A `new-version` event
       value:
-        version: "2026.4"
-        revision: 1
-        status: "draft"
+        event: "new-version"
+        data:
+          version: "2026.4"
+          revision: 1
+          status: "draft"
     PackageNewRevisionEvent:
-      summary: Data of a `new-revision` event
+      summary: A `new-revision` event
       value:
-        version: "2026.3"
-        revision: 4
-        status: "release"
+        event: "new-revision"
+        data:
+          version: "2026.3"
+          revision: 4
+          status: "release"
   securitySchemes:
     BearerAuth:
       type: http
