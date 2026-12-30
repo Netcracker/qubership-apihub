@@ -1,6 +1,6 @@
 import { compareFiles, TEST_DEFAULTS_DECLARATION_PATHS } from '../utils'
 import { diffsMatcher } from '../../helper/matchers'
-import { annotation, breaking, DiffAction, nonBreaking, risky, unclassified } from '../../../src'
+import { annotation, breaking, DiffAction, nonBreaking, risky } from '../../../src'
 import { TEST_SPEC_TYPE_GRAPH_QL } from '@netcracker/qubership-apihub-compatibility-suites'
 import { COMPARE_SCOPE_OUTPUT } from '../../../src/graphapi'
 
@@ -55,15 +55,11 @@ describe('GraphQL Object Output Type of Root Type', () => {
     expect(result).toEqual(diffsMatcher([
       expect.objectContaining({
         action: DiffAction.replace,
-        //beforeDeclarationPaths: [[...COMPONENT_PATH, 'type', 'methods', 'name', 'output', 'typeDef', 'type']],  // TODO: fix before declaration paths
+        beforeDeclarationPaths: [[...ENUM_PATH, 'type']],
         afterDeclarationPaths: [[...COMPONENT_PATH, 'type', 'methods', 'name', 'output', 'typeDef', 'type']],
+        beforeValue: expect.objectContaining({ kind: 'enum' }),
+        afterValue: expect.objectContaining({ kind: 'string' }),
         type: breaking,
-        scope: COMPARE_SCOPE_OUTPUT
-      }),
-      expect.objectContaining({
-        action: DiffAction.remove,
-        // beforeDeclarationPaths: [[...ENUM_PATH]],  // TODO: fix before declaration paths
-        type: unclassified,
         scope: COMPARE_SCOPE_OUTPUT
       }),
     ]))

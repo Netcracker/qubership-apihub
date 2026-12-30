@@ -133,6 +133,7 @@ export type CompareRule = {
   [IGNORE_DIFFERENCE_IN_KEYS_RULE]?: boolean                 // rule for ignore keys as values, it is relevant for arrays as sets
   [IGNORE_DIFFERENCE_RULE]?: boolean                         // suppress all diffs at and below this node when it is present on both sides (still merges the after-value); its own add/remove is not suppressed
   [IGNORE_ADD_REMOVE_RULE]?: boolean                         // suppress the add/remove diff the parent reports when this node is present on one side only (still merges it)
+  metadataOnlyRemoval?: (ctx: CompareContext) => boolean     // keep the removal in the merged document for rendering without counting it as a separate change
   [START_NEW_COMPARE_SCOPE_RULE]?: CompareScope // rule for star a new scope
   [SYNTHETIC_DIFF]?: SyntheticDiffsResolver<PropertyKey>
 }

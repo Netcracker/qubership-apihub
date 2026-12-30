@@ -1,5 +1,5 @@
 import { anyArrayKeys, JsonPath } from '@netcracker/qubership-apihub-json-crawl'
-import { breaking, DiffAction, nonBreaking, PARENT_JUMP, strictResolveValueFromContext } from './core'
+import { breaking, DiffAction, METADATA_ONLY_DIFF, nonBreaking, PARENT_JUMP, strictResolveValueFromContext } from './core'
 import {
   CompareContext,
   Diff,
@@ -452,6 +452,10 @@ function getDirectChildValues(node: Record<PropertyKey, unknown>): unknown[] {
   return Array.isArray(node) ? node : Object.values(node)
 }
 
+function isDiffIncludedInRollup(diff: unknown): boolean {
+  return diff !== undefined && (!isObject(diff) || diff[METADATA_ONLY_DIFF] !== true)
+}
+
 function hasAnyOwnDiff(node: Record<PropertyKey, unknown>, diffProperty: PropertyKey): boolean {
   if (!(diffProperty in node)) {
     return false
@@ -461,7 +465,7 @@ function hasAnyOwnDiff(node: Record<PropertyKey, unknown>, diffProperty: Propert
     return false
   }
   for (const key in ownDiffs) {
-    if (Object.prototype.hasOwnProperty.call(ownDiffs, key) && ownDiffs[key] !== undefined) {
+    if (Object.prototype.hasOwnProperty.call(ownDiffs, key) && isDiffIncludedInRollup(ownDiffs[key])) {
       return true
     }
   }
@@ -479,10 +483,9 @@ function addOwnDiffs(node: Record<PropertyKey, unknown>, diffProperty: PropertyK
   for (const key in ownDiffs) {
     if (Object.prototype.hasOwnProperty.call(ownDiffs, key)) {
       const diff = ownDiffs[key]
-      if (diff !== undefined) {
+      if (isDiffIncludedInRollup(diff)) {
         targetDiffs.add(diff as Diff)
       }
     }
   }
 }
-

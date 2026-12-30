@@ -1,7 +1,10 @@
-import { compareFiles, TEST_DEFAULTS_DECLARATION_PATHS } from '../utils'
-import { diffsMatcher } from '../../helper/matchers'
-import { annotation, breaking, DiffAction, nonBreaking, risky, unclassified } from '../../../src'
+import { deserialize, serialize } from '@netcracker/qubership-apihub-api-unifier'
 import { TEST_SPEC_TYPE_GRAPH_QL } from '@netcracker/qubership-apihub-compatibility-suites'
+
+import { compareFiles, compareFilesWithMerge, TEST_DEFAULTS_DECLARATION_PATHS } from '../utils'
+import { diffsMatcher } from '../../helper/matchers'
+import { TEST_DIFF_FLAG } from '../../helper'
+import { aggregateDiffsWithRollup, annotation, breaking, DIFFS_AGGREGATED_META_KEY, DiffAction, nonBreaking, risky } from '../../../src'
 import { COMPARE_SCOPE_OUTPUT } from '../../../src/graphapi'
 
 const SUITE_ID = 'scalar-output-type-of-root-type'
@@ -52,22 +55,31 @@ describe('GraphQL Scalar output type of root type', () => {
   })
   test('Change output type from enum to string', async () => {
     const testId = 'change-output-type-from-enum-to-string'
-    const result = await compareFiles(SUITE_ID, testId, TEST_SPEC_TYPE_GRAPH_QL)
-    expect(result).toEqual(diffsMatcher([
+    const { diffs, merged } = await compareFilesWithMerge(SUITE_ID, testId, TEST_SPEC_TYPE_GRAPH_QL)
+    expect(diffs).toEqual(diffsMatcher([
       expect.objectContaining({
         action: DiffAction.replace,
-        // beforeDeclarationPaths: [[...QUERY_PATH, 'typeDef', 'type']],  // TODO: fix before declaration paths
+        beforeDeclarationPaths: [[...FRUIT_PATH, 'type']],
         afterDeclarationPaths: [[...QUERY_PATH, 'typeDef', 'type']],
+        beforeValue: expect.objectContaining({ kind: 'enum' }),
+        afterValue: expect.objectContaining({ kind: 'string' }),
         type: breaking,
         scope: COMPARE_SCOPE_OUTPUT
       }),
-      expect.objectContaining({
-        action: DiffAction.remove,
-        // beforeDeclarationPaths: [[...ENUM_PATH]],  // TODO: fix before declaration paths
-        type: unclassified,
-        scope: COMPARE_SCOPE_OUTPUT
-      }),
     ]))
+    const mergedDefinitionPath = [...QUERY_PATH, 'typeDef']
+    expect(merged).toHaveProperty([...mergedDefinitionPath, 'title'], 'Fruit')
+    expect(merged).toHaveProperty([...mergedDefinitionPath, TEST_DIFF_FLAG, 'title'], expect.objectContaining({
+      action: DiffAction.remove,
+      beforeValue: 'Fruit',
+    }))
+    expect(merged).toHaveProperty([...mergedDefinitionPath, TEST_DIFF_FLAG, 'type'], diffs[0])
+    expect(aggregateDiffsWithRollup(merged, TEST_DIFF_FLAG, DIFFS_AGGREGATED_META_KEY)).toEqual(new Set(diffs))
+
+    const serialized = serialize(merged, new Map([[TEST_DIFF_FLAG, 'diffs']]))
+    const restored = deserialize(serialized, new Map([['diffs', TEST_DIFF_FLAG]]))
+    const restoredDiffs = aggregateDiffsWithRollup(restored, TEST_DIFF_FLAG, DIFFS_AGGREGATED_META_KEY)
+    expect([...restoredDiffs ?? []]).toEqual([expect.objectContaining({ action: DiffAction.replace, type: breaking })])
   })
   test('Add list type for output type', async () => {
     const testId = 'add-list-type-for-output-type'
