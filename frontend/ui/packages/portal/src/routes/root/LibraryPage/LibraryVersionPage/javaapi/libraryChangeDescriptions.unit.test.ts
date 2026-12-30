@@ -137,6 +137,13 @@ test('describes member changes without details.member using methodId or field na
     methodId: 'save(java.lang.String)',
     details: { elementType: 'METHOD' },
   }
+  const constructorChange: LibraryChangeDto = {
+    classId: 'example.Order',
+    changeId: 'constructor-no-member',
+    changeType: 'removed',
+    methodId: 'Order(java.lang.String)',
+    details: { elementType: 'CONSTRUCTOR', changeTypes: ['CONSTRUCTOR_REMOVED'] },
+  }
   const fieldChange: LibraryChangeDto = {
     classId: 'example.Order',
     changeId: 'field-no-member',
@@ -144,8 +151,9 @@ test('describes member changes without details.member using methodId or field na
     details: { elementType: 'FIELD', name: 'total', changeTypes: ['FIELD_TYPE_CHANGED'] },
   }
 
-  expect(toLibraryChangeDescriptions('example.Order', [methodChange, fieldChange])).toEqual([
+  expect(toLibraryChangeDescriptions('example.Order', [methodChange, constructorChange, fieldChange])).toEqual([
     { severity: 'non-breaking', description: '[Changed] method \'save(String)\'', typeChange: undefined },
+    { severity: 'non-breaking', description: '[Removed] constructor \'Order(String)\'', typeChange: undefined },
     { severity: 'non-breaking', description: '[Changed] type of field \'total\'', typeChange: undefined },
   ])
 })
