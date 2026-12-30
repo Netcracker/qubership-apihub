@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-29T20:00:46.767899+00:00'
+generated_at: '2026-12-30T03:53:50.341827+00:00'
 apm_version: 1.0.0
 manifest_targets:
 - agent-skills
@@ -538,15 +538,15 @@ dependencies:
   - .claude/skills/api-doc-viewer-testing/openapi-suites.md
   - .cursor/rules/api-doc-viewer-testing.mdc
   deployed_file_hashes:
-    .agents/skills/api-doc-viewer-testing/SKILL.md: sha256:f1ebd198a2cc31a96b895506265e241be917b677e305b8904862337911050268
+    .agents/skills/api-doc-viewer-testing/SKILL.md: sha256:fa0a7acbdff254405dddb321f92fb5ff72f712a7cc18cf452daeb44780924f44
     .agents/skills/api-doc-viewer-testing/openapi-suites.md: sha256:38e2aa773556c7718b16f4842637916718d05517dd8ba8d3a50ba5a89ddeb735
     .claude/rules/api-doc-viewer-testing.md: sha256:56dbe13ef83743f14c08c8fbb0852e2764d2f8b03a44b8ae0a94951a4ecfa62f
-    .claude/skills/api-doc-viewer-testing/SKILL.md: sha256:f1ebd198a2cc31a96b895506265e241be917b677e305b8904862337911050268
+    .claude/skills/api-doc-viewer-testing/SKILL.md: sha256:fa0a7acbdff254405dddb321f92fb5ff72f712a7cc18cf452daeb44780924f44
     .claude/skills/api-doc-viewer-testing/openapi-suites.md: sha256:38e2aa773556c7718b16f4842637916718d05517dd8ba8d3a50ba5a89ddeb735
     .cursor/rules/api-doc-viewer-testing.mdc: sha256:da6f2bff0ad97eef742cc9ab4a0f3a688a52c114cf179c6272e4355834e7449e
   source: local
   local_path: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: sha256:606ab44e0088767a6af3b0673cca660c8a8577c4f60a876c3838a1a458cfb0b3
+  content_hash: sha256:b7996d4b1cc33455b0092f7bac4e643193f55c00457721193898da9ca9836ef1
 - repo_url: _local/api-doc-viewer-using
   name: api-doc-viewer-using
   version: 1.0.0
@@ -559,13 +559,13 @@ dependencies:
   - .claude/skills/api-doc-viewer-using/SKILL.md
   - .cursor/rules/api-doc-viewer-using.mdc
   deployed_file_hashes:
-    .agents/skills/api-doc-viewer-using/SKILL.md: sha256:3ccb02f603fb88720348a5c80d96c2adf15629bb75a2f631625fe20f0c2d3fde
+    .agents/skills/api-doc-viewer-using/SKILL.md: sha256:906f444035d1f3a1ee8078dabdfae823603e220b947f46076582c8e07943d6b1
     .claude/rules/api-doc-viewer-using.md: sha256:973ac261fd82da1a721c8609cb6edeb7e8c6f616f8af1509071d95ace8f6c833
-    .claude/skills/api-doc-viewer-using/SKILL.md: sha256:3ccb02f603fb88720348a5c80d96c2adf15629bb75a2f631625fe20f0c2d3fde
+    .claude/skills/api-doc-viewer-using/SKILL.md: sha256:906f444035d1f3a1ee8078dabdfae823603e220b947f46076582c8e07943d6b1
     .cursor/rules/api-doc-viewer-using.mdc: sha256:90485a5bfcf35bc5d51cd75ce1e36562560a171b417d9af42e460644cc6744ae
   source: local
   local_path: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  content_hash: sha256:429c3677222f04aecd94a8d8530ba0acf5e0c59d2d2044fdc74f71a5bec01fa4
+  content_hash: sha256:4794c60eb67c19f257146f7671c02bec8b1aaa60db249c3ef2b7a92ddd88f6d4
 - repo_url: _local/api-processor-authoring
   name: api-processor-authoring
   version: 1.1.0
@@ -2608,7 +2608,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: sha256:f1ebd198a2cc31a96b895506265e241be917b677e305b8904862337911050268
+  content_hash: sha256:fa0a7acbdff254405dddb321f92fb5ff72f712a7cc18cf452daeb44780924f44
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/api-doc-viewer-testing/openapi-suites.md
@@ -2635,7 +2635,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  content_hash: sha256:3ccb02f603fb88720348a5c80d96c2adf15629bb75a2f631625fe20f0c2d3fde
+  content_hash: sha256:906f444035d1f3a1ee8078dabdfae823603e220b947f46076582c8e07943d6b1
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/api-processor-build-result
@@ -5290,7 +5290,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-testing
-  content_hash: sha256:f1ebd198a2cc31a96b895506265e241be917b677e305b8904862337911050268
+  content_hash: sha256:fa0a7acbdff254405dddb321f92fb5ff72f712a7cc18cf452daeb44780924f44
 - kind: project-relative
   target: claude
   value: .claude/skills/api-doc-viewer-testing/openapi-suites.md
@@ -5317,7 +5317,7 @@ deployments:
   owners:
   - ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
   active_owner: ./frontend/api-doc-viewer/agent-packages/api-doc-viewer-using
-  content_hash: sha256:3ccb02f603fb88720348a5c80d96c2adf15629bb75a2f631625fe20f0c2d3fde
+  content_hash: sha256:906f444035d1f3a1ee8078dabdfae823603e220b947f46076582c8e07943d6b1
 - kind: project-relative
   target: claude
   value: .claude/skills/api-processor-build-result

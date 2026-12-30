@@ -97,7 +97,7 @@ overlap. The transformer reads these fields:
 | `breaking` | Boolean; reportable rows are breaking when true; otherwise annotation or non-breaking (see below) |
 | `semver` | `NONE`, `PATCH`, `MINOR`, or `MAJOR`; retained in metadata without affecting severity |
 
-The enriched report also covers these optional fields:
+The enriched fixtures also cover these optional fields:
 
 | Field | Values and use |
 | --- | --- |

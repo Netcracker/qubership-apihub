@@ -182,7 +182,7 @@ Design: `docs/design/openapi/features/operation-viewer.md`,
 ## AsyncAPI-specific wiring
 
 AsyncAPI viewers require a stable **`referenceNamePropertyKey`** symbol shared
-with the normalisation/diff pipeline — use `FIRST_REFERENCE_KEY_PROPERTY` from
+with the normalization/diff pipeline — use `FIRST_REFERENCE_KEY_PROPERTY` from
 `@netcracker/qubership-apihub-api-processor` (same symbol in normalize and
 `apiDiff` calls).
 

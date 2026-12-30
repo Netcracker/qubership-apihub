@@ -20,7 +20,7 @@ the REST publishing path. The UI presents the results. JavaAPI is available as a
 screens are hidden.
 * Publication is **manual in the Portal only** (no agent publish).
 * **Revisions are not supported.** The same Maven version cannot be published twice for one Library.
-* The analysed JAR is transient input for analysis; it is not shown as a user document. **Documents tab does not exist**
+* The analyzed JAR is transient input for analysis; it is not shown as a user document. **Documents tab does not exist**
 for Library versions; users do not upload files at publish.
 * **Deprecated**, **API Quality**, **Groups**, **Revision history**, and **Documents** are out of scope for Library  
 versions.
@@ -34,7 +34,7 @@ versions.
 
 | Concept | Definition |
 | :---- | :---- |
-| Library | Workspace entity of type `library`. One Maven artefact (coordinates without version). Holds zero or more Library versions. |
+| Library | Workspace entity of type `library`. One Maven artifact (coordinates without version). Holds zero or more Library versions. |
 | Maven coordinates | Repository name + `groupId` + `artifactId`. Immutable after create. |
 | GAV | `groupId:artifactId:version` including repository context in UI. |
 | Library version | A Maven version published in APIHUB with status Draft or Release, optional labels, API report, and API diff vs the selected **Previous version**. |
@@ -53,7 +53,7 @@ versions.
 | Service name | Maven coordinates without version |
 | Package version | Library version |
 | Revision | None |
-| Operation | Method or constructor (not labelled Operation in UI) |
+| Operation | Method or constructor (not labeled Operation in UI) |
 | Doc View | API Reference (Doc view / Raw view) |
 | Global search scope | Package / Package version → Library / Library version when API contract = JavaAPI |
 
@@ -143,7 +143,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
 | Options are **only** versions already published for this Library in APIHUB, plus **No previous version**. | [Publish popup](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7309-99741) | TBD |
-| Same chevron / search / substring filter behaviour as Library version. | — | — |
+| Same chevron / search / substring filter behavior as Library version. | — | — |
 | Selected Previous version becomes `oldVersion` for diff (unless **No previous version**). | — | TBD |
 
 ### Use Case 9: Status and Previous version validation
@@ -279,7 +279,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| REST contract: empty results show **No operations to display** (existing behaviour). | [7.0 Global Search — REST](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7812-526827) | — |
+| REST contract: empty results show **No operations to display** (existing behavior). | [7.0 Global Search — REST](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7812-526827) | — |
 | JavaAPI contract: empty results show **No API Reference to display**. | [7.1 Global Search — JavaAPI](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7671-140682) | — |
 
 ## About — Java task processor version
@@ -323,7 +323,7 @@ These fields belong to the jdiff entry in `details` on a class changes row.
 | Field | UI use |
 | :---- | :---- |
 | `elementType` | Identifies the type kind (`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD`) or member kind (`FIELD`, `METHOD`, or `CONSTRUCTOR`). The class diff uses it to match rows and choose wording for descriptions. |
-| `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. An absent or empty value identifies a type row. |
+| `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. Type rows omit it; when a member row omits it, the UI falls back to `methodId` for methods and constructors and to `name` and `type` for fields. |
 | `status` | `NEW`, `REMOVED`, and `MODIFIED` drive added, removed, and changed actions. `UNCHANGED` is reportable only when change codes exist. Status also supplies the description when no change codes exist. |
 | `changeTypes` | Supplies ordered japicmp change codes for descriptions and annotation classification. A missing list is treated as empty. |
 | `details` | Supplies explanatory text; for `MODIFIED` rows without change codes, it is appended to the description in parentheses. It also distinguishes a direct type change from a change only through members. |
