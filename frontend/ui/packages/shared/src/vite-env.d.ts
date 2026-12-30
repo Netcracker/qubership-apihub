@@ -117,6 +117,7 @@ declare class TaskPriorityChangeEvent extends Event {
 
 declare module '@mui/material/SvgIcon' {
   interface SvgIconPropsSizeOverrides {
+    'micro': true
     'extra-small': true
   }
 }

@@ -260,6 +260,7 @@ const MUI_ICON_COLORS = [
 
 const MUI_ICON_SIZES = [
   'inherit',
+  'micro',
   'extra-small',
   'small',
   'medium',

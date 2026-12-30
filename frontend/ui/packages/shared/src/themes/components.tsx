@@ -790,11 +790,21 @@ export function createComponents(): Components<Theme> {
       },
     },
     MuiSvgIcon: {
+      // The design library draws an icon for each size, with narrower margins in the smaller ones. The shared icons have
+      // only the 20px drawing, so these sizes are 14px and 18px to make the visible part about as large as in the 12px
+      // and 16px icons of the library. A size of whole pixels keeps the drawing in the middle of its box.
+      // TODO(ui): set 12px and 16px once the icons have a drawing for each size
       variants: [
+        {
+          props: { fontSize: 'micro' },
+          style: {
+            fontSize: '0.875rem',
+          },
+        },
         {
           props: { fontSize: 'extra-small' },
           style: {
-            fontSize: '1.12rem',
+            fontSize: '1.125rem',
           },
         },
       ],
