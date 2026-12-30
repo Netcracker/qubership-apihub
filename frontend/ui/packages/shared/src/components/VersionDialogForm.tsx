@@ -737,8 +737,8 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                 }
                 return checkReleaseVersionFormat(version, releaseVersionPattern)
               },
-              // A version published through the API can have such characters in its name, and the user cannot correct a
-              // read-only name
+              // The backend refuses only "@" in a version name, so an existing version can have other restricted
+              // characters there, and the user cannot correct a read-only name
               restrictedSymbols: (version) => isVersionNameReadOnly || checkVersionRestrictedSymbols(version),
               notEqualToPrevious: (version) => isForeignPreviousVersionPackage ||
                 checkVersionNotEqualToPrevious(version, getSplittedVersionKey(previousVersion).versionKey),
