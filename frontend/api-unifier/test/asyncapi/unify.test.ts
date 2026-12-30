@@ -696,6 +696,107 @@ describe('AsyncAPI unify', () => {
         // Verify original property is preserved
         expect(result).toHaveProperty(['components', 'messageTraits', 'commonTrait', 'summary'], 'Common message trait')
       })
+
+      it('does not mutate normalized input origins when denormalize removes synthetic contentType', async () => {
+        const source = {
+          asyncapi: '3.0.0',
+          defaultContentType: 'application/json',
+          info: {
+            title: 'Test API',
+            version: '1.0.0',
+          },
+          channels: {
+            userChannel: {
+              messages: {
+                userMessage: {
+                  name: 'UserMessage',
+                  payload: {
+                    type: 'string',
+                  },
+                },
+              },
+            },
+          },
+        }
+
+        await parseAsyncApiAndAssertValid(source)
+
+        const options: NormalizeOptions = {
+          validate: true,
+          liftCombiners: true,
+          unify: true,
+          allowNotValidSyntheticChanges: true,
+          originsFlag: TEST_ORIGINS_FLAG,
+        }
+        const normalized = normalize(source, options) as Record<PropertyKey, any>
+        const messageBefore = normalized.channels.userChannel.messages.userMessage
+        expect(messageBefore.contentType).toBe('application/json')
+        expect('contentType' in messageBefore[TEST_ORIGINS_FLAG]).toBe(true)
+
+        const denormalized = denormalize(normalized, { ...options, source: normalized }) as Record<PropertyKey, any>
+
+        expect(denormalized.channels.userChannel.messages.userMessage).not.toHaveProperty('contentType')
+        expect(messageBefore.contentType).toBe('application/json')
+        expect('contentType' in messageBefore[TEST_ORIGINS_FLAG]).toBe(true)
+      })
+
+      it('does not mutate caller origins when unifying synthetic contentType on a message with existing defaults', async () => {
+        const message = {
+          name: 'UserMessage',
+          payload: {
+            type: 'string',
+          },
+          tags: [{ name: 'users' }],
+          externalDocs: { url: 'https://example.com/docs' },
+          bindings: {},
+          examples: [{ name: 'sample', payload: 'ok' }],
+          traits: [],
+        }
+        const source = {
+          asyncapi: '3.0.0',
+          defaultContentType: 'application/json',
+          info: {
+            title: 'Test API',
+            version: '1.0.0',
+          },
+          channels: {
+            userChannel: {
+              messages: {
+                userMessage: message,
+              },
+            },
+          },
+        }
+
+        await parseAsyncApiAndAssertValid(source)
+
+        const messageOrigins = { name: [{ parent: undefined, value: 'name' }] }
+        const sourceWithOrigins = {
+          ...source,
+          [TEST_ORIGINS_FLAG]: { defaultContentType: [{ parent: undefined, value: 'defaultContentType' }] },
+          channels: {
+            userChannel: {
+              messages: {
+                userMessage: {
+                  ...message,
+                  [TEST_ORIGINS_FLAG]: messageOrigins,
+                },
+              },
+            },
+          },
+        }
+
+        const result = normalize(sourceWithOrigins, {
+          resolveRef: false,
+          originsAlreadyDefined: true,
+          originsFlag: TEST_ORIGINS_FLAG,
+          unify: true,
+        }) as Record<PropertyKey, any>
+
+        expect('contentType' in messageOrigins).toBe(false)
+        expect(result.channels.userChannel.messages.userMessage.contentType).toBe('application/json')
+        expect('contentType' in result.channels.userChannel.messages.userMessage[TEST_ORIGINS_FLAG]).toBe(true)
+      })
     })
 
     describe('Message Example object', () => {
