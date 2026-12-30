@@ -564,6 +564,72 @@ paths:
                   $ref: "#/components/examples/InternalServerError"
                 RequestTimeout:
                   $ref: "#/components/examples/RequestTimeout"
+  "/api/v1/packages/{packageId}/events":
+    parameters:
+      - $ref: "#/components/parameters/packageId"
+    get:
+      x-nc-api-audience: noBWC
+      tags:
+        - Packages
+      summary: Stream package events (SSE)
+      description: |
+        Streams an event each time another user publishes a version or a revision in the package or dashboard.
+
+        The stream is exempt from the request processing deadline and has its own limited lifetime. After reconnecting, the client receives only new events.
+      operationId: streamPackageEvents
+      security:
+        - BearerAuth: []
+        - CookieAuth: []
+      responses:
+        "200":
+          description: |
+            A stream of Server-Sent Events. The schema describes a single event: its properties are the fields of the event.
+            The value of the `data` field is serialized as JSON.
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/PackageEvent"
+              examples:
+                PackageNewVersionEvent:
+                  $ref: "#/components/examples/PackageNewVersionEvent"
+                PackageNewRevisionEvent:
+                  $ref: "#/components/examples/PackageNewRevisionEvent"
+        "301":
+          description: Moved Permanently
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Current endpoint with new packageId of moved package
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The package does not exist, or the user has no read permission for it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                PackageEventsPackageNotFound:
+                  value:
+                    status: 404
+                    code: "22"
+                    message: "Package with packageId = QS.CloudQSS.CPQ.Q-TMF not found"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                InternalServerError:
+                  $ref: "#/components/examples/InternalServerError"
+        "503":
+          description: Service Unavailable. Too many package event streams are open.
   "/api/v2/builders/{builderId}/tasks":
     parameters:
       - $ref: "#/components/parameters/builderId"
@@ -1161,6 +1227,43 @@ components:
           description: URL of the user avatar image.
           type: string
           format: URL
+    PackageEvent:
+      description: An event of the package events stream.
+      type: object
+      properties:
+        event:
+          description: |
+            Event type:
+              * `new-version`: the first revision of a version is published;
+              * `new-revision`: a later revision of a version is published.
+          type: string
+          enum:
+            - new-version
+            - new-revision
+        data:
+          $ref: "#/components/schemas/PackageVersionPublishedEvent"
+      required:
+        - event
+        - data
+    PackageVersionPublishedEvent:
+      description: A published revision of a package version.
+      type: object
+      properties:
+        version:
+          description: Name of the published package version.
+          type: string
+          example: "2026.4"
+        revision:
+          description: Number of the published revision.
+          type: integer
+          minimum: 1
+          example: 4
+        status:
+          $ref: "#/components/schemas/VersionStatusEnum"
+      required:
+        - version
+        - revision
+        - status
     ErrorResponse:
       description: Standard error response returned for failed requests. Includes HTTP status, internal error code, human-readable message, optional message parameters, and optional debug details (non-production only).
       type: object
@@ -3289,6 +3392,22 @@ components:
         status: 404
         code: "APIHUB-3020"
         message: "package with packageId = $packageId not found"
+    PackageNewVersionEvent:
+      summary: A `new-version` event
+      value:
+        event: "new-version"
+        data:
+          version: "2026.4"
+          revision: 1
+          status: "draft"
+    PackageNewRevisionEvent:
+      summary: A `new-revision` event
+      value:
+        event: "new-revision"
+        data:
+          version: "2026.3"
+          revision: 4
+          status: "release"
   securitySchemes:
     BearerAuth:
       type: http

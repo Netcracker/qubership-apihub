@@ -18,6 +18,7 @@ const (
 	ApikeyRoleExt      = "apikeyRole"
 	ApikeyPackageIdExt = "apikeyPackageId"
 	TokenExpiresAtExt  = "expiresAt"
+	TokenIssuedAtExt   = "issuedAt"
 )
 
 func MakeUserContext(r *http.Request) context.Context {
@@ -32,6 +33,7 @@ func MakeUserContextFrom(ctx context.Context, r *http.Request) context.Context {
 	apiKeyRoles := user.GetExtensions().Values(ApikeyRoleExt)
 	apiKeyPackageId := user.GetExtensions().Get(ApikeyPackageIdExt)
 	tokenExpirationTimestamp, _ := strconv.ParseInt(user.GetExtensions().Get(TokenExpiresAtExt), 0, 64)
+	tokenIssuedAtTimestamp, _ := strconv.ParseInt(user.GetExtensions().Get(TokenIssuedAtExt), 0, 64)
 
 	token := getAccessToken(r)
 	apiKey := getApihubApiKey(r)
@@ -41,6 +43,7 @@ func MakeUserContextFrom(ctx context.Context, r *http.Request) context.Context {
 		userId:                   userId,
 		token:                    token,
 		tokenExpirationTimestamp: tokenExpirationTimestamp,
+		tokenIssuedAtTimestamp:   tokenIssuedAtTimestamp,
 		personalAccessToken:      pat,
 		apiKey:                   apiKey,
 		apiKeyPackageId:          apiKeyPackageId,
@@ -70,6 +73,7 @@ type securityContextImpl struct {
 	userId                   string
 	token                    string
 	tokenExpirationTimestamp int64
+	tokenIssuedAtTimestamp   int64
 	personalAccessToken      string
 	apiKey                   string
 	apiKeyPackageId          string
@@ -132,6 +136,14 @@ func GetTokenExpirationTimestamp(ctx context.Context) int64 {
 		return 0
 	}
 	return val.(securityContextImpl).tokenExpirationTimestamp
+}
+
+func GetTokenIssuedAtTimestamp(ctx context.Context) int64 {
+	val := ctx.Value("secCtx")
+	if val == nil {
+		return 0
+	}
+	return val.(securityContextImpl).tokenIssuedAtTimestamp
 }
 
 func GetPersonalAccessToken(ctx context.Context) string {

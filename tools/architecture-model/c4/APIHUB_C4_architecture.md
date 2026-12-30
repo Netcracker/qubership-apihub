@@ -217,7 +217,7 @@ flowchart TB
 | **Agents Backend** | `backend/agents-backend` | Go 1.26.6 | 8080 | agents DB | Agent registration/heartbeat registry, discovery orchestration, snapshot publishing to Portal, namespace security auth-check reports, service proxy |
 | **APIHUB Agent** | `backend/agent` | Go 1.26.6, client-go | 8080 | — | Deployed per remote cluster/namespace; lists K8s services, probes spec endpoints with `DiscoveryRunner`s, proxies to services |
 | **Java Task Consumer** *(new)* | `backend/java-task-consumer` | Java 21 (Corretto), plain JVM, japicmp 0.26, jdeps, Maven resolver, OCI registry client | 3000 (`/live`) | — | Java API report / diff / upgrade-impact builds; backend endpoints `java-builders` are specified but not yet implemented |
-| **Olric** | embedded (`buraksezer/olric`) | in-process, K8s LAN discovery via `olric-cloud-plugin` | — | in-memory | Distributed cache, locks, `version-published` DTopic from Backend to Linter |
+| **Olric** | embedded (`buraksezer/olric`) | in-process, K8s LAN discovery via `olric-cloud-plugin` | — | in-memory | Distributed cache, locks, `version-published` and `package-lifecycle` DTopics between Backend and Linter |
 
 ---
 
@@ -261,7 +261,7 @@ flowchart TB
             result["<b>BuildResultService</b><br/>Unpacks result ZIP,<br/>stores operations/docs/changes"]:::comp
             export["<b>ExportService / ExcelService</b><br/>Async exports, xlsx (excelize),<br/>shareability reports"]:::comp
             transform["<b>TransformationService</b><br/>Merged / reduced specs,<br/>document groups"]:::comp
-            notify["<b>PublishNotificationService</b><br/>Olric DTopic 'version-published'"]:::comp
+            notify["<b>PackageNotificationService</b><br/>Olric DTopics 'version-published', 'package-lifecycle'"]:::comp
         end
 
         subgraph ai ["AI &amp; integration"]
@@ -1540,7 +1540,7 @@ Facts in this document were checked against these files on 2026-09-11:
 
 - `backend/portal-backend/Service.go` (routes, DI wiring), `go.mod`, `config.template.yaml`,
   `controller/MCPController.go`, `service/MCPService.go`, `service/AiChatTurnService.go`, `service/BuildService.go`,
-  `service/PublishNotificationService.go`, `service/cleanup/*`, `security/*`
+  `service/PackageNotificationService.go`, `service/cleanup/*`, `security/*`
 - `frontend/ui/nginx/nginx.conf.template`, `package.json`
 - `frontend/build-task-consumer/src/modules/**`, `package.json`
 - `backend/api-linter-service/service.go`, `service/*`, `config.template.yaml`
