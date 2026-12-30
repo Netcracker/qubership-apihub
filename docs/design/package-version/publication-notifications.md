@@ -301,10 +301,8 @@ The backend sets no stream count limit; UI nginx enforces the cap per UI replica
 
 ### 7.3 Metrics
 
-The backend exposes two Prometheus metrics:
-
-- `apihub_package_events_open_streams` (gauge): current number of open package events streams on the instance.
-- `apihub_package_events_sent_total` (counter): total publication events written to package events streams.
+The backend exposes one Prometheus metric, `apihub_package_events_open_streams` (gauge): the current number of open
+package events streams on the instance.
 
 ### 7.4 Upgrade
 

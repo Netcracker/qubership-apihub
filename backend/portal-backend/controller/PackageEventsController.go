@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
-	"github.com/Netcracker/qubership-apihub/backend/portal-backend/metrics"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/responder"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/secctx"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/service"
@@ -93,7 +92,6 @@ func (c packageEventsControllerImpl) StreamPackageEvents(w http.ResponseWriter, 
 			if err := writePackageEvent(w, fl, event); err != nil {
 				return
 			}
-			metrics.PackageEventsSentTotal.Inc()
 			keepAlive.Reset(packageEventsKeepAlive)
 		case <-keepAlive.C:
 			if _, err := io.WriteString(w, ": ping\n\n"); err != nil {

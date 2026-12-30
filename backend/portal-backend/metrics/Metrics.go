@@ -196,13 +196,6 @@ var PackageEventsOpenStreams = prometheus.NewGauge(
 	},
 )
 
-var PackageEventsSentTotal = prometheus.NewCounter(
-	prometheus.CounterOpts{
-		Name: "apihub_package_events_sent_total",
-		Help: "Number of publication events sent on package events streams.",
-	},
-)
-
 func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(TotalRequests)
 	prometheus.Register(HttpDuration)
@@ -229,5 +222,4 @@ func RegisterAllPrometheusApplicationMetrics() {
 	prometheus.Register(AiChatsCreatedTotal)
 
 	prometheus.Register(PackageEventsOpenStreams)
-	prometheus.Register(PackageEventsSentTotal)
 }
