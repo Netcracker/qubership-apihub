@@ -73,8 +73,8 @@ export const CreateSnapshotStep: FC = memo(() => {
   const formId = useId()
   const baselineHintId = useId()
 
-  // The keys of the form data, not `selectedServiceKeys`, which are empty while "Snapshot Version" is empty: the errors
-  // of the field would change while the user edits the name
+  // `serviceKeys` stays the same while "Snapshot Version" is empty, unlike `selectedServiceKeys`, so the errors of
+  // "Baseline Version" do not change while the user edits the name
   const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline, serviceKeys)
 
   const createdSnapshotVersions = snapshotPublications.map(({ name }) => name)

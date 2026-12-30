@@ -117,7 +117,7 @@ function useStartDiscovery(view: DiscoveryView): StartDiscovery {
   })
 
   return useCallback(() => {
-    // Before the request, since the agent drops the services when the discovery starts
+    // The view is saved before the request, since the agent drops the services when the discovery starts
     setStartView(view)
     runDiscovery()
   }, [runDiscovery, setStartView, view])

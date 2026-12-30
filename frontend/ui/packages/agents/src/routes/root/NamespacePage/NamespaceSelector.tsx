@@ -30,7 +30,6 @@ export const NamespaceSelector: FC<NamespaceSelectorProps> = memo<NamespaceSelec
   )
 
   const handleNamespaceChange = (_: SyntheticEvent, value: Namespace | null): void => {
-    // A cleared field only starts a new search, and the page keeps its namespace
     if (!value) {
       return
     }

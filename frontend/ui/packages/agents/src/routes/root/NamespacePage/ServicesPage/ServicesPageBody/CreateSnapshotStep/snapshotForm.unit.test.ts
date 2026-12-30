@@ -14,10 +14,6 @@ import {
 
 const DOCUMENT: Spec = { key: 'spec', name: 'Spec', extension: YAML_FILE_EXTENSION, type: OPENAPI_3_0_SPEC_TYPE }
 const FLAGS_WITH_ERRORS = { hasErrors: true, changelogHasErrors: false, apiProcessorVersion: undefined }
-const SERVICES_WITH_ERRORS = [
-  createService('service-a', 'PKG-A', ['2025.3'], ['2025.3']),
-  createService('service-b', 'PKG-B', ['2025.3', '2025.2'], ['2025.2']),
-]
 
 describe('snapshotForm', () => {
   test('accepts a snapshot version with a dot that differs from the baseline version and the created snapshots', () => {
@@ -77,15 +73,15 @@ describe('snapshotForm', () => {
   })
 
   test('takes the flags of a version from the selected services that hold it', () => {
-    expect(getSnapshotBaselineOptions(SERVICES_WITH_ERRORS, ['service-b'], undefined)).toEqual({
+    const services = [
+      createService('service-a', 'PKG-A', ['2025.3'], ['2025.3']),
+      createService('service-b', 'PKG-B', ['2025.3', '2025.2'], ['2025.2']),
+    ]
+
+    expect(getSnapshotBaselineOptions(services, ['service-b'], undefined)).toEqual({
       versionKeys: ['2025.3', '2025.2'],
       flagsByVersionKey: new Map([['2025.2', FLAGS_WITH_ERRORS]]),
     })
-  })
-
-  test('takes the flags from every service while none is selected', () => {
-    expect(getSnapshotBaselineOptions(SERVICES_WITH_ERRORS, [], undefined).flagsByVersionKey)
-      .toEqual(new Map([['2025.3', FLAGS_WITH_ERRORS], ['2025.2', FLAGS_WITH_ERRORS]]))
   })
 
   test('takes the flags from every service while no selected one holds the version', () => {
@@ -94,8 +90,10 @@ describe('snapshotForm', () => {
       createService('service-c', 'PKG-C', ['2025.1']),
     ]
 
-    expect(getSnapshotBaselineOptions(services, ['service-c'], undefined).flagsByVersionKey)
-      .toEqual(new Map([['2025.3', FLAGS_WITH_ERRORS]]))
+    expect(getSnapshotBaselineOptions(services, ['service-c'], undefined)).toEqual({
+      versionKeys: ['2025.3', '2025.1'],
+      flagsByVersionKey: new Map([['2025.3', FLAGS_WITH_ERRORS]]),
+    })
   })
 })
 

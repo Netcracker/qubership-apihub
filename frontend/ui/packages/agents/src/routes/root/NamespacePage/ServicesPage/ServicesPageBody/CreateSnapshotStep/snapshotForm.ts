@@ -67,7 +67,7 @@ export function getSnapshotBaselineOptions(
     services.filter(({ key }) => selectedServiceKeys.includes(key)),
     appApiProcessorVersion,
   )
-  // A version without errors has no flags, so only the version keys show that a selected service holds it
+  // A version without problems has no flags, so only the version keys show that a selected service holds it
   const selectedVersionKeys = new Set(selectedOptions.versionKeys)
   return {
     versionKeys: versionKeys,
