@@ -108,7 +108,7 @@ function mergeTraitsImpl(
   }
 
   if (inPlace) {
-    const { enterHook, postTransformHook, processed } = createInPlaceCycleHooks<MergeTraitsState, NormalizationRule>()
+    const { enterHook, postTransformHook } = createInPlaceCycleHooks<MergeTraitsState, NormalizationRule>()
     return syncTransformInPlace(
       value,
       [
@@ -119,7 +119,6 @@ function mergeTraitsImpl(
         createSelfOriginsCloneHook(internalMergeTraitsOptions.originsFlag),
       ],
       crawlParams,
-      processed,
     )
   }
 

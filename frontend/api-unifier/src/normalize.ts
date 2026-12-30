@@ -17,7 +17,7 @@ import { defineDdlApiOrigins } from './define-ddlapi-origins'
 import { isDdlApi } from './spec-type'
 import { preValidate, validate, validateInPlace } from './validate'
 import { mergeTraits, mergeTraitsInPlace } from './merge-traits'
-import { merge, mergeInPlace } from './merge'
+import { merge } from './merge'
 import {
   cleanUpSynthetic,
   cleanUpSyntheticInPlace,
@@ -58,15 +58,13 @@ export const normalize = (value: unknown, options: NormalizeOptions = {}) => {
     }
   }
   if (optionsWithDefaults.mergeAllOf) {
-    if (ownedClone) {
-      spec = mergeInPlace(spec, optionsWithDefaults, detectedTriggers)
-    } else {
-      const merged = merge(spec, optionsWithDefaults)
-      if (merged !== spec) {
-        ownedClone = true
-      }
-      spec = merged
+    // Clone during merge when triggers exist so schemas reached both directly and via allOf
+    // do not read nodes mutated by the same pass.
+    const merged = merge(spec, optionsWithDefaults, detectedTriggers)
+    if (merged !== spec) {
+      ownedClone = true
     }
+    spec = merged
   }
 
   // we should really merge traits before mergeAllOf, since mergeAllOf changes structure

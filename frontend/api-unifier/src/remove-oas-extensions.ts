@@ -43,7 +43,7 @@ function removeOasExtensionsImpl(value: unknown, inPlace: boolean, options?: Rem
     return value
   }
   if (inPlace) {
-    const { enterHook, processed } = createInPlaceCycleHooks<RemoveOasExtensionsCrawlState, NormalizationRule>()
+    const { enterHook } = createInPlaceCycleHooks<RemoveOasExtensionsCrawlState, NormalizationRule>()
     return syncTransformInPlace<RemoveOasExtensionsCrawlState, NormalizationRule>(
       value,
       [
@@ -51,7 +51,6 @@ function removeOasExtensionsImpl(value: unknown, inPlace: boolean, options?: Rem
         createRemoveOasExtensionsHook(internalOptions),
       ],
       { rules: RULES[spec.type] },
-      processed,
     )
   }
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<RemoveOasExtensionsCrawlState, NormalizationRule>()

@@ -58,6 +58,10 @@ export const dependenciesMergeResolver: MergeResolver<Record<PropertyKey, unknow
 }
 
 export const jsonSchemaMergeResolver: MergeResolver<JsonSchema> = (args, ctx) => {
+  // A recursive schema leads back to itself here, so merging it with itself would never end.
+  if (args.length && args.every(({ value }) => value === args[0].value)) {
+    return { value: args[0].value, origins: ctx.options.originsFlag ? allOrigins(args) : [] }
+  }
   const result: Record<PropertyKey, unknown> = {}
   const groupedValues = groupValuesByProperty(args, ctx.options)
   //todo may be in future we should add preprocessing instead of this or more complex logic like in itemsMergeResolver

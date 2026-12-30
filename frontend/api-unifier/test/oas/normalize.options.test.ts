@@ -3,6 +3,7 @@ import {
   commonOriginsCheck,
   createSimpleOriginsMetaRecord,
   TEST_DEFAULTS_FLAG,
+  TEST_HASH_FLAG,
   TEST_ORIGINS_FLAG,
   TEST_ORIGINS_FOR_DEFAULTS,
   TEST_SYNTHETIC_ALL_OF_FLAG,
@@ -746,5 +747,250 @@ describe('normalize options', () => {
     expect(result.components.schemas.Union.oneOf).toHaveLength(1)
     expect(result.components.schemas.Union.oneOf[0]).toMatchObject({ type: 'string' })
     expect(JSON.parse(JSON.stringify(result.components.schemas.Union.oneOf))).toHaveLength(1)
+  })
+
+  const createRecursiveAllOfSpec = (pathsFirst: boolean) => {
+    const paths = {
+      '/special': {
+        get: {
+          responses: {
+            '200': {
+              description: 'OK',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/SpecialProduct' },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+    const components = {
+      schemas: {
+        NestedList: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/NestedList' },
+        },
+        TreeMap: {
+          type: 'object',
+          additionalProperties: { $ref: '#/components/schemas/TreeMap' },
+        },
+        Product: {
+          type: 'object',
+          properties: {
+            categories: { $ref: '#/components/schemas/NestedList' },
+            tree: { $ref: '#/components/schemas/TreeMap' },
+          },
+        },
+        SpecialProduct: {
+          allOf: [
+            { $ref: '#/components/schemas/Product' },
+            {
+              type: 'object',
+              properties: {
+                categories: { $ref: '#/components/schemas/NestedList' },
+                tree: { $ref: '#/components/schemas/TreeMap' },
+              },
+            },
+          ],
+        },
+      },
+    }
+    const base = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+    }
+    return pathsFirst
+      ? { ...base, paths, components }
+      : { ...base, components, paths }
+  }
+
+  it('merges allOf with recursive items and additionalProperties schemas', () => {
+    const source = createRecursiveAllOfSpec(true)
+    const snapshot = structuredClone(source)
+
+    const result = normalize(source, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      syntheticTitleFlag: TEST_SYNTHETIC_TITLE_FLAG,
+      originsFlag: TEST_ORIGINS_FLAG,
+      hashFlag: TEST_HASH_FLAG,
+      createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
+    }) as Record<string, any>
+
+    expect(source).toEqual(snapshot)
+    const special = result.components.schemas.SpecialProduct
+    expect(special.properties.categories.type).toBe('array')
+    expect(special.properties.categories.items).toBe(special.properties.categories)
+    expect(special.properties.tree.type).toBe('object')
+    expect(special.properties.tree.additionalProperties).toBe(special.properties.tree)
+    commonOriginsCheck(result, { source })
+  })
+
+  it.each([
+    ['paths before components', true],
+    ['components before paths', false],
+  ])('merges allOf with recursive items and additionalProperties schemas without syntheticTitleFlag (%s)', (_label, pathsFirst) => {
+    const source = createRecursiveAllOfSpec(pathsFirst)
+    const snapshot = structuredClone(source)
+
+    const result = normalize(source) as Record<string, any>
+
+    expect(source).toEqual(snapshot)
+    const special = result.components.schemas.SpecialProduct
+    const responseSchema = result.paths['/special'].get.responses['200'].content['application/json'].schema
+    expect(special.properties.categories.type).toBe('array')
+    expect(special.properties.categories.items).toBe(special.properties.categories)
+    expect(special.properties.tree.type).toBe('object')
+    expect(special.properties.tree.additionalProperties).toBe(special.properties.tree)
+    expect(responseSchema.properties.categories.items).toBe(responseSchema.properties.categories)
+    expect(responseSchema.properties.tree.additionalProperties).toBe(responseSchema.properties.tree)
+  })
+
+  it('preserves property order when multiple allOf branches share a base schema and merges distinct wrappers of recursive items', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/wrapped': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/BoundedNestedList' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Base: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+            },
+          },
+          Cat: {
+            allOf: [
+              { $ref: '#/components/schemas/Base' },
+              {
+                type: 'object',
+                properties: {
+                  claws: { type: 'boolean' },
+                },
+              },
+            ],
+          },
+          Dog: {
+            allOf: [
+              { $ref: '#/components/schemas/Base' },
+              {
+                type: 'object',
+                properties: {
+                  tail: { type: 'boolean' },
+                },
+              },
+            ],
+          },
+          CatDog: {
+            allOf: [
+              { $ref: '#/components/schemas/Cat' },
+              { $ref: '#/components/schemas/Dog' },
+            ],
+          },
+          NestedList: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/NestedList' },
+          },
+          BoundedNestedList: {
+            allOf: [
+              {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NestedList' },
+              },
+              {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NestedList' },
+                maxItems: 3,
+              },
+            ],
+          },
+        },
+      },
+    }
+
+    const result = normalize(source) as Record<string, any>
+    expect(Object.keys(result.components.schemas.CatDog.properties)).toEqual(['id', 'name', 'claws', 'tail'])
+
+    const bounded = result.components.schemas.BoundedNestedList
+    expect(bounded.maxItems).toBe(3)
+    expect(bounded.items.type).toBe('array')
+    expect(bounded.items.items).toBe(bounded.items)
+  })
+
+  it('merges allOf with mutually recursive object schemas without syntheticTitleFlag', () => {
+    const source = {
+      openapi: '3.0.3',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          Company: {
+            type: 'object',
+            properties: {
+              ceo: { $ref: '#/components/schemas/Manager' },
+            },
+          },
+          Person: {
+            type: 'object',
+            properties: {
+              employer: { $ref: '#/components/schemas/Company' },
+            },
+          },
+          Manager: {
+            allOf: [
+              { $ref: '#/components/schemas/Person' },
+              {
+                type: 'object',
+                properties: {
+                  level: { type: 'integer' },
+                  employer: { $ref: '#/components/schemas/Company' },
+                },
+              },
+            ],
+          },
+        },
+      },
+    }
+
+    const result = normalize(source, {
+      validate: true,
+      mergeAllOf: true,
+      liftCombiners: true,
+      unify: true,
+      allowNotValidSyntheticChanges: true,
+      originsFlag: TEST_ORIGINS_FLAG,
+      createOriginsForDefaults: () => TEST_ORIGINS_FOR_DEFAULTS,
+    }) as Record<string, any>
+
+    const company = result.components.schemas.Company
+    const person = result.components.schemas.Person
+    const manager = result.components.schemas.Manager
+
+    expect(company.properties.ceo).toBe(manager)
+    expect(person.properties.employer).toBe(company)
+    expect(manager.properties.employer).toBe(company)
+    expect(manager.properties.level.type).toBe('integer')
+    commonOriginsCheck(result, { source })
   })
 })

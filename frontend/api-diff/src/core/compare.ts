@@ -954,17 +954,6 @@ export const compare = (before: unknown, after: unknown, options: InternalCompar
   // The merged tree can contain values originating from both documents.
   // If before/after spec types differ, a single denormalization pass may only correctly interpret one side,
   // so we run it twice forcing each spec type to make diffs readable.
-  // TODO(api-diff): Denormalizing `merged` and `merged[diffFlags]` (`rawDiffs`) with `mutateInPlace: true` shares one
-  // in-place cycle-tracking set across both trees. When `allowNotValidSyntheticChanges` is false (the public `apiDiff`
-  // default), a cyclic native-`any` schema skipped under `merged` can remain uncollapsed inside `diff.afterValue`, so
-  // `JSON.stringify(diffs)` throws `TypeError: Converting circular structure to JSON`.
-  // Reproducer: compare an OpenAPI 3.0 schema where `additionalProperties: false` or
-  // `additionalProperties: { type: 'string' }` is removed from `{ type: 'object' }` using
-  // `{ validate: true, unify: true, liftCombiners: true }`. With `mutateInPlace: false`, `afterValue` collapses to
-  // `{ type: 'array', items: {} }` without cycles.
-  // Product builds in `api-processor` always set `allowNotValidSyntheticChanges: true`, so they are unaffected.
-  // Fix options: denormalize `rawDiffs` with its own visited set, or disable `mutateInPlace` when
-  // `!effectiveOptions.allowNotValidSyntheticChanges`.
   const denormalizeOptions: InternalCompareOptions & DenormalizeOptions = {
     ...effectiveOptions,
     mutateInPlace: true,

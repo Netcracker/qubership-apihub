@@ -282,4 +282,117 @@ describe('Openapi3 compare options', () => {
       }),
     ])
   })
+
+  it.each([
+    ['object schema', { type: 'object' }, 5, { type: 'array' }],
+    ['string schema', { type: 'string' }, 5, { type: 'array', items: {} }],
+    ['false schema', false, 7, { type: 'array', items: {} }],
+  ])(
+    'produces JSON-serializable diffs when removing %s additionalProperties with allowNotValidSyntheticChanges false',
+    (_label, beforeAdditionalProperties, expectedDiffCount, expectedArrayAfterValue) => {
+      const before = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        additionalProperties: beforeAdditionalProperties,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+      const after = {
+        openapi: '3.0.3',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }
+
+      const { diffs } = apiDiff(before, after, {
+        validate: true,
+        unify: true,
+        liftCombiners: true,
+      })
+
+      expect(() => JSON.stringify(diffs)).not.toThrow()
+      expect(diffs).toHaveLength(expectedDiffCount)
+      expect(diffs).toContainEqual(
+        expect.objectContaining({
+          action: 'add',
+          afterValue: expectedArrayAfterValue,
+        }),
+      )
+    },
+  )
+
+  it.each([
+    ['object schema', { type: 'object' }],
+    ['string schema', { type: 'string' }],
+    ['false schema', false],
+  ])(
+    'produces JSON-serializable AsyncAPI diffs without leaking externalDocs when removing %s additionalProperties',
+    (_label, beforeAdditionalProperties) => {
+      const makeAsyncApi = (additionalProperties?: unknown) => ({
+        asyncapi: '3.0.0',
+        info: { title: 'Test AsyncAPI', version: '1.0.0' },
+        channels: {
+          items: {
+            address: 'items',
+            messages: {
+              item: {
+                payload: {
+                  type: 'object',
+                  ...(additionalProperties !== undefined ? { additionalProperties } : {}),
+                },
+              },
+            },
+          },
+        },
+      })
+
+      const { diffs } = apiDiff(makeAsyncApi(beforeAdditionalProperties), makeAsyncApi(), {
+        validate: true,
+        unify: true,
+        liftCombiners: true,
+      })
+
+      expect(() => JSON.stringify(diffs)).not.toThrow()
+      if (typeof beforeAdditionalProperties === 'boolean' || (beforeAdditionalProperties as { type?: string }).type !== 'object') {
+        expect(diffs).toContainEqual(
+          expect.objectContaining({
+            action: 'add',
+            afterValue: { type: 'object' },
+          }),
+        )
+      }
+    },
+  )
 })
