@@ -87,7 +87,7 @@
     "jest-environment-puppeteer": "11.0.0",
     "jest-image-snapshot": "6.5.2",
     "jest-puppeteer": "11.0.0",
-    "jest-snapshot": "30.4.1",
+    "jest-snapshot": "30.5.2",
     "local-web-server": "5.4.2",
     "postcss-selector-parser": "7.1.8",
     "puppeteer": "24.42.0",
