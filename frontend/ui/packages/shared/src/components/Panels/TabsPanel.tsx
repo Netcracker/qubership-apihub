@@ -54,6 +54,7 @@ function TabsPanelRenderer<T extends Key>({
           {
             tabs.map(({ key, name, isLoading, info }) => (
               <Tab
+                key={key}
                 value={key}
                 label={
                   <TabLabel
@@ -69,7 +70,7 @@ function TabsPanelRenderer<T extends Key>({
         </TabList>
         {
           panels.map(({ key, content }) => (
-            <TabPanel value={key} sx={tabPanelStyle}>
+            <TabPanel key={key} value={key} sx={tabPanelStyle}>
               {content}
             </TabPanel>
           ))

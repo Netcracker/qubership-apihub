@@ -72,8 +72,9 @@ export const OpenApiSpecViewer: FC<OpenApiSpecViewerProps> = /* @__PURE__ */ mem
         <RawSpecView
           sx={{ px: 4, height: '100%' }}
           value={value}
+          type={spec.type}
+          extension={spec.extension}
           selectedUri={specItemUri}
-          {...spec}
         />
       </Box>
     </Box>

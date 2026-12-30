@@ -140,6 +140,9 @@ export const AutomationPage: FC = memo(() => {
                     disabled={isFormDisabled}
                     value={value}
                     options={versionOptions}
+                    renderOption={(props, snapshotName) => (
+                      <OptionItem key={snapshotName} props={props} title={snapshotName}/>
+                    )}
                     renderInput={(params) => <TextField
                       {...params}
                       onChange={onChange}

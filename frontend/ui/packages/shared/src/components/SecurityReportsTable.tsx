@@ -113,7 +113,7 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
           header: 'Total Number of Services',
           cell: ({ row: { original: { servicesTotal } } }) => (
             <TextWithOverflowTooltip tooltipText={servicesTotal}>
-              <Typography variant="inherit">{servicesTotal}</Typography>
+              {servicesTotal}
             </TextWithOverflowTooltip>
           ),
         },
@@ -122,7 +122,7 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
           header: 'Number of Processed Services',
           cell: ({ row: { original: { servicesProcessed } } }) => (
             <TextWithOverflowTooltip tooltipText={servicesProcessed}>
-              <Typography variant="inherit">{servicesProcessed}</Typography>
+              {servicesProcessed}
             </TextWithOverflowTooltip>
           ),
         },
@@ -180,7 +180,7 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
         </TableHead>
         <TableBody>
           {getRowModel().rows.map(row => (
-            <TableRow>
+            <TableRow key={row.id}>
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.column.id} data-testid={`Cell-${cell.column.id}`}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}

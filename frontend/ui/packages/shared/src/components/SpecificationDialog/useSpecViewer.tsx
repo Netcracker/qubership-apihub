@@ -95,7 +95,8 @@ const RawOnlySpecView = styled(RawSpecView)(({ theme }) => ({
 const RawOnlySpecViewer: FC<JsonSchemaSpecViewerProps> = memo(({ spec, value }) => (
   <RawOnlySpecView
     value={value}
-    {...spec}
+    type={spec.type}
+    extension={spec.extension}
   />
 ))
 

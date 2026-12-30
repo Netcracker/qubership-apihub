@@ -34,7 +34,8 @@ export const JsonSchemaSpecViewer: FC<JsonSchemaSpecViewerProps> = /* @__PURE__ 
     <RawSpecView
       sx={{ px: 4, height: '100%' }}
       value={value}
-      {...spec}
+      type={spec.type}
+      extension={spec.extension}
     />
   )
 })

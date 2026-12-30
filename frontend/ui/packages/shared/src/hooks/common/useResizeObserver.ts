@@ -7,19 +7,36 @@ export function useResizeObserver(
   resizeContainerWidth: (width: number) => void,
 ): void {
   useEffect(() => {
-    // Applies the width before the browser paints this frame, so the table never paints the widths of
-    // the previous frame. The table changes size inside this callback, so the browser can log a
-    // ResizeObserver loop error; the layout is still correct.
+    const container = ref.current
+    if (!container) {
+      return
+    }
+
+    let appliedWidth = 0
+    let resumeFrameId = 0
+
     const observer = new ResizeObserver(([firstEntry]) => {
       const width = getContainerWidth(firstEntry)
-      if (width) {
-        flushSync(() => resizeContainerWidth(width))
+      if (!width || width === appliedWidth) {
+        return
       }
+      appliedWidth = width
+
+      // New column widths can wrap a text and change the height of the container. The observer pauses until the next
+      // frame, or the browser reports that change as a ResizeObserver loop error.
+      observer.disconnect()
+      // Scheduled before the update, so that the cleanup cancels the frame when the update unmounts the table
+      resumeFrameId = requestAnimationFrame(() => observer.observe(container))
+
+      // Applies the width before the browser paints this frame, so the table never shows the widths of the previous one
+      flushSync(() => resizeContainerWidth(width))
     })
-    if (ref.current) {
-      observer.observe(ref.current)
+    observer.observe(container)
+
+    return () => {
+      cancelAnimationFrame(resumeFrameId)
+      observer.disconnect()
     }
-    return () => observer.disconnect()
   }, [ref, resizeContainerWidth])
 }
 
