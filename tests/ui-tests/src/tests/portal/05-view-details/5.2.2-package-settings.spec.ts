@@ -1,8 +1,9 @@
-import { test } from '@fixtures'
+import { registerVersionFiles, test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import { DRAFT_VERSION_STATUS, RELEASE_VERSION_STATUS } from '@shared/entities'
 import { PortalPage } from '@portal/pages/PortalPage'
-import { SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
+import type { Version } from '@test-data/props'
+import { HOOK_PUBLISH_TIMEOUT, SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import { EMPTY_VALUE } from '@test-data/shared'
 import {
   P_WS_MAIN_R,
@@ -339,6 +340,46 @@ test.describe('5.2.2 Package settings', () => {
         await expect(versionsTab.deleteVersionDialog.deleteBtn).toBeHidden({ timeout: SNAPSHOT_TIMEOUT })
         await expect(portalPage.snackbar).toContainText(VERSION_DELETED_MSG)
         await expect(testVersionRow).toBeHidden()
+      })
+    })
+
+  test('P-PKDTS-7-BUG-806 Edit a version whose name holds a forbidden character',
+    {
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/806' },
+    },
+    async ({ sysadminPage: page, apihubTDM, usedResources }) => {
+      test.setTimeout(HOOK_PUBLISH_TIMEOUT)
+      const portalPage = new PortalPage(page)
+      const { versionPackagePage: versionPage } = portalPage
+      const { versionsTab } = versionPage.packageSettingsPage
+      const testVersion: Version = {
+        ...V_P_PKG_SET_FOR_UPDATE_N,
+        version: `forbidden;char-${test.info().retry}`,
+        status: 'draft',
+      }
+      const testLabel = 'bug-806-label'
+      const testVersionRow = versionsTab.getVersionRow(testVersion.version)
+      registerVersionFiles(usedResources, [testVersion])
+
+      await test.step('Publish a version with a forbidden character in its name', async () => {
+        await apihubTDM.publishVersion(testVersion)
+      })
+
+      await test.step('Open Package Versions tab', async () => {
+        await portalPage.gotoPackage(testVersion.pkg, SETTINGS_TAB_VERSIONS)
+
+        await expect(testVersionRow.statusCell).toHaveText(DRAFT_VERSION_STATUS)
+        await expect(testVersionRow.labelsCell).toBeEmpty()
+      })
+
+      await test.step('Add a label to the version', async () => {
+        await testVersionRow.openEditVersionDialog()
+        await versionsTab.editVersionDialog.fillForm({ labels: [testLabel] })
+        await versionsTab.editVersionDialog.saveBtn.click()
+
+        await expect(versionsTab.editVersionDialog.saveBtn).toBeHidden()
+        await expect(testVersionRow.labelsCell).toHaveText(testLabel)
+        await expect(testVersionRow.statusCell).toHaveText(DRAFT_VERSION_STATUS)
       })
     })
 })

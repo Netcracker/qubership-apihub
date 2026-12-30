@@ -140,8 +140,8 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
   )
 })
 
-const DRAWER_WIDTH: Pixel = 178
-const COLLAPSED_DRAWER_WIDTH: Pixel = 50
+export const DRAWER_WIDTH: Pixel = 178
+export const COLLAPSED_DRAWER_WIDTH: Pixel = 50
 
 const TOGGLE_ICON_SIZE: Pixel = 12
 

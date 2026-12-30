@@ -208,6 +208,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
   const previousVersionPackage = useWatch({ control: control, name: 'previousVersionPackage' })
   const descriptorFile = useWatch({ control: control, name: 'descriptorFile' })
   const isReleaseStatus = status === RELEASE_VERSION_STATUS
+  const isVersionNameReadOnly = !getVersionLabels
   const onWorkspacesChange = useCallback((_: SyntheticEvent, value: string): void => onWorkspacesFilter?.(value), [onWorkspacesFilter])
   const onPackagesChange = useCallback((_: SyntheticEvent, value: string): void => onPackagesFilter?.(value), [onPackagesFilter])
   const onVersionsChange = useCallback((_: SyntheticEvent, value: string): void => {
@@ -736,7 +737,9 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
                 }
                 return checkReleaseVersionFormat(version, releaseVersionPattern)
               },
-              restrictedSymbols: checkVersionRestrictedSymbols,
+              // A version published through the API can have such characters in its name, and the user cannot correct a
+              // read-only name
+              restrictedSymbols: (version) => isVersionNameReadOnly || checkVersionRestrictedSymbols(version),
               notEqualToPrevious: (version) => isForeignPreviousVersionPackage ||
                 checkVersionNotEqualToPrevious(version, getSplittedVersionKey(previousVersion).versionKey),
             },
@@ -744,7 +747,7 @@ export const VersionDialogForm: FC<VersionDialogFormProps> = memo<VersionDialogF
           render={({ field }) => (
             <Autocomplete
               freeSolo
-              disabled={!field || !getVersionLabels || isPublishFieldsDisabled}
+              disabled={!field || isVersionNameReadOnly || isPublishFieldsDisabled}
               value={field.value || ''}
               options={versions ?? []}
               loading={areVersionsLoading}
