@@ -126,7 +126,7 @@ failures.
 | Usage-oriented business metrics | [Business metrics](administration/business-metrics.md) |
 | AI prompt and document templates bundled in the image | [Static resources customization](administration/static-resources-customization.md) |
 | Fixing published sources after the fact | [Modify published sources](administration/modify-published-sources.md) |
-| Stored-spec migration jobs | [Operations migration analysis](administration/operations-migration-analysis.md) |
+| Processing stored specs again after an upgrade | [Operations migration](../backend/portal-backend/docs/operations-migration.md) |
 | Feature behavior behind the settings | [Design items](design/README.md) |
 
 ---

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="910" height="625" viewBox="-10 -10 910 625" role="img">
+  <title>Data components of a published version</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0L10 5L0 10L2.5 5Z" fill="#000000"/>
+    </marker>
+  </defs>
+  <rect x="-10" y="-10" width="910" height="625" fill="#ffffff"/>
+  <rect x="190" y="180" width="540" height="330" fill="none" stroke="#000000" stroke-dasharray="8 8"/>
+  <g fill="none" stroke="#000000" marker-end="url(#arrow)">
+    <path d="M480 60V94"/>
+    <path d="M480 160V194"/>
+    <path d="M540 130H825V194"/>
+    <path d="M420 230H285V304"/>
+    <path d="M540 230H650V304"/>
+    <path d="M480 260V424"/>
+    <path d="M285 380V424"/>
+    <path d="M350 345H385V460H414"/>
+    <path d="M540 460H650V376"/>
+    <path d="M480 545V496"/>
+    <path d="M220 345H126"/>
+    <path d="M60 375V424"/>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#000000">
+    <text x="225" y="197">build result</text>
+    <rect x="0" y="0" width="110" height="20" fill="#dae8fc" stroke="#6c8ebf"/>
+    <text x="55" y="14">source</text>
+    <rect x="0" y="28" width="110" height="20" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="55" y="42">derived data</text>
+    <rect x="0" y="56" width="110" height="20" fill="#fff2cc" stroke="#d6b656"/>
+    <text x="55" y="70">overhead</text>
+    <rect x="0" y="84" width="110" height="20" fill="#ffffff" stroke="#666666" stroke-dasharray="4 3"/>
+    <text x="55" y="98">not stored</text>
+    <rect x="420" y="0" width="120" height="60" fill="#dae8fc" stroke="#6c8ebf"/>
+    <text x="480" y="34">service</text>
+    <rect x="420" y="100" width="120" height="60" fill="#dae8fc" stroke="#6c8ebf"/>
+    <text x="480" y="134">specifications</text>
+    <rect x="760" y="200" width="130" height="60" fill="#fff2cc" stroke="#d6b656"/>
+    <text x="825" y="219">sources</text>
+    <text x="825" y="234">(stored original</text>
+    <text x="825" y="249">specifications)</text>
+    <rect x="420" y="200" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="480" y="226">bundled</text>
+    <text x="480" y="242">specifications</text>
+    <rect x="220" y="310" width="130" height="70" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="285" y="334">operations,</text>
+    <text x="285" y="349">DDL entities,</text>
+    <text x="285" y="364">MCP entities</text>
+    <rect x="590" y="310" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="650" y="336">internal</text>
+    <text x="650" y="352">documents</text>
+    <rect x="225" y="430" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="285" y="456">models</text>
+    <text x="285" y="472">(names and hashes)</text>
+    <rect x="420" y="430" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="480" y="464">changes</text>
+    <rect x="420" y="545" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="480" y="579">previous version</text>
+    <rect x="0" y="315" width="120" height="60" fill="#ffffff" stroke="#666666" stroke-dasharray="4 3"/>
+    <text x="60" y="349">search text</text>
+    <rect x="0" y="430" width="120" height="60" fill="#d5e8d4" stroke="#82b366"/>
+    <text x="60" y="464">search indexes</text>
+  </g>
+</svg>

@@ -39,7 +39,8 @@ with the code, and the site shows the same files. The current product release is
 - [Admin guide](./admin-guide.md): single sign-on, Helm operations, Compose caveats, and the extensions.
 - [Maintenance guide](./maintenance-guide.md): backups, cleanup jobs, and token handling.
 - [Administration topics](./administration/security-model.md): the security model, data maintenance, business metrics,
-  static resources, and migration analysis. The [admin guide](./admin-guide.md) links each one.
+  static resources, and [operations migration](../backend/portal-backend/docs/operations-migration.md). The
+  [admin guide](./admin-guide.md) links each one.
 
 ## Architecture
 

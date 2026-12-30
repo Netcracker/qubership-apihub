@@ -28,6 +28,7 @@ For the module itself, start with the [backend README](../README.md).
 
 ## Operations helpers
 
+- [Operations migration](operations-migration.md): why we need it, how to run it, and how to analyze the result
 - [Useful PostgreSQL queries and scripts](postgres_useful_queries/)
 - [Auto-labeler configuration example](examples/auto-labeler-config.yaml)
 
@@ -37,7 +38,6 @@ For the module itself, start with the [backend README](../README.md).
 - [Security model](../../../docs/administration/security-model.md)
 - [Data maintenance](../../../docs/administration/data-maintenance.md)
 - [Business metrics](../../../docs/administration/business-metrics.md)
-- [Operations migration analysis](../../../docs/administration/operations-migration-analysis.md)
 - [Modifying published version sources](../../../docs/administration/modify-published-sources.md)
 - [Static resource customization](../../../docs/administration/static-resources-customization.md)
 - [MinIO storage](../../../docs/configuration-reference.md#minio-s3-storage)
