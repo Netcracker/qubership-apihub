@@ -49,7 +49,7 @@ type packageEventsServiceImpl struct {
 	packageService         PackageService
 	roleRepository         repository.RoleRepository
 	tokenRevocationService TokenRevocationService
-	mu                     sync.Mutex
+	mu                     sync.RWMutex
 	subscribers            map[string]map[*packageEventsStream]struct{}
 }
 
@@ -178,13 +178,13 @@ func (s *packageEventsServiceImpl) closeStreamLocked(packageId string, stream *p
 
 func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event view.PackageVersionPublishedEvent) {
 	var streams []*packageEventsStream
-	s.mu.Lock()
+	s.mu.RLock()
 	for stream := range s.subscribers[packageId] {
 		if stream.userId != createdBy {
 			streams = append(streams, stream)
 		}
 	}
-	s.mu.Unlock()
+	s.mu.RUnlock()
 	if len(streams) == 0 {
 		return
 	}
