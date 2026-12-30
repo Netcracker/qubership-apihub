@@ -4,6 +4,7 @@ import { AgentPage } from '@agent/pages'
 import { LONG_EXPECT, TICKET_BASE_URL } from '@test-setup'
 import {
   SEARCH_SERVICE_LABEL,
+  SNAPSHOT_NO_BASELINE,
   TEST_DOC,
   TEST_NAMESPACE_2,
   TEST_SERVICE,
@@ -13,8 +14,10 @@ import {
 } from '@test-data/agent'
 import { VersionPackagePage } from '@portal/pages/PortalPage/VersionPage/VersionPackagePage'
 import { isLocalHost } from '@services/utils'
+import { mockFailedDiscoveryStart } from './06-discovery-not-running.support'
 
 test.describe('02. Discover Services and Docs', () => {
+  const MSG_DISCOVERY_NOT_STARTED = 'The discovery cannot start'
   const config = { namespace: TEST_NAMESPACE_2 }
   const testService2 = TEST_SERVICE_2_IMM
 
@@ -145,6 +148,39 @@ test.describe('02. Discover Services and Docs', () => {
 
         await expect(servicesTab.restartDiscoveryBtn).toBeVisible()
         await expect(specViewPopup.closeBtn).not.toBeVisible()
+      })
+    })
+
+  test('A-DSC-5-BUG-806-M Keep the fields of the next step when a discovery cannot start',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/806' },
+    },
+    async ({ sysadminPage: page }) => {
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const { stepper } = servicesTab
+      const snapshot = SNAPSHOT_NO_BASELINE
+
+      await servicesTab.gotoSnapshotStep(config)
+
+      await test.step(`Fill 'Snapshot Name' with "${snapshot.name}" and return to the Discovery step`, async () => {
+        await servicesTab.snapshotNameAc.fill(snapshot.name)
+        await stepper.backBtn.click()
+      })
+
+      await mockFailedDiscoveryStart(page, MSG_DISCOVERY_NOT_STARTED)
+
+      await test.step('Restart Discovery', async () => {
+        await servicesTab.restartDiscoveryBtn.click()
+
+        await expect(agentPage.snackbar).toContainText(MSG_DISCOVERY_NOT_STARTED)
+      })
+
+      await test.step('Verify that the Create Snapshot step keeps the name', async () => {
+        await stepper.nextBtn.click()
+
+        await expect(servicesTab.snapshotNameAc).toHaveValue(snapshot.name)
       })
     })
 })

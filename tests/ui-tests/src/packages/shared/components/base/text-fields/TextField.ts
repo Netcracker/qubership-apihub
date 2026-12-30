@@ -28,4 +28,9 @@ export class TextField extends BaseComponent {
   async clear(options?: ClearOptions): Promise<void> {
     await this.mainLocator.clear(options)
   }
+
+  @descriptive('Press')
+  async press(key: string): Promise<void> {
+    await this.mainLocator.press(key)
+  }
 }

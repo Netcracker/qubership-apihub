@@ -148,6 +148,8 @@ export class AgentServicesTab extends Tab {
     await report.step(`Promote "${config.version}" version with "${config.status}" status`, async () => {
       await this.fillPromoteProps(config)
       await this.promoteVersionBtn.click()
+      // The status can still be the one of the previous promotion until the wizard clears the version
+      await expect(this.versionAc).toBeEmpty({ timeout: SNAPSHOT_TIMEOUT })
       await expect(this.stepper.promoteIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
     })
   }

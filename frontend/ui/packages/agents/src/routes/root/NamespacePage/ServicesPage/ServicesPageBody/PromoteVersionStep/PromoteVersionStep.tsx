@@ -6,6 +6,7 @@ import {
   memo,
   type SyntheticEvent,
   useCallback,
+  useId,
   useMemo,
 } from 'react'
 
@@ -25,7 +26,7 @@ import {
   usePromoteVersionFormData,
 } from '../../ServicesPageProvider/PromoteVersionStateProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
-import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
+import { StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
 import { usePromotedVersionPublicationDetails } from '../useAllPublicationDetails'
 import type { BwcStatus } from './bwcStatuses'
 import { BwcStatusFilter } from './BwcStatusFilter'
@@ -63,6 +64,7 @@ export const PromoteVersionStep: FC = memo(() => {
     onFailed: setPromotionFailed,
   })
   const isRunning = useIsPromoteVersionStepRunning()
+  const formId = useId()
   const { servicesToPromote, isLoading: areServicesToPromoteLoading } = useServicesToPromote()
   const allPublishDetails = usePromotedVersionPublicationDetails(promotedVersions)
 
@@ -135,9 +137,9 @@ export const PromoteVersionStep: FC = memo(() => {
   }
 
   return (
-    <StepForm onSubmit={handleSubmit}>
+    <>
       <StepToolbar>
-        <StepToolbarFields>
+        <StepToolbarFields id={formId} onSubmit={handleSubmit}>
           <OutlinedTextField
             data-testid="StatusSelect"
             select
@@ -180,6 +182,7 @@ export const PromoteVersionStep: FC = memo(() => {
           disabled={!isPromoteEnabled}
           variant="contained"
           type="submit"
+          form={formId}
         >
           Promote Version
         </Button>
@@ -206,7 +209,7 @@ export const PromoteVersionStep: FC = memo(() => {
         bwcStatusFilter={bwcStatusFilter}
         isLoading={areServicesToPromoteLoading}
       />
-    </StepForm>
+    </>
   )
 })
 

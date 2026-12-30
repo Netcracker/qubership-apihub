@@ -531,6 +531,43 @@ test.describe('03. Create Snapshot', () => {
       })
     })
 
+  test('A-SNP-9-BUG-806 Enter in the search of the Create Snapshot step',
+    {
+      tag: '@smoke',
+      annotation: { type: 'URL', description: 'https://github.com/Netcracker/qubership-apihub/issues/806' },
+    },
+    async ({ sysadminPage: page }) => {
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const snapshot = SNAPSHOT_NO_BASELINE
+
+      await servicesTab.gotoSnapshotStep(config)
+      await servicesTab.fillSnapshotProps(snapshot)
+
+      await expect(servicesTab.createSnapshotBtn).toBeEnabled()
+
+      await test.step(`Search for the "${TEST_SERVICE}" service and press Enter`, async () => {
+        await servicesTab.searchBar.type(TEST_SERVICE)
+
+        await expect(servicesTab.getServiceRow()).toHaveCount(1)
+
+        await servicesTab.searchBar.press('Enter')
+      })
+
+      await test.step('Clear search query', async () => {
+        await servicesTab.searchBar.clear()
+
+        // The search filters the rows with a delay, so a snapshot that Enter started would have disabled the button by
+        // the time the row appears
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+      })
+
+      await test.step('Verify that no snapshot is created', async () => {
+        await expect.soft(servicesTab.snapshotNameAc).toHaveValue(snapshot.name)
+        await expect.soft(servicesTab.createSnapshotBtn).toBeEnabled()
+      })
+    })
+
   test('[A-SNP-4] The OpenAPI document opening at the Create Snapshot step',
     {
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-6384` },

@@ -42,6 +42,7 @@ test.describe('05. Promote Version', () => {
   const {
     VERSION_DRAFT_ALL_SERVICES,
     VERSION_DRAFT,
+    VERSION_DRAFT_SERVICE_2,
     VERSION_RELEASE,
     VERSION_RELEASE_INCORRECT,
     VERSION_RELEASE_ALL_SERVICES,
@@ -277,6 +278,25 @@ test.describe('05. Promote Version', () => {
       await expect.soft(servicesTab.allServicesCbx).toBeHidden()
       await expect.soft(servicesTab.promoteVersionBtn).toBeDisabled()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toBeHidden()
+    })
+
+  test('A-PRM-6 Promote two versions in a row',
+    async ({ sysadminPage: page }) => {
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const { stepper } = servicesTab
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_TWO_SERVICES, config)
+      await servicesTab.promoteVersion(VERSION_DRAFT)
+      await servicesTab.promoteVersion(VERSION_DRAFT_SERVICE_2)
+
+      await test.step('Verify that both services are promoted', async () => {
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(stepper.finishBtn).toBeEnabled()
+      })
     })
 
   test('[A-PRM-1] Service search at the Promote step',

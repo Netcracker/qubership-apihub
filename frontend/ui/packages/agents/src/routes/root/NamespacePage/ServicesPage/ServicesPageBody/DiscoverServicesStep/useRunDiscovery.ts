@@ -14,7 +14,12 @@ const RUN_DISCOVERY_MUTATION_KEY = 'run-discovery-mutation-key'
 
 type RunDiscovery = () => void
 
-export function useRunDiscovery(onError: (error: Error) => void): RunDiscovery {
+type RunDiscoveryActions = Readonly<{
+  onStarted: () => void
+  onFailed: (error: Error) => void
+}>
+
+export function useRunDiscovery({ onStarted, onFailed }: RunDiscoveryActions): RunDiscovery {
   const { agentId, namespaceKey } = useParams()
   const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
@@ -24,11 +29,15 @@ export function useRunDiscovery(onError: (error: Error) => void): RunDiscovery {
   const { mutate } = useMutation<void, Error | undefined>({
     mutationKey: useRunDiscoveryMutationKey(),
     mutationFn: () => runServiceDiscovery(agentId!, namespaceKey!, workspaceKey!, prefix),
-    onSuccess: invalidateServices,
+    onSuccess: () => {
+      onStarted()
+      // The mutation waits for the services, so Discover Services stays in progress until they report the discovery
+      return invalidateServices()
+    },
     // A 401 rejects with no error, and the sign-in takes over from there
     onError: error => {
       if (error) {
-        onError(error)
+        onFailed(error)
       }
     },
   })

@@ -109,13 +109,16 @@ function useStartDiscovery(view: DiscoveryView): StartDiscovery {
   const startStepsOver = useStartStepsOver()
   const setStartView = useSetDiscoveryStartView()
   const showErrorNotification = useShowErrorNotification()
-  // The Agents SPA reports no failed request on its own, so the error of a failed start is shown here
-  const runDiscovery = useRunDiscovery(error => showErrorNotification({ message: error.message }))
+  const runDiscovery = useRunDiscovery({
+    // The snapshots and the promotions of the wizard used the services of the previous discovery
+    onStarted: startStepsOver,
+    // The Agents SPA reports no failed request on its own, so the error of a failed start is shown here
+    onFailed: error => showErrorNotification({ message: error.message }),
+  })
 
   return useCallback(() => {
-    // The snapshots and the promotions of the wizard used the services of the previous discovery
-    startStepsOver()
+    // Before the request, since the agent drops the services when the discovery starts
     setStartView(view)
     runDiscovery()
-  }, [runDiscovery, setStartView, startStepsOver, view])
+  }, [runDiscovery, setStartView, view])
 }

@@ -1,4 +1,4 @@
-import type { FC } from 'react'
+import type { FC, SyntheticEvent } from 'react'
 import { memo, useMemo } from 'react'
 import { Autocomplete, Box, Tooltip } from '@mui/material'
 import { useNamespaces } from './useNamespaces'
@@ -29,6 +29,20 @@ export const NamespaceSelector: FC<NamespaceSelectorProps> = memo<NamespaceSelec
     [namespaceKey, namespaces],
   )
 
+  const handleNamespaceChange = (_: SyntheticEvent, value: Namespace | null): void => {
+    // A cleared field only starts a new search, and the page keeps its namespace
+    if (!value) {
+      return
+    }
+    setIdpAuthToken('')
+    navigateToNamespace({
+      agentId: agentId!,
+      namespaceKey: value.namespaceKey,
+      mode: namespaceMode ?? SERVICES_NAMESPACE_PAGE_MODE,
+      search: { [WORKSPACE_SEARCH_PARAM]: { value: workspace } },
+    })
+  }
+
   return (
     <Tooltip title={!agentId && 'Select the Cloud first to select the Namespace'} placement="right">
       <Box width={240}>
@@ -53,15 +67,7 @@ export const NamespaceSelector: FC<NamespaceSelectorProps> = memo<NamespaceSelec
               placeholder={'Namespace'}
             />
           )}
-          onChange={(_, value) => {
-            setIdpAuthToken('')
-            navigateToNamespace({
-              agentId: agentId!,
-              namespaceKey: value?.namespaceKey ?? namespaceKey,
-              mode: namespaceMode ?? SERVICES_NAMESPACE_PAGE_MODE,
-              search: { [WORKSPACE_SEARCH_PARAM]: { value: workspace } },
-            })
-          }}
+          onChange={handleNamespaceChange}
           data-testid="NamespaceSelector"
           disableClearable={!selectedNamespace}
         />

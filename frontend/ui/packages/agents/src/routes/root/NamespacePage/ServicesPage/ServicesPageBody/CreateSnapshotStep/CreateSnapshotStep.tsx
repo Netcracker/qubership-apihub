@@ -25,6 +25,7 @@ import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 
 import type { VersionKey } from '@agents/entities/keys'
+import { getPreviousVersionOptionLabel } from '@agents/entities/snapshots'
 import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
 import {
   useCreateSnapshotFormData,
@@ -32,7 +33,7 @@ import {
 } from '../../ServicesPageProvider/CreateSnapshotStateProvider'
 import { CHECK_AGENT_ACCESS_LINE } from '../messages'
 import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
-import { StepForm, StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
+import { StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
 import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
 import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
 import { getServicesOutsideSnapshots } from './snapshotPublications'
@@ -69,9 +70,12 @@ export const CreateSnapshotStep: FC = memo(() => {
   const isRunning = useIsCreateSnapshotStepRunning()
   const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
   const snapshotNameOptions = useVersionOptions()
+  const formId = useId()
   const baselineHintId = useId()
 
-  const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline)
+  // The keys of the form data, not `selectedServiceKeys`, which are empty while "Snapshot Version" is empty: the errors
+  // of the field would change while the user edits the name
+  const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline, serviceKeys)
 
   const createdSnapshotVersions = snapshotPublications.map(({ name }) => name)
   const nameError = getSnapshotVersionError(name, baseline, createdSnapshotVersions)
@@ -144,9 +148,9 @@ export const CreateSnapshotStep: FC = memo(() => {
   }
 
   return (
-    <StepForm onSubmit={handleSubmit}>
+    <>
       <StepToolbar>
-        <StepToolbarFields>
+        <StepToolbarFields id={formId} onSubmit={handleSubmit}>
           <VersionSelectorAutocomplete
             data-testid="SnapshotNameAutocomplete"
             freeSolo
@@ -182,6 +186,7 @@ export const CreateSnapshotStep: FC = memo(() => {
             disabled={isRunning}
             value={baseline || null}
             options={options.versionKeys}
+            getOptionLabel={getPreviousVersionOptionLabel}
             inputIndicator={<BaselineFieldIndicator problem={problem} descriptionId={baselineHintId} />}
             renderOption={(props, versionKey) => {
               const flags = options.flagsByVersionKey.get(versionKey)
@@ -189,7 +194,7 @@ export const CreateSnapshotStep: FC = memo(() => {
                 <OptionItem
                   key={versionKey}
                   props={props}
-                  title={versionKey}
+                  title={getPreviousVersionOptionLabel(versionKey)}
                   indicator={flags && (
                     <VersionErrorIndicator
                       app={agent}
@@ -232,6 +237,7 @@ export const CreateSnapshotStep: FC = memo(() => {
         <Button
           data-testid="CreateSnapshotButton"
           type="submit"
+          form={formId}
           variant="contained"
           disabled={!isCreateSnapshotEnabled}
         >
@@ -254,7 +260,7 @@ export const CreateSnapshotStep: FC = memo(() => {
         onSelect={handleSelect}
         searchValue={searchValue}
       />
-    </StepForm>
+    </>
   )
 })
 

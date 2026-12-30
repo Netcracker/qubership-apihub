@@ -9,6 +9,7 @@ import {
 
 import type { VersionKey } from '@agents/entities/keys'
 import type { Service } from '@agents/entities/services'
+import { getPreviousVersionOptionLabel } from '@agents/entities/snapshots'
 import {
   type SnapshotPublication,
   useSnapshotPublications,
@@ -170,7 +171,7 @@ function getNotMatchingColumns(baselineVersion: VersionKey): ReadonlyArray<Servi
 function toSnapshotSummary({ name, baseline, config }: SnapshotPublication): ReadonlyArray<ServiceSectionSummaryItem> {
   return [
     { label: SNAPSHOT_SUMMARY_VERSION_LABEL, value: name },
-    { label: SNAPSHOT_SUMMARY_BASELINE_LABEL, value: baseline },
+    { label: SNAPSHOT_SUMMARY_BASELINE_LABEL, value: getPreviousVersionOptionLabel(baseline) },
     { label: SNAPSHOT_SUMMARY_SERVICES_LABEL, value: String(config.serviceConfigs.length) },
   ]
 }
