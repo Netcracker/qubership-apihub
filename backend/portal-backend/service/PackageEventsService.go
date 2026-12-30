@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/cache"
-	"github.com/Netcracker/qubership-apihub/backend/portal-backend/crypto"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/exception"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/metrics"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/repository"
@@ -40,17 +39,15 @@ type PackageEventsService interface {
 }
 
 type packageEventsStream struct {
-	principalId string
-	patHash     string
-	eventsChan  chan view.PackageVersionPublishedEvent
-	cancel      context.CancelFunc
+	userId     string
+	eventsChan chan view.PackageVersionPublishedEvent
+	cancel     context.CancelFunc
 }
 
 type packageEventsServiceImpl struct {
 	op                     cache.OlricProvider
 	packageService         PackageService
 	roleRepository         repository.RoleRepository
-	patRepository          repository.PersonalAccessTokenRepository
 	tokenRevocationService TokenRevocationService
 	mu                     sync.Mutex
 	subscribers            map[string]map[*packageEventsStream]struct{}
@@ -60,14 +57,12 @@ func NewPackageEventsService(
 	op cache.OlricProvider,
 	packageService PackageService,
 	roleRepository repository.RoleRepository,
-	patRepository repository.PersonalAccessTokenRepository,
 	tokenRevocationService TokenRevocationService,
 ) PackageEventsService {
 	svc := &packageEventsServiceImpl{
 		op:                     op,
 		packageService:         packageService,
 		roleRepository:         roleRepository,
-		patRepository:          patRepository,
 		tokenRevocationService: tokenRevocationService,
 		subscribers:            make(map[string]map[*packageEventsStream]struct{}),
 	}
@@ -90,22 +85,15 @@ func (s *packageEventsServiceImpl) Subscribe(ctx context.Context, packageId stri
 	}
 
 	deadline := time.Now().Add(packageEventsMaxLifetime)
-	if tokenExp := secctx.GetTokenExpirationTimestamp(ctx); tokenExp != 0 {
-		if expTime := time.Unix(tokenExp, 0); expTime.Before(deadline) {
-			deadline = expTime
-		}
+	if tokenExp := time.Unix(secctx.GetTokenExpirationTimestamp(ctx), 0); tokenExp.Before(deadline) {
+		deadline = tokenExp
 	}
 	streamCtx, cancel := context.WithDeadline(ctx, deadline)
 
-	var patHash string
-	if pat := secctx.GetPersonalAccessToken(ctx); pat != "" {
-		patHash = crypto.CreateSHA256Hash([]byte(pat))
-	}
 	stream := &packageEventsStream{
-		principalId: secctx.GetUserId(ctx),
-		patHash:     patHash,
-		eventsChan:  make(chan view.PackageVersionPublishedEvent, packageEventsChannelBuffer),
-		cancel:      cancel,
+		userId:     secctx.GetUserId(ctx),
+		eventsChan: make(chan view.PackageVersionPublishedEvent, packageEventsChannelBuffer),
+		cancel:     cancel,
 	}
 	s.register(packageId, stream)
 	out := make(chan PackageEvent)
@@ -148,9 +136,6 @@ func (s *packageEventsServiceImpl) streamEvents(
 }
 
 func (s *packageEventsServiceImpl) isTokenRevoked(ctx context.Context) bool {
-	if secctx.GetTokenExpirationTimestamp(ctx) == 0 {
-		return false
-	}
 	userId := secctx.GetUserId(ctx)
 	revoked, err := s.tokenRevocationService.IsTokenRevoked(ctx, userId, secctx.GetTokenIssuedAtTimestamp(ctx))
 	if err != nil {
@@ -195,7 +180,7 @@ func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event vi
 	var streams []*packageEventsStream
 	s.mu.Lock()
 	for stream := range s.subscribers[packageId] {
-		if stream.principalId != createdBy {
+		if stream.userId != createdBy {
 			streams = append(streams, stream)
 		}
 	}
@@ -210,38 +195,21 @@ func (s *packageEventsServiceImpl) deliver(packageId, createdBy string, event vi
 }
 
 func (s *packageEventsServiceImpl) deliverToStreams(packageId string, event view.PackageVersionPublishedEvent, streams []*packageEventsStream) {
-	principalIds := make([]string, len(streams))
-	var patHashes []string
+	userIds := make([]string, len(streams))
 	for i, stream := range streams {
-		principalIds[i] = stream.principalId
-		if stream.patHash != "" {
-			patHashes = append(patHashes, stream.patHash)
-		}
+		userIds[i] = stream.userId
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), packageEventsAccessTimeout)
 	defer cancel()
-	allowedPrincipals, err := s.roleRepository.FilterPrincipalsByPackageReadAccess(ctx, packageId, principalIds)
+	allowedUserIds, err := s.roleRepository.FilterUsersByPackageReadAccess(ctx, packageId, userIds)
 	if err != nil {
 		log.Errorf("PackageEventsService: failed to check read access for package %s: %v", packageId, err)
 		return
 	}
-	readers := make(map[string]bool, len(allowedPrincipals))
-	for _, id := range allowedPrincipals {
+	readers := make(map[string]bool, len(allowedUserIds))
+	for _, id := range allowedUserIds {
 		readers[id] = true
-	}
-
-	var activePATs map[string]bool
-	if len(patHashes) > 0 {
-		activeHashes, err := s.patRepository.FilterActivePATs(ctx, patHashes)
-		if err != nil {
-			log.Errorf("PackageEventsService: failed to check personal access tokens for package %s: %v", packageId, err)
-			return
-		}
-		activePATs = make(map[string]bool, len(activeHashes))
-		for _, hash := range activeHashes {
-			activePATs[hash] = true
-		}
 	}
 
 	dropped := 0
@@ -251,7 +219,7 @@ func (s *packageEventsServiceImpl) deliverToStreams(packageId string, event view
 		if _, ok := subs[stream]; !ok {
 			continue
 		}
-		if !readers[stream.principalId] || (stream.patHash != "" && !activePATs[stream.patHash]) {
+		if !readers[stream.userId] {
 			s.closeStreamLocked(packageId, stream)
 			continue
 		}

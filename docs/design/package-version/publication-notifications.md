@@ -17,8 +17,8 @@ package. The UI shows an info toast notification without waiting for the user to
 The backend delivers these notifications over Server-Sent Events (SSE):
 
 - **One SSE stream per package.** SSE is a plain HTTP `GET` whose response the server keeps open and extends as
-  publications happen. Because the flow is one-way, an ordinary HTTP request works with the existing authentication.
-  The request carries everything the stream needs: the package ID in the URL and the user's credentials. A load
+  publications happen. Because the flow is one-way, an ordinary HTTP request works with the existing user session.
+  The request carries everything the stream needs: the package ID in the URL and the user's JWT. A load
   balancer can send it to any backend instance, with no sticky sessions and no cluster-wide subscription registry:
   each instance keeps in memory only the subscriptions of the streams it holds.
 - **Two event types.** A stream emits `new-version` when revision `1` of a version is published and `new-revision`
@@ -53,7 +53,7 @@ The backend delivers these notifications over Server-Sent Events (SSE):
 │                                                                          │
 │  Events controller      checks read permission, writes SSE frames/pings  │
 │  Events service         checks existence, enforces access and lifetime   │
-│  Subscription registry  package ID → open streams and their principals   │
+│  Subscription registry  package ID → open streams and their users        │
 │  Topic listeners        forward publications, close streams on lifecycle │
 │  Notification sender    publishes version and lifecycle messages         │
 └───────┬──────────────────────────────────────┬───────────────────────────┘
@@ -71,12 +71,12 @@ Responsibilities:
 - **Events controller.** Runs after the request is authenticated. Checks read permission, subscribes through the
   events service, sends the `200` headers immediately, and writes SSE frames and keep-alive lines.
 - **Events service.** Checks that the package exists, enforces the stream lifetime and JWT expiry, checks read access
-  and personal access token validity in PostgreSQL per publication, checks JWT revocation in Olric for JWT streams, and
-  maps each publication to `new-version` or `new-revision`.
+  in PostgreSQL per publication, checks JWT revocation in Olric per event, and maps each publication to `new-version`
+  or `new-revision`.
 - **Subscription registry.** An in-memory map on each backend instance from package ID to its open streams. Each stream
-  keeps a buffered event channel, the principal ID, and, for a personal access token stream, the token hash.
+  keeps a buffered event channel and the user ID.
 - **Topic listeners.** Two listeners per backend instance: one on `version-published` and one on `package-lifecycle`.
-  For each `version-published` message, the listener takes the package's open streams without those whose principal ID
+  For each `version-published` message, the listener takes the package's open streams without those whose user ID
   matches `CreatedBy` and hands them to the events service, which checks access and performs a non-blocking send to the
   allowed streams in the background. If a stream buffer is full, the event is dropped for that slow stream. For each
   `package-lifecycle` message, the listener closes all open streams for that package ID and any descendant whose ID
@@ -136,14 +136,9 @@ sequenceDiagram
         S->>DB: enqueue dependent changelog builds (best effort)
         S-->>B: 204 No Content
     and Backend 2 checks access and forwards SSE event
-        E->>DB: bulk check read access for subscribed principals
-        opt personal access token streams present
-            E->>DB: bulk check active personal access tokens
-        end
+        E->>DB: bulk check read access for subscribed users
         E->>E: close denied streams, enqueue event on allowed streams
-        opt JWT stream
-            E->>O: check JWT revocation
-        end
+        E->>O: check JWT revocation
         E->>C: send new-version or new-revision event
         C-->>P: SSE frame
     end
@@ -160,8 +155,8 @@ The server closes a stream in the cases below. After that, the client reconnects
 |----------------------------------|-----------------------------------|
 | The stream reached its maximum lifetime of 25 minutes | `200` and a new stream |
 | The JWT that opened the stream expired | `401`; after the session refreshes, `200` and a new stream |
-| The JWT or API key was revoked, or the personal access token was deleted or expired (checked on the next event) | `401` |
-| The caller lost read permission for the package (checked on the next event) | `404` for a user or personal access token, `403` for an API key |
+| The JWT was revoked (checked on the next event) | `401` |
+| The user lost read permission for the package (checked on the next event) | `404` |
 | The package or dashboard was moved or renamed | `301` to the new package ID |
 | The package or dashboard was deleted, directly or together with its parent group or workspace | `404` |
 | The backend instance stopped or restarted | `200` and a new stream from another instance |
@@ -174,9 +169,9 @@ GET /api/v1/packages/{packageId}/events
 
 Request:
 
-- Authentication is the same as for other endpoints: the `apihub-access-token` session cookie, a bearer JWT, an API
-  key, or a personal access token.
-- The caller needs read permission for the package, as for `GET /api/v2/packages/{packageId}`.
+- Only a JWT is accepted, in the `apihub-access-token` session cookie or as a bearer token. API keys and personal access
+  tokens are not supported, because the stream serves Portal users.
+- The user needs read permission for the package, as for `GET /api/v2/packages/{packageId}`.
 
 Response `200`, `Content-Type: text/event-stream; charset=utf-8`:
 
@@ -194,21 +189,20 @@ data: {"version":"2026.3","revision":4,"status":"release"}
   greater than `1`.
 - Each `data:` line is a JSON object with `version` (string), `revision` (integer, at least 1), and `status`
   (`draft` or `release`).
-- A stream does not receive publications made by the user or API key that opened it. A publication made with a personal
-  access token counts as made by the token's owner; publications made with an API key still reach user sessions.
+- A stream does not receive publications made by the user who opened it, including those made with that user's personal
+  access tokens. Publications made with an API key reach every stream of the package.
 - No initial event is sent on connect; headers are flushed immediately.
 - `: ping` is a keep-alive comment sent every 25 seconds without an event. It keeps proxies from closing an idle
   stream and lets the client detect a broken connection.
 - The server ends a stream after 25 minutes at most, or earlier when the JWT expires.
 
-Backend errors (`401`, `403`, `404`, `500`) are returned before the stream starts as a standard JSON error body. `301`
+Backend errors (`401`, `404`, `500`) are returned before the stream starts as a standard JSON error body. `301`
 is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body:
 
 | Status | Code | When |
 |--------|------|------|
 | `301` | none | The package was moved; `Location` points to the new package ID |
-| `401` | none | The request has no valid credentials |
-| `403` | `1900` | The API key's roles do not include read permission for the package |
+| `401` | none | The request has no valid JWT |
 | `404` | `22` | The package does not exist, or the user has no read permission for it |
 | `500` | standard | Internal server error before streaming starts |
 | `503` | none | Returned by UI nginx when its concurrent stream limit is reached |
@@ -251,25 +245,22 @@ the moment of publication:
 
 ## 6. Security
 
-- **At connect.** The request is authenticated like any other. The controller checks read permission for the package,
-  and the events service verifies that the package exists (so a sysadmin or an all-packages API key gets `404` code
-  `22`, or `301` if moved, for a missing package). A regular user without read permission gets `404` code `22`, so
-  private packages are not revealed and no subscription is created.
+- **At connect.** The endpoint accepts only a JWT, from the session cookie or a bearer token. The controller checks read
+  permission for the package, and the events service verifies that the package exists (so a system administrator gets
+  `404` code `22`, or `301` if moved, for a missing package). A regular user without read permission gets `404` code
+  `22`, so private packages are not revealed and no subscription is created.
 - **Delivery by subscription.** Events are routed only to streams subscribed to that `packageId`. There is no global
-  firehose stream that clients filter. Skipping the publishing principal's streams suppresses redundant notifications
-  and is not an access control.
-- **Before every event.** For each publication, the events service checks read access for all subscribed principals of
-  the package except the publisher in one PostgreSQL query. A user, or the owner of a personal access token, needs read
-  permission through a default role or a member role of the package or its ancestors, or the system administrator role,
-  which is read from the database and not from the JWT. An API key must not be revoked and needs the system
-  administrator role, or read permission and a scope that covers the package. If any stream was opened with a personal
-  access token, a second PostgreSQL query checks that those tokens are not deleted or expired. The events service closes
-  the streams that fail either check, without the event and without the events that still wait in their buffers. For a
-  stream opened with a JWT, it also checks in Olric that the JWT is not revoked before it sends the event, and closes
-  the stream if the JWT is revoked or the check fails. For an idle stream, lost permission or an invalid credential is
-  detected when the next event arrives.
+  firehose stream that clients filter. Skipping the publisher's streams suppresses redundant notifications and is not
+  an access control.
+- **Before every event.** For each publication, the events service checks read access for all subscribed users of the
+  package except the publisher in one PostgreSQL query. A user needs read permission through a default role or a member
+  role of the package or its ancestors, or the system administrator role, which is read from the database and not from
+  the JWT. The events service closes the streams that fail the check, without the event and without the events that
+  still wait in their buffers. Before it sends the event to a stream, it also checks in Olric that the JWT is not
+  revoked, and closes the stream if the JWT is revoked or the check fails. For an idle stream, lost permission or a
+  revoked JWT is detected when the next event arrives.
 - **Stream lifetime.** No stream lives longer than 25 minutes. This is below the 30-minute streaming write deadline, so
-  that the stream can end cleanly. A stream opened with a JWT also closes when the JWT expires.
+  that the stream can end cleanly. A stream also closes when the JWT that opened it expires.
 - **Minimal payload.** Events contain only `version`, `revision`, and `status`. The Portal fetches full version data
   through ordinary authenticated requests.
 

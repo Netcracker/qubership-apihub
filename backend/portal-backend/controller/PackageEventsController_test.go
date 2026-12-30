@@ -71,16 +71,8 @@ type fakeRoleRepository struct {
 	repository.RoleRepository
 }
 
-func (f *fakeRoleRepository) FilterPrincipalsByPackageReadAccess(_ context.Context, _ string, principalIds []string) ([]string, error) {
-	return principalIds, nil
-}
-
-type fakePatRepository struct {
-	repository.PersonalAccessTokenRepository
-}
-
-func (f *fakePatRepository) FilterActivePATs(_ context.Context, tokenHashes []string) ([]string, error) {
-	return tokenHashes, nil
+func (f *fakeRoleRepository) FilterUsersByPackageReadAccess(_ context.Context, _ string, userIds []string) ([]string, error) {
+	return userIds, nil
 }
 
 type fakePackageTransitionHandler struct {
@@ -331,7 +323,6 @@ func TestPackageEventsController_EndToEndWithEmbeddedOlric(t *testing.T) {
 		olricProvider,
 		&fakePackageService{exists: true},
 		&fakeRoleRepository{},
-		&fakePatRepository{},
 		&fakeTokenRevocationService{},
 	)
 	ctrl := newTestEventsController(eventsSvc)

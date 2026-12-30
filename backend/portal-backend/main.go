@@ -321,7 +321,7 @@ func main() {
 	ephemeralFileRepository := repository.NewEphemeralFileRepositoryPG(cp)
 	ephemeralFileService := service.NewEphemeralFileService(systemInfoService, ephemeralFileRepository)
 	metricsService := service.NewMetricsService(metricsRepository)
-	packageEventsService := service.NewPackageEventsService(olricProvider, packageService, roleRepository, personalAccessTokenRepository, tokenRevocationService)
+	packageEventsService := service.NewPackageEventsService(olricProvider, packageService, roleRepository, tokenRevocationService)
 	ephemeralFileController := controller.NewEphemeralFileController(ephemeralFileService, responder, authenticator)
 	ephemeralFileCleanup := service.NewEphemeralFileCleanupService(ephemeralFileRepository, lockService)
 	if err := ephemeralFileCleanup.StartCleanupJob(systemInfoService.GetEphemeralFilesCleanupSchedule(), systemInfoService.GetEphemeralFileDirectory()); err != nil {
@@ -545,7 +545,7 @@ func main() {
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/config", authenticator.Secure(publishedController.GetPublishedVersionBuildConfig)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/copy", authenticator.Secure(versionController.CopyVersion)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/packages/{packageId}/versions/{version}/notifications", authenticator.Secure(versionController.GetVersionNotifications)).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/packages/{packageId}/events", authenticator.Secure(packageEventsController.StreamPackageEvents)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/packages/{packageId}/events", authenticator.SecureJWT(packageEventsController.StreamPackageEvents)).Methods(http.MethodGet)
 
 	r.HandleFunc("/api/v4/packages/{packageId}/activity", authenticator.Secure(activityTrackingController.GetActivityHistoryForPackage)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v4/activity", authenticator.Secure(activityTrackingController.GetActivityHistory)).Methods(http.MethodGet)

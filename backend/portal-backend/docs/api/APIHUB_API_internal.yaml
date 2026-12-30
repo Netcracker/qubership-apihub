@@ -576,22 +576,25 @@ paths:
         Opens a Server-Sent Events stream that reports version and revision publications in a package. The Portal uses it to notify users when someone else publishes in the package or dashboard they are viewing.
 
         Request semantics:
-          * the caller needs read permission for the package, as for `GET /api/v2/packages/{packageId}`;
-          * authentication is the same as for other endpoints: the `apihub-access-token` cookie, a bearer JWT, an API key, or a personal access token.
+          * the user needs read permission for the package, as for `GET /api/v2/packages/{packageId}`;
+          * only a JWT is accepted, in the `apihub-access-token` cookie or as a bearer token; API keys and personal access tokens are not supported.
 
         Response semantics (SSE):
           * `Content-Type: text/event-stream; charset=utf-8`;
           * each event is framed as `event: <type>\n` + `data: <json>\n\n`;
           * there are two event types: `new-version` when the published revision is `1`, and `new-revision` when the published revision is greater than `1`; both carry a `PackageVersionPublishedEvent` JSON payload;
-          * a stream does not receive publications made by the user or API key that opened it; a publication made with a personal access token counts as made by the token's owner;
+          * a stream does not receive publications made by the user who opened it, including those made with that user's personal access tokens;
           * every 25 seconds without an event the server sends the comment line `: ping`.
 
         Delivery is best effort: events published while the client is not connected are not replayed, and an event can be missed.
 
-        The server closes the stream when it reaches its maximum lifetime of 25 minutes, when the JWT that opened it expires, when the package is moved or renamed, when it is deleted (directly or together with its parent group or workspace), or when the backend instance stops. It also closes the stream before sending an event if the caller lost read permission or the credential is no longer valid (a revoked JWT, a revoked API key, or a deleted or expired personal access token). For an idle stream, lost permission or an invalid credential is detected at the next event. When a stream closes, the client reconnects.
+        The server closes the stream when it reaches its maximum lifetime of 25 minutes, when the JWT that opened it expires, when the package is moved or renamed, when it is deleted (directly or together with its parent group or workspace), or when the backend instance stops. It also closes the stream before sending an event if the user lost read permission or the JWT was revoked. For an idle stream, lost permission or a revoked JWT is detected at the next event. When a stream closes, the client reconnects.
 
-        Backend errors (`401`, `403`, `404`, `500`) are returned before the stream starts as a regular JSON `ErrorResponse`. `301` is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body.
+        Backend errors (`401`, `404`, `500`) are returned before the stream starts as a regular JSON `ErrorResponse`. `301` is a redirect without a body, and `503` comes from the UI proxy stream limit without the API error body.
       operationId: streamPackageEvents
+      security:
+        - BearerAuth: []
+        - CookieAuth: []
       responses:
         "200":
           description: |
@@ -612,24 +615,11 @@ paths:
                 type: string
               description: Current endpoint with new packageId of moved package
         "401":
-          description: Unauthorized. The request has no valid credentials.
+          description: Unauthorized. The request has no valid JWT.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden. The API key's roles do not include read permission for the package.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                InsufficientPrivileges:
-                  description: The caller lacks read permission for the package
-                  value:
-                    status: 403
-                    code: "1900"
-                    message: "You don't have enough privileges to perform this operation"
         "404":
           description: The package does not exist, or the user has no read permission for it.
           content:
