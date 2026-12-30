@@ -1,6 +1,11 @@
 import type { LibraryChangeDto } from '@portal/entities/libraries'
 
-import { getJdiffFieldName, parseJdiffExecutableSignature, toReportableLibraryChangeRows } from './libraryClassDocument'
+import {
+  getJdiffFieldName,
+  isMemberElementType,
+  parseJdiffExecutableSignature,
+  toReportableLibraryChangeRows,
+} from './libraryClassDocument'
 import type { LibraryChangeDescription, LibraryClassListItem } from './libraryClassListItem'
 import { LIBRARY_CLASS_TYPE_KINDS, splitLibraryClassName } from './libraryClassPresentation'
 
@@ -63,14 +68,16 @@ export function toLibraryChangeDescriptions(
   changes: readonly LibraryChangeDto[],
 ): LibraryChangeDescription[] {
   const rows = toReportableLibraryChangeRows(changes).filter(({ row }) => row.className === className)
-  return rows.flatMap(({ row }) => {
-    const member = row.member?.trim()
+  return rows.flatMap(({ row, methodId }) => {
+    const isMember = isMemberElementType(row.elementType)
+    const member = row.member?.trim() ||
+      (row.elementType === 'METHOD' || row.elementType === 'CONSTRUCTOR' ? methodId?.trim() : undefined)
     const [subject, kind] = describeSubject(row.className, row.elementType, member, row.name)
     return describeJavaApiElementChanges(row.status, row.changeTypes, subject, kind, row.details)
       .map(description => ({
         severity: row.severity,
         description: description,
-        typeChange: member ? undefined : true,
+        typeChange: isMember ? undefined : true,
       }))
   })
 }
@@ -162,18 +169,21 @@ function describeSubject(
   member?: string,
   fieldName?: string,
 ): [string, string] {
-  if (!member) {
-    const typeKind = Object.values(LIBRARY_CLASS_TYPE_KINDS).find(kind => kind === elementType) ?? 'CLASS'
-    return [`${TYPE_KIND_LABELS[typeKind]} '${splitLibraryClassName(className).displayName}'`, JAPICMP_TYPE_CODE_WORD]
-  }
   if (elementType === 'FIELD') {
     const name = getJdiffFieldName({ name: fieldName, member: member })
-    return [`field '${name}'`, elementType]
+    return [name ? `field '${name}'` : 'field', elementType]
   }
-  const { name, parameters } = parseJdiffExecutableSignature(member)
-  const kind = elementType === 'CONSTRUCTOR' ? 'constructor' : 'method'
-  const parameterNames = splitParameterTypes(parameters).map(toSimpleTypeName)
-  return [`${kind} '${toSimpleTypeName(name)}(${parameterNames.join(', ')})'`, elementType]
+  if (elementType === 'METHOD' || elementType === 'CONSTRUCTOR') {
+    const kind = elementType === 'CONSTRUCTOR' ? 'constructor' : 'method'
+    if (!member) {
+      return [kind, elementType]
+    }
+    const { name, parameters } = parseJdiffExecutableSignature(member)
+    const parameterNames = splitParameterTypes(parameters).map(toSimpleTypeName)
+    return [`${kind} '${toSimpleTypeName(name)}(${parameterNames.join(', ')})'`, elementType]
+  }
+  const typeKind = Object.values(LIBRARY_CLASS_TYPE_KINDS).find(kind => kind === elementType) ?? 'CLASS'
+  return [`${TYPE_KIND_LABELS[typeKind]} '${splitLibraryClassName(className).displayName}'`, JAPICMP_TYPE_CODE_WORD]
 }
 
 function toSimpleTypeName(type: string): string {

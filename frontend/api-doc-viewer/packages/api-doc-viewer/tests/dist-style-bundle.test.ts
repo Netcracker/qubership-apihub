@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import postcss, { type Rule } from 'postcss'
+import ts from 'typescript'
 
 it('keeps parent-relative imports out of component stylesheets', () => {
   const componentsPath = resolve(__dirname, '../src/components')
@@ -21,13 +22,14 @@ it('keeps parent-relative imports out of component stylesheets', () => {
 })
 
 const stylePath = resolve(__dirname, '../dist/style.css')
-const describeBuiltBundle = existsSync(stylePath) ? describe : describe.skip
+const declarationsPath = resolve(__dirname, '../dist/index.d.ts')
 
-describeBuiltBundle('dist/style.css', () => {
+describe('dist/style.css', () => {
   let fontFaceCount = 0
   const rules: Rule[] = []
 
   beforeAll(() => {
+    expect(existsSync(stylePath)).toBe(true)
     const css = postcss.parse(readFileSync(stylePath, 'utf8'), { from: stylePath })
     css.walkAtRules('font-face', () => {
       fontFaceCount++
@@ -56,5 +58,21 @@ describeBuiltBundle('dist/style.css', () => {
     expect(rules.flatMap(rule => rule.selectors)).toContain(
       '.api-doc-viewer-additional-info-piece > .api-doc-viewer-additional-info-piece_empty-string-placeholder',
     )
+  })
+})
+
+describe('dist/index.d.ts', () => {
+  it('bundles public declarations without internal or workspace module specifiers', () => {
+    expect(existsSync(declarationsPath)).toBe(true)
+    const dts = readFileSync(declarationsPath, 'utf8')
+    const info = ts.preProcessFile(dts, true, true)
+    const importSpecifiers = info.importedFiles.map(file => file.fileName)
+    expect(importSpecifiers.length).toBeGreaterThan(0)
+    expect(importSpecifiers.every(specifier => specifier === 'react')).toBe(true)
+    expect(info.referencedFiles).toEqual([])
+    expect(info.typeReferenceDirectives).toEqual([])
+    expect(info.libReferenceDirectives).toEqual([])
+    expect(dts).toContain('export declare type JavaElementIconProps')
+    expect(dts).toContain('export declare type JavaElementIconSize')
   })
 })

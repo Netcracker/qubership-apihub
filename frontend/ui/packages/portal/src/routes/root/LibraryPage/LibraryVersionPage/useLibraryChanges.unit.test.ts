@@ -38,7 +38,6 @@ test.each(
     changeCounts: dto.changeCounts,
     memberCount: 6,
     memberKindCounts: { METHOD: 2, CONSTRUCTOR: 1, FIELD: 3 },
-    changes: [],
   })
 })
 

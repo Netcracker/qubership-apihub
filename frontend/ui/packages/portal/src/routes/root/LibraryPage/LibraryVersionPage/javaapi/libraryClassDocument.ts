@@ -38,6 +38,7 @@ type ReportableLibraryChange = Readonly<{ row: JdiffChangeRow; methodId?: string
 const SEVERITY_PRIORITY: Record<LibraryChangeSeverity, number> = { breaking: 3, 'non-breaking': 2, annotation: 1 }
 const STATUS_PRIORITY: Record<string, number> = { REMOVED: 4, NEW: 3, MODIFIED: 2, UNCHANGED: 1 }
 const SEMVER_PRIORITY: Record<string, number> = { MAJOR: 4, MINOR: 3, PATCH: 2, NONE: 1 }
+const MEMBER_ELEMENT_TYPES = new Set(['FIELD', 'CONSTRUCTOR', 'METHOD'])
 
 const NESTED_STATUS_TO_JDIFF: Readonly<Record<LibraryNestedClassChangeDto['status'], string>> = {
   added: 'NEW',
@@ -164,7 +165,10 @@ export function toClassTypeRefs(details: LibraryClassDetailsDto | null): JdiffTy
 
 function toEnclosingClassId(classId: string): string | undefined {
   const simpleNameStart = classId.lastIndexOf('.') + 1
-  const separator = classId.lastIndexOf('$')
+  if (classId.length < 2) {
+    return undefined
+  }
+  const separator = classId.lastIndexOf('$', classId.length - 2)
   return separator > simpleNameStart ? classId.slice(0, separator) : undefined
 }
 
@@ -178,7 +182,6 @@ export function toLibraryClassListItems(classes: readonly LibraryClassDto[]): Li
     memberKindCounts: { FIELD: cls.fieldCount, CONSTRUCTOR: cls.constructorCount, METHOD: cls.methodCount },
     memberCount: cls.fieldCount + cls.constructorCount + cls.methodCount,
     changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-    changes: [],
   }))
 }
 
@@ -189,34 +192,46 @@ export function toDiffRows(
 ): JdiffRow[] {
   const rows = toClassReportRows(current ?? null)
   const inventoryCount = rows.length
-  const indices = new Map(rows.map((row, index) => [toJdiffRowKey(row), index]))
+  const indices = new Map<string, number>()
+  rows.forEach((row, index) => {
+    const key = toJdiffRowKey(row)
+    if (key !== undefined && !indices.has(key)) {
+      indices.set(key, index)
+    }
+  })
   const methodIndices = new Map<string, number>()
   current?.constructors.forEach(method => indexInventoryMethod(method, 'CONSTRUCTOR', indices, methodIndices))
   current?.methods.forEach(method => indexInventoryMethod(method, 'METHOD', indices, methodIndices))
-  const changesByIndex = new Map<number, JdiffChangeRow[]>()
+  const changesByIndex = new Map<number, { changes: JdiffChangeRow[]; methodId?: string }>()
   toReportableLibraryChangeRows(changes).forEach(({ row, methodId }) => {
-    const key = toJdiffRowKey(row)
+    const key = toJdiffRowKey(row, methodId)
     const methodKey = getMethodKey(row, methodId)
     const matchingMethod = methodKey === undefined ? undefined : methodIndices.get(methodKey)
-    const index = matchingMethod ?? indices.get(key) ?? rows.length
-    indices.set(key, index)
-    if (methodKey) {
+    const matchingKey = key === undefined ? undefined : indices.get(key)
+    const index = matchingMethod ?? matchingKey ?? rows.length
+    if (key !== undefined && !indices.has(key)) {
+      indices.set(key, index)
+    }
+    if (methodKey !== undefined) {
       methodIndices.set(methodKey, index)
     }
-    const declarationChanges = changesByIndex.get(index)
-    if (declarationChanges) {
-      declarationChanges.push(row)
+    const entry = changesByIndex.get(index)
+    if (entry) {
+      entry.changes.push(row)
+      if (!entry.methodId && methodId?.trim()) {
+        entry.methodId = methodId.trim()
+      }
       return
     }
-    changesByIndex.set(index, [row])
+    changesByIndex.set(index, { changes: [row], methodId: methodId?.trim() || undefined })
     if (index === rows.length) {
       rows.push(row)
     }
   })
-  changesByIndex.forEach((declarationChanges, index) => {
+  changesByIndex.forEach(({ changes: declarationChanges, methodId }, index) => {
     const change = mergeDeclarationChanges(declarationChanges)
     rows[index] = change.status === 'REMOVED' || index >= inventoryCount
-      ? change
+      ? withMemberFallback(change, methodId)
       : mergeDiffRow(rows[index], change)
   })
   // Without class details and without a class row, the change rows' kind is all the page knows about the class
@@ -232,7 +247,7 @@ export function toDiffRows(
         breaking: false,
       }
       const key = toJdiffRowKey(row)
-      if (!indices.has(key)) {
+      if (key !== undefined && !indices.has(key)) {
         indices.set(key, rows.length)
         rows.push(row)
       }
@@ -248,15 +263,21 @@ export function toDiffRows(
       severity: change.severity,
     }
     const key = toJdiffRowKey(row)
-    const index = indices.get(key)
+    const index = key === undefined ? undefined : indices.get(key)
     if (index === undefined) {
-      indices.set(key, rows.length)
+      if (key !== undefined) {
+        indices.set(key, rows.length)
+      }
       rows.push(row)
     } else if (!changesByIndex.has(index) && rows[index].status === 'UNCHANGED' && row.className !== current?.classId) {
       rows[index] = row
     }
   })
   return rows
+}
+
+export function isMemberElementType(elementType: string): boolean {
+  return MEMBER_ELEMENT_TYPES.has(elementType)
 }
 
 export function toJdiffChangeRow(row: LibraryChangeDto): JdiffChangeRow {
@@ -267,11 +288,15 @@ export function toJdiffChangeRow(row: LibraryChangeDto): JdiffChangeRow {
     ? kind
     : row.details.elementType
   const severity = getChangeSeverity(row, changeTypes)
+  const rawStatus = row.details.status?.trim()
+  const status = rawStatus && Object.hasOwn(STATUS_PRIORITY, rawStatus)
+    ? rawStatus
+    : CHANGE_TYPE_STATUSES[row.changeType]
   return {
     ...row.details,
     elementType: elementType,
     className: row.classId,
-    status: row.details.status?.trim() || CHANGE_TYPE_STATUSES[row.changeType],
+    status: status,
     changeTypes: changeTypes,
     breaking: severity === 'breaking',
     severity: severity,
@@ -289,7 +314,11 @@ export function toReportableLibraryChangeRows(
     seen.add(change.changeId)
     const row = toJdiffChangeRow(change)
     const hasCodes = row.changeTypes.length > 0
-    const inherited = !row.member?.trim() && row.status === 'MODIFIED' && !hasCodes && !row.details?.trim()
+    const inherited = !isMemberElementType(row.elementType) &&
+      !row.member?.trim() &&
+      row.status === 'MODIFIED' &&
+      !hasCodes &&
+      !row.details?.trim()
     return inherited || (row.status === 'UNCHANGED' && !hasCodes) ? [] : [{ row: row, methodId: change.methodId }]
   })
 }
@@ -302,12 +331,19 @@ export function toJavaApiDocument(
 }
 
 // a method keeps its key when only its return type changes: the backend's methodId uses the same erasure
-function toJdiffRowKey(row: JdiffRow): string {
+function toJdiffRowKey(row: JdiffRow, methodId?: string): string | undefined {
   if (row.elementType === 'METHOD' || row.elementType === 'CONSTRUCTOR') {
-    return `${row.className}\0${row.elementType}\0${normalizeErasedSignature(row.member ?? '')}`
+    const trimmedMethodId = methodId?.trim()
+    const signature = row.member?.trim() || (trimmedMethodId?.includes('(') ? trimmedMethodId : undefined)
+    if (!signature) {
+      return undefined
+    }
+    const normalized = normalizeErasedSignature(signature)
+    return normalized === '()' ? undefined : `${row.className}\0${row.elementType}\0${normalized}`
   }
   if (row.elementType === 'FIELD') {
-    return `${row.className}\0FIELD\0${getJdiffFieldName(row)}`
+    const fieldName = getJdiffFieldName(row)
+    return fieldName ? `${row.className}\0FIELD\0${fieldName}` : undefined
   }
   return `${row.className}\0TYPE`
 }
@@ -377,6 +413,25 @@ function getMethodKey(row: Pick<JdiffRow, 'elementType' | 'className'>, methodId
   return undefined
 }
 
+function withMemberFallback(row: JdiffChangeRow, methodId?: string): JdiffChangeRow {
+  if (row.member?.trim()) {
+    return row
+  }
+  if (row.elementType === 'METHOD' || row.elementType === 'CONSTRUCTOR') {
+    const trimmedMethodId = methodId?.trim()
+    return trimmedMethodId ? { ...row, member: trimmedMethodId } : row
+  }
+  if (row.elementType === 'FIELD') {
+    const fieldName = row.name?.trim()
+    if (!fieldName) {
+      return row
+    }
+    const fieldType = row.type?.trim()
+    return { ...row, member: fieldType ? `${fieldType} ${fieldName}` : fieldName }
+  }
+  return row
+}
+
 function indexInventoryMethod(
   method: LibraryMethodDto,
   elementType: 'METHOD' | 'CONSTRUCTOR',
@@ -385,7 +440,8 @@ function indexInventoryMethod(
 ): void {
   const row = toJdiffMemberRow(method, elementType)
   const methodKey = getMethodKey(row, method.methodId)
-  const index = indices.get(toJdiffRowKey(row))
+  const key = toJdiffRowKey(row)
+  const index = key === undefined ? undefined : indices.get(key)
   if (methodKey && index !== undefined) {
     methodIndices.set(methodKey, index)
   }

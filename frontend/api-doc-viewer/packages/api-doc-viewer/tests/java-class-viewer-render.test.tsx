@@ -6,12 +6,16 @@ const classKey = { className: 'example.Widget' }
 const classRow = { className: classKey.className, elementType: 'CLASS', status: 'UNCHANGED' }
 
 describe('JavaClassViewer static rendering', () => {
-  it.each([false, true])('renders the kind only in the heading icon tooltip (deprecated: %s)', deprecated => {
+  it.each([false, true])('renders a semantic h1 and accessible kind icon without text kind label (deprecated: %s)', deprecated => {
     const source = { artifacts: [{ changes: [{ ...classRow, deprecated }] }] }
     const markup = renderToStaticMarkup(<JavaClassViewer source={source} classKey={classKey} />)
 
-    const icon = markup.match(/<span\b[^>]*data-testid="java-element-icon"[^>]*>/)?.[0]
+    expect(markup).toMatch(/<h1\b[^>]*class="[^"]*api-doc-viewer-java-class-title[^"]*"[^>]*>/)
+    const icon = markup.match(/<span\b[^>]*data-testid="java-element-icon"[^>]*>.*?<\/span><\/span>/)?.[0]
+    expect(icon).toContain('role="img"')
+    expect(icon).toContain('aria-label="Class"')
     expect(icon).toContain('title="Class"')
+    expect(icon).toContain('<span aria-hidden="true">C</span>')
     expect(markup).toContain('>Widget</span>')
     expect(markup).not.toContain('>Class<')
     expect(markup.includes('data-testid="java-class-deprecated"')).toBe(deprecated)

@@ -105,6 +105,11 @@
     "react-dom": "^18.2.0"
   },
   "nx": {
-    "name": "api-doc-viewer"
+    "name": "api-doc-viewer",
+    "targets": {
+      "test": {
+        "dependsOn": ["build", "^build"]
+      }
+    }
   }
 }

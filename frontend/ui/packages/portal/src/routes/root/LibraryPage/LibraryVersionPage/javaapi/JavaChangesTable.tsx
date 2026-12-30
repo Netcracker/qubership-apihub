@@ -146,8 +146,8 @@ export const JavaChangesTable: FC<JavaChangesTableProps> = memo(({
     columns: columns,
     state: { expanded },
     getRowId: javaClass => javaClass.className,
-    getRowCanExpand: ({ original: { changeCounts, changes } }) =>
-      changeCounts.breaking + changeCounts['non-breaking'] + changeCounts.annotation > 0 || changes.length > 0,
+    getRowCanExpand: ({ original: { changeCounts } }) =>
+      changeCounts.breaking + changeCounts['non-breaking'] + changeCounts.annotation > 0,
     onExpandedChange: setExpanded,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),

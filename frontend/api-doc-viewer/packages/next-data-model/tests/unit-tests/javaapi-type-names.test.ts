@@ -1,6 +1,15 @@
 import { JavaTypeNames } from '../../src/shared/javaapi/type-names'
 
 describe('Java type names', () => {
+  it('preserves trailing dollar signs such as Scala companion objects', () => {
+    expect(JavaTypeNames.toJavaCanonicalTypeName('scala.Option$')).toBe('scala.Option$')
+    expect(JavaTypeNames.toJavaSimpleTypeName('scala.Option$')).toBe('Option$')
+    expect(JavaTypeNames.toJavaDisplayName('scala.Option$')).toBe('Option$')
+    expect(JavaTypeNames.toJavaEnclosingClassName('scala.Option$')).toBeUndefined()
+    expect(JavaTypeNames.toJavaCanonicalTypeName('scala.Outer$Companion$')).toBe('scala.Outer.Companion$')
+    expect(JavaTypeNames.toJavaEnclosingClassName('scala.Outer$Companion$')).toBe('scala.Outer')
+  })
+
   it.each([
     ['org.example.Outer$Inner[][]', 'org.example.Outer$Inner'],
     ['org.example.Outer$Inner...', 'org.example.Outer$Inner'],

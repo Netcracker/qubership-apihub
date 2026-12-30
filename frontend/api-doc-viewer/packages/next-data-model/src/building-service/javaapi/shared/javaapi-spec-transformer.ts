@@ -290,7 +290,7 @@ export class JavaApiSpecTransformer {
       binaryCompatible: typeof element.binaryCompatible === 'boolean' ? element.binaryCompatible : undefined,
       sourceCompatible: typeof element.sourceCompatible === 'boolean' ? element.sourceCompatible : undefined,
       details: isString(element.details) && element.details.trim() ? element.details : undefined,
-      semver: isString(element.semver) ? element.semver : undefined,
+      semver: JavaApiSpecTransformer.trimNonBlankString(element.semver),
       deprecated: element.deprecated === true,
     }
   }

@@ -21,5 +21,4 @@ export type LibraryClassListItem = Readonly<{
   memberKindCounts: Readonly<Record<'FIELD' | 'CONSTRUCTOR' | 'METHOD', number>>
   changeCounts: Readonly<Record<LibraryChangeSeverity, number>>
   changeAction?: LibraryChangeAction
-  changes: readonly LibraryChangeDescription[]
 }>

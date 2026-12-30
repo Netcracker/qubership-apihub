@@ -10,10 +10,9 @@
 
 ## Summary
 
-This design describes how APIHUB Portal supports **JavaAPI**: users register a Java **Library** against Maven coordinates,
-publish artefact versions from Artifactory, and review the extracted public API and changes between versions. Analysis and
-storage are handled outside the REST publishing path; the UI presents the results. JavaAPI is delivered as an optional
-plugin, like API Linter.
+In APIHUB Portal, users register a Java **Library** against Maven coordinates, publish artifact versions from
+Artifactory, and review the extracted public API and changes between versions. Analysis and storage occur outside
+the REST publishing path. The UI presents the results. JavaAPI is available as an optional plugin, like API Linter.
 
 ## Assumptions
 
@@ -21,27 +20,27 @@ plugin, like API Linter.
 screens are hidden.
 * Publication is **manual in the Portal only** (no agent publish).
 * **Revisions are not supported.** The same Maven version cannot be published twice for one Library.
-* The analysed JAR is transient input for analysis; it is not shown as a user document. **Documents tab does not exist**
+* The analyzed JAR is transient input for analysis; it is not shown as a user document. **Documents tab does not exist**
 for Library versions; users do not upload files at publish.
 * **Deprecated**, **API Quality**, **Groups**, **Revision history**, and **Documents** are out of scope for Library  
 versions.
 * **Status** rules match Package: for example, a **Release** Library version cannot use a **Draft** version as
 **Previous version** (validation per existing Package rules).
-* **Library version** combobox loads Maven versions from Artifactory with substring search (chevron when idle; search  
-icon + chevron when focused and filtering). **Previous version** combobox lists only APIHUB-published versions for this  
-Library, with the same search behaviour.
+* **Library version** combobox loads Maven versions from Artifactory with substring search. It shows a chevron when
+  idle and a search icon and chevron when focused and filtering. **Previous version** combobox lists only
+  APIHUB-published versions for this Library, with the same search behavior.
 
 ## Domain Concepts
 
 | Concept | Definition |
 | :---- | :---- |
-| Library | Workspace entity of type `library`. One Maven artefact (coordinates without version). Holds zero or more Library versions. |
+| Library | Workspace entity of type `library`. One Maven artifact (coordinates without version). Holds zero or more Library versions. |
 | Maven coordinates | Repository name + `groupId` + `artifactId`. Immutable after create. |
 | GAV | `groupId:artifactId:version` including repository context in UI. |
 | Library version | A Maven version published in APIHUB with status Draft or Release, optional labels, API report, and API diff vs the selected **Previous version**. |
 | Previous version | Another Library version already in APIHUB, or **No previous version**. User-selected at publish; drives `oldVersion` in `api-diff`. |
 | JavaAPI | Product label for the Java library API type in UI (always one word: **JavaAPI**). |
-| Java type | Class, interface, enum, or annotation row in API Reference, keyed by `className`. |
+| Java type | Class, interface, enum, annotation, or record row in API Reference, keyed by `className`. |
 | Member | Constructor, method, or field; signature in JSON `member`. |
 | API report / API diff | `jdiff` JSON (`api-report.json`, `api-diff.json`). |
 | Java task processor | Microservice that owns JAR download, `jdiff`, persistence. Not `api-processor` / `build-task-consumer`. |
@@ -54,7 +53,7 @@ Library, with the same search behaviour.
 | Service name | Maven coordinates without version |
 | Package version | Library version |
 | Revision | None |
-| Operation | Method or constructor (not labelled Operation in UI) |
+| Operation | Method or constructor (not labeled Operation in UI) |
 | Doc View | API Reference (Doc view / Raw view) |
 | Global search scope | Package / Package version → Library / Library version when API contract = JavaAPI |
 
@@ -144,7 +143,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
 | Options are **only** versions already published for this Library in APIHUB, plus **No previous version**. | [Publish popup](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7309-99741) | TBD |
-| Same chevron / search / substring filter behaviour as Library version. | — | — |
+| Same chevron / search / substring filter behavior as Library version. | — | — |
 | Selected Previous version becomes `oldVersion` for diff (unless **No previous version**). | — | TBD |
 
 ### Use Case 9: Status and Previous version validation
@@ -226,7 +225,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| Header: Previous version → Library version, SemVer verdict, aggregates. List of changed elements only. | [5.0 API Changes](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7365-76926) | TBD |
+| The header shows Previous version → Library version and aggregates. SemVer verdict (deferred). The list shows changed elements only. | [5.0 API Changes](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7365-76926) | TBD |
 | Extended layout. | [5.1 API Changes](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7365-105227) | TBD |
 
 ### Use Case 20: Compare layouts
@@ -280,7 +279,7 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| REST contract: empty results show **No operations to display** (existing behaviour). | [7.0 Global Search — REST](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7812-526827) | — |
+| REST contract: empty results show **No operations to display** (existing behavior). | [7.0 Global Search — REST](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7812-526827) | — |
 | JavaAPI contract: empty results show **No API Reference to display**. | [7.1 Global Search — JavaAPI](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7671-140682) | — |
 
 ## About — Java task processor version
@@ -300,7 +299,7 @@ The UI reads the API inventory and the jdiff comparison results of a Library ver
 | Data | Source | Use |
 | :---- | :---- | :---- |
 | Class list | `GET /libraries/{libraryId}/versions/{version}/classes` | API Reference loads up to 100 classes per page on demand as the user scrolls. The backend filters by `textFilter` (substring of the qualified name) and `kind`. Per-class member counts (`methodCount`, `constructorCount`, `fieldCount`) appear in the Members column. |
-| Class | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}` | Returns one type with its methods, constructors, fields, and nested types. Enum constants are fields of the enum's own type. The type view builds type links and nested type references from this response using `toClassTypeRefs`. API Changes overlays rows from the class changes endpoint, including `nestedChanges`. A change replaces the member with the same name and parameter types. Removed members come from the change rows. |
+| Class | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}` | Returns one type with its methods, constructors, fields, and nested types. An explicit `enumConstant` overrides inference from fields whose type matches the enum. The type view builds type links and nested type references using `toClassTypeRefs`. API Changes overlays rows from the class changes endpoint, including `nestedChanges`. It matches inventory methods and constructors by `methodId` first, then by normalized signature. `mergeDiffRow` preserves inventory metadata and the signature when change rows omit the corresponding fields. Removed members come from the change rows. |
 | Version statistics | `GET /libraries/{libraryId}/versions/{version}` | Summary reads type counts from `version.statistics`. |
 | Changes list | `GET /libraries/{libraryId}/versions/{version}/changes` | Returns a page of changed classes (`LibraryChangedClassesDto`). The backend provides `changeCounts` and `memberCounts` for each class and filters the list by `textFilter`, `kind`, and `severity`. |
 | Class changes | `GET /libraries/{libraryId}/versions/{version}/classes/{classId}/changes` | Returns paged change rows for one class, with jdiff entries in `details` and nested type changes in `nestedChanges`. |
@@ -324,7 +323,7 @@ These fields belong to the jdiff entry in `details` on a class changes row.
 | Field | UI use |
 | :---- | :---- |
 | `elementType` | Identifies the type kind (`CLASS`, `INTERFACE`, `ENUM`, `ANNOTATION`, or `RECORD`) or member kind (`FIELD`, `METHOD`, or `CONSTRUCTOR`). The class diff uses it to match rows and choose wording for descriptions. |
-| `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. An absent or empty value identifies a type row. |
+| `member` | Supplies the member signature. Fields provide a name and type; methods and constructors provide a name and parameter types, with a return type for methods. Type rows omit it; when a member row omits it, the UI falls back to `methodId` for methods and constructors and to `name` and `type` for fields. |
 | `status` | `NEW`, `REMOVED`, and `MODIFIED` drive added, removed, and changed actions. `UNCHANGED` is reportable only when change codes exist. Status also supplies the description when no change codes exist. |
 | `changeTypes` | Supplies ordered japicmp change codes for descriptions and annotation classification. A missing list is treated as empty. |
 | `details` | Supplies explanatory text; for `MODIFIED` rows without change codes, it is appended to the description in parentheses. It also distinguishes a direct type change from a change only through members. |
@@ -348,11 +347,11 @@ Counts represent element rows. A row with several change codes counts once even 
 ### Hidden rows
 
 A type row with `status` = `MODIFIED`, no `changeTypes`, and no `details` changed only through its members.
-It is neither highlighted nor counted; its member rows carry the changes. A class with no rows left after this
-exclusion is not listed in API Changes.
+The client treats that type row and any `UNCHANGED` row without change codes as hidden. An `UNCHANGED` row with
+change codes remains reportable.
 
-Rows with `status` = `UNCHANGED` and no change codes are not reportable. An unchanged row with change codes remains
-reportable. These exclusions govern row highlights and per-class counts; the changes summary uses backend counts.
+The client excludes these hidden rows from highlighting in the class diff view and from change lines in the expanded
+subtable. The API Changes list, per-class `changeCounts`, and comparison summary counts come from libraries-backend.
 
 ### Change descriptions
 

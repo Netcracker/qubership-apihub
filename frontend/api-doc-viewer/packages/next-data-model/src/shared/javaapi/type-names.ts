@@ -12,7 +12,7 @@ export class JavaTypeNames {
     return type.replace(QUALIFIED_JAVA_NAME, name => {
       // Signatures can contain several qualified names, each with its own package boundary.
       const simpleNameStart = name.lastIndexOf('.') + 1
-      return name.slice(0, simpleNameStart) + name.slice(simpleNameStart).replace(/(?<=[^$])\$/g, '.')
+      return name.slice(0, simpleNameStart) + name.slice(simpleNameStart).replace(/(?<=[^$])\$(?=.)/g, '.')
     })
   }
 
@@ -36,7 +36,10 @@ export class JavaTypeNames {
   // `org.example.Outer$Inner` -> `org.example.Outer`
   public static toJavaEnclosingClassName(className: string): string | undefined {
     const simpleNameStart = className.lastIndexOf('.') + 1
-    const separator = className.lastIndexOf('$')
+    if (className.length < 2) {
+      return undefined
+    }
+    const separator = className.lastIndexOf('$', className.length - 2)
     return separator > simpleNameStart ? className.slice(0, separator) : undefined
   }
 }

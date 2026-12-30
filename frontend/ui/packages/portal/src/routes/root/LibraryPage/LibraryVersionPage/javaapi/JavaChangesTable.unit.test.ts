@@ -89,7 +89,6 @@ describe('Java changes empty state', () => {
       memberCount: 0,
       memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
       changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
-      changes: [],
     }
     renderToStaticMarkup(createElement(JavaChangesTable, {
       libraryId: 'library',
@@ -124,7 +123,6 @@ const changedClass: LibraryClassListItem = {
   memberCount: 1,
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 1 },
   changeCounts: { breaking: 1, 'non-breaking': 0, annotation: 0 },
-  changes: [],
 }
 
 function renderChanges(expanded: boolean): string {
@@ -169,6 +167,42 @@ test('preserves the original change code order for equal-severity descriptions',
     changes: [
       { severity: 'breaking', description: '[Removed] method \'clear()\'' },
       { severity: 'breaking', description: '[Changed] return type of method \'clear()\'' },
+    ],
+  })
+})
+
+test('sorts multiple type-level changes by severity while keeping them above member changes', () => {
+  const changes: LibraryChangeDto[] = [
+    {
+      changeId: 'type-annotation',
+      classId: 'example.Order',
+      changeType: 'changed',
+      severity: 'annotation',
+      details: { elementType: 'CLASS', changeTypes: ['CLASS_NOW_FINAL'] },
+    },
+    {
+      changeId: 'member-breaking',
+      classId: 'example.Order',
+      changeType: 'removed',
+      severity: 'breaking',
+      details: { elementType: 'METHOD', member: 'void clear()', changeTypes: ['METHOD_REMOVED'] },
+    },
+    {
+      changeId: 'type-breaking',
+      classId: 'example.Order',
+      changeType: 'changed',
+      severity: 'breaking',
+      details: { elementType: 'CLASS', changeTypes: ['SUPERCLASS_REMOVED'] },
+    },
+  ]
+  jest.mocked(useLibraryClassChanges).mockReturnValue({ data: { changes }, isLoading: false, error: null })
+  renderChanges(true)
+  expect(jest.mocked(ChangesSubTable).mock.calls.at(-1)?.[0]).toMatchObject({
+    isLoading: false,
+    changes: [
+      expect.objectContaining({ severity: 'breaking', typeChange: true }),
+      expect.objectContaining({ severity: 'annotation', typeChange: true }),
+      expect.objectContaining({ severity: 'breaking', typeChange: undefined }),
     ],
   })
 })

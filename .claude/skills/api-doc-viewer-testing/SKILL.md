@@ -33,7 +33,7 @@ From `packages/api-doc-viewer/`:
 
 | Script | Purpose |
 | --- | --- |
-| `pnpm test` | Unit tests only |
+| `pnpm test` | Unit tests only (requires `dist/`; run `pnpm run build` first, or `pnpm exec nx run api-doc-viewer:test` from repo root) |
 | `pnpm run generate-stories` | Regenerate **compatibility-suite only** (`*.generated.stories.tsx`) |
 | `pnpm run generate-tests` | Regenerate **compatibility-suite only** (`*.generated.it-test.ts`) |
 | `pnpm run screenshot-test` | Build showcase, start static server, run IT config |
@@ -104,7 +104,7 @@ clicking through stories. Per row element (`.title-row-content`, `.text-row-cont
 `padding-top/bottom`, `data-precededby`, the diff background class, and the
 **ink insets** — distance from the row edge to the union of its text ranges
 (`Range.getClientRects()`) and boxed elements, skipping `.level-indicator-column`. Then list every
-non-row element with non-zero vertical margin / padding: those are wrapper-chain offsets (markdown
+non-row element with non-zero vertical margin / padding: those are wrapper-chain offsets (Markdown
 `<ul>` margins, an inner `py-*`). Insets larger than the padding reveal hidden offsets such as an
 inherited line-height strut. Also list the synthetic rows: `.layout-separator` (each band's height
 and `diffs-background_*` class — print the full tone, `g` alone is ambiguous between green and
@@ -134,11 +134,11 @@ folder auto-discovery skips it (`COMPATIBILITY_SUITE_DIR`), otherwise it would s
 unprefixed `compatibility-suite` entry that runs every spec type's generated ITs at once and
 bypasses `ensureCompatibilityTests()`. Run compatibility ITs through the spec-type test runs only.
 **Menu order** comes from `bin/screenshot-test-run-order.json` (compatibility test runs
-carry `"compatibility": true` — that replaced the hard-coded `COMPATIBILITY_TEST_RUN_IDS`), which
+carry `"compatibility": true` — that replaced the hardcoded `COMPATIBILITY_TEST_RUN_IDS`), which
 follows `.storybook/preview.ts`; `tests/storybook-order.test.ts` fails when a new hand-written test
 run is missing from the JSON or the JSON leaves the preview order. Adding a suite = a `preview.ts`
 entry **and** a JSON entry in the same API type block (JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API,
-GraphQL). `node bin/run-screenshot-test-suite.mjs list` prints the menu without a TTY.
+GraphQL, Java API). `node bin/run-screenshot-test-suite.mjs list` prints the menu without a TTY.
 
 ## Screenshot test troubleshooting (read first)
 
@@ -259,6 +259,7 @@ generators emit the import, not a function body.
 | `waitForJsonSchemaViewer(page)` | `[data-testid="json-schema-viewer"]`, then a visible `[data-name="JsonNode"]` **or** `[data-testid="json-schema-combiner-node-viewer"]`, then paint settle |
 | `waitForJsonSchemaDiffsViewer(page)` | same, with `[data-testid="json-schema-diffs-viewer"]` |
 | `waitForDdlTableViewer(page)` / `waitForDdlTableDiffsViewer(page)` | `[data-testid="ddl-table-viewer"]` / `[data-testid="ddl-table-diffs-viewer"]`, then paint settle |
+| `waitForJavaClassViewer(page)` | `[data-testid="java-class-viewer"]`, then paint settle |
 | `waitForRenderingComplete(page)` | paint settle only (see **Flaky rendering**) |
 
 The combiner alternative is required: a combiner root whose active option is a scalar or
@@ -460,7 +461,7 @@ root dev dependency).
 - `src/stories/json-schema-diffs-suite/json-schema-diffs-utils.tsx` — all JSON Schema diff
   suites (OAS 3.0 / 3.1, substitution-title variant, `defaultHideUnchangedNodes`).
 
-**`generate-json-schema-samples.mjs` only covers 6 hard-coded types** (`boolean`, `string`,
+**`generate-json-schema-samples.mjs` only covers 6 hardcoded types** (`boolean`, `string`,
 `number`, `integer`, `object`, `array` — its `SCHEMA_TYPES` list) under
 `packages/samples/json-schema/`. A sibling directory outside that list (e.g. `combiner/`,
 `description/`) is **not** touched by this generator or by `packages/samples/json-schema/
@@ -754,7 +755,7 @@ glyphs of grey vs black stay under the thresholds above.
   color, for every API type that renders the shared component.
 - Match the prefixed class names in such DOM checks
   (`.api-doc-viewer-diffs-highlighter_yellow`, CSS isolation).
-- A shared component's stylesheet (`Selector.css`, row CSS) must not carry a
+- A shared component's style sheet (`Selector.css`, row CSS) must not carry a
   rule for one API type's look; key it on that API type's own class in its color
   config (`shared-styles/colors/<api-type>.css`) — the fix here was
   `.openapi-option-key-text.diffs-highlighter_yellow` in `openapi.css`.

@@ -3,6 +3,20 @@ import { createBuildingServiceLogger } from '../../src/loggers'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API document validation', () => {
+  it('trims semver and ignores whitespace-only semver values', () => {
+    const source = javaApiDocument(
+      javaApiElement('example.A', { status: 'MODIFIED', changeTypes: ['CLASS_NOW_FINAL'], semver: '  MINOR  ' }),
+      javaApiElement('example.B', { status: 'MODIFIED', changeTypes: ['CLASS_NOW_FINAL'], semver: '   ' }),
+    )
+    const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
+
+    const specA = transformer.transformSourceToClassOrientedSpec(source, { className: 'example.A' })
+    const specB = transformer.transformSourceToClassOrientedSpec(source, { className: 'example.B' })
+
+    expect(specA?.classValue.compatibility.semver).toBe('MINOR')
+    expect(specB?.classValue.compatibility.semver).toBeUndefined()
+  })
+
   it('treats a string breaking flag as false', () => {
     const className = 'example.Type'
     const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())

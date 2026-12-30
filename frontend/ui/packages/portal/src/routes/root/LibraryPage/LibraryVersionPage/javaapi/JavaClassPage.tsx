@@ -176,8 +176,8 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
     return <JsonRawSpecView data={data.raw} />
   }
   if (!data.hasClass) {
-    const { class: details, changes, nestedChanges } = data.raw
-    const nestedOnly = details === null && !changes?.length && !!nestedChanges?.length
+    const { class: details, nestedChanges } = data.raw
+    const nestedOnly = details === null && !!nestedChanges?.length
     return (
       <Alert severity="info">
         {nestedOnly ? 'Only nested-class changes are available for this type.' : 'Java type not found.'}

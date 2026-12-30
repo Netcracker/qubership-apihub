@@ -22,7 +22,7 @@ export class JavaMemberSignatures {
   // jdiff normally writes erased types. Depth tracking also accepts enriched signatures with generic types.
   public static parseJavaExecutableSignature(signature: string): JavaExecutableSignature {
     const { declaration, rawParameters } = JavaMemberSignatures.splitExecutableSignature(signature)
-    const [returnType, name] = JavaMemberSignatures.splitAtLastSpace(declaration.trim())
+    const [returnType, name] = JavaMemberSignatures.splitAtLastSpace(declaration)
     return {
       returnType: returnType || undefined,
       name,
@@ -65,7 +65,11 @@ export class JavaMemberSignatures {
 
   // `java.lang.String NAME` -> [`java.lang.String`, `NAME`]; `NAME` -> [``, `NAME`]
   private static splitAtLastSpace(text: string): [before: string, after: string] {
-    const separator = text.lastIndexOf(' ')
-    return [text.slice(0, separator < 0 ? 0 : separator), text.slice(separator + 1)]
+    const trimmed = text.trim()
+    const separator = trimmed.lastIndexOf(' ')
+    if (separator < 0) {
+      return ['', trimmed]
+    }
+    return [trimmed.slice(0, separator).trim(), trimmed.slice(separator + 1).trim()]
   }
 }

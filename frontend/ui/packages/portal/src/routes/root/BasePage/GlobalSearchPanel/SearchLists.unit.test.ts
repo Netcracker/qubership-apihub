@@ -114,3 +114,24 @@ test('uses the default class icon and omits missing breadcrumb and package detai
   expect(markup).toContain('data-testid="java-element-icon" data-kind="CLASS"')
   expect(markup).not.toContain('JavaClassPackageChip')
 })
+
+test('falls back to the class icon when the search result kind is unrecognized', () => {
+  jest.mocked(useSidePanel).mockReturnValue({
+    open: true,
+    openPanel: jest.fn(),
+    closePanel: jest.fn(),
+    togglePanel: jest.fn(),
+  })
+  const markup = renderToStaticMarkup(createElement(JavaClassSearchList, {
+    value: [{
+      libraryId: 'workspace.lib',
+      version: '1',
+      classId: 'example.FutureType',
+      qualifiedName: 'example.FutureType',
+      packageName: 'example',
+      kind: 'unknown' as never,
+    }],
+    searchText: '',
+  }))
+  expect(markup).toContain('data-testid="java-element-icon" data-kind="CLASS"')
+})

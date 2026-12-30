@@ -21,9 +21,11 @@ export const JavaChangeDetails: FC<Props> = ({ className, rows, isLoading, colum
       action: REPLACE_ACTION_TYPE,
       scope: `${index}`,
     } as const))
+    const bySeverity = (a: (typeof lines)[number], b: (typeof lines)[number]): number =>
+      severityOrder[a.severity] - severityOrder[b.severity]
     return [
-      ...lines.filter(line => line.typeChange),
-      ...lines.filter(line => !line.typeChange).sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]),
+      ...lines.filter(line => line.typeChange).sort(bySeverity),
+      ...lines.filter(line => !line.typeChange).sort(bySeverity),
     ]
   }, [rows, className])
 

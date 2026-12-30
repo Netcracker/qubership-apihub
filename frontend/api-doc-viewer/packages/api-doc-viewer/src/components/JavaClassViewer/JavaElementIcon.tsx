@@ -8,9 +8,9 @@ import {
 } from '@apihub/utils/javaapi/element-icon-config'
 import './styles/JavaElementIcon.css'
 
-export type { JavaElementIconKind } from '@apihub/utils/javaapi/element-icon-config'
+export type { JavaElementIconKind, JavaElementIconSize } from '@apihub/utils/javaapi/element-icon-config'
 
-type JavaElementIconProps = {
+export type JavaElementIconProps = {
   kind: JavaElementIconKind
   size?: JavaElementIconSize
 }
@@ -22,11 +22,13 @@ export const JavaElementIcon: FC<JavaElementIconProps> = memo(({
   const icon = JAVA_ELEMENT_ICONS[kind]
   return (
     <span
+      role="img"
+      aria-label={icon.title}
       className={cn(`java-element-icon ${icon.iconClass}`, size === 'compact' && 'java-element-icon-compact')}
       title={icon.title}
       data-testid="java-element-icon"
     >
-      {icon.letter}
+      <span aria-hidden="true">{icon.letter}</span>
     </span>
   )
 })

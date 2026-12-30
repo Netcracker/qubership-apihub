@@ -8,7 +8,8 @@ import {
   RefErrorTypes,
   RichReference,
 } from '../types'
-import { CloneState, CrawlHookResponse, CrawlRules, isObject, JsonPath } from '@netcracker/qubership-apihub-json-crawl'
+import { CloneState, CrawlHookResponse, CrawlRules, isObject, JsonPath, syncClone } from '@netcracker/qubership-apihub-json-crawl'
+import { createCycledJsoHandlerHook } from '../cycle-jso'
 import { OPEN_API_PROPERTY_DESCRIPTION, OPEN_API_PROPERTY_SUMMARY } from '../rules/openapi.const'
 import {
   evaluateSyntheticTitle,
@@ -83,7 +84,7 @@ export function notAllowedReferenceHandler({
   value,
 }: ReferenceHandlerArgsWithResolver): ReferenceHandlerResponse {
   options.onRefResolveError?.(ErrorMessage.referenceNotAllowed(ref), path, ref, RefErrorTypes.REF_NOT_ALLOWED)
-  state.node[safeKey] = value
+  state.node[safeKey] = isObject(value) ? syncClone(value, [createCycledJsoHandlerHook()]) : value
   return { done: true }
 }
 
