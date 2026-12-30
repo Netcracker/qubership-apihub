@@ -1,4 +1,4 @@
-import { isArray, isObject, JSON_ROOT_KEY, syncClone } from '@netcracker/qubership-apihub-json-crawl'
+import { isArray, isObject, syncClone } from '@netcracker/qubership-apihub-json-crawl'
 
 import {
   DEFAULT_OPTION_MERGE_TRAITS,
@@ -14,9 +14,14 @@ import {
 import { mergePatchWithOrigins, copySymbolProperties } from './utils'
 import { resolveSpec, SPEC_TYPE_ASYNCAPI_3 } from './spec-type'
 import { createCycledJsoHandlerHook } from './cycle-jso'
+import { createIgnoreSymbolsHook } from './ignore-symbols'
+import { createInPlaceCycleHooks, syncTransformInPlace, TRAITS_TRIGGER_MASK } from './in-place-crawl'
+import { hasAnyObjectKey } from './object-scan'
 import { RULES } from './rules'
 import { createSelfOriginsCloneHook } from './origins'
 import { ASYNCAPI_PROPERTY_TRAITS } from './rules/asyncapi.const'
+
+const TRAITS_TRIGGER_KEYS: readonly string[] = [ASYNCAPI_PROPERTY_TRAITS]
 
 /* Problems with traits merge
 
@@ -46,6 +51,23 @@ import { ASYNCAPI_PROPERTY_TRAITS } from './rules/asyncapi.const'
  */
 
 export const mergeTraits = (value: unknown, options?: MergeTraitsOptions & ResolveOptions) => {
+  return mergeTraitsImpl(value, false, options)
+}
+
+export const mergeTraitsInPlace = (
+  value: unknown,
+  options?: MergeTraitsOptions & ResolveOptions,
+  knownTriggers?: number,
+) => {
+  return mergeTraitsImpl(value, true, options, knownTriggers)
+}
+
+function mergeTraitsImpl(
+  value: unknown,
+  inPlace: boolean,
+  options?: MergeTraitsOptions & ResolveOptions,
+  knownTriggers?: number,
+) {
   const spec = resolveSpec(value)
 
   // Short-circuit for non-AsyncAPI specs
@@ -53,34 +75,65 @@ export const mergeTraits = (value: unknown, options?: MergeTraitsOptions & Resol
     return value
   }
 
+  const ignoreSymbols = new Set([
+    ...(options?.originsFlag ? [options.originsFlag] : []),
+    ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
+    ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
+    ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
+    ...(options?.firstReferenceKeyProperty ? [options.firstReferenceKeyProperty] : []),
+    ...(options?.lastReferenceKeyProperty ? [options.lastReferenceKeyProperty] : []),
+    ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
+  ])
+  if (knownTriggers !== undefined) {
+    if ((knownTriggers & TRAITS_TRIGGER_MASK) === 0) {
+      return value
+    }
+  } else if (!hasAnyObjectKey(value, TRAITS_TRIGGER_KEYS, ignoreSymbols)) {
+    return value
+  }
+
   const internalMergeTraitsOptions: InternalMergeTraitsOptions = {
     mergeTraits: DEFAULT_OPTION_MERGE_TRAITS,
     originsAlreadyDefined: DEFAULT_OPTION_ORIGINS_ALREADY_DEFINED,
     ...options,
-    ignoreSymbols: new Set([
-      ...(options?.originsFlag ? [options.originsFlag] : []),
-      ...(options?.inlineRefsFlag ? [options.inlineRefsFlag] : []),
-      ...(options?.syntheticTitleFlag ? [options.syntheticTitleFlag] : []),
-      ...(options?.syntheticAllOfFlag ? [options.syntheticAllOfFlag] : []),
-      ...(options?.firstReferenceKeyProperty ? [options.firstReferenceKeyProperty] : []),
-      ...(options?.lastReferenceKeyProperty ? [options.lastReferenceKeyProperty] : []),
-      ...(options?.ignoreSymbols ? options.ignoreSymbols : []),
-    ]),
+    ignoreSymbols,
+  }
+
+  const ignoreSymbolsHook = internalMergeTraitsOptions.ignoreSymbols.size > 0
+    ? [createIgnoreSymbolsHook<MergeTraitsState, NormalizationRule>(internalMergeTraitsOptions.ignoreSymbols)]
+    : []
+  const crawlParams = {
+    rules: RULES[spec.type] || {},
+    state: { selfOriginResolver: () => [] },
+  }
+
+  if (inPlace) {
+    const { enterHook, postTransformHook, processed } = createInPlaceCycleHooks<MergeTraitsState, NormalizationRule>()
+    return syncTransformInPlace(
+      value,
+      [
+        ...ignoreSymbolsHook,
+        enterHook,
+        createMergeTraitsHook(internalMergeTraitsOptions),
+        postTransformHook,
+        createSelfOriginsCloneHook(internalMergeTraitsOptions.originsFlag),
+      ],
+      crawlParams,
+      processed,
+    )
   }
 
   const cycledJsoHandlerHook = createCycledJsoHandlerHook<MergeTraitsState, NormalizationRule>()
   return syncClone(
     value,
     [
+      ...ignoreSymbolsHook,
       cycledJsoHandlerHook,
       createMergeTraitsHook(internalMergeTraitsOptions),
       cycledJsoHandlerHook,
       createSelfOriginsCloneHook(internalMergeTraitsOptions.originsFlag),
     ],
-    {
-      rules: RULES[spec.type] || {},
-      state: { ignoreTreeUnderSymbols: false, selfOriginResolver: () => [] }
-    }
+    crawlParams,
   )
 }
 
@@ -97,19 +150,6 @@ const isTraitsMergeRule = (rules?: NormalizationRules): boolean => {
  */
 const createMergeTraitsHook = (options: InternalMergeTraitsOptions): MergeTraitsSyncCloneHook => {
   const traitsResolver: MergeTraitsSyncCloneHook = ({ value, key, path, rules, state }) => {
-
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
-
-    const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return {
-        value,
-        state: { ...state, ignoreTreeUnderSymbols: true },
-      }
-    }
-
     // Skip if not object or array
     if (!isObject(value) || isArray(value)) {
       return { value }

@@ -50,8 +50,10 @@ const isReceiveScope: ReversePredicate = (ctx) => ctx.scope === COMPARE_SCOPE_RE
 
 // Applies dynamic scope-based reclassification to a set of CompareRules.
 // breaking ↔ nonBreaking are swapped when isReceiveScope(ctx) is true at diff time.
+const receiveScopeReclassifyTransformer = dynamicReclassifyTransformer(isReceiveScope)
+
 const withDynamicScopeReclassification = (rules: CompareRules): CompareRules =>
-  transformCompareRules(rules, dynamicReclassifyTransformer(isReceiveScope))
+  transformCompareRules(rules, receiveScopeReclassifyTransformer)
 
 function asyncApiSchemaRulesFactory(): CompareRules {
   return jsonSchemaRules({
