@@ -252,8 +252,8 @@ importers:
         specifier: 23.2.0
         version: 23.2.0(@babel/traverse@7.29.8(supports-color@7.2.0))(nx@23.2.1)(supports-color@7.2.0)
       '@nx/maven':
-        specifier: 24.1.1
-        version: 24.1.1(nx@23.2.1)
+        specifier: 24.2.1
+        version: 24.2.1(nx@23.2.1)
       '@types/react':
         specifier: ^18.3.31
         version: 18.3.31
@@ -6101,10 +6101,10 @@ packages:
     peerDependencies:
       nx: '>= 22 <= 24 || ^23.0.0-0'
 
-  '@nx/devkit@24.1.1':
-    resolution: {integrity: sha512-tjCi/nz6ehYAq826lzwUYCLwJh7pCJXWtUr/RpVMsnmtauqDLoO7tTyXA13UXnyjwA4I6B8TjGs0g4hhAGHHhQ==}
+  '@nx/devkit@24.2.1':
+    resolution: {integrity: sha512-i+Orxs5AFmweORmI10fk01dkzqdtl9krzQhmxyMZQosEQkccBXyumf0VtIXExgkP/hSe325c3ssYQY3bUwSDXQ==}
     peerDependencies:
-      nx: '>= 23 <= 25 || ^24.0.0-0'
+      nx: '>= 23 <= 25 || ^24.2.0-0'
 
   '@nx/js@23.2.0':
     resolution: {integrity: sha512-pm3YJK6NO7r8oDLTffV3OBaImaEKdLrGtMM7NjxrS7a0FBS4FQ7k+vPXmV9i/XZIVdC5CBHby5FWJ2SpZxzTag==}
@@ -6117,8 +6117,8 @@ packages:
       verdaccio:
         optional: true
 
-  '@nx/maven@24.1.1':
-    resolution: {integrity: sha512-cSpCxR9aDEt1E47iEDfT864PAgfgCAF6XqXZzupfBy940H7imcc8hmkVTXGflVYv/r8eGSy8Fs+TQhAHb1ZrWA==}
+  '@nx/maven@24.2.1':
+    resolution: {integrity: sha512-pF0aWit1KPl3HxLU+T8Qo1UajvUyL6eBokoaxm8ywvVa8uMdcfMAF4oCEWRaBQWx/7mlS4RLANkojBC9dnH5Iw==}
 
   '@nx/nx-darwin-arm64@23.2.0':
     resolution: {integrity: sha512-nael5WwtqBX/YZDU0iv8M4rJ8auF9kF+sU5pYpronIbvu/LdDptq31vWT06ivW8eXRaLxDqFmpXR8tS5IYDmdw==}
@@ -26193,9 +26193,10 @@ snapshots:
       tslib: 2.9.1
       yargs-parser: 21.1.1
 
-  '@nx/devkit@24.1.1(nx@23.2.1)':
+  '@nx/devkit@24.2.1(nx@23.2.1)':
     dependencies:
       ejs: 5.0.1
+      esquery: 1.7.0
       minimatch: 11.0.8
       nx: 23.2.1
       semver: 7.8.5
@@ -26240,9 +26241,9 @@ snapshots:
       - nx
       - supports-color
 
-  '@nx/maven@24.1.1(nx@23.2.1)':
+  '@nx/maven@24.2.1(nx@23.2.1)':
     dependencies:
-      '@nx/devkit': 24.1.1(nx@23.2.1)
+      '@nx/devkit': 24.2.1(nx@23.2.1)
       '@xmldom/xmldom': 0.8.15
       tslib: 2.9.1
     transitivePeerDependencies:
