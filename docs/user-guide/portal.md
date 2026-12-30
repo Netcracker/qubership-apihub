@@ -301,7 +301,7 @@ To create manual group:
 
 1. In **Group** menu, click on **Create Manual Group**.
 2. In the opened **Create Manual Group** popup fill the following fields:
-   - Group Name - name must be unique within one API type.
+   - Group Name - name must be unique among the manual groups of the same API type.
    - API Type - type of the API of operations which will be included into the group.
    - Description
    - OpenAPI Specification Template - field is available only if REST API is selected in API Type field. Otherwise, entire Additional Options section is disabled.\

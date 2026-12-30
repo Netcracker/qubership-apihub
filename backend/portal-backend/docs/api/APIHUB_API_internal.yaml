@@ -2472,6 +2472,12 @@ components:
           example:
             - x-internal-info
             - x-design-details
+    OperationGroupType:
+      type: string
+      description: |
+        Group type resolved by APIHUB before it queues a group export. The builder uses this type and
+        the group name to request the group's documents and export template.
+      enum: [manual, pathPrefix, auto]
     ExportRestOperationsGroupBuildConfig:
       description: Build config for export of REST operations group.
       type: object
@@ -2480,6 +2486,7 @@ components:
         - packageId
         - version
         - groupName
+        - groupType
         - operationsSpecTransformation
         - format
       properties:
@@ -2503,6 +2510,8 @@ components:
           description: Name of the group
           type: string
           example: v1
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         operationsSpecTransformation:
           description: >
             Type of OpenAPI specification transformation. Available options are:
@@ -2554,6 +2563,7 @@ components:
         - packageId
         - version
         - groupName
+        - groupType
         - apiType
         - operationsSpecTransformation
         - format
@@ -2578,6 +2588,8 @@ components:
           description: Name of the group
           type: string
           example: v1
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         apiType:
           description: Type of the API.
           type: string
@@ -2602,6 +2614,7 @@ components:
         - packageId
         - version
         - groupName
+        - groupType
         - apiType
         - operationsSpecTransformation
         - format
@@ -2626,6 +2639,8 @@ components:
           description: Name of the group
           type: string
           example: v1
+        groupType:
+          $ref: "#/components/schemas/OperationGroupType"
         apiType:
           description: Type of the API.
           type: string
