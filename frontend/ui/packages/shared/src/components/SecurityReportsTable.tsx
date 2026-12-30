@@ -180,7 +180,7 @@ export const SecurityReportsTable: FC<SecurityReportsTableProps> = memo(({
         </TableHead>
         <TableBody>
           {getRowModel().rows.map(row => (
-            <TableRow key={row.id}>
+            <TableRow key={row.original.processId}>
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.column.id} data-testid={`Cell-${cell.column.id}`}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
