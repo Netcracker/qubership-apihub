@@ -1,11 +1,11 @@
 import type { FC } from 'react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useEffectOnce } from 'react-use'
-import { Box, Link, Typography } from '@mui/material'
-import { NavLink } from 'react-router'
+import { Box, Typography } from '@mui/material'
 import type { Activity } from '../../entities/activities'
 import type { ActivityMessage } from '../../utils/activities'
-import { EMPTY_ACTIVITY_MESSAGE, getActivityMessageServiceInstance, LINK_PLACEHOLDER } from '../../utils/activities'
+import { EMPTY_ACTIVITY_MESSAGE, getActivityMessageServiceInstance } from '../../utils/activities'
+import { ActivityMessageContent } from '../ActivityMessageContent'
 import { FormattedDate } from '@netcracker/qubership-apihub-ui-shared/components/FormattedDate'
 import { PrincipalView } from '@netcracker/qubership-apihub-ui-shared/components/PrincipalView'
 
@@ -21,41 +21,6 @@ export const ActivityListItem: FC<ActivitiesListItemProps> = ({ activity }) => {
     setContent(messageService.mapActivityToMessage())
   })
 
-  const activityMessageElement = useMemo(() => {
-    const { messageTemplate, links } = content
-    if (!links) {
-      return messageTemplate
-    }
-
-    const templateAsArray = messageTemplate.split(LINK_PLACEHOLDER)
-
-    let element = <></>
-    for (let i = 0, linksHandled = 0; i < templateAsArray.length; i++) {
-      const templateItem = templateAsArray[i]
-      let linkElement = null
-      if (i > 0) {
-        const link = links?.[linksHandled]
-        if (!link) {
-          throw new Error('Links array is incompatible with message template')
-        }
-        linkElement = (
-          <Link component={NavLink} to={{ pathname: link.path }} style={{}}>
-            {link.displayName}
-          </Link>
-        )
-        linksHandled++
-      }
-      element = (
-        <>
-          {element}
-          {linkElement}
-          {templateItem}
-        </>
-      )
-    }
-    return element
-  }, [content])
-
   return (
     <Box mb={2} data-testid="ActivityListItem">
       <Box display="flex" mb={1} alignItems="center">
@@ -69,7 +34,7 @@ export const ActivityListItem: FC<ActivitiesListItemProps> = ({ activity }) => {
       </Box>
       <Box overflow="auto" data-testid="ActivityMessage">
         <Typography variant="body2">
-          {activityMessageElement}
+          <ActivityMessageContent message={content}/>
         </Typography>
       </Box>
     </Box>

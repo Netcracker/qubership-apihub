@@ -5,7 +5,9 @@ export class Snackbar extends BaseComponent {
 
   readonly closeBtn = new Button(this.mainLocator.getByTestId('CloseOutlinedIcon'), 'Close')
   readonly checkItOutLink = new Link(this.mainLocator.getByRole('link', { name: 'Check it out' }), 'Check it out')
-  readonly undoBtn = new Button(this.mainLocator.getByRole('button', { name: 'Undo' }), 'Undo')
+  // Notifications stack newest on top: the Undo button belongs to the last action, so it lives in the
+  // newest simple notification.
+  readonly undoBtn = new Button(this.mainLocator.getByTestId('SimpleNotification').first().getByRole('button', { name: 'Undo' }), 'Undo')
 
   /** @deprecated */
   private readonly any = this.page.getByRole('alert')

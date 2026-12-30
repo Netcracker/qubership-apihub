@@ -4,8 +4,8 @@ import { CompareSelectDialog } from './BaseVersionPage/CompareSelectDialog'
 import { ConfigureVersionTab } from './BaseVersionPage/ConfigureVersionTab'
 import { CopyVersionDialog } from './BaseVersionPage/CopyVersionDialog'
 import { MethodsForUploadDialog } from './BaseVersionPage/MethodsForUploadDialog'
-import { OldRevisionDialog } from './BaseVersionPage/OldRevisionDialog'
 import { PackageSettingsPage } from './BaseVersionPage/PackageSettingsPage'
+import { PublicationNotifications } from './BaseVersionPage/PublicationNotifications'
 import { CompareOperationsPage, ComparePackagesPage } from './ComparisonPages'
 import { CompareDashboardsPage } from './ComparisonPages/CompareDashboardsPage'
 import { DocumentPreviewPage } from './VersionPage/DocumentPreviewPage'
@@ -26,7 +26,7 @@ export abstract class BaseVersionPage {
   readonly overviewTab = new VersionOverviewTab(this.page)
   readonly configureVersionTab = new ConfigureVersionTab(this.page)
   readonly compareSelectDialog = new CompareSelectDialog(this.page)
-  readonly oldRevisionDialog = new OldRevisionDialog(this.page)
+  readonly publicationNotifications = new PublicationNotifications(this.page)
   readonly methodsForUploadDialog = new MethodsForUploadDialog(this.page)
   readonly copyVersionDialog = new CopyVersionDialog(this.page)
   readonly exportSettingsDialog = new ExportSettingsDialog(this.page)

@@ -65,8 +65,8 @@ export const VersionSelector: FC = memo(() => {
     const { key, latestRevision } = version ?? {}
     const { versionKey } = getSplittedVersionKey(key)
 
-    /* This solution is applied because redirecting before invalidation is complete leads to
-    redundant displaying Outdated Revision Notification */
+    // Invalidate the cached content first: navigating before the invalidation completes would render the
+    // stale version content on the opened page.
     await invalidatePackageVersionContent(versionKey)
 
     setClientValidationStatus?.(ClientValidationStatuses.CHECKING)

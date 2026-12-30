@@ -58,6 +58,14 @@ pnpm --filter @netcracker/qubership-apihub-ui run msw:init
 Mock only what a running backend cannot produce on demand, such as an endpoint that is not implemented yet or a state
 that test data cannot create.
 
+## Package events stream
+
+`handlers/package-events-handlers.ts` answers `GET /api/v1/packages/{packageId}/events` when the backend has no SSE
+endpoint yet. The mock keeps the stream open with ping frames and sends one sample `new-revision` event a few
+seconds after the connection opens, so the publication toast (see the GF-011 design) shows on any open package
+version without a second browser. Remove the handler once a backend serves the route: it would otherwise hide the real
+stream in `dev:proxy:msw` mode.
+
 ## Publication error cases
 
 These handlers patch the responses of a real backend for the publication error cases that a backend does not produce

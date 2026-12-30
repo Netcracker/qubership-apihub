@@ -47,6 +47,7 @@ import {
   DifferentOperationGroupsComparisonPage,
 } from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/DifferentOperationGroupsComparisonPage'
 import { ProfilePage } from './root/ProfilePage/ProfilePage'
+import { PackageEventsProvider } from '@portal/routes/root/PortalPage/PackageEventsProvider'
 
 // The target is absolute: a relative one resolves against the decoded URL, which since react-router 6.22 decodes
 // '?' and '#' too, so a '?', '#', or '%' in a version (agent snapshot versions contain '%') produces a wrong path.
@@ -75,7 +76,7 @@ export const router = createBrowserRouter(
         </Route>
         <Route path="settings/*" element={<SettingsPage/>}/>
         <Route path="profile/*" element={<ProfilePage/>}/>
-        <Route path="packages/:packageId">
+        <Route path="packages/:packageId" element={<PackageEventsProvider/>}>
           <Route index element={<PackagePage/>}/>
           <Route path={`${SPECIAL_VERSION_KEY}/${PACKAGE_SETTINGS_PAGE}/*`} element={<PackageSettingsPage/>}/>
           <Route path={`:${VERSION_ID}/*`}>
