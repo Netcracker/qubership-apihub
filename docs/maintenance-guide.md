@@ -52,8 +52,9 @@ Backend schedules (revisions/comparisons/soft-delete/unreferenced/builds) are de
 
 ### Schema/internal migration analysis
 
-When migrating stored specs between APIHUB versions, follow **[migration analysis
-procedure](administration/operations-migration-analysis.md)** to read job logs responsibly.
+After an upgrade, stored specs often have to be processed again. **[Operations
+migration](../backend/portal-backend/docs/operations-migration.md)** describes how to run this process and how to analyze
+the result.
 
 ---
 
