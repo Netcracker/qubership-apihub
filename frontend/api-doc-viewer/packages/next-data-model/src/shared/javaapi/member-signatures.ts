@@ -12,7 +12,7 @@ export type JavaExecutableSignature = {
 export class JavaMemberSignatures {
   // `java.lang.String API_PATH` -> { type: 'java.lang.String', name: 'API_PATH' }
   public static parseJavaFieldSignature(signature: string): JavaFieldSignature {
-    const [type, name] = JavaMemberSignatures.splitAtLastSpace(signature.trim())
+    const [type, name] = JavaMemberSignatures.splitAtLastSpace(signature)
     return { type, name }
   }
 
@@ -22,7 +22,7 @@ export class JavaMemberSignatures {
   // jdiff normally writes erased types. Depth tracking also accepts enriched signatures with generic types.
   public static parseJavaExecutableSignature(signature: string): JavaExecutableSignature {
     const { declaration, rawParameters } = JavaMemberSignatures.splitExecutableSignature(signature)
-    const [returnType, name] = JavaMemberSignatures.splitAtLastSpace(declaration.trim())
+    const [returnType, name] = JavaMemberSignatures.splitAtLastSpace(declaration)
     return {
       returnType: returnType || undefined,
       name,

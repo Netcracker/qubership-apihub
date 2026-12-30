@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import postcss, { type Rule } from 'postcss'
+import ts from 'typescript'
 
 it('keeps parent-relative imports out of component stylesheets', () => {
   const componentsPath = resolve(__dirname, '../src/components')
@@ -64,9 +65,13 @@ describe('dist/index.d.ts', () => {
   it('bundles public declarations without internal or workspace module specifiers', () => {
     expect(existsSync(declarationsPath)).toBe(true)
     const dts = readFileSync(declarationsPath, 'utf8')
-    const importSpecifiers = Array.from(dts.matchAll(/^\s*(?:import|export)\b[^'"]*from\s+['"]([^'"]+)['"]/gm), m => m[1])
+    const info = ts.preProcessFile(dts, true, true)
+    const importSpecifiers = info.importedFiles.map(file => file.fileName)
     expect(importSpecifiers.length).toBeGreaterThan(0)
     expect(importSpecifiers.every(specifier => specifier === 'react')).toBe(true)
+    expect(info.referencedFiles).toEqual([])
+    expect(info.typeReferenceDirectives).toEqual([])
+    expect(info.libReferenceDirectives).toEqual([])
     expect(dts).toContain('export declare type JavaElementIconProps')
     expect(dts).toContain('export declare type JavaElementIconSize')
   })
