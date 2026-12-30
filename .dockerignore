@@ -1,6 +1,7 @@
-# Opt-in: exclude everything, then re-include what the frontend images copy. The build context is
+# Opt-in: exclude everything, then re-include what root-context images copy. The build context is
 # the workspace root, so a COPY path missing here fails the build at once. Keep this list in step
-# with the COPY lines in frontend/ui/Dockerfile and frontend/build-task-consumer/Dockerfile.
+# with the COPY lines in frontend/ui/Dockerfile, frontend/build-task-consumer/Dockerfile, and
+# backend/portal-backend/Dockerfile.
 **
 
 # --- frontend/ui -----------------------------------------------------------------------
@@ -18,3 +19,10 @@
 # 16316-file node_modules layer on every build. Nothing reads it at runtime. It must come after
 # the re-include above: the last matching pattern wins.
 .deploy/*/node_modules/.modules.yaml
+
+# --- backend/portal-backend ------------------------------------------------------------
+!backend/commons-go/**
+!backend/portal-backend/**
+backend/portal-backend/**/*.exe
+!agent-packages/apihub-create-package/.apm/skills/apihub-create-package/**
+!agent-packages/apihub-publish-version/.apm/skills/apihub-publish-version/**

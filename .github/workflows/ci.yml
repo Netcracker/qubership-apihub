@@ -540,8 +540,10 @@ jobs:
           "dockerignore":".dockerignore backend/.dockerignore","workspace_build":"false","outputs":""},
          {"project":"portal-backend","image":"qubership-apihub-backend",
           "dockerfile":"backend/portal-backend/Dockerfile",
-          "build_projects":"portal-backend,commons-go","deploy":"","context":"backend",
-          "dockerignore":".dockerignore backend/.dockerignore","workspace_build":"false","outputs":""}]
+          "build_projects":"portal-backend,commons-go","deploy":"","context":".",
+          "dockerignore":".dockerignore",
+          "hash_paths":"agent-packages/apihub-create-package/.apm/skills/apihub-create-package agent-packages/apihub-publish-version/.apm/skills/apihub-publish-version",
+          "workspace_build":"false","outputs":""}]
 
   # The Java image copies the shaded jar that `mvn verify` writes, so its leg runs the Nx build first
   # (workspace_build) and checks the jar. The Dockerfile's context is the Maven parent directory.

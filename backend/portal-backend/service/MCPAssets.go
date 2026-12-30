@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -15,8 +16,9 @@ import (
 // mcpAssetsRootDir is the on-disk root that the image bundles MCP-side static assets under.
 // Layout:
 //
-//	<root>/prompts/<name>.md   - text content registered as MCP prompts (and reused by chat tools)
-//	<root>/resources/<name>.md - text content registered as MCP resources
+//	<root>/prompts/<name>.md        - text content registered as MCP prompts (and reused by chat tools)
+//	<root>/resources/<name>.md      - text content registered as MCP resources
+//	<root>/skills/<name>/SKILL.md   - Agent Skills exposed via io.modelcontextprotocol/skills and skill tools
 //
 // The path is intentionally hard-coded relative to the service's working directory: image
 // rebuilds drop in new files, no config knob required. Local dev (running from the service
@@ -50,9 +52,11 @@ const (
 //
 // All maps are keyed by the asset's logical name (file name without extension).
 type mcpAssets struct {
-	mu        sync.RWMutex
-	prompts   map[string]mcpAsset
-	resources map[string]mcpAsset
+	mu          sync.RWMutex
+	prompts     map[string]mcpAsset
+	resources   map[string]mcpAsset
+	skills      map[string]mcpSkill
+	skillsByURI map[string]mcpSkill
 }
 
 // mcpAsset is a single bundled file together with the metadata needed to expose it
@@ -68,19 +72,23 @@ type mcpAsset struct {
 	Content string
 }
 
-// loadMCPAssets reads every regular file under <rootDir>/prompts and <rootDir>/resources
-// once. Missing directories are tolerated (just produce empty maps + a warning) so a
-// minimally-configured deployment can still start; the dependent features simply won't
-// register.
-func loadMCPAssets(rootDir string) *mcpAssets {
+// loadMCPAssets reads every regular file under <rootDir>/prompts and <rootDir>/resources,
+// plus every skill directory under <rootDir>/skills, once. When fallbackSkillDirs are
+// supplied (for local runs outside the Docker image), each listed skill directory is loaded
+// if a skill with the same name was not already loaded from <rootDir>/skills. Missing
+// directories are tolerated so a minimally-configured deployment can still start.
+func loadMCPAssets(rootDir string, fallbackSkillDirs ...string) *mcpAssets {
 	a := &mcpAssets{
-		prompts:   map[string]mcpAsset{},
-		resources: map[string]mcpAsset{},
+		prompts:     map[string]mcpAsset{},
+		resources:   map[string]mcpAsset{},
+		skills:      map[string]mcpSkill{},
+		skillsByURI: map[string]mcpSkill{},
 	}
 	a.prompts = readAssetsDir(filepath.Join(rootDir, mcpAssetsPromptsSubdir))
 	a.resources = readAssetsDir(filepath.Join(rootDir, mcpAssetsResourcesSubdir))
-	log.Infof("MCP assets loaded: %d prompts, %d resources (root=%s)",
-		len(a.prompts), len(a.resources), rootDir)
+	a.skills, a.skillsByURI = readSkillsDir(filepath.Join(rootDir, mcpAssetsSkillsSubdir), fallbackSkillDirs...)
+	log.Infof("MCP assets loaded: %d prompts, %d resources, %d skills (root=%s)",
+		len(a.prompts), len(a.resources), len(a.skills), rootDir)
 	return a
 }
 
@@ -124,6 +132,10 @@ func mimeTypeForFilename(name string) string {
 		return "application/json"
 	case ".yaml", ".yml":
 		return "application/yaml"
+	case ".sh":
+		return "text/x-shellscript"
+	case ".py":
+		return "text/x-python"
 	default:
 		return "text/plain"
 	}
@@ -164,6 +176,36 @@ func (a *mcpAssets) ListPrompts() []mcpAsset {
 	for _, v := range a.prompts {
 		out = append(out, v)
 	}
+	return out
+}
+
+// Skill returns the loaded skill by its frontmatter name.
+func (a *mcpAssets) Skill(name string) (mcpSkill, bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	v, ok := a.skills[name]
+	return v, ok
+}
+
+// SkillByURI returns the loaded skill by its SKILL.md resource URI.
+func (a *mcpAssets) SkillByURI(uri string) (mcpSkill, bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	v, ok := a.skillsByURI[uri]
+	return v, ok
+}
+
+// ListSkills returns a deterministically sorted snapshot of all loaded skills.
+func (a *mcpAssets) ListSkills() []mcpSkill {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	out := make([]mcpSkill, 0, len(a.skills))
+	for _, v := range a.skills {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Name < out[j].Name
+	})
 	return out
 }
 
