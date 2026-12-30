@@ -31,6 +31,17 @@ qubershipApihubApiManagementAgent:
     # Optional; Kubernetes Secret name with one or more PEM certificate files (.crt, .cer, or .pem keys); If not set, default value: ""; Example: apihub-api-management-agent-custom-ca
     secretName: ''
 
+  # Optional; NiFi host and TLS material for POST /api/v2/nifi/collect. Ops creates the Secret; the
+  # chart mounts certificate keys under /etc/nifi-data and injects nifi.host as NIFI_HOST.
+  nifiDataSecret:
+    enabled: false
+    name: api-management-agent-backend-nifi-data
+    mountPath: /etc/nifi-data
+    keys:
+      host: nifi.host
+      caCert: ca.crt
+      tlsCert: tls.crt
+      tlsKey: tls.key
   # Optional; external Secret with the identity provider parameters of the password grant that gives
   # the agent its CIP access token. Ops creates the Secret. The chart only injects its keys as pod env.
   # All five keys below are mandatory when the mount is enabled. Without them CIP collect stays disabled.

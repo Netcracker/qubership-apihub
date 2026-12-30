@@ -20,6 +20,10 @@
 #   printf '%s' '<ac tenant uuid>'  > secrets/access_control_tenant_id
 # They become ACCESS_CONTROL_IDP_* and ACCESS_CONTROL_TENANT_ID.
 #
+# NiFi collect (`POST` / `GET /api/v2/nifi/collect`) needs `NIFI_HOST` and PEM files on disk. Mount
+# `secrets/nifi_host` as `NIFI_HOST`, place `ca.crt`, `tls.crt`, and `tls.key` (PEM) under a bind mount at
+# `/etc/nifi-data` (or set `technicalParameters.nifi.*` paths in config.yaml).
+#
 # Control Plane (gatewayExposure on CIP collect) uses five more files (optional; create them empty to skip):
 #   printf '%s' '<cp url>'        > secrets/control_plane_idp_url
 #   printf '%s' '<cp user>'       > secrets/control_plane_idp_username
@@ -64,6 +68,8 @@ secrets:
         file: ./secrets/control_plane_idp_realm
     control_plane_idp_client_id:
         file: ./secrets/control_plane_idp_client_id
+    nifi_host:
+        file: ./secrets/nifi_host
 services:
     qubership-apihub-api-management-agent:
         image: ghcr.io/netcracker/qubership-apihub-api-management-agent:dev
@@ -93,6 +99,7 @@ services:
             - control_plane_idp_password
             - control_plane_idp_realm
             - control_plane_idp_client_id
+            - nifi_host
         command:
             - /bin/sh
             - -c
@@ -113,14 +120,16 @@ services:
               CONTROL_PLANE_IDP_PASSWORD="$$(cat /run/secrets/control_plane_idp_password)"
               CONTROL_PLANE_IDP_REALM="$$(cat /run/secrets/control_plane_idp_realm)"
               CONTROL_PLANE_IDP_CLIENT_ID="$$(cat /run/secrets/control_plane_idp_client_id)"
+              NIFI_HOST="$$(cat /run/secrets/nifi_host)"
               export CIP_IDP_URL CIP_IDP_USERNAME CIP_IDP_PASSWORD CIP_IDP_REALM CIP_IDP_CLIENT_ID
               export ACCESS_CONTROL_IDP_URL ACCESS_CONTROL_IDP_USERNAME ACCESS_CONTROL_IDP_PASSWORD
               export ACCESS_CONTROL_IDP_REALM ACCESS_CONTROL_IDP_CLIENT_ID ACCESS_CONTROL_TENANT_ID
               export CONTROL_PLANE_IDP_URL CONTROL_PLANE_IDP_USERNAME CONTROL_PLANE_IDP_PASSWORD
-              export CONTROL_PLANE_IDP_REALM CONTROL_PLANE_IDP_CLIENT_ID
+              export CONTROL_PLANE_IDP_REALM CONTROL_PLANE_IDP_CLIENT_ID NIFI_HOST
               exec ./qubership-apihub-api-management-agent
         volumes:
             - ./qubership-apihub-api-management-agent-config.yaml:/app/qubership-apihub-api-management-agent/config.yaml
+            - ./nifi-data:/etc/nifi-data:ro
         healthcheck:
             test: [ "CMD-SHELL", "curl --silent --fail localhost:8080/ready || exit 1" ]
             interval: 10s

@@ -15,8 +15,21 @@ type TechnicalParameters struct {
 	Namespace     string `validate:"required,slug_only_characters"`
 	AgentName     string `validate:"slug_only_characters"`
 	Cip           CipConfig
+	Nifi          NifiConfig
 	AccessControl AccessControlConfig
 	ControlPlane  ControlPlaneConfig
+}
+
+// NifiConfig describes NiFi used by POST /api/v2/nifi/collect. The host comes from NIFI_HOST only.
+type NifiConfig struct {
+	// CaCertFile, TlsCertFile, and TlsKeyFile are paths to mounted PEM TLS material.
+	CaCertFile            string
+	TlsCertFile           string
+	TlsKeyFile            string
+	Insecure              bool
+	ExcludedHosts         string
+	ExcludedPathRegex     string
+	RequestTimeoutSeconds int
 }
 
 type CipConfig struct {
@@ -47,7 +60,7 @@ type ControlPlaneConfig struct {
 	// BaseUrl is the gateway host for GET .../routes/route-configs. Env CONTROL_PLANE_BASE_URL overrides it.
 	BaseUrl string
 	// Idp is read from the environment only (CONTROL_PLANE_IDP_* from the credentials Secret).
-	Idp IdpConfig `mapstructure:"-"`
+	Idp                   IdpConfig `mapstructure:"-"`
 	Insecure              bool
 	RequestTimeoutSeconds int
 }

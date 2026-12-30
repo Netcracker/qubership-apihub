@@ -18,6 +18,8 @@ const apiKeyHeader = "api-key"
 type ManagementAgentClient interface {
 	StartCipCollect(ctx context.Context, agentUrl string) (int, []byte, error)
 	GetCipCollect(ctx context.Context, agentUrl string) (int, []byte, error)
+	StartNiFiCollect(ctx context.Context, agentUrl string) (int, []byte, error)
+	GetNiFiCollect(ctx context.Context, agentUrl string) (int, []byte, error)
 }
 
 func NewManagementAgentClient(accessToken string) (ManagementAgentClient, error) {
@@ -44,6 +46,14 @@ func (a managementAgentClientImpl) StartCipCollect(ctx context.Context, agentUrl
 
 func (a managementAgentClientImpl) GetCipCollect(ctx context.Context, agentUrl string) (int, []byte, error) {
 	return a.call(ctx, http.MethodGet, agentUrl, "/api/v2/cip/collect")
+}
+
+func (a managementAgentClientImpl) StartNiFiCollect(ctx context.Context, agentUrl string) (int, []byte, error) {
+	return a.call(ctx, http.MethodPost, agentUrl, "/api/v2/nifi/collect")
+}
+
+func (a managementAgentClientImpl) GetNiFiCollect(ctx context.Context, agentUrl string) (int, []byte, error) {
+	return a.call(ctx, http.MethodGet, agentUrl, "/api/v2/nifi/collect")
 }
 
 func (a managementAgentClientImpl) call(ctx context.Context, method string, agentUrl string, path string) (int, []byte, error) {

@@ -3,12 +3,13 @@ package service
 import (
 	"fmt"
 	"os"
-
+	"strings"
 	"time"
 
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/cip"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/config"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/controlplane"
+	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/nifi"
 	"github.com/Netcracker/qubership-apihub/backend/api-management-agent/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
@@ -27,6 +28,7 @@ type SystemInfoService interface {
 	GetListenAddress() string
 	GetCipSettings() cip.Settings
 	GetControlPlaneSettings() controlplane.Settings
+	GetNiFiSettings() nifi.Settings
 }
 
 func NewSystemInfoService() (SystemInfoService, error) {
@@ -44,6 +46,7 @@ func NewSystemInfoService() (SystemInfoService, error) {
 	overlayCipCredentials(&cfg)
 	overlayAccessControlCredentials(&cfg)
 	overlayControlPlaneCredentials(&cfg)
+	overlayNiFiSettings(&cfg)
 	utils.PrintConfig(cfg)
 	if err := utils.ValidateConfig(cfg); err != nil {
 		return nil, err
@@ -121,6 +124,11 @@ func setDefaults() {
 	viper.SetDefault("technicalParameters.cip.requestTimeoutSeconds", 120)
 	viper.SetDefault("technicalParameters.controlPlane.insecure", false)
 	viper.SetDefault("technicalParameters.controlPlane.requestTimeoutSeconds", 120)
+	viper.SetDefault("technicalParameters.nifi.caCertFile", "/etc/nifi-data/ca.crt")
+	viper.SetDefault("technicalParameters.nifi.tlsCertFile", "/etc/nifi-data/tls.crt")
+	viper.SetDefault("technicalParameters.nifi.tlsKeyFile", "/etc/nifi-data/tls.key")
+	viper.SetDefault("technicalParameters.nifi.insecure", false)
+	viper.SetDefault("technicalParameters.nifi.requestTimeoutSeconds", 120)
 	viper.SetDefault("security.allowedOrigins", []string{})
 	viper.SetDefault("security.showDebugInResponse", false)
 }
@@ -206,6 +214,51 @@ func (g systemInfoServiceImpl) GetControlPlaneSettings() controlplane.Settings {
 		Insecure:       cpConfig.Insecure,
 		RequestTimeout: time.Duration(cpConfig.RequestTimeoutSeconds) * time.Second,
 	}
+}
+
+func overlayNiFiSettings(cfg *config.Config) {
+	nifiCfg := &cfg.TechnicalParameters.Nifi
+	hosts := nifi.ExcludedHostsFromEnv(os.Getenv)
+	if len(hosts) > 0 {
+		nifiCfg.ExcludedHosts = strings.Join(hosts, ",")
+	}
+	if regex := nifi.ExcludedPathRegexFromEnv(os.Getenv); regex != "" {
+		nifiCfg.ExcludedPathRegex = regex
+	}
+}
+
+func (g systemInfoServiceImpl) GetNiFiSettings() nifi.Settings {
+	nifiCfg := g.config.TechnicalParameters.Nifi
+	excluded := splitCommaList(nifiCfg.ExcludedHosts)
+	if extra := nifi.ExcludedHostsFromEnv(os.Getenv); len(extra) > 0 {
+		excluded = extra
+	}
+	regex := strings.TrimSpace(nifiCfg.ExcludedPathRegex)
+	if envRegex := nifi.ExcludedPathRegexFromEnv(os.Getenv); envRegex != "" {
+		regex = envRegex
+	}
+	timeout := time.Duration(nifiCfg.RequestTimeoutSeconds) * time.Second
+	return nifi.Settings{
+		Host:              nifi.OverlayHost("", os.Getenv),
+		CaCertFile:        strings.TrimSpace(nifiCfg.CaCertFile),
+		TlsCertFile:       strings.TrimSpace(nifiCfg.TlsCertFile),
+		TlsKeyFile:        strings.TrimSpace(nifiCfg.TlsKeyFile),
+		Insecure:          nifiCfg.Insecure,
+		ExcludedHosts:     excluded,
+		ExcludedPathRegex: regex,
+		RequestTimeout:    timeout,
+	}
+}
+
+func splitCommaList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func accessControlSettings(acConfig config.AccessControlConfig) cip.AccessControlSettings {

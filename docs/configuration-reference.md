@@ -61,6 +61,14 @@ five identity provider variables are set. The agent gets its token with a Keyclo
 `{CIP_IDP_URL}/auth/realms/{CIP_IDP_REALM}/protocol/openid-connect/token`; there is no static token option and no
 default realm or client id. `insecure: true` skips TLS verification for the CIP and identity provider hosts only.
 
+NiFi api-usage collect (`POST` / `GET /api/v2/nifi/collect` on the agent) reads `technicalParameters.nifi`
+(`caCertFile`, `tlsCertFile`, `tlsKeyFile`, `insecure`, `excludedHosts`, `excludedPathRegex`,
+`requestTimeoutSeconds`) and `NIFI_HOST` from the environment only. Collect stays disabled until `NIFI_HOST` is
+set and the three PEM TLS files exist on disk (defaults `/etc/nifi-data/*` when the NiFi Secret volume is mounted).
+Optional `NIFI_EXCLUDED_HOSTS` and `NIFI_EXCLUDED_PATH_REGEX` override the file fields. On Kubernetes, ops creates
+Secret `api-management-agent-backend-nifi-data` (the chart does not). Keys `nifi.host`, `ca.crt`, `tls.crt`,
+and `tls.key` map to `NIFI_HOST` and a read-only mount when `nifiDataSecret.enabled` is true on the agent chart.
+
 On Kubernetes, ops creates Secret `api-management-agent-backend-credentials` (the chart does not). Keys
 `cip_idp_url`, `cip_idp_username`, `cip_idp_password`, `cip_idp_realm`, and `cip_idp_client_id` map to the pod env
 above when `cipCredentialsSecret.enabled` is true on the agent chart. The identity provider values are never read

@@ -41,6 +41,19 @@ spec:
             defaultMode: 420
             secretName: {{ .Values.qubershipApihubApiManagementAgent.customCa.secretName | quote }}
         {{- end }}
+        {{- if .Values.qubershipApihubApiManagementAgent.nifiDataSecret.enabled }}
+        - name: qubership-apihub-api-management-agent-nifi-data
+          secret:
+            defaultMode: 420
+            secretName: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.name | quote }}
+            items:
+              - key: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.keys.caCert | quote }}
+                path: ca.crt
+              - key: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.keys.tlsCert | quote }}
+                path: tls.crt
+              - key: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.keys.tlsKey | quote }}
+                path: tls.key
+        {{- end }}
       hostPID: false
       hostIPC: false
       containers:
@@ -57,6 +70,11 @@ spec:
               mountPath: /tmp/cert
               readOnly: true
             {{- end }}
+            {{- if .Values.qubershipApihubApiManagementAgent.nifiDataSecret.enabled }}
+            - name: qubership-apihub-api-management-agent-nifi-data
+              mountPath: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.mountPath | quote }}
+              readOnly: true
+            {{- end }}
           ports:
             - name: web
               containerPort: 8080
@@ -68,6 +86,13 @@ spec:
               value: '{{ .Values.qubershipApihubApiManagementAgent.goMemLimit | default "205MiB" }}'
             - name: API_MANAGEMENT_AGENT_CONFIG_FOLDER
               value: '/app/qubership-apihub-api-management-agent/etc/'
+            {{- if .Values.qubershipApihubApiManagementAgent.nifiDataSecret.enabled }}
+            - name: NIFI_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.name | quote }}
+                  key: {{ .Values.qubershipApihubApiManagementAgent.nifiDataSecret.keys.host | quote }}
+            {{- end }}
             {{- if .Values.qubershipApihubApiManagementAgent.cipCredentialsSecret.enabled }}
             - name: CIP_IDP_URL
               valueFrom:

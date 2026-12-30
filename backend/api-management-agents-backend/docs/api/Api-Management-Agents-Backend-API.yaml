@@ -213,6 +213,61 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v2/agents/{agentId}/nifi/collect:
+    post:
+      tags:
+        - NiFi
+      summary: Start NiFi collect on an agent
+      description: |
+        Resolves `agentId` to the registered agent URL and calls `POST /api/v2/nifi/collect`.
+        Returns 202 when the agent accepts the run.
+      operationId: startAgentNiFiCollect
+      security:
+        - BearerAuth: []
+        - CookieAuth: []
+        - ApiKeyAuth: []
+        - PersonalAccessToken: []
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Collect started on the agent
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Collect is already running on the agent
+        '424':
+          description: The agent has no NiFi configuration or callback URL
+    get:
+      tags:
+        - NiFi
+      summary: Read NiFi collect from an agent
+      description: Proxies `GET /api/v2/nifi/collect` on the registered agent.
+      operationId: getAgentNiFiCollect
+      security:
+        - BearerAuth: []
+        - CookieAuth: []
+        - ApiKeyAuth: []
+        - PersonalAccessToken: []
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current collect state and api-usage groups when complete
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/agents/{agentId}/namespaces:
     get:
       tags:

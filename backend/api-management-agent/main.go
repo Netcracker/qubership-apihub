@@ -89,9 +89,13 @@ func main() {
 		systemInfoService.GetControlPlaneSettings(),
 	)
 	cipController := controller.NewCipController(cipCollectService, resp)
+	nifiCollectService := service.NewNiFiCollectService(systemInfoService.GetNiFiSettings())
+	nifiController := controller.NewNiFiController(nifiCollectService, resp)
 	authenticator := security.NewApiKeyAuthenticator(apihubClient, resp)
 	r.HandleFunc("/api/v2/cip/collect", authenticator.Secure(cipController.StartCollect)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/cip/collect", authenticator.Secure(cipController.GetCollect)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v2/nifi/collect", authenticator.Secure(nifiController.StartCollect)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v2/nifi/collect", authenticator.Secure(nifiController.GetCollect)).Methods(http.MethodGet)
 
 	knownPathPrefixes := []string{
 		"/api/",

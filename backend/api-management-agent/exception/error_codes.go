@@ -61,3 +61,9 @@ const CipNotConfiguredMsg = "Cloud Integration Platform is not configured"
 
 const CipCollectInProgress = "1101"
 const CipCollectInProgressMsg = "CIP collect is already running"
+
+const NiFiNotConfigured = "1102"
+const NiFiNotConfiguredMsg = "NiFi is not configured"
+
+const NiFiCollectInProgress = "1103"
+const NiFiCollectInProgressMsg = "NiFi collect is already running"

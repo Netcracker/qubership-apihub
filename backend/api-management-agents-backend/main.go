@@ -124,6 +124,8 @@ func main() {
 	}
 	cipCollectService := service.NewCipCollectService(agentService, managementAgentClient)
 	cipCollectController := controller.NewCipCollectController(cipCollectService, resp)
+	nifiCollectService := service.NewNiFiCollectService(agentService, managementAgentClient)
+	nifiCollectController := controller.NewNiFiCollectController(nifiCollectService, resp)
 	healthController := controller.NewHealthController(readyChan)
 	versionController := controller.NewVersionController(service.BackendVersionFromEnv(), resp)
 
@@ -132,6 +134,8 @@ func main() {
 	r.HandleFunc("/api/v2/agents/{id}", authenticator.Secure(agentController.GetAgent)).Methods(http.MethodGet)
 	r.HandleFunc("/api/v2/agents/{agentId}/cip/collect", authenticator.Secure(cipCollectController.StartCollect)).Methods(http.MethodPost)
 	r.HandleFunc("/api/v2/agents/{agentId}/cip/collect", authenticator.Secure(cipCollectController.GetCollect)).Methods(http.MethodGet)
+	r.HandleFunc("/api/v2/agents/{agentId}/nifi/collect", authenticator.Secure(nifiCollectController.StartCollect)).Methods(http.MethodPost)
+	r.HandleFunc("/api/v2/agents/{agentId}/nifi/collect", authenticator.Secure(nifiCollectController.GetCollect)).Methods(http.MethodGet)
 
 	discoveryConfig := config.DiscoveryConfig{
 		ScanDirectory: systemInfoService.GetApiSpecDir(),

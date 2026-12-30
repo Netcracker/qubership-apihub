@@ -57,6 +57,15 @@ The agent then accepts:
 Both routes require an APIHUB `api-key` header. A second `POST` while a run is in
 progress returns `409`. Missing CIP settings return `424`.
 
+NiFi api-usage collect (mutual TLS) uses `NIFI_HOST` and mounted `ca.crt`, `tls.crt`, and `tls.key` in PEM
+(`technicalParameters.nifi` paths, default `/etc/nifi-data/*`, same layout as the platform NiFi client secret):
+
+- `POST /api/v2/nifi/collect` returns `202` and walks NiFi REST (`/flow/about`, variable registry on 1.x,
+  top-level process groups, per-group flow download) to build inbound/outbound `groups`.
+- `GET /api/v2/nifi/collect` returns `status` and the last `groups` list when complete.
+
+Missing NiFi settings return `424`.
+
 ## Smoke
 
 1. Register the agent (keepalive) so api-management-agents-backend has its URL.

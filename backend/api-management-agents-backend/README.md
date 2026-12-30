@@ -29,5 +29,10 @@ is the agent payload (`triggers`, `warnings`, `totals`). `404` means the agent
 id is unknown. `409` means that agent is already collecting. `424` means the
 agent has no CIP settings.
 
+## NiFi collect
+
+`POST /api/v2/agents/{agentId}/nifi/collect` and `GET /api/v2/agents/{agentId}/nifi/collect` proxy the NiFi
+api-usage collect on the agent the same way as CIP.
+
 Portal callers use the extension prefix `/api-management-agents-backend`.
 Smoke steps are in the [agent README](../api-management-agent/README.md#smoke).

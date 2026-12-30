@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: APIHUB API Management Agent NiFi Collect API
+  version: 1.0.0
+  description: |
+    Internal API the api-management-agents-backend calls to collect NiFi REST and S3 API usage from a
+    flow (api-usage report). Authentication is an APIHUB api-key (`api-key` or `X-Apihub-ApiKey`).
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: "https://{agentUrl}"
+    variables:
+      agentUrl:
+        default: localhost:8080
+security:
+  - ApiKeyAuth: []
+paths:
+  /api/v2/nifi/collect:
+    post:
+      operationId: startNiFiCollect
+      summary: Start NiFi API usage collection
+      description: |
+        Starts an asynchronous collect against NiFi over mutual TLS. Returns 202 immediately. A
+        second start while a run is in progress returns 409.
+      responses:
+        "202":
+          description: Collect started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NiFiCollect"
+        "401":
+          description: Missing or invalid api-key
+        "409":
+          description: A collect is already running
+        "424":
+          description: NiFi host or TLS material is not configured
+    get:
+      operationId: getNiFiCollect
+      summary: Read the latest NiFi collect result
+      description: |
+        Returns the in-memory status of the latest collect (`idle`, `running`, `complete`, or
+        `error`) and the last successful api-usage groups when one exists.
+      responses:
+        "200":
+          description: Current collect state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NiFiCollect"
+        "401":
+          description: Missing or invalid api-key
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: api-key
+  schemas:
+    NiFiCollect:
+      type: object
+      required: [status, groups, warnings]
+      properties:
+        status:
+          type: string
+          enum: [idle, running, complete, error]
+        error:
+          type: string
+        collectedAt:
+          type: string
+          format: date-time
+        source:
+          type: object
+          properties:
+            baseUrl:
+              type: string
+            version:
+              type: string
+        about:
+          type: object
+          properties:
+            title:
+              type: string
+            version:
+              type: string
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/NiFiProcessGroup"
+        warnings:
+          type: array
+          items:
+            type: string
+    NiFiProcessGroup:
+      type: object
+      required: [pgId, pgName, inbound, outbound]
+      properties:
+        pgId:
+          type: string
+        pgName:
+          type: string
+        inbound:
+          type: array
+          items:
+            $ref: "#/components/schemas/NiFiEntry"
+        outbound:
+          type: array
+          items:
+            $ref: "#/components/schemas/NiFiEntry"
+    NiFiEntry:
+      type: object
+      required: [type, processorId, processorName, processorPath, additionalInfo]
+      properties:
+        type:
+          type: string
+          enum: [REST, S3]
+        processorId:
+          type: string
+        processorName:
+          type: string
+        processorPath:
+          type: array
+          items:
+            $ref: "#/components/schemas/NiFiPathStep"
+        additionalInfo:
+          type: object
+          additionalProperties: true
+    NiFiPathStep:
+      type: object
+      required: [name, id]
+      properties:
+        name:
+          type: string
+        id:
+          type: string

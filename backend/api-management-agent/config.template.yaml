@@ -49,6 +49,18 @@ technicalParameters:
     apiBaseUrl: 'https://access-control-v1:8080'
     # Optional; When true, export and policy GETs use apiBaseUrl; token still uses ACCESS_CONTROL_IDP_URL.
     apiViaService: false
+  # Optional; Apache NiFi used by POST /api/v2/nifi/collect. The host is read from the environment
+  # only: NIFI_HOST (Kubernetes secret key nifi.host). TLS files default to /etc/nifi-data/* when
+  # the nifiDataSecret volume is mounted.
+  nifi:
+    caCertFile: '/etc/nifi-data/ca.crt'
+    tlsCertFile: '/etc/nifi-data/tls.crt'
+    tlsKeyFile: '/etc/nifi-data/tls.key'
+    insecure: false
+    # Optional; REST host/path exclusions. Env NIFI_EXCLUDED_HOSTS and NIFI_EXCLUDED_PATH_REGEX override.
+    excludedHosts: ''
+    excludedPathRegex: ''
+    requestTimeoutSeconds: 120
   # Optional; Control Plane gateway for route-configs enrichment after CIP collect. When baseUrl and the identity
   # provider environment are set, the agent calls GET /api/v1/control-plane/routes/route-configs and sets
   # gatewayExposure on external /cip-routes triggers. Credentials come from the environment only:
