@@ -2,13 +2,39 @@ package service
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/config"
 	"github.com/Netcracker/qubership-apihub/backend/portal-backend/view"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestOlricBindAddressConfig(t *testing.T) {
+	const loopbackAddr = "127.0.0.1"
+	tests := []struct {
+		name     string
+		yaml     string
+		wantAddr string
+	}{
+		{name: "omitted", yaml: "{}", wantAddr: "0.0.0.0"},
+		{name: "overridden", yaml: "olric:\n  bindAddr: '" + loopbackAddr + "'\n", wantAddr: loopbackAddr},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			viper.Reset()
+			t.Cleanup(viper.Reset)
+			viper.SetConfigType("yaml")
+			systemInfoService := &systemInfoServiceImpl{}
+			systemInfoService.setDefaults()
+			require.NoError(t, viper.ReadConfig(strings.NewReader(tt.yaml)))
+			require.NoError(t, viper.Unmarshal(&systemInfoService.config))
+			assert.Equal(t, tt.wantAddr, systemInfoService.GetOlricConfig().BindAddr)
+		})
+	}
+}
 
 func TestValidationRulesSeverity(t *testing.T) {
 	tests := []struct {

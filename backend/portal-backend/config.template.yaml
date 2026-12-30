@@ -199,6 +199,8 @@ s3Storage:
 olric:
   # Optional; Discovery mode for Olric. If not set, default value: local; Example: local
   discoveryMode: 'local'
+  # Optional; IPv4 bind address for Olric and Memberlist in local mode. Default: 0.0.0.0. Example: 127.0.0.1
+  bindAddr: '0.0.0.0'
   # Optional; Replica count for Olric. If not set, default value: 1; Example: 1
   replicaCount: 1
   # Optional; Namespace for Olric discovery. If not set, default value: ""; Example: apihub

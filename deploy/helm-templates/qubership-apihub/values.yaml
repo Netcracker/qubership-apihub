@@ -233,6 +233,8 @@ qubershipApihubBackend:
     olric:
       # Optional; Discovery mode for Olric. If not set, default value: local; Example: local
       discoveryMode: 'lan'
+      # Optional; IPv4 bind address for Olric and Memberlist. Applies only in local mode.
+      bindAddr: '0.0.0.0'
       # Optional; Replica count for Olric. If not set, default value: 1; Example: 1
       replicaCount: 1
       # Optional; Namespace for Olric discovery. If not set, default value: ""; Example: apihub
