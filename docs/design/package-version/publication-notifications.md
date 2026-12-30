@@ -5,9 +5,11 @@ with it.
 
 Scope: the backend design and the HTTP contract between the Portal and the backend. The UI design for showing the
 toast notification is covered separately in functional design `DI-Portal-GF-011`
-([PR #1107](https://github.com/Netcracker/qubership-apihub/pull/1107)). Wire-level details are in
-[`APIHUB_API_internal.yaml`](../../../backend/portal-backend/docs/api/APIHUB_API_internal.yaml), operation
-`streamPackageEvents`.
+([PR #1107](https://github.com/Netcracker/qubership-apihub/pull/1107)). The OpenAPI definition is operation
+`streamPackageEvents` in
+[`APIHUB_API_internal.yaml`](../../../backend/portal-backend/docs/api/APIHUB_API_internal.yaml). This document adds the
+details that the specification leaves out, such as keep-alive comments, the stream lifetime, and the reasons why the
+server closes a stream.
 
 ## 1. Problem and solution
 
