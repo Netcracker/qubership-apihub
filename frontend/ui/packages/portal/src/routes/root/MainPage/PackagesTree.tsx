@@ -99,7 +99,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, isLoading: isLibrariesLoading, error: librariesError, refetch: refetchLibraries } = useLibraries({
     parentPackageId: rootPackageKey,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -226,6 +226,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
+              onRetry={refetchLibraries}
               tree
             />}
           </TableBody>
