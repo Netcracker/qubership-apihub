@@ -1,5 +1,4 @@
-import { useInfiniteQuery, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -15,17 +14,10 @@ import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/reques
 import { dashboardQueryKey } from '../../catalog/catalogQueryKeys'
 import { isMissingDashboardContent } from '../dashboardErrors'
 import { getDashboardApiPath } from '../dashboardPaths'
+import { type DashboardPagesResult, useDashboardPages } from './useDashboardPages'
 
 type Rows = { references: DashboardComparisonReference; classes: DashboardChangedClass; changes: DashboardChange }
-type ChangeList = 'classes' | 'references'
-type DashboardChangePagesResult<K extends ChangeList> = {
-  data: readonly Rows[K][] | null | undefined
-  isLoading: boolean
-  error: Error | null
-  fetchNextPage: () => void
-  hasNextPage: boolean | undefined
-  isFetchingNextPage: boolean
-}
+export type ChangeList = 'classes' | 'references'
 const options = { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true }
 
 export async function getDashboardSummary(
@@ -84,41 +76,13 @@ export function useDashboardChangePages<K extends ChangeList>(
   id: Key,
   pin: string,
   key: K,
-): DashboardChangePagesResult<K> {
-  const {
-    data: result,
-    isInitialLoading: isLoading,
-    error,
-    fetchNextPage: fetchPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery<
-    Rows[K][] | null,
-    Error
-  >({
+): DashboardPagesResult<readonly Rows[K][] | null> {
+  return useDashboardPages({
     queryKey: [...dashboardQueryKey(id), 'version', pin, key === 'classes' ? 'changed-classes' : 'changes-references'],
     enabled: !!id && !!pin,
-    queryFn: ({ pageParam = 0, signal }) => getDashboardChangesPage(id, pin, key, pageParam, signal),
-    getNextPageParam: (lastPage, pages) => (lastPage?.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
-    retry: false,
+    fetchPage: (page, signal) => getDashboardChangesPage(id, pin, key, page, signal),
     staleTime: Infinity,
   })
-  const fetchNextPage = useCallback(() => {
-    void fetchPage({ cancelRefetch: false })
-  }, [fetchPage])
-  const data = useMemo(() => {
-    const pages = result?.pages
-    return pages?.[0] === null ? null : pages?.flatMap(page => page ?? [])
-  }, [result])
-
-  return {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  }
 }
 
 export async function getDashboardChanges(

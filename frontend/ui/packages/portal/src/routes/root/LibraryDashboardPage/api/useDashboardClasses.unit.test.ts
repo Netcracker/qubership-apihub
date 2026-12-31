@@ -16,9 +16,11 @@ import { useDashboardClassDetails, useDashboardClassPages } from './useDashboard
 type ClassPageOptions = UseInfiniteQueryOptions<DashboardClass[], Error>
 const mockInfiniteQuery = jest.fn<object, [ClassPageOptions]>(() => ({}))
 const mockQuery = jest.fn<object, [UseQueryOptions]>(() => ({}))
+const mockClient = new QueryClient()
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => mockClient,
   useInfiniteQuery: (options: ClassPageOptions) => mockInfiniteQuery(options),
   useQuery: (options: UseQueryOptions) => mockQuery(options),
 }))

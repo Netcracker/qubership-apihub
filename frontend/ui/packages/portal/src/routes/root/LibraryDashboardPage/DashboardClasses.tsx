@@ -1,4 +1,4 @@
-import { Alert, Box, FormControlLabel, styled, Switch } from '@mui/material'
+import { Box, FormControlLabel, styled, Switch } from '@mui/material'
 import type { ResizeCallback } from 're-resizable'
 import { type FC, useCallback, useMemo, useRef, useState } from 'react'
 import { parsePath, useOutletContext, useParams, useSearchParams } from 'react-router'
@@ -10,6 +10,7 @@ import { NAVIGATION_MAX_WIDTH, NAVIGATION_MIN_WIDTH } from '@netcracker/qubershi
 
 import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import { usePortalPageSettingsContext } from '@portal/routes/PortalPageSettingsProvider'
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 
 import { getCatalogError } from '../catalog/catalogErrors'
 import { JavaClassListWithPreview } from '../LibraryPage/LibraryVersionPage/javaapi/JavaClassListWithPreview'
@@ -60,11 +61,8 @@ const Inventory: FC<{ usedOnly: boolean }> = ({ usedOnly }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
   const { data: dashboard } = useDashboard(dashboardId)
   useDocumentTitle(['Classes', version, dashboard?.name ?? dashboardId])
-  const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useDashboardClassPages(
-    dashboardId,
-    version,
-    usedOnly,
-  )
+  const { data, error, isLoading, isFetching, retry, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useDashboardClassPages(dashboardId, version, usedOnly)
   const { previewSize, togglePreviewSize } = usePortalPageSettingsContext()
   const bodyRef = useRef<HTMLDivElement>(null)
   const [bodyWidth, setBodyWidth] = useState<number>()
@@ -90,7 +88,9 @@ const Inventory: FC<{ usedOnly: boolean }> = ({ usedOnly }) => {
   }
   return (
     <Box height="100%" minHeight={0} display="flex" flexDirection="column">
-      {error && <Alert severity="error">{getCatalogError(error, 'class')}</Alert>}
+      {error && (
+        <LibraryErrorAlert message={getCatalogError(error, 'class')} onRetry={retry} retryDisabled={isFetching} />
+      )}
       {(!error || !!classes.length) && (
         <Box ref={bodyRef} flex={1} minHeight={0}>
           <JavaClassListWithPreview

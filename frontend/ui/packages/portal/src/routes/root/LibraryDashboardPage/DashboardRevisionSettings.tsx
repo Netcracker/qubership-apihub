@@ -33,6 +33,7 @@ import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteI
 
 import type { DashboardDto, DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import { useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getManageableVersionStatuses, NO_VERSION_PERMISSION_HINT } from '../LibraryPage/libraryPermissions'
@@ -53,13 +54,11 @@ export const DashboardRevisionSettings: FC = () => {
   useDocumentTitle(['Versions', name])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<VersionStatusFilter>(ALL_VERSION)
-  const { data, error, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useDashboardVersionPages(
-    dashboardId,
-    {
+  const { data, error, isLoading, isFetching, retry, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useDashboardVersionPages(dashboardId, {
       textFilter: search.trim() || undefined,
       status: status === ALL_VERSION ? undefined : status,
-    },
-  )
+    })
   const sentinel = useRef<HTMLDivElement>(null)
   const canLoadMore = !error && hasNextPage
   useIntersectionObserver(sentinel, isFetchingNextPage, canLoadMore, fetchNextPage)
@@ -89,7 +88,9 @@ export const DashboardRevisionSettings: FC = () => {
         )
         : (
           <Box display="flex" flexDirection="column" minHeight={0}>
-            {error && <Alert severity="error">{getCatalogError(error)}</Alert>}
+            {error && (
+              <LibraryErrorAlert message={getCatalogError(error)} onRetry={retry} retryDisabled={isFetching} />
+            )}
             {!!data?.length && (
               <TableContainer>
                 <Table stickyHeader>

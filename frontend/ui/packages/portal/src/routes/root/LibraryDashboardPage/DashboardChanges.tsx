@@ -12,7 +12,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material'
-import { type FC, useEffect, useRef, useState } from 'react'
+import { type FC, useEffect, useState } from 'react'
 import { Link as RouterLink, parsePath, useOutletContext, useParams } from 'react-router'
 
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
@@ -25,9 +25,9 @@ import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/
 import { PageTitle } from '@netcracker/qubership-apihub-ui-shared/components/Titles/PageTitle'
 import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
-import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 
 import type { DashboardChangedClass, DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 
 import { getCatalogError } from '../catalog/catalogErrors'
 import { JAVA_CHANGE_SEVERITIES } from '../LibraryPage/LibraryVersionPage/javaapi/javaApi'
@@ -37,12 +37,13 @@ import {
   splitLibraryClassName,
 } from '../LibraryPage/LibraryVersionPage/javaapi/libraryClassPresentation'
 import { useDashboard } from './api/useDashboard'
-import { useDashboardChangePages, useDashboardSummary } from './api/useDashboardChanges'
+import { useDashboardSummary } from './api/useDashboardChanges'
 import { DashboardClassChanges } from './DashboardClassChanges'
 import { SourceCountPopover } from './DashboardClassPage'
 import { getClassChangesPath, getDashboardPath } from './dashboardPaths'
 import { DashboardReferenceChanges } from './DashboardReferenceChanges'
-import { getSourceKey, matchesDashboardChange, shouldFetchMoreFilteredRows } from './dashboardSources'
+import { getSourceKey } from './dashboardSources'
+import { useFilteredDashboardChanges } from './useFilteredDashboardChanges'
 
 export const DashboardChanges: FC<{ references?: boolean }> = ({ references = false }) => {
   const { classId } = useParams()
@@ -134,28 +135,12 @@ export const DashboardChanges: FC<{ references?: boolean }> = ({ references = fa
 DashboardChanges.displayName = 'DashboardChanges'
 
 const ChangedClasses: FC<{ search: string; filters: readonly ChangeSeverity[] }> = ({ search, filters }) => {
-  const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
-  const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useDashboardChangePages(
-    dashboardId,
-    version,
+  const { data, error, isLoading, isFetching, retry, rows, sentinel, canLoadMore } = useFilteredDashboardChanges(
     'classes',
+    search,
+    filters,
   )
-  const rows = data?.filter(row => matchesDashboardChange(row, search, filters)) ?? []
   const filteredCount = rows.length
-  const sentinel = useRef<HTMLDivElement>(null)
-  const canLoadMore = !error && hasNextPage
-  const shouldFetchMore = shouldFetchMoreFilteredRows({
-    filteredCount,
-    hasNextPage,
-    isFetchingNextPage,
-    error,
-  })
-  useIntersectionObserver(sentinel, isFetchingNextPage, canLoadMore && filteredCount > 0, fetchNextPage)
-  useEffect(() => {
-    if (shouldFetchMore) {
-      fetchNextPage()
-    }
-  }, [shouldFetchMore, fetchNextPage, data?.length])
 
   if (isLoading || (filteredCount === 0 && canLoadMore)) {
     return <LoadingIndicator />
@@ -172,7 +157,9 @@ const ChangedClasses: FC<{ search: string; filters: readonly ChangeSeverity[] }>
   }
   return (
     <Box display="flex" flexDirection="column" minHeight={0}>
-      {error && <Alert severity="error">{getCatalogError(error, 'comparison')}</Alert>}
+      {error && (
+        <LibraryErrorAlert message={getCatalogError(error, 'comparison')} onRetry={retry} retryDisabled={isFetching} />
+      )}
       {filteredCount > 0 && (
         <TableContainer>
           <Table stickyHeader>

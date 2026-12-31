@@ -1,60 +1,32 @@
-import {
-  Alert,
-  Box,
-  Link,
-  styled,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from '@mui/material'
-import { type FC, useEffect, useRef } from 'react'
-import { Link as RouterLink, useOutletContext } from 'react-router'
+import { Box, Link, styled, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
+import type { FC } from 'react'
+import { Link as RouterLink } from 'react-router'
 
 import { Changes } from '@netcracker/qubership-apihub-ui-shared/components/Changes'
 import { CustomChip } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
-import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { LayersIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LayersIcon'
 
-import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 
 import { getCatalogError } from '../catalog/catalogErrors'
 import { getLibraryVersionPath } from '../LibraryPage/LibraryVersionPage/libraryVersion'
-import { useDashboardChangePages } from './api/useDashboardChanges'
 import { getDashboardPath } from './dashboardPaths'
-import { getSourceKey, matchesDashboardChange, shouldFetchMoreFilteredRows } from './dashboardSources'
+import { getSourceKey } from './dashboardSources'
+import { useFilteredDashboardChanges } from './useFilteredDashboardChanges'
 
 export const DashboardReferenceChanges: FC<{ search: string; filters: readonly ChangeSeverity[] }> = (
   { search, filters },
 ) => {
-  const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
-  const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useDashboardChangePages(
-    dashboardId,
-    version,
+  const { data, error, isLoading, isFetching, retry, rows, sentinel, canLoadMore } = useFilteredDashboardChanges(
     'references',
+    search,
+    filters,
   )
-  const rows = data?.filter(row => matchesDashboardChange(row, search, filters)) ?? []
   const filteredCount = rows.length
-  const sentinel = useRef<HTMLDivElement>(null)
-  const canLoadMore = !error && hasNextPage
-  const shouldFetchMore = shouldFetchMoreFilteredRows({
-    filteredCount,
-    hasNextPage,
-    isFetchingNextPage,
-    error,
-  })
-  useIntersectionObserver(sentinel, isFetchingNextPage, canLoadMore && filteredCount > 0, fetchNextPage)
-  useEffect(() => {
-    if (shouldFetchMore) {
-      fetchNextPage()
-    }
-  }, [shouldFetchMore, fetchNextPage, data?.length])
 
   if (isLoading || (filteredCount === 0 && canLoadMore)) {
     return <LoadingIndicator />
@@ -71,7 +43,9 @@ export const DashboardReferenceChanges: FC<{ search: string; filters: readonly C
   }
   return (
     <Box display="flex" flexDirection="column" minHeight={0}>
-      {error && <Alert severity="error">{getCatalogError(error, 'comparison')}</Alert>}
+      {error && (
+        <LibraryErrorAlert message={getCatalogError(error, 'comparison')} onRetry={retry} retryDisabled={isFetching} />
+      )}
       {filteredCount > 0 && (
         <TableContainer>
           <Table stickyHeader>

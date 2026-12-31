@@ -1,5 +1,4 @@
-import { useInfiniteQuery, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
@@ -10,48 +9,19 @@ import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/reques
 import { dashboardQueryKey } from '../../catalog/catalogQueryKeys'
 import { getDashboardApiPath } from '../dashboardPaths'
 import { getClassQuery, normalizeSource } from '../dashboardSources'
+import { type DashboardPagesResult, useDashboardPages } from './useDashboardPages'
 
-type DashboardClassPagesResult = {
-  data: readonly DashboardClass[] | undefined
-  isLoading: boolean
-  error: Error | null
-  fetchNextPage: () => void
-  hasNextPage: boolean | undefined
-  isFetchingNextPage: boolean
-}
-
-export function useDashboardClassPages(id: Key, pin: string, usedOnly: boolean): DashboardClassPagesResult {
+export function useDashboardClassPages(
+  id: Key,
+  pin: string,
+  usedOnly: boolean,
+): DashboardPagesResult<readonly DashboardClass[]> {
   const path = `${getDashboardApiPath(id, pin)}/classes`
-  const {
-    data: result,
-    isInitialLoading: isLoading,
-    error,
-    fetchNextPage: fetchPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery<
-    DashboardClass[],
-    Error
-  >({
+  return useDashboardPages({
     queryKey: [...dashboardQueryKey(id), 'version', pin, 'classes', usedOnly],
     enabled: !!id && !!pin,
-    retry: false,
-    queryFn: ({ pageParam = 0, signal }) => getDashboardClassPage(path, usedOnly, pageParam, DEFAULT_PAGE_SIZE, signal),
-    getNextPageParam: (lastPage, pages) => (lastPage.length === DEFAULT_PAGE_SIZE ? pages.length : undefined),
+    fetchPage: (page, signal) => getDashboardClassPage(path, usedOnly, page, DEFAULT_PAGE_SIZE, signal),
   })
-  const fetchNextPage = useCallback(() => {
-    void fetchPage({ cancelRefetch: false })
-  }, [fetchPage])
-  const data = useMemo(() => result?.pages.flat(), [result])
-
-  return {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  }
 }
 
 export function useDashboardClassDetails(

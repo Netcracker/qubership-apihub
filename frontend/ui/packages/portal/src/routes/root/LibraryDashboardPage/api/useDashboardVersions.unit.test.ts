@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -17,8 +18,11 @@ type VersionPageQuery = {
   getNextPageParam: (lastPage: readonly unknown[], pages: readonly (readonly unknown[])[]) => number | undefined
 }
 const mockInfiniteQuery = jest.fn<object, [VersionPageQuery]>(() => ({}))
+const mockClient = new QueryClient()
 
 jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => mockClient,
   useInfiniteQuery: (options: VersionPageQuery) => mockInfiniteQuery(options),
   useQuery: (options: VersionQuery) => mockQuery(options),
 }))
