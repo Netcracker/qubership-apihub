@@ -9,14 +9,21 @@ import {
 export type DashboardSettingsTab = 'general' | 'versions' | 'members'
 
 export function parseDashboardVersion(value: string): { name: string; revision?: number } | undefined {
-  const match = /^([^@\s]+)(?:@([1-9]\d*))?$/.exec(value)
-  if (!match || match[1] === '.' || match[1] === '..') {
+  const match = /^([^@]+)(?:@([1-9]\d*))?$/.exec(value)
+  if (!match) {
     return undefined
   }
-  if (match[2] && Number(match[2]) > 2147483647) {
+  const [, name, revision] = match
+  if (name !== name.trim() || /[^\S ]/.test(name) || hasControlCharacter(name)) {
     return undefined
   }
-  return match[2] ? { name: match[1], revision: Number(match[2]) } : { name: match[1] }
+  if (name.split('/').some(part => part === '.' || part === '..')) {
+    return undefined
+  }
+  if (revision && Number(revision) > 2147483647) {
+    return undefined
+  }
+  return revision ? { name: name, revision: Number(revision) } : { name }
 }
 
 export function getDashboardApiPath(id: string, version?: string): string {
@@ -44,4 +51,14 @@ export function getDashboardSettingsPath(id: Key, tab: DashboardSettingsTab = 'g
 export function getDashboardPath(id: string, version?: string, section = 'overview'): string {
   const root = LIBRARY_DASHBOARD_PATH_PATTERN.replace(':dashboardId', encodeURIComponent(id))
   return version ? `${root}/versions/${encodeURIComponent(version)}/${section}` : root
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code < 32 || code === 127) {
+      return true
+    }
+  }
+  return false
 }

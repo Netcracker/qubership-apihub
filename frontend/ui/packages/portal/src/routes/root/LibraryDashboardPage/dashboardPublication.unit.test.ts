@@ -28,10 +28,21 @@ test('omits nested references when republishing a dashboard', () => {
   }])
 })
 
+test.each([{ version: 'release 1' }, { previousVersion: 'release 1@1' }])(
+  'preserves internal spaces in %j',
+  fields => {
+    expect(getDashboardPublication('w.d', { ...draft, ...fields })).toMatchObject(fields)
+  },
+)
+
+test.each([' release', 'release ', '../evil', 'a/../b', 'release 1@1'])('rejects publication version %j', version => {
+  expect(() => getDashboardPublication('w.d', { ...draft, version: version }))
+    .toThrow('Enter a valid version without a revision suffix.')
+})
+
 // The same item cannot be referenced twice, even at different revisions.
 test.each([
   { version: 'v@1' },
-  { version: 'v 1' },
   { previousVersion: 'v@0' },
   { references: [reference, { ...reference, version: '2' }] },
   { references: [{ dashboardId: 'w.d', version: 'v@1' }] },

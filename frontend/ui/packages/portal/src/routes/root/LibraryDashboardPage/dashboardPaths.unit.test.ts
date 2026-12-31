@@ -11,12 +11,32 @@ test('keeps the returned pin intact and encodes each segment once', () => {
   )
 })
 
+test.each(['release 1', '1.0/rc'])('accepts the bare version %s', name => {
+  expect(parseDashboardVersion(name)).toEqual({ name })
+})
+
+test.each([
+  { name: 'release 1', revision: 2 },
+  { name: '1.0/rc', revision: 1 },
+])('accepts the exact revision $name@$revision', ({ name, revision }) => {
+  expect(parseDashboardVersion(`${name}@${revision}`)).toEqual({ name, revision })
+})
+
 // Revision numbers are canonical positive int32 values.
-test.each(['', '@1', 'x@0', 'x@01', 'x@2147483648', 'x@1@2', 'x@', ' x'])('rejects invalid version %s', value => {
+test.each(['', '@1', 'x@0', 'x@01', 'x@2147483648', 'x@1@2', 'x@'])('rejects invalid version %s', value => {
   expect(parseDashboardVersion(value)).toBeUndefined()
 })
 
-test.each(['.', '..', '.@1', '..@1'])('rejects dot-segment version %s', value => {
+test.each([
+  ' release', 'release ', 'release @1', 'release\t1', 'release\n1', 'release\r1', 'release\u00a01',
+  'release\u00001', 'release\u007f1',
+])('rejects invalid whitespace or control characters in %j', value => {
+  expect(parseDashboardVersion(value)).toBeUndefined()
+})
+
+test.each([
+  '.', '..', '.@1', '..@1', '../../ws.victim/versions/1.0@1', 'foo/../bar', 'foo/./bar@1', '../a', 'a/..',
+])('rejects dot-segment version %s', value => {
   expect(parseDashboardVersion(value)).toBeUndefined()
 })
 

@@ -10,22 +10,20 @@ import type { DashboardVersionDto } from '@portal/entities/libraryDashboards'
 import { getCatalogError } from '../catalog/catalogErrors'
 import { useDashboard } from './api/useDashboard'
 import { useDashboardContent } from './api/useDashboardContent'
-import { isMissingDashboardContent } from './dashboardErrors'
 
 export const DashboardJdeps: FC = () => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
   const { data: dashboard } = useDashboard(dashboardId)
   useDocumentTitle(['jdeps', version, dashboard?.name ?? dashboardId])
-  const { data, error } = useDashboardContent(dashboardId, version, 'jdeps')
+  const { data, error, isInitialLoading } = useDashboardContent(dashboardId, version, 'jdeps')
+  if (isInitialLoading) {
+    return <LoadingIndicator />
+  }
   if (error) {
-    return (
-      <Alert severity={isMissingDashboardContent(error) ? 'info' : 'error'}>
-        {getCatalogError(error, 'jdeps')}
-      </Alert>
-    )
+    return <Alert severity="error">{getCatalogError(error, 'jdeps')}</Alert>
   }
   if (!data) {
-    return <LoadingIndicator />
+    return <Alert severity="info">No jdeps report for this revision.</Alert>
   }
   return (
     <Stack alignItems="flex-start">

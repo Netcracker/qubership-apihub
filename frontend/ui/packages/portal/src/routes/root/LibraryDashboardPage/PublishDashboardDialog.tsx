@@ -40,7 +40,7 @@ export const PublishDashboardDialog: FC<Props> = ({ dashboard, source, reference
     source && statuses.includes(source.status) ? source.status : statuses[0],
   )
   const [version, setVersion] = useState(parseDashboardVersion(source?.version ?? '')?.name ?? '')
-  const [previousVersion, setPreviousVersion] = useState(source?.version ?? '')
+  const [previousVersion, setPreviousVersion] = useState(source?.previousVersion ?? '')
   const [labels, setLabels] = useState(() => [...source?.labels ?? []])
   const [validation, setValidation] = useState('')
   const canSubmit = !isLoading && !!version.trim() && statuses.includes(status)

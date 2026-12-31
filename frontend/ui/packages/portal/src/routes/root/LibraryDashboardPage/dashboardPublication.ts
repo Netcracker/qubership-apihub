@@ -11,7 +11,7 @@ export function getDashboardPublication(id: Key, draft: DashboardPublicationDraf
   const previousVersion = draft.previousVersion?.trim()
   const parsed = parseDashboardVersion(version)
   if (!parsed || parsed.revision) {
-    throw new Error('Enter a version without spaces or a revision suffix.')
+    throw new Error('Enter a valid version without a revision suffix.')
   }
   if (previousVersion && !parseDashboardVersion(previousVersion)) {
     throw new Error('Enter a valid previous version.')

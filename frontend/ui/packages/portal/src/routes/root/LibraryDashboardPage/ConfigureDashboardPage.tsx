@@ -23,7 +23,6 @@ import { getManageableVersionStatuses } from '../LibraryPage/libraryPermissions'
 import { useDashboard } from './api/useDashboard'
 import { useDashboardContent } from './api/useDashboardContent'
 import { useDashboardVersion } from './api/useDashboardVersions'
-import { isMissingDashboardContent } from './dashboardErrors'
 import { DashboardSidebar } from './DashboardNavigation'
 import { getConfigurePath, getDashboardPath, parseDashboardVersion } from './dashboardPaths'
 import { DashboardReferenceEditor } from './DashboardReferenceEditor'
@@ -62,8 +61,9 @@ export const ConfigureDashboardPage: FC = () => {
   if (from && !pin) {
     return <Alert severity="error">Select an exact source revision.</Alert>
   }
-  const error = version.error ?? tree.error ?? (isMissingDashboardContent(report.error) ? null : report.error)
-  if (error) {
+  const error = version.error ?? tree.error ?? report.error
+  const hasSourceData = !pin || (version.data !== undefined && tree.data !== undefined && report.data !== undefined)
+  if (error && !hasSourceData) {
     return <Alert severity="error">{getCatalogError(error)}</Alert>
   }
   if (version.isInitialLoading || tree.isInitialLoading || report.isInitialLoading) {
