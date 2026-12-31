@@ -22,7 +22,7 @@ screens are hidden.
 * **Revisions are not supported.** The same Maven version cannot be published twice for one Library.
 * The analyzed JAR is transient input for analysis; it is not shown as a user document. **Documents tab does not exist**
 for Library versions; users do not upload files at publish.
-* **Deprecated**, **API Quality**, **Groups**, **Revision history**, and **Documents** are out of scope for Library  
+* **Deprecated**, **API Quality**, **Groups**, **Revision history**, and **Documents** are out of scope for Library
 versions.
 * **Status** rules match Package: for example, a **Release** Library version cannot use a **Draft** version as
 **Previous version** (validation per existing Package rules).
@@ -270,10 +270,15 @@ Unless noted, **API / Logic** is **TBD** — see [Backend](#backend) (low-level 
 
 ### Use Case 25: JavaAPI contract filters
 
+When the user selects **JavaAPI**, **Library** and **Library version** replace **Package** and **Package version**.
+Global Search disables the **Group**, **Status**, and **Date** filters.
+
 | Description | UI (Mockup) | API / Logic |
 | :---- | :---- | :---- |
-| User sets API contract to **JavaAPI**. **Package** / **Package version** filters become **Library** / **Library version**. Other shared filters (workspace, group, status, dates) remain. | [7.1 Global Search — JavaAPI](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7671-140682) | TBD |
+| Only **Workspace**, **Library**, and **Library version** apply. | [7.1 Global Search — JavaAPI][java-search] | TBD |
 | Results show Java types (classes, interfaces, etc.) with breadcrumbs through Library and Library version. | [7.2 Global Search — results](https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7678-144452) | TBD |
+
+[java-search]: https://www.figma.com/design/Yh7cjYj1FpHeDWt1hYMAkT/-APIHUB--Tasks?node-id=7671-140682
 
 ### Use Case 26: Global search empty states
 

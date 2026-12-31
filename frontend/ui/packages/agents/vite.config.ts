@@ -141,6 +141,8 @@ export default defineConfig(({ mode }) => {
         // '/apihub-nc'. A prefix with another target goes before it.
         '/api': proxyOptions,
         '/agents-backend': proxyOptions,
+        // System Information requests the version of libraries-backend when the extension is enabled.
+        '/libraries-backend/api/': proxyOptions,
       },
     },
   }
