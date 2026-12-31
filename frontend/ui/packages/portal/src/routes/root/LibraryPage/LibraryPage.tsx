@@ -1,6 +1,6 @@
 import { Box, Button, styled, Typography } from '@mui/material'
 import { type FC, useState } from 'react'
-import { Navigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
@@ -12,6 +12,7 @@ import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/
 
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
 import { LibraryVersionSortBy, LibraryVersionSortOrder } from '@portal/entities/libraries'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 
 import { useLibrary } from '../useLibrary'
 import { LibraryBreadcrumbs } from './LibraryBreadcrumbs'
@@ -23,8 +24,9 @@ import { usePagedLibraryVersions } from './useLibraryVersions'
 export const LibraryPage: FC = () => {
   const [isPublishOpen, setPublishOpen] = useState(false)
   const { libraryId } = useParams()
+  const navigate = useNavigate()
   const { library, isLoading, error } = useLibrary(libraryId)
-  useDocumentTitle([library?.name])
+  useDocumentTitle(PAGE_TITLES.library(library?.name))
   const { versions, isLoading: areVersionsLoading, error: versionsError } = usePagedLibraryVersions({
     libraryId: libraryId ?? '',
     limit: 1,
@@ -86,7 +88,13 @@ export const LibraryPage: FC = () => {
           />
         }
       />
-      {isPublishOpen && <PublishLibraryDialog library={library} onClose={() => setPublishOpen(false)} />}
+      {isPublishOpen && (
+        <PublishLibraryDialog
+          library={library}
+          onClose={() => setPublishOpen(false)}
+          onPublished={version => navigate(getLibraryVersionPath(library.libraryId, version), { replace: true })}
+        />
+      )}
     </>
   )
 }

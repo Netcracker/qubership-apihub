@@ -26,6 +26,7 @@ import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/
 import type { LibraryNestedClassChangeDto } from '@portal/entities/libraries'
 import { API_CHANGES_PAGE } from '@portal/routes'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
 import { getLibraryPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
@@ -77,7 +78,7 @@ const JavaClassComparePage: FC = () => {
   const [query] = useSearchParams()
   const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(query)
   const { library, isLoading: isLibraryLoading, error: libraryError } = useLibrary(libraryId)
-  useDocumentTitle([className, library?.name, versionId])
+  useDocumentTitle(PAGE_TITLES.libraryClass(className, library?.name, versionId))
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
   const { data, isLoading, error } = useLibraryJavaClass(libraryId, versionId, className, 'diff', {
     previousLibraryId,

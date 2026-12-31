@@ -34,7 +34,9 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
   const [searchValue, setSearchValue] = useState('')
   const [activeTab, setActiveTab] = useState<VersionStatus>(RELEASE_VERSION_STATUS)
   const textFilter = searchValue.trim()
-  const { versions, isLoading, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = usePagedLibraryVersions({
+  const {
+    versions, isLoading, error, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch,
+  } = usePagedLibraryVersions({
     libraryId: version.libraryId,
     status: activeTab,
     textFilter: textFilter,
@@ -92,7 +94,7 @@ export const LibraryVersionSelector: FC<Readonly<{ version: LibraryVersion }>> =
               {error && (
                 <LibraryErrorAlert
                   message={error.message}
-                  onRetry={hasNextPage ? () => void fetchNextPage() : undefined}
+                  onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
                   retryDisabled={isFetching}
                 />
               )}

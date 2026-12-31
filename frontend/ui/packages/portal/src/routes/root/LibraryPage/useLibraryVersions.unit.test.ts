@@ -8,6 +8,7 @@ import { useLibraryVersion, useLibraryVersions, usePagedLibraryVersions } from '
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => mockClient,
   useInfiniteQuery: (options: UseInfiniteQueryOptions<LibraryVersionsDto, Error>) => mockPagedQuery(options),
   useQuery: (options: UseQueryOptions) => mockCompleteQuery(options),
 }))
@@ -18,6 +19,10 @@ jest.mock('@portal/utils/requests', () => ({
   portalRequestJson: jest.fn(),
 }))
 
+const mockClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+  logger: { ...console, error: jest.fn() },
+})
 const mockPagedQuery = jest.fn<object, [UseInfiniteQueryOptions<LibraryVersionsDto, Error>]>(() => ({}))
 const mockCompleteQuery = jest.fn<object, [UseQueryOptions]>(() => ({}))
 
@@ -111,6 +116,41 @@ test('keeps status, text, sort and limit variants under the library prefix', asy
     sortOrder: 'desc',
     page: '1',
   })
+})
+
+test('distinguishes a failed next page from a failed initial load or refresh', async () => {
+  const version = { libraryId: 'lib', version: '1', status: 'release', createdBy: { type: 'user', id: 'alice' } }
+  jest.mocked(portalRequestJson)
+    .mockRejectedValueOnce(new Error('Initial load failed'))
+    .mockResolvedValueOnce({ versions: [version] })
+    .mockRejectedValue(new Error('Versions unavailable'))
+  let result!: ReturnType<typeof usePagedLibraryVersions>
+  mockPagedQuery.mockImplementationOnce(options => new InfiniteQueryObserver(mockClient, options).getCurrentResult())
+  const Harness = (): null => {
+    result = usePagedLibraryVersions({ libraryId: 'lib', limit: 1 })
+    return null
+  }
+  try {
+    renderToStaticMarkup(createElement(Harness))
+    mockPagedQuery.mockReturnValueOnce(await result.refetch())
+    renderToStaticMarkup(createElement(Harness))
+    expect(result.error?.message).toBe('Initial load failed')
+    expect(result.isFetchNextPageError).toBe(false)
+
+    await result.refetch()
+    mockPagedQuery.mockReturnValueOnce(await result.fetchNextPage())
+    renderToStaticMarkup(createElement(Harness))
+    expect(result.isFetchNextPageError).toBe(true)
+    expect(result.versions).toHaveLength(1)
+
+    mockPagedQuery.mockReturnValueOnce(await result.refetch())
+    renderToStaticMarkup(createElement(Harness))
+    expect(result.error?.message).toBe('Versions unavailable')
+    expect(result.isFetchNextPageError).toBe(false)
+    expect(result.hasNextPage).toBe(true)
+  } finally {
+    mockClient.clear()
+  }
 })
 
 test('an append request does not cancel an in-flight refresh of the first page', async () => {

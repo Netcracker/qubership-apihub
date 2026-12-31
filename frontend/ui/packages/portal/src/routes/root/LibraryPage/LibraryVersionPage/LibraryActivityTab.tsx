@@ -1,5 +1,5 @@
 import { LoadingButton } from '@mui/lab'
-import { Alert, Box, styled, Typography } from '@mui/material'
+import { Box, styled, Typography } from '@mui/material'
 import { type FC, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 
@@ -9,6 +9,7 @@ import { ActivityListContent } from '@portal/components/ActivityList/ActivityLis
 import { ActivityListItemContent } from '@portal/components/ActivityList/ActivityListItemContent'
 import { CatalogItemKinds } from '@portal/entities/libraries'
 import type { LibraryActivityItemDto, LibraryActivityType } from '@portal/entities/libraryActivities'
+import { LibraryErrorAlert } from '@portal/routes/root/LibraryPage/LibraryErrorAlert'
 import { useLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
 import { LibraryActivityFilters } from './LibraryActivityFilters'
 import { getLibraryActivityMessage, isKnownLibraryActivity } from './libraryActivityMessages'
@@ -17,7 +18,9 @@ export const LibraryActivityTab: FC = () => {
   const { libraryId } = useParams()
   const [textFilter, setTextFilter] = useState('')
   const [types, setTypes] = useState<ReadonlyArray<LibraryActivityType>>([])
-  const { activities, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useLibraryActivityHistory({
+  const {
+    activities, isLoading, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch, error,
+  } = useLibraryActivityHistory({
     libraryId: libraryId,
     textFilter: textFilter,
     types: types,
@@ -40,36 +43,45 @@ export const LibraryActivityTab: FC = () => {
           />
         </ActivityHeader>
       }
-      body={error
-        ? <Alert severity="error">{error.message}</Alert>
-        : (
-          <ActivityListContent
-            placeholderText="No activity"
-            hasActivities={knownActivities.length > 0 || !!hasNextPage}
-            hasFilters={!!textFilter || types.length > 0}
-            isLoading={isLoading}
-          >
-            {knownActivities.map(activity => (
-              <ActivityListItemContent
-                key={JSON.stringify([activity.date, activity.eventType, activity.principal.id, activity.params])}
-                date={activity.date}
-                principal={{ ...activity.principal, name: activity.principal.name ?? activity.principal.id }}
-                message={getLibraryActivityMessage(activity)}
-              />
-            ))}
-            {hasNextPage && (
-              <LoadMoreContainer>
-                <LoadingButton
-                  loading={isFetchingNextPage}
-                  onClick={() => fetchNextPage()}
-                  data-testid="LoadMoreLibraryActivityButton"
-                >
-                  Load more
-                </LoadingButton>
-              </LoadMoreContainer>
-            )}
-          </ActivityListContent>
-        )}
+      body={
+        <>
+          {error && (
+            <LibraryErrorAlert
+              message={error.message}
+              onRetry={() => (isFetchNextPageError ? fetchNextPage() : refetch())}
+              retryDisabled={isFetching}
+            />
+          )}
+          {(!error || knownActivities.length > 0) && (
+            <ActivityListContent
+              placeholderText="No activity"
+              hasActivities={knownActivities.length > 0 || !!hasNextPage}
+              hasFilters={!!textFilter || types.length > 0}
+              isLoading={isLoading}
+            >
+              {knownActivities.map(activity => (
+                <ActivityListItemContent
+                  key={JSON.stringify([activity.date, activity.eventType, activity.principal.id, activity.params])}
+                  date={activity.date}
+                  principal={{ ...activity.principal, name: activity.principal.name ?? activity.principal.id }}
+                  message={getLibraryActivityMessage(activity)}
+                />
+              ))}
+              {hasNextPage && !error && (
+                <LoadMoreContainer>
+                  <LoadingButton
+                    loading={isFetchingNextPage}
+                    onClick={fetchNextPage}
+                    data-testid="LoadMoreLibraryActivityButton"
+                  >
+                    Load more
+                  </LoadingButton>
+                </LoadMoreContainer>
+              )}
+            </ActivityListContent>
+          )}
+        </>
+      }
     />
   )
 }

@@ -295,7 +295,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, isLoading: isLibrariesLoading, error: librariesError, refetch: refetchLibraries } = useLibraries({
     parentPackageId: key,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -360,7 +360,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
                       pl: paddingLeft,
                       width: '100%',
                     }}>
-                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries))
+                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries) || !!librariesError)
                         ? (
                           <IconButton
                             sx={{ p: 0, mr: 1 }}
@@ -456,6 +456,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
         libraries={libraries}
         columns={columns.map(column => column.key)}
         error={librariesError}
+        onRetry={refetchLibraries}
         level={nextLevel}
         tree
       />}

@@ -40,13 +40,17 @@ type UseLibrariesOptions = LibrariesOptions & {
   enabled?: boolean
 }
 
-export function useLibraries({ enabled = true, limit, ...options }: UseLibrariesOptions & { limit?: number }): {
-  libraries: LibraryCatalogItem[]
+type LibraryListResult = LibrariesResult & {
   isLoading: boolean
   error: Error | null
-} {
+  refetch: () => void
+}
+
+export function useLibraries(
+  { enabled = true, limit, ...options }: UseLibrariesOptions & { limit?: number },
+): LibraryListResult {
   const isLibrariesEnabled = useLibrariesBackendEnabled()
-  const { data, isInitialLoading, error } = useQuery<LibrariesResult, Error>({
+  const { data, isInitialLoading, error, refetch } = useQuery<LibrariesResult, Error>({
     queryKey: [LIBRARIES_QUERY_KEY, 'list', options, limit],
     queryFn: async ({ signal }) => {
       const items = limit === undefined
@@ -56,7 +60,10 @@ export function useLibraries({ enabled = true, limit, ...options }: UseLibraries
     },
     enabled: isLibrariesEnabled && enabled && (!!options.parentPackageId || !!options.onlyFavorite),
   })
-  return { libraries: data?.libraries ?? EMPTY_LIBRARIES, isLoading: isInitialLoading, error: error }
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+  return { libraries: data?.libraries ?? EMPTY_LIBRARIES, isLoading: isInitialLoading, error: error, refetch: refresh }
 }
 
 type PagedLibrariesResult = LibrariesResult & {

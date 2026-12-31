@@ -15,6 +15,7 @@ import {
   OVERVIEW_PAGE,
   SUMMARY_PAGE,
 } from '@portal/routes'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 import { useLibrary } from '@portal/routes/root/useLibrary'
 import { useLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 
@@ -30,7 +31,7 @@ export const LibraryVersionPage: FC = memo(() => {
   const { libraryId = '', versionId = '', '*': tab = '' } = useParams()
   const [menuItem, sidebarItem] = useActiveTabs()
   const { library, isLoading, error } = useLibrary(libraryId)
-  useDocumentTitle([library?.name, versionId])
+  useDocumentTitle(PAGE_TITLES.libraryVersion(library?.name, versionId))
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
 
   if (isLoading || isVersionLoading) {

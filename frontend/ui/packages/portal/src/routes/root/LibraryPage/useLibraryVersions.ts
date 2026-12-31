@@ -17,6 +17,7 @@ import {
 } from '@portal/entities/libraries'
 import { useInvalidateLibraryJavaApi } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaApi'
 import { useInvalidateLibraryActivityHistory } from '@portal/routes/root/LibraryPage/useLibraryActivityHistory'
+import { useLibraryNextPageError } from '@portal/routes/root/LibraryPage/useLibraryNextPageError'
 import { useRemoveLibraryAvailableVersions } from '@portal/routes/root/LibraryPage/useLibraryAvailableVersions'
 import { useInvalidateLibraries } from '@portal/routes/root/useLibraries'
 import { useInvalidateLibrary } from '@portal/routes/root/useLibrary'
@@ -43,8 +44,8 @@ type PagedLibraryVersionsOptions = Readonly<{
 
 type PagedLibraryVersionsResult = LibraryVersionsResult & Pick<
   UseInfiniteQueryResult<LibraryVersionsDto, Error>,
-  'hasNextPage' | 'isFetching' | 'isFetchingNextPage' | 'fetchNextPage'
->
+  'hasNextPage' | 'isFetching' | 'isFetchingNextPage' | 'fetchNextPage' | 'refetch'
+> & { isFetchNextPageError: boolean }
 
 type LibraryVersionsPageOptions = Omit<PagedLibraryVersionsOptions, 'enabled' | 'limit'> & {
   page: number
@@ -102,11 +103,11 @@ export function usePagedLibraryVersions({
   limit = DEFAULT_PAGE_SIZE,
   enabled = true,
 }: PagedLibraryVersionsOptions): PagedLibraryVersionsResult {
-  const { data, isInitialLoading, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useInfiniteQuery<
-    LibraryVersionsDto,
-    Error
-  >({
-    queryKey: [...libraryVersionsQueryKey(libraryId), 'paged', { status, textFilter, sortBy, sortOrder, limit }],
+  const queryKey = [...libraryVersionsQueryKey(libraryId), 'paged', { status, textFilter, sortBy, sortOrder, limit }]
+  const {
+    data, isInitialLoading, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch,
+  } = useInfiniteQuery<LibraryVersionsDto, Error>({
+    queryKey: queryKey,
     queryFn: ({ pageParam = 0, signal }) =>
       getLibraryVersionsPage({
         libraryId: libraryId,
@@ -120,6 +121,7 @@ export function usePagedLibraryVersions({
     getNextPageParam: (lastPage, allPages) => (lastPage.versions.length === limit ? allPages.length : undefined),
     enabled: enabled && !!libraryId,
   })
+  const isFetchNextPageError = useLibraryNextPageError(queryKey, error)
   const versions = useMemo(
     () => data?.pages.flatMap(page => page.versions.map(toLibraryVersion)) ?? EMPTY_VERSIONS,
     [data],
@@ -132,7 +134,9 @@ export function usePagedLibraryVersions({
     hasNextPage: hasNextPage,
     isFetching: isFetching,
     isFetchingNextPage: isFetchingNextPage,
+    isFetchNextPageError: isFetchNextPageError,
     fetchNextPage: loadNextPage,
+    refetch: refetch,
   }
 }
 

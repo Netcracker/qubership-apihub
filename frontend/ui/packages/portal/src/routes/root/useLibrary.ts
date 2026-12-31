@@ -200,6 +200,7 @@ async function updateLibrary(libraryId: Key, value: MavenLibraryUpdateDto): Prom
 async function deleteLibrary(libraryId: Key): Promise<void> {
   return portalRequestVoid(`/libraries/${encodeURIComponent(libraryId)}`, { method: 'DELETE' }, {
     basePath: LIBRARIES_API_BASE_PATH,
+    suppressGlobalError: true,
   })
 }
 
@@ -209,7 +210,7 @@ async function getLibrary(libraryId: Key, signal?: AbortSignal): Promise<MavenLi
     {
       method: 'GET',
     },
-    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true },
+    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true, suppressGlobalError: true },
     signal,
   )
 }

@@ -51,6 +51,7 @@ import {
   DifferentOperationGroupsComparisonPage,
 } from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/DifferentOperationGroupsComparisonPage'
 import { ProfilePage } from './root/ProfilePage/ProfilePage'
+import { LibrariesBackendGuard } from './root/LibraryPage/LibrariesBackendGuard'
 import { LibraryPage } from './root/LibraryPage/LibraryPage'
 import { LibrarySettingsPage } from './root/LibraryPage/LibrarySettingsPage/LibrarySettingsPage'
 import { LibraryVersionPage } from './root/LibraryPage/LibraryVersionPage/LibraryVersionPage'
@@ -83,10 +84,12 @@ export const router = createBrowserRouter(
         </Route>
         <Route path="settings/*" element={<SettingsPage/>}/>
         <Route path="profile/*" element={<ProfilePage/>}/>
-        <Route path={LIBRARY_PAGE_PATH_PATTERN} element={<LibraryPage/>}/>
-        <Route path={`${LIBRARY_SETTINGS_PAGE_PATH_PATTERN}*`} element={<LibrarySettingsPage/>}/>
-        <Route path={`${LIBRARY_VERSION_PAGE_PATH_PATTERN}/*`} element={<LibraryVersionPage/>}/>
-        <Route path={LIBRARY_JAVA_CLASS_PAGE_PATH_PATTERN} element={<JavaClassPage/>}/>
+        <Route element={<LibrariesBackendGuard/>}>
+          <Route path={LIBRARY_PAGE_PATH_PATTERN} element={<LibraryPage/>}/>
+          <Route path={`${LIBRARY_SETTINGS_PAGE_PATH_PATTERN}*`} element={<LibrarySettingsPage/>}/>
+          <Route path={`${LIBRARY_VERSION_PAGE_PATH_PATTERN}/*`} element={<LibraryVersionPage/>}/>
+          <Route path={LIBRARY_JAVA_CLASS_PAGE_PATH_PATTERN} element={<JavaClassPage/>}/>
+        </Route>
         <Route path="packages/:packageId">
           <Route index element={<PackagePage/>}/>
           <Route path={`${SPECIAL_VERSION_KEY}/${PACKAGE_SETTINGS_PAGE}/*`} element={<PackageSettingsPage/>}/>

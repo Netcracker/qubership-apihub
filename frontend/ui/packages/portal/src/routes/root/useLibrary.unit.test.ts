@@ -5,17 +5,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 
 import type { MavenLibraryDto } from '@portal/entities/libraries'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+import { removeDeletedLibraryQueries, useDeleteLibrary, useDisfavorLibrary, useFavorLibrary, useLibrary } from './useLibrary'
 
-import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
-import { removeDeletedLibraryQueries, useDisfavorLibrary, useFavorLibrary, useLibrary } from './useLibrary'
-
-type FavoriteMutation = { mutationFn: (id: string) => Promise<void> }
-const mockMutation = jest.fn<object, [FavoriteMutation]>(() => ({}))
+type LibraryMutation = { mutationFn: (id?: string) => Promise<void> }
+const mockMutation = jest.fn<object, [LibraryMutation]>(() => ({}))
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQuery: jest.fn(),
-  useMutation: (options: FavoriteMutation) => mockMutation(options),
+  useMutation: (options: LibraryMutation) => mockMutation(options),
   useQueryClient: jest.fn(),
 }))
 
@@ -45,7 +44,7 @@ test('encodes the same library ID for favorites and detail requests', async () =
   expect(portalRequestJson).toHaveBeenCalledWith(
     '/libraries/w%2Flib',
     { method: 'GET' },
-    expect.anything(),
+    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true, suppressGlobalError: true },
     expect.any(AbortSignal),
   )
   for (const [index, method] of ['PUT', 'DELETE'].entries()) {
@@ -53,6 +52,20 @@ test('encodes the same library ID for favorites and detail requests', async () =
     await mutation.mutationFn('w/lib')
     expect(portalRequestVoid).toHaveBeenCalledWith('/catalog/favorites/w%2Flib', { method: method }, expect.anything())
   }
+})
+
+test('keeps deletion errors in the library dialog', async () => {
+  renderToStaticMarkup(createElement(() => {
+    useDeleteLibrary('w/lib')
+    return null
+  }))
+  const [[mutation]] = mockMutation.mock.calls
+  await mutation.mutationFn()
+  expect(portalRequestVoid).toHaveBeenCalledWith(
+    '/libraries/w%2Flib',
+    { method: 'DELETE' },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
+  )
 })
 
 // Deletion removes the library cache entries across active and inactive query families and preserves other libraries.
