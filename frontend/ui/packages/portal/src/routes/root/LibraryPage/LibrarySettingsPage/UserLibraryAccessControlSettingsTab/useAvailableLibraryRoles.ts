@@ -12,7 +12,7 @@ import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/reques
 export function useAvailableLibraryRoles(libraryId: Key, enabled = true): [Roles, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<RolesDto, Error, Roles>({
     queryKey: [...libraryQueryKey(libraryId), 'roles'],
-    queryFn: () => getAvailableLibraryRoles(libraryId),
+    queryFn: ({ signal }) => getAvailableLibraryRoles(libraryId, signal),
     select: toRoles,
     enabled: !!libraryId && enabled,
   })
@@ -24,10 +24,11 @@ export function useAvailableLibraryRoles(libraryId: Key, enabled = true): [Roles
   ]
 }
 
-async function getAvailableLibraryRoles(libraryId: Key): Promise<RolesDto> {
+async function getAvailableLibraryRoles(libraryId: Key, signal?: AbortSignal): Promise<RolesDto> {
   return portalRequestJson<RolesDto>(
     `/catalog/${encodeURIComponent(libraryId)}/availableRoles`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
+    signal,
   )
 }

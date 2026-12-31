@@ -43,7 +43,7 @@ export function useLibraryMembers(
 ): [PackageMembers, IsLoading, Error | null] {
   const { data, isInitialLoading, error } = useQuery<PackageMembersDto, Error, PackageMembers>({
     queryKey: [...libraryQueryKey(libraryId), 'members'],
-    queryFn: () => getLibraryMembers(libraryId),
+    queryFn: ({ signal }) => getLibraryMembers(libraryId, signal),
     enabled: !!libraryId && enabled,
     select: value =>
       toPackageMembers({
@@ -63,6 +63,7 @@ export function useLibraryMembers(
 
 async function getLibraryMembers(
   libraryId: Key,
+  signal?: AbortSignal,
 ): Promise<PackageMembersDto> {
   return await portalRequestJson<PackageMembersDto>(
     catalogMembersPath(libraryId),
@@ -73,6 +74,7 @@ async function getLibraryMembers(
       basePath: LIBRARIES_API_BASE_PATH,
       suppressGlobalError: true,
     },
+    signal,
   )
 }
 

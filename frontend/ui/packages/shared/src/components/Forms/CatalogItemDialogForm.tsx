@@ -104,7 +104,18 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
         <Controller
           name="name"
           control={control}
-          render={({ field }) => <TextField {...field} autoFocus required label="Name" data-testid="NameTextField" />}
+          rules={{ validate: value => !!value.trim() || 'This field is required.' }}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              autoFocus
+              required
+              label="Name"
+              error={!!fieldState.error}
+              helperText={fieldState.error?.message}
+              data-testid="NameTextField"
+            />
+          )}
         />
         {showParent && (
           <Controller
@@ -150,7 +161,12 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
         <Controller
           name="alias"
           control={control}
-          rules={{ validate: ALIAS_VALIDATION_RULES }}
+          rules={{
+            validate: {
+              required: alias => !!alias.trim() || 'This field is required.',
+              ...ALIAS_VALIDATION_RULES,
+            },
+          }}
           render={({ field, fieldState }) => (
             <TextField
               {...field}

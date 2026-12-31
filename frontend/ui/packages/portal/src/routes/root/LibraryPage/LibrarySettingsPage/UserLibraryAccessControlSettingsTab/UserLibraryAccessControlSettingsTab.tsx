@@ -127,7 +127,11 @@ export const UserLibraryAccessControlSettingsTab: FC<LibrarySettingsTabProps> = 
     }, [changeLibraryMemberRole, libraryId, showError, showInfo])
     const handleAddLibraryMembers = useCallback(async (users: User[], roles: Role[]) => {
       const emails = users.map(user => user.email?.trim()).filter((email): email is string => Boolean(email))
-      if (!emails.length || !roles.length) {
+      if (users.length > 0 && !emails.length) {
+        showError({ message: 'Selected users must have an email address' })
+        return
+      }
+      if (!users.length || !roles.length) {
         return
       }
       try {
