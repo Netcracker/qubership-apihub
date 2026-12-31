@@ -5,26 +5,37 @@ import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/Sea
 import { FilterIcon } from '@netcracker/qubership-apihub-ui-shared/icons/FilterIcon'
 
 import { DropdownButton } from '@portal/components/DropdownButton'
+import { type CatalogItemKind, CatalogItemKinds } from '@portal/entities/libraries'
 import { LIBRARY_ACTIVITY_TYPES, type LibraryActivityType } from '@portal/entities/libraryActivities'
 
-type LibraryActivityFiltersProps = {
+const DASHBOARD_ACTIVITY_TYPES: Record<LibraryActivityType, string> = {
+  'library_management': 'Library Dashboard management',
+  'new_version': 'New version',
+  'library_version': 'Library Dashboard version',
+  'library_members': 'Library Dashboard members',
+}
+
+type CatalogActivityFiltersProps = {
+  kind: CatalogItemKind
   textFilter: string
   types: ReadonlyArray<LibraryActivityType>
   onChangeText: (text: string) => void
   onChangeTypes: (types: ReadonlyArray<LibraryActivityType>) => void
 }
 
-export const LibraryActivityFilters: FC<LibraryActivityFiltersProps> = ({
+export const CatalogActivityFilters: FC<CatalogActivityFiltersProps> = ({
+  kind,
   textFilter,
   types,
   onChangeText,
   onChangeTypes,
 }) => {
-  const options = Object.keys(LIBRARY_ACTIVITY_TYPES).map(key => {
+  const activityLabels = kind === CatalogItemKinds.DASHBOARD ? DASHBOARD_ACTIVITY_TYPES : LIBRARY_ACTIVITY_TYPES
+  const options = Object.keys(activityLabels).map(key => {
     const type = key as LibraryActivityType
     return {
       key: type,
-      label: LIBRARY_ACTIVITY_TYPES[type],
+      label: activityLabels[type],
       selected: types.includes(type),
       method: () => onChangeTypes(types.includes(type) ? types.filter(value => value !== type) : [...types, type]),
       'data-testid': type,
@@ -49,4 +60,4 @@ export const LibraryActivityFilters: FC<LibraryActivityFiltersProps> = ({
     </Box>
   )
 }
-LibraryActivityFilters.displayName = 'LibraryActivityFilters'
+CatalogActivityFilters.displayName = 'CatalogActivityFilters'

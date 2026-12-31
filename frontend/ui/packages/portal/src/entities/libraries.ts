@@ -106,7 +106,7 @@ export type LibraryCatalogItem =
 export type LibrarySearchResultDto =
   & Pick<MavenLibraryDto, 'libraryId' | 'name'>
   & Partial<Pick<MavenLibraryDto, 'alias' | 'repository' | 'coordinatesKey'>>
-  & Readonly<{ language?: LibraryLanguage }>
+  & Readonly<{ kind: CatalogItemKind; language?: LibraryLanguage }>
 
 export type JavaClassSearchResultDto =
   & Pick<LibraryVersionDto, 'libraryId' | 'version'>
@@ -159,6 +159,11 @@ export type LibraryBuildStatusDto = Readonly<{
   status: LibraryBuildStatus
   message: string
 }>
+
+export type DashboardBuildStatusDto = Omit<LibraryBuildStatusDto, 'libraryId' | 'buildType'> & {
+  buildType: 'publish-dashboard'
+  dashboardId: Key
+}
 
 export type LibraryVersionDto =
   & Omit<LibraryVersionImportDto, 'labels'>
@@ -384,13 +389,16 @@ export function toLibraryCatalogItems(items: readonly CatalogItemDto[]): Library
 }
 
 export function toLibrarySearchResults(items: readonly CatalogItemDto[]): LibrarySearchResultDto[] {
-  return items.filter(item => item.kind === CatalogItemKinds.LIBRARY).map(item => ({
+  return items.map(item => ({
+    kind: item.kind,
     libraryId: item.catalogItemId,
     name: item.name,
     alias: item.alias,
-    repository: item.repository,
-    coordinatesKey: item.coordinatesKey,
-    language: item.language,
+    ...(item.kind === CatalogItemKinds.LIBRARY && {
+      repository: item.repository,
+      coordinatesKey: item.coordinatesKey,
+      language: item.language,
+    }),
   }))
 }
 

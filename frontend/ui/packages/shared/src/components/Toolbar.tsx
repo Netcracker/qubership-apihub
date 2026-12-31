@@ -1,9 +1,9 @@
-import type { FC, ReactNode } from 'react'
-import { memo } from 'react'
+import { type FC, type ReactNode, memo } from 'react'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
 import { styled } from '@mui/material/styles'
+
 import type { TestableProps } from './Testable'
 
 export type ToolbarProps = {
@@ -12,6 +12,7 @@ export type ToolbarProps = {
   action?: ReactNode
   size?: ToolbarSize
   maxWidthHeaderToolbar?: number
+  fullWidthHeader?: boolean
 } & TestableProps
 
 export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
@@ -20,6 +21,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   action,
   size = SMALL_TOOLBAR_SIZE,
   maxWidthHeaderToolbar,
+  fullWidthHeader = false,
   'data-testid': dataTestId,
 }) => {
   return (
@@ -32,15 +34,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
         }}
         title={breadcrumbs}
         subheader={
-          <Box
-            display="flex"
-            maxWidth="55vw"
-            gap={1}
-            alignItems="baseline"
-            height={28}
-          >
-            {header}
-          </Box>
+          <ToolbarHeaderContent fullWidthHeader={fullWidthHeader}>{header}</ToolbarHeaderContent>
         }
         subheaderTypographyProps={{ variant: 'h5', color: '#000000' }}
         action={
@@ -72,3 +66,13 @@ const ToolbarCardHeader = styled(CardHeader)({
   // clip clips like hidden without focus scrolling; minWidth: 0 preserves hidden's shrink behavior.
   '& .MuiCardHeader-content': { overflow: 'clip', minWidth: 0 },
 })
+
+const ToolbarHeaderContent = styled(Box, {
+  shouldForwardProp: prop => prop !== 'fullWidthHeader',
+})<{ fullWidthHeader: boolean }>(({ theme, fullWidthHeader }) => ({
+  display: 'flex',
+  maxWidth: fullWidthHeader ? '100%' : '55vw',
+  gap: theme.spacing(1),
+  alignItems: fullWidthHeader ? 'center' : 'baseline',
+  height: fullWidthHeader ? 32 : 28,
+}))

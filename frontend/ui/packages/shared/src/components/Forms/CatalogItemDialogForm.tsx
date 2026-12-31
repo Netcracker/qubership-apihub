@@ -16,7 +16,7 @@ import {
   styled,
   TextField,
 } from '@mui/material'
-import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type FC, type ReactNode, type Ref, useEffect, useMemo, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 
 import type { Key } from '../../entities/keys'
@@ -50,6 +50,7 @@ export type CatalogItemDialogFormProps = {
   submitText?: string
   isLoading?: boolean
   submitDisabled?: boolean
+  aliasInputRef?: Ref<HTMLInputElement>
   submitError?: Error | null
   children?: ReactNode
   formError?: ReactNode
@@ -70,6 +71,7 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
   submitText = 'Submit',
   isLoading = false,
   submitDisabled = false,
+  aliasInputRef,
   submitError,
   children,
   formError,
@@ -171,6 +173,7 @@ export const CatalogItemDialogForm: FC<CatalogItemDialogFormProps> = ({
             <TextField
               {...field}
               required
+              inputRef={aliasInputRef}
               label="Alias"
               error={!!fieldState.error || !!submitError}
               helperText={fieldState.error?.message || submitError?.message}

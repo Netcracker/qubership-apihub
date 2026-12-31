@@ -9,7 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { CatalogActivityHistoryDto, CatalogActivityItemDto } from '@portal/entities/libraryActivities'
 import { portalRequestJson } from '@portal/utils/requests'
-import { useLibraryActivityHistory } from './useLibraryActivityHistory'
+
+import { useCatalogActivity } from './useCatalogActivity'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
@@ -48,15 +49,15 @@ const event: CatalogActivityItemDto = {
 }
 
 beforeEach(() => {
-  mockQuery.mockClear()
+  jest.clearAllMocks()
   jest.mocked(portalRequestJson).mockReset()
 })
 
 // Activity requests encode library IDs and filters and default to page zero with 100 events.
 test('requests page zero with the default limit and preserves encoded library IDs and filters', async () => {
   renderToStaticMarkup(createElement(() => {
-    useLibraryActivityHistory({
-      libraryId: 'group/library',
+    useCatalogActivity({
+      catalogItemId: 'group/library',
       textFilter: 'a & b',
       types: ['new_version', 'library_members'],
       enabled: true,
@@ -84,7 +85,7 @@ test('requests page zero with the default limit and preserves encoded library ID
 // Full activity batches advance the page index; a short or empty batch ends pagination.
 test('advances zero-based pages after full batches and stops after a short or empty batch', async () => {
   renderToStaticMarkup(createElement(() => {
-    useLibraryActivityHistory({ libraryId: 'library', limit: 2, enabled: true })
+    useCatalogActivity({ catalogItemId: 'w/d+', limit: 2, enabled: true })
     return null
   }))
   const pages = [{ events: [event, event] }, { events: [event, event] }, { events: [event] }]
@@ -99,6 +100,7 @@ test('advances zero-based pages after full batches and stops after a short or em
     expect((await observer.fetchNextPage()).hasNextPage).toBe(true)
     expect((await observer.fetchNextPage()).hasNextPage).toBe(true)
     const result = await observer.fetchNextPage()
+    expect(jest.mocked(portalRequestJson).mock.calls[0][0]).toContain('/catalog/w%2Fd%2B/activity?')
     expect(result.data?.pages).toEqual(pages)
     expect(result.hasNextPage).toBe(false)
     expect(
@@ -128,9 +130,9 @@ test('keeps all loaded activities visible while fetching the next page', () => {
     refetch: refetch,
     error: null,
   })
-  const results: ReturnType<typeof useLibraryActivityHistory>[] = []
+  const results: ReturnType<typeof useCatalogActivity>[] = []
   renderToStaticMarkup(createElement(() => {
-    results.push(useLibraryActivityHistory({ libraryId: 'library', enabled: true }))
+    results.push(useCatalogActivity({ catalogItemId: 'library', enabled: true }))
     return null
   }))
   expect(results[0]).toEqual({

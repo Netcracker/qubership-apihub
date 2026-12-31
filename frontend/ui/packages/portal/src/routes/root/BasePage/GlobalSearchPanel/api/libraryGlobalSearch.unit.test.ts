@@ -12,6 +12,7 @@ import { FETCH_ERROR_EVENT } from '@netcracker/qubership-apihub-ui-shared/utils/
 
 import type { CatalogItemsDto, JavaClassSearchResultsDto } from '@portal/entities/libraries'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
+
 import { SEARCH_RESULTS_PAGE_SIZE } from '../globalSearchConstants'
 import { useJavaClassesGlobalSearch } from './useJavaClassesGlobalSearch'
 import { useLibrariesGlobalSearch } from './useLibrariesGlobalSearch'
@@ -62,15 +63,21 @@ const searches = [
 ]
 
 // Catalog identities become library route parameters only after the page has loaded.
-test('maps catalog search hits to library links', () => {
+test('retains both kinds in a single search page', () => {
   const result = new InfiniteQueryObserver(new QueryClient(), { queryKey: ['hits'], enabled: false }).getCurrentResult()
   jest.mocked(useInfiniteQuery).mockReturnValueOnce({
     ...result,
-    data: { pages: [{ items: [searches[0].item] }], pageParams: [0] },
+    data: {
+      pages: [{ items: [searches[0].item, { catalogItemId: 'w.d', kind: 'dashboard', name: 'D' }] }],
+      pageParams: [0],
+    },
   } as ReturnType<typeof useInfiniteQuery>)
   renderToStaticMarkup(createElement(() => {
     const { libraries } = useLibrariesGlobalSearch({ workspace: 'w', textFilter: 'Example', enabled: true })
-    expect(libraries).toMatchObject([{ libraryId: 'w.lib', name: 'Example' }])
+    expect(libraries).toMatchObject([{ libraryId: 'w.lib', kind: 'library', name: 'Example' }, {
+      libraryId: 'w.d',
+      kind: 'dashboard',
+    }])
     return null
   }))
 })
@@ -139,7 +146,6 @@ describe.each(searches)('$name global search', ({ field, path, hook, item }) => 
         const parsed = new URL(String(url), 'https://example.test')
         expect(parsed.pathname).toBe(path)
         expect(Object.fromEntries(parsed.searchParams)).toEqual({
-          ...(field === 'items' ? { kind: 'library' } : {}),
           workspace: 'w',
           textFilter: 'Example & more',
           limit: '2',

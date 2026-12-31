@@ -5,29 +5,6 @@ import { ErrorPage, NOT_FOUND_TITLE } from '@netcracker/qubership-apihub-ui-shar
 import { SPECIAL_VERSION_KEY } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
 import { LoginPage } from '@netcracker/qubership-apihub-ui-shared/pages/login'
 
-import {
-  API_CHANGES_PAGE,
-  COMPARE_PAGE,
-  CONFIGURATION_PAGE,
-  DEPRECATED_PAGE,
-  DOCUMENTS_PAGE,
-  FAVORITE_PAGE,
-  GROUPS_PAGE,
-  CONTRACTS_PAGE,
-  LIBRARY_PAGE_PATH_PATTERN,
-  LIBRARY_SETTINGS_PAGE_PATH_PATTERN,
-  LIBRARY_VERSION_PAGE_PATH_PATTERN,
-  LIBRARY_JAVA_CLASS_PAGE_PATH_PATTERN,
-  PACKAGE_SETTINGS_PAGE,
-  PREVIEW_PAGE,
-  PRIVATE_PAGE,
-  SHARED_PAGE,
-  VERSION_ID,
-  WORKSPACES_PAGE,
-} from '../routes'
-import { getOverviewPath, NavigationProvider } from './NavigationProvider'
-import { SettingsPage } from './root/SettingsPage/SettingsPage'
-import { ConfigurePage } from './root/PortalPage/ConfigurePage'
 import { BasePage } from '@portal/routes/root/BasePage/BasePage'
 import { MainPage } from '@portal/routes/root/MainPage/MainPage'
 import { FavoritePage } from '@portal/routes/root/MainPage/MainPageSubpages/FavoritePage'
@@ -50,7 +27,49 @@ import { GroupComparePage } from '@portal/routes/root/PortalPage/VersionPage/Gro
 import {
   DifferentOperationGroupsComparisonPage,
 } from '@portal/routes/root/PortalPage/VersionPage/OperationsComparisonPage/DifferentOperationGroupsComparisonPage'
+
+import {
+  API_CHANGES_PAGE,
+  COMPARE_PAGE,
+  CONFIGURATION_PAGE,
+  DEPRECATED_PAGE,
+  DOCUMENTS_PAGE,
+  FAVORITE_PAGE,
+  GROUPS_PAGE,
+  CONTRACTS_PAGE,
+  LIBRARY_DASHBOARD_CONFIGURE_PATTERN,
+  LIBRARY_DASHBOARD_ACTIVITY_PATTERN,
+  LIBRARY_DASHBOARD_REVISIONS_PATTERN,
+  LIBRARY_DASHBOARD_CLASS_PATTERN,
+  LIBRARY_DASHBOARD_CLASS_CHANGES_PATTERN,
+  LIBRARY_DASHBOARD_SETTINGS_PATTERN,
+  LIBRARY_DASHBOARD_PATH_PATTERN,
+  LIBRARY_DASHBOARD_VERSION_PATTERN,
+  LIBRARY_PAGE_PATH_PATTERN,
+  LIBRARY_SETTINGS_PAGE_PATH_PATTERN,
+  LIBRARY_VERSION_PAGE_PATH_PATTERN,
+  LIBRARY_JAVA_CLASS_PAGE_PATH_PATTERN,
+  PACKAGE_SETTINGS_PAGE,
+  PREVIEW_PAGE,
+  PRIVATE_PAGE,
+  SHARED_PAGE,
+  VERSION_ID,
+  WORKSPACES_PAGE,
+} from '../routes'
+import { getOverviewPath, NavigationProvider } from './NavigationProvider'
+import { SettingsPage } from './root/SettingsPage/SettingsPage'
+import { ConfigurePage } from './root/PortalPage/ConfigurePage'
 import { ProfilePage } from './root/ProfilePage/ProfilePage'
+import { DashboardActivity, LibraryDashboardPage } from './root/LibraryDashboardPage/LibraryDashboardPage'
+import { DashboardMembers, DashboardSettings } from './root/LibraryDashboardPage/DashboardSettings'
+import { DashboardGeneralSettings } from './root/LibraryDashboardPage/DashboardGeneralSettings'
+import { ConfigureDashboardPage } from './root/LibraryDashboardPage/ConfigureDashboardPage'
+import { DashboardReferences } from './root/LibraryDashboardPage/DashboardReferences'
+import { DashboardJdeps } from './root/LibraryDashboardPage/DashboardJdeps'
+import { DashboardRevisionSettings } from './root/LibraryDashboardPage/DashboardRevisionSettings'
+import { DashboardClasses } from './root/LibraryDashboardPage/DashboardClasses'
+import { DashboardChanges } from './root/LibraryDashboardPage/DashboardChanges'
+import { DashboardOverview } from './root/LibraryDashboardPage/DashboardOverview'
 import { LibrariesBackendGuard } from './root/LibraryPage/LibrariesBackendGuard'
 import { LibraryPage } from './root/LibraryPage/LibraryPage'
 import { LibrarySettingsPage } from './root/LibraryPage/LibrarySettingsPage/LibrarySettingsPage'
@@ -85,6 +104,28 @@ export const router = createBrowserRouter(
         <Route path="settings/*" element={<SettingsPage/>}/>
         <Route path="profile/*" element={<ProfilePage/>}/>
         <Route element={<LibrariesBackendGuard/>}>
+          <Route path={LIBRARY_DASHBOARD_PATH_PATTERN} element={<LibraryDashboardPage/>}>
+            <Route index element={<DashboardOverview/>}/>
+            <Route path={LIBRARY_DASHBOARD_CONFIGURE_PATTERN} element={<ConfigureDashboardPage/>}/>
+            <Route path={LIBRARY_DASHBOARD_ACTIVITY_PATTERN} element={<DashboardActivity/>}/>
+            <Route path={LIBRARY_DASHBOARD_SETTINGS_PATTERN} element={<DashboardSettings/>}>
+              <Route path="general" element={<DashboardGeneralSettings/>}/>
+              <Route path="members" element={<DashboardMembers/>}/>
+              <Route path={LIBRARY_DASHBOARD_REVISIONS_PATTERN} element={<DashboardRevisionSettings/>}/>
+              <Route path="*" element={null}/>
+            </Route>
+            <Route path={LIBRARY_DASHBOARD_VERSION_PATTERN}>
+              <Route index element={<DashboardOverview/>}/>
+              <Route path="overview" element={<DashboardOverview/>}/>
+              <Route path="references" element={<DashboardReferences/>}/>
+              <Route path="jdeps" element={<DashboardJdeps/>}/>
+              <Route path="changes" element={<DashboardChanges/>}/>
+              <Route path="changes/references" element={<DashboardChanges references/>}/>
+              <Route path={LIBRARY_DASHBOARD_CLASS_CHANGES_PATTERN} element={<DashboardChanges/>}/>
+              <Route path="classes" element={<DashboardClasses/>}/>
+              <Route path={LIBRARY_DASHBOARD_CLASS_PATTERN} element={<DashboardClasses/>}/>
+            </Route>
+          </Route>
           <Route path={LIBRARY_PAGE_PATH_PATTERN} element={<LibraryPage/>}/>
           <Route path={`${LIBRARY_SETTINGS_PAGE_PATH_PATTERN}*`} element={<LibrarySettingsPage/>}/>
           <Route path={`${LIBRARY_VERSION_PAGE_PATH_PATTERN}/*`} element={<LibraryVersionPage/>}/>

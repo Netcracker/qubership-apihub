@@ -94,6 +94,7 @@ export const SearchResultRowRoot = styled(Box)(({ theme }) => ({
 
 export const SearchResultRowSection = styled(Box)(({ theme }) => ({
   display: 'flex',
+  minWidth: 0,
   alignItems: 'center',
   gap: theme.spacing(1),
 }))

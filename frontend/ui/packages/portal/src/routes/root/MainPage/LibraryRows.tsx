@@ -4,18 +4,34 @@ import { NavLink } from 'react-router'
 
 import { StatusMarker } from '@netcracker/qubership-apihub-ui-shared/components/StatusMarker'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
+import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { Package } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
+import { DashboardIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DashboardIcon'
 import { LayersIcon } from '@netcracker/qubership-apihub-ui-shared/icons/LayersIcon'
 import { getBwcData } from '@netcracker/qubership-apihub-ui-shared/utils/change-severities'
 import { getTooltipMessage } from '@netcracker/qubership-apihub-ui-shared/utils/tooltip-message'
 
-import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { LibrarySettingsButton } from '@portal/components/LibrarySettingsButton'
-import type { LibraryCatalogItem } from '@portal/entities/libraries'
+import {
+  type CatalogItemDto,
+  type CatalogItemKind,
+  CatalogItemKinds,
+  type LibraryCatalogItem,
+} from '@portal/entities/libraries'
+import { getLibraryPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { FavoriteIconButton } from '@portal/routes/root/MainPage/FavoriteIconButton'
 import { useDisfavorLibrary, useFavorLibrary } from '@portal/routes/root/useLibrary'
 
+import { getDashboardPath } from '../LibraryDashboardPage/dashboardPaths'
+
+type CatalogTableRow = {
+  kind: CatalogItemKind
+  id: Key
+  item: LibraryCatalogItem | CatalogItemDto
+}
+
 type LibraryRowsProps = {
+  dashboards: readonly CatalogItemDto[]
   libraries: readonly LibraryCatalogItem[]
   columns: readonly string[]
   error: Error | null
@@ -26,53 +42,64 @@ type LibraryRowsProps = {
 }
 
 export const LibraryRows: FC<LibraryRowsProps> = (
-  { libraries, columns, error, onRetry, level = 0, tree = false, parents = [] },
+  { libraries, dashboards, columns, error, onRetry, level = 0, tree = false, parents = [] },
 ) => {
   const parentsById = useMemo(() => new Map(parents.map(parent => [parent.key, parent])), [parents])
   const { favorLibrary, isLoading: isFavoring, libraryId: favoringLibraryId } = useFavorLibrary()
   const { disfavorLibrary, isLoading: isDisfavoring, libraryId: disfavoringLibraryId } = useDisfavorLibrary()
   const isUpdatingFavorite = isFavoring || isDisfavoring
 
-  const renderCell = (column: string, library: LibraryCatalogItem): ReactNode => {
+  const rows: CatalogTableRow[] = [
+    ...libraries.map(library => ({ kind: CatalogItemKinds.LIBRARY, id: library.libraryId, item: library })),
+    ...dashboards.map(dashboard => ({
+      kind: CatalogItemKinds.DASHBOARD,
+      id: dashboard.catalogItemId,
+      item: dashboard,
+    })),
+  ]
+
+  const renderCell = (column: string, { kind, id, item: library }: CatalogTableRow): ReactNode => {
+    const dashboard = kind === CatalogItemKinds.DASHBOARD
+    const label = dashboard ? 'Library Dashboard' : 'library'
     switch (column) {
       case 'favorite':
         return (
           <IconButton
             size="small"
-            aria-label={library.isFavorite ? 'Remove library from favorites' : 'Add library to favorites'}
+            aria-label={library.isFavorite ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
             disabled={isUpdatingFavorite}
             onClick={() => {
               if (isUpdatingFavorite) {
                 return
               }
               if (library.isFavorite) {
-                disfavorLibrary(library.libraryId)
+                disfavorLibrary(id)
               } else {
-                favorLibrary(library.libraryId)
+                favorLibrary(id)
               }
             }}
           >
             <FavoriteIconButton
               isFavorite={library.isFavorite}
-              isFetching={(isFavoring && favoringLibraryId === library.libraryId) ||
-                (isDisfavoring && disfavoringLibraryId === library.libraryId)}
+              isFetching={(isFavoring && favoringLibraryId === id) ||
+                (isDisfavoring && disfavoringLibraryId === id)}
             />
           </IconButton>
         )
       case 'name': {
         return (
           <LibraryName $tree={tree} $level={level}>
-            <LayersIcon />
+            {dashboard ? <DashboardIcon /> : <LayersIcon />}
             <TextWithOverflowTooltip tooltipText={library.name}>
               <Link
                 component={NavLink}
-                to={getLibraryPath(library.libraryId)}
+                to={dashboard ? getDashboardPath(id) : getLibraryPath(id)}
               >
                 {library.name}
               </Link>
             </TextWithOverflowTooltip>
             <LibraryActions>
-              <LibrarySettingsButton libraryId={library.libraryId} />
+              {dashboard ? <LibrarySettingsButton dashboardId={id} /> : <LibrarySettingsButton libraryId={id} />}
             </LibraryActions>
           </LibraryName>
         )
@@ -96,7 +123,7 @@ export const LibraryRows: FC<LibraryRowsProps> = (
         )
       }
       case 'id':
-        return <TextWithOverflowTooltip tooltipText={library.libraryId}>{library.libraryId}</TextWithOverflowTooltip>
+        return <TextWithOverflowTooltip tooltipText={id}>{id}</TextWithOverflowTooltip>
       case 'description':
         return (
           <TextWithOverflowTooltip tooltipText={library.description}>{library.description}</TextWithOverflowTooltip>
@@ -122,20 +149,27 @@ export const LibraryRows: FC<LibraryRowsProps> = (
               severity="error"
               action={onRetry && <Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}
             >
-              Libraries could not be loaded. {error.message}
+              Catalog items could not be loaded. {error.message}
             </Alert>
           </TableCell>
         </TableRow>
       )}
-      {libraries.map(library => (
-        <LibraryRow key={library.libraryId} hover data-testid={`LibraryRow-${library.libraryId}`}>
-          {columns.map(column => (
-            <TableCell key={column} data-testid={`Cell-${column}`}>
-              {renderCell(column, library)}
-            </TableCell>
-          ))}
-        </LibraryRow>
-      ))}
+      {rows.map(row => {
+        const { id, kind } = row
+        return (
+          <LibraryRow
+            key={id}
+            hover
+            data-testid={`${kind === CatalogItemKinds.DASHBOARD ? 'LibraryDashboard' : 'Library'}Row-${id}`}
+          >
+            {columns.map(column => (
+              <TableCell key={column} data-testid={`Cell-${column}`}>
+                {renderCell(column, row)}
+              </TableCell>
+            ))}
+          </LibraryRow>
+        )
+      })}
     </>
   )
 }

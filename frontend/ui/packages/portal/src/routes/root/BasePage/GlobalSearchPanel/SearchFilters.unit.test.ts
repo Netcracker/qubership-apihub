@@ -148,6 +148,7 @@ test.each([
   expect(useLibraries).toHaveBeenCalledWith({
     parentPackageId: selectedWorkspace?.key,
     includeDescendants: true,
+    includeDashboards: false,
     textFilter: '',
     enabled: !!selectedWorkspace,
   })

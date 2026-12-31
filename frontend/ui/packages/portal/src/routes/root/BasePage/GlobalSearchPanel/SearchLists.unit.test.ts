@@ -5,6 +5,7 @@ import { NavLink } from 'react-router'
 import type { JavaElementIcon } from '@netcracker/qubership-apihub-api-doc-viewer'
 
 import { getLibraryJavaClassPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
+
 import { GLOBAL_SEARCH_PANEL, useSidePanel } from '../PanelManager/SidePanelManager'
 import { JavaClassSearchList } from './JavaClassSearchList'
 import { LibrarySearchList } from './LibrarySearchList'
@@ -27,21 +28,24 @@ jest.mock('react-router', () => ({
   ),
 }))
 
-test.each(['Java class', 'Library'] as const)(
+beforeEach(() => {
+  jest.clearAllMocks()
+  jest.mocked(useSidePanel).mockReturnValue({
+    open: true,
+    openPanel: jest.fn(),
+    closePanel: jest.fn(),
+    togglePanel: jest.fn(),
+  })
+})
+
+test.each(['Java class', 'Library', 'Dashboard'] as const)(
   '%s results link to the matching page and close the search panel',
   result => {
-    jest.clearAllMocks()
-    const closePanel = jest.fn()
-    jest.mocked(useSidePanel).mockReturnValue({
-      open: true,
-      openPanel: jest.fn(),
-      closePanel: closePanel,
-      togglePanel: jest.fn(),
-    })
     const libraryId = 'workspace.library/name'
     const version = '1.0/release'
     const classId = 'org.example.Outer$Inner'
     const isJavaClass = result === 'Java class'
+    const isDashboard = result === 'Dashboard'
     const markup = renderToStaticMarkup(
       isJavaClass
         ? createElement(JavaClassSearchList, {
@@ -59,13 +63,18 @@ test.each(['Java class', 'Library'] as const)(
           searchText: '',
         })
         : createElement(LibrarySearchList, {
-          value: [{ libraryId: libraryId, name: 'Example library' }],
+          value: [{
+            kind: isDashboard ? 'dashboard' : 'library',
+            libraryId: libraryId,
+            name: 'Example library',
+            repository: 'sample-repository',
+          }],
           searchText: '',
         }),
     )
     const expectedPath = isJavaClass
       ? getLibraryJavaClassPath(libraryId, version, classId)
-      : `/portal/libraries/${encodeURIComponent(libraryId)}`
+      : `/portal/${isDashboard ? 'library-dashboards' : 'libraries'}/${encodeURIComponent(libraryId)}`
     expect(markup).toContain(`href="${expectedPath}"`)
     expect(markup).toContain(isJavaClass ? '>Outer.Inner</a>' : 'Example library')
     if (isJavaClass) {
@@ -74,7 +83,12 @@ test.each(['Java class', 'Library'] as const)(
       expect(markup).toMatch(/title="org.example"[^>]*data-testid="JavaClassPackageChip"/)
       expect(markup).toContain('int compare(String value)')
     }
+    if (isDashboard) {
+      expect(markup).toContain('Library Dashboard')
+      expect(markup).not.toContain('sample-repository')
+    }
     expect(useSidePanel).toHaveBeenCalledWith(GLOBAL_SEARCH_PANEL)
+    const { closePanel } = jest.mocked(useSidePanel).mock.results.at(-1)!.value
     expect(closePanel).not.toHaveBeenCalled()
     const link = jest.mocked(NavLink).mock.calls.at(-1)?.[0]
     expect(link?.onClick).toBeDefined()

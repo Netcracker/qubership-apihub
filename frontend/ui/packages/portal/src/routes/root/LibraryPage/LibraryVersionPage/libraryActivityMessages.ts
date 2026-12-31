@@ -1,4 +1,3 @@
-
 import { CatalogItemKinds } from '@portal/entities/libraries'
 import {
   type CatalogActivityItemDto,
@@ -11,6 +10,8 @@ import {
   EMPTY_ACTIVITY_MESSAGE,
   LINK_PLACEHOLDER,
 } from '@portal/utils/activities'
+
+import { getCatalogRoleMessage } from '../../catalog/catalogRoleMessage'
 import { getLibraryPath, getLibraryVersionPath } from './libraryVersion'
 
 export function isKnownLibraryActivity(activity: CatalogActivityItemDto): activity is LibraryActivityItemDto {
@@ -62,28 +63,9 @@ export function getLibraryActivityMessage(activity: CatalogActivityItemDto): Act
         messageTemplate: `Deleted version ${asActivityText(activity.params.version)} (${activity.params.status})`,
       }
     case 'grant_role':
-    case 'delete_role': {
-      const memberName = asActivityText(activity.params.memberName)
-      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
-      return {
-        messageTemplate: activity.eventType === 'grant_role'
-          ? `Granted ${roleNames} to ${memberName}`
-          : `Removed ${roleNames} from ${memberName}`,
-      }
-    }
-    case 'update_role': {
-      const memberName = asActivityText(activity.params.memberName)
-      if ('action' in activity.params) {
-        const roleName = asActivityText(activity.params.role)
-        return {
-          messageTemplate: activity.params.action === 'add'
-            ? `Granted ${roleName} to ${memberName}`
-            : `Removed ${roleName} from ${memberName}`,
-        }
-      }
-      const roleNames = asActivityText((activity.params.roles ?? []).map(role => role.role).join(', '))
-      return { messageTemplate: `Changed the roles of ${memberName} to ${roleNames}` }
-    }
+    case 'delete_role':
+    case 'update_role':
+      return getCatalogRoleMessage(activity)
     default:
       activity satisfies never
       return EMPTY_ACTIVITY_MESSAGE

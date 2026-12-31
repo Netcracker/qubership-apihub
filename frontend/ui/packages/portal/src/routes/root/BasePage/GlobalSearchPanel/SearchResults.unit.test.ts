@@ -131,7 +131,13 @@ describe.each([
     empty: 'NoLibrariesPlaceholder',
     workspace: 'SelectWorkspaceForLibrariesPlaceholder',
     results: 'Library results',
-    data: { libraries: [{ libraryId: 'w.lib', name: 'Example' }] },
+    data: {
+      libraries: [{ kind: 'library' as const, libraryId: 'w.lib', name: 'Example' }, {
+        kind: 'dashboard' as const,
+        libraryId: 'w.d',
+        name: 'Example dashboard',
+      }],
+    },
   },
   {
     tab: OPERATIONS_TAB as typeof OPERATIONS_TAB,
@@ -174,7 +180,11 @@ describe.each([
     ] as const,
   )('requests workspace selection when the workspace is %s', (_case, value) => {
     mockWorkspace = value
-    expect(renderToStaticMarkup(createElement(SearchResults))).toContain(workspace)
+    const markup = renderToStaticMarkup(createElement(SearchResults))
+    expect(markup).toContain(workspace)
+    if (tab === PACKAGES_TAB) {
+      expect(markup).toContain('Select a workspace in Filters to search libraries and dashboards')
+    }
   })
 
   test('shows request errors before workspace selection', () => {
@@ -249,7 +259,9 @@ describe.each([
     jest.mocked(useGlobalSearchText).mockReturnValue('   ')
     const markup = renderToStaticMarkup(createElement(SearchResults))
     expect(markup).toContain(empty)
-    expect(markup).toContain(tab === PACKAGES_TAB ? 'No libraries to display' : 'No API Reference to display')
+    expect(markup).toContain(
+      tab === PACKAGES_TAB ? 'No libraries or dashboards to display' : 'No API Reference to display',
+    )
   })
 })
 
@@ -258,7 +270,6 @@ function expectPortalSearchDisabled(): void {
   expect(jest.mocked(useDocumentsGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
   expect(jest.mocked(usePackagesGlobalSearch).mock.lastCall?.[0].enabled).toBe(false)
 }
-
 function createSearchResult():
   & ReturnType<typeof useLibrariesGlobalSearch>
   & ReturnType<typeof useJavaClassesGlobalSearch>

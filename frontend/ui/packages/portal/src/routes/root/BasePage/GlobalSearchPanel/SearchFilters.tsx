@@ -181,6 +181,7 @@ export const SearchFilters: FC<SearchFilters> = memo(({ enabledFilters }) => {
   const { libraries, isLoading: areLibrariesLoading } = useLibraries({
     parentPackageId: workspaceKey,
     includeDescendants: true,
+    includeDashboards: false,
     textFilter: librariesFilter,
     enabled: enabledFilters && isJavaApi && !!workspaceKey,
   })

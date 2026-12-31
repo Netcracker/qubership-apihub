@@ -14,7 +14,10 @@ import type { LibraryClassListItem } from './libraryClassListItem'
 import { splitLibraryClassName } from './libraryClassPresentation'
 
 type JavaClassTitleWithMetaProps = Readonly<{
-  javaClass: LibraryClassListItem
+  javaClass: Pick<
+    LibraryClassListItem,
+    'className' | 'deprecated' | 'displayName' | 'modifiers' | 'packageName' | 'typeKind'
+  >
   link?: Partial<Path>
   onLinkClick?: () => void
   onlyTitle?: boolean

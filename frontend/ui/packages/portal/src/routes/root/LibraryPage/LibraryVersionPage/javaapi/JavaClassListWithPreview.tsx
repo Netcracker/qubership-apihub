@@ -1,6 +1,6 @@
-import type { Path } from 'react-router'
 import type { ResizeCallback } from 're-resizable'
-import { type FC, memo, useCallback } from 'react'
+import { type FC, memo, type ReactNode, useCallback } from 'react'
+import type { Path } from 'react-router'
 
 import { MetaClickableListWithPreview } from '@netcracker/qubership-apihub-ui-shared/components/MetaClickableListWithPreview'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
@@ -13,20 +13,25 @@ import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkB
 import { useSelectedJavaClass } from './useSelectedJavaClass'
 import type { LibraryClassListItem } from './libraryClassListItem'
 
-type JavaClassListWithPreviewProps = Readonly<{
-  libraryId: Key
-  version: string
-  classes: ReadonlyArray<LibraryClassListItem>
-  fetchNextPage: () => void
-  hasNextPage: boolean | undefined
-  isNextPageFetching: boolean
-  prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
-  initialSize: number
-  handleResize: ResizeCallback
-  maxPreviewWidth: number
-}>
+type JavaClassListWithPreviewProps =
+  & Readonly<{
+    classes: ReadonlyArray<LibraryClassListItem>
+    fetchNextPage?: () => void
+    hasNextPage?: boolean | undefined
+    isNextPageFetching?: boolean
+    prepareLinkFn: (javaClass: LibraryClassListItem) => Partial<Path>
+    initialSize: number
+    handleResize?: ResizeCallback
+    maxPreviewWidth: number
+  }>
+  & ({ libraryId: Key; version: string; renderPreview?: never } | {
+    renderPreview: (className: string) => ReactNode
+    libraryId?: never
+    version?: never
+  })
 
 export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<JavaClassListWithPreviewProps>(({
+  renderPreview,
   libraryId,
   version,
   classes,
@@ -65,7 +70,7 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
       handleResize={handleResize}
       maxWidth={maxPreviewWidth}
       emptyMessage={JAVA_CLASSES_EMPTY_MESSAGE}
-      previewComponent={
+      previewComponent={renderPreview ? selectedClassName && renderPreview(selectedClassName) : (
         <JavaClassPreview
           libraryId={libraryId}
           version={version}
@@ -74,7 +79,7 @@ export const JavaClassListWithPreview: FC<JavaClassListWithPreviewProps> = memo<
           navigationLinkBuilder={navigationLinkBuilder}
           maxWidthHeaderToolbar={initialSize}
         />
-      }
+      )}
     />
   )
 })

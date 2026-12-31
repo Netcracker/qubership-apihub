@@ -37,7 +37,6 @@ import {
   REPLACE_ACTION_TYPE,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { OperationChanges } from '@netcracker/qubership-apihub-ui-shared/entities/operation-changelog'
 import { useIntersectionObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useIntersectionObserver'
 import { useResizeObserver } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useResizeObserver'
 import {
@@ -45,15 +44,13 @@ import {
   DEFAULT_CONTAINER_WIDTH,
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
-import { severityOrder } from '@netcracker/qubership-apihub-ui-shared/utils/api-changes'
-import { ChangesSubTable } from '@netcracker/qubership-apihub-ui-shared/widgets/ChangesViewWidget/components/ChangesSubTable'
 
 import { LibraryChangeStatuses } from '@portal/entities/libraries'
 
 import { useLibraryClassChanges } from '../useLibraryJavaClass'
 import { formatMemberCounts, type PreviousLibraryVersion, toChangesSummary } from './javaApi'
+import { JavaChangeDetails } from './JavaChangeDetails'
 import { JavaClassTitleWithMeta } from './JavaClassTitleWithMeta'
-import { toLibraryChangeDescriptions } from './libraryChangeDescriptions'
 import type { LibraryChangeAction, LibraryClassListItem } from './libraryClassListItem'
 
 const JAVA_TYPES_COLUMN_ID = 'java-types'
@@ -231,22 +228,6 @@ const JavaChangesSubTable: FC<
   }>
 > = memo(({ libraryId, version, previous, className }) => {
   const { data, isLoading, error } = useLibraryClassChanges(libraryId, version, previous, className)
-  const changeLines: OperationChanges = useMemo(() => {
-    const changes = toLibraryChangeDescriptions(className, data?.changes ?? [])
-    const lines = changes.map(({ severity, description, typeChange }, index) => ({
-      description: description,
-      severity: severity,
-      typeChange: typeChange,
-      action: REPLACE_ACTION_TYPE,
-      scope: `${index}`,
-    } as const))
-    const bySeverity = (a: (typeof lines)[number], b: (typeof lines)[number]): number =>
-      severityOrder[a.severity] - severityOrder[b.severity]
-    return [
-      ...lines.filter(line => line.typeChange).sort(bySeverity),
-      ...lines.filter(line => !line.typeChange).sort(bySeverity),
-    ]
-  }, [className, data])
   if (error || data === null) {
     return (
       <TableRow>
@@ -258,7 +239,14 @@ const JavaChangesSubTable: FC<
       </TableRow>
     )
   }
-  return <ChangesSubTable changes={changeLines} isLoading={isLoading} columnCount={COLUMN_MODELS.length} />
+  return (
+    <JavaChangeDetails
+      className={className}
+      rows={data?.changes}
+      isLoading={isLoading}
+      columnCount={COLUMN_MODELS.length}
+    />
+  )
 })
 JavaChangesSubTable.displayName = 'JavaChangesSubTable'
 

@@ -1,4 +1,5 @@
-import { CatalogItemKinds, type CatalogItemsDto, type LibrarySearchResultDto, toLibrarySearchResults } from '@portal/entities/libraries'
+import { type CatalogItemsDto, type LibrarySearchResultDto, toLibrarySearchResults } from '@portal/entities/libraries'
+
 import { type LibraryGlobalSearchOptions, useLibraryGlobalSearch } from './libraryGlobalSearch'
 
 export function useLibrariesGlobalSearch(options: LibraryGlobalSearchOptions): Omit<
@@ -8,7 +9,6 @@ export function useLibrariesGlobalSearch(options: LibraryGlobalSearchOptions): O
   const { items, ...query } = useLibraryGlobalSearch<CatalogItemsDto, LibrarySearchResultDto>(options, {
     queryKey: 'libraries-global-search',
     path: '/catalog/search',
-    kind: CatalogItemKinds.LIBRARY,
     pageSize: page => page.items.length,
     toItems: toSearchItems,
   })

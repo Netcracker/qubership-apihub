@@ -5,29 +5,35 @@ import { NavLink, useLocation } from 'react-router'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
 
-import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { GENERAL_PAGE } from '@portal/routes'
 import { useSetBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
+import { getDashboardSettingsPath } from '@portal/routes/root/LibraryDashboardPage/dashboardPaths'
+import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 
-type LibrarySettingsButtonProps = { libraryId: Key; visible?: boolean }
+type LibrarySettingsButtonProps =
+  & { visible?: boolean }
+  & ({ libraryId: Key; dashboardId?: never } | { dashboardId: Key; libraryId?: never })
 
-export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryId, visible = false }) => {
+export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryId, dashboardId, visible = false }) => {
   const { pathname, search } = useLocation()
   const setBackwardLocation = useSetBackwardLocationContext()
-  const settingsPath = getLibrarySettingsPath(libraryId, GENERAL_PAGE)
+  const label = dashboardId === undefined ? 'Library' : 'Library Dashboard'
+  const settingsPath = dashboardId !== undefined
+    ? getDashboardSettingsPath(dashboardId, 'general')
+    : getLibrarySettingsPath(libraryId, GENERAL_PAGE)
   const rememberLocation = (): void =>
     setBackwardLocation(previous => ({ ...previous, fromLibrarySettings: { pathname, search } }))
 
   if (visible) {
     return (
-      <Tooltip title="Manage Library">
+      <Tooltip title={`Manage ${label}`}>
         <Button
           component={NavLink}
           to={settingsPath}
           onClick={rememberLocation}
           variant="outlined"
           sx={{ padding: theme => theme.spacing(1, 0.625), minWidth: 10 }}
-          aria-label="Library settings"
+          aria-label={`${label} settings`}
           data-testid="LibrarySettingsButton"
         >
           <SettingIcon color="currentColor" />
@@ -44,7 +50,7 @@ export const LibrarySettingsButton: FC<LibrarySettingsButtonProps> = ({ libraryI
       className="hoverable"
       sx={{ visibility: 'hidden', ml: 0.625 }}
       size="small"
-      aria-label="Library settings"
+      aria-label={`${label} settings`}
       data-testid="LibrarySettingsButton"
     >
       <SettingIcon color="currentColor" />

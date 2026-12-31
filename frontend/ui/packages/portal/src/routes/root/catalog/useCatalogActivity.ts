@@ -4,25 +4,27 @@ import { useCallback, useMemo } from 'react'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { optionalSearchParams } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
-import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
-import { libraryQueryKey } from '@portal/routes/root/LibraryPage/libraryQueryKeys'
-import { useLibraryNextPageError } from '@portal/routes/root/LibraryPage/useLibraryNextPageError'
 import type {
   CatalogActivityHistoryDto,
   CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
+import { useLibraryNextPageError } from '@portal/routes/root/LibraryPage/useLibraryNextPageError'
+import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
-type LibraryActivityHistoryOptions = {
-  libraryId: Key | undefined
+import { catalogActivityQueryKey } from './catalogQueryKeys'
+import { invalidateCatalogQueries } from './invalidateCatalogQueries'
+
+export type CatalogActivityOptions = {
+  catalogItemId: Key | undefined
   textFilter?: string
   types?: ReadonlyArray<LibraryActivityType>
   limit?: number
   enabled: boolean
 }
 
-type LibraryActivityHistoryResult = {
+type CatalogActivityResult = {
   activities: ReadonlyArray<CatalogActivityItemDto>
   isLoading: boolean
   isFetching: boolean
@@ -34,19 +36,26 @@ type LibraryActivityHistoryResult = {
   error: Error | null
 }
 
-type InvalidateLibraryActivityHistory = (libraryId: Key) => Promise<void>
+type InvalidateCatalogActivity = (catalogItemId: Key) => Promise<void>
 
-export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions): LibraryActivityHistoryResult {
-  const { libraryId, textFilter = '', types = [], limit = DEFAULT_PAGE_SIZE, enabled } = options
-  const queryKey = [...libraryQueryKey(libraryId), 'activity', textFilter, types.join(','), limit]
+export function useCatalogActivity(options: CatalogActivityOptions): CatalogActivityResult {
+  const { catalogItemId, textFilter = '', types = [], limit = DEFAULT_PAGE_SIZE, enabled } = options
+  const queryKey = [...catalogActivityQueryKey(catalogItemId ?? ''), textFilter, types.join(','), limit]
   const {
-    data, isInitialLoading, isFetching, isFetchingNextPage, hasNextPage, fetchNextPage, refetch, error,
+    data,
+    isInitialLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+    error,
   } = useInfiniteQuery<CatalogActivityHistoryDto, Error>({
     queryKey: queryKey,
     queryFn: ({ pageParam = 0, signal }) =>
-      fetchLibraryActivityHistory({ ...options, libraryId: libraryId!, limit: limit, page: pageParam }, signal),
+      fetchCatalogActivity({ ...options, catalogItemId: catalogItemId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
-    enabled: !!libraryId && enabled,
+    enabled: !!catalogItemId && enabled,
     cacheTime: 1000,
     refetchOnMount: true,
   })
@@ -72,15 +81,16 @@ export function useLibraryActivityHistory(options: LibraryActivityHistoryOptions
   }
 }
 
-export function useInvalidateLibraryActivityHistory(): InvalidateLibraryActivityHistory {
+export function useInvalidateCatalogActivity(): InvalidateCatalogActivity {
   const queryClient = useQueryClient()
-  return useCallback(async libraryId => {
-    await queryClient.invalidateQueries({ queryKey: [...libraryQueryKey(libraryId), 'activity'] })
-  }, [queryClient])
+  return useCallback(
+    catalogItemId => invalidateCatalogQueries(queryClient, { queryKey: catalogActivityQueryKey(catalogItemId) }),
+    [queryClient],
+  )
 }
 
-async function fetchLibraryActivityHistory(
-  options: LibraryActivityHistoryOptions & { libraryId: Key; limit: number; page: number },
+async function fetchCatalogActivity(
+  options: CatalogActivityOptions & { catalogItemId: Key; limit: number; page: number },
   signal?: AbortSignal,
 ): Promise<CatalogActivityHistoryDto> {
   const searchParams = optionalSearchParams({
@@ -90,7 +100,7 @@ async function fetchLibraryActivityHistory(
     page: { value: options.page },
   })
   return portalRequestJson<CatalogActivityHistoryDto>(
-    `/catalog/${encodeURIComponent(options.libraryId)}/activity?${searchParams}`,
+    `/catalog/${encodeURIComponent(options.catalogItemId)}/activity?${searchParams}`,
     { method: 'GET' },
     { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
     signal,

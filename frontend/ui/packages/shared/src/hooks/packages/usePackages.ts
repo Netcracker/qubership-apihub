@@ -1,11 +1,12 @@
 import type { QueryKey } from '@tanstack/react-query'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+
 import { toPackage } from './usePackage'
 import type { PackageKind, Packages, PackagesDto } from '../../entities/packages'
 import type { InvalidateQuery, IsFetching, IsLoading } from '../../utils/aliases'
 import { EMPTY_PAGE_REFERER } from '../../entities/referer-pages-names'
 import { optionalSearchParams } from '../../utils/search-params'
-import { requestJson } from '../../utils/requests'
+import { type RequestJsonExtraOptions, requestJson } from '../../utils/requests'
 
 const PACKAGES_QUERY_KEY = 'packages-query-key'
 
@@ -70,6 +71,7 @@ export async function getPackages(
   versionLabel: string,
   showAllDescendants: boolean,
   signal?: AbortSignal,
+  requestOptions: Pick<RequestJsonExtraOptions, 'suppressGlobalError'> = {},
 ): Promise<Packages> {
 
   const searchParam = optionalSearchParams({
@@ -88,7 +90,7 @@ export async function getPackages(
 
   return toPackages(await requestJson<PackagesDto>(`/api/v2/packages?${searchParam}`, {
     method: 'GET',
-  }, {}, signal))
+  }, requestOptions, signal))
 }
 
 export function toPackages(value: PackagesDto): Packages {

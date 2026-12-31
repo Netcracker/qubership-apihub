@@ -4,14 +4,16 @@ import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/Body
 import { ConfirmationDialog } from '@netcracker/qubership-apihub-ui-shared/components/ConfirmationDialog/ConfirmationDialog'
 
 import type { LibraryVersion } from '@portal/entities/libraries'
+import { useShowErrorNotification, useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
+import { getCatalogError } from '@portal/routes/root/catalog/catalogErrors'
+import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
+import { useDeleteLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
 import { PackageVersionsSettingsControls } from '@portal/routes/root/PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/PackageVersionsSettingsControls'
 import {
   ALL_VERSION,
   type VersionStatusFilter,
 } from '@portal/routes/root/PortalPage/PackageSettingsPage/VersionsPackageSettingsTab/versionStatusFilter'
-import { useShowErrorNotification, useShowSuccessNotification } from '@portal/routes/root/BasePage/Notification'
-import { useDeleteLibraryVersion } from '@portal/routes/root/LibraryPage/useLibraryVersions'
-import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
+
 import { EditLibraryVersionDialog } from './EditLibraryVersionDialog'
 import { LibraryVersionsTable } from './LibraryVersionsTable'
 
@@ -55,7 +57,7 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
       if (!(error instanceof Error)) {
         return
       }
-      showErrorNotification({ message: error.message })
+      showErrorNotification({ message: getCatalogError(error) })
     }
   }
 
@@ -88,9 +90,11 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
         loading={isDeleting}
         confirmButtonName="Delete"
         onConfirm={confirmDeleteVersion}
-        onCancel={() => { if (!isDeleting) {
-          setDeletingVersion(undefined)
-        } }}
+        onCancel={() => {
+          if (!isDeleting) {
+            setDeletingVersion(undefined)
+          }
+        }}
       />
       {editingVersion && (
         <EditLibraryVersionDialog
