@@ -53,9 +53,25 @@ export const compareDocuments: DocumentsCompare = async (
   const comparisonInternalDocumentId = createComparisonInternalDocumentId(previousVersion, previousPackageId, prevDoc?.slug, currentVersion, currentPackageId, currDoc?.slug)
   const prevFile = prevDoc && await rawDocumentResolver(previousVersion, previousPackageId, prevDoc.slug)
   const currFile = currDoc && await rawDocumentResolver(currentVersion, currentPackageId, currDoc.slug)
+  const prevText = prevFile ? await prevFile.text() : undefined
+  const currText = currFile ? await currFile.text() : undefined
 
-  let prevDocData = prevFile && prevDoc && parseGraphQLDocument(await prevFile.text(), prevDoc.type, prevDoc.format)
-  let currDocData = currFile && currDoc && parseGraphQLDocument(await currFile.text(), currDoc.type, currDoc.format)
+  // Identical documents with the same type and format parse identically and produce no diffs;
+  // apiKind only reclassifies emitted diffs.
+  if (
+    prevDoc &&
+    currDoc &&
+    prevText &&
+    currText &&
+    prevText === currText &&
+    prevDoc.type === currDoc.type &&
+    prevDoc.format === currDoc.format
+  ) {
+    return { operationChanges: [], tags: new Set() }
+  }
+
+  let prevDocData = prevText !== undefined && prevDoc ? parseGraphQLDocument(prevText, prevDoc.type, prevDoc.format) : undefined
+  let currDocData = currText !== undefined && currDoc ? parseGraphQLDocument(currText, currDoc.type, currDoc.format) : undefined
 
   if (!prevDocData && currDocData) {
     prevDocData = getCopyWithEmptyOperations(currDocData)

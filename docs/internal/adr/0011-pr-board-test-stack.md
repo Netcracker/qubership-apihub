@@ -66,6 +66,7 @@ Browser and screenshot tests will stay local and run before a pull request that 
 - React components and hook behavior are outside the coverage gate and depend on local browser tests.
 - CI does not catch a UI regression in browser flows or screenshots; contributors must run these checks locally.
 - Visual changes require regenerating and reviewing Linux baselines.
-  Screenshot tests need Docker or Podman, the matching Playwright container, and dependencies in a temporary workspace.
+  Screenshot tests need Docker, Podman, or `wslc` (WSL containers), the matching Playwright container, and
+  dependencies in a temporary workspace.
 - Browser tests run one at a time because the mock server stores the selected scenario globally.
   This limits parallel execution and requires contributors to wait for the local suite before requesting review.

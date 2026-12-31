@@ -148,42 +148,9 @@ func (a agentControllerImpl) GetAgent(w http.ResponseWriter, r *http.Request) {
 func (a agentControllerImpl) GetAgentNamespaces(w http.ResponseWriter, r *http.Request) {
 	agentId := getStringParam(r, "agentId")
 
-	agent, err := a.agentService.GetAgent(agentId)
+	agent, err := a.agentService.GetUsableAgent(agentId)
 	if err != nil {
 		a.responder.RespondWithError(w, "Failed to get agent namespaces", err)
-		return
-	}
-	if agent == nil {
-		a.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusNotFound,
-			Code:    exception.AgentNotFound,
-			Message: exception.AgentNotFoundMsg,
-			Params:  map[string]interface{}{"agentId": agentId},
-		})
-		return
-	}
-	if agent.Status != view.AgentStatusActive {
-		a.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusFailedDependency,
-			Code:    exception.InactiveAgent,
-			Message: exception.InactiveAgentMsg,
-			Params:  map[string]interface{}{"agentId": agentId}})
-		return
-	}
-	if agent.AgentVersion == "" {
-		a.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusFailedDependency,
-			Code:    exception.IncompatibleAgentVersion,
-			Message: exception.IncompatibleAgentVersionMsg,
-			Params:  map[string]interface{}{"version": agent.AgentVersion},
-		})
-		return
-	}
-	if agent.CompatibilityError != nil && agent.CompatibilityError.Severity == view.SeverityError {
-		a.responder.RespondWithCustomError(w, &exception.CustomError{
-			Status:  http.StatusFailedDependency,
-			Message: agent.CompatibilityError.Message,
-		})
 		return
 	}
 	agentNamespaces, err := a.agentClient.GetNamespaces(secctx.MakeUserContext(r), agent.AgentUrl)

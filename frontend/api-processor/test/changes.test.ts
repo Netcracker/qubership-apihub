@@ -326,4 +326,48 @@ paths:
 
     await expect(editor.run()).rejects.toThrow('Can\'t build the changelog if current version was built using an outdated api-processor.')
   }, 100000)
+
+  test('Should build changelog when allOf references a recursive schema', async () => {
+    const specWith = (extraProperty: string): string => `openapi: 3.0.3
+info: { title: test, version: 1.0.0 }
+paths:
+  /special-products:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecialProduct'
+components:
+  schemas:
+    NestedList:
+      type: array
+      items:
+        $ref: '#/components/schemas/NestedList'
+    Product:
+      type: object
+      properties:
+        categories:
+          $ref: '#/components/schemas/NestedList'
+    SpecialProduct:
+      allOf:
+        - $ref: '#/components/schemas/Product'
+        - type: object
+          properties:
+            categories:
+              $ref: '#/components/schemas/NestedList'
+${extraProperty}`
+
+    const result = await buildChangelogFromContent('changelog/allof-recursive-schema', {
+      before: specWith(''),
+      after: specWith('            label:\n              type: string\n'),
+    })
+
+    expectChangeCounts(result, {
+      changes: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+      impacted: { [NON_BREAKING_CHANGE_TYPE]: 1 },
+    })
+  })
 })

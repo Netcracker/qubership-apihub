@@ -1,4 +1,4 @@
-import { isArray, isObject, JSON_ROOT_KEY } from '@netcracker/qubership-apihub-json-crawl'
+import { isArray, isObject } from '@netcracker/qubership-apihub-json-crawl'
 import {
   JSON_SCHEMA_PROPERTY_ALL_OF,
   JSON_SCHEMA_PROPERTY_ANY_OF,
@@ -23,17 +23,6 @@ const COMBINER_KEYS: JsonSchemaCombinerType[] = [JSON_SCHEMA_PROPERTY_ONE_OF, JS
 
 export const createLiftCombinersHook = (options: InternalLiftCombinersOptions): MergeAndLiftCombinersSyncCloneHook => {
   const liftHook: MergeAndLiftCombinersSyncCloneHook = ({ key, value, rules, state }) => {
-    if (state.ignoreTreeUnderSymbols) {
-      return { value }
-    }
-    const safeKey = key ?? JSON_ROOT_KEY
-    if (typeof safeKey === 'symbol' && options.ignoreSymbols.has(safeKey)) {
-      return {
-        value,
-        state: { ...state, ignoreTreeUnderSymbols: true },
-      } //set state to ignore next work
-    }
-
     if (!rules?.canLiftCombiners) {
       return { value }
     }
@@ -55,6 +44,12 @@ function liftCombiners(
   valueOrigins: OriginLeafs | undefined,
   options: InternalLiftCombinersOptions,
 ): Record<PropertyKey, unknown> {
+  if (
+    !Object.prototype.hasOwnProperty.call(value, JSON_SCHEMA_PROPERTY_ONE_OF) &&
+    !Object.prototype.hasOwnProperty.call(value, JSON_SCHEMA_PROPERTY_ANY_OF)
+  ) {
+    return value
+  }
   const ignoredKeys: Set<PropertyKey> = new Set()
   options?.inlineRefsFlag && ignoredKeys.add(options.inlineRefsFlag)
   const { evaluationCacheService: cacheService, originsFlag } = options
