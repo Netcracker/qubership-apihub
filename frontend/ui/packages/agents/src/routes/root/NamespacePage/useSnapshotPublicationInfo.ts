@@ -88,11 +88,12 @@ export function useSnapshotPublicationInfos(
  * published again, so the details of the previous publication would otherwise show until the new ones arrive.
  */
 export function useResetSnapshotPublicationInfo(): ResetSnapshotPublicationInfo {
-  const { namespaceKey } = useParams()
+  const { agentId, namespaceKey } = useParams()
+  const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
   const client = useQueryClient()
 
   return snapshotKey => client.resetQueries({
-    queryKey: [SNAPSHOT_PUBLICATION_INFO_QUERY_KEY, namespaceKey, snapshotKey],
+    queryKey: [SNAPSHOT_PUBLICATION_INFO_QUERY_KEY, namespaceKey, snapshotKey, agentId, workspaceKey],
   })
 }
 

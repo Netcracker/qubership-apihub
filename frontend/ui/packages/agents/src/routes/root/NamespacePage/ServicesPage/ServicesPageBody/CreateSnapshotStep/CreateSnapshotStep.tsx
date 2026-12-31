@@ -12,7 +12,6 @@ import {
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
 import { TryAgainButton } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/TryAgainButton'
 import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
-import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
 import { VersionFieldErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionFieldErrorIndicator'
 import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
 import { InfoHint } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
@@ -22,11 +21,11 @@ import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/Sea
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { VersionProblemDetails } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/versionProblemDetails'
 import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
-import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 
 import type { VersionKey } from '@agents/entities/keys'
 import { getPreviousVersionOptionLabel } from '@agents/entities/snapshots'
 import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
+import { BaselineVersionOptionItem } from '../../../BaselineVersionOptionItem'
 import {
   useCreateSnapshotFormData,
   useSnapshotPublications,
@@ -188,27 +187,14 @@ export const CreateSnapshotStep: FC = memo(() => {
             options={options.versionKeys}
             getOptionLabel={getPreviousVersionOptionLabel}
             inputIndicator={<BaselineFieldIndicator problem={problem} descriptionId={baselineHintId} />}
-            renderOption={(props, versionKey) => {
-              const flags = options.flagsByVersionKey.get(versionKey)
-              return (
-                <OptionItem
-                  key={versionKey}
-                  props={props}
-                  title={getPreviousVersionOptionLabel(versionKey)}
-                  indicator={flags && (
-                    <VersionErrorIndicator
-                      app={agent}
-                      versionKey={versionKey}
-                      hasErrors={flags.hasErrors}
-                      changelogHasErrors={flags.changelogHasErrors}
-                      apiProcessorVersion={flags.apiProcessorVersion}
-                      fontSize="extra-small"
-                      showTooltip={false}
-                    />
-                  )}
-                />
-              )
-            }}
+            renderOption={(props, versionKey) => (
+              <BaselineVersionOptionItem
+                key={versionKey}
+                props={props}
+                versionKey={versionKey}
+                flags={options.flagsByVersionKey.get(versionKey)}
+              />
+            )}
             renderInput={(params) => (
               <OutlinedTextField
                 {...params}

@@ -443,12 +443,7 @@ test.describe('03. Create Snapshot', () => {
       if (!isLocalHost()) {
         await test.step(`Navigate to the "${snapshot.name}" snapshot in the APIHUB`, async () => {
 
-          const context = page.context()
-          const pagePromise = context.waitForEvent('page')
-
-          await servicesTab.getServiceRow(TEST_SERVICE).viewSnapshot()
-
-          const newPage = await pagePromise
+          const newPage = await servicesTab.getServiceRow(TEST_SERVICE).viewSnapshot()
           const packagePage = new VersionPackagePage(newPage)
 
           await expect.soft(packagePage.toolbar.title).toHaveText(TEST_SERVICE)
@@ -500,7 +495,7 @@ test.describe('03. Create Snapshot', () => {
         await expect(agentPage.workspaceAc).toHaveValue(A_WS_R.name)
       })
 
-      await test.step(`Fill 'Snapshot Name' with "${snapshot.name}"`, async () => {
+      await test.step(`Fill 'Snapshot Version' with "${snapshot.name}"`, async () => {
         await servicesTab.discoverIfNot()
         await stepper.nextBtn.click()
         await servicesTab.snapshotNameAc.fill(snapshot.name)

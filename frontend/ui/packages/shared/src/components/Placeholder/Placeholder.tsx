@@ -38,19 +38,26 @@ type PlaceholderArea =
   | typeof NAVIGATION_PLACEHOLDER_AREA
   | typeof CONTENT_PLACEHOLDER_AREA
 
-export type PlaceholderProps = PropsWithChildren<{
-  invisible?: boolean
-  area?: PlaceholderArea
-  variant?: PlaceholderVariant
-  /** Drawn above the message. A placeholder with a title scrolls when it does not fit its area. */
-  title?: string
-  /** A `\n` in a string starts a new line. */
-  message: ReactNode
-  /** Drawn below the message, only in a placeholder with a title. */
-  action?: ReactNode
-  /** Styles of the picture. */
-  sx?: SxProps
-}> & TestableProps
+export type PlaceholderProps =
+  & PropsWithChildren<{
+    invisible?: boolean
+    area?: PlaceholderArea
+    variant?: PlaceholderVariant
+    /** A `\n` in a string starts a new line. */
+    message: ReactNode
+    /** Styles of the picture. */
+    sx?: SxProps
+  }>
+  & (
+    | {
+      /** Drawn above the message. A placeholder with a title scrolls when it does not fit its area. */
+      title: string
+      /** Drawn below the message. */
+      action?: ReactNode
+    }
+    | { title?: never; action?: never }
+  )
+  & TestableProps
 
 export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
   invisible = false,

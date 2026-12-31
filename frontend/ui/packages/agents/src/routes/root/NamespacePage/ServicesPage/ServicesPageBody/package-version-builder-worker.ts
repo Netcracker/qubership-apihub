@@ -30,7 +30,7 @@ import { getSpecBlob } from '../../useSpecRaw'
 For using worker in proxy mode you need to change common apihub-shared import
 to specific directory ('@netcracker/qubership-apihub-ui-shared/utils' for example)
 */
-export type PublishServiceOptions = {
+type PublishServiceOptions = {
   agentId: AgentKey
   namespaceKey: NamespaceKey
   workspaceKey: WorkspaceKey

@@ -43,7 +43,7 @@ function useAllPublicationDetailsQuery(
   publishIds: ReadonlyArray<PublishKey>,
   onFinal?: (allPublishDetails: ReadonlyArray<PublishDetails>) => void,
 ): PublishDetails[] {
-  const [snapshots, isLoading] = useSnapshots()
+  const [snapshots] = useSnapshots()
 
   const { data } = useQuery<PublishDetailsDto[], Error, PublishDetails[]>({
     queryKey: [ALL_PUBLISH_DETAILS_QUERY_KEY, snapshots.packageKey, publishIds],
@@ -62,7 +62,8 @@ function useAllPublicationDetailsQuery(
         onFinal?.(allPublishDetails)
       }
     },
-    enabled: isNotEmpty(publishIds) && !isLoading,
+    // The package key is empty until the list of snapshots is loaded
+    enabled: isNotEmpty(publishIds) && snapshots.packageKey !== '',
   })
 
   return data ?? EMPTY_ALL_PUBLISH_DETAILS

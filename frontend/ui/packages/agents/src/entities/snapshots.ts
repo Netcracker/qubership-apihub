@@ -30,10 +30,6 @@ export const EMPTY_SNAPSHOTS: Snapshots = {
   snapshots: [],
 }
 
-export function isSnapshot(value: Record<string, unknown>): value is Snapshot {
-  return typeof value.versionKey === 'string' && typeof value.previousVersionKey === 'string'
-}
-
 export function toSnapshots(value: SnapshotsDto): Snapshots {
   return {
     packageKey: value.packageId,

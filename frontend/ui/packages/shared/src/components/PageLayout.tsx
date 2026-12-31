@@ -58,7 +58,7 @@ export const PageLayout: FC<PageLayoutProps> = memo<PageLayoutProps>(({
           overflow: 'hidden',
           mb: !nestedPage ? DEFAULT_PAGE_LAYOUT_GAP : 0,
           backgroundColor: '#FFFFFF',
-          borderRadius: `${!nestedPage && '0 0 10px 10px'}`,
+          borderRadius: !nestedPage ? '0 0 10px 10px' : undefined,
           boxShadow: withShadow ? DEFAULT_PAPER_SHADOW : undefined,
         }}>
           {toolbar}
@@ -72,7 +72,7 @@ export const PageLayout: FC<PageLayoutProps> = memo<PageLayoutProps>(({
             overflow: 'hidden',
             position: 'relative',
             borderRight: '1px solid #D5DCE3',
-            borderRadius: `${!nestedPage && '10px 0 0 10px'}`,
+            borderRadius: !nestedPage ? '10px 0 0 10px' : undefined,
             backgroundColor: '#FFFFFF',
             boxShadow: withShadow ? DEFAULT_PAPER_SHADOW : undefined,
             clipPath: 'inset(-10px 0px -10px -10px)',

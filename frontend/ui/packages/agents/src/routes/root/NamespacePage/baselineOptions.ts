@@ -3,7 +3,7 @@ import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 import type { VersionKey } from '@agents/entities/keys'
 import type { BaselineVersion, Service } from '@agents/entities/services'
 
-type BaselineVersionFlags = Readonly<{
+export type BaselineVersionFlags = Readonly<{
   hasErrors: boolean
   changelogHasErrors: boolean
   apiProcessorVersion?: string

@@ -30,6 +30,8 @@ export const DiscoveryStartViewProvider: FC<PropsWithChildren> = memo(({ childre
   )
 })
 
+DiscoveryStartViewProvider.displayName = 'DiscoveryStartViewProvider'
+
 const DiscoveryStartViewContext = createContext<DiscoveryStartView>()
 const SetDiscoveryStartViewContext = createContext<Dispatch<SetStateAction<DiscoveryStartView>>>()
 

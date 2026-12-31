@@ -40,6 +40,8 @@ export const ServicesStepsProvider: FC<PropsWithChildren> = memo(({ children }) 
   )
 })
 
+ServicesStepsProvider.displayName = 'ServicesStepsProvider'
+
 const ActiveStepKeyContext = createContext<StepKey>()
 const SetActiveStepKeyContext = createContext<Dispatch<SetStateAction<StepKey>>>()
 

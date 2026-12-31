@@ -35,8 +35,6 @@ For using worker in proxy mode you need to change common apihub-shared import
 to specific directory ('@netcracker/qubership-apihub-ui-shared/utils' for example)
 */
 
-export type Filename = string
-
 function toFileSourceMap(files: File[]): FileSourceMap {
   const fileSources: FileSourceMap = {}
   for (const file of files) {

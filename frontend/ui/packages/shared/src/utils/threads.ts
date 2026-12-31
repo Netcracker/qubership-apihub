@@ -1,4 +1,3 @@
-export async function pauseThread(timeoutMs: number, message: string = 'Thread is paused'): Promise<void> {
-  console.log(message)
+export async function pauseThread(timeoutMs: number): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, timeoutMs))
 }

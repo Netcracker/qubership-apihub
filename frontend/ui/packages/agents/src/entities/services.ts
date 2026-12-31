@@ -82,10 +82,6 @@ export function getFormattedLabel(key: string, value: string): string {
   return `${key}: ${value}`
 }
 
-export function isService(value: Record<string, unknown>): value is Service {
-  return value.specs instanceof Array
-}
-
 export function hasPromotionGrant(service: Service, status: VersionStatus): boolean {
   return service.availablePromoteStatuses?.includes(status) ?? false
 }

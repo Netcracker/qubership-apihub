@@ -158,7 +158,7 @@ async function handleUnauthorizedByProvider(identityProvider: IdentityProviderDt
      * leave a page with unsaved changes. The waiting requests are then sent again and do not fail: the session may be
      * back after a sign-in in another tab, and a request that gets another 401 starts the next attempt.
      */
-    await pauseThread(REDIRECT_TIMEOUT, 'Waiting for redirection...')
+    await pauseThread(REDIRECT_TIMEOUT)
     return TokenRefreshResults.TOKEN_REFRESHED
   }
   console.error('Can\'t refresh token. Response:', response)

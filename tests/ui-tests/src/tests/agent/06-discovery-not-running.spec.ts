@@ -164,7 +164,7 @@ test.describe('02. Discover Services and Docs', () => {
 
       await servicesTab.gotoSnapshotStep(config)
 
-      await test.step(`Fill 'Snapshot Name' with "${snapshot.name}" and return to the Discovery step`, async () => {
+      await test.step(`Fill 'Snapshot Version' with "${snapshot.name}" and return to the Discovery step`, async () => {
         await servicesTab.snapshotNameAc.fill(snapshot.name)
         await stepper.backBtn.click()
       })
