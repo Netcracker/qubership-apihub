@@ -1,3 +1,6 @@
+import groupBy from 'lodash-es/groupBy'
+import uniqBy from 'lodash-es/uniqBy'
+
 import type { DashboardSource } from '@portal/entities/libraryDashboards'
 
 export function getSourceKey(source: DashboardSource): string {
@@ -18,13 +21,7 @@ export function normalizeSource<T extends DashboardSource & { usedBy: readonly s
 }
 
 export function getClassInventory<T extends { classId: string }>(rows: readonly T[]): T[] {
-  const unique = new Map<string, T>()
-  for (const row of rows) {
-    if (!unique.has(row.classId)) {
-      unique.set(row.classId, row)
-    }
-  }
-  return [...unique.values()]
+  return uniqBy(rows, 'classId')
 }
 
 export function getClassQuery(page: number, limit: number, usedOnly: boolean): URLSearchParams {
@@ -72,16 +69,6 @@ export function formatSource(row: DashboardSource): string {
   return `${dashboard} · ${row.libraryId} ${row.previousVersion ?? 'New'} → ${row.version ?? 'Removed'}`
 }
 
-export function groupSourceChanges<T extends DashboardSource>(rows: readonly T[]): Map<string, T[]> {
-  const groups = new Map<string, T[]>()
-  for (const row of rows) {
-    const key = getSourceKey(row)
-    const group = groups.get(key)
-    if (group) {
-      group.push(row)
-    } else {
-      groups.set(key, [row])
-    }
-  }
-  return groups
+export function groupSourceChanges<T extends DashboardSource>(rows: readonly T[]): Record<string, T[]> {
+  return groupBy(rows, getSourceKey)
 }

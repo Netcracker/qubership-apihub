@@ -14,7 +14,7 @@ import { formatSource, groupSourceChanges } from './dashboardSources'
 
 export const DashboardClassChanges: FC<{ classId: string; source?: string }> = ({ classId, source }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
-  const { data, error, isInitialLoading } = useDashboardChanges(dashboardId, version, 'changes', classId)
+  const { data, error, isInitialLoading } = useDashboardChanges(dashboardId, version, classId)
   if (isInitialLoading) {
     return <LoadingIndicator />
   }
@@ -24,7 +24,7 @@ export const DashboardClassChanges: FC<{ classId: string; source?: string }> = (
   if (!data) {
     return <Placeholder area={CONTENT_PLACEHOLDER_AREA} invisible={false} message="No comparison for this revision." />
   }
-  const groups = [...groupSourceChanges(data)].filter(([key]) => !source || key === source)
+  const groups = Object.entries(groupSourceChanges(data)).filter(([key]) => !source || key === source)
   if (!groups.length) {
     return <Placeholder area={CONTENT_PLACEHOLDER_AREA} invisible={false} message="No changes for this source." />
   }

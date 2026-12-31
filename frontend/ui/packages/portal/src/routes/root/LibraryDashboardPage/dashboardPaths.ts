@@ -34,8 +34,18 @@ export function getClassChangesPath(id: string, pin: string, classId: string): s
   return getDashboardPath(id, pin, `classes/${encodeURIComponent(classId)}/changes`)
 }
 
-export function getDashboardClassPath(id: string, pin: string, classId: string, usedOnly: boolean): string {
-  return `${getDashboardPath(id, pin, 'classes')}/${encodeURIComponent(classId)}?usedOnly=${usedOnly}`
+export function getDashboardClassPath(
+  id: string,
+  pin: string,
+  classId: string,
+  usedOnly: boolean,
+  source?: string | null,
+): string {
+  const params = new URLSearchParams({ usedOnly: String(usedOnly) })
+  if (source) {
+    params.set('source', source)
+  }
+  return `${getDashboardPath(id, pin, 'classes')}/${encodeURIComponent(classId)}?${params}`
 }
 
 export function getConfigurePath(id: string, from?: string): string {

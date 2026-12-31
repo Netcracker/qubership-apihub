@@ -88,16 +88,12 @@ export function useDashboardChangePages<K extends ChangeList>(
 export async function getDashboardChanges(
   id: Key,
   pin: string,
-  key: 'changes',
-  classId?: string,
+  classId: string,
   signal?: AbortSignal,
 ): Promise<DashboardChange[] | null> {
-  if (!classId) {
-    throw new Error('Class changes require a class ID.')
-  }
   const path = `${getDashboardApiPath(id, pin)}/classes/${encodeURIComponent(classId)}/changes`
   try {
-    return await fetchAllPages((page, limit) => requestChangeRows(path, key, page, limit, signal), signal)
+    return await fetchAllPages((page, limit) => requestChangeRows(path, 'changes', page, limit, signal), signal)
   } catch (error) {
     if (isMissingDashboardContent(error)) {
       return null
@@ -109,13 +105,12 @@ export async function getDashboardChanges(
 export function useDashboardChanges(
   id: Key,
   pin: string,
-  key: 'changes',
-  classId?: string,
+  classId: string,
 ): UseQueryResult<DashboardChange[] | null, Error> {
   return useQuery<DashboardChange[] | null, Error>({
     queryKey: [...dashboardQueryKey(id), 'version', pin, 'changes-changes', classId],
     enabled: !!id && !!pin && !!classId,
-    queryFn: ({ signal }) => getDashboardChanges(id, pin, key, classId, signal),
+    queryFn: ({ signal }) => getDashboardChanges(id, pin, classId, signal),
     retry: false,
     staleTime: Infinity,
   })

@@ -4,7 +4,6 @@ import { type FC, useCallback, useId, useMemo, useState } from 'react'
 import { Link as RouterLink, useOutletContext, useSearchParams } from 'react-router'
 
 import { CustomChip } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
-import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { CONTENT_PLACEHOLDER_AREA, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
@@ -22,33 +21,21 @@ import { isMissingDashboardContent } from './dashboardErrors'
 import { getDashboardClassPath, getDashboardPath } from './dashboardPaths'
 import { getSourceKey } from './dashboardSources'
 
-type DashboardClassPreviewProps = { classId: string; usedOnly: boolean; maxWidthHeaderToolbar?: number }
-type DashboardClassPageProps = DashboardClassPreviewProps & { standalone?: boolean }
+type DashboardClassPageProps = { classId: string; usedOnly: boolean }
+type DashboardClassPreviewProps = DashboardClassPageProps & { maxWidthHeaderToolbar?: number }
 type SourceCountPopoverProps = { title: string; values: readonly string[]; countOnly?: boolean }
 
-export const DashboardClassPage: FC<DashboardClassPageProps> = (
-  { classId, usedOnly, maxWidthHeaderToolbar, standalone = false },
-) => {
+export const DashboardClassPage: FC<DashboardClassPageProps> = ({ classId, usedOnly }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
   const { data: dashboard } = useDashboard(dashboardId)
   useDocumentTitle([classId, version, dashboard?.name ?? dashboardId])
-  const preview = (
-    <DashboardClassPreview
-      classId={classId}
-      usedOnly={usedOnly}
-      maxWidthHeaderToolbar={standalone ? undefined : maxWidthHeaderToolbar}
-    />
-  )
-  if (!standalone) {
-    return preview
-  }
   return (
     <StandaloneClassLayout>
       <BackLink to={{ pathname: getDashboardPath(dashboardId, version, 'classes'), search: `?usedOnly=${usedOnly}` }}>
         <ArrowBackIcon fontSize="small" />
         Back to classes
       </BackLink>
-      {preview}
+      <DashboardClassPreview classId={classId} usedOnly={usedOnly} />
     </StandaloneClassLayout>
   )
 }
@@ -57,25 +44,23 @@ DashboardClassPage.displayName = 'DashboardClassPage'
 export const DashboardClassPreview: FC<DashboardClassPreviewProps> = ({ classId, usedOnly, maxWidthHeaderToolbar }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
   const [params, setParams] = useSearchParams()
+  const sourceParam = params.get('source')
   const { data: sources = [], isInitialLoading, error } = useDashboardClassDetails(
     dashboardId,
     version,
     usedOnly,
     classId,
   )
-  const selected = sources.find(source => getSourceKey(source) === params.get('source')) ?? sources[0]
+  const selected = sources.find(source => getSourceKey(source) === sourceParam) ?? sources[0]
   const data = useMemo(() => buildLibraryJavaClassData('report', classId, selected, undefined), [classId, selected])
   const navigationLinkBuilder = useCallback(
-    (name: string) => getDashboardClassPath(dashboardId, version, name, usedOnly),
-    [dashboardId, version, usedOnly],
+    (name: string) => getDashboardClassPath(dashboardId, version, name, usedOnly, sourceParam),
+    [dashboardId, version, usedOnly, sourceParam],
   )
-  if (isInitialLoading) {
-    return <LoadingIndicator />
-  }
-  if (error && !isMissingDashboardContent(error)) {
+  if (!isInitialLoading && error && !isMissingDashboardContent(error)) {
     return <Alert severity="error">{getCatalogError(error, 'class')}</Alert>
   }
-  if (!selected) {
+  if (!isInitialLoading && !selected) {
     return (
       <Placeholder
         area={CONTENT_PLACEHOLDER_AREA}
@@ -86,64 +71,66 @@ export const DashboardClassPreview: FC<DashboardClassPreviewProps> = ({ classId,
   }
   return (
     <Preview>
-      <SourceBar>
-        {sources.length > 1 && (
-          <SourceSelector
-            size="small"
-            select
-            label="Source"
-            value={getSourceKey(selected)}
-            onChange={event => {
-              const next = new URLSearchParams(params)
-              next.set('source', event.target.value)
-              setParams(next)
-            }}
-          >
-            {sources.map(source => (
-              <MenuItem key={getSourceKey(source)} value={getSourceKey(source)}>
-                {source.libraryId} {source.version} · {source.dashboardId} {source.dashboardVersion}
-              </MenuItem>
-            ))}
-          </SourceSelector>
-        )}
-        <TitledValue
-          title="Library"
-          value={
-            <TextWithOverflowTooltip
-              typographyComponent="span"
-              tooltipText={[selected.libraryId, selected.version].filter(Boolean).join(' ')}
+      {selected && (
+        <SourceBar>
+          {sources.length > 1 && (
+            <SourceSelector
+              size="small"
+              select
+              label="Source"
+              value={getSourceKey(selected)}
+              onChange={event => {
+                const next = new URLSearchParams(params)
+                next.set('source', event.target.value)
+                setParams(next)
+              }}
             >
-              {selected.version
-                ? (
-                  <Link component={RouterLink} to={getLibraryVersionPath(selected.libraryId, selected.version)}>
-                    {selected.libraryId} {selected.version}
-                  </Link>
-                )
-                : selected.libraryId}
-            </TextWithOverflowTooltip>
-          }
-        />
-        <TitledValue
-          title="Dashboard"
-          value={
-            <TextWithOverflowTooltip
-              typographyComponent="span"
-              tooltipText={[selected.dashboardId, selected.dashboardVersion].filter(Boolean).join(' ')}
-            >
-              <Link component={RouterLink} to={getDashboardPath(selected.dashboardId, selected.dashboardVersion)}>
-                {selected.dashboardId} {selected.dashboardVersion}
-              </Link>
-            </TextWithOverflowTooltip>
-          }
-        />
-        <SourceCountPopover title="Paths" values={selected.paths?.map(path => path.join(' → ')) ?? []} />
-        <SourceCountPopover title="Used by" values={selected.usedBy ?? []} />
-      </SourceBar>
+              {sources.map(source => (
+                <MenuItem key={getSourceKey(source)} value={getSourceKey(source)}>
+                  {source.libraryId} {source.version} · {source.dashboardId} {source.dashboardVersion}
+                </MenuItem>
+              ))}
+            </SourceSelector>
+          )}
+          <TitledValue
+            title="Library"
+            value={
+              <TextWithOverflowTooltip
+                typographyComponent="span"
+                tooltipText={[selected.libraryId, selected.version].filter(Boolean).join(' ')}
+              >
+                {selected.version
+                  ? (
+                    <Link component={RouterLink} to={getLibraryVersionPath(selected.libraryId, selected.version)}>
+                      {selected.libraryId} {selected.version}
+                    </Link>
+                  )
+                  : selected.libraryId}
+              </TextWithOverflowTooltip>
+            }
+          />
+          <TitledValue
+            title="Dashboard"
+            value={
+              <TextWithOverflowTooltip
+                typographyComponent="span"
+                tooltipText={[selected.dashboardId, selected.dashboardVersion].filter(Boolean).join(' ')}
+              >
+                <Link component={RouterLink} to={getDashboardPath(selected.dashboardId, selected.dashboardVersion)}>
+                  {selected.dashboardId} {selected.dashboardVersion}
+                </Link>
+              </TextWithOverflowTooltip>
+            }
+          />
+          <SourceCountPopover title="Paths" values={selected.paths?.map(path => path.join(' → ')) ?? []} />
+          <SourceCountPopover title="Used by" values={selected.usedBy ?? []} />
+        </SourceBar>
+      )}
       <PreviewContent>
         <JavaClassPreviewContent
           data={data}
           error={null}
-          isLoading={false}
+          isLoading={isInitialLoading}
           className={classId}
           javaClass={undefined}
           maxWidthHeaderToolbar={maxWidthHeaderToolbar}

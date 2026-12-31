@@ -28,7 +28,6 @@ type DashboardMutationsResult = {
   remove: (onSuccess?: () => void) => void
   clearError: () => void
   isLoading: boolean
-  deleted: boolean
   error: Error | null
 }
 
@@ -104,7 +103,6 @@ export function useDashboardMutations(
       deletion.reset()
     },
     isLoading: update.isLoading || deletion.isLoading,
-    deleted: deletion.isSuccess,
     error: deletion.error ?? update.error,
   }
 }

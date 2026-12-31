@@ -7,7 +7,7 @@ import { getDashboardChanges, getDashboardChangesPage, getDashboardSummary } fro
 jest.mock('@portal/utils/requests', () => ({ LIBRARIES_API_BASE_PATH: '/api/v1', portalRequestJson: jest.fn() }))
 const request = jest.mocked(portalRequestJson)
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => request.mockReset())
 
 // Only missing content means there is no comparison.
 test('keeps a missing comparison separate from an unavailable revision', async () => {
@@ -25,7 +25,7 @@ test('reads all pages of changes for one class', async () => {
       changes: [{ libraryId: 'b' }],
     },
   )
-  expect(await getDashboardChanges('d', 'v@1', 'changes', 'A+B')).toHaveLength(101)
+  expect(await getDashboardChanges('d', 'v@1', 'A+B')).toHaveLength(101)
   expect(request.mock.calls.at(-1)?.[0]).toBe('/dashboards/d/versions/v%401/classes/A%2BB/changes?limit=100&page=1')
 })
 
@@ -55,9 +55,4 @@ test.each(['classes', 'references'] as const)('propagates an unavailable revisio
   const error = new HttpError('Unavailable revision', '3410', 404)
   request.mockRejectedValueOnce(error)
   await expect(getDashboardChangesPage('d', 'v@1', key, 1)).rejects.toBe(error)
-})
-
-test('rejects a class changes request without a class ID', async () => {
-  await expect(getDashboardChanges('d', 'v@1', 'changes')).rejects.toThrow('class ID')
-  expect(request).not.toHaveBeenCalled()
 })

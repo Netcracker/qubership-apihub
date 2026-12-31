@@ -49,9 +49,7 @@ export const DashboardClasses: FC = () => {
           }
         />
       </FilterBar>
-      {classId
-        ? <DashboardClassPage classId={classId} usedOnly={usedOnly} standalone />
-        : <Inventory usedOnly={usedOnly} />}
+      {classId ? <DashboardClassPage classId={classId} usedOnly={usedOnly} /> : <Inventory usedOnly={usedOnly} />}
     </InventoryLayout>
   )
 }
@@ -59,6 +57,8 @@ DashboardClasses.displayName = 'DashboardClasses'
 
 const Inventory: FC<{ usedOnly: boolean }> = ({ usedOnly }) => {
   const { dashboardId, version } = useOutletContext<DashboardVersionDto>()
+  const [params] = useSearchParams()
+  const source = params.get('source')
   const { data: dashboard } = useDashboard(dashboardId)
   useDocumentTitle(['Classes', version, dashboard?.name ?? dashboardId])
   const { data, error, isLoading, isFetching, retry, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -75,8 +75,9 @@ const Inventory: FC<{ usedOnly: boolean }> = ({ usedOnly }) => {
     [togglePreviewSize],
   )
   const prepareLinkFn = useCallback(
-    (item: LibraryClassListItem) => parsePath(getDashboardClassPath(dashboardId, version, item.className, usedOnly)),
-    [dashboardId, version, usedOnly],
+    (item: LibraryClassListItem) =>
+      parsePath(getDashboardClassPath(dashboardId, version, item.className, usedOnly, source)),
+    [dashboardId, version, usedOnly, source],
   )
   const renderPreview = useCallback(
     (name: string) => <DashboardClassPreview classId={name} usedOnly={usedOnly} maxWidthHeaderToolbar={previewSize} />,

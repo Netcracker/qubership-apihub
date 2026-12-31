@@ -1,6 +1,19 @@
-import { getDashboardPath, getDashboardSettingsPath, parseDashboardVersion } from './dashboardPaths'
+import { getDashboardClassPath, getDashboardPath, getDashboardSettingsPath, parseDashboardVersion } from './dashboardPaths'
 
 beforeEach(() => jest.clearAllMocks())
+
+test('encodes the selected source in a dashboard class link', () => {
+  const source = '["d","v@1",null,"lib","2.0",null]'
+  expect(getDashboardClassPath('d', 'v@1', 'example.Foo', true, source)).toBe(
+    `/portal/library-dashboards/d/versions/v%401/classes/example.Foo?usedOnly=true&source=${encodeURIComponent(source)}`,
+  )
+})
+
+test.each([undefined, null, ''])('omits the source parameter when the source is %j', source => {
+  expect(getDashboardClassPath('d', 'v@1', 'example.Foo', false, source)).toBe(
+    '/portal/library-dashboards/d/versions/v%401/classes/example.Foo?usedOnly=false',
+  )
+})
 
 // The server resolves bare names and returns exact pins.
 test('keeps the returned pin intact and encodes each segment once', () => {
