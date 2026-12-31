@@ -21,6 +21,7 @@ import {
   type PublishStatus,
   RUNNING_PUBLISH_STATUS,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
+import { initWorkerAuthentication } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { getSystemInfo } from '@netcracker/qubership-apihub-ui-shared/utils/system-info'
 import { expose } from 'comlink'
 import { getSpecBlob } from '../../useSpecRaw'
@@ -29,7 +30,7 @@ import { getSpecBlob } from '../../useSpecRaw'
 For using worker in proxy mode you need to change common apihub-shared import
 to specific directory ('@netcracker/qubership-apihub-ui-shared/utils' for example)
 */
-export type PublishServiceOptions = {
+type PublishServiceOptions = {
   agentId: AgentKey
   namespaceKey: NamespaceKey
   workspaceKey: WorkspaceKey
@@ -38,6 +39,7 @@ export type PublishServiceOptions = {
 }
 
 export type PackageVersionBuilderWorker = {
+  init: typeof initWorkerAuthentication
   publishService: (options: PublishServiceOptions) => Promise<PublishDetails>
 }
 
@@ -51,6 +53,7 @@ async function getValidationLevel(): Promise<VersionValidationLevel> {
 }
 
 const worker: PackageVersionBuilderWorker = {
+  init: initWorkerAuthentication,
   publishService: async ({ agentId, namespaceKey, workspaceKey, serviceConfig, builderId }) => {
     const abortController = new AbortController()
     const intervalId = setInterval(() => {

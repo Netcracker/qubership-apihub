@@ -32,7 +32,7 @@ export const ErrorPage: FC<ErrorPageProps> = memo<ErrorPageProps>(({
       <Box sx={{
         height: '100%',
         backgroundColor: '#FFFFFF',
-        borderRadius: '10px 10px 0 0',
+        borderRadius: '10px',
         boxShadow: DEFAULT_PAPER_SHADOW,
       }}>
         <Placeholder

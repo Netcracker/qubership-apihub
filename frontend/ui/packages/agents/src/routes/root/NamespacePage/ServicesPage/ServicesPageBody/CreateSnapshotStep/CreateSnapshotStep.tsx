@@ -1,325 +1,279 @@
-import type { FC } from 'react'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { Autocomplete, Box, Button, TextField, Typography } from '@mui/material'
-import type { Control, FieldErrors } from 'react-hook-form'
-import { Controller, useForm } from 'react-hook-form'
-import { LoadingButton } from '@mui/lab'
-import type { CreateSnapshot } from './useCreateSnapshot'
-import { useCreateSnapshot } from './useCreateSnapshot'
-import { useCreateSnapshotStepStatus } from './useCreateSnapshotStepStatus'
-import { CreateSnapshotStepTable } from './CreateSnapshotStepTable'
-import { useSetSnapshotTableSelectable, useSnapshotTableSelectable } from '../../SnapshotTableProvider'
-import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
-import type { BaselineOptions } from '../../../baselineOptions'
-import { useBaselineOptions } from '../../../useBaselineOptions'
-import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
-import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
-import { VersionErrorFormMessage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorFormMessage'
-import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
-import { VersionFieldErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionFieldErrorIndicator'
-import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
-import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
-import { useVersionProblemDetails } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/useVersionProblemDetails'
-import { VERSION_PROBLEM_DIALOG_SURFACE } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/versionProblemDetails'
-import type { IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { useCreateSnapshotPublicationOptions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
+import { Button } from '@mui/material'
 import {
-  ERROR_STEP_STATUS,
-  INITIAL_STEP_STATUS,
-  RUNNING_STEP_STATUS,
-  SUCCESS_STEP_STATUS,
-  useCreateSnapshotStep,
-  usePromoteVersionStep,
-  useValidationResultsStep,
-} from '../../ServicesPageProvider/ServicesStepsProvider'
-import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
+  type FC,
+  type FormEvent,
+  memo,
+  type SyntheticEvent,
+  useCallback,
+  useId,
+  useMemo,
+} from 'react'
+
+import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
+import { TryAgainButton } from '@netcracker/qubership-apihub-ui-shared/components/Buttons/TryAgainButton'
+import { ErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/ErrorIndicator'
+import { VersionFieldErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionFieldErrorIndicator'
+import { OutlinedTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/OutlinedTextField'
+import { InfoHint } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
+import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
+import { FAILED_PLACEHOLDER_VARIANT, Placeholder } from '@netcracker/qubership-apihub-ui-shared/components/Placeholder'
+import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
 import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import { checkVersionRestrictedSymbols } from '@netcracker/qubership-apihub-ui-shared/utils/validations'
+import type { VersionProblemDetails } from '@netcracker/qubership-apihub-ui-shared/hooks/versions/versionProblemDetails'
+import { isNotEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
+
+import type { VersionKey } from '@agents/entities/keys'
+import { getPreviousVersionOptionLabel } from '@agents/entities/snapshots'
+import { useVersionOptions } from '../../../AutomationPage/useVersionOptions'
+import { BaselineVersionOptionItem } from '../../../BaselineVersionOptionItem'
+import {
+  useCreateSnapshotFormData,
+  useSnapshotPublications,
+} from '../../ServicesPageProvider/CreateSnapshotStateProvider'
+import { CHECK_AGENT_ACCESS_LINE } from '../messages'
+import { useIsPromoteVersionStepRunning } from '../PromoteVersionStep/usePromoteVersionStepStatus'
+import { StepToolbar, StepToolbarFields, StepToolbarSearch } from '../StepToolbar'
+import { CreateSnapshotStepSections } from './CreateSnapshotStepSections'
+import { getSnapshotVersionError, splitByBaselineVersion } from './snapshotForm'
+import { getServicesOutsideSnapshots } from './snapshotPublications'
+import { useCreateSnapshot } from './useCreateSnapshot'
+import { useIsCreateSnapshotStepRunning } from './useCreateSnapshotStepStatus'
+import { useSnapshotBaseline } from './useSnapshotBaseline'
+
+const BASELINE_VERSION_TOOLTIP =
+  'Released baseline version to compare against when publishing the selected services in this snapshot.'
+const SNAPSHOT_CREATION_FAILED_TITLE = 'Snapshot creation failed'
+const SNAPSHOT_CREATION_FAILED_MESSAGE = `The snapshot could not be started.\n${CHECK_AGENT_ACCESS_LINE}`
 
 export const CreateSnapshotStep: FC = memo(() => {
-  const [createSnapshot, isLoading] = useCreateSnapshot()
-  const [
-    control,
-    nameOptions,
-    baselineOptions,
-    onSubmit,
-    onReset,
-    isCreateSnapshotRunning,
-    isCreateSnapshotSuccess,
-    isCreateSnapshotAvailable,
-    isCreateSnapshotFinished,
-    baseline,
-    formErrors,
-  ] = useToolbarData(createSnapshot)
-
-  const baselineFlags = baselineOptions.flagsByVersionKey.get(baseline)
-  const baselineProblem = useVersionProblemDetails({
-    versionKey: baseline,
-    hasErrors: baselineFlags?.hasErrors,
-    changelogHasErrors: baselineFlags?.changelogHasErrors,
-    apiProcessorVersion: baselineFlags?.apiProcessorVersion,
-    surface: VERSION_PROBLEM_DIALOG_SURFACE.PUBLISH_PREVIOUS_VERSION,
-    app: agent,
+  const {
+    createSnapshotFormData: { name, baseline, serviceKeys, searchValue },
+    isCreateSnapshotFormDataEmpty,
+    setCreateSnapshotFormData,
+  } = useCreateSnapshotFormData()
+  const {
+    snapshotPublications,
+    isSnapshotCreationFailed,
+    addSnapshotPublication,
+    setSnapshotCreationFailed,
+    resetSnapshotPublications,
+  } = useSnapshotPublications()
+  const createSnapshot = useCreateSnapshot({
+    onCreated: snapshotPublication => {
+      addSnapshotPublication(snapshotPublication)
+      // The next snapshot starts from empty fields; the search stays
+      setCreateSnapshotFormData(formData => ({ ...formData, name: '', baseline: '', serviceKeys: [] }))
+    },
+    onFailed: setSnapshotCreationFailed,
   })
+  const isRunning = useIsCreateSnapshotStepRunning()
+  const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
+  const snapshotNameOptions = useVersionOptions()
+  const formId = useId()
+  const baselineHintId = useId()
 
-  const isTableSelectable = useSnapshotTableSelectable()
-  const setIsTableSelectable = useSetSnapshotTableSelectable()
+  // `serviceKeys` stays the same while "Snapshot Version" is empty, unlike `selectedServiceKeys`, so the errors of
+  // "Baseline Version" do not change while the user edits the name
+  const { services, areServicesLoading, options, problem } = useSnapshotBaseline(baseline, serviceKeys)
 
-  useEffect(() => {
-    setIsTableSelectable(!isCreateSnapshotRunning && !isCreateSnapshotFinished)
-  }, [isCreateSnapshotFinished, isCreateSnapshotRunning, setIsTableSelectable])
+  const createdSnapshotVersions = snapshotPublications.map(({ name }) => name)
+  const nameError = getSnapshotVersionError(name, baseline, createdSnapshotVersions)
+  const canSplitByBaselineVersion = name !== '' && baseline !== ''
 
-  const [searchValue, setSearchValue] = useState('')
+  const servicesOutsideSnapshots = useMemo(
+    () => getServicesOutsideSnapshots(services, snapshotPublications),
+    [services, snapshotPublications],
+  )
+  const baselineVersionSplit = useMemo(
+    () => (canSplitByBaselineVersion ? splitByBaselineVersion(servicesOutsideSnapshots, baseline) : undefined),
+    [canSplitByBaselineVersion, baseline, servicesOutsideSnapshots],
+  )
+  // A selected service that left "Matching Baseline Version" keeps its key in the form data and is not sent
+  const selectedServiceKeys = useMemo(() => {
+    if (!baselineVersionSplit) {
+      return []
+    }
+    const matchingServiceKeys = new Set(baselineVersionSplit.matching.map(({ key }) => key))
+    return serviceKeys.filter(key => matchingServiceKeys.has(key))
+  }, [serviceKeys, baselineVersionSplit])
+
+  const isCreateSnapshotEnabled = baselineVersionSplit !== undefined &&
+    nameError === undefined &&
+    !problem.isBlocking &&
+    isNotEmpty(selectedServiceKeys) &&
+    !isRunning
+
+  // The reset clears the promoted versions too, and the outcome of a running promotion would then show nowhere
+  const isEitherStepRunning = isRunning || isPromoteVersionStepRunning
+  const isResetEnabled = (isNotEmpty(snapshotPublications) || !isCreateSnapshotFormDataEmpty) &&
+    !isEitherStepRunning
+
+  const handleNameInputChange = (_: SyntheticEvent, value: string): void =>
+    setCreateSnapshotFormData(formData => ({ ...formData, name: value }))
+
+  const handleBaselineChange = (_: SyntheticEvent, value: VersionKey | null): void =>
+    setCreateSnapshotFormData(formData => ({ ...formData, baseline: value ?? '' }))
+
+  // The sections are memoized, so the handler keeps its identity
+  const handleSelect = useCallback(
+    (selected: ServiceKey[]) => setCreateSnapshotFormData(formData => ({ ...formData, serviceKeys: selected })),
+    [setCreateSnapshotFormData],
+  )
+
+  const handleSearchValueChange = (value: string): void =>
+    setCreateSnapshotFormData(formData => ({ ...formData, searchValue: value }))
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    createSnapshot({ name: name, baseline: baseline, serviceKeys: selectedServiceKeys })
+  }
+
+  if (isSnapshotCreationFailed) {
+    return (
+      <Placeholder
+        variant={FAILED_PLACEHOLDER_VARIANT}
+        title={SNAPSHOT_CREATION_FAILED_TITLE}
+        message={SNAPSHOT_CREATION_FAILED_MESSAGE}
+        action={
+          <TryAgainButton
+            disabled={isEitherStepRunning}
+            onClick={resetSnapshotPublications}
+            data-testid="RetrySnapshotCreationButton"
+          />
+        }
+        data-testid="SnapshotCreationFailedState"
+      />
+    )
+  }
 
   return (
-    <Box
-      height="100%"
-      component="form"
-      onSubmit={onSubmit}
-    >
-      <Box
-        sx={{
-          gap: 2,
-          alignItems: 'top',
-          display: 'grid',
-          gridTemplateRows: 'max-content',
-          gridTemplateColumns: '200px 200px 280px 1fr',
-        }}
-      >
-        <Controller
-          name="name"
-          control={control}
-          rules={{
-            validate: {
-              restrictedSymbols: checkVersionRestrictedSymbols,
-              notEqualToBaseline: (snapshotName) => snapshotName !== baseline || 'Snapshot name must not be the same as baseline',
-            },
-          }}
-          render={({ field: { value, onChange } }) => (
-            <Autocomplete
-              data-testid="SnapshotNameAutocomplete"
-              disabled={isCreateSnapshotRunning || isCreateSnapshotFinished}
-              freeSolo
-              value={value}
-              options={nameOptions}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  required
-                  label="Snapshot Name"
-                  variant="outlined"
-                  onChange={onChange}
-                />
-              )}
-              onChange={(_, value) => onChange(value)}
-            />
-          )}
-        />
-
-        <Controller
-          name="baseline"
-          control={control}
-          render={({ field: { value, onChange } }) => (
-            <VersionSelectorAutocomplete
-              data-testid="BaselineAutocomplete"
-              disabled={isCreateSnapshotRunning || isCreateSnapshotFinished}
-              freeSolo
-              value={value}
-              options={baselineOptions.versionKeys}
-              inputIndicator={baselineProblem.hasProblems && (
-                <VersionFieldErrorIndicator problem={baselineProblem}/>
-              )}
-              renderOption={(props, versionKey) => {
-                const flags = baselineOptions.flagsByVersionKey.get(versionKey)
-                return (
-                  <OptionItem
-                    key={versionKey}
-                    props={props}
-                    title={versionKey}
-                    indicator={flags && (
-                      <VersionErrorIndicator
-                        app={agent}
-                        versionKey={versionKey}
-                        hasErrors={flags.hasErrors}
-                        changelogHasErrors={flags.changelogHasErrors}
-                        apiProcessorVersion={flags.apiProcessorVersion}
-                        fontSize="extra-small"
-                        showTooltip={false}
-                      />
-                    )}
-                  />
-                )
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  required
-                  label="Baseline (Release Version)"
-                  variant="outlined"
-                  error={baselineProblem.isBlocking}
-                  onChange={onChange}
-                />
-              )}
-              onChange={(_, value) => onChange(value)}
-            />
-          )}
-        />
-
-        <Box sx={{ ml: 'auto', alignSelf: 'center' }}>
-          <Button
-            data-testid="ResetButton"
-            variant="outlined"
-            sx={{ width: 90, mr: 2 }}
-            disabled={isCreateSnapshotRunning}
-            onClick={() => {
-              onReset()
-              setIsTableSelectable(true)
-            }}
-          >
-            Reset
-          </Button>
-
-          <LoadingButton
-            data-testid="CreateSnapshotButton"
-            sx={{ width: 156 }}
-            disabled={!isCreateSnapshotAvailable || isCreateSnapshotSuccess || baselineProblem.isBlocking}
-            variant={isCreateSnapshotSuccess ? 'outlined' : 'contained'}
-            loading={isLoading || isCreateSnapshotRunning}
-            onClick={() => {
-              setIsTableSelectable(false)
-            }}
-            type="submit"
-          >
-            Create Snapshot
-          </LoadingButton>
-        </Box>
-
-        <Box sx={{ alignSelf: 'center', ml: 'auto' }}>
-          <SearchBar
-            value={searchValue}
-            onValueChange={setSearchValue}
+    <>
+      <StepToolbar>
+        <StepToolbarFields id={formId} onSubmit={handleSubmit}>
+          <VersionSelectorAutocomplete
+            data-testid="SnapshotNameAutocomplete"
+            freeSolo
+            disabled={isRunning}
+            // MUI counts an empty string as a value and would show the clear button in an empty field
+            value={name || null}
+            // A free-solo field keeps its text when the value is cleared, so the form data drives the text as well
+            // and a created snapshot empties the field
+            inputValue={name}
+            options={snapshotNameOptions.filter(version => !createdSnapshotVersions.includes(version))}
+            inputIndicator={nameError !== undefined && (
+              <ErrorIndicator hasProblems tooltip={nameError} data-testid="SnapshotNameErrorIndicator" />
+            )}
+            renderOption={(props, snapshotName) => (
+              <OptionItem key={snapshotName} props={props} title={snapshotName} />
+            )}
+            renderInput={(params) => (
+              <OutlinedTextField
+                {...params}
+                required
+                label="Snapshot Version"
+                error={nameError !== undefined}
+              />
+            )}
+            onInputChange={handleNameInputChange}
           />
-        </Box>
-      </Box>
-      <Typography
-        data-testid="SnapshotNameErrorTypography"
-        noWrap
-        variant="subtitle2"
-        color="#FF5260"
-      >
-        {formErrors.name?.message}
-      </Typography>
-      <VersionErrorFormMessage
-        message={baselineProblem.formHelperText}
-        data-testid="BaselineErrorMessage"
-      />
 
-      <Controller
-        name="serviceKeys"
-        control={control}
-        render={({ field: { onChange, value } }) => (
-          <CreateSnapshotStepTable
-            selectable={isTableSelectable}
-            selected={value}
-            onSelect={onChange}
-            searchValue={searchValue}
+          <VersionSelectorAutocomplete
+            data-testid="BaselineAutocomplete"
+            // The info icon stays in the field, so the clear button would make three icons with the magnifier. An
+            // empty field shows no clear button anyway, and a literal `true` would not let the empty field take `null`.
+            disableClearable={baseline !== ''}
+            disabled={isRunning}
+            value={baseline || null}
+            options={options.versionKeys}
+            getOptionLabel={getPreviousVersionOptionLabel}
+            inputIndicator={<BaselineFieldIndicator problem={problem} descriptionId={baselineHintId} />}
+            renderOption={(props, versionKey) => (
+              <BaselineVersionOptionItem
+                key={versionKey}
+                props={props}
+                versionKey={versionKey}
+                flags={options.flagsByVersionKey.get(versionKey)}
+              />
+            )}
+            renderInput={(params) => (
+              <OutlinedTextField
+                {...params}
+                required
+                label="Baseline Version"
+                error={problem.isBlocking}
+                inputProps={{
+                  ...params.inputProps,
+                  'aria-describedby': problem.hasProblems ? undefined : baselineHintId,
+                }}
+              />
+            )}
+            onChange={handleBaselineChange}
           />
-        )}
+        </StepToolbarFields>
+
+        <Button
+          data-testid="ResetButton"
+          disabled={!isResetEnabled}
+          variant="outlined"
+          onClick={resetSnapshotPublications}
+        >
+          Reset
+        </Button>
+
+        <Button
+          data-testid="CreateSnapshotButton"
+          type="submit"
+          form={formId}
+          variant="contained"
+          disabled={!isCreateSnapshotEnabled}
+        >
+          Create Snapshot
+        </Button>
+
+        <StepToolbarSearch>
+          <SearchBar value={searchValue} onValueChange={handleSearchValueChange} />
+        </StepToolbarSearch>
+      </StepToolbar>
+
+      <CreateSnapshotStepSections
+        services={services}
+        servicesOutsideSnapshots={servicesOutsideSnapshots}
+        areServicesLoading={areServicesLoading}
+        baselineVersionSplit={baselineVersionSplit}
+        baselineVersion={baseline}
+        selectable={!isRunning}
+        selected={selectedServiceKeys}
+        onSelect={handleSelect}
+        searchValue={searchValue}
       />
-    </Box>
+    </>
   )
 })
 
-type FormData = {
-  name: string
-  baseline: string
-  serviceKeys: ServiceKey[]
+CreateSnapshotStep.displayName = 'CreateSnapshotStep'
+
+type BaselineFieldIndicatorProps = {
+  problem: VersionProblemDetails
+  descriptionId: string
 }
 
-type NameOptions = string[]
-type OnSubmit = () => void
-type OnReset = () => void
-type IsCreateAvailable = boolean
-type IsCreateFinished = boolean
-
-function useToolbarData(
-  createSnapshot: CreateSnapshot,
-): [
-  Control<FormData>,
-  NameOptions,
-  BaselineOptions,
-  OnSubmit,
-  OnReset,
-  IsLoading,
-  IsSuccess,
-  IsCreateAvailable,
-  IsCreateFinished,
-  FormData['baseline'],
-  FieldErrors<FormData>,
-] {
-  const {
-    createSnapshotPublicationOptions,
-    resetCreateSnapshotPublicationOptions,
-  } = useCreateSnapshotPublicationOptions()
-
-  const defaultValues: FormData = useMemo(() => ({
-    name: createSnapshotPublicationOptions.name,
-    baseline: createSnapshotPublicationOptions.baseline,
-    serviceKeys: createSnapshotPublicationOptions.serviceKeys,
-  }), [createSnapshotPublicationOptions])
-
-  const form = useForm<FormData>({ defaultValues })
-
-  useEffect(() => form.reset(defaultValues), [defaultValues, form])
-
-  const [, setValidationResultsStep] = useValidationResultsStep()
-  const [, setPromoteVersionStep] = usePromoteVersionStep()
-
-  const onSubmit = useMemo(
-    () => form.handleSubmit(publishOptions => {
-      setValidationResultsStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS }))
-      setPromoteVersionStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS }))
-      createSnapshot(publishOptions)
-    }),
-    [form, createSnapshot, setPromoteVersionStep, setValidationResultsStep],
+// The error indicator takes the place of the info icon, so the text of the field keeps its width
+const BaselineFieldIndicator: FC<BaselineFieldIndicatorProps> = memo<BaselineFieldIndicatorProps>(({
+  problem,
+  descriptionId,
+}) => {
+  // Every problem of a baseline version blocks it, so the tooltip asks for another version whatever the problem is
+  if (problem.hasProblems) {
+    return <VersionFieldErrorIndicator problem={problem} tooltip={problem.formHelperText} />
+  }
+  return (
+    <InfoHint
+      alwaysVisible
+      tooltip={BASELINE_VERSION_TOOLTIP}
+      descriptionId={descriptionId}
+      data-testid="BaselineInfoHint"
+    />
   )
+})
 
-  const versionOptions = useVersionOptions()
-
-  const { name, baseline, serviceKeys } = form.watch()
-  const baselineOptions = useBaselineOptions({
-    selectedServiceKeys: isNotEmpty(serviceKeys) ? serviceKeys : undefined,
-    withDefaultOption: true,
-  })
-
-  const [, setCreateSnapshotStep] = useCreateSnapshotStep()
-  const status = useCreateSnapshotStepStatus()
-  useEffect(() => setCreateSnapshotStep(prevState => ({ ...prevState, status })), [setCreateSnapshotStep, status])
-
-  const onReset = useCallback(() => {
-    form.reset({
-      name: '',
-      baseline: '',
-      serviceKeys: [],
-    })
-    resetCreateSnapshotPublicationOptions()
-    setValidationResultsStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS }))
-    setPromoteVersionStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS }))
-  }, [form, resetCreateSnapshotPublicationOptions, setPromoteVersionStep, setValidationResultsStep])
-
-  const isCreateSnapshotAvailable = !!name && !!baseline && isNotEmpty(serviceKeys)
-
-  return [
-    form.control,
-    versionOptions,
-    baselineOptions,
-    onSubmit,
-    onReset,
-    status === RUNNING_STEP_STATUS,
-    status === SUCCESS_STEP_STATUS,
-    isCreateSnapshotAvailable,
-    status === SUCCESS_STEP_STATUS || status === ERROR_STEP_STATUS,
-    baseline,
-    form.formState.errors,
-  ]
-}
+BaselineFieldIndicator.displayName = 'BaselineFieldIndicator'

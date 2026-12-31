@@ -1,100 +1,35 @@
 import Box from '@mui/material/Box'
+import { styled, type SxProps } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
-import type { SxProps } from '@mui/system/styleFunctionSx'
-import type { FC, PropsWithChildren, ReactNode } from 'react'
-import { memo, useMemo } from 'react'
+import { type FC, memo, type PropsWithChildren, type ReactNode } from 'react'
+
 import type { TestableProps } from '../Testable'
 import everythingOkSvg from './everything-ok.svg'
+import failedSvg from './failed.svg'
 import noDataSvg from './no-data.svg'
 import nothingFoundSvg from './nothing-found.svg'
 import robotPlaceholderSvg from './robot.svg'
-
-export type PlaceholderProps = PropsWithChildren<{
-  invisible: boolean
-  area: PlaceholderArea
-  message: string | ReactNode
-  variant?: PlaceholderVariant
-  sx?: SxProps
-}> & TestableProps
-
-export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
-  invisible,
-  variant = DATA_RAINY_DAY_PLACEHOLDER_VARIANT,
-  area,
-  message,
-  children,
-  sx,
-  'data-testid': dataTestId,
-}) => {
-  const backgroundImage = useMemo(() => {
-    if (invisible) {
-      return undefined
-    }
-    let url = ''
-    switch (variant) {
-      case DATA_SUNNY_DAY_PLACEHOLDER_VARIANT:
-        url = everythingOkSvg
-        break
-      case DATA_RAINY_DAY_PLACEHOLDER_VARIANT:
-        url = noDataSvg
-        break
-      case SEARCH_RAINY_DAY_PLACEHOLDER_VARIANT:
-        url = nothingFoundSvg
-        break
-      case ROBOT_PLACEHOLDER_VARIANT:
-        url = robotPlaceholderSvg
-        break
-    }
-    return `url('${url}')`
-  }, [invisible, variant])
-
-  if (invisible) {
-    return (
-      <>{children}</>
-    )
-  }
-
-  return (
-    <Box height="100%" display="flex" flexDirection="column" justifyContent="center" gap={1} data-testid={dataTestId}>
-      {area === CONTENT_PLACEHOLDER_AREA && (
-        <Box
-          sx={{
-            backgroundImage: backgroundImage,
-            backgroundSize: 'cover',
-            backgroundRepeat: 'round',
-            height: 'inherit',
-            maxHeight: '300px',
-            ...sx,
-          }}
-        />
-      )}
-      <Typography
-        component="div"
-        variant="h6"
-        textAlign="center"
-        color="#8F9EB4"
-        display="flex"
-        justifyContent="center"
-      >
-        {message}
-      </Typography>
-    </Box>
-  )
-})
-
-export const NO_SEARCH_RESULTS = 'No search results'
-export const NO_PERMISSION = 'You do not have permission to see this page'
 
 export const SEARCH_RAINY_DAY_PLACEHOLDER_VARIANT = 'search'
 export const DATA_SUNNY_DAY_PLACEHOLDER_VARIANT = 'data-sunny-day'
 export const DATA_RAINY_DAY_PLACEHOLDER_VARIANT = 'data-rainy-day'
 export const ROBOT_PLACEHOLDER_VARIANT = 'robot'
+export const FAILED_PLACEHOLDER_VARIANT = 'failed'
 
 type PlaceholderVariant =
   | typeof SEARCH_RAINY_DAY_PLACEHOLDER_VARIANT
   | typeof DATA_SUNNY_DAY_PLACEHOLDER_VARIANT
   | typeof DATA_RAINY_DAY_PLACEHOLDER_VARIANT
   | typeof ROBOT_PLACEHOLDER_VARIANT
+  | typeof FAILED_PLACEHOLDER_VARIANT
+
+const PLACEHOLDER_VARIANT_TO_PICTURE_MAP: Record<PlaceholderVariant, string> = {
+  [SEARCH_RAINY_DAY_PLACEHOLDER_VARIANT]: nothingFoundSvg,
+  [DATA_SUNNY_DAY_PLACEHOLDER_VARIANT]: everythingOkSvg,
+  [DATA_RAINY_DAY_PLACEHOLDER_VARIANT]: noDataSvg,
+  [ROBOT_PLACEHOLDER_VARIANT]: robotPlaceholderSvg,
+  [FAILED_PLACEHOLDER_VARIANT]: failedSvg,
+}
 
 export const NAVIGATION_PLACEHOLDER_AREA = 'navigation'
 export const CONTENT_PLACEHOLDER_AREA = 'content'
@@ -102,3 +37,122 @@ export const CONTENT_PLACEHOLDER_AREA = 'content'
 type PlaceholderArea =
   | typeof NAVIGATION_PLACEHOLDER_AREA
   | typeof CONTENT_PLACEHOLDER_AREA
+
+export type PlaceholderProps =
+  & PropsWithChildren<{
+    invisible?: boolean
+    area?: PlaceholderArea
+    variant?: PlaceholderVariant
+    /** A `\n` in a string starts a new line. */
+    message: ReactNode
+    /** Styles of the picture. */
+    sx?: SxProps
+  }>
+  & (
+    | {
+      /** A placeholder with a title scrolls when it does not fit its area. */
+      title: string
+      action?: ReactNode
+    }
+    | { title?: never; action?: never }
+  )
+  & TestableProps
+
+export const Placeholder: FC<PlaceholderProps> = memo<PlaceholderProps>(({
+  invisible = false,
+  variant = DATA_RAINY_DAY_PLACEHOLDER_VARIANT,
+  area = CONTENT_PLACEHOLDER_AREA,
+  message,
+  title,
+  action,
+  children,
+  sx,
+  'data-testid': dataTestId,
+}) => {
+  if (invisible) {
+    return (
+      <>{children}</>
+    )
+  }
+
+  const picture = area === CONTENT_PLACEHOLDER_AREA && (
+    <PlaceholderPicture $src={PLACEHOLDER_VARIANT_TO_PICTURE_MAP[variant]} sx={sx}/>
+  )
+
+  if (title !== undefined) {
+    return (
+      <PlaceholderScroll>
+        <PlaceholderColumn data-testid={dataTestId}>
+          {picture}
+          <PlaceholderTitle>{title}</PlaceholderTitle>
+          <PlaceholderDescription>{message}</PlaceholderDescription>
+          {action}
+        </PlaceholderColumn>
+      </PlaceholderScroll>
+    )
+  }
+
+  return (
+    <Box height="100%" display="flex" flexDirection="column" justifyContent="center" gap={1} data-testid={dataTestId}>
+      {picture}
+      <Typography
+        component="div"
+        variant="h6"
+        textAlign="center"
+        color="#8F9EB4"
+        display="flex"
+        justifyContent="center"
+        whiteSpace="pre-line"
+      >
+        {message}
+      </Typography>
+    </Box>
+  )
+})
+
+Placeholder.displayName = 'Placeholder'
+
+const PlaceholderScroll = styled(Box)({
+  height: '100%',
+  overflowY: 'auto',
+})
+
+// A placeholder shorter than its area is centered in it, and a taller one scrolls with a gap below the action
+const PlaceholderColumn = styled(Box)(({ theme }) => ({
+  minHeight: '100%',
+  padding: theme.spacing(3, 0),
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: theme.spacing(1),
+  textAlign: 'center',
+}))
+
+// Takes the height that the rest of the placeholder leaves, up to 300 px. With `round` on both axes, the `cover`
+// size is rescaled to the box, so the SVG draws its whole picture inside it, centered
+const PlaceholderPicture = styled(Box, { shouldForwardProp: prop => prop !== '$src' })<{ $src: string }>(
+  ({ $src }) => ({
+    flexGrow: 1,
+    alignSelf: 'stretch',
+    maxHeight: 300,
+    backgroundImage: `url('${$src}')`,
+    backgroundSize: 'cover',
+    backgroundRepeat: 'round',
+  }),
+)
+
+// The theme has no 20 px medium variant, so the title sets the size and the weight on h5; ErrorPage and
+// PackageRedirectPage set the same size on h5 for their titles
+const PlaceholderTitle = styled(Box)(({ theme }) => ({
+  ...theme.typography.h5,
+  fontSize: 20,
+  fontWeight: 500,
+}))
+
+const PlaceholderDescription = styled(Box)(({ theme }) => ({
+  ...theme.typography.h6,
+  lineHeight: '22px',
+  color: theme.palette.text.secondary,
+  whiteSpace: 'pre-line',
+}))

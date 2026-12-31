@@ -1,6 +1,6 @@
 import { type Page, test as report } from '@playwright/test'
 import type { AgentConfig, PromoteConfig, SnapshotConfig } from '@agent/entities'
-import { BWC_ERRORS_FILTER, NO_BASELINE_FILTER, NO_BWC_ERRORS_FILTER, SUCCESS_STEP_STATUS } from '@agent/entities'
+import { SUCCESS_STEP_STATUS } from '@agent/entities'
 import { AgentPage } from '../AgentPage'
 import { AgentSpecViewPopup } from './ServicesTab/AgentSpecViewPopup'
 import { Autocomplete, Button, Checkbox, Content, SearchBar, Select, Tab } from '@shared/components/base'
@@ -21,16 +21,12 @@ export class AgentServicesTab extends Tab {
   readonly baselineAc = new Autocomplete(this.page.getByTestId('BaselineAutocomplete'), 'Baseline')
   readonly resetBtn = new Button(this.page.getByTestId('ResetButton'), 'Reset')
   readonly createSnapshotBtn = new Button(this.page.getByTestId('CreateSnapshotButton'), 'Create Snapshot')
-  readonly bwcErrorsBtn = new Button(this.page.locator(`button[value="${BWC_ERRORS_FILTER}"]`), 'BWC Errors')
-  readonly noBwcErrorsBtn = new Button(this.page.locator(`button[value="${NO_BWC_ERRORS_FILTER}"]`), 'No BWC Errors')
-  readonly noBaselineBtn = new Button(this.page.locator(`button[value="${NO_BASELINE_FILTER}"]`), 'No Baseline')
+  readonly backwardIncompatibleBtn = new Button(this.page.getByTestId('BwcStatusFilterButton-backward-incompatible'), 'Backward Incompatible')
+  readonly backwardCompatibleBtn = new Button(this.page.getByTestId('BwcStatusFilterButton-backward-compatible'), 'Backward Compatible')
   readonly versionAc = new Autocomplete(this.page.getByTestId('VersionAutocomplete'), 'Version')
-  readonly previousVersionAc = new Autocomplete(this.page.getByTestId('PreviousVersionAutocomplete'), 'Previous Version')
   readonly statusSlt = new Select(this.page.getByTestId('StatusSelect').getByRole('button'), 'Status')
   readonly promoteVersionBtn = new Button(this.page.getByTestId('PromoteVersionButton'), 'Promote Version')
-  readonly rePromoteVersionBtn = new Button(this.page.getByTestId('RePromoteVersionButton'), 'Re-Promote Version')
-  readonly versionFormatError = new Content(this.page.getByTestId('VersionFormatErrorTypography'), 'Version Format Error')
-  readonly onlyAvailableServicesCbx = new Checkbox(this.page.getByTestId('OnlyPromotableCheckbox').getByRole('checkbox'), 'Only available services')
+  readonly notMatchingPromotionVersionSection = new Content(this.page.getByTestId('ServiceSection-not-matching-promotion-version'), 'Not Matching Promotion Version', 'section')
   readonly allServicesCbx = new Checkbox(this.page.getByTestId('HeadCell-selection').getByRole('checkbox'), 'All services')
   readonly specViewPopup = new AgentSpecViewPopup(this.page)
 
@@ -127,6 +123,8 @@ export class AgentServicesTab extends Tab {
       await expect(this.getServiceRow(1)).toBeVisible({ timeout: SNAPSHOT_TIMEOUT })
       await this.fillSnapshotProps(config)
       await this.createSnapshotBtn.click()
+      // The status can still be the one of the previous snapshot until the wizard clears the name
+      await expect(this.snapshotNameAc).toBeEmpty({ timeout: SNAPSHOT_TIMEOUT })
       await expect(this.stepper.snapshotIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
     })
   }
@@ -150,6 +148,8 @@ export class AgentServicesTab extends Tab {
     await report.step(`Promote "${config.version}" version with "${config.status}" status`, async () => {
       await this.fillPromoteProps(config)
       await this.promoteVersionBtn.click()
+      // The status can still be the one of the previous promotion until the wizard clears the version
+      await expect(this.versionAc).toBeEmpty({ timeout: SNAPSHOT_TIMEOUT })
       await expect(this.stepper.promoteIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
     })
   }
@@ -164,17 +164,9 @@ export class AgentServicesTab extends Tab {
     })
   }
 
-  async gotoValidationStep(snapshot: SnapshotConfig, config?: AgentConfig): Promise<void> {
+  async gotoPromoteStep(snapshot: SnapshotConfig, config?: AgentConfig): Promise<void> {
     await this.gotoSnapshotStep(config)
     await this.createSnapshot(snapshot)
-    await report.step('Navigate to the \'Validation Results\' step', async () => {
-      await this.stepper.nextBtn.click()
-      await expect(this.noBwcErrorsBtn).toBeVisible()
-    })
-  }
-
-  async gotoPromoteStep(snapshot: SnapshotConfig, config?: AgentConfig): Promise<void> {
-    await this.gotoValidationStep(snapshot, config)
     await report.step('Navigate to the \'Promote Version\' step', async () => {
       await this.stepper.nextBtn.click()
       await expect(this.promoteVersionBtn).toBeVisible()
@@ -187,8 +179,6 @@ export class AgentServicesTab extends Tab {
       await this.stepper.nextBtn.click()
       await expect(this.createSnapshotBtn).toBeVisible()
       await this.createSnapshot(snapshot)
-      await this.stepper.nextBtn.click()
-      await expect(this.noBwcErrorsBtn).toBeVisible()
       await this.stepper.nextBtn.click()
       await expect(this.promoteVersionBtn).toBeVisible()
       await expect(this.getServiceRow(1)).toBeVisible()

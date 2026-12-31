@@ -23,20 +23,17 @@ import {
   setPublicationDetails,
   startPackageVersionPublication,
 } from '@netcracker/qubership-apihub-ui-shared/utils/packages-builder'
-import { isInWebWorker } from '@netcracker/qubership-apihub-ui-shared/utils/security'
+import { initWorkerAuthentication } from '@netcracker/qubership-apihub-ui-shared/utils/security'
 import { expose, transferHandlers } from 'comlink'
 import { v4 as uuidv4 } from 'uuid'
 import type { BuilderOptions } from './package-version-builder'
 import type { PublishOptions } from './usePublishPackageVersion'
-import { systemConfiguration } from '@netcracker/qubership-apihub-ui-shared/hooks/authorization/useSystemConfiguration'
 import { getSystemInfo } from '@netcracker/qubership-apihub-ui-shared/utils/system-info'
 
 /*
 For using worker in proxy mode you need to change common apihub-shared import
 to specific directory ('@netcracker/qubership-apihub-ui-shared/utils' for example)
 */
-
-export type Filename = string
 
 function toFileSourceMap(files: File[]): FileSourceMap {
   const fileSources: FileSourceMap = {}
@@ -50,7 +47,7 @@ export type PackageVersionBuilderWorker = {
   buildChangelogPackage: (options: BuilderOptions) => Promise<[VersionsComparison[], Blob]>
   buildGroupChangelogPackage: (options: BuilderOptions) => Promise<[VersionsComparison[], Blob]>
   publishPackage: (options: PublishOptions) => Promise<PublishDetails>
-  init: (lastIdentityProviderId: string | null) => Promise<void>
+  init: typeof initWorkerAuthentication
 }
 
 async function getValidationLevel(): Promise<VersionValidationLevel> {
@@ -74,12 +71,7 @@ async function createCommonResolvers(): Promise<BuilderResolvers> {
 }
 
 const worker: PackageVersionBuilderWorker = {
-  init: async (lastIdentityProviderId) => {
-    if (isInWebWorker(self)) {
-      self.systemConfigurationDto = await systemConfiguration()
-      self.lastIdentityProviderId = lastIdentityProviderId
-    }
-  },
+  init: initWorkerAuthentication,
   buildChangelogPackage: async ({ packageKey, versionKey, previousPackageKey, previousVersionKey }) => {
     const builder = new PackageVersionBuilder(
       {

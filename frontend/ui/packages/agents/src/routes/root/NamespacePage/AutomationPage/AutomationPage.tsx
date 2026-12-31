@@ -25,13 +25,13 @@ import timezone from 'dayjs/plugin/timezone'
 import { LoadingButton } from '@mui/lab'
 import { EmailNotificationList } from './EmailNotificationList'
 import type { BaselineOptions } from '../baselineOptions'
+import { BaselineVersionOptionItem } from '../BaselineVersionOptionItem'
 import { useBaselineOptions } from '../useBaselineOptions'
 import { useVersionOptions } from './useVersionOptions'
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { RadioCustom } from '@netcracker/qubership-apihub-ui-shared/components/RadioCustom'
 import { VersionSelectorAutocomplete } from '@netcracker/qubership-apihub-ui-shared/components/Autocompletes/VersionSelectorAutocomplete'
 import { VersionErrorFormMessage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorFormMessage'
-import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
 import { VersionFieldErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionFieldErrorIndicator'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
 import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
@@ -82,9 +82,10 @@ export const AutomationPage: FC = memo(() => {
     (formChanges.previousVersionKey || formChanges.versionKey || formChanges.discoveryTime || formChanges.emailNotificationsEnabled || formChanges.emailNotificationList)
 
   return (
-    <Box component="form" overflow="auto" onSubmit={onSubmit}>
+    <Box component="form" height="100%" onSubmit={onSubmit}>
       <BodyCard
         header="Automation"
+        overrideBodySx={{ overflow: 'auto' }}
         action={
           <Box display="flex" gap={2} mr={1} mt={0.5} alignItems="center">
             <LoadingButton
@@ -139,6 +140,9 @@ export const AutomationPage: FC = memo(() => {
                     disabled={isFormDisabled}
                     value={value}
                     options={versionOptions}
+                    renderOption={(props, snapshotName) => (
+                      <OptionItem key={snapshotName} props={props} title={snapshotName}/>
+                    )}
                     renderInput={(params) => <TextField
                       {...params}
                       onChange={onChange}
@@ -161,27 +165,14 @@ export const AutomationPage: FC = memo(() => {
                     inputIndicator={previousVersionProblem.hasProblems && (
                       <VersionFieldErrorIndicator problem={previousVersionProblem}/>
                     )}
-                    renderOption={(props, versionKey) => {
-                      const flags = previousVersionOptions.flagsByVersionKey.get(versionKey)
-                      return (
-                        <OptionItem
-                          key={versionKey}
-                          props={props}
-                          title={versionKey}
-                          indicator={flags && (
-                            <VersionErrorIndicator
-                              app={agent}
-                              versionKey={versionKey}
-                              hasErrors={flags.hasErrors}
-                              changelogHasErrors={flags.changelogHasErrors}
-                              apiProcessorVersion={flags.apiProcessorVersion}
-                              fontSize="extra-small"
-                              showTooltip={false}
-                            />
-                          )}
-                        />
-                      )
-                    }}
+                    renderOption={(props, versionKey) => (
+                      <BaselineVersionOptionItem
+                        key={versionKey}
+                        props={props}
+                        versionKey={versionKey}
+                        flags={previousVersionOptions.flagsByVersionKey.get(versionKey)}
+                      />
+                    )}
                     renderInput={(params) => <TextField
                       {...params}
                       onChange={onChange}

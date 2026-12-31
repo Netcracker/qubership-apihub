@@ -23,6 +23,18 @@ export class BasePage {
     })
   }
 
+  async goBack(): Promise<void> {
+    await report.step('Go back in the browser history', async () => {
+      await this.page.goBack()
+    })
+  }
+
+  async goForward(): Promise<void> {
+    await report.step('Go forward in the browser history', async () => {
+      await this.page.goForward()
+    })
+  }
+
   async close(options?: CloseOptions): Promise<void> {
     await report.step('Close Page', async () => {
       await this.page.close(options)

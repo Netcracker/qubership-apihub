@@ -14,59 +14,49 @@ export const SNAPSHOT_NO_CHANGES = {
   services: [TEST_SERVICE],
 }
 
-// For Validation step
-export const SNAPSHOT_VLD_NO_BASELINE = {
+// For Promote step
+export const SNAPSHOT_PRM_NO_BASELINE = {
   ...SNAPSHOT_NO_BASELINE,
-  name: 'snp-vld-no-baseline',
+  name: 'snp-prm-no-baseline',
 }
-export const SNAPSHOT_VLD_NO_CHANGES = {
-  ...SNAPSHOT_NO_CHANGES,
-  name: 'snp-vld-no-changes',
+export const SNAPSHOT_PRM_NO_BASELINE_SERVICE_2 = {
+  name: 'snp-prm-no-baseline-service2',
+  services: [TEST_SERVICE2],
+  baseline: NO_PREVIOUS_VERSION_OPTION,
 }
-export const SNAPSHOT_VLD_NON_BRAKING = {
-  name: 'snp-vld-non-breaking-changes',
-  services: [TEST_SERVICE],
-  baseline: V_A_NON_BREAKING.version,
-}
-export const SNAPSHOT_VLD_MULTI_CHANGES = {
-  name: 'snp-vld-multi-changes',
-  services: [TEST_SERVICE],
-  baseline: V_A_MULTI_CHANGES.version,
-}
-export const SNAPSHOT_VLD_NO_CHANGES_ALL_SERVICES = {
-  name: 'snp-vld-no-changes-all-services',
-  baseline: V_A_NO_CHANGES.version,
-  allServices: true,
-}
-export const SNAPSHOT_VLD_TWO_SERVICES = {
-  name: 'snp-vld-two-services',
+export const SNAPSHOT_PRM_TWO_SERVICES = {
+  name: 'snp-prm-two-services',
   services: [TEST_SERVICE, TEST_SERVICE2],
   baseline: NO_PREVIOUS_VERSION_OPTION,
 }
-export const SNAPSHOT_VLD_ANNOTUNCLAS_CHANGES = {
-  name: 'snp-vld-annotunclas-changes',
-  services: [TEST_SERVICE],
-  baseline: V_A_ANNOTUNCLAS.version,
+export const SNAPSHOT_PRM_NO_CHANGES = {
+  ...SNAPSHOT_NO_CHANGES,
+  name: 'snp-prm-no-changes',
 }
-
-// For Promote step
+export const SNAPSHOT_PRM_NON_BREAKING = {
+  name: 'snp-prm-non-breaking-changes',
+  services: [TEST_SERVICE],
+  baseline: V_A_NON_BREAKING.version,
+}
+export const SNAPSHOT_PRM_MULTI_CHANGES = {
+  name: 'snp-prm-multi-changes',
+  services: [TEST_SERVICE],
+  baseline: V_A_MULTI_CHANGES.version,
+}
 export const SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES = {
   name: 'snp-prm-multi-changes-all-services',
   baseline: V_A_MULTI_CHANGES.version,
   allServices: true,
 }
-export const SNAPSHOT_PRM_NO_BASELINE = {
-  ...SNAPSHOT_NO_BASELINE,
-  name: 'snp-prm-no-baseline',
-}
-export const SNAPSHOT_PRM_TWO_SERVICES = {
-  ...SNAPSHOT_VLD_TWO_SERVICES,
-  name: 'snp-prm-two-services',
+export const SNAPSHOT_PRM_ANNOTUNCLAS_CHANGES = {
+  name: 'snp-prm-annotunclas-changes',
+  services: [TEST_SERVICE],
+  baseline: V_A_ANNOTUNCLAS.version,
 }
 
 // For History tab
 export const SNAPSHOT_HIS_MULTI_CHANGES = {
-  ...SNAPSHOT_VLD_MULTI_CHANGES,
+  ...SNAPSHOT_PRM_MULTI_CHANGES,
   name: 'snp-his-multi-changes',
 }
 

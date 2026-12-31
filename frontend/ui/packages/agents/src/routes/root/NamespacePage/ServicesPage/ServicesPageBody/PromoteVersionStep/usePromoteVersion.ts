@@ -1,64 +1,93 @@
-import { useMutation } from '@tanstack/react-query'
-import { useParams } from 'react-router'
-import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { usePromoteVersionPublicationOptions } from '../../ServicesPageProvider/ServicesPublicationOptionsProvider'
-import { publishSnapshot } from '@agents/entities/snapshots'
-import type { PublishConfig } from '@agents/entities/publish-config'
-import { toPublishConfig } from '@agents/entities/publish-config'
-import type { ServiceKey, VersionKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
-import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
-import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
-import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
+import { type MutationKey, useIsMutating, useMutation, type UseMutationOptions } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
+
+import type { ServiceKey } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
+import type { VersionStatus } from '@netcracker/qubership-apihub-ui-shared/entities/version-status'
 import {
   useGetAgentPrefix,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
-export function usePromoteVersion(): [PromoteVersion, IsLoading, IsSuccess, IsError, Error | null] {
-  const { agentId, namespaceKey } = useParams()
-  const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
-  const { setPromotePublicationOptions } = usePromoteVersionPublicationOptions()
+import type { VersionKey } from '@agents/entities/keys'
+import { toPublishConfig } from '@agents/entities/publish-config'
+import { publishSnapshot } from '@agents/entities/snapshots'
+import type { PromotedVersion } from '../../ServicesPageProvider/PromoteVersionStateProvider'
+import { useWizardTarget, type WizardTarget } from '../../ServicesPageProvider/useWizardTarget'
+import { startServiceBuilds } from '../serviceBuilds'
+import { toPromotedVersion } from './promotedVersions'
+
+const PROMOTE_VERSION_MUTATION_KEY = 'promote-version-mutation-key'
+
+type PromoteVersion = (options: PromoteVersionOptions) => void
+
+type PromoteVersionOptions = Readonly<{
+  version: VersionKey
+  status: VersionStatus
+  serviceKeysByBaselineVersion: Readonly<Record<VersionKey, ServiceKey[]>>
+}>
+
+type PromoteVersionActions = Readonly<{
+  onPromoted: (promotedVersion: PromotedVersion) => void
+  /** Runs when every promote request of the click failed. */
+  onFailed: () => void
+}>
+
+export function usePromoteVersion(actions: PromoteVersionActions): PromoteVersion {
+  const target = useWizardTarget()
   const prefix = useGetAgentPrefix()
 
-  const { mutate, isLoading, isSuccess, isError, error } = useMutation<PublishConfig, Error, PromoteVersionOptions>({
-    mutationFn: async ({ version, previousVersion, status, serviceKeys }) => {
-      const builderId = uuidv4()
-
-      const config = await publishSnapshot(
-        agentId!,
-        namespaceKey!,
-        workspaceKey!,
-        true,
-        true,
-        version,
-        previousVersion,
-        serviceKeys,
-        builderId,
-        prefix,
-        status,
-      )
-
-      return toPublishConfig(config, builderId)
-    },
-    onSuccess: (config, { version, previousVersion, status, serviceKeys }) => {
-      setPromotePublicationOptions({ version, previousVersion, status, serviceKeys, config })
-    },
+  const { mutate } = useMutation({
+    ...getPromoteVersionMutationOptions(target, prefix),
+    // The mutation runs the callbacks also after the step unmounts, so a promotion answered while another step or page
+    // of the same workspace is open still gets its section or its failure page
+    onSuccess: actions.onPromoted,
+    onError: actions.onFailed,
   })
 
-  return [
-    mutate,
-    isLoading,
-    isSuccess,
-    isError,
-    error,
-  ]
+  return mutate
 }
 
-export type PromoteVersion = (options: PromoteVersionOptions) => void
+/** Whether a promotion of the open namespace and workspace sends its requests, whichever step is open. */
+export function useIsPromotingVersion(): boolean {
+  return useIsMutating({ mutationKey: getPromoteVersionMutationKey(useWizardTarget()) }) > 0
+}
 
-type PromoteVersionOptions = {
-  version: VersionKey
-  previousVersion: VersionKey
-  serviceKeys: ServiceKey[]
-  status: VersionStatus
+function getPromoteVersionMutationOptions(
+  target: WizardTarget,
+  prefix: string,
+): UseMutationOptions<PromotedVersion, Error, PromoteVersionOptions> {
+  const { agentId, namespaceKey, workspaceKey } = target
+  return {
+    mutationKey: getPromoteVersionMutationKey(target),
+    mutationFn: async ({ version, status, serviceKeysByBaselineVersion }) => {
+      const results = await Promise.allSettled(
+        Object.entries(serviceKeysByBaselineVersion).map(async ([baselineVersion, serviceKeys]) => {
+          const builderId = uuidv4()
+          const publishConfigDto = await publishSnapshot(
+            agentId!,
+            namespaceKey!,
+            workspaceKey!,
+            true,
+            true,
+            version,
+            baselineVersion,
+            serviceKeys,
+            builderId,
+            prefix,
+            status,
+          )
+          const config = toPublishConfig(publishConfigDto, builderId)
+          startServiceBuilds(agentId!, namespaceKey!, workspaceKey!, config)
+          return config
+        }),
+      )
+      return toPromotedVersion(
+        { version: version, status: status, serviceKeys: Object.values(serviceKeysByBaselineVersion).flat() },
+        results,
+      )
+    },
+  }
+}
+
+function getPromoteVersionMutationKey({ agentId, namespaceKey, workspaceKey }: WizardTarget): MutationKey {
+  return [PROMOTE_VERSION_MUTATION_KEY, agentId, namespaceKey, workspaceKey]
 }

@@ -7,9 +7,18 @@ import { EventBusProvider } from './EventBusProvider'
 import { NavigationProvider } from './NavigationProvider'
 import { BasePage } from './root/BasePage/BasePage'
 import { NamespacePage } from './root/NamespacePage/NamespacePage'
+import { ServicesPageProvider } from './root/NamespacePage/ServicesPage/ServicesPageProvider/ServicesPageProvider'
 import { SystemConfigurationProvider } from './root/NamespacePage/SystemConfigurationProvider'
 import { WelcomePage } from './root/WelcomePage'
 import { AUTHENTICATION_REPORTS_PAGE, SECURITY_REPORTS_PAGE, SERVICES_PAGE } from './routes'
+
+// The toolbar of the welcome page locks its selectors while Create Snapshot or Promote Version runs, so the page
+// without a namespace gets the providers of the wizard state as well
+const WELCOME_PAGE_ELEMENT = (
+  <ServicesPageProvider>
+    <WelcomePage />
+  </ServicesPageProvider>
+)
 
 const SecurityReportsRedirect: FC = memo(() => {
   const location = useLocation()
@@ -27,9 +36,9 @@ export const Router: FC = memo(() => {
               <Route path="/" element={<BasePage />}>
                 <Route index element={<Navigate to="agents" replace />} />
                 <Route path="agents">
-                  <Route index element={<WelcomePage />} />
+                  <Route index element={WELCOME_PAGE_ELEMENT} />
                   <Route path=":agentId">
-                    <Route index element={<WelcomePage />} />
+                    <Route index element={WELCOME_PAGE_ELEMENT} />
                     <Route path=":namespaceKey/*">
                       <Route element={<NamespacePage />} />
                       <Route index element={<Navigate to={SERVICES_PAGE} replace />} />

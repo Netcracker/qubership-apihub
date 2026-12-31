@@ -26,6 +26,7 @@ export function CustomToggleButtonGroup<T>(
               boxShadow: 0,
             },
             margin: 0,
+            cursor: onClick ? 'pointer' : 'default',
             border: '1px solid #D5DCE3',
             '&:first-of-type': {
               borderRadius: '6px 0px 0px 6px',
@@ -36,11 +37,10 @@ export function CustomToggleButtonGroup<T>(
             '&:last-of-type': {
               borderRadius: customLastButton ? '6px' : '0px 6px 6px 0px',
             },
-            '&:hover': {
+            // `&:hover` alone has the same specificity as `&.Mui-selected:hover` of the theme, so the order in which
+            // the styles are inserted would decide the hover of a pressed button
+            '&:hover, &.Mui-selected:hover': {
               backgroundColor: onClick ? '#F9F9F9' : 'transparent',
-            },
-            '&:focus': {
-              outline: 'none',
             },
           },
         }}

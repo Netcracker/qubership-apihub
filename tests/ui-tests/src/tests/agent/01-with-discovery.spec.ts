@@ -18,7 +18,6 @@ import {
   VERSIONS_FOR_PROMOTE,
 } from '@test-data/agent'
 import { SYSADMIN, TEST_CLOUD_ADMIN } from '@test-data'
-import { getSysConfig } from '@test-data/props'
 
 test.describe('09. Full E2E', async () => {
   test('[A-DRP-1] Promote version after Re-Discovery',
@@ -57,26 +56,17 @@ test.describe('09. Full E2E', async () => {
         await expect.soft(agentPage.workspaceAc).toHaveValue(testWorkspace.name)
         await expect.soft(agentPage.servicesTab).toBeVisible()
         await expect.soft(agentPage.snapshotsTab).toBeVisible()
-        await expect.soft(stepper.discoverIndicator.icon).toBeVisible()
-        await expect.soft(stepper.discoverIndicator.icon).toHaveClass(/Mui-active/)
-        await expect.soft(stepper.snapshotIndicator.icon).toBeVisible()
-        await expect.soft(stepper.snapshotIndicator.icon).toHaveClass(/Mui-disabled/)
-        await expect.soft(stepper.validationIndicator.icon).toBeVisible()
-        await expect.soft(stepper.validationIndicator.icon).toHaveClass(/Mui-disabled/)
-        await expect.soft(stepper.promoteIndicator.icon).toBeVisible()
-        await expect.soft(stepper.promoteIndicator.icon).toHaveClass(/Mui-disabled/)
-        await expect.soft(servicesTab.searchBar).toBeVisible()
+        await expect.soft(stepper.discoverIndicator).toHaveAttribute('aria-current', 'step')
+        await expect.soft(stepper.snapshotIndicator).toBeVisible()
+        await expect.soft(stepper.promoteIndicator).toHaveAttribute('aria-disabled', 'true')
       })
 
-      await test.step('Run Discovery (automatically after  workspace changing)', async () => {
-        const { defaultWorkspaceId } = await getSysConfig()
-
-        if (!defaultWorkspaceId) {
-          await servicesTab.discoverIfNot()
-        }
+      await test.step('Run Discovery', async () => {
+        await servicesTab.discoverIfNot()
 
         await expect(stepper.discoverIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: DISCOVERY_TIMEOUT })
         await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect.soft(servicesTab.searchBar).toBeVisible()
         await expect.soft(stepper.nextBtn).toBeEnabled()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).labelsCell).toContainText(TEST_SERVICE_LABEL)
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).baselinePackageCell).toHaveText(testService1.baselinePackage!)
@@ -87,15 +77,11 @@ test.describe('09. Full E2E', async () => {
         await servicesTab.gotoPromoteFromDiscover(SNAPSHOT_E2E_NO_BASELINE)
         await servicesTab.promoteVersion(VERSION_DRAFT)
 
-        await expect(servicesTab.rePromoteVersionBtn).toBeEnabled()
+        await expect(stepper.finishBtn).toBeEnabled()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
       })
 
       await test.step('Navigate to the "Discover Services" step', async () => {
-        await stepper.backBtn.click()
-
-        await expect(servicesTab.noBwcErrorsBtn).toBeVisible()
-
         await stepper.backBtn.click()
 
         await expect(servicesTab.resetBtn).toBeVisible()
@@ -110,7 +96,7 @@ test.describe('09. Full E2E', async () => {
         await servicesTab.gotoPromoteFromDiscover(SNAPSHOT_E2E_NO_BASELINE_SERVICE_2)
         await servicesTab.promoteVersion(VERSION_DRAFT_SERVICE_2)
 
-        await expect(servicesTab.rePromoteVersionBtn).toBeEnabled()
+        await expect(stepper.finishBtn).toBeEnabled()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
       })
     })
@@ -215,7 +201,7 @@ test.describe('08. Security Reports', () => {
     async ({ sysadminPage: page }) => {
 
       const agentPage = new AgentPage(page)
-      const { reportsTab } = agentPage
+      const { reportsTab, servicesTab } = agentPage
 
       await test.step('Navigate to the "Authentication Check Report" tab', async () => {
         await agentPage.gotoAuthReportTab(config)
@@ -237,12 +223,11 @@ test.describe('08. Security Reports', () => {
         await expectFile(file).toHaveName(`IN PROGRESS_${config.namespace} authentication security report.xlsx`)
       })
 
-      // TODO: Investigate why this step is commented out and determine whether it is still required.
-      /*await test.step('Wait for Discovery', async () => {
-        await agentPage.servicesTabBtn.click()
+      await test.step('Wait for Discovery', async () => {
+        await servicesTab.click()
         await agentPage.reload()
 
-        await expect(agentPage.servicesTab.discoverStep.restartDiscoveryBtn).toBeVisible({ timeout: LONG_EXPECT })
-      })*/
+        await expect(servicesTab.restartDiscoveryBtn).toBeVisible({ timeout: DISCOVERY_TIMEOUT })
+      })
     })
 })

@@ -1,4 +1,4 @@
-import { IssueSeverities } from '@portal/entities/api-quality/issue-severities'
+import { IssueSeverities } from '@netcracker/qubership-apihub-ui-shared/entities/issue-severities'
 import type { Issue } from '@portal/entities/api-quality/issues'
 import type { Linter } from '@portal/entities/api-quality/linters'
 import type { OriginalDocumentFileFormat } from '@portal/routes/root/PortalPage/VersionPage/VersionApiQualitySubPage/types'

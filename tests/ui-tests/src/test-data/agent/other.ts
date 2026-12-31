@@ -6,7 +6,7 @@ export const TEST_CLOUD = requireEnv('AGENT_TEST_CLOUD')
 
 // For Full E2E and Reports scopes (running discovery)
 export const TEST_NAMESPACE_1 = 'api-hub-ci'
-// For General, Discovery, Snapshots, Validation, Promote, History scopes
+// For General, Discovery, Snapshots, Promote, History scopes
 export const TEST_NAMESPACE_2 = 'api-hub-preprod'
 
 export const SEARCH_NAMESPACE = {
@@ -50,7 +50,7 @@ export const VERSIONS_FOR_PROMOTE: Record<string, PromoteConfig> = {
   VERSION_RELEASE_INCORRECT: {
     version: '2099.5',
     status: RELEASE_VERSION_STATUS_TITLE,
-    services: [TEST_SERVICE],
+    services: [], // A service whose version pattern refuses the version has no checkbox
   },
   VERSION_RELEASE_ALL_SERVICES: {
     version: '2099.2',

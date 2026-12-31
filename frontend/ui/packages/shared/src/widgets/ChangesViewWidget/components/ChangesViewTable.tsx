@@ -42,7 +42,7 @@ import { DEFAULT_NUMBER_SKELETON_ROWS } from '../../../utils/constants'
 import type { ChangesViewTableData } from '../const/table'
 import { CHANGES_COLUMN_ID, DASHBOARD_COLUMNS_MODELS, PACKAGE_COLUMNS_MODELS } from '../const/table'
 
-export type FetchNextPage = (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<VersionChangesData, Error>>
+type FetchNextPage = (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<VersionChangesData, Error>>
 
 const MIN_TABLE_WIDTH = 700
 

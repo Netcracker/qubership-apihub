@@ -63,8 +63,6 @@ export const PUBLICATION_ERROR_MESSAGES = {
     version: 'Errors occurred while processing some documents in this version.',
     versionChangelog:
       'Errors occurred while processing some documents in this version. There were also errors when calculating the comparison against the previous version, so the list of changes may be incomplete.',
-    promoteReleaseRefused:
-      'At least one selected service has errors in its snapshot version and cannot be promoted in release status. A service with errors can be promoted only in draft status.',
   },
   snackbar: {
     draftPublishWithErrors: {

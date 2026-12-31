@@ -164,7 +164,6 @@ export const TokensTable: FC<TokensTableTableProps> = memo(({
       {isEmpty(data) && !isLoading
         ? (
           <Placeholder
-            sx={{ width: 'inherit' }}
             invisible={isLoading}
             area={CONTENT_PLACEHOLDER_AREA}
             message="No Tokens"

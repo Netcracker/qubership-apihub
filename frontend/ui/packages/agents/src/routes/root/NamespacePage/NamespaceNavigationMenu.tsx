@@ -10,7 +10,6 @@ import {
   SNAPSHOTS_PAGE,
 } from '../../routes'
 import { useNavigation } from '../../NavigationProvider'
-import { useNcAgentsPageSettings } from '../../useNcAgentsPageSettings'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 import type { SidebarMenu } from '@netcracker/qubership-apihub-ui-shared/components/NavigationMenu'
 import { NavigationMenu } from '@netcracker/qubership-apihub-ui-shared/components/NavigationMenu'
@@ -24,13 +23,19 @@ import {
   useNcServiceEnabled,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 
-export const NamespaceNavigationMenu: FC = memo(() => {
+type NamespaceNavigationMenuProps = Readonly<{
+  open: boolean
+  setOpen: (value: boolean) => void
+}>
+
+export const NamespaceNavigationMenu: FC<NamespaceNavigationMenuProps> = memo<NamespaceNavigationMenuProps>(({
+  open,
+  setOpen,
+}) => {
   const { agentId, namespaceKey: namespaceId } = useParams()
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
   const { navigateToNamespace } = useNavigation()
-
-  const { expandMainMenu, toggleExpandMainMenu } = useNcAgentsPageSettings()
 
   const [currentMenuItem] = useActiveTabs()
 
@@ -61,8 +66,8 @@ export const NamespaceNavigationMenu: FC = memo(() => {
 
   return (
     <NavigationMenu
-      open={expandMainMenu}
-      setOpen={toggleExpandMainMenu}
+      open={open}
+      setOpen={setOpen}
       activeItem={currentMenuItem}
       sidebarMenuItems={sidebarMenuItems}
       onSelectItem={navigateAndSelect}

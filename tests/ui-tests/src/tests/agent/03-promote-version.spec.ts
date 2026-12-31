@@ -1,30 +1,35 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
 import {
-  AGENT_ERROR_STATUS_ICON,
   AGENT_SUCCESS_STATUS_ICON,
   COMPLETE_PUBLISH_STATUS,
   DRAFT_VERSION_STATUS_TITLE,
+  ERROR_STATUS_ICON,
 } from '@shared/entities'
 import {
+  BACKWARD_COMPATIBLE_MSG,
   BACKWARD_INCOMPATIBLE_MSG,
-  INCORRECT_RELEASE_VERSION_FORMAT_MSG,
   SUCCESS_STEP_STATUS,
 } from '@agent/entities'
 import { AgentPage } from '@agent/pages'
 import { VersionPackagePage } from '@portal/pages/PortalPage/VersionPage/VersionPackagePage'
-import { SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
+import { LONG_EXPECT, SNAPSHOT_TIMEOUT, TICKET_BASE_URL } from '@test-setup'
 import {
   SEARCH_SERVICE_LABEL,
+  SNAPSHOT_PRM_ANNOTUNCLAS_CHANGES,
+  SNAPSHOT_PRM_MULTI_CHANGES,
   SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES,
   SNAPSHOT_PRM_NO_BASELINE,
+  SNAPSHOT_PRM_NO_BASELINE_SERVICE_2,
+  SNAPSHOT_PRM_NO_CHANGES,
+  SNAPSHOT_PRM_NON_BREAKING,
   SNAPSHOT_PRM_TWO_SERVICES,
+  TEST_DOC,
   TEST_NAMESPACE_2,
   TEST_SERVICE,
   TEST_SERVICE2,
   TEST_SERVICE_1_IMM,
   TEST_SERVICE_2_IMM,
-  TEST_SERVICE_LABEL,
   VERSIONS_FOR_PROMOTE,
 } from '@test-data/agent'
 import { TOOLTIP_SEVERITY_MSG } from '@test-data/shared'
@@ -37,6 +42,7 @@ test.describe('05. Promote Version', () => {
   const {
     VERSION_DRAFT_ALL_SERVICES,
     VERSION_DRAFT,
+    VERSION_DRAFT_SERVICE_2,
     VERSION_RELEASE,
     VERSION_RELEASE_INCORRECT,
     VERSION_RELEASE_ALL_SERVICES,
@@ -58,9 +64,8 @@ test.describe('05. Promote Version', () => {
 
       await servicesTab.promoteVersion(VERSION_DRAFT_ALL_SERVICES)
 
-      await expect.soft(stepper.validationIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
       await expect.soft(stepper.backBtn).toBeEnabled()
-      await expect(servicesTab.rePromoteVersionBtn).toBeEnabled()
+      await expect(stepper.finishBtn).toBeEnabled()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
@@ -69,6 +74,7 @@ test.describe('05. Promote Version', () => {
 
   test('[E2E-A-PRM-2] Promote: Draft. One service.',
     {
+      tag: '@smoke',
       annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3646` },
     },
     async ({ sysadminPage: page }) => {
@@ -81,30 +87,25 @@ test.describe('05. Promote Version', () => {
         await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES, config)
 
         await expect.soft(stepper.backBtn).toBeEnabled()
-        await expect.soft(stepper.nextBtn).toBeDisabled()
+        await expect.soft(stepper.finishBtn).toBeDisabled()
         await expect.soft(servicesTab.promoteVersionBtn).toBeDisabled()
         await expect.soft(servicesTab.searchBar).toBeVisible()
-        await expect.soft(stepper.discoverIndicator.icon).toHaveClass(/Mui-completed/)
-        await expect.soft(stepper.snapshotIndicator.icon).toHaveClass(/Mui-completed/)
-        await expect.soft(stepper.validationIndicator.icon).toHaveClass(/Mui-completed/)
-        await expect.soft(stepper.promoteIndicator.icon).toHaveClass(/Mui-active/)
+        await expect.soft(stepper.discoverIndicator).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(stepper.snapshotIndicator).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(stepper.promoteIndicator).toHaveAttribute('aria-current', 'step')
         await expect.soft(servicesTab.versionAc).toBeEnabled()
-        await expect.soft(servicesTab.versionAc).toHaveValue(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES.name)
-        await expect.soft(servicesTab.previousVersionAc).toBeDisabled()
-        await expect.soft(servicesTab.previousVersionAc).toHaveValue(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES.baseline)
+        await expect.soft(servicesTab.versionAc).toBeEmpty()
         await expect.soft(servicesTab.statusSlt).toBeEnabled()
-        await expect.soft(servicesTab.statusSlt).toHaveText(DRAFT_VERSION_STATUS_TITLE)
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).not.toBeChecked()
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).toBeEnabled()
-        await expect.soft(servicesTab.allServicesCbx).not.toBeChecked()
-        await expect.soft(servicesTab.allServicesCbx).toBeEnabled()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).not.toBeChecked()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeEnabled()
+        // An empty select holds a zero-width space, which toBeEmpty() counts as text
+        await expect.soft(servicesTab.statusSlt).toHaveText('')
+        await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('2')
+        await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('0')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).labelsCell).toContainText(TEST_SERVICE_LABEL)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect.soft(servicesTab.allServicesCbx).toBeHidden()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).baselinePackageCell).toHaveText(testService1.baselinePackage!)
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_INCOMPATIBLE_MSG)
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_ERROR_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(ERROR_STATUS_ICON)
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.breakingChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.riskyChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.deprecatedChanges).toHaveText('1')
@@ -112,7 +113,7 @@ test.describe('05. Promote Version', () => {
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.annotationChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.unclassifiedChanges).toHaveText('1')
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveText(BACKWARD_INCOMPATIBLE_MSG)
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveIcon(AGENT_ERROR_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveIcon(ERROR_STATUS_ICON)
       })
 
       await test.step('Check changes tooltips on the changes summary', async () => {
@@ -153,16 +154,12 @@ test.describe('05. Promote Version', () => {
         await servicesTab.fillPromoteProps(VERSION_DRAFT)
 
         await expect.soft(stepper.backBtn).toBeEnabled()
-        await expect.soft(stepper.nextBtn).toBeDisabled()
+        await expect.soft(stepper.finishBtn).toBeDisabled()
         await expect.soft(servicesTab.promoteVersionBtn).toBeEnabled()
         await expect.soft(servicesTab.versionAc).toBeEnabled()
         await expect.soft(servicesTab.versionAc).toHaveValue(VERSION_DRAFT.version)
-        await expect.soft(servicesTab.previousVersionAc).toBeDisabled()
-        await expect.soft(servicesTab.previousVersionAc).toHaveValue(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES.baseline)
         await expect.soft(servicesTab.statusSlt).toBeEnabled()
         await expect.soft(servicesTab.statusSlt).toHaveText(DRAFT_VERSION_STATUS_TITLE)
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).not.toBeChecked()
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).toBeEnabled()
         await expect.soft(servicesTab.allServicesCbx).toHaveAttribute('data-indeterminate', 'true')
         await expect.soft(servicesTab.allServicesCbx).toBeEnabled()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
@@ -172,22 +169,19 @@ test.describe('05. Promote Version', () => {
 
         await expect(stepper.promoteIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
         await expect.soft(stepper.backBtn).toBeEnabled()
-        await expect.soft(stepper.nextBtn).toBeDisabled()
-        await expect.soft(servicesTab.rePromoteVersionBtn).toBeEnabled()
+        await expect.soft(stepper.finishBtn).toBeEnabled()
+        await expect.soft(servicesTab.promoteVersionBtn).toBeDisabled()
         await expect.soft(servicesTab.versionAc).toBeEnabled()
-        await expect.soft(servicesTab.versionAc).toHaveValue(VERSION_DRAFT.version)
-        await expect.soft(servicesTab.previousVersionAc).toBeDisabled()
-        await expect.soft(servicesTab.previousVersionAc).toHaveValue(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES.baseline)
+        await expect.soft(servicesTab.versionAc).toBeEmpty()
         await expect.soft(servicesTab.statusSlt).toBeEnabled()
-        await expect.soft(servicesTab.statusSlt).toHaveText(DRAFT_VERSION_STATUS_TITLE)
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).not.toBeChecked()
-        await expect.soft(servicesTab.onlyAvailableServicesCbx).toBeEnabled()
-        await expect.soft(servicesTab.allServicesCbx).toHaveAttribute('data-indeterminate', 'true')
-        await expect.soft(servicesTab.allServicesCbx).toBeEnabled()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeChecked()
-        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeEnabled()
+        // An empty select holds a zero-width space, which toBeEmpty() counts as text
+        await expect.soft(servicesTab.statusSlt).toHaveText('')
+        await expect.soft(servicesTab.allServicesCbx).toBeHidden()
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
         await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toBeHidden()
       })
 
       if (!isLocalHost()) {
@@ -223,9 +217,8 @@ test.describe('05. Promote Version', () => {
 
       await servicesTab.promoteVersion(VERSION_RELEASE_ALL_SERVICES)
 
-      await expect.soft(stepper.validationIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
       await expect.soft(stepper.backBtn).toBeEnabled()
-      await expect(servicesTab.rePromoteVersionBtn).toBeEnabled()
+      await expect(stepper.finishBtn).toBeEnabled()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
@@ -245,9 +238,8 @@ test.describe('05. Promote Version', () => {
       await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES, config)
       await servicesTab.promoteVersion(VERSION_RELEASE)
 
-      await expect.soft(stepper.validationIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
       await expect.soft(stepper.backBtn).toBeEnabled()
-      await expect.soft(servicesTab.rePromoteVersionBtn).toBeEnabled()
+      await expect.soft(stepper.finishBtn).toBeEnabled()
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
       await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
 
@@ -280,42 +272,31 @@ test.describe('05. Promote Version', () => {
       await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NO_BASELINE, config)
       await servicesTab.fillPromoteProps(VERSION_RELEASE_INCORRECT)
 
-      await expect(servicesTab.promoteVersionBtn).toBeEnabled()
-
-      await servicesTab.promoteVersionBtn.click()
-
-      await expect.soft(servicesTab.promoteVersionBtn).toBeEnabled()
-      await expect.soft(servicesTab.versionFormatError).toHaveText(INCORRECT_RELEASE_VERSION_FORMAT_MSG)
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toBeEmpty()
+      await expect(servicesTab.notMatchingPromotionVersionSection).toBeVisible()
+      await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).checkbox).toBeHidden()
+      await expect.soft(servicesTab.allServicesCbx).toBeHidden()
+      await expect.soft(servicesTab.promoteVersionBtn).toBeDisabled()
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toBeHidden()
     })
 
-  test('[E2E-A-PRM-6] Re-Promote: Draft. One service.',
-    {
-      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-5039` },
-    },
+  test('A-PRM-6 Promote two versions in a row',
     async ({ sysadminPage: page }) => {
-
       const agentPage = new AgentPage(page)
       const { servicesTab } = agentPage
       const { stepper } = servicesTab
 
-      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_MULTI_CHANGES_ALL_SERVICES, config)
-      await servicesTab.fillPromoteProps(VERSION_DRAFT)
-      await servicesTab.promoteVersionBtn.click()
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_TWO_SERVICES, config)
+      await servicesTab.promoteVersion(VERSION_DRAFT)
+      await servicesTab.promoteVersion(VERSION_DRAFT_SERVICE_2)
 
-      await expect(stepper.promoteIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
-      await expect.soft(stepper.backBtn).toBeEnabled()
-      await expect.soft(servicesTab.rePromoteVersionBtn).toBeEnabled()
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
-
-      await servicesTab.rePromoteVersionBtn.click()
-
-      await expect(stepper.promoteIndicator.status).toHaveText(SUCCESS_STEP_STATUS, { timeout: SNAPSHOT_TIMEOUT })
-      await expect.soft(stepper.backBtn).toBeEnabled()
-      await expect.soft(servicesTab.rePromoteVersionBtn).toBeEnabled()
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
-      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      await test.step('Verify that both services are promoted', async () => {
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveText(COMPLETE_PUBLISH_STATUS)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).publishStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+        await expect.soft(stepper.finishBtn).toBeEnabled()
+      })
     })
 
   test('[A-PRM-1] Service search at the Promote step',
@@ -390,18 +371,21 @@ test.describe('05. Promote Version', () => {
       const { allServicesCbx } = servicesTab
 
       await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NO_BASELINE, config)
+      await servicesTab.fillPromoteProps({ ...VERSION_DRAFT, services: [] })
 
       await expect(testServiceCheckbox).toBeEnabled()
       await expect(testServiceCheckbox).not.toBeChecked()
       await expect(allServicesCbx).toBeEnabled()
       await expect(allServicesCbx).not.toBeChecked()
       await expect(allServicesCbx).toHaveAttribute('data-indeterminate', 'false')
+      await expect.soft(servicesTab.promoteVersionBtn).toBeDisabled()
 
       await test.step(`Select "${TEST_SERVICE}" service`, async () => {
         await testServiceCheckbox.click()
 
         await expect.soft(testServiceCheckbox).toBeChecked()
         await expect.soft(allServicesCbx).toBeChecked()
+        await expect.soft(servicesTab.promoteVersionBtn).toBeEnabled()
       })
 
       await test.step(`Unselect "${TEST_SERVICE}" service`, async () => {
@@ -417,6 +401,172 @@ test.describe('05. Promote Version', () => {
 
         await expect.soft(testServiceCheckbox).toBeChecked()
         await expect.soft(allServicesCbx).toBeChecked()
+      })
+    })
+
+  test('[E2E-A-VLD-2] Promote: Baseline = no-changes. One service.',
+    {
+      tag: '@smoke',
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3626` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NO_CHANGES, config)
+
+      await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('0')
+      await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('1')
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_COMPATIBLE_MSG)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell).toBeEmpty()
+    })
+
+  test('[E2E-A-VLD-3] Promote: Baseline = No previous version. One service.',
+    {
+      tag: '@smoke',
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3647` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NO_BASELINE, config)
+
+      await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('0')
+      await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('1')
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_COMPATIBLE_MSG)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell).toBeEmpty()
+    })
+
+  test('[E2E-A-VLD-4] Promote: Baseline = non-breaking. One service.',
+    {
+      tag: '@smoke',
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-3635` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NON_BREAKING, config)
+
+      await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('0')
+      await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('1')
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_COMPATIBLE_MSG)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.nonBreakingChanges).toHaveText('1')
+    })
+
+  test('[E2E-A-VLD-7] Promote: Baseline = AnnotUnclas_changes. One service.',
+    {
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-9624` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_ANNOTUNCLAS_CHANGES, config)
+
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_COMPATIBLE_MSG)
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.annotationChanges).toHaveText('1')
+      await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).changesCell.unclassifiedChanges).toHaveText('1')
+    })
+
+  test('[A-VLD-1] Changes filter check at the Promote step',
+    {
+      tag: '@smoke',
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-6385` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const { stepper } = servicesTab
+
+      await test.step('Navigate to the Promote step with a service for each filter', async () => {
+        await servicesTab.gotoSnapshotStep(config)
+        await servicesTab.createSnapshot(SNAPSHOT_PRM_MULTI_CHANGES)
+        await servicesTab.createSnapshot(SNAPSHOT_PRM_NO_BASELINE_SERVICE_2)
+        await stepper.nextBtn.click()
+
+        await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect.soft(servicesTab.backwardIncompatibleBtn).toHaveText('1')
+        await expect.soft(servicesTab.backwardCompatibleBtn).toHaveText('1')
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_INCOMPATIBLE_MSG)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(ERROR_STATUS_ICON)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveText(BACKWARD_COMPATIBLE_MSG)
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2).bwcStatusCell).toHaveIcon(AGENT_SUCCESS_STATUS_ICON)
+      })
+
+      await test.step('Check \'Backward incompatible\' filter', async () => {
+        await servicesTab.backwardIncompatibleBtn.click()
+
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2)).toBeHidden()
+
+        await servicesTab.backwardIncompatibleBtn.click()
+
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+      })
+
+      await test.step('Check \'Backward compatible\' filter', async () => {
+        await servicesTab.backwardCompatibleBtn.click()
+
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeHidden()
+
+        await servicesTab.backwardCompatibleBtn.click()
+
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE2)).toBeVisible()
+        await expect.soft(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+      })
+    })
+
+  test('[A-VLD-3] The OpenAPI document opening at the Promote step',
+    {
+      annotation: { type: 'Test Case', description: `${TICKET_BASE_URL}TestCase-A-6387` },
+    },
+    async ({ sysadminPage: page }) => {
+
+      const agentPage = new AgentPage(page)
+      const { servicesTab } = agentPage
+      const { specViewPopup } = servicesTab
+
+      await servicesTab.gotoPromoteStep(SNAPSHOT_PRM_NO_BASELINE, config)
+
+      await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+
+      await test.step(`Open "${TEST_DOC}" OpenAPI document`, async () => {
+        await servicesTab.getServiceRow(TEST_SERVICE).expandBtn.click()
+        await servicesTab.getDocRow(TEST_DOC).link.click()
+
+        await expect(specViewPopup.apiSpecView).toBeVisible({ timeout: LONG_EXPECT })
+      })
+
+      await test.step('Switch to \'Raw\' view', async () => {
+        await specViewPopup.rawBtn.click()
+
+        await expect.soft(specViewPopup.rawView).toBeVisible({ timeout: LONG_EXPECT })
+      })
+
+      await test.step('Switch to \'Doc\' view', async () => {
+        await specViewPopup.docBtn.click()
+
+        await expect.soft(specViewPopup.apiSpecView).toBeVisible({ timeout: LONG_EXPECT })
+      })
+
+      await test.step('Close \'Spec view\' popup', async () => {
+        await specViewPopup.closeBtn.click()
+
+        await expect(servicesTab.getServiceRow(TEST_SERVICE)).toBeVisible()
+        await expect(specViewPopup.closeBtn).not.toBeVisible()
       })
     })
 })

@@ -9,19 +9,18 @@ import { ActionsIcon } from '../icons/ActionsIcon'
 import { AddIcon } from '../icons/AddIcon'
 import { AddSquareIcon } from '../icons/AddSquareIcon'
 import { BackArrowIcon } from '../icons/BackArrowIcon'
+import { BlockIcon } from '../icons/BlockIcon'
 import { ApiIcon } from '../icons/ApiIcon'
 import { ArrowDown } from '../icons/ArrowDown'
 import { ArrowUp } from '../icons/ArrowUp'
 import { AutomationIcon } from '../icons/AutomationIcon'
 import { CalendarIcon } from '../icons/CalendarIcon'
+import { CancelCircleIcon } from '../icons/CancelCircleIcon'
 import { CertifiedFileIcon } from '../icons/CertifiedFileIcon'
-import { CheckboxCheckedIcon } from '../icons/CheckboxCheckedIcon'
-import { CheckboxDisabledCheckedIcon } from '../icons/CheckboxDisabledCheckedIcon'
-import { CheckboxDisabledIcon } from '../icons/CheckboxDisabledIcon'
-import { CheckboxIcon } from '../icons/CheckboxIcon'
 import { CheckCircleIcon } from '../icons/CheckCircleIcon'
 import { CheckIcon } from '../icons/CheckIcon'
 import { CheckIconMui } from '../icons/CheckIconMui'
+import { ChevronDownIcon } from '../icons/ChevronDownIcon'
 import { ClockBackwardIcon } from '../icons/ClockBackwardIcon'
 import { CloseIcon } from '../icons/CloseIcon'
 import { CloudIcon } from '../icons/CloudIcon'
@@ -81,9 +80,11 @@ import { PlusIcon } from '../icons/PlusIcon'
 import { PortalSettingsIcon } from '../icons/PortalSettingsIcon'
 import { ProtobufIcon } from '../icons/ProtobufIcon'
 import { PublishIcon } from '../icons/PublishIcon'
+import { RequiredMarkIcon } from '../icons/RequiredMarkIcon'
 import { RestApiIcon } from '../icons/RestApiIcon'
 import { RobotFilledIcon } from '../icons/RobotFilledIcon'
 import { RobotIcon } from '../icons/RobotIcon'
+import { SearchIcon } from '../icons/SearchIcon'
 import { SegmentItemIcon } from '../icons/SegmentItemIcon'
 import { SendIcon } from '../icons/SendIcon'
 import { ServicesIcon } from '../icons/ServicesIcon'
@@ -106,8 +107,9 @@ import { UploadIcon } from '../icons/UploadIcon'
 import { UploadImageIcon } from '../icons/UploadImageIcon'
 import { VersionIcon } from '../icons/VersionIcon'
 import { RedWarningCircleIcon, YellowWarningCircleIcon } from '../icons/WarningCircleIcon'
+import { WarningFilledIcon } from '../icons/WarningFilledIcon'
 import { DefaultWarningIcon, RedWarningIcon, YellowWarningIcon } from '../icons/WarningIcon'
-import { WarningIconMui } from '../icons/WarningIconMui'
+import { WarningOutlinedIcon } from '../icons/WarningOutlinedIcon'
 
 type CustomIconComponent = React.FC<{ color?: string; size?: number }>
 type MuiIconComponent = React.FC<SvgIconProps>
@@ -133,10 +135,6 @@ const CUSTOM_ICONS_REGISTRY: readonly IconItem<CustomIconComponent>[] = [
   { name: 'CalendarIcon', component: CalendarIcon },
   { name: 'CertifiedFileIcon', component: CertifiedFileIcon },
   { name: 'CheckIcon', component: CheckIcon },
-  { name: 'CheckboxCheckedIcon', component: CheckboxCheckedIcon },
-  { name: 'CheckboxDisabledCheckedIcon', component: CheckboxDisabledCheckedIcon },
-  { name: 'CheckboxDisabledIcon', component: CheckboxDisabledIcon },
-  { name: 'CheckboxIcon', component: CheckboxIcon },
   { name: 'CloudIcon', component: CloudIcon },
   { name: 'CloudSettingsIcon', component: CloudSettingsIcon },
   { name: 'ComparisonIcon', component: ComparisonIcon },
@@ -198,8 +196,11 @@ const CUSTOM_ICONS_REGISTRY: readonly IconItem<CustomIconComponent>[] = [
 const MUI_ICONS_REGISTRY: readonly IconItem<MuiIconComponent>[] = [
   { name: 'ActionsIcon', component: ActionsIcon },
   { name: 'BackArrowIcon', component: BackArrowIcon },
+  { name: 'BlockIcon', component: BlockIcon },
+  { name: 'CancelCircleIcon', component: CancelCircleIcon },
   { name: 'CheckCircleIcon', component: CheckCircleIcon },
   { name: 'CheckIconMui', component: CheckIconMui },
+  { name: 'ChevronDownIcon', component: ChevronDownIcon },
   { name: 'ClockBackwardIcon', component: ClockBackwardIcon },
   { name: 'CloseIcon', component: CloseIcon },
   { name: 'CloudUploadIcon', component: CloudUploadIcon },
@@ -223,14 +224,17 @@ const MUI_ICONS_REGISTRY: readonly IconItem<MuiIconComponent>[] = [
   { name: 'PinIcon', component: PinIcon },
   { name: 'PlayIcon', component: PlayIcon },
   { name: 'PlusIcon', component: PlusIcon },
+  { name: 'RequiredMarkIcon', component: RequiredMarkIcon },
   { name: 'RobotFilledIcon', component: RobotFilledIcon },
   { name: 'RobotIcon', component: RobotIcon },
+  { name: 'SearchIcon', component: SearchIcon },
   { name: 'SendIcon', component: SendIcon },
   { name: 'ShareableIcon', component: ShareabilityShareableIcon },
   { name: 'SortIcon', component: SortIcon },
   { name: 'StopIcon', component: StopIcon },
   { name: 'UnknownShareabilityIcon', component: ShareabilityUnknownIcon },
-  { name: 'WarningIconMui', component: WarningIconMui },
+  { name: 'WarningFilledIcon', component: WarningFilledIcon },
+  { name: 'WarningOutlinedIcon', component: WarningOutlinedIcon },
 ] as const
 
 const BACKGROUND_COLORS: Record<BackgroundColor, string> = {
@@ -256,6 +260,7 @@ const MUI_ICON_COLORS = [
 
 const MUI_ICON_SIZES = [
   'inherit',
+  'micro',
   'extra-small',
   'small',
   'medium',

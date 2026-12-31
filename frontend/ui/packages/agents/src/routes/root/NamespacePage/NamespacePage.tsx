@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react'
 import { memo } from 'react'
 import { useParams } from 'react-router'
+import { Box, styled } from '@mui/material'
 import { NamespaceToolbar } from './NamespaceToolbar'
 import { IdpUrlContextProvider } from './IdpUrlContextProvider'
 import type { NamespacePageRoute } from '../../routes'
@@ -12,10 +13,15 @@ import { NamespaceNavigationMenu } from './NamespaceNavigationMenu'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 import { ServicesPageProvider } from './ServicesPage/ServicesPageProvider/ServicesPageProvider'
 import { LayoutWithToolbar } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithToolbar'
-import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ServicesPage } from './ServicesPage/ServicesPage'
+import {
+  SnapshotPublicationHandler,
+} from './ServicesPage/ServicesPageBody/CreateSnapshotStep/SnapshotPublicationHandler'
+import { PromotedVersionHandler } from './ServicesPage/ServicesPageBody/PromoteVersionStep/PromotedVersionHandler'
 import { LayoutWithTabs } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/LayoutWithTabs'
 import { WelcomePage } from '../WelcomePage'
+import { EXPANDED_MENU_PAGE_MIN_WIDTH } from '../pageMinWidth'
+import { useNcAgentsPageSettings } from '../../useNcAgentsPageSettings'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
@@ -27,20 +33,21 @@ export const NamespacePage: FC = memo(() => {
 
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
-  if (!workspace) {
-    return (
-      <WelcomePage />
-    )
-  }
-
+  // The welcome page needs the provider too: its toolbar locks the selectors while Create Snapshot or Promote Version
+  // runs. The key resets the local state of the page, such as the expanded rows, when the namespace changes; the state
+  // of the wizard resets without it.
   return (
     <ServicesPageProvider key={namespaceKey}>
-      <IdpUrlContextProvider>
-        <LayoutWithToolbar
-          toolbar={<Toolbar header={<NamespaceToolbar />} />}
-          body={<NamespacePageBody menuItem={namespaceMode as NamespacePageRoute} />}
-        />
-      </IdpUrlContextProvider>
+      {workspace
+        ? (
+          <IdpUrlContextProvider>
+            {/* The end of the publications is reported also while another page of the namespace is open */}
+            <SnapshotPublicationHandler />
+            <PromotedVersionHandler />
+            <NamespacePageLayout menuItem={namespaceMode as NamespacePageRoute} />
+          </IdpUrlContextProvider>
+        )
+        : <WelcomePage />}
     </ServicesPageProvider>
   )
 })
@@ -52,13 +59,13 @@ const PATH_PARAM_TO_SUB_PAGE_MAP: Record<NamespacePageRoute, ReactNode> = {
   [SECURITY_REPORTS_PAGE]: <SecurityReportsPage />,
 }
 
-type NamespacePageBodyProps = {
+type NamespacePageLayoutProps = {
   menuItem: NamespacePageRoute
 }
 
-// Owns the tab title, not NamespacePage: NamespacePage renders WelcomePage instead of this body until a workspace
+// Owns the tab title, not NamespacePage: NamespacePage renders WelcomePage instead of this layout until a workspace
 // is selected, and a title set in the parent would overwrite the one of WelcomePage.
-const NamespacePageBody: FC<NamespacePageBodyProps> = memo<NamespacePageBodyProps>(({ menuItem }) => {
+const NamespacePageLayout: FC<NamespacePageLayoutProps> = memo<NamespacePageLayoutProps>(({ menuItem }) => {
   const { agentId, namespaceKey } = useParams()
   const [, subTab] = useActiveTabs()
   useDocumentTitle(PAGE_TITLES.namespace({
@@ -68,21 +75,34 @@ const NamespacePageBody: FC<NamespacePageBodyProps> = memo<NamespacePageBodyProp
     agentId: agentId,
   }))
 
+  const { expandMainMenu, toggleExpandMainMenu } = useNcAgentsPageSettings()
+
   return (
-    <LayoutWithTabs
-      tabs={<NamespaceNavigationMenu />}
-      body={PATH_PARAM_TO_SUB_PAGE_MAP[menuItem]}
-    />
+    <PageWithMenu menuExpanded={expandMainMenu}>
+      <LayoutWithToolbar
+        toolbar={<NamespaceToolbar />}
+        body={
+          <LayoutWithTabs
+            tabs={<NamespaceNavigationMenu open={expandMainMenu} setOpen={toggleExpandMainMenu} />}
+            body={PATH_PARAM_TO_SUB_PAGE_MAP[menuItem]}
+          />
+        }
+      />
+    </PageWithMenu>
   )
 })
 
-export const SERVICES_NAMESPACE_PAGE_MODE = 'services'
-export const SNAPSHOTS_NAMESPACE_PAGE_MODE = 'snapshots'
-export const AUTOMATION_NAMESPACE_PAGE_MODE = 'automation'
-export const SECURITY_REPORTS_NAMESPACE_PAGE_MODE = 'security'
+NamespacePageLayout.displayName = 'NamespacePageLayout'
 
-export type NamespacePageMode =
-  | typeof SERVICES_NAMESPACE_PAGE_MODE
-  | typeof SNAPSHOTS_NAMESPACE_PAGE_MODE
-  | typeof AUTOMATION_NAMESPACE_PAGE_MODE
-  | typeof SECURITY_REPORTS_NAMESPACE_PAGE_MODE
+type PageWithMenuProps = {
+  menuExpanded: boolean
+}
+
+const PageWithMenu = styled(Box, { shouldForwardProp: prop => prop !== 'menuExpanded' })<PageWithMenuProps>(
+  ({ menuExpanded }) => ({
+    height: '100%',
+    minWidth: menuExpanded ? EXPANDED_MENU_PAGE_MIN_WIDTH : undefined,
+  }),
+)
+
+export const SERVICES_NAMESPACE_PAGE_MODE = 'services'

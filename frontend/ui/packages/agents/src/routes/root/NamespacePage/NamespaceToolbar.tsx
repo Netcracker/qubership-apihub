@@ -5,30 +5,53 @@ import { NamespaceSelector } from './NamespaceSelector'
 import { WorkspaceSelector } from './WorkspaceSelector'
 import { AgentsSelector } from './AgentsSelector'
 import { CloudIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CloudIcon'
+import { LARGE_TOOLBAR_SIZE, Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
+import {
+  useIsCreateSnapshotStepRunning,
+} from './ServicesPage/ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
+import {
+  useIsPromoteVersionStepRunning,
+} from './ServicesPage/ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
 
+const FIELD_HEIGHT: Pixel = 44
+
+// The large toolbar is 72px high, as in the design, and leaves 14px above and below the 44px fields
 export const NamespaceToolbar: FC = memo(() => {
+  // Another cloud, namespace, or workspace clears the snapshots and the promotions of the wizard: the outcome of a
+  // running publication would show nowhere, and a request answered later would lose its section
+  const isCreateSnapshotStepRunning = useIsCreateSnapshotStepRunning()
+  const isPromoteVersionStepRunning = useIsPromoteVersionStepRunning()
+  const areSelectorsLocked = isCreateSnapshotStepRunning || isPromoteVersionStepRunning
+
   return (
-    <Box
-      gap={2}
-      display="flex"
-      overflow="hidden"
-      alignItems="center"
-      minWidth="max-content"
-      data-testid="NamespaceToolbar"
-    >
-      <CloudIcon/>
+    <Toolbar
+      size={LARGE_TOOLBAR_SIZE}
+      headerHeight={FIELD_HEIGHT}
+      header={
+        <Box
+          gap={2}
+          display="flex"
+          overflow="hidden"
+          alignItems="center"
+          minWidth="max-content"
+          data-testid="NamespaceToolbar"
+        >
+          <Box display="flex" alignItems="center" gap={1}>
+            <CloudIcon />
+            <Typography variant="subtitle4" color="grey.500">From</Typography>
+            <AgentsSelector disabled={areSelectorsLocked} />
+            <NamespaceSelector disabled={areSelectorsLocked} />
+          </Box>
 
-      <Typography variant="subtitle2">From</Typography>
+          <Divider variant="fullWidth" flexItem={false} sx={{ height: 24, borderColor: 'grey.300' }} />
 
-      <AgentsSelector/>
-
-      <NamespaceSelector/>
-
-      <Divider orientation="vertical"/>
-
-      <Typography variant="subtitle2">To</Typography>
-
-      <WorkspaceSelector/>
-    </Box>
+          <Box display="flex" alignItems="center" gap={1}>
+            <Typography variant="subtitle4" color="grey.500">To</Typography>
+            <WorkspaceSelector disabled={areSelectorsLocked} />
+          </Box>
+        </Box>
+      }
+    />
   )
 })

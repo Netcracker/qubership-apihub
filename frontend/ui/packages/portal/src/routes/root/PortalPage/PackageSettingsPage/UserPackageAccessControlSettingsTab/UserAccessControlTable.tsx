@@ -15,10 +15,6 @@ import {
 } from '@netcracker/qubership-apihub-ui-shared/components/ConfirmationDialog/ConfirmationDialog'
 import { InfinityScrollableMatrix } from '@netcracker/qubership-apihub-ui-shared/components/InfinityScrollableMatrix'
 import { UserView } from '@netcracker/qubership-apihub-ui-shared/components/Users/UserView'
-import { CheckboxCheckedIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckboxCheckedIcon'
-import { CheckboxDisabledCheckedIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckboxDisabledCheckedIcon'
-import { CheckboxDisabledIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckboxDisabledIcon'
-import { CheckboxIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckboxIcon'
 import { DeleteIcon } from '@netcracker/qubership-apihub-ui-shared/icons/DeleteIcon'
 import type { Role, Roles } from '@netcracker/qubership-apihub-ui-shared/types/roles'
 import { DEFAULT_USER_NAME } from '@netcracker/qubership-apihub-ui-shared/types/user'
@@ -183,8 +179,6 @@ export const UserAccessControlTable: FC<UserAccessControlTableProps> = (props) =
             <Checkbox
               checked={item.checked}
               disabled={item.disabled}
-              icon={item.disabled ? <CheckboxDisabledIcon /> : <CheckboxIcon />}
-              checkedIcon={item.disabled ? <CheckboxDisabledCheckedIcon /> : <CheckboxCheckedIcon />}
               onChange={() => onChangePackageMemberRole(item.userId, item.roleId, item.checked)}
             />
           </Box>

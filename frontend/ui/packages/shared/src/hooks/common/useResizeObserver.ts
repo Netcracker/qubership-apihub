@@ -1,28 +1,47 @@
 import type { RefObject } from 'react'
-import { useCallback, useEffect } from 'react'
-import { debounce } from '@mui/material'
-
-const WAITING_DEBOUNCE = 50
+import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 
 export function useResizeObserver(
   ref: RefObject<HTMLDivElement>,
   resizeContainerWidth: (width: number) => void,
 ): void {
-  const onResize = useCallback((entries: ResizeObserverEntry[]) => {
-    const [firstEntry] = entries
-    const width = firstEntry.target.clientWidth
-    width && resizeContainerWidth(width)
-  }, [resizeContainerWidth])
-
   useEffect(() => {
-    const observer = new ResizeObserver(debounce(onResize, WAITING_DEBOUNCE))
-    if (observer && ref.current) {
-      observer.observe(ref.current)
+    const container = ref.current
+    if (!container) {
+      return
     }
-    return () => {
-      if (observer) {
-        observer.disconnect()
+
+    let appliedWidth = 0
+    let resumeFrameId = 0
+
+    const observer = new ResizeObserver(([firstEntry]) => {
+      const width = getContainerWidth(firstEntry)
+      if (!width || width === appliedWidth) {
+        return
       }
+      appliedWidth = width
+
+      // New column widths can wrap a text and change the height of the container. The observer pauses until the next
+      // frame, or the browser reports that change as a ResizeObserver loop error.
+      observer.disconnect()
+      // Scheduled before the update, so that the cleanup cancels the frame when the update unmounts the table
+      resumeFrameId = requestAnimationFrame(() => observer.observe(container))
+
+      // Applies the width before the browser paints this frame, so the table never shows the widths of the previous one
+      flushSync(() => resizeContainerWidth(width))
+    })
+    observer.observe(container)
+
+    return () => {
+      cancelAnimationFrame(resumeFrameId)
+      observer.disconnect()
     }
-  }, [onResize, ref])
+  }, [ref, resizeContainerWidth])
+}
+
+// Rounds down: a fractional width rounded up makes the columns wider than the container, so the table scrolls sideways
+// by a fraction of a pixel.
+export function getContainerWidth({ contentRect }: { contentRect: Pick<DOMRectReadOnly, 'width'> }): number {
+  return Math.floor(contentRect.width)
 }

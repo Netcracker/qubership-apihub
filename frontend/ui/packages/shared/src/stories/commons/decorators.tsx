@@ -37,3 +37,15 @@ export function appHeaderBackground(
     </ThemeProvider>
   )
 }
+
+// The applications show most components on white, and the default background of the theme is gray
+export function whiteBackground(
+  Story: FC<StoryContext>,
+  storyContext: StoryContext,
+): JSX.Element {
+  return (
+    <Box sx={{ backgroundColor: 'common.white', padding: 2 }}>
+      <Story {...storyContext} />
+    </Box>
+  )
+}

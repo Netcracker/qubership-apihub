@@ -8,11 +8,17 @@ import {
 } from './constants'
 import { getRedirectUri, redirectTo, redirectToLogin } from './redirects'
 import { optionalSearchParams } from './search-params'
-import { stopThread } from './threads'
+import { pauseThread } from './threads'
 
 // TODO 16.05.25 // Temporarily copy-pasted from ./requests.ts
 // Get rid of copy-pasting these constants
 const API_V3 = '/api/v3'
+
+const REDIRECT_TIMEOUT = 30 * 1000
+
+// All requests of the page and of its workers share one attempt. A second OpenID Connect sign-in replaces the state
+// cookie of the first one, and the backend then refuses the callback of the first one.
+let authenticationAttempt: Promise<TokenRefreshResult> | null = null
 
 export const TokenRefreshResults = {
   NO_PROVIDER: 'no-provider',
@@ -35,60 +41,65 @@ export class WorkerUnauthorizedError extends Error {
   }
 }
 
-export function isInWebWorker(self: unknown): self is WorkerGlobalScope {
+function isInWebWorker(self: unknown): self is WorkerGlobalScope {
   return typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope
 }
 
+/**
+ * A web worker calls it before the first request that needs a session, with `handleAuthentication` of its page: only the
+ * page can read the sign-in settings and open the sign-in.
+ */
+export function initWorkerAuthentication(handlePageAuthentication: typeof handleAuthentication): void {
+  if (isInWebWorker(self)) {
+    self.handlePageAuthentication = handlePageAuthentication
+  }
+}
+
+/**
+ * Renews the session after a 401, or starts a sign-in when it cannot be renewed. The caller sends its request again when
+ * the result is `token-refreshed`.
+ */
 export async function handleAuthentication(responseStatus: number): Promise<TokenRefreshResult | undefined> {
+  if (responseStatus !== 401) {
+    return undefined
+  }
+  if (isInWebWorker(self)) {
+    return self.handlePageAuthentication?.(responseStatus)
+  }
+
   const searchParams = new URLSearchParams(location.search)
   // noAutoLogin = true in 2 cases:
   // 1. user manually logged out just now
   // 2. user logged in just now and automatically redirect to login page
   const allowedAutoLogin = !searchParams.get(SEARCH_PARAM_NO_AUTO_LOGIN)
+  if (!allowedAutoLogin) {
+    return undefined
+  }
 
-  let tokenRefreshResult: TokenRefreshResult | undefined
+  authenticationAttempt ??= renewSession().finally(() => {
+    authenticationAttempt = null
+  })
+  return authenticationAttempt
+}
 
-  if (responseStatus === 401 && allowedAutoLogin) {
-    let lastProviderId: string | null | undefined
-    let systemConfigurationDto: SystemConfigurationDto | undefined
-    if (isInWebWorker(self)) {
-      ({
-        systemConfigurationDto,
-        lastIdentityProviderId: lastProviderId,
-      } = self)
-    }
+async function renewSession(): Promise<TokenRefreshResult> {
+  // must be always present,
+  // because protected API is not fetched until system configuration is loaded
+  const { authConfig } = JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION)!) as SystemConfigurationDto
 
-    // must be always present,
-    // because protected API is not fetched until system configuration is loaded
-    systemConfigurationDto = systemConfigurationDto || JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY_SYSTEM_CONFIGURATION)!) as SystemConfigurationDto
+  let identityProvider: IdentityProviderDto | undefined
+  if (authConfig.autoLogin) {
+    [identityProvider] = authConfig.identityProviders
+  } else {
+    const lastProviderId = localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID)
+    identityProvider = authConfig.identityProviders.find(idp => idp.id === lastProviderId)
+  }
 
-    const { authConfig } = systemConfigurationDto
+  const tokenRefreshResult = await handleUnauthorizedByProvider(identityProvider)
 
-    // trying to refresh token by auto-login provider
-    const { autoLogin } = authConfig
-    if (autoLogin) {
-      const [autoLoginProvider] = authConfig.identityProviders
-      tokenRefreshResult = await handleUnauthorizedByProvider(autoLoginProvider)
-      if (isTokenRefreshed(tokenRefreshResult)) {
-        return tokenRefreshResult
-      }
-    } else {
-      // trying to refresh token by last used provider
-      lastProviderId = lastProviderId || localStorage.getItem(SESSION_STORAGE_KEY_LAST_IDENTITY_PROVIDER_ID)
-      const lastProvider = lastProviderId
-        ? authConfig.identityProviders.find(idp => idp.id === lastProviderId)
-        : undefined
-
-      tokenRefreshResult = await handleUnauthorizedByProvider(lastProvider)
-      if (isTokenRefreshed(tokenRefreshResult)) {
-        return tokenRefreshResult
-      }
-    }
-
-    // the first login in clear browser
-    if (tokenRefreshResult === TokenRefreshResults.NO_PROVIDER) {
-      redirectToLogin()
-    }
+  // the first login in clear browser
+  if (tokenRefreshResult === TokenRefreshResults.NO_PROVIDER) {
+    redirectToLogin()
   }
 
   return tokenRefreshResult
@@ -141,9 +152,14 @@ async function handleUnauthorizedByProvider(identityProvider: IdentityProviderDt
      *   BUT:
      *   If any microtask will never be resolved, navigation will be executed anyway
      *   after the last reached surrounding code is executed.
-     * - So, as the result, we can stop thread to wait for the redirection with infinite promise.
+     * - So, as the result, we can wait for the redirection with a pending promise.
+     *
+     * The wait has a limit because the browser can stay on the page: the user stops the loading, or chooses not to
+     * leave a page with unsaved changes. The waiting requests are then sent again and do not fail: the session may be
+     * back after a sign-in in another tab, and a request that gets another 401 starts the next attempt.
      */
-    await stopThread('Waiting for redirection...')
+    await pauseThread(REDIRECT_TIMEOUT)
+    return TokenRefreshResults.TOKEN_REFRESHED
   }
   console.error('Can\'t refresh token. Response:', response)
   return TokenRefreshResults.UNKNOWN

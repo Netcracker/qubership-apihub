@@ -12,7 +12,7 @@ export const NotificationStory = NotificationFn.bind({})
 NotificationStory.argTypes = {
   type: {
     control: { type: 'radio' },
-    options: ['error', 'success', 'info'],
+    options: ['error', 'success', 'warning', 'info'],
   },
 }
 

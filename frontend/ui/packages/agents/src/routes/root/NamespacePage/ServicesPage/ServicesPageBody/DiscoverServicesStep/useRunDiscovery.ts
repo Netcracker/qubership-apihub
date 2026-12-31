@@ -1,33 +1,56 @@
-import { useMutation } from '@tanstack/react-query'
+import { type MutationKey, useIsMutating, useMutation } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { useInvalidateServices } from '../../../useServices'
-import type { IsError, IsLoading, IsSuccess } from '@netcracker/qubership-apihub-ui-shared/utils/aliases'
-import { runServiceDiscovery } from '@agents/entities/services'
-import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
-import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
-import type { WorkspaceKey } from '@agents/entities/keys'
+
 import {
   useGetAgentPrefix,
 } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
+import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
+import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 
-export function useRunDiscovery(): [RunDiscovery, IsLoading, IsSuccess, IsError] {
+import { runServiceDiscovery } from '@agents/entities/services'
+import { useInvalidateServices } from '../../../useServices'
+
+const RUN_DISCOVERY_MUTATION_KEY = 'run-discovery-mutation-key'
+
+type RunDiscovery = () => void
+
+type RunDiscoveryActions = Readonly<{
+  onStarted: () => void
+  onFailed: (error: Error) => void
+}>
+
+export function useRunDiscovery({ onStarted, onFailed }: RunDiscoveryActions): RunDiscovery {
   const { agentId, namespaceKey } = useParams()
-  const workspaceId = useSearchParam(WORKSPACE_SEARCH_PARAM)
+  const workspaceKey = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
   const invalidateServices = useInvalidateServices()
   const prefix = useGetAgentPrefix()
 
-  const { mutate, isLoading, isSuccess, isError } = useMutation<void, Error, WorkspaceKey | undefined>({
-    mutationFn: (workspaceKey) => runServiceDiscovery(agentId!, namespaceKey!, workspaceKey ?? workspaceId!, prefix),
-    onSuccess: invalidateServices,
+  const { mutate } = useMutation<void, Error | undefined>({
+    mutationKey: useRunDiscoveryMutationKey(),
+    mutationFn: () => runServiceDiscovery(agentId!, namespaceKey!, workspaceKey!, prefix),
+    onSuccess: () => {
+      onStarted()
+      // The mutation waits for the services, so Discover Services stays in progress until they report the discovery
+      return invalidateServices()
+    },
+    // A 401 rejects with no error, and the sign-in takes over from there
+    onError: error => {
+      if (error) {
+        onFailed(error)
+      }
+    },
   })
 
-  return [
-    mutate,
-    isLoading,
-    isSuccess,
-    isError,
-  ]
+  return mutate
 }
 
-export type RunDiscovery = (workspaceKey?: WorkspaceKey) => void
+/** Whether the start request of a discovery of the open namespace and workspace runs. */
+export function useIsStartingDiscovery(): boolean {
+  return useIsMutating({ mutationKey: useRunDiscoveryMutationKey() }) > 0
+}
+
+function useRunDiscoveryMutationKey(): MutationKey {
+  const { agentId, namespaceKey } = useParams()
+  return [RUN_DISCOVERY_MUTATION_KEY, agentId, namespaceKey, useSearchParam(WORKSPACE_SEARCH_PARAM)]
+}

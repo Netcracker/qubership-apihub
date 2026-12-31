@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   IconButton,
-  Table,
   TableBody,
   TableCell,
   TableContainer,
@@ -25,9 +24,11 @@ import {
   BACKWARD_COMPATIBLE_MESSAGE,
   BACKWARD_INCOMPATIBLE_MESSAGE,
   BASELINE_VERSION_NOT_FOUND_MESSAGE,
-} from '../ServicesPage/ServicesPageBody/validationMessages'
+} from '../ServicesPage/ServicesPageBody/messages'
 import { ComparisonIncompleteStatus } from '../ServicesPage/ServicesPageBody/ComparisonIncompleteStatus'
+import { StatusContent } from '../ServicesPage/ServicesPageBody/StatusContent'
 import { getSplittedVersionKey } from '@netcracker/qubership-apihub-ui-shared/utils/versions'
+import { AutoLayoutTable, AutoLayoutTableCell } from '@netcracker/qubership-apihub-ui-shared/components/AutoLayoutTable'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 import { VersionErrorIndicator } from '@netcracker/qubership-apihub-ui-shared/components/ErrorIndicators/VersionErrorIndicator'
 import { agent } from '@netcracker/qubership-apihub-ui-shared/utils/version-info'
@@ -118,10 +119,10 @@ export const SnapshotsTable: FC = memo(() => {
         if (servicePublishInfo) {
           if (!viewChangesUrl) {
             return (
-              <Box display="flex" gap={1}>
-                <StatusMarker value={WARNING_STATUS_MARKER_VARIANT}/>
-                <Typography noWrap variant="inherit">{BASELINE_VERSION_NOT_FOUND_MESSAGE}</Typography>
-              </Box>
+              <StatusContent
+                marker={<StatusMarker value={WARNING_STATUS_MARKER_VARIANT}/>}
+                text={BASELINE_VERSION_NOT_FOUND_MESSAGE}
+              />
             )
           }
 
@@ -132,11 +133,10 @@ export const SnapshotsTable: FC = memo(() => {
           if (bwcErrors !== undefined) {
             const areBwcErrorsExist = bwcErrors > 0
             return (
-              <Box display="flex" gap={1}>
-                <StatusMarker value={areBwcErrorsExist ? ERROR_STATUS_MARKER_VARIANT : SUCCESS_STATUS_MARKER_VARIANT}/>
-                <Typography noWrap
-                            variant="inherit">{areBwcErrorsExist ? BACKWARD_INCOMPATIBLE_MESSAGE : BACKWARD_COMPATIBLE_MESSAGE}</Typography>
-              </Box>
+              <StatusContent
+                marker={<StatusMarker value={areBwcErrorsExist ? ERROR_STATUS_MARKER_VARIANT : SUCCESS_STATUS_MARKER_VARIANT}/>}
+                text={areBwcErrorsExist ? BACKWARD_INCOMPATIBLE_MESSAGE : BACKWARD_COMPATIBLE_MESSAGE}
+              />
             )
           }
         }
@@ -162,7 +162,7 @@ export const SnapshotsTable: FC = memo(() => {
       cell: ({ row: { original: { viewChangesUrl } } }) => (
         viewChangesUrl && (
           <Button
-            sx={{ visibility: 'hidden', p: 0, height: 10, whiteSpace: 'nowrap' }}
+            sx={{ visibility: 'hidden', p: 0, height: 10 }}
             className="hoverable"
             component="a"
             variant="text"
@@ -195,9 +195,11 @@ export const SnapshotsTable: FC = memo(() => {
     getExpandedRowModel: getExpandedRowModel(),
   })
 
+  const equalColumnWidth = `${100 / columns.length}%`
+
   return (
     <TableContainer sx={{ mt: 1 }}>
-      <Table>
+      <AutoLayoutTable>
         <TableHead>
           {getHeaderGroups().map(headerGroup => (
             <TableRow key={headerGroup.id}>
@@ -205,6 +207,7 @@ export const SnapshotsTable: FC = memo(() => {
                 <TableCell
                   key={header.id}
                   align="left"
+                  width={equalColumnWidth}
                 >
                   {flexRender(header.column.columnDef.header, header.getContext())}
                 </TableCell>
@@ -217,18 +220,26 @@ export const SnapshotsTable: FC = memo(() => {
             <Fragment key={row.id}>
               <TableRow>
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.column.id} data-testid={`Cell-${cell.column.id}`}>
+                  <AutoLayoutTableCell
+                    key={cell.column.id}
+                    data-testid={`Cell-${cell.column.id}`}
+                    fitContent={FIT_CONTENT_COLUMN_IDS.has(cell.column.id)}
+                  >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
+                  </AutoLayoutTableCell>
                 ))}
               </TableRow>
               {row.original.snapshot && row.getIsExpanded() && (
-                <SnapshotsSubTable value={row} lastColumnId={VIEW_CHANGES_URL_COLUMN_ID}/>
+                <SnapshotsSubTable
+                  value={row}
+                  lastColumnId={VIEW_CHANGES_URL_COLUMN_ID}
+                  fitContentColumnIds={FIT_CONTENT_COLUMN_IDS}
+                />
               )}
             </Fragment>
           ))}
         </TableBody>
-      </Table>
+      </AutoLayoutTable>
     </TableContainer>
   )
 })
@@ -238,6 +249,11 @@ const PUBLISHED_DATE_COLUMN_ID = 'published-date'
 const BASELINE_OR_BWC_STATUS_COLUMN_ID = 'baseline-or-bwc-status'
 const CHANGES_COLUMN_ID = 'changes'
 const VIEW_CHANGES_URL_COLUMN_ID = 'view-changes-url'
+const FIT_CONTENT_COLUMN_IDS: ReadonlySet<string> = new Set([
+  PUBLISHED_DATE_COLUMN_ID,
+  CHANGES_COLUMN_ID,
+  VIEW_CHANGES_URL_COLUMN_ID,
+])
 
 export type SnapshotsTableData = Partial<{
   snapshot: Snapshot

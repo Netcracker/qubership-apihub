@@ -97,7 +97,6 @@ async function getSecurityReports(
       method: 'GET',
     }, {
       basePath: `${prefix}${basePath}`,
-      customErrorHandler: () => Promise.reject(),
     },
   )
 

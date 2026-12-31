@@ -178,7 +178,7 @@ step for direct navigation to verify placeholder is displayed.
 ### P-AQ-TAB-CONTENT-3-YAML Verify Validation Issues Sorting in YAML
 
 - **Priority:** Major
-- **Automation:** skipped until [issue #445](https://github.com/Netcracker/qubership-apihub/issues/445) is fixed
+- **Automation:** automated
 - **Prerequisites:**
   - Validated document with issues of all severities (Error, Warning, Info, Hint) and multiple issues per severity.
 
@@ -190,7 +190,7 @@ step for direct navigation to verify placeholder is displayed.
 ### P-AQ-TAB-CONTENT-3-JSON Verify Validation Issues Sorting in JSON
 
 - **Priority:** Major
-- **Automation:** skipped until [issue #445](https://github.com/Netcracker/qubership-apihub/issues/445) is fixed
+- **Automation:** automated
 - **Prerequisites:**
   - Validated document with issues of all severities (Error, Warning, Info, Hint) and multiple issues per severity.
   - JSON format selected.

@@ -1,6 +1,8 @@
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import type { FC, ReactNode } from 'react'
+
+import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 
 type StatusContentProps = {
   marker: ReactNode
@@ -10,9 +12,7 @@ type StatusContentProps = {
 export const StatusContent: FC<StatusContentProps> = ({ marker, text }) => (
   <StatusContentRoot>
     {marker}
-    <Typography noWrap variant="inherit">
-      {text}
-    </Typography>
+    <TextWithOverflowTooltip variant="inherit" tooltipText={text}>{text}</TextWithOverflowTooltip>
   </StatusContentRoot>
 )
 

@@ -1,127 +1,72 @@
-import type { Dispatch, FC, PropsWithChildren, SetStateAction } from 'react'
-import { createContext, memo, useContext, useState } from 'react'
+import {
+  createContext,
+  type Dispatch,
+  type FC,
+  memo,
+  type PropsWithChildren,
+  type SetStateAction,
+  useCallback,
+  useContext,
+} from 'react'
+
+import { useCreateSnapshotStepStatus } from '../ServicesPageBody/CreateSnapshotStep/useCreateSnapshotStepStatus'
+import {
+  useDiscoverServicesStepStatus,
+} from '../ServicesPageBody/DiscoverServicesStep/useDiscoverServicesStepStatus'
+import { usePromoteVersionStepStatus } from '../ServicesPageBody/PromoteVersionStep/usePromoteVersionStepStatus'
+import { useSnapshotPublications } from './CreateSnapshotStateProvider'
+import {
+  CREATE_SNAPSHOT_STEP_KEY,
+  DISCOVER_SERVICES_STEP_KEY,
+  PROMOTE_VERSION_STEP_KEY,
+  type Step,
+  type StepKey,
+  toSteps,
+} from './servicesSteps'
+import { useWizardState } from './useWizardState'
+
+type OpenStep = (key: StepKey) => void
+type StartStepsOver = () => void
 
 export const ServicesStepsProvider: FC<PropsWithChildren> = memo(({ children }) => {
-  const [discoverServicesStep, setDiscoverServicesStep] = useState<Step>(INITIAL_DISCOVER_SERVICES_STEP)
-  const [createSnapshotStep, setCreateSnapshotStep] = useState<Step>(INITIAL_CREATE_SNAPSHOT_STEP)
-  const [validationResultsStep, setValidationResultsStep] = useState<Step>(INITIAL_VALIDATION_RESULTS_STEP)
-  const [promoteVersionStep, setPromoteVersionStep] = useState<Step>(INITIAL_PROMOTE_VERSION_STEP)
+  const [activeStepKey, setActiveStepKey] = useWizardState<StepKey>(DISCOVER_SERVICES_STEP_KEY)
 
   return (
-    <DiscoverServicesStepContext.Provider value={discoverServicesStep}>
-      <SetDiscoverServicesStepContext.Provider value={setDiscoverServicesStep}>
-        <CreateSnapshotStepContext.Provider value={createSnapshotStep}>
-          <SetCreateSnapshotStepContext.Provider value={setCreateSnapshotStep}>
-            <ValidationResultsStepContext.Provider value={validationResultsStep}>
-              <SetValidationResultsStepContext.Provider value={setValidationResultsStep}>
-                <PromoteVersionStepContext.Provider value={promoteVersionStep}>
-                  <SetPromoteVersionStepContext.Provider value={setPromoteVersionStep}>
-                    {children}
-                  </SetPromoteVersionStepContext.Provider>
-                </PromoteVersionStepContext.Provider>
-              </SetValidationResultsStepContext.Provider>
-            </ValidationResultsStepContext.Provider>
-          </SetCreateSnapshotStepContext.Provider>
-        </CreateSnapshotStepContext.Provider>
-      </SetDiscoverServicesStepContext.Provider>
-    </DiscoverServicesStepContext.Provider>
+    <ActiveStepKeyContext.Provider value={activeStepKey}>
+      <SetActiveStepKeyContext.Provider value={setActiveStepKey}>
+        {children}
+      </SetActiveStepKeyContext.Provider>
+    </ActiveStepKeyContext.Provider>
   )
 })
 
-const DiscoverServicesStepContext = createContext<Step>()
-const SetDiscoverServicesStepContext = createContext<Dispatch<SetStateAction<Step>>>()
+ServicesStepsProvider.displayName = 'ServicesStepsProvider'
 
-export function useDiscoverServicesStep(): [Step, Dispatch<SetStateAction<Step>>] {
-  const step = useContext(DiscoverServicesStepContext)
-  const setStep = useContext(SetDiscoverServicesStepContext)
-  return [step, setStep]
+const ActiveStepKeyContext = createContext<StepKey>()
+const SetActiveStepKeyContext = createContext<Dispatch<SetStateAction<StepKey>>>()
+
+export function useActiveStepKey(): StepKey {
+  return useContext(ActiveStepKeyContext)
 }
 
-const CreateSnapshotStepContext = createContext<Step>()
-const SetCreateSnapshotStepContext = createContext<Dispatch<SetStateAction<Step>>>()
-
-export function useCreateSnapshotStep(): [Step, Dispatch<SetStateAction<Step>>] {
-  const step = useContext(CreateSnapshotStepContext)
-  const setStep = useContext(SetCreateSnapshotStepContext)
-  return [step, setStep]
+export function useSteps(): ReadonlyArray<Step> {
+  // The statuses come from the queries and the mutations of the steps, so the tabs show them whichever step is open
+  return toSteps(useActiveStepKey(), {
+    [DISCOVER_SERVICES_STEP_KEY]: useDiscoverServicesStepStatus(),
+    [CREATE_SNAPSHOT_STEP_KEY]: useCreateSnapshotStepStatus(),
+    [PROMOTE_VERSION_STEP_KEY]: usePromoteVersionStepStatus(),
+  })
 }
 
-const ValidationResultsStepContext = createContext<Step>()
-const SetValidationResultsStepContext = createContext<Dispatch<SetStateAction<Step>>>()
-
-export function useValidationResultsStep(): [Step, Dispatch<SetStateAction<Step>>] {
-  const step = useContext(ValidationResultsStepContext)
-  const setStep = useContext(SetValidationResultsStepContext)
-  return [step, setStep]
+export function useOpenStep(): OpenStep {
+  return useContext(SetActiveStepKeyContext)
 }
 
-const PromoteVersionStepContext = createContext<Step>()
-const SetPromoteVersionStepContext = createContext<Dispatch<SetStateAction<Step>>>()
-
-export function usePromoteVersionStep(): [Step, Dispatch<SetStateAction<Step>>] {
-  const step = useContext(PromoteVersionStepContext)
-  const setStep = useContext(SetPromoteVersionStepContext)
-  return [step, setStep]
-}
-
-export type Step = Readonly<{
-  key: StepKey
-  index: number
-  name: string
-  status: StepStatus
-  active: boolean
-}>
-
-export const DISCOVER_SERVICES_STEP_KEY = 'discover-services'
-export const CREATE_SNAPSHOT_STEP_KEY = 'create-snapshot'
-export const VALIDATION_RESULTS_STEP_KEY = 'validation-results'
-export const PROMOTE_VERSION_STEP_KEY = 'promote-version'
-
-export type StepKey =
-  | typeof DISCOVER_SERVICES_STEP_KEY
-  | typeof CREATE_SNAPSHOT_STEP_KEY
-  | typeof VALIDATION_RESULTS_STEP_KEY
-  | typeof PROMOTE_VERSION_STEP_KEY
-
-export const INITIAL_STEP_STATUS = 'initial'
-export const RUNNING_STEP_STATUS = 'running'
-export const SUCCESS_STEP_STATUS = 'success'
-export const ERROR_STEP_STATUS = 'error'
-
-export type StepStatus =
-  | typeof INITIAL_STEP_STATUS
-  | typeof RUNNING_STEP_STATUS
-  | typeof SUCCESS_STEP_STATUS
-  | typeof ERROR_STEP_STATUS
-
-const INITIAL_DISCOVER_SERVICES_STEP: Step = {
-  key: DISCOVER_SERVICES_STEP_KEY,
-  index: 0,
-  name: 'Discover Services',
-  status: INITIAL_STEP_STATUS,
-  active: true,
-}
-
-const INITIAL_CREATE_SNAPSHOT_STEP: Step = {
-  key: CREATE_SNAPSHOT_STEP_KEY,
-  index: 1,
-  name: 'Create Snapshot',
-  status: INITIAL_STEP_STATUS,
-  active: false,
-}
-
-const INITIAL_VALIDATION_RESULTS_STEP: Step = {
-  key: VALIDATION_RESULTS_STEP_KEY,
-  index: 2,
-  name: 'Validation Results',
-  status: INITIAL_STEP_STATUS,
-  active: false,
-}
-
-const INITIAL_PROMOTE_VERSION_STEP: Step = {
-  key: PROMOTE_VERSION_STEP_KEY,
-  index: 3,
-  name: 'Promote Version',
-  status: INITIAL_STEP_STATUS,
-  active: false,
+export function useStartStepsOver(): StartStepsOver {
+  const { resetSnapshotPublications } = useSnapshotPublications()
+  const openStep = useOpenStep()
+  return useCallback<StartStepsOver>(() => {
+    resetSnapshotPublications()
+    openStep(DISCOVER_SERVICES_STEP_KEY)
+  }, [openStep, resetSnapshotPublications])
 }

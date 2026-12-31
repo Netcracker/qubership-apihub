@@ -10,33 +10,19 @@ import { PackageSelector } from '@netcracker/qubership-apihub-ui-shared/componen
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 import { SERVICES_PAGE } from '../../routes'
 import { useInvalidateServices } from './useServices'
-import {
-  INITIAL_STEP_STATUS,
-  useCreateSnapshotStep,
-  useDiscoverServicesStep,
-  usePromoteVersionStep,
-  useValidationResultsStep,
-} from './ServicesPage/ServicesPageProvider/ServicesStepsProvider'
-import { useRunDiscovery } from './ServicesPage/ServicesPageBody/DiscoverServicesStep/useRunDiscovery'
-import {
-  useCreateSnapshotPublicationOptions,
-} from './ServicesPage/ServicesPageProvider/ServicesPublicationOptionsProvider'
 import { useSetSearchParams } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSetSearchParams'
 import { useSystemConfigurationContext } from './SystemConfigurationProvider'
 import { useShowErrorNotification } from '../BasePage/NotificationHandler'
 
 const DEFAULT_WORKSPACE_ID = ''
 
-export const WorkspaceSelector: FC = memo(() => {
+type WorkspaceSelectorProps = {
+  disabled: boolean
+}
+
+export const WorkspaceSelector: FC<WorkspaceSelectorProps> = memo<WorkspaceSelectorProps>(({ disabled }) => {
   const [activeTab] = useActiveTabs()
   const errorNotification = useShowErrorNotification()
-
-  const { resetCreateSnapshotPublicationOptions } = useCreateSnapshotPublicationOptions()
-  const [runDiscovery] = useRunDiscovery()
-  const [, setCreateSnapshotStep] = useCreateSnapshotStep()
-  const [, setValidationResultsStep] = useValidationResultsStep()
-  const [, setPromoteVersionStep] = usePromoteVersionStep()
-  const [, setDiscoverServicesStep] = useDiscoverServicesStep()
 
   const invalidateServices = useInvalidateServices()
 
@@ -66,15 +52,13 @@ export const WorkspaceSelector: FC = memo(() => {
 
       if (activeTab === SERVICES_PAGE) {
         invalidateServices()
-        setDiscoverServicesStep(prevState => ({ ...prevState, active: true }))
-        resetCreateSnapshotPublicationOptions()
-        setCreateSnapshotStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS, active: false }))
-        setValidationResultsStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS, active: false }))
-        setPromoteVersionStep(prevState => ({ ...prevState, status: INITIAL_STEP_STATUS, active: false }))
-        runDiscovery(workspaceId)
       }
     }
-  }, [activeTab, invalidateServices, resetCreateSnapshotPublicationOptions, runDiscovery, setCreateSnapshotStep, setDiscoverServicesStep, setPromoteVersionStep, setSearchParams, setValidationResultsStep])
+  }, [
+    activeTab,
+    invalidateServices,
+    setSearchParams,
+  ])
 
   const onSelectWorkspace = useCallback(
     (workspace: Package | null) => setWorkspace(workspace?.key),
@@ -104,6 +88,7 @@ export const WorkspaceSelector: FC = memo(() => {
         onInput={setWorkspaceTextFilter!}
         onSelect={onSelectWorkspace!}
         loading={isSelectedWorkspaceLoading || isWorkspacesLoading}
+        disabled={disabled}
         data-testid="WorkspaceSelector"
       />
     </Box>

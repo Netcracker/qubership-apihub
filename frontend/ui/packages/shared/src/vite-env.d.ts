@@ -11,7 +11,7 @@ import { CSSProperties } from '@mui/material/styles/createTypography'
 import { Theme } from '@mui/material'
 import { Context } from 'react'
 import { FetchErrorDetails, FetchRedirectDetails } from '../src/utils'
-import type { SystemConfigurationDto } from './types/system-configuration'
+import type { handleAuthentication } from './utils/security'
 
 declare module 'react' {
   function createContext<T>(): Context<T>
@@ -72,8 +72,7 @@ declare global {
   }
 
   interface WorkerGlobalScope {
-    lastIdentityProviderId: string | undefined | null
-    systemConfigurationDto: SystemConfigurationDto | undefined
+    handlePageAuthentication: typeof handleAuthentication | undefined
   }
 }
 
@@ -118,6 +117,7 @@ declare class TaskPriorityChangeEvent extends Event {
 
 declare module '@mui/material/SvgIcon' {
   interface SvgIconPropsSizeOverrides {
+    'micro': true
     'extra-small': true
   }
 }

@@ -1,191 +1,260 @@
-import type { FC } from 'react'
-import { memo, useCallback, useMemo } from 'react'
-import type { ButtonProps, Theme } from '@mui/material'
-import { Box, Button, CircularProgress, Divider, Step, StepLabel, Stepper, Tooltip, Typography } from '@mui/material'
-import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft'
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight'
-import type { Step as ServicesPageStep, StepKey, StepStatus } from './ServicesPageProvider/ServicesStepsProvider'
+import { ButtonBase, CircularProgress, styled, type Theme, Typography, type TypographyProps } from '@mui/material'
+import { type FC, memo, useId } from 'react'
+
+import { InfoHint, VISIBLE_ON_HOVER_HOST_STYLES } from '@netcracker/qubership-apihub-ui-shared/components/InfoHint'
+import { CheckCircleIcon } from '@netcracker/qubership-apihub-ui-shared/icons/CheckCircleIcon'
 import {
-  CREATE_SNAPSHOT_STEP_KEY,
-  DISCOVER_SERVICES_STEP_KEY,
+  COLOR_BACKGROUND_UNCLASSIFIED,
+  COLOR_PALE_GREEN,
+} from '@netcracker/qubership-apihub-ui-shared/themes/colors'
+import type { Pixel } from '@netcracker/qubership-apihub-ui-shared/utils/types'
+
+import { useOpenStep, useSteps } from './ServicesPageProvider/ServicesStepsProvider'
+import {
+  COMPLETE_STEP_STATUS,
   ERROR_STEP_STATUS,
-  INITIAL_STEP_STATUS,
-  PROMOTE_VERSION_STEP_KEY,
+  NONE_STEP_STATUS,
   RUNNING_STEP_STATUS,
-  SUCCESS_STEP_STATUS,
-  useCreateSnapshotStep,
-  useDiscoverServicesStep,
-  usePromoteVersionStep,
-  useValidationResultsStep,
-  VALIDATION_RESULTS_STEP_KEY,
-} from './ServicesPageProvider/ServicesStepsProvider'
-import type { Color } from '@netcracker/qubership-apihub-ui-shared/utils/types'
+  type Step,
+  type StepStatus,
+} from './ServicesPageProvider/servicesSteps'
+import { useOpenableSteps } from './useOpenableSteps'
 
-export const ServicesPageHeader: FC = memo(() => {
-  const [activeStepIndex, allSteps, backButtonProps, nextButtonProps] = useHeaderData()
+// CheckCircleIcon has the default MUI size of 24 px and draws its circle 17 units wide in a 20-unit view box, so the
+// circle is 20.4 px wide and 1.8 px away from each edge. The number badge copies that box to line up with the icon.
+const STEP_ICON_SIZE: Pixel = 24
+const STEP_BADGE_SIZE: Pixel = STEP_ICON_SIZE * 17 / 20
+const STEP_BADGE_MARGIN: Pixel = (STEP_ICON_SIZE - STEP_BADGE_SIZE) / 2
 
-  return (
-    <Box
-      sx={{
-        display: 'grid',
-        columnGap: 1,
-        gridTemplateColumns: '1fr max-content',
-        gridTemplateAreas: `
-          'stepper actions'
-        `,
-      }}
-    >
-      <Stepper
-        sx={{ gridArea: 'stepper' }}
-        activeStep={activeStepIndex}
-      >
-        {allSteps.map(({ key, name, status }) => (
-          <Step key={key}>
-            <Tooltip title={STEP_KEY_TO_TOOLTIP_MESSAGE_MAP[key]}>
-              <StepLabel
-                data-testid={`StepIndicator-${key}`}
-                StepIconProps={{
-                  sx: (theme) => ({
-                    color: `${STEP_STATUS_TO_COLOR_MAP[status](theme)} !important`,
-                  }),
-                }}
-                icon={status === RUNNING_STEP_STATUS && <CircularProgress size={24}/>}
-                optional={
-                  <Box data-testid="StepStatus" display="flex">
-                    <Typography data-testid={status} noWrap
-                                variant="caption">{STEP_STATUS_TO_STATUS_MESSAGE_MAP[status]}</Typography>
-                  </Box>
-                }
-              >
-                {name}
-              </StepLabel>
-            </Tooltip>
-          </Step>
-        ))}
-      </Stepper>
+const IDLE_STEP_LOOK = 'idle'
+const CURRENT_STEP_LOOK = 'current'
+const SUCCEEDED_STEP_LOOK = 'succeeded'
+const FAILED_STEP_LOOK = 'failed'
 
-      <Box
-        sx={{
-          gridArea: 'actions',
-          display: 'flex',
-          gap: 2,
-          alignItems: 'center',
-        }}
-      >
-        <Divider orientation="vertical"/>
-        <Button {...backButtonProps} data-testid="BackButton" variant="outlined">
-          <KeyboardArrowLeftIcon fontSize="small" sx={{ ml: -1.5 }}/>
-          Back
-        </Button>
-        <Button {...nextButtonProps} data-testid="NextButton">
-          Next
-          <KeyboardArrowRightIcon fontSize="small" sx={{ mr: -1.5 }}/>
-        </Button>
-      </Box>
-    </Box>
-  )
-})
+type StepLook =
+  | typeof IDLE_STEP_LOOK
+  | typeof CURRENT_STEP_LOOK
+  | typeof SUCCEEDED_STEP_LOOK
+  | typeof FAILED_STEP_LOOK
 
-type ActiveStepIndex = number
-type AllSteps = ReadonlyArray<ServicesPageStep>
-type BackButtonProps = ButtonProps
-type NextButtonProps = ButtonProps
+type StepLookColors = Readonly<{
+  background: string
+  badge: string
+  name: string
+}>
 
-function useHeaderData(): [
-  ActiveStepIndex,
-  AllSteps,
-  BackButtonProps,
-  NextButtonProps,
-] {
-  const [discoverServicesStep, setDiscoverServicesStep] = useDiscoverServicesStep()
-  const [createSnapshotStep, setCreateSnapshotStep] = useCreateSnapshotStep()
-  const [validationResultsStep, setValidationResultsStep] = useValidationResultsStep()
-  const [promoteVersionStep, setPromoteVersionStep] = usePromoteVersionStep()
-
-  const allSteps = useMemo(() => {
-    const steps = [discoverServicesStep, createSnapshotStep, validationResultsStep]
-    steps.push(promoteVersionStep)
-    return steps
-  }, [createSnapshotStep, discoverServicesStep, promoteVersionStep, validationResultsStep])
-  const activeStep = useMemo(() => allSteps.find(step => step.active)!, [allSteps])
-  const activeStepIndex = activeStep.index
-
-  const onBackButtonClick = useCallback(() => {
-    if (createSnapshotStep.active) {
-      setCreateSnapshotStep(prevState => ({ ...prevState, active: false }))
-      setDiscoverServicesStep(prevState => ({ ...prevState, active: true }))
-    }
-    if (validationResultsStep.active) {
-      setValidationResultsStep(prevState => ({ ...prevState, active: false }))
-      setCreateSnapshotStep(prevState => ({ ...prevState, active: true }))
-    }
-    if (promoteVersionStep.active) {
-      setPromoteVersionStep(prevState => ({ ...prevState, active: false }))
-      setValidationResultsStep(prevState => ({ ...prevState, active: true }))
-    }
-  }, [createSnapshotStep.active, validationResultsStep.active, promoteVersionStep.active, setCreateSnapshotStep, setDiscoverServicesStep, setValidationResultsStep, setPromoteVersionStep])
-
-  const onNextButtonClick = useCallback(() => {
-    if (discoverServicesStep.active) {
-      setDiscoverServicesStep(prevState => ({ ...prevState, active: false }))
-      setCreateSnapshotStep(prevState => ({ ...prevState, active: true }))
-    }
-    if (createSnapshotStep.active) {
-      setCreateSnapshotStep(prevState => ({ ...prevState, active: false }))
-      setValidationResultsStep(prevState => ({ ...prevState, active: true }))
-    }
-    if (validationResultsStep.active) {
-      setValidationResultsStep(prevState => ({ ...prevState, active: false }))
-      setPromoteVersionStep(prevState => ({ ...prevState, active: true }))
-    }
-  }, [discoverServicesStep.active, createSnapshotStep.active, validationResultsStep.active, setDiscoverServicesStep, setCreateSnapshotStep, setValidationResultsStep, setPromoteVersionStep])
-
-  const nextButtonVariant = useMemo(() => {
-    if (activeStep.status === SUCCESS_STEP_STATUS) {
-      return 'contained'
-    }
-    return 'outlined'
-  }, [activeStep.status])
-
-  const nextButtonDisabled = useMemo(() => {
-    if (activeStep.status !== SUCCESS_STEP_STATUS) {
-      return true
-    }
-    return activeStepIndex === allSteps.length - 1
-  }, [activeStepIndex, activeStep.status, allSteps.length])
-
-  return [
-    activeStepIndex,
-    allSteps,
-    {
-      disabled: activeStepIndex === 0,
-      onClick: onBackButtonClick,
-    },
-    {
-      variant: nextButtonVariant,
-      disabled: nextButtonDisabled,
-      onClick: onNextButtonClick,
-    },
-  ]
+const STEP_LOOK_TO_COLORS: Record<StepLook, (theme: Theme) => StepLookColors> = {
+  // A step not reached is drawn in the disabled grey of the theme, the grey of the info icon
+  [IDLE_STEP_LOOK]: ({ palette }) => ({
+    background: palette.background.default,
+    badge: palette.action.disabled,
+    name: palette.action.disabled,
+  }),
+  [CURRENT_STEP_LOOK]: ({ palette }) => ({
+    background: COLOR_BACKGROUND_UNCLASSIFIED,
+    badge: palette.primary.main,
+    name: palette.common.black,
+  }),
+  [SUCCEEDED_STEP_LOOK]: ({ palette }) => ({
+    background: COLOR_PALE_GREEN,
+    badge: palette.secondary.main,
+    name: palette.common.black,
+  }),
+  [FAILED_STEP_LOOK]: ({ palette }) => ({
+    background: palette.error.light,
+    badge: palette.error.main,
+    name: palette.common.black,
+  }),
 }
 
 const STEP_STATUS_TO_STATUS_MESSAGE_MAP: Record<StepStatus, string> = {
-  [INITIAL_STEP_STATUS]: '',
+  [NONE_STEP_STATUS]: '',
   [RUNNING_STEP_STATUS]: 'In Progress',
-  [SUCCESS_STEP_STATUS]: 'Success',
+  [COMPLETE_STEP_STATUS]: 'Success',
   [ERROR_STEP_STATUS]: 'Failed',
 }
 
-const STEP_KEY_TO_TOOLTIP_MESSAGE_MAP: Record<StepKey, string> = {
-  [DISCOVER_SERVICES_STEP_KEY]: 'Browse services and API documents',
-  [CREATE_SNAPSHOT_STEP_KEY]: 'Publish draft to APIHUB',
-  [VALIDATION_RESULTS_STEP_KEY]: 'Check BWC status and changes',
-  [PROMOTE_VERSION_STEP_KEY]: 'Publish release to APIHUB',
+export const ServicesPageHeader: FC = memo(() => {
+  const steps = useSteps()
+  const openableSteps = useOpenableSteps()
+
+  return (
+    <WizardTabs aria-label="Wizard steps">
+      {steps.map(step => (
+        <li key={step.key}>
+          <WizardStepTab step={step} openable={openableSteps[step.index]} />
+        </li>
+      ))}
+    </WizardTabs>
+  )
+})
+
+ServicesPageHeader.displayName = 'ServicesPageHeader'
+
+type WizardStepTabProps = {
+  step: Step
+  openable: boolean
 }
 
-const STEP_STATUS_TO_COLOR_MAP: Record<StepStatus, (theme: Theme) => Color | undefined> = {
-  [INITIAL_STEP_STATUS]: () => undefined,
-  [RUNNING_STEP_STATUS]: () => undefined,
-  [SUCCESS_STEP_STATUS]: ({ palette: { success } }) => success.main,
-  [ERROR_STEP_STATUS]: ({ palette: { error } }) => error.main,
+const WizardStepTab: FC<WizardStepTabProps> = ({ step, openable }) => {
+  const { key, name, tooltip, status, active } = step
+  const openStep = useOpenStep()
+  const look = getStepLook(step)
+  const caption = STEP_STATUS_TO_STATUS_MESSAGE_MAP[status]
+  const hintId = useId()
+
+  const handleClick = (): void => {
+    if (openable) {
+      openStep(key)
+    }
+  }
+
+  // A tab that opens nothing gets aria-disabled instead of `disabled`: a disabled ButtonBase takes no pointer events,
+  // so the tab would not show its info icon on hover
+  return (
+    <WizardTab
+      look={look}
+      aria-current={active ? 'step' : undefined}
+      aria-describedby={hintId}
+      aria-disabled={!openable}
+      tabIndex={openable ? 0 : -1}
+      onClick={handleClick}
+      data-testid={`StepIndicator-${key}`}
+    >
+      <StepBadge step={step} look={look}/>
+      <StepText>
+        <StepTitle>
+          <StepName look={look} component="span" variant="body2" noWrap>
+            {name}
+          </StepName>
+          <InfoHint
+            tooltip={tooltip}
+            fontSize="extra-small"
+            descriptionId={hintId}
+            data-testid={`StepInfoHint-${key}`}
+          />
+        </StepTitle>
+        {caption && (
+          <Typography component="span" variant="subtitle2" noWrap data-testid="StepStatus">
+            {caption}
+          </Typography>
+        )}
+      </StepText>
+    </WizardTab>
+  )
+}
+
+WizardStepTab.displayName = 'WizardStepTab'
+
+type StepBadgeProps = {
+  step: Step
+  look: StepLook
+}
+
+const StepBadge: FC<StepBadgeProps> = ({ step: { index, status, completed }, look }) => {
+  if (status === RUNNING_STEP_STATUS) {
+    return <StepProgress size={STEP_BADGE_SIZE}/>
+  }
+  if (completed) {
+    return <CheckCircleIcon color="secondary"/>
+  }
+  return <NumberBadge look={look}>{index + 1}</NumberBadge>
+}
+
+StepBadge.displayName = 'StepBadge'
+
+const WizardTabs = styled('ol')(({ theme }) => ({
+  display: 'grid',
+  gridAutoFlow: 'column',
+  gridAutoColumns: 'minmax(0, 1fr)',
+  gap: theme.spacing(2),
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+}))
+
+const WizardTab = styled(ButtonBase, { shouldForwardProp: prop => prop !== 'look' })<{ look: StepLook }>(
+  ({ theme, look }) => ({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: theme.spacing(1),
+    width: '100%',
+    minHeight: 44,
+    padding: theme.spacing(0.5, 1.5),
+    borderRadius: 10,
+    textAlign: 'left',
+    backgroundColor: STEP_LOOK_TO_COLORS[look](theme).background,
+    cursor: 'pointer',
+    '&[aria-disabled="true"]': {
+      cursor: 'default',
+    },
+    ...VISIBLE_ON_HOVER_HOST_STYLES,
+  }),
+)
+
+const StepText = styled('span')({
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+})
+
+const StepTitle = styled('span')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(0.5),
+}))
+
+// The theme's body2 sets its own color, so the name cannot take the color from the tab
+const StepName = styled(Typography, { shouldForwardProp: prop => prop !== 'look' })<
+  TypographyProps<'span'> & { component: 'span'; look: StepLook }
+>(
+  ({ theme, look }) => ({
+    color: STEP_LOOK_TO_COLORS[look](theme).name,
+  }),
+)
+
+const NumberBadge = styled('span', { shouldForwardProp: prop => prop !== 'look' })<{ look: StepLook }>(
+  ({ theme, look }) => ({
+    display: 'inline-flex',
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: STEP_BADGE_SIZE,
+    height: STEP_BADGE_SIZE,
+    margin: STEP_BADGE_MARGIN,
+    borderRadius: '50%',
+    backgroundColor: STEP_LOOK_TO_COLORS[look](theme).badge,
+    color: theme.palette.common.white,
+    // A button takes the font of the browser rather than of its parent, so the badge sets the font itself
+    fontFamily: theme.typography.fontFamily,
+    fontSize: theme.typography.body2.fontSize,
+    fontWeight: 700,
+    // The trim cuts the line box down to the height of the digits, so the flex centering centers the digits themselves
+    // rather than a box with the ascent and the descent of the font. Line height 1 keeps the digits close to the
+    // center in a browser without text-box.
+    lineHeight: 1,
+    textBox: 'trim-both cap alphabetic',
+  }),
+)
+
+// The margin keeps the step name from shifting when the number badge turns into the spinner
+const StepProgress = styled(CircularProgress)({
+  flexShrink: 0,
+  margin: STEP_BADGE_MARGIN,
+})
+
+// The status decides the color before the open step does: an open step that failed is red. A step that is not open
+// and has no status stays grey, whether or not it was opened before.
+function getStepLook({ active, status }: Step): StepLook {
+  if (status === ERROR_STEP_STATUS) {
+    return FAILED_STEP_LOOK
+  }
+  if (status === COMPLETE_STEP_STATUS) {
+    return SUCCEEDED_STEP_LOOK
+  }
+  if (active || status === RUNNING_STEP_STATUS) {
+    return CURRENT_STEP_LOOK
+  }
+  return IDLE_STEP_LOOK
 }

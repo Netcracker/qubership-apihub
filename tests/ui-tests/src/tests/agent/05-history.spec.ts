@@ -1,6 +1,6 @@
 import { test } from '@fixtures'
 import { expect } from '@services/expect-decorator'
-import { AGENT_ERROR_STATUS_ICON } from '@shared/entities'
+import { AGENT_SNAPSHOTS_ERROR_STATUS_ICON } from '@shared/entities'
 import { BACKWARD_INCOMPATIBLE_MSG } from '@agent/entities'
 import { VersionPackagePage } from '@portal/pages/PortalPage/VersionPage/VersionPackagePage'
 import { AgentPage } from '@agent/pages'
@@ -38,7 +38,7 @@ test.describe('06. Snapshots History', () => {
 
         await expect(snapshotsTab.getServiceRow(TEST_SERVICE)).toBeVisible()
         await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveText(BACKWARD_INCOMPATIBLE_MSG)
-        await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_ERROR_STATUS_ICON)
+        await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).bwcStatusCell).toHaveIcon(AGENT_SNAPSHOTS_ERROR_STATUS_ICON)
         await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).changesCell.breakingChanges).toHaveText('1')
         await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).changesCell.riskyChanges).toHaveText('1')
         await expect.soft(snapshotsTab.getServiceRow(TEST_SERVICE).changesCell.deprecatedChanges).toHaveText('1')

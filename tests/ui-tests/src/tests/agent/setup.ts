@@ -21,7 +21,6 @@ import {
   V_A_MULTI_CHANGES,
   V_A_MULTI_CHANGES_SERVICE_2,
   V_A_NO_CHANGES,
-  V_A_NO_CHANGES_SERVICE_2,
   V_A_NON_BREAKING,
 } from '@test-data/agent'
 
@@ -103,7 +102,6 @@ test.describe('Reusable Test Data creation', async () => {
         V_A_MULTI_CHANGES,
         V_A_NON_BREAKING,
         V_A_ANNOTUNCLAS,
-        V_A_NO_CHANGES_SERVICE_2,
         V_A_MULTI_CHANGES_SERVICE_2,
       ]
       for (const version of versions) {

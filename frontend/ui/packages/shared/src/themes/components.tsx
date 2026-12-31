@@ -1,6 +1,7 @@
 import type { Components } from '@mui/material/styles/components'
 import type { Theme } from '@mui/material/styles'
 import type { CSSObject } from '@mui/system'
+import { CHECKBOX_OVERRIDES } from './overrides/checkbox'
 
 export const APP_HEADER_HEIGHT = '44px'
 
@@ -270,49 +271,7 @@ export function createComponents(): Components<Theme> {
         },
       },
     },
-    MuiCheckbox: {
-      defaultProps: {
-        size: 'small',
-        disableRipple: true,
-        icon: (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" />
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" stroke="#B4BFCF" />
-          </svg>
-        ),
-        checkedIcon: (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="16" height="16" rx="4" fill="#0068FF" />
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M12.1757 4.76285C12.5828 5.13604 12.6104 5.76861 12.2372 6.17572L7.79324 11.0236C7.19873 11.6722 6.17628 11.6722 5.58177 11.0236L3.76285 9.03936C3.38966 8.63224 3.41716 7.99968 3.82428 7.62648C4.2314 7.25329 4.86397 7.28079 5.23716 7.68791L6.68751 9.27011L10.7629 4.82428C11.136 4.41716 11.7686 4.38965 12.1757 4.76285Z"
-              fill="white"
-            />
-          </svg>
-        ),
-        indeterminateIcon: (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="white" />
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M4 8C4 6.89543 4.89543 6 6 6H10C11.1046 6 12 6.89543 12 8C12 9.10457 11.1046 10 10 10H6C4.89543 10 4 9.10457 4 8Z"
-              fill="#0068FF"
-            />
-            <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" stroke="#B4BFCF" />
-          </svg>
-        ),
-      },
-      styleOverrides: {
-        root: {
-          paddingLeft: 12,
-          paddingRight: 8,
-          paddingTop: 4,
-          paddingBottom: 4,
-        },
-      },
-    },
+    MuiCheckbox: CHECKBOX_OVERRIDES,
     MuiChip: {
       styleOverrides: {
         root: {
@@ -389,7 +348,7 @@ export function createComponents(): Components<Theme> {
             border: '1px solid #0068FF',
           },
           '&.Mui-error': {
-            border: '2px solid #FF5260',
+            border: '1px solid #FF5260',
           },
           '&.Mui-disabled:before': {
             borderBottomStyle: 'none',
@@ -831,11 +790,21 @@ export function createComponents(): Components<Theme> {
       },
     },
     MuiSvgIcon: {
+      // The design library draws an icon for each size, with narrower margins in the smaller ones. The shared icons have
+      // only the 20px drawing, so these sizes are 14px and 18px to make the visible part about as large as in the 12px
+      // and 16px icons of the library. A size of whole pixels keeps the drawing in the middle of its box.
+      // TODO(ui): set 12px and 16px once the icons have a drawing for each size
       variants: [
+        {
+          props: { fontSize: 'micro' },
+          style: {
+            fontSize: '0.875rem',
+          },
+        },
         {
           props: { fontSize: 'extra-small' },
           style: {
-            fontSize: '1.12rem',
+            fontSize: '1.125rem',
           },
         },
       ],

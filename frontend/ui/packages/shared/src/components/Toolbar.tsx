@@ -3,6 +3,7 @@ import { memo } from 'react'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
+import type { Pixel } from '../utils/types'
 import type { TestableProps } from './Testable'
 
 export type ToolbarProps = {
@@ -10,6 +11,7 @@ export type ToolbarProps = {
   header?: ReactNode
   action?: ReactNode
   size?: ToolbarSize
+  headerHeight?: Pixel
   maxWidthHeaderToolbar?: number
 } & TestableProps
 
@@ -18,13 +20,20 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   header,
   action,
   size = SMALL_TOOLBAR_SIZE,
+  headerHeight = DEFAULT_HEADER_HEIGHT,
   maxWidthHeaderToolbar,
   'data-testid': dataTestId,
 }) => {
+  const toolbarSize = breadcrumbs ? LARGE_TOOLBAR_SIZE : size
+
   return (
     <Card>
       <CardHeader
-        sx={{ height: TOOLBAR_HEIGHT[breadcrumbs ? LARGE_TOOLBAR_SIZE : size], px: 4, maxWidth: maxWidthHeaderToolbar }}
+        sx={{
+          ...(toolbarSize === LARGE_TOOLBAR_SIZE ? PAGE_TOOLBAR_STYLE : PANEL_TOOLBAR_STYLE),
+          height: TOOLBAR_HEIGHT[toolbarSize],
+          maxWidth: maxWidthHeaderToolbar,
+        }}
         title={breadcrumbs}
         subheader={
           <Box
@@ -32,7 +41,7 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
             maxWidth="55vw"
             gap={1}
             alignItems="baseline"
-            height={28}
+            height={headerHeight}
           >
             {header}
           </Box>
@@ -49,6 +58,8 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
   )
 })
 
+const DEFAULT_HEADER_HEIGHT: Pixel = 28
+
 export const SMALL_TOOLBAR_SIZE = 'small'
 export const MEDIUM_TOOLBAR_SIZE = 'medium'
 export const LARGE_TOOLBAR_SIZE = 'large'
@@ -61,4 +72,16 @@ const TOOLBAR_HEIGHT: Record<ToolbarSize, string> = {
   [SMALL_TOOLBAR_SIZE]: '36px',
   [MEDIUM_TOOLBAR_SIZE]: '64px',
   [LARGE_TOOLBAR_SIZE]: '72px',
+}
+
+// A page toolbar lines up with the icons of the left menu
+const PAGE_TOOLBAR_STYLE = {
+  px: 2,
+  // MUI moves the action 8px into the side padding
+  '& .MuiCardHeader-action': { mr: 0 },
+}
+
+// A toolbar inside a panel lines up with the content of the panel
+const PANEL_TOOLBAR_STYLE = {
+  px: 4,
 }

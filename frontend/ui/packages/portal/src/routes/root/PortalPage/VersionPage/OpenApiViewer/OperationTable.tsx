@@ -301,7 +301,6 @@ export const OperationTable: FC<OperationTableProps> = memo<OperationTableProps>
       </Table>
       {!isLoading && isEmpty(value) && (
         <Placeholder
-          sx={{ width: 'inherit' }}
           invisible={false}
           area={CONTENT_PLACEHOLDER_AREA}
           message={emptyMessage ?? 'No operations'}

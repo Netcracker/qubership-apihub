@@ -4,7 +4,7 @@ import { EMPTY_CHANGES } from '../../../entities/version-changelog'
 
 export function useFlatVersionChangelog(
   versionChangelog: PagedVersionChanges,
-  enabled: boolean = false,
+  enabled: boolean,
 ): VersionChanges {
   return useMemo<VersionChanges>(() => {
     if (!enabled) {

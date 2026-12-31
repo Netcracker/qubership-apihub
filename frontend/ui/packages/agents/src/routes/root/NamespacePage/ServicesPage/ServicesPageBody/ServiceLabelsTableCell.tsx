@@ -1,11 +1,11 @@
 import type { FC } from 'react'
 import { memo } from 'react'
 import type { Row } from '@tanstack/react-table'
-import type { Service } from '@agents/entities/services'
-import { Box } from '@mui/material'
+import { getFormattedLabel, type Service } from '@agents/entities/services'
+import { Box, styled } from '@mui/material'
 import { OverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/OverflowTooltip'
 import { CustomChip } from '@netcracker/qubership-apihub-ui-shared/components/CustomChip'
-import { getFormattedLabel } from '../services'
+import { isEmpty } from '@netcracker/qubership-apihub-ui-shared/utils/arrays'
 
 export type ServiceLabelsTableCellProps = {
   value: Row<CellData>
@@ -18,6 +18,8 @@ type CellData = Partial<{
 export const ServiceLabelsTableCell: FC<ServiceLabelsTableCellProps> = memo<ServiceLabelsTableCellProps>(({ value: { original: { service } } }) => {
   if (service && service.labels) {
     const labels = Object.entries(service.labels)
+    // A service without API documents is drawn grey, as its name is
+    const Chip = isEmpty(service.specs) ? DisabledLabelChip : LabelChip
 
     return (
         <Box>
@@ -26,7 +28,7 @@ export const ServiceLabelsTableCell: FC<ServiceLabelsTableCellProps> = memo<Serv
               key={getFormattedLabel(key, value)}
               sx={{ mr: 1, mb: 0.5 }}
             >
-              <CustomChip
+              <Chip
                 value={getFormattedLabel(key, value)}
                 label={
                   <OverflowTooltip title={getFormattedLabel(key, value)}>
@@ -44,3 +46,13 @@ export const ServiceLabelsTableCell: FC<ServiceLabelsTableCellProps> = memo<Serv
 
   return null
 })
+
+// MUI gives a chip without a click handler the default arrow; a label takes the cursor of its cell, which opens the row
+const LabelChip = styled(CustomChip)({
+  cursor: 'inherit',
+})
+
+const DisabledLabelChip = styled(LabelChip)(({ theme }) => ({
+  color: theme.palette.action.disabled,
+  backgroundColor: theme.palette.action.hover,
+}))

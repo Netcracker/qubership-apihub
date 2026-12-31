@@ -16,6 +16,7 @@ import { FileIcon } from '@netcracker/qubership-apihub-ui-shared/icons/FileIcon'
 import { ServicesIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ServicesIcon'
 import { SettingIcon } from '@netcracker/qubership-apihub-ui-shared/icons/SettingIcon'
 import { DefaultWarningIcon } from '@netcracker/qubership-apihub-ui-shared/icons/WarningIcon'
+import { COLOR_GREY_PIGEON } from '@netcracker/qubership-apihub-ui-shared/themes/colors'
 import type { OperationsViewMode } from '@netcracker/qubership-apihub-ui-shared/types/views'
 import {
   EXPAND_NAVIGATION_MENU_SEARCH_PARAM,
@@ -237,7 +238,7 @@ const getAvailableSidebarMenuItems = (
       id: DOCUMENTS_PAGE,
       title: 'Documents',
       tooltip: 'Documents',
-      icon: <FileIcon />,
+      icon: <FileIcon color={COLOR_GREY_PIGEON} />,
       'data-testid': 'DocumentsButton',
     },
   ]
@@ -266,7 +267,7 @@ const getAvailableSidebarServiceMenuItems = (
       id: PACKAGE_SETTINGS_PAGE,
       title: 'Settings',
       tooltip: 'Package Settings',
-      icon: <SettingIcon color="#626D82" />,
+      icon: <SettingIcon color={COLOR_GREY_PIGEON} />,
       'data-testid': 'SettingsButton',
     })
   }

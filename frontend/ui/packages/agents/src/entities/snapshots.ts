@@ -30,10 +30,6 @@ export const EMPTY_SNAPSHOTS: Snapshots = {
   snapshots: [],
 }
 
-export function isSnapshot(value: Record<string, unknown>): value is Snapshot {
-  return typeof value.versionKey === 'string' && typeof value.previousVersionKey === 'string'
-}
-
 export function toSnapshots(value: SnapshotsDto): Snapshots {
   return {
     packageKey: value.packageId,
@@ -66,7 +62,13 @@ export type PublishSnapshotRequestDto = {
   services: ServiceKey[]
   status?: 'draft' | 'release'
 }
-export const NO_PREVIOUS_VERSION_OPTION: VersionKey = '[ No previous version ]'
+// The backends refuse "@" in the name of a version, so no version has the same value as the option
+export const NO_PREVIOUS_VERSION_OPTION: VersionKey = '@no-previous-version'
+const NO_PREVIOUS_VERSION_OPTION_LABEL = 'No previous version'
+
+export function getPreviousVersionOptionLabel(value: VersionKey): string {
+  return value === NO_PREVIOUS_VERSION_OPTION ? NO_PREVIOUS_VERSION_OPTION_LABEL : value
+}
 
 export function calculatePreviousVersion(value: string): VersionKey {
   return value === NO_PREVIOUS_VERSION_OPTION ? '' : value

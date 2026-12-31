@@ -7,13 +7,14 @@ import { Tooltip } from '@mui/material'
 import ListItem from '@mui/material/ListItem'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
-import ListItemText from '@mui/material/ListItemText'
 import type { CSSObject, Theme } from '@mui/material/styles'
 import { styled } from '@mui/material/styles'
+import Typography, { type TypographyProps } from '@mui/material/Typography'
 import MuiDrawer from '@mui/material/Drawer'
 import { KeyboardDoubleArrowLeftIcon } from '../icons/KeyboardDoubleArrowLeftIcon'
 import { KeyboardDoubleArrowRightIcon } from '../icons/KeyboardDoubleArrowRightIcon'
 import type { SxProps } from '@mui/system'
+import type { Pixel } from '../utils/types'
 
 // Expand/Collapse Sidebar Button
 export const TOGGLE_SIDEBAR_BUTTON = 'toggle-sidebar'
@@ -66,8 +67,8 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
       tooltip: open ? '' : 'Expand',
       icon: (
         open
-          ? <KeyboardDoubleArrowLeftIcon/>
-          : <KeyboardDoubleArrowRightIcon/>
+          ? <KeyboardDoubleArrowLeftIcon size={TOGGLE_ICON_SIZE}/>
+          : <KeyboardDoubleArrowRightIcon size={TOGGLE_ICON_SIZE}/>
       ),
       'data-testid': open ? 'CollapseButton' : 'ExpandButton',
     },
@@ -90,7 +91,7 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
           justifyContent: 'space-between',
         }}
       >
-        <List sx={{ height: `calc(100% - ${serviceItems.length} *  48px)` }}>
+        <List sx={{ flex: '1 1 0', height: 'auto' }}>
           {sidebarMenuItems.map(menuItem => {
             const { id, route, title, disabled, tooltip, icon, 'data-testid': dataTestId } = menuItem
             return (
@@ -105,14 +106,14 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
                     <ListItemIcon sx={LIST_ITEM_ICON_STYLE}>
                       {icon}
                     </ListItemIcon>
-                    {open ? <ListItemText primary={title}/> : null}
+                    {open && <Typography component="span" variant={getListItemTextVariant(id)} color="inherit" noWrap>{title}</Typography>}
                   </ListItemButton>
                 </ListItem>
               </Tooltip>
             )
           })}
         </List>
-        <List sx={{ height: 'auto' }}>
+        <List sx={{ flexShrink: 0, height: 'auto', pb: 2 }}>
           {serviceItems.map(menuItem => {
             const { id, route, title, disabled, tooltip, icon, 'data-testid': dataTestId } = menuItem
             return (
@@ -127,7 +128,7 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
                     <ListItemIcon sx={LIST_ITEM_ICON_STYLE}>
                       {icon}
                     </ListItemIcon>
-                    {open && <ListItemText primary={title}/>}
+                    {open && <Typography component="span" variant={getListItemTextVariant(id)} color="inherit" noWrap>{title}</Typography>}
                   </ListItemButton>
                 </ListItem>
               </Tooltip>
@@ -139,7 +140,10 @@ export const NavigationMenu: FC<NavigationMenuProps> = memo<NavigationMenuProps>
   )
 })
 
-const DRAWER_WIDTH = 172
+export const DRAWER_WIDTH: Pixel = 178
+export const COLLAPSED_DRAWER_WIDTH: Pixel = 50
+
+const TOGGLE_ICON_SIZE: Pixel = 12
 
 const openedMixin = (theme: Theme): CSSObject => ({
   width: DRAWER_WIDTH,
@@ -162,10 +166,7 @@ const closedMixin = (theme: Theme): CSSObject => ({
   border: 'none',
   position: 'relative',
   backgroundColor: '#F5F5FA',
-  width: `calc(${theme.spacing(7)} + 1px)`,
-  [theme.breakpoints.up('sm')]: {
-    width: `calc(${theme.spacing(8)} + 1px)`,
-  },
+  width: COLLAPSED_DRAWER_WIDTH,
 })
 
 const Drawer = styled(MuiDrawer, { shouldForwardProp: (prop) => prop !== 'open' })(
@@ -186,18 +187,22 @@ const Drawer = styled(MuiDrawer, { shouldForwardProp: (prop) => prop !== 'open' 
 )
 
 const LIST_ITEM_BUTTON_STYLE = (activeItem: string, id: string): SxProps => ({
-  minHeight: 48,
+  height: id === TOGGLE_SIDEBAR_BUTTON ? 32 : 44,
   display: 'flex',
   flexDirection: 'row',
   alignItems: 'center',
+  gap: id === TOGGLE_SIDEBAR_BUTTON ? 0.5 : 1,
+  color: id === TOGGLE_SIDEBAR_BUTTON ? 'primary.main' : 'common.black',
   backgroundColor: activeItem === id ? '#FFFFFF' : 'transparent',
-  justifyContent: 'center',
-  p: 0,
 })
 
 const LIST_ITEM_ICON_STYLE = {
-  width: '65px',
+  width: 20,
   minWidth: 0,
   mt: 0,
   justifyContent: 'center',
+}
+
+function getListItemTextVariant(id: string): TypographyProps['variant'] {
+  return id === TOGGLE_SIDEBAR_BUTTON ? 'subtitle4' : 'subtitle2'
 }

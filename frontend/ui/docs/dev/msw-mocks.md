@@ -76,14 +76,34 @@ the Portal, and in the baseline versions of the Agent. A name gets the flags of 
 | `errors-processor-mismatch` | Built by an outdated api-processor |
 | `errors-build-and-comparison` | Errors and changelog errors |
 | `errors-build` | Errors, no changelog errors |
-| `errors-comparison` | On a package version: changelog errors and `hasErrors: false`. On an Agent snapshot: changelog errors on every service, and `hasErrors` stays as the backend sent it |
+| `errors-comparison` | Changelog errors, `hasErrors: false` |
 | `errors-revisions` | Revisions 1 to 5 of the version get the five cases above, in this order |
 | `errors-deleted-reference` | In a dashboard version: the second top-level reference and the first child of the first top-level reference are deleted |
 | `errors-changes-summary` | In either version of a comparison: the comparison has errors, and the version flags stay as the backend sent them |
 | `errors-ref-comparison` | In a package version of a dashboard comparison: the comparison of that package has errors |
-| `errors-publish-failed` | In an Agent snapshot or promoted version: every publication of the run fails |
+| `errors-agent-publish-failed` | In an Agent snapshot or promoted version: every publication of the run fails |
+| `errors-agent-first-publish-failed` | In an Agent snapshot or promoted version: the publication of the first service of the run fails |
+| `errors-agent-create-failed` | In an Agent snapshot or promoted version: the first create request with that name fails with status 500, and the same request sent again reaches the backend |
 
-A version whose marker sets errors also gets one notification without a document, under **Empty** in the Document
-Notifications dialog; a current backend returns none there. The dialog opens only from a document with errors, so
-publish documents that have errors. Documents with errors, API types with errors, and the notifications of documents
-need no mock: a published version with broken documents gives them.
+In the name of an Agent snapshot or promoted version, the first five markers add their `hasErrors` and
+`changelogHasErrors` to every publication of the run that completes, and the flags that the backend sent stay.
+`errors-comparison` also sets `changelogHasErrors` on every service of the snapshot details of the Snapshots page.
+
+In the Portal, a version whose marker sets errors also gets one notification without a document, under **Empty** in the
+Document Notifications dialog; a current backend returns none there. The Agent UI has the same dialog, but no mock for
+this notification. The dialog opens only from a document with errors, so publish documents that have errors. Documents
+with errors, API types with errors, and the notifications of documents need no mock: a published version with broken
+documents gives them.
+
+## Discovery states of the Agent
+
+The handlers of the Agent services read the local storage key `msw-discovery`, since a backend cannot fail a
+discovery or find no services on demand. `localStorage.setItem('msw-discovery', '<value>')` and a reload select a
+case; `localStorage.removeItem('msw-discovery')` and a reload bring back the result of the backend.
+
+| Value | Case |
+| --- | --- |
+| `none` | The services list holds no result, as before the first discovery of the namespace and workspace |
+| `error` | The discovery failed |
+| `empty` | The discovery succeeded and found no services |
+| `start-error` | The request that starts a discovery fails with status 500 |

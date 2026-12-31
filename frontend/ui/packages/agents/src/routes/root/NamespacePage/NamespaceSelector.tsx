@@ -1,29 +1,46 @@
-import type { FC } from 'react'
-import { memo, useMemo, useState } from 'react'
-import { Autocomplete, Box, TextField, Tooltip } from '@mui/material'
+import type { FC, SyntheticEvent } from 'react'
+import { memo, useMemo } from 'react'
+import { Autocomplete, Box, Tooltip } from '@mui/material'
 import { useNamespaces } from './useNamespaces'
 import { useParams } from 'react-router'
 import { SERVICES_NAMESPACE_PAGE_MODE } from './NamespacePage'
 import { useNavigation } from '../../NavigationProvider'
 import type { Namespace } from '@netcracker/qubership-apihub-ui-shared/entities/namespaces'
-import { EMPTY_NAMESPACE } from '@netcracker/qubership-apihub-ui-shared/entities/namespaces'
-import { includes } from '@netcracker/qubership-apihub-ui-shared/utils/filters'
 import { useSearchParam } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSearchParam'
 import { WORKSPACE_SEARCH_PARAM } from '@netcracker/qubership-apihub-ui-shared/utils/search-params'
 import { OptionItem } from '@netcracker/qubership-apihub-ui-shared/components/OptionItem'
+import { DefaultTextField } from '@netcracker/qubership-apihub-ui-shared/components/TextFields/DefaultTextField'
 import { useLocalIdpAuthToken } from './useLocalIdpAuthToken'
 
-export const NamespaceSelector: FC = memo(() => {
+type NamespaceSelectorProps = {
+  disabled: boolean
+}
+
+export const NamespaceSelector: FC<NamespaceSelectorProps> = memo<NamespaceSelectorProps>(({ disabled }) => {
   const { agentId, namespaceKey = '', namespaceMode } = useParams()
   const { navigateToNamespace } = useNavigation()
-  const [searchValue, setSearchValue] = useState('')
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
   const [, setIdpAuthToken] = useLocalIdpAuthToken()
 
   const [namespaces, isLoading] = useNamespaces()
-  const selectedNamespace = useMemo(() => namespaces?.find(namespace => namespace.namespaceKey === namespaceKey) ?? EMPTY_NAMESPACE, [namespaceKey, namespaces])
-  const filteredNamespaces = useMemo(() => namespaces.filter(({ namespaceKey }) => includes([namespaceKey], searchValue)), [namespaces, searchValue])
+  const selectedNamespace = useMemo(
+    () => namespaces.find(namespace => namespace.namespaceKey === namespaceKey) ?? null,
+    [namespaceKey, namespaces],
+  )
+
+  const handleNamespaceChange = (_: SyntheticEvent, value: Namespace | null): void => {
+    if (!value) {
+      return
+    }
+    setIdpAuthToken('')
+    navigateToNamespace({
+      agentId: agentId!,
+      namespaceKey: value.namespaceKey,
+      mode: namespaceMode ?? SERVICES_NAMESPACE_PAGE_MODE,
+      search: { [WORKSPACE_SEARCH_PARAM]: { value: workspace } },
+    })
+  }
 
   return (
     <Tooltip title={!agentId && 'Select the Cloud first to select the Namespace'} placement="right">
@@ -31,9 +48,9 @@ export const NamespaceSelector: FC = memo(() => {
         <Autocomplete<Namespace, false, boolean>
           loading={isLoading}
           forcePopupIcon={true}
-          disabled={!agentId}
+          disabled={!agentId || disabled}
           value={selectedNamespace}
-          options={filteredNamespaces}
+          options={namespaces}
           renderOption={(props, option) => (
             <OptionItem
               props={props}
@@ -44,26 +61,14 @@ export const NamespaceSelector: FC = memo(() => {
           isOptionEqualToValue={(option, value) => option.namespaceKey === value.namespaceKey}
           getOptionLabel={(option) => option?.namespaceKey ?? ''}
           renderInput={(params) => (
-            <TextField
+            <DefaultTextField
               {...params}
               placeholder={'Namespace'}
-              sx={{ m: 0, '& .MuiInputBase-root': { pt: '1px', pb: '1px' } }}
             />
           )}
-          onInputChange={(event, value, reason) =>
-            setSearchValue(reason === 'input' ? value : '')
-          }
-          onChange={(_, value) => {
-            setIdpAuthToken('')
-            navigateToNamespace({
-              agentId: agentId!,
-              namespaceKey: value?.namespaceKey ?? namespaceKey,
-              mode: namespaceMode ?? SERVICES_NAMESPACE_PAGE_MODE,
-              search: { [WORKSPACE_SEARCH_PARAM]: { value: workspace } },
-            })
-          }}
+          onChange={handleNamespaceChange}
           data-testid="NamespaceSelector"
-          disableClearable={!selectedNamespace.namespaceKey}
+          disableClearable={!selectedNamespace}
         />
       </Box>
     </Tooltip>

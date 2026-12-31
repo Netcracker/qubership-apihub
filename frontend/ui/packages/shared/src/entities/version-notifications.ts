@@ -79,6 +79,11 @@ export type VersionNotificationsQuery = {
   page?: number
 }
 
+/** The selection of the notifications that belong to no document. */
+export const EMPTY_DOCUMENT_OPTION = '#empty-document'
+
+export type DocumentSelection = Key | typeof EMPTY_DOCUMENT_OPTION
+
 export function toVersionNotifications(dto: VersionNotificationsDto | null | undefined): VersionNotifications {
   const notifications = dto?.notifications
   if (!notifications?.length) {

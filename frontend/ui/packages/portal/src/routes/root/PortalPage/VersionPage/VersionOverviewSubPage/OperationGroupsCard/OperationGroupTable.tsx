@@ -171,7 +171,6 @@ export const OperationGroupTable: FC<OperationGroupTableProps> = memo<OperationG
   return (
     <TableContainer ref={tableContainerRef} sx={{ mt: 1 }}>
       <Placeholder
-        sx={{ width: 'inherit' }}
         invisible={isLoading || isNotEmpty(groups)}
         area={CONTENT_PLACEHOLDER_AREA}
         message="No groups"

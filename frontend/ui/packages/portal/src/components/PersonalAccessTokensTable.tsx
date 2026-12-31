@@ -209,7 +209,6 @@ export const PersonalAccessTokensTable: FC<TokensTableTableProps> = memo(props =
       {isEmpty(data) && !loading
         ? (
           <Placeholder
-            sx={{ width: 'inherit' }}
             invisible={loading}
             area={CONTENT_PLACEHOLDER_AREA}
             message="No personal access tokens"

@@ -1,45 +1,51 @@
-import type { FC } from 'react'
-import { memo } from 'react'
+import { Box, styled } from '@mui/material'
+import { type FC, memo, type ReactNode } from 'react'
+
+import { ServicesPageFooter } from '../ServicesPageFooter'
+import { useSnapshotPublications } from '../ServicesPageProvider/CreateSnapshotStateProvider'
+import { usePromotedVersions } from '../ServicesPageProvider/PromoteVersionStateProvider'
+import { useActiveStepKey } from '../ServicesPageProvider/ServicesStepsProvider'
 import {
-  useCreateSnapshotStep,
-  useDiscoverServicesStep,
-  usePromoteVersionStep,
-  useValidationResultsStep,
-} from '../ServicesPageProvider/ServicesStepsProvider'
-import { DiscoverServicesStep } from './DiscoverServicesStep/DiscoverServicesStep'
+  CREATE_SNAPSHOT_STEP_KEY,
+  DISCOVER_SERVICES_STEP_KEY,
+  PROMOTE_VERSION_STEP_KEY,
+  type StepKey,
+} from '../ServicesPageProvider/servicesSteps'
 import { CreateSnapshotStep } from './CreateSnapshotStep/CreateSnapshotStep'
-import { ValidationResultsStep } from './ValidationResultsStep/ValidationResultsStep'
+import { DiscoverServicesStep } from './DiscoverServicesStep/DiscoverServicesStep'
+import { SERVICES_DISCOVERY_VIEW, useDiscoveryView } from './DiscoverServicesStep/useDiscoveryView'
 import { PromoteVersionStep } from './PromoteVersionStep/PromoteVersionStep'
 
+const STEP_KEY_TO_CONTENT_MAP: Record<StepKey, ReactNode> = {
+  [DISCOVER_SERVICES_STEP_KEY]: <DiscoverServicesStep/>,
+  [CREATE_SNAPSHOT_STEP_KEY]: <CreateSnapshotStep/>,
+  [PROMOTE_VERSION_STEP_KEY]: <PromoteVersionStep/>,
+}
+
 export const ServicesPageBody: FC = memo(() => {
-  const [discoverServicesStep] = useDiscoverServicesStep()
-  const [createSnapshotStep] = useCreateSnapshotStep()
-  const [validationResultsStep] = useValidationResultsStep()
-  const [promoteVersionStep] = usePromoteVersionStep()
-
-  if (discoverServicesStep.active) {
-    return (
-      <DiscoverServicesStep/>
-    )
+  const activeStepKey = useActiveStepKey()
+  const discoveryView = useDiscoveryView()
+  const { isSnapshotCreationFailed } = useSnapshotPublications()
+  const { isPromotionFailed } = usePromotedVersions()
+  const isFooterShownByStepKey: Record<StepKey, boolean> = {
+    [DISCOVER_SERVICES_STEP_KEY]: discoveryView === SERVICES_DISCOVERY_VIEW,
+    [CREATE_SNAPSHOT_STEP_KEY]: !isSnapshotCreationFailed,
+    [PROMOTE_VERSION_STEP_KEY]: !isPromotionFailed,
   }
 
-  if (createSnapshotStep.active) {
-    return (
-      <CreateSnapshotStep/>
-    )
-  }
+  return (
+    <>
+      <StepContent>{STEP_KEY_TO_CONTENT_MAP[activeStepKey]}</StepContent>
+      {isFooterShownByStepKey[activeStepKey] && <ServicesPageFooter/>}
+    </>
+  )
+})
 
-  if (validationResultsStep.active) {
-    return (
-      <ValidationResultsStep/>
-    )
-  }
+ServicesPageBody.displayName = 'ServicesPageBody'
 
-  if (promoteVersionStep.active) {
-    return (
-      <PromoteVersionStep/>
-    )
-  }
-
-  return null
+const StepContent = styled(Box)({
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
 })
