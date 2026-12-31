@@ -61,9 +61,11 @@ const JavaClassViewerInner: FC<JavaClassViewerProps> = memo<JavaClassViewerProps
 
   const logger = useMemo(() => createBuildingServiceLogger(devMode), [devMode])
 
+  const { className } = classKey
   const tree = useMemo(
-    () => new JavaApiTreeBuilder({ source, classKey, logger }).build(),
-    [source, classKey, logger],
+    // eslint-disable-next-line no-restricted-syntax -- The tree builder needs the unprefixed Java binary name.
+    () => new JavaApiTreeBuilder({ source, classKey: { className }, logger }).build(),
+    [source, className, logger],
   )
   const typeReferences = useMemo(() => JavaTypeReferences.collectJavaApiTypeReferences(source), [source])
 

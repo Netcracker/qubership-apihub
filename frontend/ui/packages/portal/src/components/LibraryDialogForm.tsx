@@ -23,6 +23,13 @@ import { useLibraryRepositories } from '@portal/routes/root/useLibraryRepositori
 
 type LibraryDialogFormValues = CatalogItemDialogFormValues & Pick<MavenLibraryCreateDto, 'repository' | 'coordinates'>
 
+type LibraryDialogErrorState = {
+  coordinatesErrorMessage?: string
+  repositoryErrorMessage?: string
+  errorMessage?: string
+  libraryId?: string
+}
+
 const LIBRARY_ERROR_FIELDS: ReadonlyMap<string, 'coordinates' | 'repository'> = new Map([
   [LibraryErrorCodes.ALREADY_EXISTS, 'coordinates'],
   [LibraryErrorCodes.INVALID_COORDINATES, 'coordinates'],
@@ -69,17 +76,11 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
     },
     mode: 'onChange',
   })
-  const errorField = error instanceof HttpError ? LIBRARY_ERROR_FIELDS.get(error.code) : undefined
-  const serverErrorMessage = error instanceof HttpError ? LIBRARY_ERROR_MESSAGES.get(error.code) : undefined
-  const coordinatesErrorMessage = errorField === 'coordinates' ? serverErrorMessage : undefined
-  const repositoryErrorMessage = errorField === 'repository' ? serverErrorMessage : undefined
+  const { isValid } = form.formState
+  const { coordinatesErrorMessage, repositoryErrorMessage, errorMessage, libraryId } = getLibraryDialogErrorState(error)
   const repositoriesUnavailable = areRepositoriesLoading || !!repositoriesError || !repositories.length
   const repositoryHelperText = repositoriesError?.message ?? repositoryErrorMessage ??
     (!areRepositoriesLoading && !repositories.length ? 'No repositories are configured in APIHUB.' : undefined)
-  const errorMessage = errorField ? coordinatesErrorMessage : error?.message
-  const libraryId = error instanceof HttpError && error.code === LibraryErrorCodes.ALREADY_EXISTS
-    ? error.params?.libraryId
-    : undefined
 
   const { getValues, setValue } = form
   useEffect(() => {
@@ -104,7 +105,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
           }
           onSubmit({
             alias: value.alias,
-            name: value.name,
+            name: value.name.trim(),
             language: LibraryLanguages.JAVA,
             parentPackageId: value.parentGroup,
             description: value.description,
@@ -118,7 +119,7 @@ export const LibraryDialogForm: FC<LibraryDialogFormProps> = ({
           })
         })}
         submitText={submitText}
-        submitDisabled={repositoriesUnavailable || !!coordinatesErrorMessage || !!repositoryErrorMessage}
+        submitDisabled={repositoriesUnavailable || !isValid || !!coordinatesErrorMessage || !!repositoryErrorMessage}
         formError={errorMessage && (
           <CoordinatesError severity="error" icon={<ErrorRoundedIcon />}>
             {libraryId
@@ -198,3 +199,18 @@ const CoordinatesError = styled(Alert)(({ theme }) => ({
   marginBottom: theme.spacing(1),
   '& .MuiAlert-icon': { color: theme.palette.error.main },
 }))
+
+export function getLibraryDialogErrorState(error?: Error | null): LibraryDialogErrorState {
+  if (!(error instanceof HttpError) || !LIBRARY_ERROR_FIELDS.has(error.code)) {
+    return { errorMessage: error?.message }
+  }
+  const message = LIBRARY_ERROR_MESSAGES.get(error.code)
+  if (LIBRARY_ERROR_FIELDS.get(error.code) === 'repository') {
+    return { repositoryErrorMessage: message }
+  }
+  return {
+    coordinatesErrorMessage: message,
+    errorMessage: message,
+    libraryId: error.code === LibraryErrorCodes.ALREADY_EXISTS ? error.params?.libraryId : undefined,
+  }
+}

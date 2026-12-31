@@ -106,6 +106,13 @@ export const GeneralLibrarySettingsTabViewer: FC<GeneralLibrarySettingsTabViewer
                     data-testid="MavenArtifactIdContent"
                   />
                 </Grid>
+                <Grid item xs={12} md={6}>
+                  <TitledValue
+                    title="Maven Repository Name"
+                    value={library.repository}
+                    data-testid="MavenRepositoryNameContent"
+                  />
+                </Grid>
                 <Grid item xs={12}>
                   <TitledValue
                     title="Library Visibility"

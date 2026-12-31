@@ -97,7 +97,8 @@ export function describeJavaApiElementChanges(
 ): string[] {
   if (changeTypes.length === 0) {
     const title = Object.hasOwn(STATUS_TITLES, status) ? STATUS_TITLES[status] : undefined
-    const descriptionDetails = status === 'MODIFIED' && details ? ` (${details})` : ''
+    const trimmedDetails = details?.trim()
+    const descriptionDetails = status === 'MODIFIED' && trimmedDetails ? ` (${trimmedDetails})` : ''
     return title ? [`[${title}] ${subject}${descriptionDetails}`] : []
   }
   return changeTypes.map(code => describeChangeCode(code, subject, kindWord))

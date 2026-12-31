@@ -14,6 +14,7 @@ import { useCatalogActivity } from './useCatalogActivity'
 
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => mockClient,
   useInfiniteQuery: (options: UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>) => mockQuery(options),
 }))
 jest.mock('@portal/utils/requests', () => ({
@@ -23,15 +24,18 @@ jest.mock('@portal/utils/requests', () => ({
 
 type QueryResult = Pick<
   UseInfiniteQueryResult<CatalogActivityHistoryDto, Error>,
-  'data' | 'isInitialLoading' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'error'
+  'data' | 'isInitialLoading' | 'isFetching' | 'isFetchingNextPage' | 'hasNextPage' | 'fetchNextPage' | 'refetch' | 'error'
 >
 
+const mockClient = new QueryClient()
 const mockQuery = jest.fn<QueryResult, [UseInfiniteQueryOptions<CatalogActivityHistoryDto, Error>]>(() => ({
   data: undefined,
   isInitialLoading: false,
+  isFetching: false,
   isFetchingNextPage: false,
   hasNextPage: undefined,
   fetchNextPage: jest.fn(),
+  refetch: jest.fn(),
   error: null,
 }))
 
@@ -115,12 +119,15 @@ test('advances zero-based pages after full batches and stops after a short or em
 test('keeps all loaded activities visible while fetching the next page', () => {
   const olderEvent = { ...event, date: '2025-12-31T00:00:00Z' }
   const fetchNextPage = jest.fn()
+  const refetch = jest.fn()
   mockQuery.mockReturnValueOnce({
     data: { pages: [{ events: [event] }, { events: [olderEvent] }], pageParams: [0, 1] },
     isInitialLoading: false,
+    isFetching: true,
     isFetchingNextPage: true,
     hasNextPage: true,
     fetchNextPage: fetchNextPage,
+    refetch: refetch,
     error: null,
   })
   const results: ReturnType<typeof useCatalogActivity>[] = []
@@ -131,9 +138,16 @@ test('keeps all loaded activities visible while fetching the next page', () => {
   expect(results[0]).toEqual({
     activities: [event, olderEvent],
     isLoading: false,
+    isFetching: true,
+    isFetchNextPageError: false,
     isFetchingNextPage: true,
     hasNextPage: true,
-    fetchNextPage: fetchNextPage,
+    fetchNextPage: expect.any(Function),
+    refetch: expect.any(Function),
     error: null,
   })
+  results[0].fetchNextPage()
+  expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false })
+  results[0].refetch()
+  expect(refetch).toHaveBeenCalledWith()
 })

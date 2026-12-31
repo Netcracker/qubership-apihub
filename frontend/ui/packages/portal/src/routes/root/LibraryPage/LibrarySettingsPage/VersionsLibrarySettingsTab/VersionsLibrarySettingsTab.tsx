@@ -1,4 +1,3 @@
-import { Alert } from '@mui/material'
 import { type FC, memo, useCallback, useState } from 'react'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
@@ -23,7 +22,7 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
   const [selectedStatus, setSelectedStatus] = useState<VersionStatusFilter>(ALL_VERSION)
   const [editingVersion, setEditingVersion] = useState<LibraryVersion>()
   const [deletingVersion, setDeletingVersion] = useState<LibraryVersion>()
-  const { deleteVersion, isLoading: isDeleting, error: deleteError } = useDeleteLibraryVersion(library.libraryId)
+  const { deleteVersion, isLoading: isDeleting } = useDeleteLibraryVersion(library.libraryId)
   const showSuccessNotification = useShowSuccessNotification()
   const showErrorNotification = useShowErrorNotification()
 
@@ -74,17 +73,14 @@ export const VersionsLibrarySettingsTab: FC<LibrarySettingsTabProps> = memo<Libr
           />
         }
         body={
-          <>
-            {deleteError && <Alert severity="error">{getCatalogError(deleteError)}</Alert>}
-            <LibraryVersionsTable
-              library={library}
-              onDelete={onDeleteLibraryVersion}
-              onEdit={onEditLibraryVersion}
-              searchValue={searchValue}
-              status={selectedStatus === ALL_VERSION ? undefined : selectedStatus}
-              isDeleting={isDeleting}
-            />
-          </>
+          <LibraryVersionsTable
+            library={library}
+            onDelete={onDeleteLibraryVersion}
+            onEdit={onEditLibraryVersion}
+            searchValue={searchValue}
+            status={selectedStatus === ALL_VERSION ? undefined : selectedStatus}
+            isDeleting={isDeleting}
+          />
         }
       />
       <ConfirmationDialog

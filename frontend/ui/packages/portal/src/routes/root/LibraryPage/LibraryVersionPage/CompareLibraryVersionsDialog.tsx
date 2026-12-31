@@ -126,9 +126,6 @@ export const CompareLibraryVersionsDialog: FC<CompareLibraryVersionsDialogProps>
           </Alert>
         )}
         {error && <Alert severity="error" sx={{ gridColumn: '1 / -1', mt: 1 }}>{error.message}</Alert>}
-        {defaultVersionsError && (
-          <Alert severity="error" sx={{ gridColumn: '1 / -1', mt: 1 }}>{defaultVersionsError.message}</Alert>
-        )}
       </CompareContent>
       <DialogActions>
         <Button

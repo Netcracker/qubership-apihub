@@ -61,14 +61,17 @@ Chart: **[`deploy/helm-templates/qubership-apihub/`](../deploy/helm-templates/qu
 | `qubershipApihubBackend.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the backend pod. Used with the [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) runtime image: the entrypoint loads PEM files into the system trust store before the app starts (OIDC, SAML, playground proxy, AI chat). Set **`enabled: true`** and **`secretName`**. |
 | `qubershipApihubBackend.goMemLimit` | Pod env **`GOMEMLIMIT`** (Go runtime soft limit; not part of `config.yaml`). Default **`410MiB`** (~80% of default **`resource.memory.limit`** `512Mi`). |
 | `qubershipApihubBuildTaskConsumer.env` | Pod env (**`APIHUB_API_KEY`**, etc.). Address often mirrors **`qubershipApihubUi.env.apihubBackendAddress`**. **`accessToken`** must match backend **`zeroDayConfiguration.accessToken`** on clean install. |
-| `qubershipApihubUi.env` + `apihubUrl`, ingress TLS | UI env + public **`apihubUrl`** (keep equal to **`security.apihubExternalUrl`**). |
-| `qubershipApihubUi.env.apihubLibrariesBackendAddress` | Portal UI upstream via `APIHUB_LIBRARIES_BACKEND_ADDRESS`. Default `qubership-apihub-libraries-backend:8080`. |
+| `qubershipApihubUi.env`, `apihubUrl`, ingress TLS | UI environment, including `apihubLibrariesBackendAddress`. |
 | `qubershipApiLinterService.env` | Rendered **as YAML** into Secret `config.yaml`, mounted under **`/app/qubership-api-linter-service/etc/`** with **`LINTER_CONFIG_FOLDER`** (`qubership-api-linter-service-config-secret.yaml`). Olric **`namespace`**/**`replicaCount`** patched from Helm. |
 | `qubershipApiLinterService.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the linter pod. Same [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) contract for HTTPS outbound calls to APIHUB and OpenAI. Set **`enabled: true`** and **`secretName`**. |
 | `qubershipApiLinterService.goMemLimit` | Pod env **`GOMEMLIMIT`**. Default **`800MiB`** (~80% of default **`resource.memory.limit`** `1000Mi`). |
 | `qubershipApihubAgentsBackend.env` | Rendered **as YAML** into Secret `config.yaml`, mounted under **`/app/qubership-apihub-agents-backend/etc/`** with **`AGENTS_BACKEND_CONFIG_FOLDER`** (`qubership-apihub-agents-backend-config-secret.yaml`). |
 | `qubershipApihubAgentsBackend.customCa` | Optional Kubernetes Secret mounted at **`/tmp/cert`** on the agents-backend pod. Same [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) contract for HTTPS outbound calls to APIHUB and remote agents. Set **`enabled: true`** and **`secretName`**. |
 | `qubershipApihubAgentsBackend.goMemLimit` | Pod env **`GOMEMLIMIT`**. Default **`205MiB`** (~80% of default **`resource.memory.limit`** `256Mi`). |
+
+Keep the public `apihubUrl` equal to `security.apihubExternalUrl`. Helm sets `APIHUB_LIBRARIES_BACKEND_ADDRESS` from
+`qubershipApihubUi.env.apihubLibrariesBackendAddress`. The default address for the optional external service is
+`qubership-apihub-libraries-backend:8080`.
 
 Default **`extensions`** URLs use cluster DNS (`http://qubership-api-linter-service:8080`, …); Compose substitutes
 **`host.docker.internal`** — keep both sides coherent.
@@ -133,12 +136,15 @@ runs everything except the backend, so that you can debug the backend from an ID
 | `qubership-apihub-backend-config.yaml` | Backend | Mounted as `config.yaml`. Uses **`${JWT_PRIVATE_KEY}`**, **`${APIHUB_ACCESS_TOKEN}`**, **`${APIHUB_ADMIN_EMAIL}`**, **`${APIHUB_ADMIN_PASSWORD}`** for `generate_env_and_up_compose.sh`. **`extensions[].baseUrl`** must be reachable from browsers and backend (see Compose readme — often `host.docker.internal`). |
 | `certs/` (optional) | Backend, linter, agents-backend | Corporate CA **`.crt`/`.cer`/`.pem`** in **`certs/`**; uncomment **`./certs:/tmp/cert:ro`** in **`docker-compose.yml`**. [qubership-core-base](https://github.com/Netcracker/qubership-core-base-images) **`/tmp/cert`** contract. MinIO/S3 CA stays in backend **`s3Storage.crt`**. |
 | `docker-compose.yml` (`qubership-apihub-backend` `environment`) | Backend | **`APIHUB_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (Go runtime soft limit; default **`800MiB`** for Compose **`memory: 1G`** limit). |
-| `qubership-apihub-ui.env` | Portal UI | Internal upstream addresses (`APIHUB_BACKEND_ADDRESS`, `API_LINTER_SERVICE_ADDRESS`, …). |
-| `qubership-apihub-ui.env` (`APIHUB_LIBRARIES_BACKEND_ADDRESS`) | Portal UI | Libraries backend upstream at `qubership-apihub-libraries-backend:8080`. |
+| `qubership-apihub-ui.env` | Portal UI | Internal upstream addresses, including `APIHUB_LIBRARIES_BACKEND_ADDRESS`. |
 | `qubership-apihub-build-task-consumer.env` | Builder | **`APIHUB_API_KEY`**, **`APIHUB_BACKEND_ADDRESS`**. Compose uses **`host.docker.internal:8090`** so the worker reaches the backend through the published host port. |
 | `qubership-api-linter-service-config.yaml` | Linter | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`** (`${APIHUB_ACCESS_TOKEN}`), **`linters.spectral.*`**, **`linters.ai.*`** (including `linters.ai.provider`, `linters.ai.openAI.*`, `linters.ai.lint.*`, and `linters.ai.deduplication.*`; see [Installation guide § Linter](./installation-guide.md#qubership-api-linter-service)). Compose sets **`LINTER_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`1600MiB`** for **`memory: 2G`**). |
 | `qubership-apihub-agents-backend-config.yaml` | Agents backend | Mounted as `config.yaml`: DB, **`technicalParameters.apihub.{url,accessToken}`**, **`businessParameters.defaultWorkspaceId`**, **`security.*`**, **`cleanup.snapshots.*`**. Compose sets **`AGENTS_BACKEND_CONFIG_FOLDER`**, **`GOMEMLIMIT`** (default **`205MiB`** for **`memory: 256M`**). |
 | `scripts/init-db/init.sql` | PostgreSQL init | Creates users/DBs: `apihub_backend`, `api_linter`, `agents_backend`. |
+
+The UI uses `APIHUB_BACKEND_ADDRESS` and `API_LINTER_SERVICE_ADDRESS` for the backend and linter.
+For the optional external `libraries-backend` service, the generic stack sets `APIHUB_LIBRARIES_BACKEND_ADDRESS`
+to `qubership-apihub-libraries-backend:8080`.
 
 Secrets helper: **`generate_jwt_pkey.sh`** (JWT private key PEM → base64 for YAML), **`generate_env_and_up_compose.sh`**
 (random token/admin + `envsubst`). **Important:** running `generate_env_and_up_compose.sh` **overwrites** the processed

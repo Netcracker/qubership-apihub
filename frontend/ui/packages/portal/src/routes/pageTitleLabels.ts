@@ -39,6 +39,7 @@ export const PAGE_TITLE_LABELS = {
   group: 'Group',
   portalSettings: 'Portal Settings',
   profile: 'Profile',
+  // Package titles append this label to the name. Library titles use a separate segment.
   packageSettings: 'Settings',
   contracts: 'Contracts',
   operation: 'Operation',

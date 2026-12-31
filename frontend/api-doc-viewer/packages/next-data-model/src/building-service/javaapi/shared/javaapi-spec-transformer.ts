@@ -273,7 +273,9 @@ export class JavaApiSpecTransformer {
       className: element.className,
       elementType: element.elementType,
       status: element.status,
-      changeTypes: isArray(element.changeTypes) ? element.changeTypes.filter(isString) : [],
+      changeTypes: isArray(element.changeTypes)
+        ? element.changeTypes.map(JavaApiSpecTransformer.trimNonBlankString).filter(isString)
+        : [],
       member: isString(element.member) && element.member.trim() ? element.member : undefined,
       name: JavaApiSpecTransformer.trimNonBlankString(element.name),
       type: JavaApiSpecTransformer.trimNonBlankString(element.type),

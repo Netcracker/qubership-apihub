@@ -1,7 +1,7 @@
 import { LoadingButton } from '@mui/lab'
 import { Alert, Box, Button, FormControlLabel, Grid, styled, Switch, TextField, Typography } from '@mui/material'
 import { type FC, memo, useEffect } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, type FieldNamesMarkedBoolean, useForm } from 'react-hook-form'
 
 import { BodyCard } from '@netcracker/qubership-apihub-ui-shared/components/BodyCard'
 import { PRIVATE_PACKAGE_ROLE, PUBLIC_PACKAGE_ROLE } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
@@ -15,13 +15,12 @@ import { usePackage } from '@portal/routes/root/usePackage'
 import type { LibrarySettingsTabProps } from '@portal/routes/root/LibraryPage/LibrarySettingsPage/library-settings'
 
 type GeneralLibrarySettingsTabEditorProps = LibrarySettingsTabProps & Readonly<{ onCancel: () => void }>
+type LibraryFormValues = Required<MavenLibraryUpdateDto>
 
 export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditorProps> = memo(
   ({ library, onCancel }) => {
     const [parent] = usePackage({ packageKey: library.parentPackageId ?? '' })
-    const { control, handleSubmit, reset, formState: { isDirty, dirtyFields } } = useForm<
-      Required<MavenLibraryUpdateDto>
-    >({
+    const { control, handleSubmit, reset, formState: { isDirty, dirtyFields } } = useForm<LibraryFormValues>({
       defaultValues: toLibraryFormValues(library),
     })
     const { updateLibrary, isLoading, isSuccess, error } = useUpdateLibrary(library.libraryId)
@@ -67,10 +66,7 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
             component="form"
             id="library-settings-form"
             onSubmit={handleSubmit(value => {
-              const changedFields = filterChangedFormFields({ ...value, name: value.name.trim() }, dirtyFields)
-              if (changedFields.name === library.name) {
-                delete changedFields.name
-              }
+              const changedFields = buildLibraryUpdatePatch(library, value, dirtyFields)
               if (Object.keys(changedFields).length === 0) {
                 onCancel()
                 return
@@ -126,6 +122,13 @@ export const GeneralLibrarySettingsTabEditor: FC<GeneralLibrarySettingsTabEditor
                   data-testid="MavenArtifactIdContent"
                 />
               </Grid>
+              <Grid item xs={12} md={6}>
+                <TitledValue
+                  title="Maven Repository Name"
+                  value={library.repository}
+                  data-testid="MavenRepositoryNameContent"
+                />
+              </Grid>
               <Grid item xs={12}>
                 <Typography noWrap variant="subtitle2">Library Visibility</Typography>
                 <Controller
@@ -178,7 +181,19 @@ GeneralLibrarySettingsTabEditor.displayName = 'GeneralLibrarySettingsTabEditor'
 
 const EditorActions = styled(Box)(({ theme }) => ({ display: 'flex', gap: theme.spacing(1) }))
 
-function toLibraryFormValues(library: MavenLibraryDto): Required<MavenLibraryUpdateDto> {
+export function buildLibraryUpdatePatch(
+  library: Pick<MavenLibraryDto, 'name'>,
+  value: LibraryFormValues,
+  dirtyFields: FieldNamesMarkedBoolean<LibraryFormValues>,
+): MavenLibraryUpdateDto {
+  const changedFields = filterChangedFormFields({ ...value, name: value.name.trim() }, dirtyFields)
+  if (changedFields.name === library.name) {
+    delete changedFields.name
+  }
+  return changedFields
+}
+
+function toLibraryFormValues(library: MavenLibraryDto): LibraryFormValues {
   return {
     name: library.name,
     description: library.description ?? '',

@@ -9,6 +9,7 @@ import type {
   CatalogActivityItemDto,
   LibraryActivityType,
 } from '@portal/entities/libraryActivities'
+import { useLibraryNextPageError } from '@portal/routes/root/LibraryPage/useLibraryNextPageError'
 import { DEFAULT_PAGE_SIZE } from '@portal/utils/pagination'
 import { LIBRARIES_API_BASE_PATH, portalRequestJson } from '@portal/utils/requests'
 
@@ -26,9 +27,12 @@ export type CatalogActivityOptions = {
 type CatalogActivityResult = {
   activities: ReadonlyArray<CatalogActivityItemDto>
   isLoading: boolean
+  isFetching: boolean
   isFetchingNextPage: boolean
+  isFetchNextPageError: boolean
   hasNextPage: boolean | undefined
   fetchNextPage: () => void
+  refetch: () => void
   error: Error | null
 }
 
@@ -36,11 +40,18 @@ type InvalidateCatalogActivity = (catalogItemId: Key) => Promise<void>
 
 export function useCatalogActivity(options: CatalogActivityOptions): CatalogActivityResult {
   const { catalogItemId, textFilter = '', types = [], limit = DEFAULT_PAGE_SIZE, enabled } = options
-  const { data, isInitialLoading, isFetchingNextPage, hasNextPage, fetchNextPage, error } = useInfiniteQuery<
-    CatalogActivityHistoryDto,
-    Error
-  >({
-    queryKey: [...catalogActivityQueryKey(catalogItemId ?? ''), textFilter, types.join(','), limit],
+  const queryKey = [...catalogActivityQueryKey(catalogItemId ?? ''), textFilter, types.join(','), limit]
+  const {
+    data,
+    isInitialLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+    error,
+  } = useInfiniteQuery<CatalogActivityHistoryDto, Error>({
+    queryKey: queryKey,
     queryFn: ({ pageParam = 0, signal }) =>
       fetchCatalogActivity({ ...options, catalogItemId: catalogItemId!, limit: limit, page: pageParam }, signal),
     getNextPageParam: (lastPage, allPages) => (lastPage.events.length === limit ? allPages.length : undefined),
@@ -50,12 +61,22 @@ export function useCatalogActivity(options: CatalogActivityOptions): CatalogActi
   })
 
   const activities = useMemo(() => data?.pages.flatMap(page => page.events) ?? [], [data])
+  const isFetchNextPageError = useLibraryNextPageError(queryKey, error)
+  const loadNextPage = useCallback(() => {
+    void fetchNextPage({ cancelRefetch: false })
+  }, [fetchNextPage])
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
   return {
     activities: activities,
     isLoading: isInitialLoading,
+    isFetching: isFetching,
     isFetchingNextPage: isFetchingNextPage,
+    isFetchNextPageError: isFetchNextPageError,
     hasNextPage: hasNextPage,
-    fetchNextPage: fetchNextPage,
+    fetchNextPage: loadNextPage,
+    refetch: refresh,
     error: error,
   }
 }

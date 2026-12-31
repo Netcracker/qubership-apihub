@@ -102,7 +102,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError, refetch: refetchLibraries } = useLibraries({
     parentPackageId: rootPackageKey,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -229,6 +229,7 @@ export const PackagesTree: FC<PackagesTreeProps> = memo<PackagesTreeProps>(({ ro
               libraries={libraries}
               columns={getHeaderGroups()[0].headers.map(header => header.id)}
               error={librariesError}
+              onRetry={refetchLibraries}
               tree
             />}
             {(hasNextPage || hasNextPageGroup) && <RowSkeleton refObject={ref}/>}
@@ -298,7 +299,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
     refererPageName: refererPageName ?? MAIN_PAGE_REFERER,
   })
 
-  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError } = useLibraries({
+  const { libraries, dashboards, isLoading: isLibrariesLoading, error: librariesError, refetch: refetchLibraries } = useLibraries({
     parentPackageId: key,
     onlyFavorite: onlyFavorite,
     lastReleaseVersionDetails: true,
@@ -363,7 +364,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
                       pl: paddingLeft,
                       width: '100%',
                     }}>
-                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards))
+                      {(!open || isNotEmpty(groups) || isNotEmpty(packages) || isNotEmpty(libraries) || isNotEmpty(dashboards) || !!librariesError)
                         ? (
                           <IconButton
                             sx={{ p: 0, mr: 1 }}
@@ -459,6 +460,7 @@ const GroupRow: FC<GroupRowProps> = memo<GroupRowProps>(props => {
         libraries={libraries}
         columns={columns.map(column => column.key)}
         error={librariesError}
+        onRetry={refetchLibraries}
         level={nextLevel}
         tree
       />}

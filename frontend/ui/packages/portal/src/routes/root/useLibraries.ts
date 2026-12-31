@@ -33,16 +33,18 @@ type UseLibrariesOptions = LibrariesOptions & {
   includeDashboards?: boolean
 }
 
+type LibraryListResult = LibrariesResult & {
+  dashboards: readonly CatalogItemDto[]
+  isLoading: boolean
+  error: Error | null
+  refetch: () => void
+}
+
 export function useLibraries(
   { enabled: isEnabledByCaller = true, includeDashboards = true, limit, ...options }: UseLibrariesOptions & {
     limit?: number
   },
-): {
-  libraries: LibraryCatalogItem[]
-  dashboards: readonly CatalogItemDto[]
-  isLoading: boolean
-  error: Error | null
-} {
+): LibraryListResult {
   const enabled = useLibrariesBackendEnabled() && isEnabledByCaller &&
     (!!options.parentPackageId || !!options.onlyFavorite)
   const dashboardsQuery = useQuery<CatalogItemDto[], Error>({
@@ -65,11 +67,20 @@ export function useLibraries(
     },
     enabled: enabled,
   })
+  const { refetch: refetchLibraries } = librariesQuery
+  const { refetch: refetchDashboards } = dashboardsQuery
+  const refresh = useCallback(() => {
+    void refetchLibraries()
+    if (includeDashboards) {
+      void refetchDashboards()
+    }
+  }, [includeDashboards, refetchLibraries, refetchDashboards])
   return {
     libraries: librariesQuery.data?.libraries ?? EMPTY_LIBRARIES,
     dashboards: includeDashboards ? dashboardsQuery.data ?? EMPTY_DASHBOARDS : EMPTY_DASHBOARDS,
     isLoading: librariesQuery.isInitialLoading || (includeDashboards && dashboardsQuery.isInitialLoading),
     error: librariesQuery.error ?? (includeDashboards ? dashboardsQuery.error : null),
+    refetch: refresh,
   }
 }
 

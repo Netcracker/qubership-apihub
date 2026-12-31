@@ -4,7 +4,12 @@ import { type FC, useCallback, useMemo } from 'react'
 import { createPath, Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useDocumentTitle } from '@netcracker/qubership-apihub-ui-shared/hooks/common/useDocumentTitle'
-import { type ClassKey, type JavaApiTypeKind, JavaClassViewer } from '@netcracker/qubership-apihub-api-doc-viewer'
+import {
+  type ClassKey,
+  type JavaApiNavigationLinkBuilder,
+  type JavaApiTypeKind,
+  JavaClassViewer,
+} from '@netcracker/qubership-apihub-api-doc-viewer'
 import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
 import { ErrorPage } from '@netcracker/qubership-apihub-ui-shared/components/ErrorPage'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
@@ -18,8 +23,10 @@ import {
 import { Toolbar } from '@netcracker/qubership-apihub-ui-shared/components/Toolbar'
 import { ToolbarTitle } from '@netcracker/qubership-apihub-ui-shared/components/ToolbarTitle'
 
+import type { LibraryNestedClassChangeDto } from '@portal/entities/libraries'
 import { API_CHANGES_PAGE } from '@portal/routes'
 import { useBackwardLocationContext } from '@portal/routes/BackwardLocationProvider'
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 import { LibraryBreadcrumbs } from '@portal/routes/root/LibraryPage/LibraryBreadcrumbs'
 import { getLibraryPath, getLibraryVersionPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibraryJavaClass } from '@portal/routes/root/LibraryPage/LibraryVersionPage/useLibraryJavaClass'
@@ -32,6 +39,7 @@ import {
   getJavaReferenceLink,
   getPreviousLibraryVersion,
   JAVA_DOCUMENT_SEARCH_PARAM,
+  type PreviousLibraryVersion,
   setPreviousLibraryVersion,
 } from './javaApi'
 import { ViewerBox, ViewerScrollBox } from './JavaClassStyled'
@@ -41,7 +49,17 @@ import { useJavaClassNavigationLinkBuilder } from './useJavaClassNavigationLinkB
 type JavaClassCompareBodyProps = ReturnType<typeof useLibraryJavaClass> & {
   viewMode: SpecViewMode
   classKey: ClassKey
-  navigationLinkBuilder: ReturnType<typeof useJavaClassNavigationLinkBuilder>
+  navigationLinkBuilder: JavaApiNavigationLinkBuilder
+}
+
+type JavaClassCompareLinkOptions = PreviousLibraryVersion & {
+  libraryId: string
+  versionId: string
+  targetClassName: string
+  targetTypeKind?: JavaApiTypeKind
+  nestedChanges?: readonly LibraryNestedClassChangeDto[]
+  hasClassDetails: boolean
+  referenceLinkBuilder: JavaApiNavigationLinkBuilder
 }
 
 export const JavaClassPage: FC = () => {
@@ -60,7 +78,7 @@ const JavaClassComparePage: FC = () => {
   const [query] = useSearchParams()
   const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(query)
   const { library, isLoading: isLibraryLoading, error: libraryError } = useLibrary(libraryId)
-  useDocumentTitle([className, library?.name, versionId])
+  useDocumentTitle(PAGE_TITLES.libraryClass(className, library?.name, versionId))
   const { version, isLoading: isVersionLoading, error: versionError } = useLibraryVersion(libraryId, versionId)
   const { data, isLoading, error } = useLibraryJavaClass(libraryId, versionId, className, 'diff', {
     previousLibraryId,
@@ -84,15 +102,18 @@ const JavaClassComparePage: FC = () => {
     })
   }
   const referenceLinkBuilder = useJavaClassNavigationLinkBuilder()
-  const navigationLinkBuilder = useCallback((targetClassName: string, targetTypeKind?: JavaApiTypeKind) => {
-    if (rawData?.nestedChanges?.some(change => change.classId === targetClassName)) {
-      return createPath(getJavaClassPageLink(libraryId, versionId, targetClassName, 'diff', {
-        previousLibraryId,
-        previousVersion,
-      }))
-    }
-    return referenceLinkBuilder(targetClassName, targetTypeKind)
-  }, [rawData?.nestedChanges, libraryId, versionId, previousLibraryId, previousVersion, referenceLinkBuilder])
+  const navigationLinkBuilder = useCallback<JavaApiNavigationLinkBuilder>((targetClassName, targetTypeKind) =>
+    resolveJavaClassCompareLink({
+      libraryId: libraryId,
+      versionId: versionId,
+      previousLibraryId: previousLibraryId,
+      previousVersion: previousVersion,
+      targetClassName: targetClassName,
+      targetTypeKind: targetTypeKind,
+      nestedChanges: rawData?.nestedChanges,
+      hasClassDetails: !!rawData?.class,
+      referenceLinkBuilder: referenceLinkBuilder,
+    }), [rawData, libraryId, versionId, previousLibraryId, previousVersion, referenceLinkBuilder])
 
   if (isLibraryLoading || isVersionLoading) {
     return <LoadingIndicator />
@@ -170,7 +191,7 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
     return <Alert severity="error">{error.message}</Alert>
   }
   if (!data) {
-    return <Alert severity="info">Class details are not available for this version yet</Alert>
+    return <Alert severity="info">No comparison has been computed for this version pair.</Alert>
   }
   if (viewMode === RAW_SPEC_VIEW_MODE) {
     return <JsonRawSpecView data={data.raw} />
@@ -190,8 +211,7 @@ const JavaClassCompareBody: FC<JavaClassCompareBodyProps> = ({
         <JavaClassViewer
           source={data.document}
           classKey={classKey}
-          // A class removed in this version has no API Reference page to open, so its type names stay plain text
-          navigationLinkBuilder={data.raw.class ? navigationLinkBuilder : undefined}
+          navigationLinkBuilder={navigationLinkBuilder}
           navigationLinkComponent={DocViewerNavigationLink}
         />
       </ViewerScrollBox>
@@ -206,3 +226,23 @@ const ToolbarHeaderRow = styled(Box)(({ theme }) => ({
   gap: theme.spacing(1),
 }))
 const BodyBox = styled(Box)({ height: '100%', minHeight: 0, overflow: 'hidden' })
+
+export function resolveJavaClassCompareLink({
+  libraryId,
+  versionId,
+  previousLibraryId,
+  previousVersion,
+  targetClassName,
+  targetTypeKind,
+  nestedChanges,
+  hasClassDetails,
+  referenceLinkBuilder,
+}: JavaClassCompareLinkOptions): string {
+  if (nestedChanges?.some(change => change.classId === targetClassName)) {
+    return createPath(getJavaClassPageLink(libraryId, versionId, targetClassName, 'diff', {
+      previousLibraryId,
+      previousVersion,
+    }))
+  }
+  return hasClassDetails ? referenceLinkBuilder(targetClassName, targetTypeKind) : ''
+}

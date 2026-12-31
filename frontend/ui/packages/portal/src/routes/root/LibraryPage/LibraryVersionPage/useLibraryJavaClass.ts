@@ -153,7 +153,7 @@ export function useLibraryJavaClass(
   }
 }
 
-async function getLibraryClassDetails(
+export async function getLibraryClassDetails(
   libraryId: Key,
   version: string,
   classId: string,
@@ -200,9 +200,6 @@ export function buildLibraryJavaClassData(
     return null
   }
   const { changes, nestedChanges = [] } = classChanges
-  if (!details && !changes.length && !nestedChanges.length) {
-    return null
-  }
   const rows = toDiffRows(details ?? undefined, changes, nestedChanges)
   return {
     document: toJavaApiDocument(rows, toClassTypeRefs(details)),

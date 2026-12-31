@@ -1,5 +1,5 @@
 import { isArray, isObject, isString } from '../../utilities'
-import { isJavaApiTypeKind } from './guards/jdiff'
+import { isJavaApiTypeKind, isJdiffStatus } from './guards/jdiff'
 import { JdiffChanges } from './jdiff-changes'
 import type { JavaApiTypeReference } from './types/type-reference'
 
@@ -7,7 +7,7 @@ export class JavaTypeReferences {
   public static collectJavaApiClassNames(source: unknown): ReadonlySet<string> {
     const names = new Set<string>()
     for (const { element } of JdiffChanges.read(source)) {
-      if (isObject(element) && isString(element.className) && element.className.trim()) {
+      if (JavaTypeReferences.isValidJdiffElement(element)) {
         names.add(element.className)
       }
     }
@@ -21,7 +21,7 @@ export class JavaTypeReferences {
     }
 
     for (const { element } of JdiffChanges.read(source)) {
-      if (!isObject(element) || !isString(element.className) || !element.className.trim()) {
+      if (!JavaTypeReferences.isValidJdiffElement(element)) {
         continue
       }
       const className = element.className
@@ -37,6 +37,18 @@ export class JavaTypeReferences {
       JavaTypeReferences.mergeExplicitTypeReferences(source.typeRefs, references)
     }
     return references
+  }
+
+  private static isValidJdiffElement(element: unknown): element is {
+    className: string
+    elementType: string
+    member?: unknown
+  } {
+    return isObject(element)
+      && isString(element.className)
+      && element.className.trim().length > 0
+      && isString(element.elementType)
+      && isJdiffStatus(element.status)
   }
 
   private static mergeExplicitTypeReferences(

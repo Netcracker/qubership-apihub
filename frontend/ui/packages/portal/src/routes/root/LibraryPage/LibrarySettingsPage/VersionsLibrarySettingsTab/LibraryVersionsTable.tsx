@@ -43,7 +43,9 @@ export const LibraryVersionsTable: FC<LibraryVersionsTableProps> = memo<LibraryV
   isDeleting,
 }) => {
   const textFilter = searchValue.trim()
-  const { versions, isLoading, error, hasNextPage, isFetching, fetchNextPage } = usePagedLibraryVersions({
+  const {
+    versions, isLoading, error, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch,
+  } = usePagedLibraryVersions({
     libraryId: library.libraryId,
     status: status,
     textFilter: textFilter,
@@ -87,7 +89,7 @@ export const LibraryVersionsTable: FC<LibraryVersionsTableProps> = memo<LibraryV
       {error && (
         <LibraryErrorAlert
           message={error.message}
-          onRetry={hasNextPage ? () => void fetchNextPage() : undefined}
+          onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
           retryDisabled={isFetching}
         />
       )}

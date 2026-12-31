@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
+import { LIBRARIES_API_BASE_PATH, portalRequestJson, portalRequestVoid } from '@portal/utils/requests'
 
 import { libraryQueryKey } from './catalogQueryKeys'
 import {
@@ -13,12 +13,19 @@ import {
 } from './useCatalogMembers'
 import { useCatalogRoles } from './useCatalogRoles'
 
+const mockQuery = jest.fn<
+  { data?: unknown },
+  [{ queryFn: (context: { signal: AbortSignal }) => Promise<unknown>; select: (value: unknown) => unknown }]
+>(({ queryFn }) => {
+  void queryFn({ signal: new AbortController().signal })
+  return {}
+})
+
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
-  useQuery: ({ queryFn }: { queryFn: (context: { signal: AbortSignal }) => Promise<unknown> }) => {
-    void queryFn({ signal: new AbortController().signal })
-    return {}
-  },
+  useQuery: (
+    options: { queryFn: (context: { signal: AbortSignal }) => Promise<unknown>; select: (value: unknown) => unknown },
+  ) => mockQuery(options),
 }))
 jest.mock('@portal/utils/requests', () => ({
   LIBRARIES_API_BASE_PATH: '/libraries-backend/api/v1',
@@ -27,6 +34,20 @@ jest.mock('@portal/utils/requests', () => ({
 }))
 
 beforeEach(() => jest.clearAllMocks())
+
+test('orders direct member roles ahead of inherited roles', () => {
+  const inherited = { roleId: 'viewer', role: 'Viewer', inheritance: { packageId: 'workspace', name: 'Workspace' } }
+  const direct = { roleId: 'editor', role: 'Editor' }
+  const user = { id: 'alice', gitIntegrationStatus: false, systemRole: 'user', accessTokenTTLSeconds: null }
+  mockQuery.mockImplementationOnce(({ select }) => ({
+    data: select({ members: [{ user: user, roles: [inherited, direct] }] }),
+  }))
+  renderToStaticMarkup(createElement(() => {
+    const [members] = useCatalogMembers('workspace.library')
+    expect(members[0].roles).toEqual([direct, inherited])
+    return null
+  }))
+})
 
 // Both IDs must stay in their own URL segments even when the user ID contains reserved characters.
 test('encodes catalog and member IDs once for access control requests', async () => {
@@ -44,10 +65,20 @@ test('encodes catalog and member IDs once for access control requests', async ()
     }),
   ))
   await changeRole({ catalogItemId: 'w/lib', userId: 'a+b/c%', roleId: 'viewer', action: 'add' })
-  expect(jest.mocked(portalRequestJson).mock.calls.map(([path]) => path)).toEqual([
+  expect(portalRequestJson).toHaveBeenNthCalledWith(
+    1,
     '/catalog/w%2Flib/availableRoles',
+    { method: 'GET' },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
+    expect.any(AbortSignal),
+  )
+  expect(portalRequestJson).toHaveBeenNthCalledWith(
+    2,
     '/catalog/w%2Flib/members',
-  ])
+    { method: 'GET' },
+    { basePath: LIBRARIES_API_BASE_PATH, suppressGlobalError: true },
+    expect.any(AbortSignal),
+  )
   expect(portalRequestVoid).toHaveBeenCalledWith(
     '/catalog/w%2Flib/members/a%2Bb%2Fc%25',
     expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ roleId: 'viewer', action: 'add' }) }),

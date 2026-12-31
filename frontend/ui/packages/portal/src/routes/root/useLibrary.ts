@@ -176,7 +176,7 @@ async function getLibrary(libraryId: Key, signal?: AbortSignal): Promise<MavenLi
     {
       method: 'GET',
     },
-    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true },
+    { basePath: LIBRARIES_API_BASE_PATH, ignoreNotFound: true, suppressGlobalError: true },
     signal,
   )
 }

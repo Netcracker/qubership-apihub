@@ -8,6 +8,13 @@ const LATEST = { fullVersion: '2025.3@4', latestRevision: true }
 const OLD_REVISION = { fullVersion: '2025.3@2', latestRevision: false }
 
 describe('portal page titles', () => {
+  test('keeps the library name before the settings label or version and the class name first', () => {
+    expect(title(PAGE_TITLES.library('Billing'))).toBe('Billing | APIHUB')
+    expect(title(PAGE_TITLES.librarySettings('Billing'))).toBe('Billing · Settings | APIHUB')
+    expect(title(PAGE_TITLES.libraryVersion('Billing', '2.0'))).toBe('Billing · 2.0 | APIHUB')
+    expect(title(PAGE_TITLES.libraryClass('Invoice', 'Billing', '2.0'))).toBe('Invoice · Billing · 2.0 | APIHUB')
+  })
+
   it('shows a partial title while the name is loading and the full one after', () => {
     expect(title(PAGE_TITLES.workspace(undefined))).toBe('Workspace | APIHUB')
     expect(title(PAGE_TITLES.workspace('Billing'))).toBe('Billing · Workspace | APIHUB')

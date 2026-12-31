@@ -7,6 +7,7 @@ import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/compone
 import { PageLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayout'
 import { useActiveTabs } from '@netcracker/qubership-apihub-ui-shared/hooks/pathparams/useActiveTabs'
 
+import { PAGE_TITLES } from '@portal/routes/pageTitles'
 import { getLibrarySettingsPath } from '@portal/routes/root/LibraryPage/LibraryVersionPage/libraryVersion'
 import { useLibrary } from '@portal/routes/root/useLibrary'
 import {
@@ -24,7 +25,7 @@ export const LibrarySettingsPage: FC = memo(() => {
   const [menuItem] = useActiveTabs()
   const { libraryId = '', '*': tab = '' } = useParams()
   const { library, isLoading, error } = useLibrary(libraryId)
-  useDocumentTitle([library?.name, 'Settings'])
+  useDocumentTitle(PAGE_TITLES.librarySettings(library?.name))
 
   if (isLoading) {
     return <LoadingIndicator />

@@ -14,6 +14,26 @@ jest.mock('@tanstack/react-query', () => ({ useInfiniteQuery: jest.fn(), useQuer
 
 beforeEach(() => jest.resetAllMocks())
 
+test('does not show the summary as loading without a library ID', () => {
+  jest.mocked(useQuery).mockReturnValueOnce({ isLoading: true, isInitialLoading: false } as ReturnType<typeof useQuery>)
+  renderToStaticMarkup(createElement(() => {
+    expect(useLibraryChangesSummary(undefined, '2').isLoading).toBe(false)
+    return null
+  }))
+  expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+})
+
+test('does not show changes as loading without a library ID', () => {
+  jest.mocked(useInfiniteQuery).mockReturnValueOnce({
+    isLoading: true, isInitialLoading: false,
+  } as ReturnType<typeof useInfiniteQuery>)
+  renderToStaticMarkup(createElement(() => {
+    expect(useLibraryChanges(undefined, '2', undefined, {}).isLoading).toBe(false)
+    return null
+  }))
+  expect(useInfiniteQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+})
+
 // Summary rows preserve type, package, and member counts while leaving detail rows empty.
 test.each(
   [

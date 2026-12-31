@@ -2,14 +2,21 @@ import type { UseInfiniteQueryResult, UseQueryResult } from '@tanstack/react-que
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
+
 import type {
   LibraryChangeDto,
   LibraryChangesDto,
   LibraryClassDetailsDto,
   LibraryNestedClassChangeDto,
 } from '@portal/entities/libraries'
-import { useLibraryJavaClass } from './useLibraryJavaClass'
+import { portalRequestJson } from '@portal/utils/requests'
+import { getLibraryClassDetails, useLibraryJavaClass } from './useLibraryJavaClass'
 
+jest.mock('@portal/utils/requests', () => ({
+  ...jest.requireActual('@portal/utils/requests'),
+  portalRequestJson: jest.fn(),
+}))
 jest.mock('@tanstack/react-query', () => ({
   useQuery: () => mockDetails,
   useInfiniteQuery: () => mockChanges,
@@ -73,6 +80,33 @@ beforeEach(() => {
   }
 })
 
+describe('class detail requests', () => {
+  test('encodes the library, version, and class path segments', async () => {
+    const { signal } = new AbortController()
+    jest.mocked(portalRequestJson).mockResolvedValueOnce(details)
+    await expect(getLibraryClassDetails('a/b', '2/next', 'a.Outer$Inner/Name', signal)).resolves.toBe(details)
+    expect(portalRequestJson).toHaveBeenCalledWith(
+      '/libraries/a%2Fb/versions/2%2Fnext/classes/a.Outer%24Inner%2FName',
+      { method: 'GET' },
+      expect.objectContaining({ suppressGlobalError: true }),
+      signal,
+    )
+  })
+
+  test('returns null for a missing class', async () => {
+    jest.mocked(portalRequestJson).mockRejectedValueOnce(new HttpError('Class missing', 'CLASS_NOT_FOUND', 404))
+    await expect(getLibraryClassDetails('library', '2', 'example.Missing')).resolves.toBeNull()
+  })
+
+  test.each([
+    ['a server failure', new HttpError('Server failure', 'SERVER_ERROR', 500)],
+    ['a network failure', new Error('Network failure')],
+  ] as const)('propagates %s', async (_case, error) => {
+    jest.mocked(portalRequestJson).mockRejectedValueOnce(error)
+    await expect(getLibraryClassDetails('library', '2', details.classId)).rejects.toBe(error)
+  })
+})
+
 // Report mode uses current class details even when comparison data is unavailable or failed.
 test('builds a report from details independently of comparison loading or errors', () => {
   mockChanges = { ...mockChanges, data: undefined, isInitialLoading: true, error: new Error('Comparison failed') }
@@ -126,6 +160,17 @@ test('keeps a removed class diff when current class details are null', () => {
         expect.objectContaining({ className: details.classId, status: 'REMOVED' }),
       ],
     }],
+  })
+})
+
+test('returns an empty diff when the comparison exists but the class is missing', () => {
+  mockDetails.data = null
+  mockChanges.data = { pages: [{ ...page, changes: [], nestedChanges: [] }], pageParams: [0] }
+
+  expect(renderClass('diff', 'example.Missing').data).toEqual({
+    document: { artifacts: [{ changes: [] }] },
+    hasClass: false,
+    raw: { class: null, changes: [], nestedChanges: [] },
   })
 })
 
@@ -185,10 +230,10 @@ test.each([
   })
 })
 
-function renderClass(kind: 'report' | 'diff'): ReturnType<typeof useLibraryJavaClass> {
+function renderClass(kind: 'report' | 'diff', className = details.classId): ReturnType<typeof useLibraryJavaClass> {
   let result!: ReturnType<typeof useLibraryJavaClass>
   const HookProbe = (): null => {
-    result = useLibraryJavaClass('library', '2', details.classId, kind, {
+    result = useLibraryJavaClass('library', '2', className, kind, {
       previousLibraryId: 'library',
       previousVersion: '1',
     })

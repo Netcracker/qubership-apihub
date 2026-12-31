@@ -30,7 +30,7 @@ export function useLibraryClassPages(
   version: string | undefined,
   { textFilter, kinds }: LibraryClassFilters,
 ): LibraryClassPagesResult {
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } = useInfiniteQuery<
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isInitialLoading, error } = useInfiniteQuery<
     LibraryClassesDto,
     Error
   >({
@@ -53,7 +53,7 @@ export function useLibraryClassPages(
     fetchNextPage: fetchNextPage,
     hasNextPage: hasNextPage,
     isFetchingNextPage: isFetchingNextPage,
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     error: error,
   }
 }

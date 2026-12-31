@@ -61,7 +61,7 @@ type LibraryReferenceBodyProps = Readonly<{
 export const LibraryReferenceTab: FC<LibraryReferenceTabProps> = memo(({ version }) => {
   const [searchValue, setSearchValue] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
-  const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)
+  const selectedName = searchParams.get(JAVA_CLASS_SEARCH_PARAM)?.trim() || null
   const { previousLibraryId, previousVersion } = getPreviousLibraryVersion(searchParams)
   const [javaType] = useJavaTypeFilter()
   const {

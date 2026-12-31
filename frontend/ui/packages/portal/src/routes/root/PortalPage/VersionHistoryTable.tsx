@@ -1,12 +1,17 @@
-import type { FC, ReactNode, RefObject } from 'react'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import type { ColumnDef, ColumnSizingInfoState, ColumnSizingState, OnChangeFn } from '@tanstack/react-table'
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { type FC, memo, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ColumnDef,
+  type ColumnSizingInfoState,
+  type ColumnSizingState,
+  flexRender,
+  getCoreRowModel,
+  type OnChangeFn,
+  useReactTable,
+} from '@tanstack/react-table'
 import {
   Box,
   Link,
   Skeleton,
-  styled,
   Table,
   TableBody,
   TableCell,
@@ -15,6 +20,7 @@ import {
   TableRow,
 } from '@mui/material'
 import { NavLink } from 'react-router'
+
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import {
@@ -22,8 +28,8 @@ import {
   type PackageVersions,
   REVISION_DELIMITER,
 } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
-import type { ColumnModel } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
 import {
+  type ColumnModel,
   DEFAULT_CONTAINER_WIDTH,
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
@@ -53,7 +59,6 @@ export type VersionHistoryTableProps = {
   hasNextPage?: boolean
   actionsCell?: (item: PackageVersion | Revision) => ReactNode
   getVersionPath?: (version: Key) => string
-  statusAdornment?: (version: Key) => ReactNode
   isLoading: boolean
   kind?: PackageKind
 }
@@ -63,7 +68,6 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
     value,
     actionsCell,
     getVersionPath,
-    statusAdornment,
     packageKey,
     hasNextPage,
     refObject,
@@ -81,10 +85,9 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
   const tableContainerRef = useRef<HTMLDivElement>(null)
   useResizeObserver(tableContainerRef, setContainerWidth)
 
-  const hasStatusAdornment = !!statusAdornment
   const columnsModel = useMemo(
-    () => getColumnsModel(isVersionsHistoryContent, hasStatusAdornment),
-    [isVersionsHistoryContent, hasStatusAdornment],
+    () => getColumnsModel(isVersionsHistoryContent),
+    [isVersionsHistoryContent],
   )
   const actualColumnSizing = useColumnsSizing({
     containerWidth: containerWidth,
@@ -133,18 +136,7 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
     {
       id: VERSION_STATUS_COLUMN_ID,
       header: () => <CustomTableHeadCell title="Status"/>,
-      cell: ({ row: { original: { version, status } } }) => {
-        const chip = <VersionStatusChip status={status}/>
-        if (!statusAdornment) {
-          return chip
-        }
-        return (
-          <VersionStatusDetails>
-            {chip}
-            {statusAdornment(version)}
-          </VersionStatusDetails>
-        )
-      },
+      cell: ({ row: { original: { status } } }) => <VersionStatusChip status={status}/>,
     },
     {
       id: LABELS_COLUMN_ID,
@@ -170,7 +162,7 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
         <PrincipalView value={createdBy}/>
       ),
     },
-  ], [getVersionPath, isVersionsHistoryContent, kind, packageKey, statusAdornment])
+  ], [getVersionPath, isVersionsHistoryContent, kind, packageKey])
 
   const previousVersionColumn: ColumnDef<VersionHistoryItem> = useMemo(() => ({
     id: PREVIOUS_VERSION_COLUMN_ID,
@@ -283,12 +275,6 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
   )
 })
 
-const VersionStatusDetails = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-}))
-
 const VERSION_COLUMN_ID = 'version'
 const VERSION_STATUS_COLUMN_ID = 'version-status'
 const LABELS_COLUMN_ID = 'labels'
@@ -298,26 +284,17 @@ const PREVIOUS_VERSION_COLUMN_ID = 'previous-version'
 const ACTIONS_COLUMN_ID = 'actions'
 
 const STATUS_COLUMN_WIDTH = 130
-// Room for the status chip plus a short caption, such as a build state
-const STATUS_COLUMN_WITH_ADORNMENT_WIDTH = 160
 
-function getBaseColumnsModel(hasStatusAdornment: boolean): ColumnModel[] {
-  return [
+function getColumnsModel(isVersionsHistory: boolean): ColumnModel[] {
+  const ACTIONS_COLUMN = { name: ACTIONS_COLUMN_ID, fixedWidth: 70 }
+  const PREVIOUS_VERSION_COLUMN = { name: PREVIOUS_VERSION_COLUMN_ID }
+  const baseColumns: ColumnModel[] = [
     { name: VERSION_COLUMN_ID },
-    {
-      name: VERSION_STATUS_COLUMN_ID,
-      fixedWidth: hasStatusAdornment ? STATUS_COLUMN_WITH_ADORNMENT_WIDTH : STATUS_COLUMN_WIDTH,
-    },
+    { name: VERSION_STATUS_COLUMN_ID, fixedWidth: STATUS_COLUMN_WIDTH },
     { name: LABELS_COLUMN_ID },
     { name: PUBLICATION_DATE_COLUMN_ID, fixedWidth: 130 },
     { name: PUBLISHED_BY_COLUMN_ID },
   ]
-}
-
-function getColumnsModel(isVersionsHistory: boolean, hasStatusAdornment: boolean): ColumnModel[] {
-  const ACTIONS_COLUMN = { name: ACTIONS_COLUMN_ID, fixedWidth: 70 }
-  const PREVIOUS_VERSION_COLUMN = { name: PREVIOUS_VERSION_COLUMN_ID }
-  const baseColumns = getBaseColumnsModel(hasStatusAdornment)
 
   return isVersionsHistory
     ? [

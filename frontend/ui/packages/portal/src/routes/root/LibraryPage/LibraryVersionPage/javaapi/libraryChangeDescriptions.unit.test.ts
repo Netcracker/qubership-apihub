@@ -67,6 +67,12 @@ describe('Java API change descriptions', () => {
     expect(describeJavaApiElementChanges(status, [], 'class \'Type\'', JAPICMP_TYPE_CODE_WORD)).toEqual(descriptions)
   })
 
+  test('omits whitespace-only details for a modified class without change codes', () => {
+    expect(describeJavaApiElementChanges('MODIFIED', [], 'class \'Foo\'', 'CLASS', '   ')).toEqual([
+      '[Changed] class \'Foo\'',
+    ])
+  })
+
   // Details describe modified elements only when change codes are absent.
   test.each([
     ['details only', 'MODIFIED', [], [
@@ -82,7 +88,7 @@ describe('Java API change descriptions', () => {
       changeTypes,
       'enum \'CharacterPredicates\'',
       JAPICMP_TYPE_CODE_WORD,
-      'Class file format version: 51.0 (Java 7) -> 52.0 (Java 8)',
+      '  Class file format version: 51.0 (Java 7) -> 52.0 (Java 8)  ',
     )).toEqual(descriptions)
   })
 })

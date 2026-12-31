@@ -1,6 +1,6 @@
-import { useQueries } from '@tanstack/react-query'
-import type { UseQueryOptions } from '@tanstack/react-query'
+import { useQueries, type UseQueryOptions } from '@tanstack/react-query'
 import { useMemo } from 'react'
+
 import { findExtensions, SystemExtensionNames, useSystemExtensions } from '../../system-extensions/useSystemExtensions'
 import { API_V1, requestJson } from '../../../utils/requests'
 
@@ -50,7 +50,7 @@ function getExtensionVersionOptions(
 ): UseQueryOptions<SystemVersionDto | null, Error> {
   const { endpoint } = EXTENSION_VERSION_DESCRIPTORS[name]
   return {
-    queryKey: [EXTENSION_VERSION_QUERY_KEY, pathPrefix],
+    queryKey: [EXTENSION_VERSION_QUERY_KEY, pathPrefix, endpoint],
     queryFn: () => requestJson<SystemVersionDto | null>(`/${pathPrefix}${API_V1}/system/${endpoint}`, {
       method: 'get',
     }, {
