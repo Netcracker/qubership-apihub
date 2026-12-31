@@ -1,0 +1,11 @@
+.java-member-node-viewer .title-row-content > .property-table-entry-body {
+  flex-wrap: wrap;
+}
+
+.java-member-title {
+  min-width: 0;
+}
+
+.java-member-signature {
+  min-width: 0;
+}

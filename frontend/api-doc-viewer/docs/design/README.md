@@ -8,8 +8,8 @@ approved behaviour.
 
 ## Layout
 
-Every API type folder has the same shape. A file or folder exists only when there is content for
-it.
+API type folders share the same layout. Java API uses one data-model diagram and one viewer diagram
+for both jdiff modes.
 
 ```text
 docs/design/
@@ -17,13 +17,15 @@ docs/design/
   shared/                       API-type-agnostic contracts and abstract diagrams
     architecture/
     features/
-  <api-type>/                   async-api · ddlapi · jso · json-schema · graphql (legacy)
+  <api-type>/                   async-api · ddlapi · graphql (legacy) · javaapi · jso · json-schema · openapi
     display-coverage.md         what is shown today, what is omitted on purpose
     architecture/               four diagrams, same file names everywhere:
       data-model-plain.md
       data-model-with-diffs.md
       viewer-plain.md
       viewer-with-diffs.md
+      data-model.md              unified data model for javaapi
+      viewer.md                  unified viewer for javaapi
     entities/                   one file per domain entity (when the API type has a product design)
     features/                   one file per isolated feature
     notes/                      dated review and decision notes: <yyyy-mm>-<topic>.md
@@ -40,11 +42,12 @@ docs/design/
 | OpenAPI — start at [openapi/README.md](openapi/README.md) | [display-coverage.md](openapi/display-coverage.md) | [architecture/](openapi/architecture/) | [operation](openapi/entities/operation.md), [security](openapi/entities/security.md), [parameters](openapi/entities/parameters.md), [request body](openapi/entities/request-body.md), [responses](openapi/entities/responses.md) | [operation viewer](openapi/features/operation-viewer.md), [diffs](openapi/features/diffs.md), [OAS 3.0 / 3.1](openapi/features/oas-versions.md), [response-code selector](openapi/features/response-code-selector.md), [plain case matrix](openapi/features/plain-case-matrix.md), [diffs case matrix](openapi/features/diffs-case-matrix.md), [compatibility suite](openapi/features/compatibility-suite.md), [document viewer and portable bundle (planned)](openapi/features/document-viewer.md) | [2026-10 design analysis](openapi/notes/2026-10-design-analysis.md), [2026-10 implementation decisions](openapi/notes/2026-10-implementation-decisions.md), [2026-10 compatibility-suite port TODO](openapi/notes/2026-10-compatibility-suite-port-todo.md) |
 | DDL API | [display-coverage.md](ddlapi/display-coverage.md) | [architecture/](ddlapi/architecture/) | [entities/](ddlapi/entities/) | [doc view](ddlapi/features/doc-view.md) | — |
 | GraphQL (legacy) | — | [architecture/](graphql/architecture/) | — | — | — |
+| Java API | [display coverage](javaapi/display-coverage.md) | [data model](javaapi/architecture/data-model.md), [viewer](javaapi/architecture/viewer.md) | — | — | — |
 
 ## Conventions
 
 - **Names.** API type folders use the code's spelling (`async-api`, `ddlapi`, `jso`,
-  `json-schema`). Files are kebab-case nouns; the same concept has the same filename in every
+  `json-schema`, `javaapi`). Files are kebab-case nouns; the same concept has the same filename in every
   API type.
 - **Headings.** Coverage documents share the top-level headings `Sources`, `Scope`, `Pipeline`,
   `Classification tags`, `Displayed (plain)`, `Displayed (with diffs)`, `Not displayed`,
@@ -58,7 +61,7 @@ docs/design/
 - Agent-only material (traps, session lessons, review briefs) lives in `agent-packages/`.
 - **API type order.** Lists of API types — this index, Storybook, the single-suite screenshot
   runner, Debug stories — go from the core to the overall specifications: JSO, JSON Schema,
-  AsyncAPI, OpenAPI (both built on JSO and JSON Schema), DDL API, GraphQL (neither is). See
+  AsyncAPI, OpenAPI (both built on JSO and JSON Schema), DDL API, GraphQL, and Java API. See
   [Storybook and runner order](#storybook-and-runner-order).
 
 ## Storybook and runner order

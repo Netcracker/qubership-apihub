@@ -4,7 +4,7 @@ import { FC } from "react"
 import { ATTRIBUTE_PRECEDED_BY, WithPrecededByProps } from "../../shared-components/WithPrecededByProps"
 import { DEFAULT_SCHEMA_NAME } from "../consts"
 import '../../shared-styles/preceded-by.css'
-import './DdlSchemaNameBlock.css'
+import '../../shared-styles/property-table-subheader.css'
 
 type DdlSchemaNameBlockProps = WithPrecededByProps & {
   schemaName: string
@@ -20,9 +20,9 @@ export const DdlSchemaNameBlock: FC<DdlSchemaNameBlockProps> = (props) => {
   return (
     <div
       data-precededby={precededBy}
-      className={cn(`ddl-schema-name-block-row flex w-full h-full ${X_AXIS_PADDING_ROWS}`)}
+      className={cn(`property-table-subheader-row flex w-full h-full ${X_AXIS_PADDING_ROWS}`)}
     >
-      <span className={cn("ddl-schema-name-block")}>{schemaName}</span>
+      <span className={cn("property-table-subheader")}>{schemaName}</span>
     </div>
   )
 }

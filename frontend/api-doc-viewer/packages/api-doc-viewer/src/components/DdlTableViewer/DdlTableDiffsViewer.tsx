@@ -19,8 +19,8 @@ import { ErrorBoundary } from "../services/ErrorBoundary"
 import { ErrorBoundaryFallback } from "../services/ErrorBoundaryFallback"
 import '../shared-styles/diffs/index.css'
 import { DdlTableViewerContext } from "./DdlTableViewerContext"
-import { DefaultNavigationLink, type NavigationLinkComponent } from "./DefaultNavigationLink"
-import './styles/index.css'
+import { DefaultNavigationLink, type NavigationLinkComponent } from "../shared-components/DefaultNavigationLink/DefaultNavigationLink"
+import '../shared-styles/property-table.css'
 import { TableNodeViewerWithDiffs } from "./TableNodeViewerWithDiffs"
 
 export type DdlTableDiffsViewerProps = {

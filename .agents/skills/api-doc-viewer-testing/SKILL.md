@@ -33,7 +33,7 @@ From `packages/api-doc-viewer/`:
 
 | Script | Purpose |
 | --- | --- |
-| `pnpm test` | Unit tests only |
+| `pnpm test` | Unit tests only (requires `dist/`; run `pnpm run build` first, or `pnpm exec nx run api-doc-viewer:test` from repo root) |
 | `pnpm run generate-stories` | Regenerate **compatibility-suite only** (`*.generated.stories.tsx`) |
 | `pnpm run generate-tests` | Regenerate **compatibility-suite only** (`*.generated.it-test.ts`) |
 | `pnpm run screenshot-test` | Build showcase, start static server, run IT config |
@@ -41,6 +41,20 @@ From `packages/api-doc-viewer/`:
 | `pnpm run compare-screenshot-baselines` | reg-cli report of the branch baselines against `develop` (skill `api-doc-viewer-baseline-comparison`) |
 
 From the repository root use `pnpm exec nx run api-doc-viewer:screenshot-test`.
+
+### Java API coverage
+
+The `javaapi-suite` has 23 hand-written stories in `src/stories/javaapi-suite/java-class-viewer.stories.tsx`.
+Keep them paired with the 23 cases in `src/it/javaapi-suite/java-class-viewer.it-test.ts` and the PNGs in
+that suite's `__image_snapshots__/` directory. The jdiff fixtures and catalog live in
+`packages/samples/javaapi/`. The suite covers reports and diffs on the same viewer. Call
+`waitForJavaClassViewer(page)` from `src/it/service/viewer-waits.ts` before capturing the viewer.
+Use the single-suite runner with `javaapi-suite` for verification or regeneration.
+
+`tests/java-class-viewer-render.test.tsx` uses `renderToStaticMarkup` in the Node Jest environment.
+Use this pattern alongside screenshots to assert the prefixed pale green, red, and yellow
+`api-doc-viewer-diffs-background_*` classes on class and member rows. The tests also check plain
+and linked type references and the empty-class case.
 
 **`generate-stories` / `generate-tests` (mandatory):** in `packages/api-doc-viewer/package.json`
 these package scripts must call **only** `generate-compatibility-suite-stories.mjs` and
@@ -90,7 +104,7 @@ clicking through stories. Per row element (`.title-row-content`, `.text-row-cont
 `padding-top/bottom`, `data-precededby`, the diff background class, and the
 **ink insets** — distance from the row edge to the union of its text ranges
 (`Range.getClientRects()`) and boxed elements, skipping `.level-indicator-column`. Then list every
-non-row element with non-zero vertical margin / padding: those are wrapper-chain offsets (markdown
+non-row element with non-zero vertical margin / padding: those are wrapper-chain offsets (Markdown
 `<ul>` margins, an inner `py-*`). Insets larger than the padding reveal hidden offsets such as an
 inherited line-height strut. Also list the synthetic rows: `.layout-separator` (each band's height
 and `diffs-background_*` class — print the full tone, `g` alone is ambiguous between green and
@@ -108,7 +122,8 @@ build-showcase → start-static-server → jest pipeline for one suite, so you d
 hand-build a `--testPathPatterns`/file-path Jest target. Prefer it over constructing the
 `pnpm exec jest … src/it/…` invocation by hand for a single suite; drop to raw Jest only when you
 need flags it doesn't expose (e.g. `--maxWorkers 1 --verbose` against a suite already running).
-The `ddlapi-compatibility-suite` test run (`regenerate ddlapi-compatibility-suite [column|column-type|constraints|table]`)
+The `ddlapi-compatibility-suite` test run
+(`regenerate ddlapi-compatibility-suite [column|column-type|constraints|table]`)
 targets the gitignored `src/it/compatibility-suite/ddlapi-compatibility-suite-*.generated.it-test.ts`;
 the runner calls `pnpm run generate-tests` before Jest for it in both modes (and generates the
 files up front when they are missing). The OpenAPI compatibility suite has one test run per OAS
@@ -117,12 +132,13 @@ e.g. `regenerate openapi-compatibility-suite-30-31 request-body`); `graphql-comp
 listed too. The shared output folder `src/it/compatibility-suite/` is **not** a test run of its own:
 folder auto-discovery skips it (`COMPATIBILITY_SUITE_DIR`), otherwise it would surface as an
 unprefixed `compatibility-suite` entry that runs every spec type's generated ITs at once and
-bypasses `ensureCompatibilityTests()`. Run compatibility ITs through the spec-type test runs only. **Menu order** comes from `bin/screenshot-test-run-order.json` (compatibility test runs
-carry `"compatibility": true` — that replaced the hard-coded `COMPATIBILITY_TEST_RUN_IDS`), which
+bypasses `ensureCompatibilityTests()`. Run compatibility ITs through the spec-type test runs only.
+**Menu order** comes from `bin/screenshot-test-run-order.json` (compatibility test runs
+carry `"compatibility": true` — that replaced the hardcoded `COMPATIBILITY_TEST_RUN_IDS`), which
 follows `.storybook/preview.ts`; `tests/storybook-order.test.ts` fails when a new hand-written test
 run is missing from the JSON or the JSON leaves the preview order. Adding a suite = a `preview.ts`
 entry **and** a JSON entry in the same API type block (JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API,
-GraphQL). `node bin/run-screenshot-test-suite.mjs list` prints the menu without a TTY.
+GraphQL, Java API). `node bin/run-screenshot-test-suite.mjs list` prints the menu without a TTY.
 
 ## Screenshot test troubleshooting (read first)
 
@@ -243,6 +259,7 @@ generators emit the import, not a function body.
 | `waitForJsonSchemaViewer(page)` | `[data-testid="json-schema-viewer"]`, then a visible `[data-name="JsonNode"]` **or** `[data-testid="json-schema-combiner-node-viewer"]`, then paint settle |
 | `waitForJsonSchemaDiffsViewer(page)` | same, with `[data-testid="json-schema-diffs-viewer"]` |
 | `waitForDdlTableViewer(page)` / `waitForDdlTableDiffsViewer(page)` | `[data-testid="ddl-table-viewer"]` / `[data-testid="ddl-table-diffs-viewer"]`, then paint settle |
+| `waitForJavaClassViewer(page)` | `[data-testid="java-class-viewer"]`, then paint settle |
 | `waitForRenderingComplete(page)` | paint settle only (see **Flaky rendering**) |
 
 The combiner alternative is required: a combiner root whose active option is a scalar or
@@ -337,8 +354,8 @@ See `frontend/api-doc-viewer/AGENTS.md` — **Generated filenames**.
 Local fixture suites (JSO, AsyncAPI, DDL, JSON Schema diffs under `packages/samples/`)
 use plain `*.it-test.ts` / `*.stories.tsx` / `*.ts` even when a bin script regenerates them.
 
-A fixture must be a document APIHUB can publish, not only one the viewer renders: QA publishes the fixtures to test
-the portal. For AsyncAPI 3.0, an operation's `messages` refer to messages of its channel
+Use fixtures that pass publication validation and render in the viewer. For AsyncAPI 3.0, an operation's
+`messages` refer to messages of its channel
 (`#/channels/<channel>/messages/<key>`), and the channel's `messages` refer to `#/components/messages/...`; a direct
 component reference under an operation fails api-processor's `@asyncapi/parser` validation ("Operation message does
 not belong to the specified channel") while every story still renders.
@@ -444,7 +461,7 @@ root dev dependency).
 - `src/stories/json-schema-diffs-suite/json-schema-diffs-utils.tsx` — all JSON Schema diff
   suites (OAS 3.0 / 3.1, substitution-title variant, `defaultHideUnchangedNodes`).
 
-**`generate-json-schema-samples.mjs` only covers 6 hard-coded types** (`boolean`, `string`,
+**`generate-json-schema-samples.mjs` only covers 6 hardcoded types** (`boolean`, `string`,
 `number`, `integer`, `object`, `array` — its `SCHEMA_TYPES` list) under
 `packages/samples/json-schema/`. A sibling directory outside that list (e.g. `combiner/`,
 `description/`) is **not** touched by this generator or by `packages/samples/json-schema/
@@ -657,7 +674,7 @@ it captured is visibly broken.** This is not a staleness or environment issue �
 it is a property of `pixelmatch`'s perceptual color-distance threshold versus
 this module's diff row-background colors, which are deliberately very pale:
 
-```
+```css
 --diffs-background-yellow: rgb(254, 252, 232)
 --diffs-background-red:    rgb(254, 242, 242)
 --diffs-background-green:  rgb(240, 253, 244)
@@ -738,7 +755,7 @@ glyphs of grey vs black stay under the thresholds above.
   color, for every API type that renders the shared component.
 - Match the prefixed class names in such DOM checks
   (`.api-doc-viewer-diffs-highlighter_yellow`, CSS isolation).
-- A shared component's stylesheet (`Selector.css`, row CSS) must not carry a
+- A shared component's style sheet (`Selector.css`, row CSS) must not carry a
   rule for one API type's look; key it on that API type's own class in its color
   config (`shared-styles/colors/<api-type>.css`) — the fix here was
   `.openapi-option-key-text.diffs-highlighter_yellow` in `openapi.css`.

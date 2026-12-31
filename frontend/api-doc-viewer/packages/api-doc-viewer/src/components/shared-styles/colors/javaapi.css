@@ -1,0 +1,35 @@
+.java-element-icon-class {
+  background-color: #3d8bd9;
+}
+
+.java-element-icon-interface {
+  background-color: #3fa34d;
+}
+
+.java-element-icon-enum {
+  background-color: #9c5fc8;
+}
+
+.java-element-icon-annotation {
+  background-color: #5c9e31;
+}
+
+.java-element-icon-record {
+  background-color: #1b9aaa;
+}
+
+.java-element-icon-field {
+  background-color: #d99a1f;
+}
+
+.java-element-icon-method {
+  background-color: #e0603e;
+}
+
+.java-type-reference-link {
+  color: #0068ff;
+}
+
+.java-type-reference-link:hover {
+  color: #747bff;
+}

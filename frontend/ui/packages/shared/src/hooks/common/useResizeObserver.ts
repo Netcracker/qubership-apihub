@@ -7,6 +7,7 @@ const WAITING_DEBOUNCE = 50
 export function useResizeObserver(
   ref: RefObject<HTMLDivElement>,
   resizeContainerWidth: (width: number) => void,
+  enabled = true,
 ): void {
   const onResize = useCallback((entries: ResizeObserverEntry[]) => {
     const [firstEntry] = entries
@@ -15,6 +16,9 @@ export function useResizeObserver(
   }, [resizeContainerWidth])
 
   useEffect(() => {
+    if (!enabled) {
+      return
+    }
     const observer = new ResizeObserver(debounce(onResize, WAITING_DEBOUNCE))
     if (observer && ref.current) {
       observer.observe(ref.current)
@@ -24,5 +28,5 @@ export function useResizeObserver(
         observer.disconnect()
       }
     }
-  }, [onResize, ref])
+  }, [enabled, onResize, ref])
 }

@@ -8,6 +8,7 @@ import { LevelIndicator } from "../LevelIndicator"
 import { JsonSchemaRootExpanderOffset } from "../JsonSchemaExpanderColumn/JsonSchemaExpanderColumn"
 import { ATTRIBUTE_DDL_LIST_LAST_ROW, ATTRIBUTE_PRECEDED_BY } from "../WithPrecededByProps"
 import '../../shared-styles/preceded-by.css'
+import './AdditionalInfoRow.css'
 import { resolveAdditionalInfoRowLayout } from "./layout-classes"
 import { AdditionalInfoRowContentProps, AdditionalInfoRowUsage } from "./types"
 

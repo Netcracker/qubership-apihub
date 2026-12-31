@@ -1,25 +1,29 @@
-import type { FC } from 'react'
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Button } from '@mui/material'
-import { useTextSearchParam } from '../useTextSearchParam'
-import type { TableMode } from '../useTableMode'
-import { FLAT_TABLE_MODE, TREE_TABLE_MODE, useTableMode } from '../useTableMode'
-import { usePackage } from '../usePackage'
-import { CreatePackageDialog } from './CreatePackageDialog'
-import { useIsPrivateMainPage, useIsWorkspacesPage } from './useMainPage'
-import { usePrivateWorkspace } from './MainPageSubpages/PrivatePage/usePrivateWorkspaceUser'
+
+import { useLibrariesBackendEnabled } from '@netcracker/qubership-apihub-ui-shared/features/system-extensions/useSystemExtensions'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { useSuperAdminCheck } from '@netcracker/qubership-apihub-ui-shared/hooks/user-roles/useSuperAdminCheck'
 import { useSetSearchParams } from '@netcracker/qubership-apihub-ui-shared/hooks/searchparams/useSetSearchParams'
-import { useEventBus } from '@portal/routes/EventBusProvider'
 import { DASHBOARD_KIND, GROUP_KIND, PACKAGE_KIND, WORKSPACE_KIND } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import { CREATE_AND_UPDATE_PACKAGE_PERMISSION } from '@netcracker/qubership-apihub-ui-shared/entities/package-permissions'
 import { SearchBar } from '@netcracker/qubership-apihub-ui-shared/components/SearchBar'
-import { PackageSettingsButton } from '@portal/components/PackageSettingsButton'
-import { DropdownButton } from '@portal/components/DropdownButton'
 import { SelectorWithIcons } from '@netcracker/qubership-apihub-ui-shared/components/SelectorWithIcons'
 import { TreeIcon } from '@netcracker/qubership-apihub-ui-shared/icons/TreeIcon'
 import { ListIcon } from '@netcracker/qubership-apihub-ui-shared/icons/ListIcon'
+
+import { CatalogItemKinds } from '@portal/entities/libraries'
+import { useEventBus } from '@portal/routes/EventBusProvider'
+import { PackageSettingsButton } from '@portal/components/PackageSettingsButton'
+import { DropdownButton } from '@portal/components/DropdownButton'
+
+import { useTextSearchParam } from '../useTextSearchParam'
+import { FLAT_TABLE_MODE, type TableMode, TREE_TABLE_MODE, useTableMode } from '../useTableMode'
+import { usePackage } from '../usePackage'
+import { CreatePackageDialog } from './CreatePackageDialog'
+import { CreateLibraryDialog } from './CreateLibraryDialog'
+import { useIsPrivateMainPage, useIsWorkspacesPage } from './useMainPage'
+import { usePrivateWorkspace } from './MainPageSubpages/PrivatePage/usePrivateWorkspaceUser'
 
 type PackagesFiltererProps = Readonly<{
   hideViewSelector: boolean
@@ -37,6 +41,8 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
   const isPrivatePage = useIsPrivateMainPage()
   const setSearchParams = useSetSearchParams()
   const [textFilter] = useTextSearchParam()
+  const [isCreateLibraryOpen, setCreateLibraryOpen] = useState(false)
+  const areLibrariesEnabled = useLibrariesBackendEnabled()
   const defaultViewMode = hideViewSelector ? FLAT_TABLE_MODE : TREE_TABLE_MODE
   const [viewMode] = useTableMode(defaultViewMode)
   const viewModeBeforeSearchRef = useRef<TableMode | null>(null)
@@ -76,6 +82,17 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
   const CREATE_BUTTON_OPTIONS = [
     { key: GROUP_KIND, label: 'Group', method: showCreateGroupDialogHandle, 'data-testid': 'GroupMenuItem' },
     { key: PACKAGE_KIND, label: 'Package', method: showCreatePackageDialogHandle, 'data-testid': 'PackageMenuItem' },
+    // Keep Create -> Library gated on extension registration: the Java processor version is stored only in memory
+    // and is absent after a libraries-backend restart until a worker polls.
+    ...(areLibrariesEnabled
+      ? [{
+        key: CatalogItemKinds.LIBRARY,
+        label: 'Library',
+        method: () => setCreateLibraryOpen(true),
+        disabled: !packageObject,
+        'data-testid': 'LibraryMenuItem',
+      }]
+      : []),
     { key: DASHBOARD_KIND, label: 'Dashboard', method: showCreateDashboardDialogHandle, 'data-testid': 'DashboardMenuItem' },
   ]
 
@@ -126,6 +143,10 @@ export const PackagesFilterer: FC<PackagesFiltererProps> = memo<PackagesFilterer
         </Button>
       )}
       <CreatePackageDialog/>
+      {isCreateLibraryOpen && packageObject && <CreateLibraryDialog
+        parentPackage={packageObject}
+        onClose={() => setCreateLibraryOpen(false)}
+      />}
     </>
   )
 })

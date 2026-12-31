@@ -1,0 +1,45 @@
+import { type FC, memo, useMemo } from 'react'
+
+import { JavaTypeNames } from '@netcracker/qubership-apihub-next-data-model/shared/javaapi/type-names'
+
+import { cn } from '@apihub/utils/common/cn'
+import { useJavaClassViewerContext } from './JavaClassViewerContext'
+import { JavaElementIcon } from './JavaElementIcon'
+
+type TypeReferenceProps = {
+  // binary type name, e.g. `org.example.Outer$Inner[]`
+  type: string
+  showIcon?: boolean
+}
+
+// Renders a simple type name; a class of the same artifact becomes a navigation link
+export const TypeReference: FC<TypeReferenceProps> = memo<TypeReferenceProps>(({ type, showIcon = true }) => {
+  const { navigationLinkBuilder, navigationLinkComponent: NavigationLink, typeReferences } =
+    useJavaClassViewerContext()
+  const baseName = JavaTypeNames.toJavaBaseTypeName(type)
+  const typeReference = typeReferences.get(baseName)
+  const targetClassName = typeReference?.className
+  const targetTypeKind = typeReference?.typeKind
+  const hasIcon = Boolean(showIcon && targetTypeKind)
+  const displayType = targetClassName ? `${targetClassName}${type.slice(baseName.length)}` : type
+  const label = JavaTypeNames.toJavaSimpleTypeName(displayType)
+  const title = JavaTypeNames.toJavaCanonicalTypeName(displayType)
+  const href = useMemo(
+    () => navigationLinkBuilder && targetClassName ? navigationLinkBuilder(targetClassName, targetTypeKind) : undefined,
+    [navigationLinkBuilder, targetClassName, targetTypeKind],
+  )
+
+  if (!href) {
+    return <span title={title}>{label}</span>
+  }
+  return (
+    <NavigationLink
+      href={href}
+      title={title}
+      className={cn('java-type-reference-link', hasIcon && 'java-type-reference-with-icon')}
+    >
+      {hasIcon && targetTypeKind && <JavaElementIcon kind={targetTypeKind} size="compact" />}
+      {label}
+    </NavigationLink>
+  )
+})

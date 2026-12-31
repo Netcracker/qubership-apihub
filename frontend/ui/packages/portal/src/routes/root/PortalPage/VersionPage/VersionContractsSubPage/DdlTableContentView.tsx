@@ -3,6 +3,8 @@ import { styled } from '@mui/material/styles'
 import { type FC, memo, useCallback, useEffect, useMemo } from 'react'
 import { createPath, useParams } from 'react-router'
 
+import { DocViewerNavigationLink } from '@netcracker/qubership-apihub-ui-shared/components/DocViewerNavigationLink'
+
 import type { DiffMetaKeys } from '@portal/entities/diff-meta-keys'
 import {
   useApiDiffResult,
@@ -66,7 +68,6 @@ import { usePackageKind } from '../../usePackageKind'
 import { usePackageParamsWithRef } from '../../usePackageParamsWithRef'
 import { useRefSearchParam } from '../../useRefSearchParam'
 import { getDdlTableLink } from '../useNavigateToOperation'
-import { DdlTableNavigationLink } from './DdlTableNavigationLink'
 
 const DIFFS_META_KEYS: DiffMetaKeys = {
   diffsMetaKey: DIFF_META_KEY,
@@ -132,7 +133,7 @@ export const DdlTableContentView: FC<DdlTableContentViewProps> = memo<DdlTableCo
               source={normalizedSource}
               tableKey={tableKey}
               navigationLinkBuilder={navigationLinkBuilder}
-              navigationLinkComponent={DdlTableNavigationLink}
+              navigationLinkComponent={DocViewerNavigationLink}
               displayMode={schemaDisplayMode}
               noHeading={noHeading}
             />
@@ -258,7 +259,7 @@ export const DdlTableComparisonContent: FC<DdlTableComparisonContentProps> = mem
               mergedSource={mergedDocument}
               tableKey={tableKey}
               navigationLinkBuilder={navigationLinkBuilder}
-              navigationLinkComponent={DdlTableNavigationLink}
+              navigationLinkComponent={DocViewerNavigationLink}
               displayMode={DETAILED_SCHEMA_VIEW_MODE}
               noHeading={noHeading}
               diffMetaKeys={DIFFS_META_KEYS}

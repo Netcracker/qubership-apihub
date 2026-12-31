@@ -66,9 +66,23 @@ function checkReactExternals(): Plugin {
 export default defineConfig({
   plugins: [
     react(),
-    dts({
-      insertTypesEntry: true,
-    }),
+    {
+      ...dts({
+        tsconfigPath: path.resolve(__dirname, 'tsconfig.declarations.json'),
+        rollupTypes: true,
+        // Inline the types used by the public API so consumers do not load api-diff's full declaration graph.
+        bundledPackages: [
+          '@netcracker/qubership-apihub-api-diff',
+          '@netcracker/qubership-apihub-json-crawl',
+        ],
+        afterRollup(result) {
+          if (!result.succeeded) {
+            throw new Error('API Extractor failed to bundle api-doc-viewer declarations')
+          }
+        },
+      }),
+      apply: ({ build }, { command }) => command === 'build' && Boolean(build?.lib),
+    },
     checkReactExternals(),
   ],
   build: {

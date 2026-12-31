@@ -14,8 +14,8 @@ import '../../index.css'
 import { ErrorBoundary } from "../services/ErrorBoundary"
 import { ErrorBoundaryFallback } from "../services/ErrorBoundaryFallback"
 import { DdlTableViewerContext } from "./DdlTableViewerContext"
-import { DefaultNavigationLink, type NavigationLinkComponent } from "./DefaultNavigationLink"
-import './styles/index.css'
+import { DefaultNavigationLink, type NavigationLinkComponent } from "../shared-components/DefaultNavigationLink/DefaultNavigationLink"
+import '../shared-styles/property-table.css'
 import { TableNodeViewer } from "./TableNodeViewer"
 
 export type DdlTableViewerProps = {

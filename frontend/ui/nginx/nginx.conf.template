@@ -63,6 +63,12 @@ http {
         ''      close;
     }
 
+    # Strip the /libraries-backend prefix from the raw $request_uri without decoding %2F, %2B, or .. segments.
+    map $request_uri $libraries_backend_uri {
+        "~^/libraries-backend(?<libraries_api_uri>/api/.*)$" $libraries_api_uri;
+        default "";
+    }
+
     server {
         listen 8080;
         listen [::]:8080;
@@ -89,6 +95,11 @@ http {
         # Decline suspicious URL-encodings
         if ($request_uri ~* "%[0-1][0-9A-Fa-f]") {
             return 400;
+        }
+
+        # Reject parent segments before normalized paths can select a different upstream. Ignore the query string.
+        if ($request_uri ~* "^/libraries-backend/api/(?:[^?]*(?:/|%2f))?(?:[.]|%2e){2}(?:/|%2f|[?]|$)") {
+            return 404;
         }
 
         # Long-lived private cache for internal documents by hash
@@ -256,6 +267,28 @@ http {
             rewrite ^/agents-backend/(.*)$ /$1 break;
 
             proxy_pass $agents_backend_upstream;
+
+            proxy_connect_timeout 1s;
+            proxy_next_upstream off;
+            proxy_intercept_errors off;
+        }
+
+        # Special section for libraries-backend (raw URI preserved). Dynamic upstream resolution
+        location ^~ /libraries-backend/api/ {
+            set $libraries_backend_upstream http://${APIHUB_LIBRARIES_BACKEND_ADDRESS};
+
+            if ($libraries_backend_uri = "") {
+                return 404;
+            }
+
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options  "nosniff"                         always;
+            add_header X-XSS-Protection        "0"                               always;
+            add_header Referrer-Policy         "strict-origin-when-cross-origin" always;
+            add_header X-Frame-Options         "DENY"                            always;
+            add_header Content-Security-Policy "frame-ancestors 'none'"          always;
+
+            proxy_pass $libraries_backend_upstream$libraries_backend_uri;
 
             proxy_connect_timeout 1s;
             proxy_next_upstream off;

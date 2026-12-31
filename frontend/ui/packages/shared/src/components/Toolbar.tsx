@@ -3,6 +3,7 @@ import { memo } from 'react'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
+import { styled } from '@mui/material/styles'
 import type { TestableProps } from './Testable'
 
 export type ToolbarProps = {
@@ -23,8 +24,12 @@ export const Toolbar: FC<ToolbarProps> = memo<ToolbarProps>(({
 }) => {
   return (
     <Card>
-      <CardHeader
-        sx={{ height: TOOLBAR_HEIGHT[breadcrumbs ? LARGE_TOOLBAR_SIZE : size], px: 4, maxWidth: maxWidthHeaderToolbar }}
+      <ToolbarCardHeader
+        sx={{
+          height: TOOLBAR_HEIGHT[breadcrumbs ? LARGE_TOOLBAR_SIZE : size],
+          px: 4,
+          maxWidth: maxWidthHeaderToolbar,
+        }}
         title={breadcrumbs}
         subheader={
           <Box
@@ -62,3 +67,8 @@ const TOOLBAR_HEIGHT: Record<ToolbarSize, string> = {
   [MEDIUM_TOOLBAR_SIZE]: '64px',
   [LARGE_TOOLBAR_SIZE]: '72px',
 }
+
+const ToolbarCardHeader = styled(CardHeader)({
+  // clip clips like hidden without focus scrolling; minWidth: 0 preserves hidden's shrink behavior.
+  '& .MuiCardHeader-content': { overflow: 'clip', minWidth: 0 },
+})

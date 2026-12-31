@@ -22,6 +22,8 @@ type SystemInfoPopupProps = {
 const EXTENSION_TITLES: Record<VersionedExtensionName, string> = {
   'api-linter': 'API Linter',
   'agents-backend': 'Agents Backend',
+  'libraries-backend': 'Libraries Backend',
+  'java-task-consumer': 'Java Processor',
 }
 const VERSION_PENDING_TEXT = '...'
 const VERSION_NO_DATA_TEXT = 'no data'

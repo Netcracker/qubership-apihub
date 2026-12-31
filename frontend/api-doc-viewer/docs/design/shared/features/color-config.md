@@ -12,9 +12,10 @@ holds a color value.
 | `openapi.css` | HTTP method badges (address row); response-code selector options (untouched / hovered / selected); black text of a yellow-highlighted (renamed) response-code / media-type option title (`OptionKeyText`, class `openapi-option-key-text`) — other selectors, e.g. JSON Schema combiner options, keep the button's text color on the highlighter | `utils/openapi/http-method-badge-config.ts`, `utils/openapi/response-code-tone.ts` |
 | `async-api.css` | operation action badges (`SEND`, `RECEIVE`) | `utils/async-api/action-badge-config.ts` |
 | `ddlapi.css` | column flag badges (`PK`, `FK`, `unique`, `not null`, `generated`) | `components/DdlTableViewer/consts.ts` |
+| `javaapi.css` | Java type and member icon backgrounds, and type-reference link colors | `utils/javaapi/element-icon-config.ts` for icon class names |
 | `icon-buttons.css` | icon buttons of every viewer: the scroll-strip arrows (`‹` `›`) and the "three dots" reveal trigger — enabled / hovered / disabled colors, hover background, radius, as CSS variables on `.icon-button` ([arrow-scroll-strip.md](arrow-scroll-strip.md#arrow-button-styles-shared-icon-button-config)) | `ArrowScrollStrip`, `ShowUnchangedTrigger` |
 | `json-schema.css` | meta-flag tags (`read-only`, `write-only`, `deprecated`); also used by the OpenAPI operation `deprecated` tag and the legacy GraphQL viewers | `consts/tags.ts` |
-| `index.css` | `@import`s the five files | — |
+| `index.css` | `@import`s the six files | — |
 
 `src/index.css` imports `colors/index.css` before `@tailwind base` (`@import` must come first). Every
 viewer root imports `src/index.css`, so the classes exist wherever a badge renders, legacy GraphQL
@@ -39,6 +40,8 @@ Kept out of scope: diff chrome colors (`shared-styles/diffs/`, severity colors i
    `button.button-selector-option:hover`), never by load order.
 4. **Tests read the CSS as text.** `packages/api-doc-viewer/tests/openapi-viewer-config.test.ts` checks
    every mapped class has a rule and asserts the specified OpenAPI colors.
+   `packages/api-doc-viewer/tests/javaapi-viewer-config.test.ts` checks the mapped Java icon backgrounds
+   and the type-reference link and hover rules.
 
 ## Related documents
 

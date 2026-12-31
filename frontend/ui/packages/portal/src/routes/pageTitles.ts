@@ -48,6 +48,11 @@ export const PAGE_TITLES = {
     PAGE_TITLE_LABELS.profile,
   ],
 
+  library: (name?: string): DocumentTitleSegments => [name],
+  librarySettings: (name?: string): DocumentTitleSegments => [name, PAGE_TITLE_LABELS.packageSettings],
+  libraryVersion: (name?: string, version?: string): DocumentTitleSegments => [name, version],
+  libraryClass: (className?: string, name?: string, version?: string): DocumentTitleSegments => [className, name, version],
+
   package: (packageName?: string): DocumentTitleSegments => [packageName],
   packageSettings: (tab?: string, packageName?: string): DocumentTitleSegments => [
     toTabTitle(PACKAGE_SETTINGS_TAB_TITLES, tab),

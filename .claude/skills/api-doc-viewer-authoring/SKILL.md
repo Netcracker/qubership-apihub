@@ -6,7 +6,7 @@ description: Extend api-doc-viewer React viewers — components, layout modes, d
 # Authoring api-doc-viewer
 
 api-doc-viewer renders API specifications (JSON Schema, GraphQL, AsyncAPI,
-JSO, DDL tables) as human-readable React trees. The view layer lives under
+JSO, DDL tables, Java classes) as human-readable React trees. The view layer lives under
 `packages/api-doc-viewer/src/`; tree construction and diff aggregation live
 in `packages/next-data-model/` (see the `next-data-model-authoring` skill).
 
@@ -33,6 +33,7 @@ their repositories, file paths, or UI components — use generic terms such as
 | AsyncAPI operation | `AsyncApiOperationViewer` | `AsyncApiOperationDiffsViewer` | active |
 | JSO | `JsoViewer` | `JsoDiffsViewer` | active |
 | DDL table | `DdlTableViewer` | `DdlTableDiffsViewer` | active |
+| Java class | `JavaClassViewer` | `JavaClassViewer` | active |
 
 Public exports are registered in `src/index.ts`. Keep internal helpers
 (style hooks, base renderers) out of the package API.
@@ -49,7 +50,7 @@ JSON Schema, AsyncAPI, JSO, and DDL viewers for new work.
 Design: `docs/design/shared/features/css-isolation.md`. The library's classes are unique in the
 host: `cn()` (`src/utils/common/cn.ts`) prefixes every class token with `api-doc-viewer-` at
 runtime, and the PostCSS plugin `postcss/css-isolation.cjs` (after `tailwindcss` and
-`autoprefixer` in `postcss.config.js`) applies the same prefix to the stylesheets of `src/`.
+`autoprefixer` in `postcss.config.js`) applies the same prefix to the style sheets of `src/`.
 
 - **Every `className` is `cn(...)`** — literal (`cn('flex px-4')`), template, constant, prop
   (`className={cn(className)}` — idempotent), and a `className` key of a props object spread onto
@@ -86,6 +87,8 @@ runtime, and the PostCSS plugin `postcss/css-isolation.cjs` (after `tailwindcss`
   (`docs/design/ddlapi/features/doc-view.md`).
 - `detailed` (default) — annotations shown.
 
+`JavaClassViewer` renders a single document view and omits the `displayMode` prop.
+
 A new element hidden in `simple` gets one case in `bin/display-mode-simple-case-definitions.mjs`
 (the `* [Diffs ]Suite (Display Mode = simple)` suites, `api-doc-viewer-testing` → Display mode
 suites); other suites never branch by display mode.
@@ -110,6 +113,30 @@ view layer — consume precalculated fields from tree nodes
 Keep plain and diffs pipelines separate: wrappers orchestrate; shared base
 renderers (`JsoValueBase`, layout rows) only draw resolved values and CSS
 classes.
+
+### Java API class viewer
+
+`components/JavaClassViewer/JavaClassViewer.tsx` handles both jdiff `api-report` and `api-diff` in document
+layout. `JavaApiTreeBuilder` creates the class, section, and member nodes. `JavaTypeReferences` supplies the
+lookup for `TypeReference` through `JavaClassViewerContext`. `ClassNodeViewer` renders the class header and
+dispatches sections to `SectionNodeViewer` and members to `MemberNodeViewer`. Class and member rows use
+`JavaApiRowDiffs` for the background and severity, and `ChangeInfoRows` for compatibility details.
+`noHeading` suppresses the title row. See `docs/design/javaapi/display-coverage.md` for the display contract.
+
+`JavaElementIcon` works as a standalone primitive with the published style sheet. Its span uses `cn()` for the
+base and kind classes. It imports `styles/JavaElementIcon.css` directly and declares `box-sizing: border-box`
+on the base class. The CSS-free `src/utils/javaapi/element-icon-config.ts` maps type and member kinds to labels
+and classes. Icon backgrounds and reference link colors live in `shared-styles/colors/javaapi.css`, which
+`shared-styles/colors/index.css` imports.
+
+### Shared property-table styles
+
+Java and DDL reuse the property-table rows. `X_AXIS_PADDING_ROWS` supplies `px-4` for section headers.
+`X_AXIS_PADDING_ROWS_PROPERTY_TABLE_ENTRY` is the empty inset for entry rows whose wrapper owns horizontal
+padding. The property-table sections of `shared-styles/preceded-by.css` set vertical spacing from
+`data-precededby` and zero wrapper padding and margins inside `.property-table-entry`.
+`shared-components/AdditionalInfoRow/AdditionalInfoRow.css` owns the label rule. Both `AdditionalInfoRowContent`
+and Java `ClassHierarchy` import it. Keep the serialized `data-ddl-list-last-row` attribute for DDL list tails.
 
 ## Shared UI building blocks
 
@@ -185,7 +212,7 @@ Diff-suite stories typically:
 
 **Storybook order** (`.storybook/preview.ts` `storySort.order`, design `docs/design/README.md` →
 Storybook and runner order): `Debug` first, then API type blocks from the core to the overall
-specifications — JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API, GraphQL. A new suite root needs an
+specifications — JSO, JSON Schema, AsyncAPI, OpenAPI, DDL API, GraphQL, Java API. A new suite root needs an
 entry in its block and in `bin/screenshot-test-run-order.json` (runner menus;
 `tests/storybook-order.test.ts`). `storySort` is parsed statically: keep the order literal in
 `preview.ts`, no imports. A new viewer gets a `Debug/<Viewer>` story (YAML / JSON text controls plus
@@ -207,7 +234,7 @@ Constraint rows in `JsonSchemaViewer` / `JsonSchemaDiffsViewer` (`Value range`, 
 length`, …) consume precomputed diffs from next-data-model. Display and diff-styling rules
 (design): `docs/design/json-schema/features/validation-rows.md`. Implementation reference:
 
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-validation-rows.md`
+`json-schema/json-schema-validation-rows.md` in the `next-data-model-authoring` skill
 
 Plain chip list: `JsonSchemaValidationRows.resolve` in `JsonSchemaViewer/utils/validation-rows.ts`. With-diffs
 rendering: `SchemaNodePlainContent` → `AdditionalInfoRow` / `AdditionalInfoPiece`.
@@ -227,7 +254,7 @@ subheader chrome — not validation rows. Design:
 `docs/design/json-schema/features/meta-flags-and-required.md`. Parent-scoped `required`
 resolution and viewer wiring traps:
 
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-meta-flags-and-required.md`
+`json-schema/json-schema-meta-flags-and-required.md` in the `next-data-model-authoring` skill
 
 Title asterisk: `JsonSchemaRequiredDiffIndicator`. Required tag: subheader `TagsWithDiffs` via
 `JsonSchemaTitleRowViewProps.buildTagsProps` — not the type-label subheader alone. Legacy
@@ -261,7 +288,7 @@ Plain mode is unchanged. The rename paints the **title row only**: other rows mu
 `JSON Schema Diffs Suite/Property Rename` (OpenAPI fixtures, see
 `packages/samples/json-schema-diffs/property-rename/README.md`). Data-layer details:
 
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-node-key-rename.md`
+`json-schema/json-schema-node-key-rename.md` in the `next-data-model-authoring` skill
 
 ## JSON Schema nesting-indicator row diffs (Next viewer)
 
@@ -275,7 +302,7 @@ and toggle `visibility` on its content, not conditional unmounting. A `type`-fie
 crosses the primitive/non-primitive boundary (`string`→`array`, …) needs single-sided add/remove
 colorizing, not the default symmetric replace — see session lessons:
 
-`agent-packages/next-data-model-authoring/.apm/skills/next-data-model-authoring/json-schema/json-schema-nesting-indicator-row-diffs.md`
+`json-schema/json-schema-nesting-indicator-row-diffs.md` in the `next-data-model-authoring` skill
 
 **Shared type-value rendering:** the title row, the nesting-indicator row, and combiner-selector
 option buttons (`CombinerNodeViewer.tsx` → `CombinerSelectorRow` → `shared-components/Selector`)
@@ -379,11 +406,14 @@ the ddlapi package.
 FK badges in `ForeignKey/ForeignKey.tsx` link to related tables. URL construction
 and link rendering are **separate concerns**:
 
+The shared link component lives in
+`packages/api-doc-viewer/src/components/shared-components/DefaultNavigationLink/DefaultNavigationLink.tsx`.
+
 | Piece | Location | Role |
 | --- | --- | --- |
 | `NavigationLinkBuilder` | `next-data-model` type; required `DdlTableViewer` prop | `(schema, table, column) => string` — href for the referenced table |
 | `navigationLinkComponent` | optional `DdlTableViewer` prop | React component that renders the FK label as a link |
-| `DefaultNavigationLink` | `DefaultNavigationLink.tsx` | Default implementation — plain `<a href>` |
+| `DefaultNavigationLink` | `shared-components/DefaultNavigationLink/` | Default implementation: plain `<a href>` |
 | `DdlTableViewerContext` | `DdlTableViewerContext.tsx` | Supplies builder + component to `ForeignKey` |
 
 **Authoring rules:**
@@ -394,7 +424,8 @@ and link rendering are **separate concerns**:
 - Export public types from `src/index.ts`: `NavigationLinkProps`,
   `NavigationLinkComponent` (builder type is re-exported from next-data-model).
 - `ForeignKey` must read both values from `useDdlTableViewerContext()` and
-  render `<NavigationLinkComponent href={…} className={cn('ddlapi-foreign-key-link')}>` (the host link receives the prefixed class).
+  render `<NavigationLinkComponent href={…} className={cn('ddlapi-foreign-key-link')}>`.
+  The host link receives the prefixed class.
 - Storybook and screenshot suites keep the default anchor — no custom link
   component unless a story explicitly tests link chrome.
 - When implementing `DdlTableDiffsViewer`, forward the same props/context pattern.
@@ -452,7 +483,7 @@ When `DdlApiColumnRowValue.isGenerated` is true, `ColumnRowBadges` shows a singl
 
 ### `AdditionalInfoRow` and `AdditionalInfoPiece` (DDL)
 
-Location: `packages/api-doc-viewer/src/components/DdlTableViewer/`.
+Location: `packages/api-doc-viewer/src/components/shared-components/AdditionalInfoRow/`.
 
 | Component | Role |
 | --- | --- |
@@ -492,7 +523,8 @@ spacer (same horizontal footprint as the expander column). This is not
 `Default`, generated `As`), all still passing `diffsSeverities={node.diffsSeverities}` with no
 placement override, so they all read the same `NodeDiffsSeverityPlacemennt.AdditionalInfoRow` key
 and can show the same wrong badge on rows that didn't actually change — the same bug JSON Schema's
-validation rows had (see `next-data-model-authoring` → `json-schema/json-schema-validation-rows.md`, **"Per-row floating-badge severity"**).
+validation rows had. See **Per-row floating-badge severity** in `next-data-model-authoring`,
+`json-schema/json-schema-validation-rows.md`.
 It has not been fixed here. `AdditionalInfoRow` now accepts an optional `diffsSeverityPlacement`
 prop (defaults to the legacy `AdditionalInfoRow` member, so existing DDL callers are unaffected) —
 fixing this means adding dedicated `NodeDiffsSeverityPlacemennt` members (e.g. a DDL `DefaultRow` /
@@ -558,7 +590,7 @@ next-data-model so badges and expression chips keep their own contracts.
 Several viewers render a **flat or nested list of properties** under a section
 header. Each list item is a node viewer (`ColumnNodeViewer`, `IndexNodeViewer`,
 `JsoPropertyNodeViewer`, …) wrapped in a property container class
-(`.ddlapi-property`, `.jso-property`, …).
+(`.property-table-entry`, `.jso-property`, …).
 
 | Concern | List parent (e.g. `ColumnsNodeViewer`, `IndexesNodeViewer`) | Item node viewer (e.g. `ColumnNodeViewer`) |
 | --- | --- | --- |
@@ -566,7 +598,7 @@ header. Each list item is a node viewer (`ColumnNodeViewer`, `IndexNodeViewer`,
 | `LevelContext` | `Provider value={level + 1}` around children | Consumes level for `LevelIndicator` |
 | Cross-sibling `data-precededby` | **Precompute in one pass** (`buildColumnViewerContexts`, `buildIndexViewerContexts`) | Receive as props; do not inspect previous sibling |
 | List position (first / middle / last) | Set `isLastInList`; pass to children | Apply terminal-row marker on **last structural row** |
-| Vertical spacing between items | Section header `margin-bottom` (`TitleRowUsage.DdlApiSection`) | Uniform row-body padding in CSS — see **DDL API property-list indentations** |
+| Vertical spacing | Section title-row spacing from `data-precededby` | Uniform row-body padding |
 
 **Reference implementations:**
 
@@ -584,35 +616,40 @@ parent precomputes context, item viewer renders stack** split — do not embed
 
 ### DDL API property-list indentations (`ddlapi-indentations-update`)
 
+The property-table names are shared by the DDL and Java viewers.
+
 Authoritative **numeric** spacing lives in source — do not copy pixel values
 into agent docs. When changing spacing, edit CSS/TSX and verify in Storybook or
 screenshot ITs.
 
+Paths below are relative to `packages/api-doc-viewer/src/components/`.
+
 | Source | Role |
 | --- | --- |
-| `packages/api-doc-viewer/src/components/shared-styles/preceded-by.css` | `.ddlapi-property` row rules; section-header `margin-bottom` |
-| `packages/api-doc-viewer/src/components/DdlTableViewer/ColumnsNodeViewer.tsx` | `Columns` section `TitleRow` with `TitleRowUsage.DdlApiSection` |
-| `packages/api-doc-viewer/src/components/DdlTableViewer/IndexesNodeViewer.tsx` | `Indexes` section `TitleRow` with `TitleRowUsage.DdlApiSection` |
-| `packages/api-doc-viewer/src/components/DdlTableViewer/TableNodeViewer.tsx` | `data-precededby` chain between table sections (e.g. Columns → Indexes) |
-| `packages/api-doc-viewer/src/components/shared-components/TitleRow/TitleRowContent.tsx` | `DdlApiProperty` row layout, `data-usage`, `min-h-*` on property rows |
-| `packages/api-doc-viewer/src/components/shared-components/AdditionalInfoRow/AdditionalInfoRowContent.tsx` | Additional-info property row chrome (generalized from `DdlTableViewer/AdditionalInfoRow/`; now shared by DDL, AsyncAPI, and JSON Schema) |
-| `packages/api-doc-viewer/src/components/shared-components/TextRow/TextRowContent.tsx` | Description property row chrome |
-| `packages/api-doc-viewer/src/components/shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper.tsx` | Side-by-side diff badge wrapper (must not be offset by row margins) |
-| `packages/api-doc-viewer/src/components/shared-components/Layout/SideBySideLayout.tsx` | Stretch behaviour for diff columns |
-| `packages/api-doc-viewer/src/components/shared-components/WithPrecededByProps.ts` | `PrecededBy` / `data-ddl-list-last-row` enum values |
+| `shared-styles/preceded-by.css` | Property-table entry spacing and section title-row padding from `data-precededby` |
+| `shared-styles/property-table.css` | Shared property-table row fonts |
+| `shared-components/AdditionalInfoRow/AdditionalInfoRow.css` | `.additional-info-row-label` styling |
+| `shared-styles/property-table-subheader.css` | Shared `.property-table-subheader` styling |
+| `DdlTableViewer/ColumnsNodeViewer.tsx` | `Columns` title with `TitleRowUsage.PropertyTableSection` |
+| `DdlTableViewer/IndexesNodeViewer.tsx` | `Indexes` title with `TitleRowUsage.PropertyTableSection` |
+| `DdlTableViewer/TableNodeViewer.tsx` | `data-precededby` chain between table sections |
+| `shared-components/TitleRow/TitleRowContent.tsx` | `PropertyTableEntry` layout, `data-usage`, `min-h-*` |
+| `shared-components/AdditionalInfoRow/AdditionalInfoRowContent.tsx` | Shared additional-info row chrome |
+| `shared-components/TextRow/TextRowContent.tsx` | Description row chrome |
+| `shared-components/DiffFloatingBadgeWrapper/DiffFloatingBadgeWrapper.tsx` | Diff badge wrapper; avoid row margins |
+| `shared-components/Layout/SideBySideLayout.tsx` | Stretch behavior for diff columns |
+| `shared-components/WithPrecededByProps.ts` | `PrecededBy` / `data-ddl-list-last-row` enum values |
+
+Additional-info row chrome is shared by DDL, Java, AsyncAPI, and JSON Schema.
 
 #### Spacing hierarchy (three layers — do not collapse)
 
 1. **Property row band** — every `TitleRow`, `TextRow`, and `AdditionalInfoRow`
-   inside `.ddlapi-property` (`ColumnNodeViewer*`, `IndexNodeViewer*`) uses the
-   **same** min-height and symmetric vertical padding on `.ddlapi-property-row-body`
+   inside `.property-table-entry` (`ColumnNodeViewer*`, `IndexNodeViewer*`) uses the
+   **same** min-height and symmetric vertical padding on `.property-table-entry-body`
    only. Inter-row gap = bottom padding of one row plus top padding of the next.
-2. **Section header → first property** — gap from the `Columns` / `Indexes`
-   section title down to the first column/index item is controlled only by
-   **`margin-bottom`** on that section `TitleRow` (`TitleRowUsage.DdlApiSection`,
-   targeted via `data-usage="ddlapi-section"` in CSS). Same rule for Columns
-   and Indexes. This gap must be **larger** than a single row’s vertical padding
-   and **smaller** than the gap between major table sections.
+2. **Section header → first property** — the section header uses the title-row padding selected by
+   `data-precededby`. `TitleRowUsage.PropertyTableSection` selects the horizontal inset.
 3. **Major section gap** (e.g. Columns block → Indexes block) — still driven by
    existing global `data-precededby` rules on the Indexes section header
    (`TableNodeViewer` wiring), not by per-item markers inside property lists.
@@ -624,16 +661,16 @@ screenshot ITs.
 ├── .level-indicator-column.self-stretch         ← line spans full row height
 │   ├── LevelIndicator
 │   └── Expander (or w-4 spacer on AdditionalInfoRow)
-└── .ddlapi-property-row-body                     ← symmetric padding HERE only
+└── .property-table-entry-body                     ← symmetric padding HERE only
     ├── TextValue (title)                         ← items-center with subheader
     └── subheader (type, badges, …)
 ```
 
-- `TitleRowUsage.DdlApiProperty`: indent in `header`; **title + subheader only**
-  in `.ddlapi-property-row-body` — never duplicate `headerValue` in both places.
-- Inside `.ddlapi-property`, **zero** vertical padding and margin on
+- `TitleRowUsage.PropertyTableEntry`: indent in `header`; **title + subheader only**
+  in `.property-table-entry-body` — never duplicate `headerValue` in both places.
+- Inside `.property-table-entry`, **zero** vertical padding and margin on
   `.title-row-content`, `.additional-info-row-content`, and `.text-row-content`
-  wrappers — override global `[data-precededby="ddl-column-row"]` rules.
+  wrappers — override global `[data-precededby="property-table-row"]` rules.
 - **Never** put list spacing on property row wrappers (`margin-top` between
   middle items breaks the vertical line; wrapper `padding-top` misaligns diff
   badges — see bad patterns below).
@@ -641,14 +678,13 @@ screenshot ITs.
 #### React wiring
 
 - **Section headers:** `ColumnsNodeViewer` / `IndexesNodeViewer` pass
-  `usage={TitleRowUsage.DdlApiSection}` on the section `TitleRow`.
+  `usage={TitleRowUsage.PropertyTableSection}` on the section `TitleRow`.
   `TitleRowContent` exposes `data-usage` for CSS selectors.
-- **Property items:** all column/index title rows use the same list markers for
-  spacing (`DDL_COLUMN_ROW` / `DDL_INDEX_ROW`) — **not** `DDL_SECTION_HEADER`
-  for first-item gap (section margin replaces that role).
+- **Property items:** column and index title rows use the list markers `PROPERTY_TABLE_ROW` and `DDL_INDEX_ROW`.
+  The section title row's `data-precededby` controls the gap before the first item.
 - **`buildColumnViewerContexts` / `buildIndexViewerContexts`:** still precompute
   `data-precededby` for line continuity and “previous column had additional-info
-  rows” (`DDL_COLUMN_AFTER_ADDITIONAL_INFO_ROW`); do not use those markers to
+  rows” (`PROPERTY_TABLE_ROW_AFTER_ADDITIONAL_INFO`); do not use those markers to
   encode section-to-first-item or first-vs-middle padding differences.
 - **`data-ddl-list-last-row`:** terminal row marker unchanged; list tail spacing
   is defined in CSS — see `preceded-by.css`.
@@ -665,7 +701,7 @@ min-height. Do not raise row-body padding without re-checking.
 JSO property lists (`.jso-property`) use a related but separate model: no
 row-body split, minimal wrapper padding. Align DDL with JSO **conceptually**
 (full row height includes indent band; no wrapper margins that offset diff
-chrome) but implement via the DDL `.ddlapi-property` rules above.
+chrome) but implement via the DDL `.property-table-entry` rules above.
 
 #### Bad patterns (rejected during `ddlapi-indentations-update`)
 
@@ -674,15 +710,14 @@ chrome) but implement via the DDL `.ddlapi-property` rules above.
 | `padding-top` on `.title-row-content` for section or first-item gap | Creates a band above flex children; `DiffFloatingBadgeWrapper` / absolute diff badge extends above visible row; `LevelIndicator` does not span the padded band correctly |
 | `margin-top` on first property `TitleRow` inside diffs layout | Margin collapse / wrapper height mismatch; diff badge no longer aligns with row |
 | Different row-body padding for first vs middle items via `DDL_SECTION_HEADER` | Asymmetric bands; content sticks to diff background bottom; hard to match Columns and Indexes |
-| `align-items: flex-start` on title-row `.ddlapi-property-row-body` | Title `TextValue` sits higher than subheader badges (badges are taller flex items) |
-| Splitting “section gap” and “internal padding” across row wrapper and row-body without a single hierarchy | Repeated regressions; final model uses one row band + section `margin-bottom` + global section `precededby` |
+| `align-items: flex-start` on `.property-table-entry-body` | Title sits higher than the taller subheader badges |
+| Mixing section gaps with internal padding across row wrappers | Repeated spacing regressions. Use uniform row-body padding and section title-row spacing from `data-precededby`. |
 
 #### Lessons learnt
 
 - **One row type, one band:** TitleRow, TextRow, and AdditionalInfoRow inside a
   column/index share the same vertical contract.
-- **Section spacing is not row spacing:** tune gap under `Columns` / `Indexes`
-  headers with section `margin-bottom`, not special first-item row rules.
+- **Section spacing:** adjust the padding selected by `data-precededby` on the `Columns` and `Indexes` title rows.
 - **Diffs layout is a constraint:** any vertical offset must increase the
   **content box** that `DiffFloatingBadgeWrapper` wraps, not margin outside it.
 - **Title + subheader stay centred together:** keep `items-center` on title-row
@@ -699,7 +734,7 @@ on property rows in `TitleRowContent` / `AdditionalInfoRowContent` /
 Follow the **DDL API property-list indentations** section above for where
 padding and margins may live. Quick rules:
 
-- Padding on `.ddlapi-property-row-body` only — line stays continuous.
+- Padding on `.property-table-entry-body` only — line stays continuous.
 - No `margin-top` between middle list items.
 - Section and list-boundary margins are explicit exceptions documented in
   `preceded-by.css`.
@@ -717,11 +752,14 @@ Row components set `data-precededby={PrecededBy…}`. Enum values in
 
 **Columns list — parent precomputes (`buildColumnViewerContexts`):**
 
+Use `PROPERTY_TABLE_ROW` by default, or `PROPERTY_TABLE_ROW_AFTER_ADDITIONAL_INFO` when the previous
+column has at least one `AdditionalInfoRow`. Apply the latter to the generated row when a default row is above it.
+
 | Prop / attribute | Set on | When |
 | --- | --- | --- |
-| `data-precededby` | `ColumnNodeViewer` → `TitleRow` | `DDL_COLUMN_ROW`, or `DDL_COLUMN_AFTER_ADDITIONAL_INFO_ROW` when **previous** column had ≥1 `AdditionalInfoRow` |
-| `additionalInfoPrecededBy` | each `AdditionalInfoRow` | `DDL_COLUMN_ROW` default; `DDL_COLUMN_AFTER_ADDITIONAL_INFO_ROW` when previous column had additional-info rows |
-| (within column) generated row | second `AdditionalInfoRow` | `DDL_COLUMN_AFTER_ADDITIONAL_INFO_ROW` when default row exists above |
+| `data-precededby` | `ColumnNodeViewer` → `TitleRow` | Previous-column marker described above |
+| `additionalInfoPrecededBy` | each `AdditionalInfoRow` | Previous-column marker described above |
+| (within column) generated row | second `AdditionalInfoRow` | Default row exists above |
 | `isLastInList` | `ColumnNodeViewer` | From parent index; drives `data-ddl-list-last-row` on terminal row |
 | `data-ddl-list-last-row` | `TitleRow` or last `AdditionalInfoRow` | Last column in list: title if no additional-info rows; else last additional-info row |
 
@@ -748,13 +786,13 @@ Use `hasDdlColumnAdditionalInfoRows()` from `utils/ddlapi/column-row-utils.ts`
 
 | Mistake | Symptom | Fix |
 | --- | --- | --- |
-| Padding on row wrapper for “symmetric indent” | Gaps in vertical line; short line segments | Padding on `.ddlapi-property-row-body` only — see **ddlapi-indentations-update** |
-| `headerValue` in both `header` and row body (`DdlApiProperty`) | Duplicated column/index titles | Indent in `header`; title + subheader only in row body |
+| Row-wrapper padding | Broken vertical line | Pad `.property-table-entry-body` only |
+| Duplicated `headerValue` for `PropertyTableEntry` | Duplicate titles | Indent in header; title + subheader in body |
 | `{headerValue}{subheader}` replaced by `{rowBody}` for all usages | Section headers duplicated (`Columns Columns`) | Non-DDL: keep `{header}{subheader}`; DDL only uses row body |
-| Global `preceded-by.css` rules assumed scoped | Mystery padding on `.ddlapi-property` rows | Explicit zero padding on property row wrappers |
+| Global spacing assumed scoped | Extra padding on `.property-table-entry` rows | Zero padding on row wrappers |
 | `margin-top` on middle list items | Line breaks between siblings | Uniform row-body padding; section gaps on section headers only |
-| First-item spacing via `DDL_SECTION_HEADER` row rules | Asymmetric diff bands; badge/title misalignment | Section `margin-bottom` + uniform property rows |
-| Wrapper `padding-top` for section gap under diffs | Diff badge protrudes above row | Section `margin-bottom` on `DdlApiSection` header; no wrapper padding |
+| First-item spacing via `DDL_SECTION_HEADER` row rules | Asymmetric diff bands and misaligned badges | Section title-row spacing from `data-precededby` and uniform property rows |
+| Wrapper padding for section gap | Protruding diff badge | Section title-row spacing from `data-precededby` |
 | `align-items: flex-start` on title row-body | Title above subheader/badges | `items-center` on title-row row-body |
 | Deriving “previous sibling had X” in child viewer | Fragile, hard to test | One-pass `build*ViewerContexts` in list parent |
 | `data-ddl-list-last-row` on description `TextRow` | Wrong bottom spacing | Terminal row = last `TitleRow` or `AdditionalInfoRow` per product rule |
@@ -936,7 +974,7 @@ actually matches the column's width — do not rely on a screenshot looking
 visually plausible for near-white diff-background colors (see the testing
 skill section referenced above).
 
-**CSS counts too (session 2026-10, OpenAPI security cards).** A stylesheet rule that resets the
+**CSS counts too (session 2026-10, OpenAPI security cards).** A style sheet rule that resets the
 width of a row's per-side element (e.g. `div[data-frame-position] { width: auto }` to add margins)
 breaks the same contract: each row shrank to its own content and the "card" got ragged edges. Keep
 the element a full-width flex item (`flex: 1 1 0%; min-width: 0`) and inset the *content* instead.
@@ -998,7 +1036,8 @@ subheader, `overhangVertically`). Do not re-implement arrows per toolbar. Traps:
 ## Global `button` styles (session lesson)
 
 `src/index.css` styles **every** `<button>` inside a viewer root (padding `0.6em 1.2em`, 8px
-radius, a border and a background; scoped by CSS isolation, so host buttons are unaffected). A small icon button (e.g. a 24px arrow) keeps its box but its icon disappears — the
+radius, a border and a background; scoped by CSS isolation, so host buttons are unaffected). A small icon
+button (e.g. a 24px arrow) keeps its box but its icon disappears — the
 padding leaves no content width. Reset it on new buttons with utilities (`p-0 border-0
 bg-transparent`; class selectors outrank the element rule) — icon buttons use the shared
 `icon-button` class (`shared-styles/colors/icon-buttons.css`), which resets it — or use a non-button clickable element
@@ -1097,7 +1136,8 @@ centring. JSON Schema / JSO viewers keep their own rows and paddings.
 - **Levels.** Every container plans its own elements: `operation` (blocks 1–5, level gap 8 → 24px),
   `operationHeader`, `security`, `request`, `responses`, `section` (rows of a parameter group / Body /
   Extensions), `card` (all 0 → 16px). The level gap takes the neighbours' tone only when both share it,
-  else stays white (OpenAPI `splitBands` / `splitBadge`). Every row is its own block of its container; containers take the head of their first
+  else stays white (OpenAPI `splitBands` / `splitBadge`). Every row is its own block of its container;
+  containers take the head of their first
   child and the tail of their last (`BlockEdges.container`). Outer halves: the root (config
   `viewerEdges`) and the inside of a card.
 - **Data computed in next-data-model** (spec-neutral `model/abstract/layout/`: `LayoutPlanner`,

@@ -1,0 +1,19 @@
+.java-type-reference-link {
+  text-decoration: none;
+}
+
+.java-type-reference-link:hover {
+  text-decoration: underline;
+}
+
+.java-type-reference-with-icon {
+  position: relative;
+  padding-left: 16px;
+}
+
+.java-type-reference-with-icon .java-element-icon-compact {
+  position: absolute;
+  left: 0;
+  top: 1.5px;
+  margin-right: 0;
+}

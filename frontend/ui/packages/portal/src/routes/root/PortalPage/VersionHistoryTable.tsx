@@ -1,9 +1,26 @@
-import type { FC, ReactNode, RefObject } from 'react'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import type { ColumnDef, ColumnSizingInfoState, ColumnSizingState, OnChangeFn } from '@tanstack/react-table'
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { Box, Link, Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material'
+import { type FC, memo, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ColumnDef,
+  type ColumnSizingInfoState,
+  type ColumnSizingState,
+  flexRender,
+  getCoreRowModel,
+  type OnChangeFn,
+  useReactTable,
+} from '@tanstack/react-table'
+import {
+  Box,
+  Link,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from '@mui/material'
 import { NavLink } from 'react-router'
+
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import type { PackageKind } from '@netcracker/qubership-apihub-ui-shared/entities/packages'
 import {
@@ -11,8 +28,8 @@ import {
   type PackageVersions,
   REVISION_DELIMITER,
 } from '@netcracker/qubership-apihub-ui-shared/entities/versions'
-import type { ColumnModel } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
 import {
+  type ColumnModel,
   DEFAULT_CONTAINER_WIDTH,
   useColumnsSizing,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/table-resizing/useColumnResizing'
@@ -41,12 +58,22 @@ export type VersionHistoryTableProps = {
   refObject: RefObject<HTMLDivElement>
   hasNextPage?: boolean
   actionsCell?: (item: PackageVersion | Revision) => ReactNode
+  getVersionPath?: (version: Key) => string
   isLoading: boolean
   kind?: PackageKind
 }
 
 export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHistoryTableProps>((props) => {
-  const { value, actionsCell, packageKey, hasNextPage, refObject, isLoading, kind } = props
+  const {
+    value,
+    actionsCell,
+    getVersionPath,
+    packageKey,
+    hasNextPage,
+    refObject,
+    isLoading,
+    kind,
+  } = props
 
   const isVersionsHistoryContent = isVersionsHistory(value)
 
@@ -58,7 +85,10 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
   const tableContainerRef = useRef<HTMLDivElement>(null)
   useResizeObserver(tableContainerRef, setContainerWidth)
 
-  const columnsModel = useMemo(() => getColumnsModel(isVersionsHistoryContent), [isVersionsHistoryContent])
+  const columnsModel = useMemo(
+    () => getColumnsModel(isVersionsHistoryContent),
+    [isVersionsHistoryContent],
+  )
   const actualColumnSizing = useColumnsSizing({
     containerWidth: containerWidth,
     columnModels: columnsModel,
@@ -80,7 +110,7 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
               <Link
                 component={NavLink}
                 to={{
-                  pathname: format(
+                  pathname: getVersionPath?.(version) ?? format(
                     '/portal/packages/{}/{}',
                     encodeURIComponent(packageKey),
                     encodeURIComponent(isLatestRevision ? getSplittedVersionKey(version).versionKey : version),
@@ -132,7 +162,7 @@ export const VersionHistoryTable: FC<VersionHistoryTableProps> = memo<VersionHis
         <PrincipalView value={createdBy}/>
       ),
     },
-  ], [isVersionsHistoryContent, kind, packageKey])
+  ], [getVersionPath, isVersionsHistoryContent, kind, packageKey])
 
   const previousVersionColumn: ColumnDef<VersionHistoryItem> = useMemo(() => ({
     id: PREVIOUS_VERSION_COLUMN_ID,
@@ -253,26 +283,27 @@ const PUBLISHED_BY_COLUMN_ID = 'published-by'
 const PREVIOUS_VERSION_COLUMN_ID = 'previous-version'
 const ACTIONS_COLUMN_ID = 'actions'
 
-const BASE_COLUMNS_MODEL: ColumnModel[] = [
-  { name: VERSION_COLUMN_ID },
-  { name: VERSION_STATUS_COLUMN_ID, fixedWidth: 130 },
-  { name: LABELS_COLUMN_ID },
-  { name: PUBLICATION_DATE_COLUMN_ID, fixedWidth: 130 },
-  { name: PUBLISHED_BY_COLUMN_ID },
-]
+const STATUS_COLUMN_WIDTH = 130
 
 function getColumnsModel(isVersionsHistory: boolean): ColumnModel[] {
   const ACTIONS_COLUMN = { name: ACTIONS_COLUMN_ID, fixedWidth: 70 }
   const PREVIOUS_VERSION_COLUMN = { name: PREVIOUS_VERSION_COLUMN_ID }
+  const baseColumns: ColumnModel[] = [
+    { name: VERSION_COLUMN_ID },
+    { name: VERSION_STATUS_COLUMN_ID, fixedWidth: STATUS_COLUMN_WIDTH },
+    { name: LABELS_COLUMN_ID },
+    { name: PUBLICATION_DATE_COLUMN_ID, fixedWidth: 130 },
+    { name: PUBLISHED_BY_COLUMN_ID },
+  ]
 
   return isVersionsHistory
     ? [
-      ...BASE_COLUMNS_MODEL,
+      ...baseColumns,
       PREVIOUS_VERSION_COLUMN,
       ACTIONS_COLUMN,
     ]
     : [
-      ...BASE_COLUMNS_MODEL,
+      ...baseColumns,
       ACTIONS_COLUMN,
     ]
 }

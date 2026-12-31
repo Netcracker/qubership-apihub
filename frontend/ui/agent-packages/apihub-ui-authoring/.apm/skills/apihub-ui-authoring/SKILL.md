@@ -69,6 +69,7 @@ handle a response that is not OK like this:
 |---|---|
 | `401`, or `404` with `ignoreNotFound: true` | rejects with no error object (`error?.message` in existing code) |
 | `customErrorHandler` passed | the handler runs, then the request **resolves** with `null` (`''` from `requestText`) |
+| `suppressGlobalError: true` (`requestJson` or `requestVoid`) | after the `401` refresh flow, `ignoreNotFound`, and `customErrorHandler` checks, skips `FETCH_ERROR_EVENT` and throws `HttpError` with `response.status` |
 | any other status | dispatches `FETCH_ERROR_EVENT` (`Error <status>` and the backend message), throws `HttpError` |
 | `requestBlob` | throws `NotFoundError` or `Error` and dispatches nothing |
 
@@ -76,9 +77,11 @@ handle a response that is not OK like this:
   snackbar, and for `404` and `500` **replaces the whole page with the error page**. Pass `ignoreNotFound: true`
   where a missing resource is a normal answer.
 - The Agents SPA has no such listener: a failed request shows nothing unless the feature shows it.
+- Pass `suppressGlobalError: true` when the caller handles request errors with an inline alert, form validation, or
+  a custom notification.
 - So an `onError` notification is needed only for a feature-specific message, for errors the helpers do not
-  dispatch (`customErrorHandler`, `requestBlob`, client-side failures), and in the Agents SPA. In the Portal it
-  otherwise replaces the global snackbar, which holds one notification at a time.
+  dispatch (`customErrorHandler`, `suppressGlobalError: true`, `requestBlob`, client-side failures), and in the Agents
+  SPA. In the Portal it otherwise replaces the global snackbar, which holds one notification at a time.
 - Notify with `useShowSuccessNotification`, `useShowErrorNotification`, `useShowInfoNotification`, or
   `useShowWarningNotification` (`{ title?, message, link?, button? }`). For a snackbar regardless of status,
   dispatch `FETCH_ERROR_EVENT` with `forceSnackbar: true`, as `components/AiAssistant/api/errors.ts` does.

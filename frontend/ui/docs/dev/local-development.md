@@ -5,7 +5,7 @@ Node.js **>= 24** is required (`engines` in the repository root `package.json`).
 ## Recommended: proxy mode (real APIHUB)
 
 **Default setup for Portal UI work.** Vite serves the frontend with HMR and forwards `/api`, `/api-linter`,
-`/agents-backend`, and `/playground` to a real APIHUB instance.
+`/agents-backend`, `/libraries-backend/api/`, and `/playground` to a real APIHUB instance.
 
 1. Set `proxyServer` in `packages/portal/vite.config.ts` to your APIHUB URL (default:
    `http://host.docker.internal:8081`).
@@ -15,6 +15,15 @@ Node.js **>= 24** is required (`engines` in the repository root `package.json`).
 4. Open the Vite URL from the terminal (typically `http://localhost:5173`, opens `/login`).
 
 No local mock server is required for this workflow.
+
+## Local Library development
+
+The Library UI appears only when the backend registers the `libraries-backend` extension. There is no local mock.
+Neither Docker Compose nor the Helm chart deploys the service. To enable the Library UI,
+run the `libraries-backend` service next to the APIHUB you proxy to and register it in the backend's `extensions` list.
+
+In proxy mode, Vite sends `/libraries-backend/api/` requests to the same APIHUB instance as `/api`.
+The UI's Nginx proxy forwards them to `APIHUB_LIBRARIES_BACKEND_ADDRESS`.
 
 ## Proxy mode with MSW mocks
 

@@ -33,6 +33,7 @@ export const EMPTY_ACTIVITY_MESSAGE: ActivityMessage = {
 }
 
 export const LINK_PLACEHOLDER = '{link}'
+const LINK_PLACEHOLDER_AS_TEXT = LINK_PLACEHOLDER.replace('{', '{\u2060')
 
 type LinkData = {
   path: string
@@ -46,6 +47,11 @@ export type ActivityMessage = {
 
 export interface ActivityMessageService {
   mapActivityToMessage(): ActivityMessage
+}
+
+// A word joiner keeps literal placeholders readable without adding link slots in the renderer.
+export function asActivityText(value: string): string {
+  return value.replaceAll(LINK_PLACEHOLDER, LINK_PLACEHOLDER_AS_TEXT)
 }
 
 class BasicActivityMessageService implements ActivityMessageService {
@@ -155,17 +161,17 @@ class GrantAndDeleteRoleActivityMessageService extends BasicActivityMessageServi
     const { activityType, packageId, packageName, kind, details } = this.activity
     const { memberName, roles = [] } = details as GrantOrDeleteRoleActivityDetails
 
-    const rolesString = roles.map(this.mapRoleToString).join(', ')
+    const rolesString = asActivityText(roles.map(this.mapRoleToString).join(', '))
 
     switch (activityType) {
       case ActivityType.GRANT_ROLE_EVENT:
         return {
-          messageTemplate: `Added ${memberName} with ${rolesString} role(s) to the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Added ${asActivityText(memberName)} with ${rolesString} role(s) to the ${LINK_PLACEHOLDER} ${kind}`,
           links: [this.getPackageSettingsLink(packageId, packageName)],
         }
       case ActivityType.DELETE_ROLE_EVENT:
         return {
-          messageTemplate: `Deleted ${memberName} with ${rolesString} role(s) from the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Deleted ${asActivityText(memberName)} with ${rolesString} role(s) from the ${LINK_PLACEHOLDER} ${kind}`,
           links: [this.getPackageSettingsLink(packageId, packageName)],
         }
     }
@@ -182,7 +188,7 @@ class UpdateRoleActivityMessageService extends BasicActivityMessageService {
     switch (activityType) {
       case ActivityType.UPDATE_ROLE_EVENT:
         return {
-          messageTemplate: `Updated role(s) of ${memberName} in the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Updated role(s) of ${asActivityText(memberName)} in the ${LINK_PLACEHOLDER} ${kind}`,
           links: [this.getPackageSettingsLink(packageId, packageName)],
         }
     }
@@ -200,12 +206,12 @@ class PublishAndDeleteVersionActivityMessageService extends BasicActivityMessage
     switch (activityType) {
       case ActivityType.PUBLISH_NEW_VERSION_EVENT:
         return {
-          messageTemplate: `Published ${LINK_PLACEHOLDER} version in ${status} status in the ${packageName} ${kind}`,
+          messageTemplate: `Published ${LINK_PLACEHOLDER} version in ${status} status in the ${asActivityText(packageName)} ${kind}`,
           links: [this.getPackageVersionLink(packageId, versionKey, versionKey)],
         }
       case ActivityType.DELETE_VERSION_EVENT:
         return {
-          messageTemplate: `Deleted ${versionKey} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Deleted ${asActivityText(versionKey)} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
           links: [this.getPackageVersionLink(packageId, packageName)],
         }
     }
@@ -223,13 +229,13 @@ class PublishAndDeleteRevisionActivityMessageService extends BasicActivityMessag
     switch (activityType) {
       case ActivityType.PUBLISH_NEW_REVISION_EVENT:
         return {
-          messageTemplate: `Published ${LINK_PLACEHOLDER} revision of ${versionKey} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Published ${LINK_PLACEHOLDER} revision of ${asActivityText(versionKey)} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
           links: [this.getPackageVersionLink(packageId, `@${revisionKey}`, notLatestRevision ? version : versionKey),
             this.getPackageVersionLink(packageId, packageName)],
         }
       case ActivityType.DELETE_REVISION_EVENT:
         return {
-          messageTemplate: `Deleted ${LINK_PLACEHOLDER} revision of ${versionKey} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
+          messageTemplate: `Deleted ${LINK_PLACEHOLDER} revision of ${asActivityText(versionKey)} version in ${status} status in the ${LINK_PLACEHOLDER} ${kind}`,
           links: [
             this.getPackageVersionLink(packageId, `@${revisionKey}`, notLatestRevision ? version : versionKey),
             this.getPackageVersionLink(packageId, packageName)],
@@ -255,7 +261,7 @@ class PatchVersionMetaActivityMessageService extends BasicActivityMessageService
     switch (activityType) {
       case ActivityType.PATCH_VERSION_META_EVENT:
         return {
-          messageTemplate: `Changed ${versionMetaText} for ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Changed ${asActivityText(versionMetaText)} for ${LINK_PLACEHOLDER} version of ${asActivityText(packageName)} ${kind}`,
           links: [this.getPackageVersionLink(packageId, versionKey, versionKey)],
         }
     }
@@ -296,12 +302,12 @@ class CreateAndDeleteManualGroupActivityMessageService extends BasicActivityMess
     switch (activityType) {
       case ActivityType.CREATE_MANUAL_GROUP_EVENT:
         return {
-          messageTemplate: `Created ${groupName} ${GROUP_TYPE_MANUAL} group (of ${API_TYPE_TITLE_MAP[apiType]} type) in ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Created ${asActivityText(groupName)} ${GROUP_TYPE_MANUAL} group (of ${API_TYPE_TITLE_MAP[apiType]} type) in ${LINK_PLACEHOLDER} version of ${asActivityText(packageName)} ${kind}`,
           links: [packageVersionLink],
         }
       case ActivityType.DELETE_MANUAL_GROUP_EVENT:
         return {
-          messageTemplate: `Deleted ${groupName} ${GROUP_TYPE_MANUAL} group (of ${API_TYPE_TITLE_MAP[apiType]} type) in ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Deleted ${asActivityText(groupName)} ${GROUP_TYPE_MANUAL} group (of ${API_TYPE_TITLE_MAP[apiType]} type) in ${LINK_PLACEHOLDER} version of ${asActivityText(packageName)} ${kind}`,
           links: [packageVersionLink],
         }
     }
@@ -338,7 +344,7 @@ class UpdateOperationsGroupParametersActivityMessageService extends BasicActivit
     switch (activityType) {
       case ActivityType.UPDATE_OPERATIONS_GROUP_PARAMETERS_EVENT:
         return {
-          messageTemplate: `Changed ${groupParametersString} of ${groupName} ${groupType} group${apiTypeMessage} in ${LINK_PLACEHOLDER} version of ${packageName} ${kind}`,
+          messageTemplate: `Changed ${groupParametersString} of ${asActivityText(groupName)} ${groupType} group${apiTypeMessage} in ${LINK_PLACEHOLDER} version of ${asActivityText(packageName)} ${kind}`,
           links: [packageVersionLink],
         }
     }
@@ -367,7 +373,7 @@ class UpdateDocumentShareabilityActivityMessageService extends BasicActivityMess
     switch (activityType) {
       case ActivityType.UPDATE_DOCUMENT_SHAREABILITY_EVENT:
         return {
-          messageTemplate: `Changed shareability status of "${documentDisplayName}" to ${shareabilityStatus} in ${LINK_PLACEHOLDER} revision of ${versionKey} version of ${LINK_PLACEHOLDER} package`,
+          messageTemplate: `Changed shareability status of "${asActivityText(documentDisplayName)}" to ${shareabilityStatus} in ${LINK_PLACEHOLDER} revision of ${asActivityText(versionKey)} version of ${LINK_PLACEHOLDER} package`,
           links: [revisionLink, packageLink],
         }
     }

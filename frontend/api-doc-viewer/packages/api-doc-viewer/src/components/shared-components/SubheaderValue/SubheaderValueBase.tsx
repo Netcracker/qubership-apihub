@@ -1,9 +1,9 @@
 import { cn } from "@apihub/utils/common/cn"
-import { FC, memo } from "react"
+import { type FC, isValidElement, memo, type ReactElement } from "react"
 
 export type SubheaderValueBaseProps = {
   isVisible: boolean
-  value: unknown
+  value: string | ReactElement
   className?: string
 }
 
@@ -16,7 +16,7 @@ export const SubheaderValueBase: FC<SubheaderValueBaseProps> = memo<SubheaderVal
 
   return (
     <span className={cn(className)}>
-      {`${value}`}
+      {isValidElement(value) ? value : String(value)}
     </span>
   )
 })

@@ -1,0 +1,13 @@
+@import url("./MemberNodeViewer.css");
+@import url("./ClassNodeViewer.css");
+@import url("./ClassHierarchy.css");
+@import url("./TypeReference.css");
+
+.java-class-hierarchy-values,
+.java-member-title {
+  font-family: "Inter Variable", sans-serif;
+  font-size: 12px;
+  line-height: 20px;
+  color: #000;
+  overflow-wrap: anywhere;
+}
