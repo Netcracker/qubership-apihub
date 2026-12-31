@@ -1,5 +1,5 @@
-import { BUILD_TYPE, VERSION_STATUS } from '../src'
-import { contentEditor, Editor, errorNotificationsOf, expectNotEmpty, LocalRegistry } from './helpers'
+import { BUILD_TYPE, GRAPHQL_API_TYPE, VERSION_STATUS } from '../src'
+import { buildPackageFromContent, contentEditor, Editor, errorNotificationsOf, expectNotEmpty, LocalRegistry, operationOf } from './helpers'
 
 let pkg: LocalRegistry
 const PACKAGE_ID = 'graphql'
@@ -108,5 +108,27 @@ describe('GraphQL introspection documents', () => {
 
     expect(errorNotificationsOf(result.notifications)).toEqual([])
     expect([...result.operations.values()].map(({ operationId }) => operationId)).toEqual(['query-book'])
+  })
+})
+
+describe('GraphQL operation titles', () => {
+  test('should fall back to the raw field name when toTitleCase produces an empty string', async () => {
+    const schema = `
+      type Query {
+        listNotificationDetails: String
+      }
+      type Mutation {
+        _: String
+      }
+      type Subscription {
+        __: String
+      }
+    `
+    const result = await buildPackageFromContent('graphql/operation-title-fallback', 'schema.graphql', schema)
+
+    expect(errorNotificationsOf(result.notifications)).toEqual([])
+    expect(operationOf(result, 'mutation-_', GRAPHQL_API_TYPE).title).toEqual('_')
+    expect(operationOf(result, 'subscription-__', GRAPHQL_API_TYPE).title).toEqual('__')
+    expect(operationOf(result, 'query-listNotificationDetails', GRAPHQL_API_TYPE).title).toEqual('List Notification Details')
   })
 })

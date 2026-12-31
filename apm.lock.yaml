@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T11:06:10.193314+00:00'
+generated_at: '2026-12-24T11:18:13.128030+00:00'
 apm_version: 1.0.0
 manifest_targets:
 - agent-skills
@@ -791,19 +791,19 @@ dependencies:
   - .claude/skills/apihub-task
   - .claude/skills/apihub-task/SKILL.md
   deployed_file_hashes:
-    .agents/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
+    .agents/skills/apihub-bug-fix/SKILL.md: sha256:91f409145cd2bd9eea9d7ab87cd2bb69be0312c4671435058c30830d34dabeb7
     .agents/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
-    .agents/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .agents/skills/apihub-pr-review/SKILL.md: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+    .agents/skills/apihub-issue-analysis/SKILL.md: sha256:5cd8d5e583712cc29c8b00cb485821a3b159141ba434721ec56d996b22356b9d
+    .agents/skills/apihub-pr-review/SKILL.md: sha256:57f2844b0098aaf979a7537ac70493a20af262ecb32c323a5d7a84a0b751a2af
     .agents/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
-    .claude/skills/apihub-bug-fix/SKILL.md: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
+    .claude/skills/apihub-bug-fix/SKILL.md: sha256:91f409145cd2bd9eea9d7ab87cd2bb69be0312c4671435058c30830d34dabeb7
     .claude/skills/apihub-ci-failure-triage/SKILL.md: sha256:fef1d06c0bea2fed152146771b288d91469a2526a12255babf3e6a84d0ace13c
-    .claude/skills/apihub-issue-analysis/SKILL.md: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
-    .claude/skills/apihub-pr-review/SKILL.md: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+    .claude/skills/apihub-issue-analysis/SKILL.md: sha256:5cd8d5e583712cc29c8b00cb485821a3b159141ba434721ec56d996b22356b9d
+    .claude/skills/apihub-pr-review/SKILL.md: sha256:57f2844b0098aaf979a7537ac70493a20af262ecb32c323a5d7a84a0b751a2af
     .claude/skills/apihub-task/SKILL.md: sha256:e94f554c751516d95cc05880c23cce32d00dd6aabcc2da6f86b499fb659f1aa1
   source: local
   local_path: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:21091d2a846e40fb32a586b084c762d7253b587ba5785d1bd3f920326122380e
+  content_hash: sha256:40f8d805d69edb885948c7b411b295fe632d9029de91757f3ddbb12c440a49b1
 - repo_url: _local/apihub-backend-developer
   name: apihub-backend-developer
   version: 0.2.0
@@ -1424,17 +1424,17 @@ dependencies:
   - .claude/skills/ui-tests-test-plan/SKILL.md
   - .cursor/rules/ui-tests-authoring.mdc
   deployed_file_hashes:
-    .agents/skills/ui-tests-authoring/SKILL.md: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+    .agents/skills/ui-tests-authoring/SKILL.md: sha256:fa35c05586001498da6d23a6ecb1792d8c8e53e3f5dd4e2080835c0448dcfee3
     .agents/skills/ui-tests-authoring/pom.md: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
     .agents/skills/ui-tests-test-plan/SKILL.md: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
     .claude/rules/ui-tests-authoring.md: sha256:2b970c283063211652575dc8dcc9951a869d7167ee90bbc1019bec33d6e41cfc
-    .claude/skills/ui-tests-authoring/SKILL.md: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+    .claude/skills/ui-tests-authoring/SKILL.md: sha256:fa35c05586001498da6d23a6ecb1792d8c8e53e3f5dd4e2080835c0448dcfee3
     .claude/skills/ui-tests-authoring/pom.md: sha256:8b1e993d53370e2e0ab3096fbd42b49ba7d405828789be2afce2ed2f41aa1704
     .claude/skills/ui-tests-test-plan/SKILL.md: sha256:03bc85ebf648fc932f71482cde66cb911899f974429a513b647243897f253d1b
     .cursor/rules/ui-tests-authoring.mdc: sha256:f750aab942c30d5db5ad3f51e5e30b1f6c7bee84071a5b6ebf74bebab19f700f
   source: local
   local_path: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:9240325cf3a585e2d1e89013e573875d18ad8849e3a242d40233aeea3fa9e025
+  content_hash: sha256:f1026d7e6d3855488b6b37eed51038feca0e2bbbe0fa6eeaebe38e754cd16827
 - repo_url: _local/ui-tests-testing
   name: ui-tests-testing
   version: 1.0.0
@@ -2865,7 +2865,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
+  content_hash: sha256:91f409145cd2bd9eea9d7ab87cd2bb69be0312c4671435058c30830d34dabeb7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/apihub-ci-failure-triage
@@ -3198,7 +3198,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
+  content_hash: sha256:5cd8d5e583712cc29c8b00cb485821a3b159141ba434721ec56d996b22356b9d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/apihub-landing-refresh
@@ -3252,7 +3252,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+  content_hash: sha256:57f2844b0098aaf979a7537ac70493a20af262ecb32c323a5d7a84a0b751a2af
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/apihub-react-coding
@@ -3702,7 +3702,7 @@ deployments:
   owners:
   - ./tests/ui-tests/agent-packages/ui-tests-authoring
   active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+  content_hash: sha256:fa35c05586001498da6d23a6ecb1792d8c8e53e3f5dd4e2080835c0448dcfee3
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ui-tests-authoring/pom.md
@@ -5538,7 +5538,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:106c82593af44d2ec88289e85e30907508066c6e3280e52c2211003617d40b42
+  content_hash: sha256:91f409145cd2bd9eea9d7ab87cd2bb69be0312c4671435058c30830d34dabeb7
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-ci-failure-triage
@@ -5871,7 +5871,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:fb451324e907ffc5df5dbec68d07dbce4cb1f3228652cd3e2c68e91bfe00f986
+  content_hash: sha256:5cd8d5e583712cc29c8b00cb485821a3b159141ba434721ec56d996b22356b9d
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-landing-refresh
@@ -5925,7 +5925,7 @@ deployments:
   owners:
   - ./agent-packages/apihub-autonomous-agent
   active_owner: ./agent-packages/apihub-autonomous-agent
-  content_hash: sha256:f37b96f88911e2505c2c0fe6f023972ffb3a2502b822e780bc8f87596aac2348
+  content_hash: sha256:57f2844b0098aaf979a7537ac70493a20af262ecb32c323a5d7a84a0b751a2af
 - kind: project-relative
   target: claude
   value: .claude/skills/apihub-react-coding
@@ -6375,7 +6375,7 @@ deployments:
   owners:
   - ./tests/ui-tests/agent-packages/ui-tests-authoring
   active_owner: ./tests/ui-tests/agent-packages/ui-tests-authoring
-  content_hash: sha256:595569825ac2a1eade4faa39508de7eb33135cd31c834d7e872fbb5931d3f231
+  content_hash: sha256:fa35c05586001498da6d23a6ecb1792d8c8e53e3f5dd4e2080835c0448dcfee3
 - kind: project-relative
   target: claude
   value: .claude/skills/ui-tests-authoring/pom.md

@@ -5,6 +5,11 @@ runs service discovery, keeps snapshots of what they find, and checks namespace 
 optional plug-in for APIHUB and does nothing without it. The module ships the image
 `qubership-apihub-agents-backend`; its presence enables the **Agents** tab in the web UI.
 
+The service also hosts an MCP endpoint at `/api/v1/mcp/` that lets AI agents and IDEs troubleshoot discovery: list
+agents, namespaces, and discovered services, read a discovered specification, and start discovery. It accepts an APIHUB
+API key in the `api-key` header or a personal access token in the `X-Personal-Access-Token` header. The tools are
+listed in [APIHUB features](../../docs/architecture/features.md#71-mcp-server-model-context-protocol).
+
 It is one of the extension services next to the backend; see the
 [architecture overview](../../docs/architecture/overview.md).
 
