@@ -7,7 +7,7 @@ import {
   NON_BREAKING_CHANGE_SEVERITY,
 } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 
-import { type LibraryChangesSummaryDto, type LibraryClassKind } from '@portal/entities/libraries'
+import type { LibraryChangeSeverity, LibraryChangesSummaryDto, LibraryClassKind } from '@portal/entities/libraries'
 import { CONTRACTS_PAGE } from '@portal/routes'
 import {
   getLibraryJavaClassPath,
@@ -68,6 +68,10 @@ const MEMBER_KIND_TITLES = [
 
 export function parseJavaTypeFilter(raw: string | null): JavaTypeFilterValue | undefined {
   return JAVA_TYPE_FILTER_OPTIONS.find(option => option === raw)
+}
+
+export function parseJavaSeverityFilters(raw: readonly ChangeSeverity[]): LibraryChangeSeverity[] {
+  return raw.filter((value): value is LibraryChangeSeverity => JAVA_CHANGE_SEVERITIES.has(value))
 }
 
 export function formatMemberCounts(counts: LibraryClassListItem['memberKindCounts'], separator: string): string {

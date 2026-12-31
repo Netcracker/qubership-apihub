@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import type { Key } from '@netcracker/qubership-apihub-ui-shared/entities/keys'
 import { HttpError } from '@netcracker/qubership-apihub-ui-shared/utils/responses'
 
@@ -11,6 +10,7 @@ import {
   type LibraryChangedClassDto,
   type LibraryChangedClassesDto,
   type LibraryChangesDto,
+  type LibraryChangeSeverity,
   type LibraryChangesSummaryDto,
   type LibraryClassKind,
 } from '@portal/entities/libraries'
@@ -31,7 +31,7 @@ const COMPARISON_NOT_FOUND_CODES = ['3200', 'LIBRARY_COMPARISON_NOT_FOUND']
 type LibraryChangesFilters = {
   textFilter?: string
   kinds?: readonly LibraryClassKind[]
-  severities?: readonly ChangeSeverity[]
+  severities?: readonly LibraryChangeSeverity[]
 }
 
 type LibraryChangesResult = {
@@ -57,7 +57,7 @@ export function useLibraryChangesSummary(
   previous?: PreviousLibraryVersion,
 ): LibraryChangesSummaryResult {
   const queryKey = [...libraryQueryKey(libraryId), 'changes-summary', version, previous?.previousLibraryId, previous?.previousVersion]
-  const { data, isLoading, error } = useQuery<JavaChangesSummary | null, Error>({
+  const { data, isInitialLoading, error } = useQuery<JavaChangesSummary | null, Error>({
     queryKey: queryKey,
     queryFn: async ({ signal }) => {
       const dto = await getLibraryChanges<LibraryChangesSummaryDto>(
@@ -74,7 +74,7 @@ export function useLibraryChangesSummary(
   })
   return {
     data: data,
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     error: error,
   }
 }
@@ -93,7 +93,7 @@ export function useLibraryChanges(
     kinds,
     severities,
   ]
-  const { data, isLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
+  const { data, isInitialLoading, error, fetchNextPage, isFetchingNextPage, hasNextPage } = useInfiniteQuery<
     LibraryChangedClassesDto | null,
     Error
   >({
@@ -115,7 +115,7 @@ export function useLibraryChanges(
   }, [data])
   return {
     data: result,
-    isLoading: isLoading,
+    isLoading: isInitialLoading,
     error: error,
     hasNextPage: hasNextPage,
     isFetchingNextPage: isFetchingNextPage,

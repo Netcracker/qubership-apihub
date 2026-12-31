@@ -1,3 +1,5 @@
+import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
+
 import {
   filterJavaClasses,
   formatMemberCounts,
@@ -5,6 +7,7 @@ import {
   getJavaClassPageLink,
   getPreviousLibraryVersion,
   isJavaReferenceTargetHidden,
+  parseJavaSeverityFilters,
   parseJavaTypeFilter,
   toLibraryClassKinds,
 } from './javaApi'
@@ -19,6 +22,11 @@ const CLASSES: LibraryClassListItem[] = (['CLASS', 'INTERFACE'] as const).map(ty
   memberKindCounts: { FIELD: 0, CONSTRUCTOR: 0, METHOD: 0 },
   changeCounts: { breaking: 0, 'non-breaking': 0, annotation: 0 },
 }))
+
+test('keeps only Java change severities from the URL', () => {
+  const raw = 'breaking,deprecated,risky,non-breaking,unclassified,breakng,annotation'.split(',') as ChangeSeverity[]
+  expect(parseJavaSeverityFilters(raw)).toEqual(['breaking', 'non-breaking', 'annotation'])
+})
 
 describe('Java type filters', () => {
   // Only the supported uppercase Java type kinds pass through unchanged.

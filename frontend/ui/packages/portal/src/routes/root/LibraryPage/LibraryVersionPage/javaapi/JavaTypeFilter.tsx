@@ -36,7 +36,6 @@ export const JavaTypeFilter: FC = () => {
     <FilterBox>
       <InputLabel htmlFor="library-java-type-filter">Filter by Java type</InputLabel>
       <Autocomplete
-        key={value ?? 'all'}
         id="library-java-type-filter"
         forcePopupIcon
         value={value ?? null}

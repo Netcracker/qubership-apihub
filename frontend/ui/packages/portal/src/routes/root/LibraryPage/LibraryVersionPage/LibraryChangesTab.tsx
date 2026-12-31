@@ -1,14 +1,14 @@
 import { Alert, Link } from '@mui/material'
-import { type FC, memo, useCallback, useState } from 'react'
+import { type FC, memo, useCallback, useMemo, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router'
 
 import { ChangeSeverityFilters } from '@netcracker/qubership-apihub-ui-shared/components/ChangeSeverityFilters'
-import { CATEGORY_OPERATION } from '@netcracker/qubership-apihub-ui-shared/components/ChangesTooltip'
 import { LoadingIndicator } from '@netcracker/qubership-apihub-ui-shared/components/LoadingIndicator'
 import { RichFiltersLayout } from '@netcracker/qubership-apihub-ui-shared/components/PageLayouts/RichFiltersLayout'
 import { ListBox } from '@netcracker/qubership-apihub-ui-shared/components/Panels/ListBox'
 import { TextWithOverflowTooltip } from '@netcracker/qubership-apihub-ui-shared/components/TextWithOverflowTooltip'
 import { PageTitle } from '@netcracker/qubership-apihub-ui-shared/components/Titles/PageTitle'
+import type { ChangeSeverity } from '@netcracker/qubership-apihub-ui-shared/entities/change-severities'
 import {
   useSeverityFiltersSearchParam,
 } from '@netcracker/qubership-apihub-ui-shared/hooks/change-severities/useSeverityFiltersSearchParam'
@@ -20,6 +20,7 @@ import {
   getJavaClassPageLink,
   getPreviousLibraryVersion,
   JAVA_CHANGE_SEVERITIES,
+  parseJavaSeverityFilters,
   toLibraryClassKinds,
 } from './javaapi/javaApi'
 import { JavaChangesTable } from './javaapi/JavaChangesTable'
@@ -50,7 +51,7 @@ type LibraryChangesBodyProps = Readonly<
 
 export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) => {
   const [query] = useSearchParams()
-  const previous = getPreviousLibraryVersion(query)
+  const previous = useMemo(() => getPreviousLibraryVersion(query), [query])
   const { data: changesSummary, error: summaryError } = useLibraryChangesSummary(
     version.libraryId,
     version.version,
@@ -59,7 +60,11 @@ export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) 
   const [searchValue, setSearchValue] = useState('')
   const trimmedSearchValue = searchValue.trim()
   const [javaType] = useJavaTypeFilter()
-  const [severityFilters, setSeverityFilters] = useSeverityFiltersSearchParam()
+  const [rawSeverityFilters, setSeverityFilters] = useSeverityFiltersSearchParam()
+  const severityFilters = useMemo(() => parseJavaSeverityFilters(rawSeverityFilters), [rawSeverityFilters])
+  const handleSeverityFilters = useCallback((selected: ChangeSeverity[]) => {
+    setSeverityFilters(selected.toString())
+  }, [setSeverityFilters])
   const filtersActive = !!trimmedSearchValue || !!javaType || severityFilters.length > 0
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useLibraryChanges(
     version.libraryId,
@@ -79,11 +84,8 @@ export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) 
   const previousVersion = previous.previousVersion ?? version.previousVersion
   const prepareLinkFn = useCallback(
     (javaClass: LibraryClassListItem) =>
-      getJavaClassPageLink(version.libraryId, version.version, javaClass.className, 'diff', {
-        previousLibraryId: previous.previousLibraryId,
-        previousVersion: previous.previousVersion,
-      }),
-    [version.libraryId, version.version, previous.previousLibraryId, previous.previousVersion],
+      getJavaClassPageLink(version.libraryId, version.version, javaClass.className, 'diff', previous),
+    [version.libraryId, version.version, previous],
   )
   const onLinkClick = useCallback((): void => {
     setBackwardLocation(current => ({ ...current, fromOperation: { pathname, search } }))
@@ -120,8 +122,7 @@ export const LibraryChangesTab: FC<LibraryChangesTabProps> = memo(({ version }) 
           changes={changesSummary}
           changeSeverities={JAVA_CHANGE_SEVERITIES}
           filters={severityFilters}
-          handleFilters={selected => setSeverityFilters(selected.toString())}
-          category={CATEGORY_OPERATION}
+          handleFilters={handleSeverityFilters}
         />
       )}
       body={
