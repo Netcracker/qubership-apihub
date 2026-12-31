@@ -3,6 +3,51 @@ import { createBuildingServiceLogger } from '../../src/loggers'
 import { javaApiDocument, javaApiElement } from '../helpers/javaapi-fixtures'
 
 describe('Java API document validation', () => {
+  it.each([null, { artifacts: [] }])('warns and returns no class for an empty source %j', source => {
+    const warn = jest.fn()
+    const transformer = new JavaApiSpecTransformer({ ...createBuildingServiceLogger(), warn })
+
+    expect(transformer.transformSourceToClassOrientedSpec(source, { className: 'example.Type' })).toBeNull()
+    expect(warn).toHaveBeenCalledWith(`${JAVA_API_LOG_PREFIX} The source has no jdiff elements`)
+  })
+
+  it('ignores blank change types on an unchanged method', () => {
+    const className = 'example.Type'
+    const source = javaApiDocument(javaApiElement(className, {
+      elementType: 'METHOD', member: 'void reset()', status: 'UNCHANGED', changeTypes: ['   ', ''],
+    }))
+    const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
+
+    const spec = transformer.transformSourceToClassOrientedSpec(source, { className })
+
+    expect(spec?.sections.get('methods')?.[0].compatibility).toMatchObject({
+      changeTypes: [], severity: undefined,
+    })
+  })
+
+  it('trims annotation change types before classifying them', () => {
+    const className = 'example.Type'
+    const source = javaApiDocument(javaApiElement(className, { changeTypes: [' ANNOTATION_ADDED ', ''] }))
+    const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
+
+    const spec = transformer.transformSourceToClassOrientedSpec(source, { className })
+
+    expect(spec?.classValue.compatibility).toMatchObject({ changeTypes: ['ANNOTATION_ADDED'], severity: 'annotation' })
+  })
+
+  it('classifies mixed annotation and method changes as non-breaking when breaking is false', () => {
+    const className = 'example.Type'
+    const source = javaApiDocument(javaApiElement(className, {
+      elementType: 'METHOD', member: 'void reset()', status: 'MODIFIED',
+      changeTypes: ['ANNOTATION_ADDED', 'METHOD_NOW_FINAL'], breaking: false,
+    }))
+    const transformer = new JavaApiSpecTransformer(createBuildingServiceLogger())
+
+    const spec = transformer.transformSourceToClassOrientedSpec(source, { className })
+
+    expect(spec?.sections.get('methods')?.[0].compatibility?.severity).toBe('non-breaking')
+  })
+
   it('trims semver and ignores whitespace-only semver values', () => {
     const source = javaApiDocument(
       javaApiElement('example.A', { status: 'MODIFIED', changeTypes: ['CLASS_NOW_FINAL'], semver: '  MINOR  ' }),

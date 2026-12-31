@@ -24,6 +24,21 @@ describe('Java API type references', () => {
     expect(JavaTypeReferences.collectJavaApiClassNames(source)).toEqual(new Set(['example.Valid']))
   })
 
+  it('collects class names and references only for rows with a string element type and a recognized status', () => {
+    const source = javaApiDocument(
+      { className: 'example.MissingType', status: 'UNCHANGED' },
+      { className: 'example.NumericType', elementType: 42, status: 'UNCHANGED' },
+      { className: 'example.MissingStatus', elementType: 'CLASS' },
+      javaApiElement('example.UnknownStatus', { status: 'UNKNOWN' }),
+      javaApiElement('example.Valid'),
+    )
+
+    expect(JavaTypeReferences.collectJavaApiClassNames(source)).toEqual(new Set(['example.Valid']))
+    expect([...JavaTypeReferences.collectJavaApiTypeReferences(source)]).toEqual([
+      ['example.Valid', { qualifiedName: 'example.Valid', className: 'example.Valid', typeKind: 'CLASS' }],
+    ])
+  })
+
   // Invalid documents and malformed collections yield an empty type registry.
   it.each([
     ['a missing document', undefined],

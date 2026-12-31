@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { JavaClassViewer } from '../src/components/JavaClassViewer/JavaClassViewer'
+import { JavaElementIcon } from '../src/components/JavaClassViewer/JavaElementIcon'
 
 const classKey = { className: 'example.Widget' }
 const classRow = { className: classKey.className, elementType: 'CLASS', status: 'UNCHANGED' }
@@ -52,6 +53,24 @@ describe('JavaClassViewer static rendering', () => {
     }
   })
 
+  it('keeps class highlighting and member content when noHeading hides the title', () => {
+    const source = {
+      artifacts: [{
+        changes: [
+          { ...classRow, status: 'MODIFIED', changeTypes: ['CLASS_NOW_ABSTRACT'] },
+          { ...classRow, elementType: 'METHOD', member: 'void reset()', status: 'NEW' },
+        ],
+      }],
+    }
+
+    const markup = renderToStaticMarkup(<JavaClassViewer source={source} classKey={classKey} noHeading={true} />)
+
+    expect(markup).not.toMatch(/<h1\b/)
+    expect(markup).toContain('api-doc-viewer-diffs-background_yellow')
+    expect(markup).toContain('api-doc-viewer-diffs-background_green')
+    expect(markup).toContain('reset')
+  })
+
   const referenceSource = {
     artifacts: [{
       changes: [
@@ -92,5 +111,17 @@ describe('JavaClassViewer static rendering', () => {
     expect(markup).not.toContain('data-testid="java-section-node-viewer"')
     expect(markup).not.toContain('data-testid="java-member-node-viewer"')
     expect(markup).not.toContain('api-doc-viewer-diffs-background_')
+  })
+})
+
+describe('JavaElementIcon static rendering', () => {
+  it('renders an accessible standalone compact class icon', () => {
+    const markup = renderToStaticMarkup(<JavaElementIcon kind="CLASS" size="compact" />)
+
+    expect(markup).toContain('role="img"')
+    expect(markup).toContain('aria-label="Class"')
+    expect(markup).toContain('title="Class"')
+    expect(markup).toContain('api-doc-viewer-java-element-icon-compact')
+    expect(markup).toContain('<span aria-hidden="true">C</span>')
   })
 })
