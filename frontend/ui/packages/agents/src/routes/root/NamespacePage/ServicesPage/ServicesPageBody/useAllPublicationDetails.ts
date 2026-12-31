@@ -62,7 +62,7 @@ function useAllPublicationDetailsQuery(
         onFinal?.(allPublishDetails)
       }
     },
-    // The package key is empty until the list of snapshots is loaded
+    // The package key is empty while the list of snapshots loads, and stays empty after a failed request for it
     enabled: isNotEmpty(publishIds) && snapshots.packageKey !== '',
   })
 

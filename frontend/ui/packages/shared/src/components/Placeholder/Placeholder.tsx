@@ -50,9 +50,8 @@ export type PlaceholderProps =
   }>
   & (
     | {
-      /** Drawn above the message. A placeholder with a title scrolls when it does not fit its area. */
+      /** A placeholder with a title scrolls when it does not fit its area. */
       title: string
-      /** Drawn below the message. */
       action?: ReactNode
     }
     | { title?: never; action?: never }

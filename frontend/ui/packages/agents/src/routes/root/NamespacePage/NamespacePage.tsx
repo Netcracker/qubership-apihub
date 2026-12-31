@@ -34,8 +34,8 @@ export const NamespacePage: FC = memo(() => {
   const workspace = useSearchParam(WORKSPACE_SEARCH_PARAM)
 
   // The welcome page needs the provider too: its toolbar locks the selectors while Create Snapshot or Promote Version
-  // runs. The key resets the local state of the page, such as the search and the expanded rows, when the namespace
-  // changes; the state of the wizard resets without it.
+  // runs. The key resets the local state of the page, such as the expanded rows, when the namespace changes; the state
+  // of the wizard resets without it.
   return (
     <ServicesPageProvider key={namespaceKey}>
       {workspace
